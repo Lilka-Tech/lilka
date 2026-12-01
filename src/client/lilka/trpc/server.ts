@@ -20,9 +20,7 @@ import { UuidSchema } from "@/server/shared/zod/uuid.schema";
 import { ConversationProcessingRunSchema } from "@/server/shared/types/conversation-processing";
 import { AgentListResponseSchema, AgentResponseSchema, CopyAgentToProjectSchema, CreateAgentSchema, DeleteAgentSchema, QueryAgentByIdSchema, QueryAgentsByIdsSchema, QueryAgentsByProjectSchema, SpecializedAgentPreflightInputSchema, SpecializedAgentPreflightResultSchema, UpdateAgentSchema } from "../../../server/lilka/agents/inbound/routers/../dtos/agent.dto";
 import { RuntimeInspectionSchema } from "../../../server/lilka/agents/inbound/routers/../../application/services/agent-runtime-inspection.service";
-import { AppearanceBackgroundIdInputSchema, AppearanceBackgroundListResponseSchema, AppearanceBackgroundResponseSchema } from "../../../server/lilka/appearance-backgrounds/inbound/routers/../dtos/appearance-background.dto";
-import { AppearanceIconIdInputSchema, AppearanceIconListResponseSchema, AppearanceIconResponseSchema, DeleteAppearanceIconResponseSchema, ResolveAppearanceIconsInputSchema, ResolvedAppearanceIconListResponseSchema, SaveAppearanceIconInputSchema } from "../../../server/lilka/appearance-icons/inbound/routers/../dtos/appearance-icon.dto";
-import { AppearanceThemeIdInputSchema, AppearanceThemeListResponseSchema, AppearanceThemeResponseSchema, DeleteAppearanceThemeResponseSchema, SaveAppearanceThemeInputSchema } from "../../../server/lilka/appearance-themes/inbound/routers/../dtos/appearance-theme.dto";
+import { AppearanceBackgroundIdInputSchema, AppearanceBackgroundListResponseSchema, AppearanceBackgroundResponseSchema } from "../../../server/lilka/backgrounds/inbound/routers/../dtos/appearance-background.dto";
 import { CommandListResponseSchema, CommandResponseSchema, CopyCommandToProjectSchema, CreateCommandSchema, DeleteCommandSchema, QueryCommandByIdSchema, QueryCommandsSchema, UpdateCommandSchema } from "../../../server/lilka/commands/inbound/routers/../dtos/command.dto";
 import { ConversationCheckpointPageSchema, ConversationCheckpointRangeSchema, ConversationListResponseSchema, ConversationResponseSchema, CreateConversationSchema, CreateSideChatSchema, DeleteConversationResponseSchema, DeleteConversationSchema, ImportConversationMarkdownSchema, QueryConversationByIdSchema, QueryConversationCheckpointPageSchema, QueryConversationCheckpointRangeSchema, QueryConversationsSchema, QuerySideChildrenSchema, SetSideChatHistoryAccessSchema, UpdateConversationSchema } from "../../../server/lilka/conversations/inbound/routers/../dtos/conversation.dto";
 import { CopyPathSchema, CreateDirectorySchema, DeleteDirectorySchema, DeleteFileSchema, DiffFilesSchema, DirectoryListingResponseSchema, FilesystemListResponseSchema, FilesystemResponseSchema, GetFileStatSchema, ListDirectorySchema, MovePathSchema, ReadFileSchema, SearchFilesSchema, WriteFileBinarySchema, WriteFileSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
@@ -30,6 +28,7 @@ import { ApplyFreeApiKeyResponseSchema, ApplyFreeApiKeySchema, CompleteFreeOAuth
 import { AppendHarnessEventInputSchema, AppendHarnessEventResponseSchema, ApplyProjectSnapshotInputSchema, BuildProjectSnapshotInputSchema, CloneProjectGitOriginsInputSchema, CloneProjectGitOriginsResultSchema, DecideHarnessTrustInputSchema, DeleteProjectResponseSchema, EnsureHarnessSharingResponseSchema, ExecutePortableMigrationInputSchema, GetProjectSyncStateInputSchema, HarnessStatusResponseSchema, ImportRemoteProjectsInputSchema, InitializeHarnessInputSchema, InitializeHarnessResponseSchema, LinkProjectToRemoteInputSchema, MigrateHarnessInputSchema, MutationAddConversationInput, MutationCreateProjectInput, MutationDeleteProjectInput, MutationLinkAgencyInput, MutationLinkAgentInput, MutationRemoveConversationInput, MutationUnlinkAgencyInput, MutationUnlinkAgentInput, MutationUpdateProjectInput, PortableMigrationPreviewSchema, PreviewPortableMigrationInputSchema, ProjectDetailResponseSchema, ProjectFolderCandidatesResponseSchema, ProjectGitOriginsResponseSchema, ProjectListResponseSchema, ProjectSyncStateResponseSchema, ProjectSystemOneConnectionResultSchema, QueryProjectByIdInput, ReconcileHarnessInputSchema, SaveRemoteProjectsInputSchema, SetHarnessRepositoryInputSchema, SetHarnessRepositoryResponseSchema, SetHarnessSharingInputSchema, SetHarnessSharingResponseSchema, SyncProjectGitOriginsInputSchema, TestProjectSystemOneConnectionSchema, UpdateProjectGitOriginsInputSchema } from "@/server/lilka/projects/inbound/dtos/project.dto";
 import { HarnessReconciliationResultSchema } from "@/server/shared/schemas/harness-git.schema";
 import { HookDefinitionListSchema, HookDefinitionResponseSchema, HookDotAgentsFileListSchema, HookDotAgentsFileSchema, HookDotAgentsImportResultSchema, HookDotAgentsProjectInputSchema, HookDotAgentsWriteInputSchema, HookExecutionInputSchema, HookExecutionPageSchema, HookIdInputSchema, HookMigrationDiagnosticsInputSchema, HookMigrationDiagnosticsSchema, HookMutationInputSchema, HookOwnerInputSchema, HookPreviewInputSchema, HookPreviewResponseSchema, HookValidationResponseSchema } from "../../../server/lilka/hooks/inbound/routers/../dtos/hook-configuration.dto";
+import { AppearanceIconIdInputSchema, AppearanceIconListResponseSchema, AppearanceIconResponseSchema, DeleteAppearanceIconResponseSchema, ResolveAppearanceIconsInputSchema, ResolvedAppearanceIconListResponseSchema, SaveAppearanceIconInputSchema } from "../../../server/lilka/icons/inbound/routers/../dtos/appearance-icon.dto";
 import { ImprovementProposalStatus } from "@/server/shared/enums/improvements/improvement-proposal-status.enum";
 import { ImprovementTargetType } from "@/server/shared/enums/improvements/improvement-target-type.enum";
 import { MemoryStoreScopeType } from "../../../server/lilka/memories/inbound/routers/../../domain/memory-runtime.types";
@@ -66,6 +65,7 @@ import { ExecuteSkillCatalogScriptInputSchema, InstallCatalogSkillInputSchema, R
 import { ApplyModelConfigToAgencyAgentsResponseSchema, ApplyModelConfigToAgencyAgentsSchema, CreateStepSchema, DeleteStepResponseSchema, DeleteStepSchema, QueryStepByIdSchema, QueryStepsByAgencySchema, StepListResponseSchema, StepPagedListResponseSchema, StepResponseSchema, UpdateStepSchema } from "@/server/lilka/steps/inbound/dtos/steps.dto";
 import { DeleteTaskResponseSchema, MutationCancelTaskInput, MutationCreateTaskInput, MutationCreateTasksInput, MutationDeleteTaskInput, MutationPostTaskCommentInput, MutationRetryTaskInput, MutationStartTaskInput, MutationUpdateTaskInput, QueryAgentUsageInput, QueryAgentUsageOutput, QueryAnalyticsDashboardInput, QueryAnalyticsDashboardOutput, QueryTaskByIdInput, QueryTaskCommentsInput, QueryTaskExecutionTimelineInput, QueryTaskFieldRangeInputSchema, QueryTasksByAgencyInput, QueryTasksByStatusInput, QueryTasksInput, SubscriptionAgencyTaskExecutionEventsInput, SubscriptionTaskExecutionEventsInput, TaskCommentPageResponseSchema, TaskCommentResponseSchema, TaskExecutionTimelineResponseSchema, TaskFieldRangeSchema, TaskListResponseSchema, TaskMetadataListResponseSchema, TaskMetadataResponseSchema, TaskResponseSchema } from "@/server/lilka/tasks/inbound/dtos/task.dto";
 import { CreateTerminalInput, TerminalDestroyInput, TerminalResizeInput, TerminalSessionListResponseSchema, TerminalSessionResponseSchema, TerminalSubscribeInput, TerminalSuccessResponseSchema, TerminalWriteInput } from "../../../server/lilka/terminal/inbound/routers/../dtos/terminal.dto";
+import { AppearanceThemeIdInputSchema, AppearanceThemeListResponseSchema, AppearanceThemeResponseSchema, DeleteAppearanceThemeResponseSchema, SaveAppearanceThemeInputSchema } from "../../../server/lilka/themes/inbound/routers/../dtos/appearance-theme.dto";
 import { SystemPermissionSnapshotSchema } from "@/server/shared/schemas/system-permission-status";
 import { AlwaysAllowAppResponseSchema, AlwaysAllowAppSchema, AppPermissionListResponseSchema, RevokeAppSchema } from "@/server/lilka/tools/inbound/dtos/app-permission.dto";
 import { ApplyCustomToolRevocationsInputSchema, BindCustomToolMcpInputSchema, CustomToolProjectInputSchema, CustomToolRefInputSchema, CustomToolSecretInputSchema, CustomToolSecretStatusInputSchema, CustomToolTraceInputSchema, DeleteCustomToolInputSchema, DeleteCustomToolPackInputSchema, RemoveCustomToolSecretInputSchema, SaveCustomToolInputSchema, SaveCustomToolPackInputSchema, SetCustomToolEnabledInputSchema, TestCustomToolInputSchema } from "../../../server/lilka/tools/inbound/routers/../dtos/custom-tool.dto";
@@ -266,50 +266,6 @@ const appRouter = t.router({
     activateAppearanceBackground: publicProcedure
       .input(AppearanceBackgroundIdInputSchema)
       .output(AppearanceBackgroundResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  appearanceIconRouter: t.router({
-    queryAppearanceIcons: publicProcedure
-      .output(AppearanceIconListResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryActiveAppearanceIcon: publicProcedure
-      .output(AppearanceIconResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    saveAppearanceIcon: publicProcedure
-      .input(SaveAppearanceIconInputSchema)
-      .output(AppearanceIconResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    activateAppearanceIcon: publicProcedure
-      .input(AppearanceIconIdInputSchema)
-      .output(AppearanceIconResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    deleteAppearanceIcon: publicProcedure
-      .input(AppearanceIconIdInputSchema)
-      .output(DeleteAppearanceIconResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    resolveAppearanceIcons: publicProcedure
-      .input(ResolveAppearanceIconsInputSchema)
-      .output(ResolvedAppearanceIconListResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  appearanceThemeRouter: t.router({
-    queryAppearanceThemes: publicProcedure
-      .output(AppearanceThemeListResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryActiveAppearanceTheme: publicProcedure
-      .output(AppearanceThemeResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    saveAppearanceTheme: publicProcedure
-      .input(SaveAppearanceThemeInputSchema)
-      .output(AppearanceThemeResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    activateAppearanceTheme: publicProcedure
-      .input(AppearanceThemeIdInputSchema)
-      .output(AppearanceThemeResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    deleteAppearanceTheme: publicProcedure
-      .input(AppearanceThemeIdInputSchema)
-      .output(DeleteAppearanceThemeResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   commandRouter: t.router({
@@ -650,6 +606,30 @@ const appRouter = t.router({
     hookMigrationDiagnostics: publicProcedure
       .input(HookMigrationDiagnosticsInputSchema)
       .output(HookMigrationDiagnosticsSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  appearanceIconRouter: t.router({
+    queryAppearanceIcons: publicProcedure
+      .output(AppearanceIconListResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryActiveAppearanceIcon: publicProcedure
+      .output(AppearanceIconResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    saveAppearanceIcon: publicProcedure
+      .input(SaveAppearanceIconInputSchema)
+      .output(AppearanceIconResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    activateAppearanceIcon: publicProcedure
+      .input(AppearanceIconIdInputSchema)
+      .output(AppearanceIconResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteAppearanceIcon: publicProcedure
+      .input(AppearanceIconIdInputSchema)
+      .output(DeleteAppearanceIconResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resolveAppearanceIcons: publicProcedure
+      .input(ResolveAppearanceIconsInputSchema)
+      .output(ResolvedAppearanceIconListResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   improvementRouter: t.router({
@@ -2072,6 +2052,26 @@ const appRouter = t.router({
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribeSessions: publicProcedure
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  appearanceThemeRouter: t.router({
+    queryAppearanceThemes: publicProcedure
+      .output(AppearanceThemeListResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryActiveAppearanceTheme: publicProcedure
+      .output(AppearanceThemeResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    saveAppearanceTheme: publicProcedure
+      .input(SaveAppearanceThemeInputSchema)
+      .output(AppearanceThemeResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    activateAppearanceTheme: publicProcedure
+      .input(AppearanceThemeIdInputSchema)
+      .output(AppearanceThemeResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteAppearanceTheme: publicProcedure
+      .input(AppearanceThemeIdInputSchema)
+      .output(DeleteAppearanceThemeResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   appPermissionRouter: t.router({
     systemPermissions: publicProcedure

@@ -8,15 +8,15 @@ import { createTRPCClient, httpLink } from '@trpc/client';
 import type { Repository } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { AppearanceIconEntity } from '@/server/lilka/appearance-icons/domain/entities/appearance-icon.entity';
-import { AppearanceThemeEntity } from '@/server/lilka/appearance-themes/domain/entities/appearance-theme.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { AppearanceIconEntity } from '@/server/lilka/icons/domain/entities/appearance-icon.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { AppearanceThemeEntity } from '@/server/lilka/themes/domain/entities/appearance-theme.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { ToolGroupEntity } from '@/server/lilka/tools/domain/entities/tool-group.entity';
 import { ModelPurpose } from '@/server/shared/enums/ai/model-purpose.enum';
@@ -51,8 +51,8 @@ beforeAll(async () => {
       e2eModules['workspace-tools'],
       e2eModules.skills,
       e2eModules.filesystem,
-      e2eModules['appearance-themes'],
-      e2eModules['appearance-icons'],
+      e2eModules['themes'],
+      e2eModules['icons'],
     ],
     { runToolBootstrap: true },
   ));

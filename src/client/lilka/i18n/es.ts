@@ -66,6 +66,8 @@ export const es: Record<string, Message> = {
   'market.appearance.compatibility':
     'La vista previa de apariencia requiere un paquete compatible. Compruebe la disponibilidad de instalación antes de aplicar.',
   'trigger.target.inheritAgent': 'Usar el agente de la conversación',
+  'workshop.tool.inputJsonSchema': 'Esquema JSON de entrada',
+  'workshop.tool.outputJsonSchema': 'Esquema JSON de salida',
   'hooks.dotagents.aria': 'Archivos de hooks DotAgents',
   'hooks.dotagents.title': 'DotAgents · .agents/hooks',
   'hooks.dotagents.help': 'YAML portátil versionado con el proyecto. Exportar escribe los hooks actuales; importar aplica los cambios YAML a este proyecto.',

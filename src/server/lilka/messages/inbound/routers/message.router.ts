@@ -2,10 +2,10 @@ import { BadRequestException, NotFoundException, Optional } from '@nestjs/common
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
 import { z } from 'zod';
-import { SubmitA2uiActionUseCase } from '@/server/lilka/a2ui/domain/use-cases/submit-a2ui-action.use-case';
 import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ConversationContextCheckpointSchema } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
+import { SubmitA2uiActionUseCase } from '@/server/lilka/messages/domain/use-cases/submit-a2ui-action.use-case';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
 import { AgentContract } from '../../domain/contracts/agent.contract';
 import { MessagesRepository } from '../../domain/repositories/messages.repository';

@@ -19,7 +19,7 @@ import { ConversationGenerationRunService } from '@/server/lilka/messages/domain
 import { ConversationGenerationRunRepository } from '@/server/lilka/messages/domain/repositories/conversation-generation-run.repository';
 import type { ConversationGenerationRunEntity } from '@/server/lilka/messages/domain/entities/conversation-generation-run.entity';
 import type { UUID } from '@/server/shared/types/uuid';
-import { desktopStreamBudget, replayStreamBudget } from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import { desktopStreamBudget, replayStreamBudget } from '@/server/shared/helpers/http/stream-resource-budget';
 import { installHttpOwnership } from '@/server/shared/helpers/http/install-http-ownership';
 import { wrapTransportTransformer } from '@/server/shared/helpers/http/http-frame-ledger';
 import { TransportResourceMiddleware } from '@/server/shared/helpers/http/transport-resource.middleware';

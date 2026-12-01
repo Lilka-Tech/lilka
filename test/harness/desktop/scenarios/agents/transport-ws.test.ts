@@ -6,7 +6,7 @@ import WebSocket from 'ws';
 import { attachLocalSubscriptions } from '@/server/shared/helpers/http/local-subscriptions';
 import { BoundedWsSession, WS_SESSION } from '@/server/shared/helpers/http/bounded-ws-session';
 import { TransportResourceMiddleware } from '@/server/shared/helpers/http/transport-resource.middleware';
-import { desktopStreamBudget, replayStreamBudget, reserveStreamBytes } from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import { desktopStreamBudget, replayStreamBudget, reserveStreamBytes } from '@/server/shared/helpers/http/stream-resource-budget';
 import { transportSnapshot, transportOwner, type TransportOwner } from '@/server/shared/helpers/http/transport-owner';
 
 function gate() { let release!: () => void; const promise = new Promise<void>(resolve => { release = resolve; }); return { promise, release }; }

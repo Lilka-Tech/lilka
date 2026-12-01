@@ -1,7 +1,7 @@
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useConversationPresentation } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
-import { metricNumber } from '@/shared/generation-metrics';
+import { metricNumber } from '@/client/lilka/lib/generation-metrics';
 import styles from './GenerationMetricsView.module.css';
 import { type MetricsUsage, resolveGenerationMetrics } from './resolve-generation-metrics';
 

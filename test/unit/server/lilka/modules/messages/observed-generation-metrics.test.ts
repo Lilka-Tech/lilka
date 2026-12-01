@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test';
 import { ObservedGenerationMetrics } from '@/server/lilka/messages/domain/services/observed-generation-metrics';
-import { GenerationMetricsSchema } from '@/shared/schemas/generation-metrics.schema';
+import { GenerationMetricsSchema } from '@/server/shared/schemas/generation-metrics.schema';
 
 it('measures request latency including preparation, ignores tools and subagents for first token', () => {
   let now = 1000;

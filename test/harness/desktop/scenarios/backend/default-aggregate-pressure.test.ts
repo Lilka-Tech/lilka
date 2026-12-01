@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { BoundedEventChannel } from '@/server/lilka/messages/domain/services/bounded-event-channel';
 import { JournalPartBuffer } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
 import { SubagentDialogueCoordinator } from '@/server/lilka/messages/domain/services/subagent-dialogue-coordinator.service';
-import { StreamRunRetention, desktopStreamBudget, streamResourceSnapshot } from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import { StreamRunRetention, desktopStreamBudget, streamResourceSnapshot } from '@/server/shared/helpers/http/stream-resource-budget';
 import { randomUUID } from 'node:crypto';
 import type { UUID } from '@/server/shared/types/uuid';
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));

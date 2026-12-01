@@ -11,7 +11,7 @@ import { ContextSourceOwner } from "@/server/lilka/messages/domain/services/cont
 import {
 	StreamRunRetention,
 	streamResourceSnapshot,
-} from "@/server/lilka/messages/domain/services/stream-resource-budget";
+} from "@/server/shared/helpers/http/stream-resource-budget";
 import type { StoredStreamPart } from "@/server/shared/types/message-generation.type";
 import { createJournalReferenceFixture } from "../../fixtures/datasets/journal-reference";
 async function fixture(

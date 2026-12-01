@@ -76,7 +76,7 @@ describe('D01 D02 D04 regressions; D03 disk-cache partial acceptance', () => {
 it('D01 existing-db lookup migration is idempotent and preserves files', async () => {
   const fixture = await createDataFixture(root('legacy-index'));
   try {
-    const { migrateSkillFileLookupSchema } = await import('../../../../../src/server/lilka/database/initialize-lilka-data-source');
+    const { migrateSkillFileLookupSchema } = await import('../../../../../src/server/lilka/bootstrap/initialize-lilka-data-source');
     await fixture.db.query('DROP INDEX "IDX_skill_file_entity_skillId"');
     await migrateSkillFileLookupSchema(fixture.db);
     await migrateSkillFileLookupSchema(fixture.db);

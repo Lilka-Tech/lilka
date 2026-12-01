@@ -2,9 +2,6 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { getRepositoryToken, TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource, type Repository } from 'typeorm';
-import { A2uiActionAuthorizationService } from '@/server/lilka/a2ui/domain/services/a2ui-action-authorization.service';
-import { A2uiMessageValidationService } from '@/server/lilka/a2ui/domain/services/a2ui-message-validation.service';
-import { SubmitA2uiActionUseCase } from '@/server/lilka/a2ui/domain/use-cases/submit-a2ui-action.use-case';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
@@ -19,6 +16,9 @@ import { ProjectHookDefaultsService } from '@/server/lilka/hooks/domain/services
 import { HooksModule } from '@/server/lilka/hooks/hooks.module';
 import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
+import { A2uiActionAuthorizationService } from '@/server/lilka/messages/domain/services/a2ui-action-authorization.service';
+import { A2uiMessageValidationService } from '@/server/lilka/messages/domain/services/a2ui-message-validation.service';
+import { SubmitA2uiActionUseCase } from '@/server/lilka/messages/domain/use-cases/submit-a2ui-action.use-case';
 import { ModelEnginesModule } from '@/server/lilka/models/model-engines.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';

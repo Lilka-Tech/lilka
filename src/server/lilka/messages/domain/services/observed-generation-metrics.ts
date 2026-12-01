@@ -1,4 +1,4 @@
-import { GenerationMetricsSchema } from '@/shared/schemas/generation-metrics.schema';
+import { GenerationMetricsSchema } from '@/server/shared/schemas/generation-metrics.schema';
 /** Request wall time covers preparation and tools, independently of provider token telemetry. */
 export class ObservedGenerationMetrics {
   private readonly startedAt: number;

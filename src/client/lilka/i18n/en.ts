@@ -47,6 +47,8 @@ export const en: Record<string, Message> = {
     'Native Lilka subagents require a native model executor. ACP delegation through Lilka is not supported by this runtime. Tools provided by the ACP itself follow its own permission policy; Lilka grants do not sandbox them.',
   'market.appearance.compatibility': 'Appearance preview requires a compatible package. Check installation availability before applying.',
   'trigger.target.inheritAgent': 'Use the conversation agent',
+  'workshop.tool.inputJsonSchema': 'Input JSON Schema',
+  'workshop.tool.outputJsonSchema': 'Output JSON Schema',
   'hooks.dotagents.aria': 'DotAgents hook files',
   'hooks.dotagents.title': 'DotAgents · .agents/hooks',
   'hooks.dotagents.help': 'Portable YAML committed with the project. Export writes the current hooks; import applies YAML edits to this project.',

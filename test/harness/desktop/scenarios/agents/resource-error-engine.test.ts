@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
-import { findLocalResourceError } from '@/server/lilka/messages/domain/services/local-resource-error';
+import { findLocalResourceError } from '@/server/shared/helpers/local-resource-error';
 
 test('same-connection SQLite engine FULL is fatal; committed prefix and transaction state remain valid', async () => {
   if (!process.env.LILKA_HARNESS_RUN_ID || !process.env.LILKA_DATA_DIR) throw Error('H01_REQUIRED');

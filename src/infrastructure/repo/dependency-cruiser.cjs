@@ -55,13 +55,11 @@ module.exports = {
           // Managed appearances and skills clean up their marketplace installation row when the
           // owning artifact is removed. This one-way cleanup coupling to marketplace-catalog is
           // intentional and keeps shared/ free of module entities (see appearance-managed-mutations).
-          '^src/server/lilka/appearance-icons/domain/',
-          '^src/server/lilka/appearance-themes/domain/',
+          '^src/server/lilka/icons/domain/',
+          '^src/server/lilka/themes/domain/',
           '^src/server/lilka/skills/domain/',
           // Knowledge portable export/import shares harness filesystem + snapshot sanitization.
           '^src/server/lilka/knowledge-labs/domain/',
-          // A2UI actions resolve the owning agent/conversation capabilities as an orchestration layer.
-          '^src/server/lilka/a2ui/domain/',
           // Secret vault services read the default user settings to scope stored credentials.
           '^src/server/lilka/secrets/domain/',
           // API app modules compose cloud, billing and project services in one deployable process.

@@ -28,7 +28,7 @@ import {ExecutionModelCallEntity} from '@/server/lilka/messages/journal/domain/e
 import {ResponsePartBatchEntity} from '@/server/lilka/messages/journal/domain/entities/response-part-batch.entity';
 import {TraceEventEntity} from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 import {TraceRedactionService} from '@/server/lilka/messages/journal/domain/services/trace-redaction.service';
-import {journalStreamBudget} from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import {journalStreamBudget} from '@/server/shared/helpers/http/stream-resource-budget';
 import {startModelFixture} from '../../fixtures/model-http';
 import {messageText} from '../quality-smoke.mjs';
 const logger:any={info(){},debug(){},warn(){},error(){},setContext(){}};

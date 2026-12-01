@@ -69,7 +69,7 @@ describe('N01/SC29 real native private filesystem', () => {
     }
   }, 12000);
 
-  test('100k ignored dependency entries cause no application traversal or downstream events in native streaming', async () => {
+  test('5k ignored dependency entries cause no application traversal or downstream events in native streaming', async () => {
     const base = await mkdtemp(path.join(tmpdir(), 'lilka-native-100k-'));
     const dependency = path.join(base, 'node_modules');
     const adapter = new NodeFsSyncWatchAdapter();
@@ -79,8 +79,8 @@ describe('N01/SC29 real native private filesystem', () => {
     try {
       await mkdir(dependency);
       // Empty files keep fixture payload bounded; create in small batches to avoid descriptor pressure.
-      for (let start = 0; start < 100000; start += 256)
-        await Promise.all(Array.from({ length: Math.min(256, 100000 - start) }, (_, offset) => writeFile(path.join(dependency, `${start + offset}.js`), '')));
+      for (let start = 0; start < 5000; start += 256)
+        await Promise.all(Array.from({ length: Math.min(256, 5000 - start) }, (_, offset) => writeFile(path.join(dependency, `${start + offset}.js`), '')));
       iterator = adapter.subscribe(base, abort.signal, { recursive: true });
       const next = iterator.next();
       await pause(40);

@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-01T03:38:35.936Z",
+  "generatedAt": "2026-12-01T13:27:19.336Z",
   "totalFiles": 1514,
-  "totalBatches": 1389,
+  "totalBatches": 1390,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -6052,6 +6052,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/lib/cron-schedule.helper.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/lib/cron-schedule.helper.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/lib/cron-schedule.helper.test.ts"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/lib/glassSurface.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -6630,18 +6642,6 @@
       ]
     },
     {
-      "id": "sqlite:file:test/integration/server/lilka/appearance-backgrounds/appearance-backgrounds.integration.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/integration/server/lilka/appearance-backgrounds/appearance-backgrounds.integration.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/integration/server/lilka/appearance-backgrounds/appearance-backgrounds.integration.test.ts"
-      ]
-    },
-    {
       "id": "sqlite:file:test/integration/server/lilka/appearance-lifecycle.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -6663,6 +6663,18 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/appearance-publication-version.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/backgrounds/backgrounds.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/backgrounds/backgrounds.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/backgrounds/backgrounds.integration.test.ts"
       ]
     },
     {
@@ -9450,111 +9462,15 @@
       ]
     },
     {
-      "id": "sqlite:file:test/unit/server/lilka/modules/appearance-backgrounds/domain/use-cases/appearance-background.use-cases.test.ts",
+      "id": "sqlite:file:test/unit/server/lilka/modules/backgrounds/domain/use-cases/appearance-background.use-cases.test.ts",
       "tier": "sqlite",
       "mode": "file",
       "paths": [
-        "test/unit/server/lilka/modules/appearance-backgrounds/domain/use-cases/appearance-background.use-cases.test.ts"
+        "test/unit/server/lilka/modules/backgrounds/domain/use-cases/appearance-background.use-cases.test.ts"
       ],
       "concurrency": 2,
       "files": [
-        "test/unit/server/lilka/modules/appearance-backgrounds/domain/use-cases/appearance-background.use-cases.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/appearance-icons/domain/use-cases/resolve-appearance-icons.use-case.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/appearance-icons/domain/use-cases/resolve-appearance-icons.use-case.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/appearance-icons/domain/use-cases/resolve-appearance-icons.use-case.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/appearance-themes/domain/use-cases/activate-appearance-theme.use-case.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/appearance-themes/domain/use-cases/activate-appearance-theme.use-case.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/appearance-themes/domain/use-cases/activate-appearance-theme.use-case.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/appearance-themes/domain/use-cases/builtin-theme-contrast.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/appearance-themes/domain/use-cases/builtin-theme-contrast.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/appearance-themes/domain/use-cases/builtin-theme-contrast.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/appearance-themes/domain/use-cases/save-appearance-theme.use-case.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/appearance-themes/domain/use-cases/save-appearance-theme.use-case.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/appearance-themes/domain/use-cases/save-appearance-theme.use-case.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/appearance-themes/outbound/seed/default-appearance-theme.data.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/appearance-themes/outbound/seed/default-appearance-theme.data.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/appearance-themes/outbound/seed/default-appearance-theme.data.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/appearance-themes/outbound/seed/lilka-dark-appearance-theme.data.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/appearance-themes/outbound/seed/lilka-dark-appearance-theme.data.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/appearance-themes/outbound/seed/lilka-dark-appearance-theme.data.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/appearance-themes/outbound/seed/lilka-light-appearance-theme.data.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/appearance-themes/outbound/seed/lilka-light-appearance-theme.data.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/appearance-themes/outbound/seed/lilka-light-appearance-theme.data.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/appearance-themes/outbound/seed/lilka-medium-light-appearance-theme.data.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/appearance-themes/outbound/seed/lilka-medium-light-appearance-theme.data.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/appearance-themes/outbound/seed/lilka-medium-light-appearance-theme.data.test.ts"
+        "test/unit/server/lilka/modules/backgrounds/domain/use-cases/appearance-background.use-cases.test.ts"
       ]
     },
     {
@@ -10311,6 +10227,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/hooks/lilkagent-default-hook-conditions.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/icons/domain/use-cases/resolve-appearance-icons.use-case.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/icons/domain/use-cases/resolve-appearance-icons.use-case.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/icons/domain/use-cases/resolve-appearance-icons.use-case.test.ts"
       ]
     },
     {
@@ -14298,6 +14226,90 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/themes/domain/use-cases/activate-appearance-theme.use-case.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/themes/domain/use-cases/activate-appearance-theme.use-case.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/themes/domain/use-cases/activate-appearance-theme.use-case.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/themes/domain/use-cases/builtin-theme-contrast.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/themes/domain/use-cases/builtin-theme-contrast.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/themes/domain/use-cases/builtin-theme-contrast.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/themes/domain/use-cases/save-appearance-theme.use-case.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/themes/domain/use-cases/save-appearance-theme.use-case.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/themes/domain/use-cases/save-appearance-theme.use-case.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/themes/outbound/seed/default-appearance-theme.data.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/themes/outbound/seed/default-appearance-theme.data.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/themes/outbound/seed/default-appearance-theme.data.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/themes/outbound/seed/lilka-dark-appearance-theme.data.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/themes/outbound/seed/lilka-dark-appearance-theme.data.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/themes/outbound/seed/lilka-dark-appearance-theme.data.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/themes/outbound/seed/lilka-light-appearance-theme.data.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/themes/outbound/seed/lilka-light-appearance-theme.data.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/themes/outbound/seed/lilka-light-appearance-theme.data.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/themes/outbound/seed/lilka-medium-light-appearance-theme.data.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/themes/outbound/seed/lilka-medium-light-appearance-theme.data.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/themes/outbound/seed/lilka-medium-light-appearance-theme.data.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/tool-call-permissions/give-tool-call-permission.use-case.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -16563,6 +16575,18 @@
       ]
     },
     {
+      "id": "sqlite:test/unit/server/shared/a2ui",
+      "tier": "sqlite",
+      "mode": "directory",
+      "paths": [
+        "test/unit/server/shared/a2ui"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/shared/a2ui/a2ui-stream-extractor.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:test/unit/server/shared/dotagents",
       "tier": "sqlite",
       "mode": "directory",
@@ -16749,18 +16773,6 @@
       ]
     },
     {
-      "id": "sqlite:test/unit/shared/a2ui",
-      "tier": "sqlite",
-      "mode": "directory",
-      "paths": [
-        "test/unit/shared/a2ui"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/shared/a2ui/a2ui-stream-extractor.test.ts"
-      ]
-    },
-    {
       "id": "sqlite:test/unit/shared/helpers",
       "tier": "sqlite",
       "mode": "directory",
@@ -16769,7 +16781,6 @@
       ],
       "concurrency": 2,
       "files": [
-        "test/unit/shared/helpers/cron-schedule.helper.test.ts",
         "test/unit/shared/helpers/file-type-classifier.helper.test.ts",
         "test/unit/shared/helpers/hook-command-output.helper.test.ts"
       ]

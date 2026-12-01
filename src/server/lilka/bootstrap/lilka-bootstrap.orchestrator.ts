@@ -1,6 +1,7 @@
-import { Injectable, type OnApplicationBootstrap, Optional } from '@nestjs/common';
-import { ModuleRef } from '@nestjs/core';
+import { Injectable, type OnApplicationBootstrap, type OnModuleDestroy, Optional } from '@nestjs/common';
+import { HttpAdapterHost, ModuleRef } from '@nestjs/core';
 import { InjectDataSource } from '@nestjs/typeorm';
+import { type Subscription, take } from 'rxjs';
 import { DataSource } from 'typeorm';
 import { LocalBootstrapState } from '@/server/shared/database/local-bootstrap-state.service';
 import { withSkillStartupPhase } from '@/server/shared/helpers/skill-startup-observability';
@@ -19,8 +20,9 @@ import { PostListenBootstrapRunner } from './post-listen-bootstrap.runner';
 
 /** Serializes minimal pre-listen repair, then post-listen migrations and canonical seeds. */
 @Injectable()
-export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap {
+export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap, OnModuleDestroy {
   private deferredBootstrap?: Promise<void>;
+  private listenSubscription?: Subscription;
 
   constructor(
     private readonly moduleRef: ModuleRef,
@@ -28,6 +30,7 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap {
     private readonly runtimeRegistration: TriggerRuntimeRegistrationAdapter,
     @Optional() private readonly historyTriggers?: HistoryTriggerService,
     @Optional() private readonly bootstrapState?: LocalBootstrapState,
+    @Optional() private readonly adapterHost?: HttpAdapterHost,
     @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
   ) {}
 
@@ -36,6 +39,20 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap {
       // Default projects may create their assistant before deferred migration runs.
       await this.moduleRef.get(CoreSkillsSeed, { strict: false }).runBootstrap();
     });
+    // Canonical seeding starts only after the HTTP server accepts connections.
+    if (this.listenSubscription) return;
+    if (!this.adapterHost || this.adapterHost.listening) {
+      void this.runDeferredBootstrap();
+      return;
+    }
+    this.listenSubscription = this.adapterHost.listen$.pipe(take(1)).subscribe(() => {
+      void this.runDeferredBootstrap();
+    });
+  }
+
+  onModuleDestroy(): void {
+    this.listenSubscription?.unsubscribe();
+    this.listenSubscription = undefined;
   }
 
   runDeferredBootstrap(): Promise<void> {

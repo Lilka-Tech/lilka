@@ -304,7 +304,7 @@ test('actual SDK real SQLite dialogue quota rolls back and stops without a secon
     expect((await db.query('SELECT usedRows FROM subagent_dialogue_storage_budget'))[0].usedRows).toBe(1);
     coordinator.cancelAll(runId);
     await coordinator.onModuleDestroy();
-    const { dialogueResourceSnapshot } = await import('@/server/lilka/messages/domain/services/stream-resource-budget');
+    const { dialogueResourceSnapshot } = await import('@/server/shared/helpers/http/stream-resource-budget');
     expect(dialogueResourceSnapshot().usedBytes).toBe(0);
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(fixture.events.filter((event) => event.type === 'accepted')).toHaveLength(1);

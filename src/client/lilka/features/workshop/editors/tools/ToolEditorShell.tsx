@@ -681,9 +681,9 @@ function GuidedToolEditor({
       ) : null}
       <div style={gridStyle}>
         <div style={labelStyle}>
-          Input JSON Schema
+          {uiText('workshop.tool.inputJsonSchema')}
           <SecretReferenceTextarea
-            aria-label="Input JSON Schema"
+            aria-label={uiText('workshop.tool.inputJsonSchema')}
             projectId={projectId}
             extraSecretNames={extraSecretNames}
             style={editorStyle}
@@ -698,9 +698,9 @@ function GuidedToolEditor({
           />
         </div>
         <div style={labelStyle}>
-          Output JSON Schema
+          {uiText('workshop.tool.outputJsonSchema')}
           <SecretReferenceTextarea
-            aria-label="Output JSON Schema"
+            aria-label={uiText('workshop.tool.outputJsonSchema')}
             projectId={projectId}
             extraSecretNames={extraSecretNames}
             style={editorStyle}

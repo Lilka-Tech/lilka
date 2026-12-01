@@ -20,11 +20,8 @@ import { AcpsModule } from './acps/acps.module';
 import { AgencyModule } from './agencies/agencies.module';
 import { AgentsModule } from './agents/agents.module';
 import { AgentCapabilitiesModule } from './agents/capabilities/agent-capabilities.module';
-import { AppearanceBackgroundsModule } from './appearance-backgrounds/appearance-backgrounds.module';
-import { AppearanceIconsModule } from './appearance-icons/appearance-icons.module';
-import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
+import { BackgroundsModule } from './backgrounds/backgrounds.module';
 import { LilkaBootstrapOrchestrator } from './bootstrap/lilka-bootstrap.orchestrator';
-import { LilkaDeferredBootstrapLauncher } from './bootstrap/lilka-deferred-bootstrap.launcher';
 import { PostListenBootstrapRunner } from './bootstrap/post-listen-bootstrap.runner';
 import { CommandsModule } from './commands/commands.module';
 import { ConnectorsModule } from './connectors/connectors.module';
@@ -34,6 +31,7 @@ import { FilesystemModule } from './filesystem/filesystem.module';
 import { FreeSetupModule } from './free-setup/free-setup.module';
 import { HarnessModule } from './harness/harness.module';
 import { HooksModule } from './hooks/hooks.module';
+import { IconsModule } from './icons/icons.module';
 import { ImprovementsModule } from './improvements/improvements.module';
 import { KnowledgeLabsModule } from './knowledge-labs/knowledge-labs.module';
 import { LspModule } from './lsp/lsp.module';
@@ -55,6 +53,7 @@ import { SkillsModule } from './skills/skills.module';
 import { StepsModule } from './steps/steps.module';
 import { TasksModule } from './tasks/tasks.module';
 import { TerminalModule } from './terminal/terminal.module';
+import { ThemesModule } from './themes/themes.module';
 import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
@@ -105,9 +104,9 @@ const DomainModules = [
   AcpsModule,
   AgencyModule,
   AgentsModule,
-  AppearanceBackgroundsModule,
-  AppearanceIconsModule,
-  AppearanceThemesModule,
+  BackgroundsModule,
+  IconsModule,
+  ThemesModule,
   CommandsModule,
   ConversationsModule,
   FilesystemModule,
@@ -181,13 +180,6 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
     ...DomainModules,
   ],
   controllers: [DesktopHealthController],
-  providers: [
-    LilkaBootstrapOrchestrator,
-    LilkaDeferredBootstrapLauncher,
-    PostListenBootstrapRunner,
-    DatabaseReadinessService,
-    TransportResourceMiddleware,
-    SqliteQueryIsolationMiddleware,
-  ],
+  providers: [LilkaBootstrapOrchestrator, PostListenBootstrapRunner, DatabaseReadinessService, TransportResourceMiddleware, SqliteQueryIsolationMiddleware],
 })
 export class AppModule {}

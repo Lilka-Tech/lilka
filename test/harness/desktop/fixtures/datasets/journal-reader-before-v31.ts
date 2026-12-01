@@ -7,7 +7,7 @@ import type { JournalTranscriptReferencePart } from '@/server/shared/types/messa
 import { resolvePrivateMemoryPrincipal } from '@/server/shared/helpers/private-memory-principal.helper';
 import { transportOwner } from '@/server/shared/helpers/http/transport-owner';
 import { UserSettingsContract } from '@/server/lilka/messages/domain/contracts/user-settings.contract';
-import { replayStreamBudget, reserveStreamBytes, StreamCapacityError } from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import { replayStreamBudget, reserveStreamBytes, StreamCapacityError } from '@/server/shared/helpers/http/stream-resource-budget';
 
 export type MessageJournalReferenceInput = {
   messageId: string; conversationId?: string; taskId?: string; principalId?: string; projectId?: string | null;

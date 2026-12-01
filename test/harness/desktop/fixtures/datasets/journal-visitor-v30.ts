@@ -1,7 +1,7 @@
 // Frozen V30 method comparator; source SHA256 d86a51a528bfdb37d207de6809921d3a6cec831e9bc45325d001d208601cccd9; method bytes copied verbatim before V31. Test-only, no product dispatch.
 import {createHash} from "node:crypto";
 import type {DataSource} from "typeorm";
-import {replayStreamBudget,reserveStreamBytes} from "@/server/lilka/messages/domain/services/stream-resource-budget";
+import {replayStreamBudget,reserveStreamBytes} from "@/server/shared/helpers/http/stream-resource-budget";
 import {JournalReplayCursorError} from "@/server/lilka/messages/journal/application/services/execution-journal.service";
 export class JournalVisitorV30 { constructor(private readonly dataSource:DataSource){}
   async visitCommittedConversationParts(
