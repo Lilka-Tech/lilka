@@ -1,0 +1,53 @@
+.card {
+  padding: 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  display: grid;
+  gap: 10px;
+}
+
+.summaryCard {
+  padding: 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: var(--lk-accent-soft);
+}
+
+.cardSpaced {
+  padding: 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.cardFlush {
+  padding: 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  display: grid;
+  gap: 10px;
+  margin-top: 0;
+}
+
+.flexOne {
+  flex: 1;
+}
+
+.agentName {
+  flex: 1;
+  min-width: 120px;
+}
+
+.dialogBody {
+  display: grid;
+  gap: 14px;
+}
+
+.paragraph {
+  margin: 0;
+}

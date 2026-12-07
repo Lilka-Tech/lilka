@@ -33,6 +33,29 @@
   border-radius: 6px;
   font: 700 11px var(--lk-ff);
   cursor: pointer;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+}
+
+.segment[data-active='true'] {
+  border: 1px solid var(--lk-accent);
+  background: var(--lk-accent-soft);
+  color: var(--lk-accent);
+}
+
+.parallelTaskTextarea {
+  height: 58px;
+  padding: 8px;
+  resize: vertical;
+  line-height: 1.35;
+}
+
+.descriptionTextarea {
+  height: 154px;
+  padding: 10px;
+  resize: vertical;
+  line-height: 1.45;
 }
 
 .stepCard {
@@ -42,6 +65,19 @@
   box-sizing: border-box;
   background: var(--lk-panel-solid);
   border-radius: 10px;
+  z-index: 1;
+  border: 1px solid var(--lk-border-strong);
+  box-shadow: var(--lk-sh-1);
+}
+
+.stepCard[data-selected='true'] {
+  z-index: 2;
+  border-color: var(--lk-accent);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--lk-accent) 16%, transparent);
+}
+
+.stepCard[data-invalid='true'] {
+  border-color: var(--lk-err);
 }
 
 .stepCardButton {
@@ -58,6 +94,11 @@
   display: block;
   text-transform: uppercase;
   letter-spacing: 0.4px;
+  color: var(--lk-accent);
+}
+
+.stepKindLabel[data-terminal='true'] {
+  color: var(--lk-fg-3);
 }
 
 .stepName {
@@ -175,6 +216,15 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  border: 1px solid var(--lk-border-strong);
+}
+
+.monitorNode[data-terminal='true'] {
+  border-color: color-mix(in srgb, var(--lk-ok) 45%, var(--lk-border));
+}
+
+.monitorNode[data-failure='true'] {
+  border-color: color-mix(in srgb, var(--lk-err) 55%, var(--lk-border));
 }
 
 .monitorHeader {
@@ -188,6 +238,15 @@
   display: block;
   text-transform: uppercase;
   letter-spacing: 0.4px;
+  color: var(--lk-accent);
+}
+
+.monitorKindLabel[data-terminal='true'] {
+  color: var(--lk-fg-3);
+}
+
+.monitorKindLabel[data-failure='true'] {
+  color: var(--lk-err);
 }
 
 .monitorNameRow {
@@ -282,6 +341,16 @@
   min-height: 0;
   overflow: hidden;
   touch-action: none;
+  cursor: grab;
+  background: var(--lk-bg-2);
+}
+
+.canvas[data-panning='true'] {
+  cursor: grabbing;
+}
+
+.canvas[data-monitor='true'] {
+  background: transparent;
 }
 
 .flowContent {

@@ -1,0 +1,138 @@
+.main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--lk-bg-2);
+}
+
+.mainCentered {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--lk-bg-2);
+  align-items: center;
+  justify-content: center;
+}
+
+.empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.monitorLoading {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: var(--lk-fg-3);
+  font-size: 12.5px;
+}
+
+.agencyList {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.agencyListRail {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 0 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.management {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  background: var(--lk-bg-2);
+}
+
+.agencySidebarSection {
+  flex-shrink: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sidebarHeaderSlot {
+  flex-shrink: 0;
+}
+
+.loadingList {
+  padding: 8px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skeleton {
+  height: 40px;
+  border-radius: 6px;
+  background: var(--lk-bg-3);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.listMessage {
+  padding: 18px 10px;
+  text-align: center;
+}
+
+.resizeHandle {
+  width: 10px;
+  margin-inline: -5px;
+  flex-shrink: 0;
+  z-index: 5;
+  cursor: col-resize;
+  background: linear-gradient(to right, transparent 4px, var(--lk-border) 4px, var(--lk-border) 5px, transparent 5px);
+}
+
+.resizeHandle[data-resizing='true'] {
+  background: linear-gradient(to right, transparent 4px, var(--lk-accent) 4px, var(--lk-accent) 6px, transparent 6px);
+}
+
+.workMain {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  background: var(--lk-bg);
+}
+
+.searchFooter {
+  flex-shrink: 0;
+  border-top: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+}
+
+.searchWrap {
+  position: relative;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--lk-fg-3);
+}

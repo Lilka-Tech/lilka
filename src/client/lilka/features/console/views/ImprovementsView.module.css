@@ -1,0 +1,107 @@
+.embeddedPanel {
+  width: 100%;
+}
+
+.proposalList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.proposalRow {
+  width: 100%;
+  border: 1px solid color-mix(in srgb, var(--lk-border) 72%, transparent);
+  border-radius: 16px;
+  padding: 18px 20px;
+  background: var(--lk-bg-2);
+  text-align: left;
+  cursor: pointer;
+  color: var(--lk-fg);
+  font-family: var(--lk-ff);
+}
+
+.statGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.filterRow {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.preferenceList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.filterButton {
+  border: 1px solid var(--lk-border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.filterCreateButton {
+  margin-left: auto;
+}
+
+.statCard {
+  border: 1px solid color-mix(in srgb, var(--lk-border) 72%, transparent);
+  border-radius: 16px;
+  background: var(--lk-bg-2);
+  padding: 8px 10px;
+  text-align: center;
+}
+
+.statLabel {
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.statValue {
+  margin-top: 2px;
+}
+
+.proposalRowHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.targetLabel {
+  margin-left: auto;
+}
+
+.proposalTitle {
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+
+.proposalTarget {
+  margin-bottom: 4px;
+}
+
+.proposalRationale {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.preferenceText {
+  min-width: 0;
+}
+
+.preferenceHelp {
+  margin-top: 4px;
+}

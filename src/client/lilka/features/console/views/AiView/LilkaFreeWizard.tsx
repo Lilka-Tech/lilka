@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -10,14 +10,7 @@ import { openExternalUrl } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
 import { Inline, Grid } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
-
-const cardStyle: CSSProperties = {
-  padding: 12,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 'var(--lk-r-sm)',
-  display: 'grid',
-  gap: 10,
-};
+import styles from './LilkaFreeWizard.module.css';
 
 type ApiKeyStep = {
   provider: string;
@@ -55,16 +48,9 @@ export function LilkaFreeWizard() {
   if (setup.isLoading || configured) return null;
   return (
     <>
-      <div
-        style={{
-          ...cardStyle,
-          display: 'flex',
-          alignItems: 'center',
-          background: 'var(--lk-accent-soft)',
-        }}
-      >
+      <div className={styles.summaryCard}>
         <Icon name="Model" size="sm" aria-hidden />
-        <div style={{ flex: 1 }}>
+        <div className={styles.flexOne}>
           <strong>{uiText('lilkaFree.name')}</strong>
           <Text as="div" size={12} tone="muted">{uiText('lilkaFree.automaticDefaults')}</Text>
         </div>
@@ -218,20 +204,20 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog open onClose={onClose} pending={applyKey.isPending} width={560} title={uiText('lilkaFree.setup')}>
-      <div style={{ display: 'grid', gap: 14 }}>
+      <div className={styles.dialogBody}>
         <InlineStatus compact>{uiText('lilkaFree.automaticDefaults')}</InlineStatus>
         {setup.isLoading && <InlineStatus>{uiText('lilkaFree.loading')}</InlineStatus>}
         {setup.isError && <InlineStatus tone="error">{setup.error?.message ?? uiText('lilkaFree.loadFailed')}</InlineStatus>}
         {error && <InlineStatus tone="error">{error}</InlineStatus>}
         {phase === 'intro' && setup.data && (
           <>
-            <p style={{ margin: 0 }}>{uiText('lilkaFree.guidedIntro')}</p>
-            <div style={cardStyle}>
+            <p className={styles.paragraph}>{uiText('lilkaFree.guidedIntro')}</p>
+            <div className={styles.card}>
               <strong>{uiText('lilkaFree.acpAgents')}</strong>
-              <Text as="p" size={13} style={{ margin: 0 }}>{uiText('lilkaFree.acpHelp')}</Text>
+              <Text as="p" size={13} className={styles.paragraph}>{uiText('lilkaFree.acpHelp')}</Text>
               {setup.data.acps.map((agent) => (
                 <Inline key={agent.registryId} align="center" gap={8} wrap>
-                  <span style={{ flex: 1, minWidth: 120 }}>{agent.name}</span>
+                  <span className={styles.agentName}>{agent.name}</span>
                   <Chip tone={agent.healthy ? 'ok' : 'default'}>
                     {uiText(agent.healthy ? 'components.connected.ef40db' : agent.installed ? 'lilkaFree.loginPending' : 'lilkaFree.notInstalled')}
                   </Chip>
@@ -261,10 +247,10 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
             </Button>
             <details>
               <summary>{uiText('lilkaFree.manageKeys')}</summary>
-              <div style={{ ...cardStyle, marginTop: 8 }}>
+              <div className={styles.cardSpaced}>
                 {setup.data.apiKeys.map((step) => (
                   <Inline key={step.provider} align="center" gap={8}>
-                    <span style={{ flex: 1 }}>{step.displayName}</span>
+                    <span className={styles.flexOne}>{step.displayName}</span>
                     {step.configured && <Chip tone="ok">{uiText('lilkaFree.configured')}</Chip>}
                     <Button size="sm" disabled={busy} onClick={() => startKeys([step], false)}>
                       {uiText('lilkaFree.enterKey')}
@@ -281,13 +267,13 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
             {connecting && <InlineStatus>{uiText('lilkaFree.loginStarting')}</InlineStatus>}
             {report && (
               <>
-                <div style={cardStyle}>
+                <div className={styles.card}>
                   {report.acps.map((agent) => (
                     <Grid key={agent.registryId} gap={4}>
                       <Inline
                         align="center" gap={8}
                       >
-                        <span style={{ flex: 1 }}>{setup.data?.acps.find((step) => step.registryId === agent.registryId)?.name ?? agent.registryId}</span>
+                        <span className={styles.flexOne}>{setup.data?.acps.find((step) => step.registryId === agent.registryId)?.name ?? agent.registryId}</span>
                         <Chip tone={agent.healthy ? 'ok' : 'default'}>
                           {uiText(agent.healthy ? 'components.connected.ef40db' : agent.installed ? 'lilkaFree.loginPending' : 'lilkaFree.notInstalled')}
                         </Chip>
@@ -314,7 +300,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
                   ))}
                 </div>
                 {installConfirm && (
-                  <div style={{ ...cardStyle, marginTop: 0 }}>
+                  <div className={styles.cardFlush}>
                     <InlineStatus compact>{uiText('lilkaFree.installConsent', { name: installConfirm.name })}</InlineStatus>
                     <Inline justify="end" gap={8} align="stretch">
                       <Button variant="ghost" size="sm" disabled={installAcp.isPending} onClick={() => setInstallConfirm(null)}>
@@ -326,7 +312,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
                     </Inline>
                   </div>
                 )}
-                <div style={cardStyle}>
+                <div className={styles.card}>
                   <span>{setup.data?.oauth.find((step) => step.provider === report.oauth.provider)?.displayName ?? report.oauth.provider}</span>
                   {report.oauth.connected ? (
                     <Chip tone="ok">{uiText('components.connected.ef40db')}</Chip>
@@ -369,7 +355,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
         {phase === 'done' && (
           <>
             <InlineStatus tone={hasResource ? 'success' : 'warning'}>{uiText(hasResource ? 'lilkaFree.setupFinished' : 'lilkaFree.noResources')}</InlineStatus>
-            <p style={{ margin: 0 }}>{uiText('lilkaFree.completionHelp')}</p>
+            <p className={styles.paragraph}>{uiText('lilkaFree.completionHelp')}</p>
             <Button variant="primary" onClick={onClose}>
               {uiText('components.done.431092')}
             </Button>
@@ -403,7 +389,7 @@ function ApiKeyInput({
   }, []);
   return (
     <form
-      style={cardStyle}
+      className={styles.card}
       onSubmit={(event) => {
         event.preventDefault();
         if (apiKey.trim() && !saving) void onSave(apiKey.trim());
@@ -411,7 +397,7 @@ function ApiKeyInput({
     >
       <Text as="span" size={12} tone="muted">{uiText('lilkaFree.keyProgress', { current: index + 1, total })}</Text>
       <strong>{step.displayName}</strong>
-      <Text as="p" size={13} style={{ margin: 0 }}>{uiText('lilkaFree.apiKeysHelp')}</Text>
+      <Text as="p" size={13} className={styles.paragraph}>{uiText('lilkaFree.apiKeysHelp')}</Text>
       <Button variant="ghost" size="sm" disabled={saving} onClick={() => openExternalUrl(step.keyCreationUrl)}>
         {uiText('lilkaFree.openSite')}
       </Button>

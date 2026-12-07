@@ -1,0 +1,64 @@
+.root {
+  flex: 1;
+  min-height: 0;
+}
+
+.newProjectButton {
+  width: 100%;
+  justify-content: center;
+}
+
+.searchSection {
+  padding: 0 10px;
+  margin-bottom: 6px;
+}
+
+.searchWrap {
+  position: relative;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--lk-fg-3);
+}
+
+.formSection {
+  padding: 0 10px;
+  margin-bottom: 8px;
+}
+
+.formCard {
+  background: var(--lk-bg);
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.list {
+  padding: 6px 8px;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.projectRow {
+  position: relative;
+  min-width: 0;
+}
+
+.projectItem {
+  flex: 1;
+  min-width: 0;
+}
+
+.actionsWrap {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+}

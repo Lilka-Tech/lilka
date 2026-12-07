@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -12,6 +12,7 @@ import type { ListingSummary } from './types';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './MarketplacePreviewDialog.module.css';
 
 type MarketplacePreviewItem = ListingSummary & {
   sourceLabel?: string;
@@ -33,49 +34,6 @@ export interface MarketplacePreviewDialogProps {
   onClose: () => void;
   onInstall: (item: MarketplacePreviewItem) => void;
 }
-
-const labelStyle: CSSProperties = {
-  fontSize: 10.5,
-  color: 'var(--lk-fg-4)',
-  textTransform: 'uppercase',
-  letterSpacing: 0.6,
-  fontWeight: 600,
-  overflowWrap: 'anywhere',
-};
-
-const metricGridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 148px), 1fr))',
-  gap: 10,
-};
-
-const metricStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  padding: '10px 12px',
-  background: 'var(--lk-bg-2)',
-};
-
-const protectedStyle: CSSProperties = {
-  border: '1px dashed var(--lk-border-strong)',
-  borderRadius: 8,
-  padding: 12,
-  background: 'var(--lk-bg-2)',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  color: 'var(--lk-fg-3)',
-  fontSize: 12,
-  lineHeight: 1.45,
-  minWidth: 0,
-  overflowWrap: 'anywhere',
-};
-
-const modalBodyStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 16,
-};
 
 export function MarketplacePreviewDialog({ item, isInstalling = false, installError, onClose, onInstall }: MarketplacePreviewDialogProps) {
   const isAppearanceSelection = Boolean(item.appearanceThemeId || item.appearanceIconThemeId);
@@ -103,30 +61,24 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
       width={720}
       describedById={descriptionId}
       title={
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+        <span className={styles.dialogTitle}>
           <Icon name={marketplaceTypeIcon(item.type)} size="sm" aria-hidden="true" />
           {uiText('components.preview.of.f67959')} {item.title}
         </span>
       }
       description={
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <span className={styles.dialogDescription}>
           {uiText('components.by.0e4434')} {sellerLabel}
-          <Chip tone={item.type === 'agency' ? 'accent' : 'default'} style={{ fontSize: 10, height: 18 }}>
+          <Chip tone={item.type === 'agency' ? 'accent' : 'default'} className={styles.chipMedium}>
             {kindLabel(item.type)}
           </Chip>
-          {item.sourceLabel && <Chip style={{ fontSize: 10, height: 18 }}>{item.sourceLabel}</Chip>}
+          {item.sourceLabel && <Chip className={styles.chipMedium}>{item.sourceLabel}</Chip>}
         </span>
       }
       footer={
         <>
           <Text
-            as="div" size={12} weight={600} style={{
-              marginRight: 'auto',
-              minWidth: 0,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
+            as="div" size={12} weight={600} className={styles.footerSource}
             title={item.sourceLabel ?? kindLabel(item.type)}
           >
             {item.sourceLabel ?? kindLabel(item.type)}
@@ -140,28 +92,21 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
         </>
       }
     >
-      <div style={modalBodyStyle}>
+      <div className={styles.modalBody}>
         {item.type === 'theme' && <ThemePalettePreview tokens={item.themePreviewTokens} />}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr',
-            gap: 14,
-            alignItems: 'stretch',
-          }}
-        >
+        <div className={styles.previewGrid}>
           <Stack as="section" gap={8}>
-            <div style={labelStyle}>{uiText('console.public.description.4c74e2')}</div>
-            <Text as="div" size={13} tone="secondary" style={{ lineHeight: 1.55, overflowWrap: 'anywhere' }}>{item.description}</Text>
-            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 4, minWidth: 0 }}>
+            <div className={styles.label}>{uiText('console.public.description.4c74e2')}</div>
+            <Text as="div" size={13} tone="secondary" className={styles.descriptionText}>{item.description}</Text>
+            <div className={styles.tagsRow}>
               {item.tags.length > 0 ? (
                 item.tags.map((tag) => (
-                  <Chip key={tag} style={{ fontSize: 10, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }} title={tag}>
+                  <Chip key={tag} className={styles.tagChip} title={tag}>
                     {tag}
                   </Chip>
                 ))
               ) : (
-                <Chip style={{ fontSize: 10 }}>{uiText('console.no.public.tags.61e0eb')}</Chip>
+                <Chip className={styles.chipSmall}>{uiText('console.no.public.tags.61e0eb')}</Chip>
               )}
             </div>
           </Stack>
@@ -173,21 +118,21 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
           )}
         </div>
 
-        <div style={metricGridStyle}>
+        <div className={styles.metricGrid}>
           <Metric label={uiText('components.usage.2483c7')} value={item.downloadCount} detail={uiText('console.installs.0853da')} />
           <Metric label={uiText('console.comments.6fe305')} value={0} detail={uiText('console.none.published.a9c109')} />
           <Metric label={uiText('components.source.d8ecad')} value={item.sourceLabel ?? kindLabel(item.type)} detail={kindLabel(item.type)} />
         </div>
 
-        <div style={protectedStyle}>
+        <div className={styles.protectedNote}>
           <Icon name="Lock" size="sm" />
           <span>{uiText('console.the.preview.shows.public.information.only.internal.prompts.credentials.a6fd43')}</span>
         </div>
 
         <Stack as="section" gap={8}>
-          <div style={labelStyle}>{uiText('console.public.comments.e88446')}</div>
+          <div className={styles.label}>{uiText('console.public.comments.e88446')}</div>
           <Panel
-            as="div" tone="muted" radius={8} padding={12} style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}
+            as="div" tone="muted" radius={8} padding={12} className={styles.commentsPanel}
           >
             {uiText('console.no.public.comments.on.this.listing.d07459')}
           </Panel>
@@ -218,22 +163,15 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
 
 function Metric({ label, value, detail }: { label: string; value: ReactNode; detail: string }) {
   return (
-    <div style={metricStyle}>
-      <div style={labelStyle}>{label}</div>
+    <div className={styles.metric}>
+      <div className={styles.label}>{label}</div>
       <Text
-        as="div" size={16} style={{
-          fontWeight: 650,
-          marginTop: 5,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          minWidth: 0,
-        }}
+        as="div" size={16} className={styles.metricValue}
         title={String(value)}
       >
         {value}
       </Text>
-      <Text as="div" size={11} tone="muted" style={{ marginTop: 1, overflowWrap: 'anywhere' }}>{detail}</Text>
+      <Text as="div" size={11} tone="muted" className={styles.metricDetail}>{detail}</Text>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -14,6 +14,7 @@ import type { SkillFileResponse, SkillGroupResponse, SkillResponse } from '@/ser
 import { buildScriptSkillFiles, type ScriptSkillDraft } from './script-skill-draft';
 import { Stack, Grid, Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './SkillEditorPanel.module.css';
 
 const labelStyle = consoleLabelStyle;
 const sectionBodyStyle = consoleSectionBodyStyle;
@@ -27,42 +28,6 @@ scripts:
     description: Run skill script
     requires_approval: false
 `;
-
-const fileListStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-  display: 'flex',
-  flexDirection: 'column',
-  minHeight: 180,
-  maxHeight: 'min(52vh, 520px)',
-  overflowX: 'hidden',
-  overflowY: 'auto',
-};
-
-const fileButtonBaseStyle: CSSProperties = {
-  border: 0,
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'transparent',
-  color: 'var(--lk-fg-2)',
-  cursor: 'pointer',
-  fontFamily: 'var(--lk-ff-mono)',
-  fontSize: 11,
-  lineHeight: 1.4,
-  padding: '8px 10px',
-  textAlign: 'left',
-  width: '100%',
-  overflowWrap: 'anywhere',
-  whiteSpace: 'normal',
-};
-
-const fileEditorGridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
-  gap: 12,
-  minHeight: 420,
-  minWidth: 0,
-};
 
 export interface SkillEditorPanelProps {
   skill: SkillResponse | null;
@@ -444,7 +409,7 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
                 {deleteSkillMutation.isPending ? uiText('components.removing.skill.d48faf') : uiText('console.remove.skill.a07e01')}
               </Button>
             )}
-            <div style={{ flex: 1 }} />
+            <div className={styles.spacer} />
             <Button
               variant="primary"
               size="sm"
@@ -565,21 +530,21 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
           subtitle={uiText('console.file.versioned.with.the.skill.283798', { value0: files.length, count: files.length })}
           right={<Chip className="lk-mono">{files.length}</Chip>}
         >
-          <div style={fileEditorGridStyle}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
-              <div style={fileListStyle}>
+          <div className={styles.fileEditorGrid}>
+            <div className={styles.fileColumn}>
+              <div className={styles.fileList}>
                 {skillFilesQuery.isLoading && (
-                  <InlineStatus compact style={{ margin: 10 }}>
+                  <InlineStatus compact className={styles.statusInset}>
                     {uiText('console.loading.versioned.skill.files.eb6984')}
                   </InlineStatus>
                 )}
                 {skillFilesQuery.isError && (
-                  <InlineStatus tone="error" compact style={{ margin: 10 }}>
+                  <InlineStatus tone="error" compact className={styles.statusInset}>
                     {uiText('console.could.not.load.this.skill.s.files.try.selecting.5c74d2')}
                   </InlineStatus>
                 )}
                 {!skillFilesQuery.isLoading && !skillFilesQuery.isError && files.length === 0 && (
-                  <InlineStatus compact style={{ margin: 10 }}>
+                  <InlineStatus compact className={styles.statusInset}>
                     {uiText('console.add.skill.md.or.another.file.to.provide.executable.0346ba')}
                   </InlineStatus>
                 )}
@@ -590,8 +555,8 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
                       key={file.id}
                       type="button"
                       onClick={() => setActiveFileId(file.id)}
+                      className={styles.fileButton}
                       style={{
-                        ...fileButtonBaseStyle,
                         background: active ? 'var(--lk-panel)' : 'transparent',
                         color: active ? 'var(--lk-accent)' : 'var(--lk-fg-2)',
                         fontWeight: active ? 700 : 500,
@@ -631,14 +596,14 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
               </Stack>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
+            <div className={styles.fileColumn}>
               {activeFile ? (
                 <>
                   <Stack as="label" gap={6}>
                     <span style={labelStyle}>{uiText('components.path.05bdb2')}</span>
                     <input value={filePath} onChange={(event) => setFilePath(event.target.value)} style={{ ...inputStyle, fontFamily: 'var(--lk-ff-mono)' }} />
                   </Stack>
-                  <label htmlFor={contentFieldId} style={{ display: 'flex', flex: 1, flexDirection: 'column', gap: 6, minHeight: 0 }}>
+                  <label htmlFor={contentFieldId} className={styles.contentMeta}>
                     <span style={labelStyle}>{uiText('components.content.bdc1d8')}</span>
                     <SecretReferenceTextarea
                       id={contentFieldId}
@@ -680,11 +645,7 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
                   </Inline>
                 </>
               ) : (
-                <Text as="div" size={13} tone="muted" style={{
-                  display: 'grid',
-                  placeItems: 'center',
-                  minHeight: 280,
-                }}>
+                <Text as="div" size={13} tone="muted" className={styles.emptyState}>
                   {uiText('console.select.an.existing.file.or.create.skill.md.to.fdd3e1')}
                 </Text>
               )}

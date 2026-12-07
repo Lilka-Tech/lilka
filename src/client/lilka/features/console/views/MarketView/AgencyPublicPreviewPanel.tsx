@@ -4,6 +4,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyPublicPreview } from '@/server/lilka/marketplace-catalog/domain/agency-public-preview';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './AgencyPublicPreviewPanel.module.css';
 
 export function AgencyPublicPreviewPanel({ catalogId, version }: { catalogId?: string; version?: string }) {
   if (!catalogId || !version) return <InlineStatus>{uiText('console.public.workflow.details.are.not.available.in.this.catalog.14d2c2')}</InlineStatus>;
@@ -28,30 +29,30 @@ function VerifiedAgencyPreview({ catalogId, version }: { catalogId: string; vers
 export function AgencyPublicWorkflow({ preview }: { preview: AgencyPublicPreview }) {
   const unavailable = uiText('console.not.provided.by.the.author.e1edc5');
   return (
-    <section aria-label={uiText('console.public.agency.workflow.110395')} style={{ display: 'grid', gap: 12, minWidth: 0, overflowWrap: 'anywhere' }}>
-      <h3 style={{ margin: 0 }}>{uiText('console.public.workflow.06cf2d')}</h3>
-      <dl style={{ margin: 0, display: 'grid', gap: 6 }}>
+    <section aria-label={uiText('console.public.agency.workflow.110395')} className={styles.workflow}>
+      <h3 className={styles.heading}>{uiText('console.public.workflow.06cf2d')}</h3>
+      <dl className={styles.metaList}>
         <dt>{uiText('components.objective.fb097b')}</dt>
-        <dd style={{ margin: 0 }}>{preview.objective ?? unavailable}</dd>
+        <dd className={styles.metaValue}>{preview.objective ?? unavailable}</dd>
         <dt>{uiText('console.expected.input.71b890')}</dt>
-        <dd style={{ margin: 0 }}>{preview.input ?? unavailable}</dd>
+        <dd className={styles.metaValue}>{preview.input ?? unavailable}</dd>
         <dt>{uiText('console.expected.output.a156f4')}</dt>
-        <dd style={{ margin: 0 }}>
+        <dd className={styles.metaValue}>
           {preview.output ?? unavailable}
           {preview.outputFormat ? uiText('console.format.6c1389', { value0: preview.outputFormat }) : ''}
         </dd>
         <dt>{uiText('console.roles.0680da')}</dt>
-        <dd style={{ margin: 0 }}>{preview.roles.join(', ') || unavailable}</dd>
+        <dd className={styles.metaValue}>{preview.roles.join(', ') || unavailable}</dd>
         <dt>{uiText('console.declared.dependencies.and.capabilities.310d68')}</dt>
-        <dd style={{ margin: 0 }}>{preview.requirements.join(', ') || unavailable}</dd>
+        <dd className={styles.metaValue}>{preview.requirements.join(', ') || unavailable}</dd>
       </dl>
-      <Text as="p" tone="muted" style={{ margin: 0 }}>{uiText('console.steps.and.relationships.declared.in.the.package.execution.may.ffcb87')}</Text>
+      <Text as="p" tone="muted" className={styles.hint}>{uiText('console.steps.and.relationships.declared.in.the.package.execution.may.ffcb87')}</Text>
       {preview.steps.length ? (
-        <ol style={{ margin: 0, paddingLeft: 24, display: 'grid', gap: 8 }}>
+        <ol className={styles.steps}>
           {preview.steps.map((step, index) => (
             <li key={`${index}:${step.name}`}>
-              <details style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 10 }}>
-                <summary style={{ cursor: 'pointer' }}>
+              <details className={styles.stepDetails}>
+                <summary className={styles.summary}>
                   <strong>{step.name}</strong>
                   {step.role ? ` · ${step.role}` : ''}
                 </summary>
@@ -79,7 +80,7 @@ export function AgencyPublicWorkflow({ preview }: { preview: AgencyPublicPreview
       )}
       {preview.truncated && <InlineStatus>{uiText('console.this.package.exceeds.the.preview.detail.limit.the.displayed.04a2b9')}</InlineStatus>}
       <details>
-        <summary style={{ cursor: 'pointer' }}>{uiText('components.example.task.and.result.3c0065')}</summary>
+        <summary className={styles.summary}>{uiText('components.example.task.and.result.3c0065')}</summary>
         {preview.example ? (
           <>
             <p>

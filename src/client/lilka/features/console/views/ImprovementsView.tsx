@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
@@ -10,7 +9,6 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { CreateProposalDialog } from '@/client/lilka/features/improvements/components/CreateProposalDialog';
 import { ImprovementProposalReviewDialog } from '@/client/lilka/features/improvements/components/ImprovementProposalReviewDialog';
 import {
-  improvementCardStyle,
   improvementContentStyle,
   improvementPanelStyle,
   improvementScrollStyle,
@@ -22,44 +20,7 @@ import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/im
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
-
-const embeddedPanelStyle: CSSProperties = {
-  ...improvementPanelStyle,
-  width: '100%',
-};
-
-const listStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 8,
-};
-
-const proposalRowStyle: CSSProperties = {
-  width: '100%',
-  border: '1px solid color-mix(in srgb, var(--lk-border) 72%, transparent)',
-  borderRadius: 16,
-  padding: '18px 20px',
-  background: 'var(--lk-bg-2)',
-  textAlign: 'left',
-  cursor: 'pointer',
-  color: 'var(--lk-fg)',
-  fontFamily: 'var(--lk-ff)',
-};
-
-const statGridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
-  gap: 10,
-  marginBottom: 12,
-};
-
-const filterRowStyle: CSSProperties = {
-  display: 'flex',
-  gap: 8,
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  marginBottom: 12,
-};
+import styles from './ImprovementsView.module.css';
 
 const TARGET_LABELS: Record<ImprovementTargetType, string> = {
   [ImprovementTargetType.MEMORY_ENGINE]: uiText('memory.engine.title'),
@@ -89,7 +50,7 @@ export function ImprovementsView({ initialProposalId = null, embedded = false, p
   const settings = trpc.userSettingsRouter.queryUserSettings.useQuery();
   const principal = settings.data?.activeAccountId ?? settings.data?.id;
   return (
-    <section style={embedded ? embeddedPanelStyle : improvementPanelStyle} aria-label={uiText('components.improvements.944ffb')}>
+    <section style={improvementPanelStyle} className={embedded ? styles.embeddedPanel : undefined} aria-label={uiText('components.improvements.944ffb')}>
       {!embedded ? (
         <TopBar
           icon="Sparkles"
@@ -246,7 +207,7 @@ function ImprovementsWorkspace({
             {prefsLoading ? <InlineStatus compact>{uiText('console.loading.preferences.1c0f4e')}</InlineStatus> : null}
             {updatePreferences.isError ? <InlineStatus tone="error">{updatePreferences.error.message}</InlineStatus> : null}
             {prefs ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 14 }}>
+              <div className={styles.preferenceList}>
                 <PreferenceRow
                   label={uiText('components.notify.about.proposals.in.inbox.dbf343')}
                   help={uiText('console.get.notified.when.a.durable.proposal.is.created.b1838f')}
@@ -280,19 +241,15 @@ function ImprovementsWorkspace({
             title={uiText('components.proposals.5bcdbc')}
             subtitle={uiText('console.review.and.decide.on.changes.suggested.by.improvement.manager.6d84e7')}
           >
-            <div style={filterRowStyle}>
+            <div className={styles.filterRow}>
               {(['all', ImprovementProposalStatus.PENDING, ImprovementProposalStatus.APPLIED, ImprovementProposalStatus.REJECTED] as const).map((value) => (
                 <button
                   key={value}
                   type="button"
                   aria-pressed={filter === value}
                   onClick={() => setFilter(value)}
+                  className={styles.filterButton}
                   style={{
-                    border: '1px solid var(--lk-border)',
-                    borderRadius: 999,
-                    padding: '4px 10px',
-                    fontSize: 12,
-                    cursor: 'pointer',
                     background: filter === value ? 'var(--lk-accent-soft)' : 'transparent',
                     color: filter === value ? 'var(--lk-accent)' : 'var(--lk-fg-2)',
                   }}
@@ -300,12 +257,12 @@ function ImprovementsWorkspace({
                   {value === 'all' ? uiText('components.all.8a3c34') : STATUS_LABELS[value]}
                 </button>
               ))}
-              <Button size="sm" variant="ghost" onClick={() => setShowCreateDialog(true)} style={{ marginLeft: 'auto' }}>
+              <Button size="sm" variant="ghost" onClick={() => setShowCreateDialog(true)} className={styles.filterCreateButton}>
                 {uiText('console.new.proposal.6e63b6')}
               </Button>
             </div>
 
-            <div style={statGridStyle}>
+            <div className={styles.statGrid}>
               <StatChip label={uiText('components.pending.020db6')} value={counts.pending} />
               <StatChip label={uiText('components.applied.3d7916')} value={counts.applied} />
               <StatChip label={uiText('components.rejected.297664')} value={counts.rejected} />
@@ -323,23 +280,18 @@ function ImprovementsWorkspace({
               />
             ) : null}
 
-            <div style={listStyle}>
+            <div className={styles.proposalList}>
               {proposals.map((proposal) => (
-                <button key={proposal.id} type="button" onClick={() => openReview(proposal.id)} style={proposalRowStyle}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                <button key={proposal.id} type="button" onClick={() => openReview(proposal.id)} className={styles.proposalRow}>
+                  <div className={styles.proposalRowHeader}>
                     <Chip>{STATUS_LABELS[proposal.status]}</Chip>
-                    <Text as="span" size={10} tone="muted" style={{ marginLeft: 'auto' }}>{TARGET_LABELS[proposal.targetType]}</Text>
+                    <Text as="span" size={10} tone="muted" className={styles.targetLabel}>{TARGET_LABELS[proposal.targetType]}</Text>
                   </div>
-                  <Text as="div" size={13} style={{ fontWeight: 650, marginBottom: 4 }}>{proposal.title}</Text>
-                  {proposal.targetName ? <Text as="div" size={11} tone="muted" style={{ marginBottom: 4 }}>{proposal.targetName}</Text> : null}
+                  <Text as="div" size={13} className={styles.proposalTitle}>{proposal.title}</Text>
+                  {proposal.targetName ? <Text as="div" size={11} tone="muted" className={styles.proposalTarget}>{proposal.targetName}</Text> : null}
                   {proposal.rationale ? (
                     <Text
-                      as="div" size={12} tone="muted" leading={1.45} style={{
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden',
-                      }}
+                      as="div" size={12} tone="muted" leading={1.45} className={styles.proposalRationale}
                     >
                       {proposal.rationale}
                     </Text>
@@ -426,9 +378,9 @@ function ImprovementsWorkspace({
 
 function StatChip({ label, value }: { label: string; value: number }) {
   return (
-    <div style={{ ...improvementCardStyle, padding: '8px 10px', textAlign: 'center' }}>
-      <Text as="div" size={10} tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.3 }}>{label}</Text>
-      <Text as="div" size={18} weight={700} tone="default" style={{ marginTop: 2 }}>{value}</Text>
+    <div className={styles.statCard}>
+      <Text as="div" size={10} tone="muted" className={styles.statLabel}>{label}</Text>
+      <Text as="div" size={18} weight={700} tone="default" className={styles.statValue}>{value}</Text>
     </div>
   );
 }
@@ -448,9 +400,9 @@ function PreferenceRow({
 }) {
   return (
     <Inline className="memory-feature" align="center" justify="between" gap={20}>
-      <div style={{ minWidth: 0 }}>
+      <div className={styles.preferenceText}>
         <Text as="div" size={13} weight={600} tone="default">{label}</Text>
-        <Text as="div" size={12} tone="muted" leading={1.45} style={{ marginTop: 4 }}>{help}</Text>
+        <Text as="div" size={12} tone="muted" leading={1.45} className={styles.preferenceHelp}>{help}</Text>
       </div>
       <Toggle on={checked} disabled={disabled} onChange={onChange} ariaLabel={label} />
     </Inline>

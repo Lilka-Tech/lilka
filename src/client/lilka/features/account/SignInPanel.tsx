@@ -1,33 +1,18 @@
 import { GoogleLogin } from '@react-oauth/google';
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { DesktopSignInError } from './desktop-google-sign-in';
-
-const dividerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 12,
-  color: 'var(--lk-fg-4)',
-  fontSize: 11,
-  textTransform: 'uppercase',
-  letterSpacing: '0.04em',
-};
-
-const dividerLineStyle: CSSProperties = {
-  flex: 1,
-  height: 1,
-  background: 'var(--lk-border)',
-};
+import styles from './SignInPanel.module.css';
 
 export function SignInDivider({ label }: { label?: string }) {
   return (
-    <div style={dividerStyle} aria-hidden="true">
-      <span style={dividerLineStyle} />
+    <div className={styles.divider} aria-hidden="true">
+      <span className={styles.dividerLine} />
       <span>{label ?? uiText('components.local.development.1b8b92')}</span>
-      <span style={dividerLineStyle} />
+      <span className={styles.dividerLine} />
     </div>
   );
 }
@@ -46,7 +31,7 @@ export function GoogleSignInButton({
   if (!auth.isAuthEnabled) return null;
   if (window.electronAPI?.isElectron) {
     return (
-      <div style={{ display: 'grid', gap: 10, minWidth: 0 }}>
+      <div className={styles.desktopStack}>
         <Button
           disabled={auth.desktopSignInPending}
           onClick={() => {
@@ -65,10 +50,10 @@ export function GoogleSignInButton({
         </Button>
         {auth.desktopSignInPending ? (
           <>
-            <p role="status" style={{ margin: 0, lineHeight: 1.5 }}>
+            <p role="status" className={styles.helpText}>
               {uiText('account.desktop.google.help')}
             </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <div className={styles.buttonRow}>
               {auth.desktopSignInUrl ? (
                 <Button
                   onClick={() => {
@@ -95,7 +80,7 @@ export function GoogleSignInButton({
   }
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'stretch', width: '100%' }}>
+    <div className={styles.googleWrap}>
       <GoogleLogin
         onSuccess={async (response) => {
           if (!response.credential) {
@@ -166,32 +151,21 @@ export function MockSignInFields({
     return <div className="lk-input-stack">{fields}</div>;
   }
 
-  return <div style={{ display: 'grid', gap: 10 }}>{fields}</div>;
+  return <div className={styles.fieldsGrid}>{fields}</div>;
 }
 
 /** Renders fields as separate labeled rows (login page). */
 export function MockSignInFormFields({ values, onChange }: { values: MockSignInValues; onChange: (patch: Partial<MockSignInValues>) => void }) {
-  const fieldStyle: CSSProperties = {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 6,
-  };
-  const labelStyle: CSSProperties = {
-    fontSize: 12,
-    fontWeight: 600,
-    color: 'var(--lk-fg-2)',
-  };
-
   return (
     <>
-      <div style={fieldStyle}>
-        <label htmlFor="login-name" style={labelStyle}>
+      <div className={styles.field}>
+        <label htmlFor="login-name" className={styles.fieldLabel}>
           {uiText('account.name.13030d')}
         </label>
         <input id="login-name" className={INPUT_CLASS} value={values.name} onChange={(event) => onChange({ name: event.target.value })} autoComplete="name" />
       </div>
-      <div style={fieldStyle}>
-        <label htmlFor="login-email" style={labelStyle}>
+      <div className={styles.field}>
+        <label htmlFor="login-email" className={styles.fieldLabel}>
           {uiText('components.email.0d01e2')}
         </label>
         <input
@@ -203,8 +177,8 @@ export function MockSignInFormFields({ values, onChange }: { values: MockSignInV
           autoComplete="email"
         />
       </div>
-      <div style={fieldStyle}>
-        <label htmlFor="login-password" style={labelStyle}>
+      <div className={styles.field}>
+        <label htmlFor="login-password" className={styles.fieldLabel}>
           {uiText('account.password.mock.5248f3')}
         </label>
         <input
@@ -250,17 +224,10 @@ export function AccountSignInSection({
   const { isAuthEnabled } = useAuth();
 
   return (
-    <div style={{ display: 'grid', gap: 12, width: '100%', minWidth: 0 }}>
+    <div className={styles.sectionRoot}>
       {isAuthEnabled ? (
         <>
-          <p
-            style={{
-              margin: 0,
-              fontSize: 12.5,
-              lineHeight: 1.5,
-              color: 'var(--lk-fg-2)',
-            }}
-          >
+          <p className={styles.sectionHint}>
             {uiText('account.use.your.google.account.to.access.the.remote.api.c8384d')}
           </p>
           <GoogleSignInButton
@@ -274,15 +241,8 @@ export function AccountSignInSection({
         </>
       ) : (
         <>
-          <strong style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('components.sign.in.local.mock.2124e4')}</strong>
-          <p
-            style={{
-              margin: 0,
-              fontSize: 11.5,
-              lineHeight: 1.5,
-              color: 'var(--lk-fg-3)',
-            }}
-          >
+          <strong className={styles.mockTitle}>{uiText('components.sign.in.local.mock.2124e4')}</strong>
+          <p className={styles.mockHint}>
             {uiText('account.local.mock.authentication.configure.vite.google.client.id.for.97a907')}
           </p>
           <MockSignInFields values={mockValues} onChange={onMockChange} stack />
@@ -298,11 +258,7 @@ export function AccountSignInSection({
       {error ? (
         <p
           role="alert"
-          style={{
-            margin: 0,
-            fontSize: 12,
-            color: 'var(--lk-danger, #c53030)',
-          }}
+          className={styles.errorText}
         >
           {error}
         </p>
@@ -342,7 +298,7 @@ export function LoginPageSignInForm({
       ) : (
         <>
           <MockSignInFormFields values={mockValues} onChange={onMockChange} />
-          <Button type="submit" variant="primary" style={{ width: '100%' }}>
+          <Button type="submit" variant="primary" className={styles.fullWidthButton}>
             {uiText('account.sign.in.with.email.7889d4')}
           </Button>
         </>
@@ -350,11 +306,7 @@ export function LoginPageSignInForm({
       {error ? (
         <p
           role="alert"
-          style={{
-            margin: 0,
-            fontSize: 12,
-            color: 'var(--lk-danger, #c53030)',
-          }}
+          className={styles.errorText}
         >
           {error}
         </p>

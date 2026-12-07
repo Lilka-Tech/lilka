@@ -1,5 +1,4 @@
 import {
-  type CSSProperties,
   type KeyboardEvent,
   lazy,
   type ReactNode,
@@ -35,6 +34,7 @@ import {
 import { projectHarnessPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './ProjectAgenciesPage.module.css';
 
 // Task execution and history are intentionally deferred. This leaves the
 // project navigation responsive while the active agency is being resolved.
@@ -65,64 +65,6 @@ export function clampAgenciesListWidth(value: number, containerWidth: number): n
   const maxWidth = Math.min(containerMax, WORK_SIDEBAR_MAX_WIDTH);
   return Math.min(maxWidth, Math.max(AGENCIES_LIST_MIN_WIDTH, Math.round(value)));
 }
-
-// --- Styles ---
-
-const mainStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  background: 'var(--lk-bg-2)',
-};
-
-const emptyStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 24,
-};
-
-const monitorLoadingStyle: CSSProperties = {
-  ...emptyStyle,
-  color: 'var(--lk-fg-3)',
-  fontSize: 12.5,
-};
-
-const agencyListStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
-  overflowY: 'auto',
-  overflowX: 'hidden',
-  padding: '8px 8px 10px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 2,
-};
-
-const agencyListRailStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
-  overflowY: 'auto',
-  overflowX: 'hidden',
-  padding: '8px 0 10px',
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: 4,
-};
-
-const managementStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
-  display: 'flex',
-  background: 'var(--lk-bg-2)',
-};
 
 // --- Helpers ---
 
@@ -323,7 +265,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
   if (isProjectLoading) {
     return (
       <WorkspaceShellOrFrame embedded={embeddedInWorkShell}>
-        <div style={{ ...mainStyle, alignItems: 'center', justifyContent: 'center' }}>
+        <div className={styles.mainCentered}>
           <EmptyState
             icon="Refresh"
             title={uiText('projects.loading.project.agencies.d11653')}
@@ -348,40 +290,41 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
         />
       )}
 
-      <main ref={managementRef} style={managementStyle} aria-label={uiText('projects.linked.agencies.and.operational.workflow.ef85e8')}>
+      <main ref={managementRef} className={styles.management} aria-label={uiText('projects.linked.agencies.and.operational.workflow.ef85e8')}>
         <SidebarSlide hidden={leftSidebarHidden} side="left" fluidWidth>
           <section
             data-work-left-sidebar
             data-rail={agenciesRail ? 'true' : undefined}
+            className={styles.agencySidebarSection}
             style={{
               width: agenciesListWidth,
               minWidth: AGENCIES_LIST_MIN_WIDTH,
-              flexShrink: 0,
-              minHeight: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
             }}
             aria-label={uiText('projects.linked.agencies.d20415')}
           >
-            {sidebarHeader ? <div style={{ flexShrink: 0 }}>{sidebarHeader}</div> : null}
-            <div style={agenciesRail ? agencyListRailStyle : agencyListStyle} role="group" aria-label={uiText('projects.linked.agencies.d20415')}>
+            {sidebarHeader ? <div className={styles.sidebarHeaderSlot}>{sidebarHeader}</div> : null}
+            <div
+              className={agenciesRail ? styles.agencyListRail : styles.agencyList}
+              style={{ overflowX: 'hidden' }}
+              role="group"
+              aria-label={uiText('projects.linked.agencies.d20415')}
+            >
               {isEntitiesLoading ? (
                 <div
-                  style={{ padding: '8px 4px', display: 'flex', flexDirection: 'column', gap: 8 }}
+                  className={styles.loadingList}
                   role="status"
                   aria-label={uiText('agencies.loading.agencies.e52f9b')}
                 >
                   {[1, 2, 3].map((i) => (
-                    <div key={i} style={{ height: 40, borderRadius: 6, background: 'var(--lk-bg-3)', animation: 'pulse 1.5s ease-in-out infinite' }} />
+                    <div key={i} className={styles.skeleton} />
                   ))}
                 </div>
               ) : filteredAgencies.length === 0 && !search.trim() ? (
-                <Text as="div" size={12} tone="muted" leading={1.5} style={{ padding: '18px 10px', textAlign: 'center' }}>
+                <Text as="div" size={12} tone="muted" leading={1.5} className={styles.listMessage}>
                   {uiText('projects.no.agencies.linked.to.this.project.1a80c9')}
                 </Text>
               ) : filteredAgencies.length === 0 ? (
-                <Text as="div" size={12} tone="muted" leading={1.5} style={{ padding: '18px 10px', textAlign: 'center' }}>
+                <Text as="div" size={12} tone="muted" leading={1.5} className={styles.listMessage}>
                   {uiText('projects.no.agencies.found.for.4b5c73')}
                   {search}".
                 </Text>
@@ -418,13 +361,13 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
             </div>
             {!agenciesRail && (
               <Stack
-                gap={8} padding={10} style={{ flexShrink: 0, borderTop: '1px solid var(--lk-border)', background: 'var(--lk-bg-2)' }}
+                gap={8} padding={10} className={styles.searchFooter}
               >
-                <div style={{ position: 'relative' }}>
+                <div className={styles.searchWrap}>
                   <Icon
                     name="Search"
                     size="sm"
-                    style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }}
+                    className={styles.searchIcon}
                   />
                   <input
                     value={search}
@@ -452,33 +395,21 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
               aria-valuetext={uiText('projects.pixels.for.the.agency.list.cdc69b', { value0: agenciesListWidth })}
               onPointerDown={startAgenciesResize}
               onKeyDown={resizeAgenciesWithKeyboard}
-              style={{
-                width: 10,
-                marginInline: -5,
-                flexShrink: 0,
-                zIndex: 5,
-                cursor: 'col-resize',
-                background: resizingAgenciesList
-                  ? 'linear-gradient(to right, transparent 4px, var(--lk-accent) 4px, var(--lk-accent) 6px, transparent 6px)'
-                  : 'linear-gradient(to right, transparent 4px, var(--lk-border) 4px, var(--lk-border) 5px, transparent 5px)',
-              }}
+              className={styles.resizeHandle}
+              data-resizing={resizingAgenciesList ? 'true' : undefined}
             />
           </>
         ) : null}
         <section
           data-work-main
+          className={styles.workMain}
           style={{
-            flex: 1,
             minWidth: leftSidebarHidden ? 0 : TASK_FORM_MIN_WIDTH,
-            minHeight: 0,
-            display: 'flex',
-            position: 'relative',
-            background: 'var(--lk-bg)',
           }}
           aria-label={uiText('projects.selected.agency.workflow.35f895')}
         >
           {isEntitiesLoading && linkedAgencies.length === 0 ? (
-            <div style={emptyStyle}>
+            <div className={styles.empty}>
               <EmptyState
                 icon="Refresh"
                 title={uiText('agencies.loading.agencies.e52f9b')}
@@ -488,7 +419,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
               />
             </div>
           ) : linkedAgencies.length === 0 ? (
-            <div style={emptyStyle}>
+            <div className={styles.empty}>
               <EmptyState
                 icon="Agency"
                 title={uiText('projects.no.linked.agencies.ff8a85')}
@@ -522,7 +453,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
           ) : activeAgencyId ? (
             <Suspense
               fallback={
-                <div style={monitorLoadingStyle} role="status">
+                <div className={styles.monitorLoading} role="status">
                   {uiText('projects.loading.agency.workflow.015530')}
                 </div>
               }
@@ -530,7 +461,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
               <AgencyKanbanMonitorPane key={activeAgencyId} agencyId={activeAgencyId} projectId={projectId} onSelectTask={handleSelectTask} />
             </Suspense>
           ) : (
-            <div style={emptyStyle}>
+            <div className={styles.empty}>
               <EmptyState
                 icon="Agency"
                 title={uiText('projects.select.an.agency.a6aab5')}

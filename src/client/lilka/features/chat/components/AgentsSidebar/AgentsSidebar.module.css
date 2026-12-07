@@ -1,0 +1,83 @@
+.root {
+  flex: 1;
+  min-height: 0;
+}
+
+.searchSection {
+  padding: 8px 8px 4px;
+}
+
+.searchWrap {
+  position: relative;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--lk-fg-3);
+}
+
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 8px 6px;
+  border: none;
+  margin: 0;
+}
+
+.list {
+  padding: 0 6px 6px;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.group {
+  margin-bottom: 4px;
+}
+
+.groupHeader {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--lk-fg-3);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
+  border-radius: 4px;
+  transition: background 100ms;
+}
+
+.groupChevron {
+  color: var(--lk-fg-4);
+  transition: transform 120ms;
+}
+
+.groupLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.groupCount {
+  height: 16px;
+  font-size: 9.5px;
+  padding: 0 5px;
+}
+
+.loadingText {
+  padding: 14px;
+  text-align: center;
+}

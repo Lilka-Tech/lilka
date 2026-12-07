@@ -1,4 +1,4 @@
-import type { CSSProperties, DragEvent, PointerEvent as ReactPointerEvent, WheelEvent } from 'react';
+import type { DragEvent, PointerEvent as ReactPointerEvent, WheelEvent } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -520,12 +520,6 @@ export function buildAgencyFlowLayout(
   return { nodes, edges, width, height };
 }
 
-const segmentStyle = (active: boolean): CSSProperties => ({
-  border: `1px solid ${active ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-  background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
-  color: active ? 'var(--lk-accent)' : 'var(--lk-fg-2)',
-});
-
 function StepCard({
   node,
   onSelect,
@@ -557,13 +551,12 @@ function StepCard({
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => onConnectDrop(event, node.step.id)}
       className={styles.stepCard}
+      data-selected={selected ? 'true' : undefined}
+      data-invalid={invalidAggregator ? 'true' : undefined}
       style={{
         left: node.x,
         top: node.y,
         width,
-        zIndex: selected ? 2 : 1,
-        border: `1px solid ${invalidAggregator ? 'var(--lk-err)' : selected ? 'var(--lk-accent)' : 'var(--lk-border-strong)'}`,
-        boxShadow: selected ? '0 0 0 2px color-mix(in oklab, var(--lk-accent) 16%, transparent)' : 'var(--lk-sh-1)',
       }}
     >
       <button
@@ -572,9 +565,7 @@ function StepCard({
         className={styles.stepCardButton}
       >
         <Text
-          as="span" size={10} weight={700} className={styles.stepKindLabel} style={{
-            color: terminal ? 'var(--lk-fg-3)' : 'var(--lk-accent)',
-          }}
+          as="span" size={10} weight={700} className={styles.stepKindLabel} data-terminal={terminal ? 'true' : undefined}
         >
           {invalidAggregator
             ? uiText('console.incomplete.flow.output.required.522fbb')
@@ -740,7 +731,7 @@ function StepEditModal({
               setExecutorId(step.agentId ?? agents[0]?.id ?? '');
             }}
             className={styles.segment}
-            style={segmentStyle(kind === 'agent')}
+            data-active={kind === 'agent' ? 'true' : undefined}
           >
             {uiText('components.agent.354b2d')}
           </button>
@@ -751,7 +742,7 @@ function StepEditModal({
               setExecutorId(step.subAgencyId ?? agencies[0]?.id ?? '');
             }}
             className={styles.segment}
-            style={segmentStyle(kind === 'subagency')}
+            data-active={kind === 'subagency' ? 'true' : undefined}
           >
             {uiText('console.subagency.d2f342')}
           </button>
@@ -773,7 +764,7 @@ function StepEditModal({
               }
             }}
             className={styles.segment}
-            style={segmentStyle(kind === 'parallel')}
+            data-active={kind === 'parallel' ? 'true' : undefined}
           >
             {uiText('console.parallel.execution.b21e6e')}
           </button>
@@ -843,13 +834,7 @@ function StepEditModal({
                           current.map((item, itemIndex) => (itemIndex === index ? { ...item, description: event.target.value } : item)),
                         )
                       }
-                      className={styles.input}
-                      style={{
-                        height: 58,
-                        padding: 8,
-                        resize: 'vertical',
-                        lineHeight: 1.35,
-                      }}
+                      className={`${styles.input} ${styles.parallelTaskTextarea}`}
                     />
                   </label>
                   {parallelTasks.length > 2 ? (
@@ -904,13 +889,7 @@ function StepEditModal({
           <textarea
             value={description}
             onChange={(event) => setDescription(event.target.value)}
-            className={styles.input}
-            style={{
-              height: 154,
-              padding: 10,
-              resize: 'vertical',
-              lineHeight: 1.45,
-            }}
+            className={`${styles.input} ${styles.descriptionTextarea}`}
           />
         </label>
         <label className={styles.label}>
@@ -969,12 +948,13 @@ function MonitorStepNode({
   return (
     <article
       className={styles.monitorNode}
+      data-terminal={terminal ? 'true' : undefined}
+      data-failure={failure ? 'true' : undefined}
       style={{
         left: node.x,
         top: node.y,
         width: node.width,
         height: node.height,
-        border: `1px solid ${failure ? 'color-mix(in srgb, var(--lk-err) 55%, var(--lk-border))' : terminal ? 'color-mix(in srgb, var(--lk-ok) 45%, var(--lk-border))' : 'var(--lk-border-strong)'}`,
       }}
       aria-label={`${node.step.name}, ${count === 1 ? '1 task' : `${count} tasks`}`}
     >
@@ -982,9 +962,7 @@ function MonitorStepNode({
         className={styles.monitorHeader}
       >
         <Text
-          as="span" size={10} weight={700} className={styles.monitorKindLabel} style={{
-            color: failure ? 'var(--lk-err)' : terminal ? 'var(--lk-fg-3)' : 'var(--lk-accent)',
-          }}
+          as="span" size={10} weight={700} className={styles.monitorKindLabel} data-terminal={terminal ? 'true' : undefined} data-failure={failure ? 'true' : undefined}
         >
           {failure
             ? uiText('console.failed.a183ed')
@@ -1238,10 +1216,8 @@ export function AgencyDagView({
           if (sourceId) previewAt(event.clientX, event.clientY, sourceId);
         }}
         className={styles.canvas}
-        style={{
-          cursor: panning ? 'grabbing' : 'grab',
-          background: mode === 'monitor' ? 'transparent' : 'var(--lk-bg-2)',
-        }}
+        data-panning={panning ? 'true' : undefined}
+        data-monitor={mode === 'monitor' ? 'true' : undefined}
       >
         <div
           className={styles.flowContent}

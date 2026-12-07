@@ -7,6 +7,7 @@ import { trpc } from '@/client/lilka/service';
 import type { HistoryOverviewSchema } from '@/server/lilka/memories/inbound/dtos/history.dto';
 import { historyPersonalCacheHash } from '../historyPersonalCache';
 import { Grid, Inline } from '@/client/lilka/components/ui/layout';
+import styles from './HistoryOperations.module.css';
 
 type Overview = z.infer<typeof HistoryOverviewSchema>;
 export function HistoryOperations({
@@ -79,14 +80,7 @@ export function HistoryOperations({
     <details open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)}>
       <summary>{t('history.controls.advanced')}</summary>
       {advanced ? (
-        <div
-          style={{
-            display: 'grid',
-            gap: 14,
-            minWidth: 0,
-            overflowWrap: 'anywhere',
-          }}
-        >
+        <div className={styles.advancedPanel}>
           {error ? <p role="alert">{error}</p> : null}
           <section aria-label={t('history.controls.status')}>
             <strong>{t('history.controls.status')}</strong>
@@ -95,7 +89,7 @@ export function HistoryOperations({
               {overview.setting.lastCaptureAt ?? '—'}
             </p>
             {overview.captureStatuses.map((status, index) => (
-              <pre key={index} style={{ whiteSpace: 'pre-wrap' }}>
+              <pre key={index} className={styles.preWrap}>
                 {JSON.stringify(status, null, 2)}
               </pre>
             ))}
@@ -119,14 +113,14 @@ export function HistoryOperations({
               {t('history.controls.retry')}
             </Button>
           </section>
-          <fieldset disabled={!editable || busy} style={{ minWidth: 0 }}>
+          <fieldset disabled={!editable || busy} className={styles.fieldset}>
             <legend>{t('history.controls.policy')}</legend>
             {Object.entries(policy)
               .filter(([, value]) => typeof value === 'number')
               .map(([key, value]) => (
                 <Inline
                   key={key}
-                  as="label" gap={8} align="stretch" wrap style={{ marginBlock: 8 }}
+                  as="label" gap={8} align="stretch" wrap className={styles.policyRow}
                 >
                   {t(`history.policy.${key}`)}
                   <input
@@ -160,13 +154,13 @@ export function HistoryOperations({
               </Grid>
             ))}
             {!projectId ? (
-              <fieldset disabled={!processingAccepted} style={{ minWidth: 0 }}>
+              <fieldset disabled={!processingAccepted} className={styles.fieldset}>
                 <legend>{t('history.controls.rules')}</legend>
                 <p>{t('history.controls.rulesHelp')}</p>
                 <p>{t('qa.history.consent.preview')}</p>
                 {projects.error ? <p role="alert">{projects.error.message}</p> : null}
                 {rules.map((rule, index) => (
-                  <Grid key={index} gap={6} style={{ marginBlock: 12 }}>
+                  <Grid key={index} gap={6} className={styles.ruleRow}>
                     <label>
                       {t('history.controls.projectId')}
                       <select
@@ -234,7 +228,7 @@ export function HistoryOperations({
           </fieldset>
           <section aria-label={t('history.controls.batches')}>
             <strong>{t('history.controls.batches')}</strong>
-            <label style={{ display: 'block' }}>
+            <label className={styles.blockLabel}>
               <input type="checkbox" checked={ackPolicy} onChange={(event) => setAckPolicy(event.target.checked)} />
               {t('history.controls.reauthorizeConsent')}
             </label>
@@ -268,7 +262,7 @@ export function HistoryOperations({
                 <Button onClick={() => void journal.refetch()}>{t('history.controls.retry')}</Button>
               </div>
             ) : null}
-            {journal.data ? <pre style={{ whiteSpace: 'pre-wrap' }}>{JSON.stringify(journal.data, null, 2)}</pre> : null}
+            {journal.data ? <pre className={styles.preWrap}>{JSON.stringify(journal.data, null, 2)}</pre> : null}
           </section>
           <section aria-label={t('history.controls.sources')}>
             <strong>{t('history.controls.sources')}</strong>
@@ -295,18 +289,18 @@ export function HistoryOperations({
             {source.data ? (
               <div>
                 <p>{source.data.state}</p>
-                <pre style={{ whiteSpace: 'pre-wrap' }}>{source.data.text}</pre>
+                <pre className={styles.preWrap}>{source.data.text}</pre>
                 {source.data.screenshot ? (
                   <img
                     alt={t('history.controls.evidence')}
                     src={`data:${source.data.screenshot.mimeType};base64,${source.data.screenshot.data}`}
-                    style={{ maxWidth: '100%' }}
+                    className={styles.evidenceImage}
                   />
                 ) : null}
                 <Button onClick={() => setSourceId('')}>{t('history.controls.close')}</Button>
               </div>
             ) : null}
-            <label style={{ display: 'block' }}>
+            <label className={styles.blockLabel}>
               <input type="checkbox" checked={confirmDelete} onChange={(event) => setConfirmDelete(event.target.checked)} />
               {t('history.controls.deleteConsent')}
             </label>
@@ -334,7 +328,7 @@ export function HistoryOperations({
             {deletions.error ? <p role="alert">{deletions.error.message}</p> : null}
             {deletions.data?.items.map((item) => (
               <article key={item.id}>
-                <pre style={{ whiteSpace: 'pre-wrap' }}>{JSON.stringify(item, null, 2)}</pre>
+                <pre className={styles.preWrap}>{JSON.stringify(item, null, 2)}</pre>
                 <Button disabled={!editable || busy} onClick={() => void execute(() => resume.mutateAsync({ id: item.id }))}>
                   {t('history.controls.reconcile')}
                 </Button>

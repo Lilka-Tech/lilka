@@ -6,6 +6,7 @@ import { HookExecutionInspection } from '@/client/lilka/features/hooks/inspectio
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import './context-window-control.css';
+import styles from './ContextWindowControl.module.css';
 
 type Usage = {
   inputTokens?: number;
@@ -85,7 +86,7 @@ export function ContextWindowControl({
   useEffect(() => setDraftThreshold(compactAt), [compactAt]);
 
   return (
-    <div ref={rootRef} style={{ position: 'relative', display: 'flex' }}>
+    <div ref={rootRef} className={styles.root}>
       <button
         type="button"
         aria-label={totalWindow ? uiText('chat.context.window.used.4ae6b4', { value0: percentage }) : uiText('components.context.window.ec209a')}
@@ -97,42 +98,26 @@ export function ContextWindowControl({
             : uiText('chat.context.window.unknown')
         }
         onClick={() => setOpen((value) => !value)}
-        style={{ width: 28, height: 28, border: 0, background: 'transparent', padding: 4, cursor: 'pointer', color: 'var(--lk-fg-2)' }}
+        className={styles.trigger}
       >
         <span
           aria-hidden="true"
+          className={styles.ring}
           style={{
-            display: 'block',
-            width: 20,
-            height: 20,
-            borderRadius: '50%',
             background: `conic-gradient(var(--lk-accent) ${percentage * 3.6}deg, var(--lk-bg-3) 0deg)`,
-            position: 'relative',
-            boxShadow: 'inset 0 0 0 1px var(--lk-border)',
           }}
         >
-          <span style={{ position: 'absolute', inset: 4, borderRadius: '50%', background: 'var(--lk-panel)' }} />
+          <span className={styles.ringDot} />
         </span>
       </button>
       {open && (
         <div
           role="dialog"
           aria-label={uiText('components.context.window.ec209a')}
-          style={{
-            position: 'absolute',
-            right: 0,
-            bottom: 34,
-            width: 320,
-            zIndex: 'var(--lk-z-dropdown)',
-            border: '1px solid var(--lk-border-strong)',
-            borderRadius: 12,
-            background: 'var(--lk-panel)',
-            boxShadow: 'var(--lk-sh-4)',
-            overflow: 'hidden',
-          }}
+          className={styles.dialog}
         >
-          <div style={{ padding: '12px 16px' }}>
-            <Inline gap={12} justify="between" align="stretch" style={{ fontSize: 12, color: 'var(--lk-fg-2)' }}>
+          <div className={styles.dialogSection}>
+            <Inline gap={12} justify="between" align="stretch" className={styles.dialogMeta}>
               <span>
                 {usage?.estimated ? '≈ ' : ''}
                 {usage ? compactNumber(usedTokens) : '—'} / {totalWindow ? compactNumber(totalWindow) : '—'}
@@ -157,11 +142,11 @@ export function ContextWindowControl({
                   saveThreshold(Number(event.currentTarget.value));
                 }
               }}
-              style={{ width: '100%', marginTop: 10, accentColor: 'var(--lk-accent)' }}
+              className={styles.range}
             />
             {updateSettings.error && <div role="alert">{updateSettings.error.message}</div>}
           </div>
-          <div style={{ padding: '0 6px 6px' }}>
+          <div className={styles.dialogFooter}>
             <div className="context-compression-actions">
               <button
                 className="context-compress-now"
@@ -193,23 +178,11 @@ export function ContextWindowControl({
                 maxLength={500}
                 onChange={(event) => setFocusText(event.target.value)}
                 rows={3}
-                style={{
-                  width: '100%',
-                  resize: 'vertical',
-                  margin: '2px 0 6px',
-                  padding: '7px 9px',
-                  borderRadius: 7,
-                  border: '1px solid var(--lk-border)',
-                  background: 'var(--lk-bg-2)',
-                  color: 'var(--lk-fg)',
-                  fontSize: 12,
-                  fontFamily: 'inherit',
-                  boxSizing: 'border-box',
-                }}
+                className={styles.focusInput}
               />
             )}
             {compactNow.isSuccess && compactNow.data && (
-              <Text role="status" as="div" size={11} style={{ padding: '0 10px 8px' }}>
+              <Text role="status" as="div" size={11} className={styles.statusText}>
                 {compactNow.data.status === 'no_op'
                   ? uiText('harness.compaction.noop')
                   : uiText('harness.compaction.completed', {
@@ -226,7 +199,7 @@ export function ContextWindowControl({
               </details>
             )}
             {compactNow.error && (
-              <Text role="alert" as="div" size={11} tone="err" style={{ padding: '0 10px 8px' }}>
+              <Text role="alert" as="div" size={11} tone="err" className={styles.statusText}>
                 {compactNow.error.message}
               </Text>
             )}

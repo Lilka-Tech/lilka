@@ -1,4 +1,4 @@
-import { type CSSProperties, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -27,6 +27,7 @@ import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t as uiText } from '@/client/lilka/i18n';
 import { projectAgenciesPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
+import styles from './AgencyConversationExecutionPanel.module.css';
 
 export interface AgencyConversationExecutionPanelProps {
   agencyId: string;
@@ -38,34 +39,6 @@ export interface AgencyConversationExecutionPanelProps {
   hideKanbanLink?: boolean;
   hideHeader?: boolean;
 }
-
-const panelRootStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  background: 'var(--lk-bg)',
-};
-
-const panelHeaderStyle: CSSProperties = {
-  flexShrink: 0,
-  padding: '16px 22px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 10,
-  background: 'var(--lk-bg)',
-  borderBottom: '1px solid var(--lk-border)',
-};
-
-const panelBodyStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  overflowY: 'auto',
-  padding: '18px 22px 28px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12,
-};
 
 export function AgencyConversationExecutionPanel({
   agencyId,
@@ -192,20 +165,18 @@ export function AgencyConversationExecutionPanel({
   const canRetry = taskStatus === 'error' || taskStatus === 'skipped' || taskStatus === 'cancelled';
 
   return (
-    <section style={panelRootStyle} aria-live="polite" aria-label={uiText('chat.agency.task.execution.0bfd31')}>
+    <section className={styles.panelRoot} aria-live="polite" aria-label={uiText('chat.agency.task.execution.0bfd31')}>
       {!hideHeader && (
-        <div style={panelHeaderStyle}>
+        <div className={styles.panelHeader}>
           <Inline gap={10} align="start" wrap>
-            <div style={{ flex: 1, minWidth: 0 }}>
+            <div className={styles.titleColumn}>
               <Text
-                as="div" size={13} weight={700} tone="default" leading={1.35} style={{
-                  overflowWrap: 'anywhere'
-                }}
+                as="div" size={13} weight={700} tone="default" leading={1.35} className={styles.taskTitle}
               >
                 {displayTaskLabel(hydratedTask, resolvedAgencyName, conversationTitle)}
               </Text>
-              <Inline gap={8} align="center" wrap style={{ marginTop: 4, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
-                <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(hydratedTask.id)}</span>
+              <Inline gap={8} align="center" wrap className={styles.metaRow}>
+                <span className={styles.mono}>{toShortId(hydratedTask.id)}</span>
                 <span>{toStartedLabel(hydratedTask.createdAt)}</span>
                 {taskStatus && <StatusChip status={taskStatus} />}
               </Inline>
@@ -233,15 +204,15 @@ export function AgencyConversationExecutionPanel({
           </Inline>
 
           {resolvedErrorMessage && (
-            <div role="alert" style={alertStyle}>
-              <div style={{ fontWeight: 700, marginBottom: 4 }}>{uiText('chat.execution.interrupted.464034')}</div>
+            <div role="alert" className={styles.alert}>
+              <div className={styles.alertTitle}>{uiText('chat.execution.interrupted.464034')}</div>
               {resolvedErrorMessage}
             </div>
           )}
         </div>
       )}
 
-      <div style={panelBodyStyle}>
+      <div className={styles.panelBody}>
         {projectId && (
           <details>
             <summary>{uiText('hooks.inspection.title')}</summary>
@@ -249,10 +220,10 @@ export function AgencyConversationExecutionPanel({
           </details>
         )}
         {hideHeader && (
-          <Inline gap={10} align="center" wrap style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
+          <Inline gap={10} align="center" wrap className={styles.compactMetaRow}>
             {taskStatus && <StatusChip status={taskStatus} />}
             <span>{toStartedLabel(hydratedTask.createdAt)}</span>
-            <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(hydratedTask.id)}</span>
+            <span className={styles.mono}>{toShortId(hydratedTask.id)}</span>
           </Inline>
         )}
         {hideHeader && canCancel && (
@@ -261,37 +232,27 @@ export function AgencyConversationExecutionPanel({
           </Button>
         )}
         {hideHeader && resolvedErrorMessage && (
-          <div role="alert" style={alertStyle}>
+          <div role="alert" className={styles.alert}>
             {resolvedErrorMessage}
           </div>
         )}
         {(isCloudTask || hideHeader) && (
-          <div style={{ display: 'grid', gap: 14 }}>
+          <div className={styles.ioGrid}>
             <div>
               <Text
-                as="div" weight={600} tone="subtle" style={{
-                  fontSize: 10.5,
-                  textTransform: 'uppercase',
-                  letterSpacing: 0,
-                  marginBottom: 6
-                }}
+                as="div" weight={600} tone="subtle" className={styles.ioLabel}
               >
                 Input
               </Text>
-              <div style={codeBlockStyle}>{hydratedTask.input || uiText('chat.no.input.recorded.for.this.step.d61a5e')}</div>
+              <div className={styles.codeBlock}>{hydratedTask.input || uiText('chat.no.input.recorded.for.this.step.d61a5e')}</div>
             </div>
             <div>
               <Text
-                as="div" weight={600} tone="subtle" style={{
-                  fontSize: 10.5,
-                  textTransform: 'uppercase',
-                  letterSpacing: 0,
-                  marginBottom: 6
-                }}
+                as="div" weight={600} tone="subtle" className={styles.ioLabel}
               >
                 Output
               </Text>
-              <div style={codeBlockStyle}>{hydratedTask.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}</div>
+              <div className={styles.codeBlock}>{hydratedTask.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}</div>
             </div>
           </div>
         )}
@@ -352,47 +313,11 @@ export function AgencyConversationExecutionPanel({
   );
 }
 
-const codeBlockStyle: CSSProperties = {
-  minWidth: 0,
-  minHeight: 120,
-  maxHeight: 220,
-  overflow: 'auto',
-  whiteSpace: 'pre-wrap',
-  fontFamily: 'var(--lk-ff-mono)',
-  fontSize: 11.5,
-  lineHeight: 1.55,
-  color: 'var(--lk-fg-2)',
-  background: 'var(--lk-bg-2)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  padding: 10,
-};
-
-const alertStyle: CSSProperties = {
-  border: '1px solid color-mix(in oklab, var(--lk-err) 35%, var(--lk-border))',
-  background: 'color-mix(in oklab, var(--lk-err) 10%, var(--lk-panel))',
-  borderRadius: 8,
-  padding: 12,
-  fontSize: 12.5,
-  lineHeight: 1.5,
-  color: 'var(--lk-err)',
-  whiteSpace: 'pre-wrap',
-  overflowWrap: 'anywhere',
-};
-
 function ExecutionPlaceholder({ text, error = false, onRetry }: { text: string; error?: boolean; onRetry?: () => void }) {
   return (
-    <Inline padding={24} align="center" justify="center" style={{ flex: 1 }}>
+    <Inline padding={24} align="center" justify="center" className={styles.placeholderRoot}>
       <Text
-        as="div" tone="muted" leading={1.5} style={{
-          border: '1px dashed var(--lk-border)',
-          borderRadius: 8,
-          padding: 16,
-          fontSize: 12.5,
-          textAlign: 'center',
-          overflowWrap: 'anywhere',
-          maxWidth: 420
-        }}
+        as="div" tone="muted" leading={1.5} className={styles.placeholderText}
       >
         <p role={error ? 'alert' : 'status'}>{text}</p>
         {onRetry && (

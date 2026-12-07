@@ -23,6 +23,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { ConsoleCatalogGridSkeleton } from './ConsoleCatalogGridSkeleton';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './ConsoleCatalogGrid.module.css';
 
 export type ConsoleCatalogGridItem = {
   id: string;
@@ -78,17 +79,7 @@ function renderIcon(item: ConsoleCatalogGridItem) {
   if (item.icon) {
     return (
       <Text
-        as="span" tone="accent" style={{
-          flexShrink: 0,
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: 28,
-          height: 28,
-          borderRadius: 8,
-          background: 'var(--lk-bg-2)',
-          border: '1px solid var(--lk-border)',
-        }}
+        as="span" tone="accent" className={styles.iconBubble}
       >
         <Icon name={item.icon} size="sm" />
       </Text>
@@ -121,7 +112,7 @@ function CatalogCard({
     <>
       <div style={consoleCatalogCardHeaderStyle}>
         {renderIcon(item)}
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div className={styles.cardBody}>
           <div style={{ ...consoleCatalogCardTitleRowStyle, flexWrap: item.badges ? 'wrap' : 'nowrap' }}>
             <div style={{ ...consoleCatalogCardTitleStyle, flexBasis: item.badges ? '100%' : 0 }} title={item.name}>
               {item.name}
@@ -210,8 +201,8 @@ export function ConsoleCatalogGrid({
       {showSearch || toolbar ? (
         <div style={consoleCatalogToolbarStyle}>
           {showSearch ? (
-            <div style={{ position: 'relative', flex: '1 1 240px' }}>
-              <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
+            <div className={styles.searchBox}>
+              <Icon name="Search" size="sm" className={styles.searchIcon} />
               <input
                 aria-label={searchPlaceholder}
                 placeholder={searchPlaceholder}
@@ -257,22 +248,13 @@ export function ConsoleCatalogGrid({
                     onClick={() => toggleSection(section.title)}
                     aria-expanded={!collapsed}
                     aria-controls={panelId}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      background: 'none',
-                      border: 'none',
-                      padding: 0,
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                      fontFamily: 'var(--lk-ff)',
-                    }}
+                    className={styles.sectionToggle}
                   >
                     <Icon
                       name="ChevR"
                       size="sm"
-                      style={{ color: 'var(--lk-fg-3)', flexShrink: 0, transform: collapsed ? 'none' : 'rotate(90deg)', transition: 'transform 0.12s' }}
+                      className={styles.sectionChevron}
+                      style={{ transform: collapsed ? 'none' : 'rotate(90deg)' }}
                     />
                     <h3 style={{ ...consoleCatalogSectionTitleStyle, margin: 0 }}>{section.title}</h3>
                   </button>

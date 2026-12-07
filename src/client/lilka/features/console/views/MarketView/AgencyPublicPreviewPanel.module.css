@@ -1,0 +1,41 @@
+.workflow {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  margin: 0;
+}
+
+.metaList {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.metaValue {
+  margin: 0;
+}
+
+.hint {
+  margin: 0;
+}
+
+.steps {
+  margin: 0;
+  padding-left: 24px;
+  display: grid;
+  gap: 8px;
+}
+
+.stepDetails {
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.summary {
+  cursor: pointer;
+}
