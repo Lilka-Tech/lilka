@@ -1,0 +1,38 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.flexOne {
+  flex: 1;
+}
+
+.addModelGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  align-items: end;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-bg-2);
+  min-width: 0;
+}
+
+.fieldLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fieldLabelText {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  font-weight: 600;
+}
+
+.fullRow {
+  grid-column: 1 / -1;
+}

@@ -1,0 +1,46 @@
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--lk-fg-2);
+}
+
+.dropZone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+
+.fileName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hiddenInput {
+  display: none;
+}
+
+.fields {
+  display: grid;
+  gap: 10px;
+}
+
+.fieldInput {
+  width: 100%;
+  font-size: 12px;
+  height: 36px;
+}
+
+.textarea {
+  width: 100%;
+  font-size: 12px;
+  font-family: var(--lk-font-mono, monospace);
+  line-height: 1.45;
+  resize: vertical;
+  min-height: 140px;
+}

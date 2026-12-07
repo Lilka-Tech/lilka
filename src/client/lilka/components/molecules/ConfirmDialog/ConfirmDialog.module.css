@@ -1,0 +1,38 @@
+.titleRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.iconBadge {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: var(--lk-r-sm);
+}
+
+.dangerButton {
+  color: #fff;
+  background: var(--lk-err);
+  border-color: var(--lk-err);
+}
+
+.message {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  margin: 12px 0 0;
+  padding: 10px;
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-err-soft);
+  color: var(--lk-err);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

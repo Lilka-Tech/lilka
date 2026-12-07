@@ -33,7 +33,7 @@
 }
 
 .headerMeta {
-  font-size: 10.5px;
+  font-size: 10px;
   flex-shrink: 0;
 }
 
@@ -62,7 +62,7 @@
 
 .kanbanStatus {
   margin: auto;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .drawerBackdrop {
@@ -124,7 +124,7 @@
   overflow: auto;
   white-space: pre-wrap;
   font-family: var(--lk-ff-mono);
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.55;
   color: var(--lk-fg-2);
   background: var(--lk-bg-2);
@@ -209,7 +209,7 @@
 }
 
 .metricLabel {
-  font-size: 10.5px;
+  font-size: 10px;
 }
 
 .drawerHeader {
@@ -252,7 +252,7 @@
 }
 
 .sectionTitle {
-  font-size: 10.5px;
+  font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0;
   margin-bottom: 6px;

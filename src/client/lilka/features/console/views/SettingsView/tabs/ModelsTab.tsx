@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
@@ -23,6 +22,7 @@ import { trpc } from '@/client/lilka/service';
 import { CustomModelsSettings } from './CustomModelsSettings';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './ModelsTab.module.css';
 
 type ModelGroup = {
   key: string;
@@ -30,30 +30,8 @@ type ModelGroup = {
   models: ModelListItem[];
 };
 
-const addModelGridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
-  alignItems: 'end',
-  gap: 8,
-  padding: 10,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 'var(--lk-r-sm)',
-  background: 'var(--lk-bg-2)',
-  minWidth: 0,
-};
 
-const fieldLabelStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 4,
-  minWidth: 0,
-};
 
-const fieldLabelTextStyle: CSSProperties = {
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  fontWeight: 600,
-};
 
 function modelToGridItem(m: ModelListItem): ConsoleCatalogGridItem {
   const metadataStatus = modelMetadataStatus(m);
@@ -227,7 +205,7 @@ export function ModelsTab() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div className={styles.root}>
       <CustomModelsSettings />
       <LilkaFreeWizard />
       <ConfirmDialog
@@ -245,9 +223,9 @@ export function ModelsTab() {
         }}
       />
       <Inline align="center" gap={8}>
-        <div style={{ flex: 1 }}>
+        <div className={styles.flexOne}>
           <Text as="div" size={13} weight={600}>{uiText('console.available.models.2751d3')}</Text>
-          <Text as="div" tone="muted" style={{ fontSize: 11.5 }}>
+          <Text as="div" tone="muted" size={11}>
             {uiText('components.syncs.configured.providers.and.connected.oauth.accounts.including.chatgpt.3c7161')}
             {lastSyncAt ? (
               <>
@@ -291,12 +269,12 @@ export function ModelsTab() {
         selectedId={pricingModelId}
       />
       {selectedPricingModel ? (
-        <div style={addModelGridStyle}>
-          <Text as="div" size={12} weight={600} style={{ gridColumn: '1 / -1' }}>
+        <div className={styles.addModelGrid}>
+          <Text as="div" size={12} weight={600} className={styles.fullRow}>
             {uiText('console.edit.model.f12ef3')} {selectedPricingModel.name}
           </Text>
-          <label style={{ ...fieldLabelStyle, gridColumn: '1 / -1' }}>
-            <span style={fieldLabelTextStyle}>{uiText('console.model.name.077fcb')}</span>
+          <label className={`${styles.fieldLabel} ${styles.fullRow}`}>
+            <span className={styles.fieldLabelText}>{uiText('console.model.name.077fcb')}</span>
             <input
               className={INPUT_CLASS}
               value={editName}
@@ -304,10 +282,10 @@ export function ModelsTab() {
               aria-required="true"
               aria-invalid={Boolean(editError)}
             />
-            <span style={fieldLabelTextStyle}>{uiText('console.name.sent.to.the.provider.on.future.runs.id.511995')}</span>
+            <span className={styles.fieldLabelText}>{uiText('console.name.sent.to.the.provider.on.future.runs.id.511995')}</span>
           </label>
           {selectedPricingModel.provider?.billingMode === 'metered' ? (
-            <div style={{ gridColumn: '1 / -1' }}>{uiText('console.price.per.million.tokens.123728')}</div>
+            <div className={styles.fullRow}>{uiText('console.price.per.million.tokens.123728')}</div>
           ) : null}
           {selectedPricingModel.provider?.billingMode === 'metered'
             ? (
@@ -317,8 +295,8 @@ export function ModelsTab() {
                   [uiText('console.cached.input.1ca218'), 'cachedInput'],
                 ] as const
               ).map(([label, field]) => (
-                <label key={field} style={fieldLabelStyle}>
-                  <span style={fieldLabelTextStyle}>{label}</span>
+                <label key={field} className={styles.fieldLabel}>
+                  <span className={styles.fieldLabelText}>{label}</span>
                   <input
                     className={INPUT_CLASS}
                     type="number"

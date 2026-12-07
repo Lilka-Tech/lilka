@@ -471,7 +471,7 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                   {uiText('conversation-debugger.loading.body.and.causality.68c97e')}
                 </Text>
               )}
-              <section aria-label="Request" className={styles.section}>
+              <section aria-label={uiText('aria.request')} className={styles.section}>
                 <Text as="strong" size={11}>Request</Text>
                 <pre className={styles.preBlock}>
                   {JSON.stringify({ payload: selected.payload, modelCall: detail.data?.modelCall }, null, 2)}

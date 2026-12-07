@@ -4,6 +4,7 @@ import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog
 import { t as uiText } from '@/client/lilka/i18n';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './KnowledgeDerivedActions.module.css';
 
 interface Props {
   kind: 'nota' | 'artefato';
@@ -43,16 +44,6 @@ export function KnowledgeDerivedActions({ kind, title, content, onUpdate, onDele
       setPending(false);
     }
   }
-  const fieldStyle = {
-    width: '100%',
-    minWidth: 0,
-    padding: 8,
-    borderRadius: 6,
-    border: '1px solid var(--lk-border)',
-    background: 'var(--lk-bg)',
-    color: 'var(--lk-fg)',
-    font: 'inherit',
-  };
   return (
     <>
       <Button
@@ -83,7 +74,7 @@ export function KnowledgeDerivedActions({ kind, title, content, onUpdate, onDele
       {editing ? (
         <form
           aria-label={uiText('console.edit.b10dc0', { value0: kind === 'nota' ? uiText('components.note.a923f4') : uiText('components.artifact.023024') })}
-          style={{ flexBasis: '100%', minWidth: 0, display: 'grid', gap: 8 }}
+          className={styles.form}
           onSubmit={(event) => {
             event.preventDefault();
             if (!draftTitle.trim() || !draftContent.trim()) return;
@@ -101,7 +92,7 @@ export function KnowledgeDerivedActions({ kind, title, content, onUpdate, onDele
             value={draftTitle}
             disabled={pending}
             onChange={(event) => setDraftTitle(event.target.value)}
-            style={fieldStyle}
+            className={styles.field}
           />
           <label htmlFor={`${id}-content`}>{uiText('components.content.bdc1d8')}</label>
           <textarea
@@ -111,9 +102,9 @@ export function KnowledgeDerivedActions({ kind, title, content, onUpdate, onDele
             value={draftContent}
             disabled={pending}
             onChange={(event) => setDraftContent(event.target.value)}
-            style={fieldStyle}
+            className={styles.field}
           />
-          <Text as="p" size={12} tone="muted" style={{ margin: 0 }}>
+          <Text as="p" size={12} tone="muted" className={styles.note}>
             {uiText('console.previously.incorporated.sources.are.independent.copies.and.remain.unchanged.49989d')}
           </Text>
           {error ? <p role="alert">{error}</p> : null}

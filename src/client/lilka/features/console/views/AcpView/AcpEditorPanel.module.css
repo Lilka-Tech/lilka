@@ -1,0 +1,44 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.twoColumn {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 10px;
+}
+
+.envFieldset {
+  display: grid;
+  gap: 8px;
+}
+
+.testErrorBox {
+  padding: 8px 10px;
+  border: 1px solid var(--lk-divider);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+}
+
+.testErrorToggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--lk-fg-2);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.testErrorLog {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 10px;
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff-mono);
+}

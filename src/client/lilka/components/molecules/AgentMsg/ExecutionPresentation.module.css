@@ -1,0 +1,10 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lk-chat-activity-gap, 8px);
+  min-width: 0;
+}
+
+.error {
+  overflow-wrap: anywhere;
+}

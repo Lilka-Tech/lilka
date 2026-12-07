@@ -47,7 +47,7 @@ const itemStyle: CSSProperties = {
   background: 'transparent',
   cursor: 'pointer',
   fontFamily: 'inherit',
-  fontSize: 12.5,
+  fontSize: 12,
   textAlign: 'left',
   minWidth: 0,
   outlineOffset: -2,
@@ -59,7 +59,7 @@ const emptyStyle: CSSProperties = {
   alignItems: 'center',
   padding: '8px 10px',
   color: 'var(--lk-fg-3)',
-  fontSize: 12.5,
+  fontSize: 12,
   lineHeight: 1.35,
 };
 

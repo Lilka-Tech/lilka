@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import YAML from 'yaml';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
-import { EditorialBadge } from '@/client/lilka/components/ui/EditorialSurface';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -179,8 +179,8 @@ function DotAgentsToolPackEditor({
         <div className={styles.headerText}>
           <Inline align="center" gap={8} wrap>
             <Text as="h2" size={16} weight={600} className={styles.heading}>{String(draftDef.name ?? slug)}</Text>
-            <EditorialBadge tone={scope === 'project' ? 'ok' : 'accent'}>{scope === 'project' ? 'Projeto (.agents)' : 'Global (~/.agents)'}</EditorialBadge>
-            <EditorialBadge mono>{uiText('workshop.toolPack.toolCount', { count: memberTools.length })}</EditorialBadge>
+            <Chip tone={scope === 'project' ? 'ok' : 'accent'}>{scope === 'project' ? 'Projeto (.agents)' : 'Global (~/.agents)'}</Chip>
+            <Chip className="lk-mono">{uiText('workshop.toolPack.toolCount', { count: memberTools.length })}</Chip>
           </Inline>
           <span className={`lk-mono ${styles.muted}`}>
             {pack?.absolutePath ?? `.agents/tools/${slug}/pack.yaml`}
@@ -307,8 +307,8 @@ function DotAgentsToolPackEditor({
                       <strong className={`lk-mono ${styles.cardTitle}`}>
                         {toolLabel}
                       </strong>
-                      <EditorialBadge mono>{String(def.kind ?? 'builtin')}</EditorialBadge>
-                      {!toolEnabled ? <EditorialBadge tone="warn">{uiText('common.off')}</EditorialBadge> : null}
+                      <Chip className="lk-mono">{String(def.kind ?? 'builtin')}</Chip>
+                      {!toolEnabled ? <Chip tone="run">{uiText('common.off')}</Chip> : null}
                     </Inline>
                     <div className={styles.muted}>{String(def.description ?? '')}</div>
                   </div>

@@ -72,7 +72,7 @@ export function HarnessConversationsContent() {
             <Text as="div" size={13} weight={600} tone="default" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {conversation.title}
             </Text>
-            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+            <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
               {surfaceLabel(conversation.surface)} · {formatDate(String(conversation.updatedAt))}
             </div>
           </div>

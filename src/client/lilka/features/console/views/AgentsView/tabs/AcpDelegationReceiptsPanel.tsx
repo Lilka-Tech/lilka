@@ -3,6 +3,7 @@ import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import styles from './AcpDelegationReceiptsPanel.module.css';
 
 export function AcpDelegationReceiptsPanel(props: { projectId: string; callerId: string }) {
   return <ScopedReceiptsPanel key={`${props.projectId}:${props.callerId}`} {...props} />;
@@ -25,13 +26,7 @@ function ScopedReceiptsPanel({ projectId, callerId }: { projectId: string; calle
   return (
     <section
       aria-label={uiText('qa.acp.receipts.title')}
-      style={{
-        display: 'grid',
-        gap: 8,
-        padding: 12,
-        border: '1px solid var(--lk-border)',
-        borderRadius: 8,
-      }}
+      className={styles.section}
     >
       <div>
         <strong>{uiText('qa.acp.receipts.title')}</strong>{' '}

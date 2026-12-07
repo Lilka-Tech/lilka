@@ -3,6 +3,7 @@ import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationP
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentMsgPart } from './AgentMsg.helpers';
+import styles from './ExecutionPresentation.module.css';
 
 export { ToolPresentationSecretsContext } from './tool-presentation-secrets-context';
 export const ExecutionDisclosureKeysContext = createContext<ReadonlyMap<AgentMsgPart, string> | undefined>(undefined);
@@ -114,15 +115,10 @@ export function ExecutionPresentation({
   return (
     <section
       aria-label={uiText('components.conversation.content.5f3a7f')}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 'var(--lk-chat-activity-gap, 8px)',
-        minWidth: 0,
-      }}
+      className={styles.section}
     >
       {error && (
-        <Text as="div" role="alert" tone="err" style={{ overflowWrap: 'anywhere' }}>
+        <Text as="div" role="alert" tone="err" className={styles.error}>
           {error}
         </Text>
       )}

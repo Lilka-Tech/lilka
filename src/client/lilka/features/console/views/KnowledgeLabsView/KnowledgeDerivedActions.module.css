@@ -1,0 +1,21 @@
+.form {
+  flex-basis: 100%;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.field {
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  color: var(--lk-fg);
+  font: inherit;
+}
+
+.note {
+  margin: 0;
+}

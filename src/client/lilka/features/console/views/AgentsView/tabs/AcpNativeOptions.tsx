@@ -5,6 +5,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './AcpNativeOptions.module.css';
 
 type Provider = { id: string; name: string; command: string; args?: string[]; envData?: Record<string, string> };
 interface Props {
@@ -27,13 +28,13 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
   return (
     <section
       aria-label={`Opções nativas de ${provider.name}`}
-      style={{ display: 'grid', gap: 12, padding: 12, border: '1px solid var(--lk-border)', borderRadius: 8 }}
+      className={styles.section}
     >
-      <div style={{ fontWeight: 600 }}>
+      <div className={styles.title}>
         {uiText('ui.opcoes.nativas.373f0e')}
         {provider.name}
       </div>
-      <Text as="p" size={12} tone="muted" style={{ margin: 0 }}>{uiText('ui.carregue.as.opcoes.expostas.pelo.acp.as.es.40850f')}</Text>
+      <Text as="p" size={12} tone="muted" className={styles.help}>{uiText('ui.carregue.as.opcoes.expostas.pelo.acp.as.es.40850f')}</Text>
       <Button
         variant="default"
         size="sm"
@@ -49,7 +50,7 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
       )}
       {data?.ok &&
         data.configOptions.map((option) => (
-          <label key={option.id} htmlFor={`${prefix}-${option.id}`} style={{ display: 'grid', gap: 4, fontSize: 12 }}>
+          <label key={option.id} htmlFor={`${prefix}-${option.id}`} className={styles.field}>
             <span>{option.name}</span>
             {option.type === 'boolean' ? (
               <input
@@ -79,7 +80,7 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
           </label>
         ))}
       {data?.ok && data.modes && (
-        <label htmlFor={`${prefix}-mode`} style={{ display: 'grid', gap: 4, fontSize: 12 }}>
+        <label htmlFor={`${prefix}-mode`} className={styles.field}>
           <span>{uiText('ui.modo.acp.1f8390')}</span>
           <select
             id={`${prefix}-mode`}

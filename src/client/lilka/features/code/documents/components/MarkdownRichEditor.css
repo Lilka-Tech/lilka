@@ -22,7 +22,7 @@
 }
 .lk-md-editor .ProseMirror h3 {
   font-size: 1.25em;
-  font-weight: 650;
+  font-weight: 600;
 }
 .lk-md-editor .ProseMirror ul,
 .lk-md-editor .ProseMirror ol {
@@ -86,7 +86,7 @@
 }
 .lk-md-editor .ProseMirror th {
   background: var(--lk-bg-2);
-  font-weight: 650;
+  font-weight: 600;
 }
 .lk-md-editor .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);

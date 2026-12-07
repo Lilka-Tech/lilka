@@ -26,7 +26,7 @@
   border-radius: 6px;
   background: transparent;
   color: var(--lk-fg-2);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -90,7 +90,7 @@
 }
 
 .stepGroupLabel {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--lk-fg-2);
 }
@@ -129,7 +129,7 @@
 }
 
 .attachmentLabel {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
   color: var(--lk-fg-3);
   text-transform: uppercase;
@@ -142,20 +142,20 @@
 }
 
 .cardMeta {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--lk-fg-3);
 }
 
 .cardTitle {
   margin-top: 6px;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--lk-fg);
 }
 
 .cardBody {
   margin-top: 6px;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.55;
   color: var(--lk-fg);
   white-space: pre-wrap;
@@ -164,13 +164,13 @@
 
 .cardEvidence {
   margin-top: 8px;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--lk-fg-2);
 }
 
 .groupSubtitle {
   margin-top: 2px;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--lk-fg-3);
 }
 

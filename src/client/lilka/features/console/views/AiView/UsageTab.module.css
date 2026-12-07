@@ -61,11 +61,11 @@
 }
 
 .metricLabel {
-  font-size: 10.5px;
+  font-size: 10px;
 }
 
 .metricValue {
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .errorDetail {

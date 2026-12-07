@@ -64,7 +64,8 @@ function GridPreview() {
             <Icon
               name={icon as 'Folder' | 'File'}
               size="sm"
-              style={{ width: 12, height: 12, color: icon === 'Folder' ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
+              className={styles.icon12}
+              style={{ color: icon === 'Folder' ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
             />
           </div>
           <span className={styles.gridSkeleton} />

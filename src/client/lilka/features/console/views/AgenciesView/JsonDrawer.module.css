@@ -1,0 +1,35 @@
+.header {
+  padding: 12px;
+  border-bottom: 1px solid var(--lk-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.intro {
+  min-width: 0;
+}
+
+.body {
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+  background: var(--lk-bg-2);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.code {
+  margin: 0;
+  font-family: var(--lk-ff-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--lk-fg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  min-width: 0;
+}

@@ -1,0 +1,39 @@
+.stack {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.textPart {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mediaImage {
+  width: min(280px, 100%);
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 6px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  display: block;
+}
+
+.mediaChip {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  background: var(--lk-bg-2);
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  font-family: var(--lk-ff-mono);
+}
+
+.mediaName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -37,7 +37,7 @@
 
 .metaRow {
   margin-top: 4px;
-  font-size: 10.5px;
+  font-size: 10px;
   color: var(--lk-fg-3);
 }
 
@@ -55,7 +55,7 @@
   background: color-mix(in oklab, var(--lk-err) 10%, var(--lk-panel));
   border-radius: 8px;
   padding: 12px;
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--lk-err);
   white-space: pre-wrap;
@@ -73,7 +73,7 @@
 }
 
 .ioLabel {
-  font-size: 10.5px;
+  font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0;
   margin-bottom: 6px;
@@ -86,7 +86,7 @@
   overflow: auto;
   white-space: pre-wrap;
   font-family: var(--lk-ff-mono);
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.55;
   color: var(--lk-fg-2);
   background: var(--lk-bg-2);
@@ -103,7 +103,7 @@
   border: 1px dashed var(--lk-border);
   border-radius: 8px;
   padding: 16px;
-  font-size: 12.5px;
+  font-size: 12px;
   text-align: center;
   overflow-wrap: anywhere;
   max-width: 420px;

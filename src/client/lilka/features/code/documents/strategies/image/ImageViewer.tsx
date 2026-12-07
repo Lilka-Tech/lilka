@@ -1,4 +1,4 @@
-import { type CSSProperties, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
@@ -6,30 +6,7 @@ import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerProps } from '../../types';
 import { buildWorkspaceAssetUrl } from '../../useWorkspaceAssetUrl';
-
-const wrapStyle: CSSProperties = { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' };
-
-const toolbarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  minWidth: 0,
-  gap: 6,
-  padding: '6px 10px',
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  flexShrink: 0,
-};
-
-const canvasStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  overflow: 'auto',
-  display: 'grid',
-  placeItems: 'center',
-  padding: 24,
-  background: 'var(--lk-bg-3)',
-};
+import styles from './ImageViewer.module.css';
 
 const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 
@@ -39,8 +16,8 @@ export function ImageViewer({ ctx }: DocumentViewerProps) {
   const downloadUrl = buildWorkspaceAssetUrl(ctx.descriptor.path, ctx.projectRoot, { download: true });
 
   return (
-    <div style={wrapStyle}>
-      <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.image.tools.c27ae0')}>
+    <div className={styles.wrap}>
+      <div className={styles.toolbar} role="toolbar" aria-label={uiText('code.image.tools.c27ae0')}>
         <Button
           type="button"
           variant="ghost"
@@ -52,7 +29,7 @@ export function ImageViewer({ ctx }: DocumentViewerProps) {
         >
           <Icon name="Minus" size="sm" />
         </Button>
-        <Text as="span" tone="muted" style={{ fontSize: 11.5, fontFamily: 'var(--lk-ff-mono)', minWidth: 44, textAlign: 'center' }}>
+        <Text as="span" tone="muted" className={styles.zoomLabel}>
           {Math.round(zoom * 100)}%
         </Text>
         <Button
@@ -69,7 +46,7 @@ export function ImageViewer({ ctx }: DocumentViewerProps) {
         <Button type="button" variant="ghost" size="sm" onClick={() => setZoomIndex(3)}>
           {uiText('components.fit.8a91ae')}
         </Button>
-        <div style={{ flex: 1 }} />
+        <div className={styles.spacer} />
         <Button
           type="button"
           variant="ghost"
@@ -82,18 +59,15 @@ export function ImageViewer({ ctx }: DocumentViewerProps) {
           <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
         </LinkButton>
       </div>
-      <div style={canvasStyle}>
+      <div className={styles.canvas}>
         <img
           src={ctx.assetUrl}
           alt={ctx.descriptor.name}
+          className={styles.image}
           style={{
             width: zoom === 1 ? 'auto' : `${zoom * 100}%`,
             maxWidth: zoom === 1 ? '100%' : 'none',
             maxHeight: zoom === 1 ? '100%' : 'none',
-            objectFit: 'contain',
-            imageRendering: 'auto',
-            background: 'repeating-conic-gradient(var(--lk-bg-2) 0% 25%, transparent 0% 50%) 50% / 20px 20px',
-            boxShadow: 'var(--lk-shadow-panel, 0 1px 3px rgba(0,0,0,0.12))',
           }}
         />
       </div>

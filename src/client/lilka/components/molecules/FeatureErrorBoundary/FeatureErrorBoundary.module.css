@@ -1,0 +1,45 @@
+.container {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: var(--lk-bg);
+  color: var(--lk-fg);
+}
+
+.stack {
+  width: min(420px, 100%);
+  text-align: center;
+}
+
+.iconBadge {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--lk-r-md);
+  display: grid;
+  place-items: center;
+  background: var(--lk-err-soft);
+  color: var(--lk-err);
+}
+
+.message {
+  margin: 0;
+}
+
+.detail {
+  width: 100%;
+  max-height: 100px;
+  overflow: auto;
+  margin: 0;
+  padding: 10px;
+  border-radius: var(--lk-r-md);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+  text-align: left;
+  font-size: 11px;
+  font-family: var(--lk-ff-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

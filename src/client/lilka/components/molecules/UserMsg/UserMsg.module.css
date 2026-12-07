@@ -1,0 +1,74 @@
+.message {
+  display: flex;
+  gap: 12px;
+  align-self: flex-end;
+  max-width: min(85%, 72ch);
+  min-width: 0;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.editor {
+  width: 100%;
+}
+
+.editorInput {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--lk-accent);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  font-family: inherit;
+  font-size: var(--lk-chat-font-size, 13px);
+  line-height: 1.6;
+}
+
+.bubble {
+  font-size: var(--lk-chat-font-size, 13px);
+  line-height: 1.6;
+  padding: var(--lk-chat-user-padding, 8px 14px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-align: left;
+  align-self: flex-end;
+  max-width: 100%;
+  background: var(--lk-chat-user-bg);
+  border: 1px solid var(--lk-chat-user-border);
+  border-radius: 14px;
+  color: var(--lk-fg);
+}
+
+.actions {
+  height: 20px;
+  transition: opacity 0.12s;
+}
+
+.sentAt {
+  font-size: 10px;
+  color: var(--lk-fg-3);
+}
+
+.actionButton {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lk-fg-3);
+  cursor: pointer;
+}
+
+.actionIcon {
+  width: 13px;
+  height: 13px;
+}

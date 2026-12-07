@@ -8,6 +8,7 @@ import {
 import { t as uiText } from '@/client/lilka/i18n';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './ConversationReadabilityManager.module.css';
 
 export function ConversationReadabilityManager() {
   const { preference, apply } = useConversationReadability();
@@ -16,45 +17,41 @@ export function ConversationReadabilityManager() {
   useEffect(() => setDraft(preference), [preference]);
   const changed = JSON.stringify(draft) !== JSON.stringify(preference);
   return (
-    <Text as="div" tone="default" style={{
-      display: 'grid',
-      gap: 16,
-      minWidth: 0,
-    }}>
+    <Text as="div" tone="default" className={styles.root}>
       <p>{uiText('console.personal.reading.preferences.the.preview.applies.to.the.conversation.4aa6f0')}</p>
       <Inline wrap gap={16} align="stretch">
-        <label style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+        <label className={styles.field}>
           {uiText('components.chat.text.size.3b5426')}
           <select
-            className="lk-select lk-control-compact"
+            className={`lk-select lk-control-compact ${styles.control}`}
             value={draft.fontSize}
             onChange={(event) => setDraft({ ...draft, fontSize: Number(event.target.value) as ConversationReadability['fontSize'] })}
-            style={{ maxWidth: '100%' }}
+            
           >
             <option value={13.5}>{uiText('console.default.13.5.px.c3bfb5')}</option>
             <option value={16}>{uiText('components.larger.16.px.8a67ec')}</option>
             <option value={18}>{uiText('components.large.18.px.270426')}</option>
           </select>
         </label>
-        <label style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+        <label className={styles.field}>
           {uiText('console.message.and.activity.density.e752d9')}
           <select
-            className="lk-select lk-control-compact"
+            className={`lk-select lk-control-compact ${styles.control}`}
             value={draft.density}
             onChange={(event) => setDraft({ ...draft, density: event.target.value as ConversationReadability['density'] })}
-            style={{ maxWidth: '100%' }}
+            
           >
             <option value="comfortable">{uiText('appearance.comfortable.6dd2cd')}</option>
             <option value="compact">{uiText('components.compact.cd024e')}</option>
           </select>
         </label>
-        <label style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+        <label className={styles.field}>
           {uiText('components.decorative.motion.3570d9')}
           <select
-            className="lk-select lk-control-compact"
+            className={`lk-select lk-control-compact ${styles.control}`}
             value={draft.motion}
             onChange={(event) => setDraft({ ...draft, motion: event.target.value as ConversationReadability['motion'] })}
-            style={{ maxWidth: '100%' }}
+            
           >
             <option value="system">{uiText('components.follow.system.50b45f')}</option>
             <option value="reduce">{uiText('components.reduce.motion.e3bcca')}</option>
@@ -67,7 +64,7 @@ export function ConversationReadabilityManager() {
         <Button
           type="button"
           variant="primary"
-          style={{ minHeight: 44 }}
+          className={styles.actionButton}
           disabled={!changed}
           onClick={() => {
             apply(draft);
@@ -79,7 +76,7 @@ export function ConversationReadabilityManager() {
         <Button
           type="button"
           variant="ghost"
-          style={{ minHeight: 44 }}
+          className={styles.actionButton}
           onClick={() => {
             setDraft(DEFAULT_CONVERSATION_READABILITY);
             setFeedback(uiText('console.defaults.restored.in.the.preview.apply.to.save.8300d7'));
@@ -90,7 +87,7 @@ export function ConversationReadabilityManager() {
         <Button
           type="button"
           variant="ghost"
-          style={{ minHeight: 44 }}
+          className={styles.actionButton}
           disabled={!changed}
           onClick={() => {
             setDraft(preference);

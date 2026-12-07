@@ -10,6 +10,7 @@ import { Text } from '@/client/lilka/components/ui/text';
 import { getAgencyStepCount, getAgencyWorkflowMeta } from '@/client/lilka/features/agencies/agencyPresentation';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import styles from './AgenciesSidebar.module.css';
 
 type AgencySidebarItem = Pick<AgencyResponse, 'id' | 'name' | 'description' | 'steps'>;
 
@@ -31,13 +32,6 @@ const FILTER_OPTIONS: Array<{ id: AgencyFilter; label: string }> = [
   { id: 'configured', label: uiText('chat.with.steps.6dfba3') },
   { id: 'empty', label: uiText('agencies.no.steps.601e70') },
 ];
-
-const filterRowStyle = {
-  display: 'flex',
-  flexWrap: 'wrap' as const,
-  gap: 6,
-  padding: '0 8px 6px',
-};
 
 function emptyListMessage(variant: AgenciesSidebarVariant, hasFilters: boolean): string {
   if (hasFilters) return uiText('chat.no.agencies.match.the.filters.ecd64c');
@@ -65,10 +59,10 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, isLo
   const hasFilters = Boolean(query.trim()) || stepFilter !== 'all';
 
   return (
-    <Stack style={{ flex: 1, minHeight: 0 }}>
-      <div style={{ padding: '8px 8px 4px' }}>
-        <div style={{ position: 'relative' }}>
-          <Icon name="Search" size="sm" style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
+    <Stack className={styles.root}>
+      <div className={styles.searchSection}>
+        <div className={styles.searchBox}>
+          <Icon name="Search" size="sm" className={styles.searchIcon} />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -79,7 +73,7 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, isLo
         </div>
       </div>
 
-      <fieldset style={{ ...filterRowStyle, border: 'none', margin: 0, padding: '0 8px 6px' }} aria-label={uiText('chat.filter.agencies.367506')}>
+      <fieldset className={`${styles.filterRow} ${styles.filterFieldset}`} aria-label={uiText('chat.filter.agencies.367506')}>
         {FILTER_OPTIONS.map((option) => {
           const active = stepFilter === option.id;
           return (
@@ -90,7 +84,7 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, isLo
         })}
       </fieldset>
 
-      <div style={{ padding: '0 6px 6px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 0 }}>
+      <div className={styles.list}>
         <Stagger>
           {filtered.map((agency) => (
             <EntityListItem
@@ -106,7 +100,7 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, isLo
         </Stagger>
 
         {isLoading && filtered.length === 0 && (
-          <Text as="div" size={11} tone="muted" style={{ padding: 14, textAlign: 'center' }}>{uiText('components.loading.bca482')}</Text>
+          <Text as="div" size={11} tone="muted" className={styles.loadingText}>{uiText('components.loading.bca482')}</Text>
         )}
 
         {!isLoading && filtered.length === 0 && <EmptyState icon="Agency" density="inline" title={emptyListMessage(variant, hasFilters)} role="status" />}

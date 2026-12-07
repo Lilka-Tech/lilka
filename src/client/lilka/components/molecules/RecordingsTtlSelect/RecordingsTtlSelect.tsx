@@ -9,6 +9,7 @@ import {
   type RecordingTtlValue,
 } from '@/client/lilka/lib/recordingsTtl';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import styles from './RecordingsTtlSelect.module.css';
 
 export interface RecordingsTtlSelectProps {
   id: string;
@@ -20,30 +21,6 @@ export interface RecordingsTtlSelectProps {
   disabled?: boolean;
   selectStyle?: CSSProperties;
 }
-
-const labelStyle: CSSProperties = {
-  display: 'block',
-  maxWidth: '100%',
-  fontSize: 12,
-  fontWeight: 600,
-  lineHeight: '20px',
-  color: 'var(--lk-fg-2)',
-  overflowWrap: 'anywhere',
-};
-
-const helperStyle: CSSProperties = {
-  margin: 0,
-  maxWidth: '65ch',
-  fontSize: 11.5,
-  lineHeight: '20px',
-  color: 'var(--lk-fg-3)',
-  overflowWrap: 'anywhere',
-};
-
-const errorStyle: CSSProperties = {
-  ...helperStyle,
-  color: 'var(--lk-err)',
-};
 
 const UNIT_LABEL_KEYS: Record<RecordingTtlUnit, string> = {
   days: 'projects.recording.retention.unit.days.a1b2e3',
@@ -83,10 +60,10 @@ export function RecordingsTtlSelect({ id, value, onChange, label, helperText, er
   const isError = Boolean(errorText);
 
   return (
-    <Stack gap={6} style={{ width: '100%', minWidth: 0 }}>
+    <Stack gap={6} className={styles.root}>
       {label ? (
-        <label htmlFor={id} style={{ minWidth: 0 }}>
-          <span style={labelStyle}>{label}</span>
+        <label htmlFor={id} className={styles.labelWrap}>
+          <span className={styles.label}>{label}</span>
         </label>
       ) : null}
       <select
@@ -114,11 +91,11 @@ export function RecordingsTtlSelect({ id, value, onChange, label, helperText, er
         ))}
       </select>
       {errorText ? (
-        <p id={errorId} role="alert" style={errorStyle}>
+        <p id={errorId} role="alert" className={styles.error}>
           {errorText}
         </p>
       ) : helperText ? (
-        <p id={helperId} style={helperStyle}>
+        <p id={helperId} className={styles.helper}>
           {helperText}
         </p>
       ) : null}

@@ -1,0 +1,30 @@
+.root {
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.limitPanel {
+  display: grid;
+  gap: 12px;
+}
+
+.blockLabel {
+  display: block;
+}
+
+.help {
+  display: block;
+  margin-top: 5px;
+}
+
+.tokenInput {
+  width: 180px;
+  min-height: 36px;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  padding: 0 10px;
+}

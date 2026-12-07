@@ -35,6 +35,7 @@ import { ConversationCheckpointHistory } from './ConversationCheckpointHistory';
 import { JournalTranscriptDetails } from './JournalTranscriptDetails';
 import { MessageDurableDetails } from './MessageDurableDetails';
 import { MessageSelectableSegment, MessageSelectionLayer } from './MessageSelectionLayer';
+import styles from './MessagesList.module.css';
 
 export interface MessagesListProps {
   conversation: ConversationResponse;
@@ -65,26 +66,6 @@ function PersistedTransitionDivider({ transition }: { transition: ConversationTr
     </ConversationTransitionDivider>
   );
 }
-
-const listStyle: CSSProperties = {
-  width: '100%',
-  maxWidth: CHAT_CONTENT_MAX_WIDTH,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 22,
-  minWidth: 0,
-};
-
-const scrollerStyle: CSSProperties = {
-  flex: 1,
-  overflowY: 'auto',
-  overflowX: 'hidden',
-  minHeight: 0,
-  minWidth: 0,
-  padding: '32px clamp(16px, 4vw, 48px)',
-  display: 'flex',
-  justifyContent: 'center',
-};
 
 export function messageRecordedDuration(message: ConversationResponse['messages'][number]): string | undefined {
   const start = message.generationStartedAt ?? message.firstPartAt;
@@ -296,8 +277,8 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
 
   return (
     <div className="lk-conversation-reading">
-      <section ref={containerRef} style={{ ...scrollerStyle, ...readability }} aria-label={uiText('chat.conversation.messages.0c3607')}>
-        <div style={{ ...listStyle, gap: 'var(--lk-chat-message-gap, 22px)' }} role="log" aria-live="polite" aria-relevant="additions text">
+      <section ref={containerRef} className={styles.scroller} style={readability} aria-label={uiText('chat.conversation.messages.0c3607')}>
+        <div className={styles.list} role="log" aria-live="polite" aria-relevant="additions text">
           <ConversationCheckpointHistory id={conversation.id} />
           {historyNavigation && (
             <Inline as="nav" aria-label={uiText('chat.history.navigation')} gap={12} align="stretch">
@@ -334,7 +315,7 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
               if (goalContinuation) {
                 messageNode = (
                   // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
-                  <Text key={`u-${i}`} as="div" size={11} tone="muted" style={{ padding: '2px 16px' }}>
+                  <Text key={`u-${i}`} as="div" size={11} tone="muted" className={styles.noticeText}>
                     ↻ {uiText('goal.continuation')}
                   </Text>
                 );
@@ -347,7 +328,7 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
                   // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
                   <Stack key={`u-${i}`} gap={6}>
                     {correspondence && (
-                      <Text as="div" size={12} tone="secondary" style={{ alignSelf: 'flex-end' }}>
+                      <Text as="div" size={12} tone="secondary" className={styles.alignEnd}>
                         <ConversationMessageLabel
                           direction="incoming"
                           conversationId={correspondence.sourceConversationId}
@@ -522,74 +503,30 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
 function ContextCheckpointDivider({ checkpoint, degraded = false }: { checkpoint: ConversationContextCheckpoint; degraded?: boolean }) {
   const reduction = checkpoint.tokensBefore > 0 ? Math.max(0, checkpoint.tokensBefore - checkpoint.tokensAfter) : null;
   return (
-    <section role="status" aria-label={uiText('chat.summarized.context.version.246b2a', { value0: checkpoint.version })} style={checkpointStyle}>
-      <div aria-hidden="true" style={checkpointRuleStyle} />
-      <details open style={{ width: '100%' }}>
-        <summary style={checkpointSummaryStyle}>
+    <section role="status" aria-label={uiText('chat.summarized.context.version.246b2a', { value0: checkpoint.version })} className={styles.checkpoint}>
+      <div aria-hidden="true" className={styles.checkpointRule} />
+      <details open className={styles.checkpointDetails}>
+        <summary className={styles.checkpointSummary}>
           <span>{uiText('components.summarized.context.ce3ed2')}</span>
-          <span style={checkpointMetaStyle}>
+          <span className={styles.checkpointMeta}>
             {checkpoint.sourceMessageCount} {uiText('components.messages.725711')}
             {reduction !== null ? uiText('chat.tokens.freed.2eaadb', { value0: reduction.toLocaleString(UI_LOCALE) }) : ''}
           </span>
         </summary>
-        <div style={checkpointBodyStyle}>
-          <pre style={checkpointTextStyle}>{checkpoint.summary}</pre>
+        <div className={styles.checkpointBody}>
+          <pre className={styles.checkpointText}>{checkpoint.summary}</pre>
           {checkpoint.fallbackUsed && (
-            <p style={checkpointWarningStyle}>{uiText('chat.automatic.summarization.failed.this.is.the.fallback.that.was.84cc13')}</p>
+            <p className={styles.checkpointWarning}>{uiText('chat.automatic.summarization.failed.this.is.the.fallback.that.was.84cc13')}</p>
           )}
           {checkpoint.continuity === 'not_retransmitted' && (
-            <p style={checkpointWarningStyle}>{uiText('chat.lilka.did.not.resend.the.previous.messages.the.acp.7b1ba0')}</p>
+            <p className={styles.checkpointWarning}>{uiText('chat.lilka.did.not.resend.the.previous.messages.the.acp.7b1ba0')}</p>
           )}
-          {degraded && <p style={checkpointWarningStyle}>{uiText('chat.the.reference.message.is.unavailable.this.event.s.position.9832de')}</p>}
+          {degraded && <p className={styles.checkpointWarning}>{uiText('chat.the.reference.message.is.unavailable.this.event.s.position.9832de')}</p>}
         </div>
       </details>
     </section>
   );
 }
-
-const checkpointStyle: CSSProperties = {
-  width: `min(100%, ${CHAT_CONTENT_MAX_WIDTH}px)`,
-  margin: '8px auto',
-  color: 'var(--lk-fg-2)',
-  fontSize: 12,
-};
-
-const checkpointRuleStyle: CSSProperties = {
-  height: 1,
-  background: 'var(--lk-border)',
-  marginBottom: 8,
-};
-const checkpointSummaryStyle: CSSProperties = {
-  cursor: 'pointer',
-  display: 'flex',
-  justifyContent: 'space-between',
-  gap: 12,
-  fontWeight: 650,
-};
-const checkpointMetaStyle: CSSProperties = {
-  fontWeight: 400,
-  color: 'var(--lk-fg-3)',
-  textAlign: 'right',
-};
-const checkpointBodyStyle: CSSProperties = {
-  marginTop: 8,
-  padding: '10px 12px',
-  borderLeft: '2px solid color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border))',
-  background: 'color-mix(in oklab, var(--lk-bg-2) 82%, transparent)',
-};
-const checkpointTextStyle: CSSProperties = {
-  margin: 0,
-  whiteSpace: 'pre-wrap',
-  overflowWrap: 'anywhere',
-  font: 'inherit',
-  lineHeight: 1.5,
-  color: 'var(--lk-fg)',
-};
-const checkpointWarningStyle: CSSProperties = {
-  margin: '8px 0 0',
-  color: 'var(--lk-warning)',
-  lineHeight: 1.4,
-};
 
 export function shouldHideDuplicatePersistedAssistant(msg: ConversationResponse['messages'][number], streaming: ConversationStreamingState): boolean {
   if (messageContentToText(msg.content) !== streaming.text) return false;

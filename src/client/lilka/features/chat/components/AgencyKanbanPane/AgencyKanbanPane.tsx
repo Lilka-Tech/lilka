@@ -29,6 +29,7 @@ import { TaskExecutionHistory } from '@/client/lilka/features/task-workflow/comp
 import { isCloudExecutionTask } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
+import { rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import styles from './AgencyKanbanPane.module.css';
@@ -202,7 +203,12 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
       </div>
 
       {/* Tab bar */}
-      <div className={styles.paneTabsBar} role="tablist" aria-label={uiText('chat.toggle.agency.view.e529d7')}>
+      <div
+        className={styles.paneTabsBar}
+        role="tablist"
+        aria-label={uiText('chat.toggle.agency.view.e529d7')}
+        onKeyDown={(event) => rovingFocusOnKeyDown(event, { horizontal: true })}
+      >
         {PANE_TABS.map((t) => {
           const active = paneTab === t.id;
           return (
@@ -348,7 +354,12 @@ function AgencySettingsPane({ agencyId, onClose }: { agencyId: string; onClose: 
 
   return (
     <Stack className={styles.settingsRoot}>
-      <div className={styles.settingsTabBar} role="tablist" aria-label={uiText('chat.agency.settings.82fd69')}>
+      <div
+        className={styles.settingsTabBar}
+        role="tablist"
+        aria-label={uiText('chat.agency.settings.82fd69')}
+        onKeyDown={(event) => rovingFocusOnKeyDown(event, { horizontal: true })}
+      >
         {AGENCY_SETTINGS_TABS.map((item) => {
           const active = tab === item.id;
           return (

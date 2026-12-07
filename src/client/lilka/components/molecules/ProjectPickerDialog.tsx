@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -6,6 +5,7 @@ import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { Text } from '@/client/lilka/components/ui/text';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
+import styles from './ProjectPickerDialog.module.css';
 
 const GLOBAL_SCOPE_SENTINEL = '__global_dotagents__';
 
@@ -21,29 +21,6 @@ export interface ProjectPickerDialogProps {
   /** When true the dialog is in a pending state (e.g. copying). */
   isPending?: boolean;
 }
-
-const listStyle: CSSProperties = {
-  maxHeight: 320,
-  overflowY: 'auto',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 4,
-};
-
-const itemStyle = (selected: boolean): CSSProperties => ({
-  width: '100%',
-  border: selected ? '1px solid var(--lk-accent)' : '1px solid var(--lk-border)',
-  borderRadius: 8,
-  padding: '10px 12px',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  cursor: 'pointer',
-  textAlign: 'left',
-  fontFamily: 'var(--lk-ff)',
-  color: 'var(--lk-fg)',
-  background: selected ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
-});
 
 export function ProjectPickerDialog({
   title = uiText('components.select.project.3d8174'),
@@ -81,7 +58,7 @@ export function ProjectPickerDialog({
       onClose={onClose}
       pending={isPending}
       title={
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+        <span className={styles.title}>
           <Icon name="Folder" size="sm" aria-hidden="true" />
           {title}
         </span>
@@ -100,46 +77,46 @@ export function ProjectPickerDialog({
         </>
       }
     >
-      <div style={listStyle}>
+      <div className={styles.list}>
         {allowGlobal && (
           <button
             type="button"
             onClick={() => setSelectedId(GLOBAL_SCOPE_SENTINEL)}
-            style={itemStyle(selectedId === GLOBAL_SCOPE_SENTINEL)}
+            className={styles.item} style={{ border: selectedId === GLOBAL_SCOPE_SENTINEL ? '1px solid var(--lk-accent)' : '1px solid var(--lk-border)', background: selectedId === GLOBAL_SCOPE_SENTINEL ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)' }}
             aria-pressed={selectedId === GLOBAL_SCOPE_SENTINEL}
           >
             <Text as="span" size={16}>
               <Icon name="Web" size="sm" />
             </Text>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <Text as="div" size={13} weight={600} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{globalLabel}</Text>
-              <Text as="div" size={11} tone="muted" style={{ marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div className={styles.entryBody}>
+              <Text as="div" size={13} weight={600} className={styles.entryName}>{globalLabel}</Text>
+              <Text as="div" size={11} tone="muted" className={styles.entryMeta}>
                 {globalDescription}
               </Text>
             </div>
           </button>
         )}
         {isLoading && (
-          <Text as="div" size={12} tone="muted" style={{ padding: 16, textAlign: 'center' }}>{uiText('components.loading.projects.38fcd6')}</Text>
+          <Text as="div" size={12} tone="muted" className={styles.listMessage}>{uiText('components.loading.projects.38fcd6')}</Text>
         )}
         {!isLoading && !allowGlobal && projects.length === 0 && (
-          <Text as="div" size={12} tone="muted" style={{ padding: 16, textAlign: 'center' }}>{uiText('components.no.projects.found.4156e4')}</Text>
+          <Text as="div" size={12} tone="muted" className={styles.listMessage}>{uiText('components.no.projects.found.4156e4')}</Text>
         )}
         {projects.map((project) => (
           <button
             key={project.id}
             type="button"
             onClick={() => setSelectedId(project.id)}
-            style={itemStyle(selectedId === project.id)}
+            className={styles.item} style={{ border: selectedId === project.id ? '1px solid var(--lk-accent)' : '1px solid var(--lk-border)', background: selectedId === project.id ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)' }}
             aria-pressed={selectedId === project.id}
           >
             <Text as="span" size={16}>
               <Icon name="Folder" size="sm" />
             </Text>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <Text as="div" size={13} weight={600} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{project.name}</Text>
+            <div className={styles.entryBody}>
+              <Text as="div" size={13} weight={600} className={styles.entryName}>{project.name}</Text>
               {project.description && (
-                <Text as="div" size={11} tone="muted" style={{ marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <Text as="div" size={11} tone="muted" className={styles.entryMeta}>
                   {project.description}
                 </Text>
               )}

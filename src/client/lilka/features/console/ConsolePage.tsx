@@ -16,6 +16,7 @@ import {
   legacyConsolePath,
   retiredConsoleDestination,
 } from './console-navigation';
+import styles from './ConsolePage.module.css';
 
 // Load only the selected console section. MCP inventory must not wait for
 // settings/model editors or compete with speculative catalog imports.
@@ -79,7 +80,7 @@ export function ConsolePage() {
   if (!resolved) return <Navigate to={legacyConsolePath(null)} replace />;
 
   return (
-    <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+    <div className={styles.rootColumn}>
       <WorkspaceShell>
         <ContextNav
           items={resolved.category.sections.map((item) => ({ id: item.id, label: item.label, icon: item.icon }))}
@@ -128,7 +129,7 @@ export function ConsoleContent({
   if (!resolved) return null;
 
   return (
-    <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'row', overflow: 'hidden' }}>
+    <div className={styles.rootRow}>
       <ContextNav
         groups={CONSOLE_CATEGORIES.map((category) => ({
           id: category.id,

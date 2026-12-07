@@ -1,0 +1,16 @@
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  min-width: 0;
+}
+
+.projectLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

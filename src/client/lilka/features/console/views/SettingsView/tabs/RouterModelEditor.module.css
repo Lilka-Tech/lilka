@@ -1,0 +1,37 @@
+.pickerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  flex: 1;
+}
+
+.pickerField {
+  flex: 1;
+  min-width: 180px;
+}
+
+.connectionField {
+  min-width: 160px;
+}
+
+.helpText {
+  margin: 0;
+}
+
+.fieldset {
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  padding: 12px;
+}
+
+.limits {
+  margin-top: 6px;
+}
+
+.budgetRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}

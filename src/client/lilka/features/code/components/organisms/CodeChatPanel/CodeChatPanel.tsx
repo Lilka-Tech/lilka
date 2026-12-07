@@ -1,6 +1,5 @@
 import lilkaLogo from '@brand/logo-mark.jpeg';
 import {
-  type CSSProperties,
   type KeyboardEvent,
   type DragEvent as ReactDragEvent,
   type PointerEvent as ReactPointerEvent,
@@ -37,6 +36,7 @@ import type { ConversationResponse } from '@/server/lilka/conversations/inbound/
 import type { WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import styles from './CodeChatPanel.module.css';
 
 const CODE_CHAT_SIDE_MIN_WIDTH = 320;
 const CODE_CHAT_SIDE_MAX_WIDTH = 680;
@@ -53,40 +53,6 @@ function toComposerAttachment(name: string, path: string): ChatComposerAttachmen
   const cleanName = name.trim() || path;
   return { id: `attachment:${path}`, name: cleanName, extension: attachmentExtension(cleanName), size: 0, path };
 }
-
-const asideStyle: CSSProperties = {
-  width: 400,
-  flexShrink: 0,
-  background: 'var(--lk-bg-2)',
-  borderLeft: '1px solid var(--lk-border)',
-  display: 'flex',
-  flexDirection: 'column',
-  minWidth: 0,
-  minHeight: 0,
-  position: 'relative',
-  maxWidth: '100%',
-};
-
-const centeredHintStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 18,
-  minHeight: 0,
-};
-
-const streamingRowStyle: CSSProperties = {
-  display: 'flex',
-  gap: 6,
-  margin: '0 14px 10px',
-  padding: 8,
-  background: 'var(--lk-bg-2)',
-  borderRadius: 8,
-  border: '1px solid var(--lk-border)',
-  alignItems: 'center',
-  minWidth: 0,
-};
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(value)));
@@ -410,9 +376,8 @@ export function CodeChatPanel({
   return (
     <aside
       id="code-chat-panel"
-      className="lk-code-chat-panel"
+      className={`lk-code-chat-panel ${styles.aside}`}
       style={{
-        ...asideStyle,
         width: dock === 'bottom' ? '100%' : sideWidth,
         height: dock === 'bottom' ? bottomHeight : undefined,
         maxWidth: dock === 'bottom' ? '100%' : 'min(100%, 680px)',
@@ -466,7 +431,7 @@ export function CodeChatPanel({
         />
       )}
       {(onBack || onToggleList) && (
-        <div style={{ display: 'flex', alignItems: 'center', minHeight: 42, padding: '6px 8px', borderBottom: '1px solid var(--lk-border)', flexShrink: 0 }}>
+        <div className={styles.header}>
           {onToggleList && (
             <Button
               variant="ghost"
@@ -475,7 +440,7 @@ export function CodeChatPanel({
               iconOnly
               aria-label={listCollapsed ? uiText('components.show.conversation.list.ef815c') : uiText('components.collapse.conversation.list.7e0a9a')}
               title={listCollapsed ? uiText('components.show.list.3f0eeb') : uiText('components.collapse.list.933771')}
-              style={{ marginLeft: 0 }}
+              className={styles.headerButtonStart}
             >
               <Icon name={listCollapsed ? 'PanelLeftOpen' : 'PanelLeftClose'} size="sm" />
             </Button>
@@ -488,7 +453,7 @@ export function CodeChatPanel({
               iconOnly
               aria-label={uiText('code.close.conversation.380ae5')}
               title={uiText('code.close.conversation.380ae5')}
-              style={{ marginLeft: 'auto' }}
+              className={styles.headerButtonEnd}
             >
               <Icon name="X" size="sm" />
             </Button>
@@ -517,17 +482,17 @@ export function CodeChatPanel({
         />
       ) : (
         <>
-          <div style={centeredHintStyle}>
+          <div className={styles.centeredHint}>
             {resolveError ? (
-              <Text role="alert" as="p" size={12} tone="err" leading={1.5} style={{ maxWidth: 280, textAlign: 'center' }}>
+              <Text role="alert" as="p" size={12} tone="err" leading={1.5} className={styles.hint}>
                 {resolveError}
               </Text>
             ) : isResolving ? (
-              <Text as="p" size={12} tone="muted" leading={1.5} style={{ maxWidth: 280, textAlign: 'center' }}>
+              <Text as="p" size={12} tone="muted" leading={1.5} className={styles.hint}>
                 {uiText('code.preparing.conversation.28c7f7')}
               </Text>
             ) : (
-              <img src={lilkaLogo} alt="Lilka" style={{ width: 72, height: 72, borderRadius: 16, boxShadow: 'var(--lk-sh-2)', opacity: 0.9 }} />
+              <img src={lilkaLogo} alt="Lilka" className={styles.logo} />
             )}
           </div>
           <ChatComposer
@@ -703,19 +668,10 @@ function ActiveAgentChat({
       )}
 
       {isGenerating && (
-        <div role="status" style={streamingRowStyle}>
-          <Text
-            as="span" size={11} weight={600} tone="run" style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '2px 8px',
-              borderRadius: 999,
-              background: 'var(--lk-run-soft)'
-            }}
-          >
-            <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--lk-run)', animation: 'lk-pulse 1s ease-in-out infinite' }} />
-            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div role="status" className={styles.streamingRow}>
+          <Text as="span" size={11} weight={600} tone="run" className={styles.streamingBadge}>
+            <span className={styles.streamingDot} />
+            <span className={styles.streamingLabel}>
               {agentName} {uiText('components.running.bb3647')}
             </span>
           </Text>

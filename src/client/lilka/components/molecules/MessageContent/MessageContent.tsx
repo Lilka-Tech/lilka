@@ -3,6 +3,7 @@ import type { ConversationMessageContentPart } from '@/server/lilka/conversation
 import { Icon } from '../../atoms/Icon';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './MessageContent.module.css';
 
 export type RenderableMessageContent = string | ConversationMessageContentPart[];
 
@@ -48,11 +49,11 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
     );
   }
   return (
-    <Stack gap={8} style={{ minWidth: 0, maxWidth: '100%' }}>
+    <Stack gap={8} className={styles.stack}>
       {visibleParts.map((part) => {
         if (part.type === 'text') {
           return (
-            <span key={`text-${part.text.slice(0, 32)}`} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }} dir="auto">
+            <span key={`text-${part.text.slice(0, 32)}`} className={styles.textPart} dir="auto">
               {part.text}
             </span>
           );
@@ -66,15 +67,7 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
               key={key}
               src={media.dataUrl}
               alt={mediaName(media)}
-              style={{
-                width: 'min(280px, 100%)',
-                maxHeight: 220,
-                objectFit: 'contain',
-                borderRadius: 6,
-                border: '1px solid var(--lk-border)',
-                background: 'var(--lk-bg)',
-                display: 'block',
-              }}
+              className={styles.mediaImage}
             />
           );
         }
@@ -87,22 +80,10 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
             title={`${mediaName(media)}${type ? ` · ${type}` : ''}${sizeLabel}`}
             size={11}
             tone="secondary"
-            style={{
-              display: 'inline-flex',
-              width: 'fit-content',
-              maxWidth: '100%',
-              minWidth: 0,
-              alignItems: 'center',
-              gap: 6,
-              padding: '4px 8px',
-              background: 'var(--lk-bg-2)',
-              border: '1px solid var(--lk-border)',
-              borderRadius: 6,
-              fontFamily: 'var(--lk-ff-mono)',
-            }}
+            className={styles.mediaChip}
           >
             <Icon name="File" size="sm" />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mediaName(media)}</span>
+            <span className={styles.mediaName}>{mediaName(media)}</span>
           </Text>
         );
       })}

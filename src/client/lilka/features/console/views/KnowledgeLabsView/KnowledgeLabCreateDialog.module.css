@@ -1,0 +1,63 @@
+.label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--lk-fg-3);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+
+.input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg);
+  color: var(--lk-fg);
+  font-size: 13px;
+  font-family: var(--lk-ff);
+  box-sizing: border-box;
+}
+
+.btnRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.fullWidth {
+  width: 100%;
+}
+
+.btn {
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: 1px solid var(--lk-border);
+  background: transparent;
+  color: var(--lk-fg-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--lk-ff);
+}
+
+.btnPrimary {
+  border: none;
+  background: var(--lk-accent);
+  color: #fff;
+}
+
+.errorText {
+  margin-right: auto;
+  color: var(--lk-fg-danger);
+}
+
+.nameHelp {
+  margin-top: 6px;
+}
+
+.textarea {
+  min-height: 80px;
+  resize: vertical;
+}

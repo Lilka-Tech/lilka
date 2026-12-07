@@ -1,0 +1,62 @@
+.root {
+  position: relative;
+}
+
+.trigger {
+  min-height: 28px;
+  height: 28px;
+  min-width: 28px;
+  width: 28px;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+}
+
+.menu {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 8px;
+  background: var(--lk-bg);
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  box-shadow: var(--lk-sh-2);
+  z-index: var(--lk-z-dropdown);
+  min-width: 240px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.sectionHeader {
+  padding: 4px 8px;
+}
+
+.divider {
+  height: 1px;
+  background: var(--lk-border);
+  margin: 4px 0;
+}
+
+.hint {
+  padding: 4px 8px;
+}
+
+.item {
+  justify-content: flex-start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alignStart {
+  justify-content: flex-start;
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon {
+  flex-shrink: 0;
+}

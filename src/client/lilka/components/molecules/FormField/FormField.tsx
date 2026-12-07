@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { cn } from '@/client/lilka/lib/utils';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 export interface FormFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -19,7 +20,7 @@ export const FormField: React.FC<FormFieldProps> = ({ label, helperText, errorTe
   const { style, error: _error, ...nativeInputProps } = inputProps;
 
   return (
-    <div className={cn('flex min-w-0 flex-col', fullWidth && 'w-full')} style={{ gap: 8 }}>
+    <Stack gap={8} className={cn('min-w-0', fullWidth && 'w-full')}>
       {label && (
         <label htmlFor={fieldId} className="min-w-0">
           <span className="block max-w-full text-[12px] font-semibold leading-5 text-[var(--lk-fg-2)] [overflow-wrap:anywhere]">{label}</span>
@@ -31,7 +32,7 @@ export const FormField: React.FC<FormFieldProps> = ({ label, helperText, errorTe
         aria-describedby={describedBy}
         aria-invalid={isError || undefined}
         className={cn(
-          'min-h-0 min-w-0 rounded-[var(--lk-r-sm)] border bg-[var(--lk-bg-2)] px-2.5 text-[12.5px] leading-5 text-[var(--lk-fg)] outline-none transition-[border-color,box-shadow,background] duration-150 placeholder:text-[var(--lk-fg-4)] focus-visible:border-[var(--lk-accent)] focus-visible:ring-2 focus-visible:ring-[var(--lk-accent-ring)] disabled:cursor-not-allowed disabled:opacity-60',
+          'min-h-0 min-w-0 rounded-[var(--lk-r-sm)] border bg-[var(--lk-bg-2)] px-2.5 text-[12px] leading-5 text-[var(--lk-fg)] outline-none transition-[border-color,box-shadow,background] duration-150 placeholder:text-[var(--lk-fg-4)] focus-visible:border-[var(--lk-accent)] focus-visible:ring-2 focus-visible:ring-[var(--lk-accent-ring)] disabled:cursor-not-allowed disabled:opacity-60',
           isError ? 'border-[var(--lk-err)] focus-visible:ring-[color-mix(in_oklab,var(--lk-err)_26%,transparent)]' : 'border-[var(--lk-border)]',
           className,
         )}
@@ -41,11 +42,11 @@ export const FormField: React.FC<FormFieldProps> = ({ label, helperText, errorTe
         <p
           id={isError ? errorId : helperId}
           role={isError ? 'alert' : undefined}
-          className={cn('m-0 max-w-[65ch] text-[11.5px] leading-5 [overflow-wrap:anywhere]', isError ? 'text-[var(--lk-err)]' : 'text-[var(--lk-fg-3)]')}
+          className={cn('m-0 max-w-[65ch] text-[11px] leading-5 [overflow-wrap:anywhere]', isError ? 'text-[var(--lk-err)]' : 'text-[var(--lk-fg-3)]')}
         >
           {errorText || helperText}
         </p>
       )}
-    </div>
+    </Stack>
   );
 };

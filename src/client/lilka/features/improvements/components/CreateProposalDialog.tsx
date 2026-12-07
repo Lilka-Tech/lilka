@@ -9,7 +9,7 @@ import { trpc } from '@/client/lilka/service';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 
 const fieldStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4 };
-const labelStyle: CSSProperties = { fontSize: 11.5, fontWeight: 600, color: 'var(--lk-fg-2)' };
+const labelStyle: CSSProperties = { fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-2)' };
 const textareaStyle: CSSProperties = { ...inputStyle, height: 'auto', minHeight: 64, paddingBlock: 8, resize: 'vertical' };
 const TARGET_LABELS: Record<ImprovementTargetType, string> = {
   [ImprovementTargetType.MEMORY_ENGINE]: uiText('memory.engine.title'),

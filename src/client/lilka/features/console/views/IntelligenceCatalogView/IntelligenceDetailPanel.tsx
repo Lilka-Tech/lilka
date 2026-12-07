@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -9,18 +8,8 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { AGENT_COPY_PREVIEW, describeAgentCopy } from '@/client/lilka/utils/agentPresentation';
+import styles from './IntelligenceDetailPanel.module.css';
 
-const installSuccessCardStyle: CSSProperties = {
-  background: 'color-mix(in oklab, var(--lk-accent) 8%, var(--lk-panel))',
-  border: '1px solid color-mix(in oklab, var(--lk-accent) 30%, var(--lk-border))',
-  borderRadius: 8,
-  padding: '12px 14px',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  fontSize: 12,
-  color: 'var(--lk-fg-2)',
-};
 
 export type CatalogEntityType = 'agent' | 'agency' | 'command' | 'custom-tool' | 'skill';
 
@@ -67,66 +56,13 @@ function typeIcon(type: CatalogEntityType) {
   }
 }
 
-const detailSectionStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 16,
-};
 
-const detailCardStyle: CSSProperties = {
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 10,
-  padding: 20,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 14,
-};
 
-const detailHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-};
 
-const detailNameStyle: CSSProperties = {
-  fontSize: 16,
-  fontWeight: 700,
-  color: 'var(--lk-fg)',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  flex: 1,
-  minWidth: 0,
-};
 
-const detailDescStyle: CSSProperties = {
-  fontSize: 13,
-  color: 'var(--lk-fg-3)',
-  lineHeight: 1.5,
-};
 
-const detailMetaStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 8,
-  fontSize: 12,
-  color: 'var(--lk-fg-3)',
-};
 
-const detailMetaRowStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-};
 
-const actionsRowStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  flexWrap: 'wrap',
-  paddingTop: 4,
-};
 
 export interface IntelligenceDetailPanelProps {
   item: CatalogItem;
@@ -259,30 +195,30 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
   }, [lastInstalledProject, navigate]);
 
   return (
-    <div style={detailSectionStyle}>
+    <div className={styles.section}>
       {statusMessage && (
         <InlineStatus tone={statusMessage.tone} compact>
           {statusMessage.text}
         </InlineStatus>
       )}
 
-      <div style={detailCardStyle}>
-        <div style={detailHeaderStyle}>
-          <Icon name={typeIcon(item.type)} size="md" style={{ color: 'var(--lk-fg-2)' }} />
-          <div style={detailNameStyle}>{item.name}</div>
-          <Chip style={{ fontSize: 10, height: 20 }}>{typeLabel(item.type)}</Chip>
+      <div className={styles.card}>
+        <div className={styles.header}>
+          <Icon name={typeIcon(item.type)} size="md" className={styles.typeIcon} />
+          <div className={styles.name}>{item.name}</div>
+          <Chip className={styles.typeChip}>{typeLabel(item.type)}</Chip>
         </div>
 
-        {item.description && <div style={detailDescStyle}>{item.description}</div>}
+        {item.description && <div className={styles.description}>{item.description}</div>}
 
-        <div style={detailMetaStyle}>
-          <div style={detailMetaRowStyle}>
-            <Icon name="FolderOpen" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
+        <div className={styles.meta}>
+          <div className={styles.metaRow}>
+            <Icon name="FolderOpen" size="sm" className={styles.metaIcon} />
             <span>{item.projectName || uiText('console.global.no.project.dad8bf')}</span>
           </div>
           {item.type === 'skill' && (
-            <div style={detailMetaRowStyle}>
-              <Icon name="File" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
+            <div className={styles.metaRow}>
+              <Icon name="File" size="sm" className={styles.metaIcon} />
               <span>
                 {item.fileCount ?? 0} {uiText('ui.files.3754d6')}
                 {item.sourceType ?? 'local'} · {item.editable ? 'editable' : 'read-only'}
@@ -291,7 +227,7 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
           )}
         </div>
 
-        <div style={actionsRowStyle}>
+        <div className={styles.actionsRow}>
           {item.projectId && (
             <Button size="sm" variant="default" onClick={handleOpenInProject}>
               <Icon name="Arrow" size="sm" />
@@ -310,10 +246,10 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
       </div>
 
       {lastInstalledProject && (
-        <div style={installSuccessCardStyle}>
-          <Icon name="Check" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
-          <span style={{ flex: 1 }}>{uiText('console.installed.successfully.this.is.now.an.independent.project.instance.9e8971')}</span>
-          <Button size="sm" variant="ghost" onClick={handleOpenInstalledInWorkshop} style={{ flexShrink: 0 }}>
+        <div className={styles.installSuccessCard}>
+          <Icon name="Check" size="sm" className={styles.installSuccessIcon} />
+          <span className={styles.installSuccessText}>{uiText('console.installed.successfully.this.is.now.an.independent.project.instance.9e8971')}</span>
+          <Button size="sm" variant="ghost" onClick={handleOpenInstalledInWorkshop} className={styles.installSuccessAction}>
             {uiText('console.open.in.workshop.dbc352')}
           </Button>
         </div>

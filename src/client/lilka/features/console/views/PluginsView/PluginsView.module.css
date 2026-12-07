@@ -1,0 +1,35 @@
+.root {
+  display: grid;
+  gap: 16px;
+  max-width: var(--lk-content-max);
+}
+
+.panel {
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+}
+
+.label {
+  font-size: 12px;
+  color: var(--lk-fg-2);
+}
+
+.pathField {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 320px;
+}
+
+.formatField {
+  display: grid;
+  gap: 6px;
+  min-width: 160px;
+}
+
+.muted {
+  color: var(--lk-fg-2);
+  font-size: 12px;
+}

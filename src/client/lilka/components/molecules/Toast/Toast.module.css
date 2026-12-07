@@ -1,0 +1,73 @@
+.toast {
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: var(--lk-r-md);
+  box-shadow: var(--lk-sh-pop);
+  overflow: hidden;
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.toastFixed {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: var(--lk-z-toast);
+  min-width: min(260px, calc(100vw - 32px));
+  max-width: min(420px, calc(100vw - 32px));
+}
+
+.toastInline {
+  position: relative;
+  max-width: 100%;
+}
+
+.content {
+  min-width: 0;
+}
+
+.iconWrap {
+  display: grid;
+  min-width: 18px;
+  height: 24px;
+  place-items: center;
+}
+
+.message {
+  min-width: 0;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.closeButton {
+  margin-left: auto;
+  min-width: 24px;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--lk-r-sm);
+  background: transparent;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.viewport {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: var(--lk-z-toast);
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+  width: min(420px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.toastSlot {
+  pointer-events: auto;
+}

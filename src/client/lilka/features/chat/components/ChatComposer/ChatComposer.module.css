@@ -23,7 +23,7 @@
 
 .queuedMessageAttachments {
   margin-top: 3px;
-  font-size: 10.5px;
+  font-size: 10px;
 }
 
 .queuedMessageActions {
@@ -38,6 +38,10 @@
   border: 1px solid var(--lk-border);
   border-radius: 6px;
   justify-content: center;
+}
+
+.dangerText {
+  color: var(--lk-err);
 }
 
 .composerOuter {
@@ -79,7 +83,7 @@
 }
 
 .queuedLabel {
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .attachmentsRow {
@@ -108,7 +112,7 @@
   resize: none;
   min-height: 44px;
   overflow-y: hidden;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--lk-fg);
   font-family: inherit;

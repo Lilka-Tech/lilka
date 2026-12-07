@@ -117,7 +117,7 @@ export function HarnessTasksContent() {
                     </Text>
                     <StatusChip status={mapTaskStatus(task.status)} />
                   </Inline>
-                  <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+                  <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
                     {agencyName ?? uiText('console.agency.not.found.e924a6')} · {formatDate(task.updatedAt ?? task.createdAt)}
                   </div>
                 </div>

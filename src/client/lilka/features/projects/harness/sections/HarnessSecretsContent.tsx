@@ -2,8 +2,9 @@ import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
-import { EditorialBadge, EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
+import { EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { RemoteSessionControls } from '@/client/lilka/features/account/RemoteSessionControls';
@@ -114,9 +115,9 @@ function ScopedHarnessSecrets() {
           </>
         }
         badge={
-          <EditorialBadge mono tone="accent">
+          <Chip className="lk-mono" tone="accent">
             {uiText('harness.secrets.count', { count: projectSecrets.data?.length ?? 0 })}
-          </EditorialBadge>
+          </Chip>
         }
       >
         {envInfo?.data?.envPath ? (

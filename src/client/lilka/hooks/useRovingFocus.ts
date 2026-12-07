@@ -16,7 +16,9 @@ function visibleItems(container: HTMLElement): HTMLElement[] {
 /** Moves focus to the first item after the container is mounted. */
 export function focusFirstMenuItem(container: HTMLElement | null | undefined): void {
   if (!container) return;
-  requestAnimationFrame(() => visibleItems(container)[0]?.focus());
+  const schedule =
+    typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (callback: () => void) => setTimeout(callback, 0);
+  schedule(() => visibleItems(container)[0]?.focus());
 }
 
 /** Arrow/Home/End navigation for a `role="menu"` or `role="tablist"` container. */

@@ -166,7 +166,7 @@ export function AgencyTaskHistoryModal({ isOpen, agencyId, agencyName, taskId, t
                 {title}
               </Text>
               {agencyName && (
-                <div style={{ marginTop: 3, fontSize: 12.5, color: 'var(--lk-fg-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ marginTop: 3, fontSize: 12, color: 'var(--lk-fg-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {agencyName}
                 </div>
               )}

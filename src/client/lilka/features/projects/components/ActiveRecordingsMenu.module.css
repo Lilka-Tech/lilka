@@ -1,0 +1,170 @@
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px 4px;
+}
+
+.sectionTitle {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--lk-fg-3);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.project {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lk-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projectButton {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lk-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.detail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--lk-fg-3);
+}
+
+.iconButton {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.stopButton {
+  color: #ef4444;
+  border-color: color-mix(in oklab, #ef4444 35%, var(--lk-border));
+}
+
+.newRecordingButton {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: var(--lk-accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background 100ms ease;
+}
+
+.empty {
+  padding: 8px 12px;
+  font-size: 11px;
+  color: var(--lk-fg-3);
+}
+
+.dropdownMenu {
+  position: fixed;
+  min-width: 260px;
+  max-width: 340px;
+  max-height: min(520px, calc(100vh - 60px));
+  overflow-y: auto;
+  background: var(--lk-panel-solid);
+  border: 1px solid var(--lk-border-strong);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  padding: 4px 0;
+  z-index: var(--lk-z-dropdown);
+}
+
+.activeBadge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: #ef4444;
+  color: white;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.wrapper {
+  position: relative;
+  display: inline-flex;
+}
+
+.triggerIcon {
+  width: 15px;
+  height: 15px;
+}
+
+.mono {
+  font-family: monospace;
+}
+
+.icon12 {
+  width: 12px;
+  height: 12px;
+}
+
+.icon11 {
+  width: 11px;
+  height: 11px;
+}
+
+.pauseGlyph {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.pauseBar {
+  width: 2px;
+  height: 10px;
+  background: currentColor;
+  border-radius: 1px;
+}

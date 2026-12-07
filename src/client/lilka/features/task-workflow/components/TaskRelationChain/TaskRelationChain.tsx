@@ -1,10 +1,10 @@
-import { type CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
 import { mapTaskStatus, type TaskLike, taskLabel, toShortId } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './TaskRelationChain.module.css';
 
 export interface TaskRelationChainProps {
   task: TaskLike;
@@ -12,21 +12,6 @@ export interface TaskRelationChainProps {
   agencyName?: string;
   onSelectTask?: (taskId: string) => void;
 }
-
-const panelStyle: CSSProperties = {
-  padding: 12,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-};
-
-const rowStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'flex-start',
-  gap: 8,
-  padding: '8px 0',
-  borderBottom: '1px solid var(--lk-border)',
-};
 
 function resolveTask(tasks: TaskLike[], taskId: string | null | undefined): TaskLike | null {
   if (!taskId) return null;
@@ -46,13 +31,13 @@ function TaskChainRow({
 }) {
   const content = (
     <>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <Text as="div" size={10} weight={700} tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.3, marginBottom: 4 }}>{label}</Text>
-        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)', overflowWrap: 'anywhere' }}>
+      <div className={styles.rowContent}>
+        <Text as="div" size={10} weight={700} tone="muted" className={styles.label}>{label}</Text>
+        <div className={styles.taskName}>
           {taskLabel(relatedTask, agencyName ?? uiText('components.task.839905'))}
         </div>
-        <Inline gap={6} align="center" wrap style={{ marginTop: 4, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
-          <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(relatedTask.id)}</span>
+        <Inline gap={6} align="center" wrap className={styles.meta}>
+          <span className={styles.mono}>{toShortId(relatedTask.id)}</span>
         </Inline>
       </div>
       <StatusChip status={mapTaskStatus(relatedTask.status)} />
@@ -64,24 +49,14 @@ function TaskChainRow({
       <button
         type="button"
         onClick={() => onSelect(relatedTask.id)}
-        style={{
-          ...rowStyle,
-          width: '100%',
-          border: 0,
-          borderBottom: '1px solid var(--lk-border)',
-          background: 'transparent',
-          cursor: 'pointer',
-          textAlign: 'left',
-          fontFamily: 'var(--lk-ff)',
-          color: 'inherit',
-        }}
+        className={styles.rowButton}
       >
         {content}
       </button>
     );
   }
 
-  return <div style={rowStyle}>{content}</div>;
+  return <div className={styles.row}>{content}</div>;
 }
 
 export function TaskRelationChain({ task, relatedTasks, agencyName, onSelectTask }: TaskRelationChainProps) {
@@ -96,12 +71,8 @@ export function TaskRelationChain({ task, relatedTasks, agencyName, onSelectTask
   const uniqueDependencyChildren = dependencyChildren.filter((child) => !spawnedChildren.some((spawned) => spawned.id === child.id));
 
   return (
-    <div style={panelStyle}>
-      <Inline
-        gap={6}
-        align="center"
-        style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.3, color: 'var(--lk-fg-3)', marginBottom: 8 }}
-      >
+    <div className={styles.panel}>
+      <Inline gap={6} align="center" className={styles.chainTitle}>
         <Icon name="Agency" size="sm" />
 
         {uiText('components.task.chain.3e269a')}

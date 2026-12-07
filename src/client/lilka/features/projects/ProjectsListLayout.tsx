@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -24,7 +24,6 @@ import {
 } from '@/client/lilka/features/settings/settings-navigation';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
-import { glassSurfaceStyle } from '@/client/lilka/lib/glassSurface';
 import { projectWorkspacePath, writeLastActiveProjectId } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { prefetchRouteChunk } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
@@ -32,120 +31,9 @@ import { NewProjectDialog } from './components/NewProjectDialog';
 import { projectSyncOrchestrator } from './sync/ProjectSyncOrchestrator';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './ProjectsListLayout.module.css';
 
 type ProjectsView = ProjectsHubView;
-
-const gridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(4, 1fr)',
-  gap: 10,
-  listStyle: 'none',
-  margin: 0,
-  padding: 0,
-};
-
-// Opaque themed surfaces keep cards readable over every decorative background.
-const itemStyle: CSSProperties = {
-  background: 'var(--lk-panel-solid)',
-  width: '100%',
-  minHeight: 136,
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'flex-start',
-  justifyContent: 'space-between',
-  gap: 14,
-  padding: 14,
-  borderRadius: 10,
-  color: 'var(--lk-fg)',
-  cursor: 'pointer',
-  fontFamily: 'var(--lk-ff)',
-  textAlign: 'left',
-  boxShadow: 'var(--lk-sh-1, 0 1px 2px rgba(0,0,0,0.12))',
-};
-
-const layoutStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'row',
-  width: '100%',
-  height: '100%',
-  minHeight: 0,
-};
-
-const sidebarStyle: CSSProperties = {
-  ...glassSurfaceStyle('--lk-bg'),
-  width: 240,
-  minWidth: 240,
-  display: 'flex',
-  flexDirection: 'column',
-  borderRight: '1px solid var(--lk-border)',
-  flexShrink: 0,
-  height: '100%',
-  boxSizing: 'border-box',
-};
-
-const sidebarNavStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 2,
-  padding: '8px',
-  overflowY: 'auto',
-  flex: 1,
-  minHeight: 0,
-};
-
-const sidebarDividerStyle: CSSProperties = {
-  height: 1,
-  margin: '6px 8px',
-  background: 'var(--lk-border)',
-};
-
-const sidebarItemStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  width: '100%',
-  padding: '9px 10px',
-  border: 'none',
-  borderRadius: 8,
-  background: 'transparent',
-  color: 'var(--lk-fg-2)',
-  fontFamily: 'var(--lk-ff)',
-  fontSize: 13,
-  fontWeight: 550,
-  cursor: 'pointer',
-  textAlign: 'left',
-  position: 'relative',
-  transition: 'background 120ms ease, color 120ms ease',
-};
-
-const sidebarIconWrapStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: 20,
-  height: 20,
-  flexShrink: 0,
-  position: 'relative',
-};
-
-const sidebarBottomStyle: CSSProperties = {
-  marginTop: 'auto',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 2,
-  paddingTop: 6,
-};
-
-const contentAreaStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  overflow: 'auto',
-  // Transparent so the WorkspaceShell's decorative background shows through
-  // behind the (solid) project cards, instead of a flat opaque fill.
-  background: 'transparent',
-};
 
 function SidebarItem({
   icon,
@@ -161,18 +49,17 @@ function SidebarItem({
   badge?: boolean;
 }) {
   const [hovered, setHovered] = useState(false);
-  const style = hovered || active ? { ...sidebarItemStyle, background: 'var(--lk-accent-soft)', color: 'var(--lk-accent)' } : sidebarItemStyle;
   return (
     <button
       type="button"
-      style={style}
+      className={hovered || active ? `${styles.sidebarItem} ${styles.sidebarItemActive}` : styles.sidebarItem}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onClick={onClick}
       aria-label={label}
       aria-current={active ? 'page' : undefined}
     >
-      <span style={sidebarIconWrapStyle}>
+      <span className={styles.sidebarIconWrap}>
         <Icon name={icon} size="md" />
         {badge ? <InboxBadge /> : null}
       </span>
@@ -195,36 +82,12 @@ function ProjectCard({
   onPrefetch: () => void;
 }) {
   return (
-    <li style={{ position: 'relative' }}>
-      <button type="button" className="lk-project-card" style={itemStyle} onClick={onOpen} onMouseEnter={onPrefetch} onFocus={onPrefetch}>
-        <span style={{ minWidth: 0, width: '100%', paddingRight: 26 }}>
-          <span
-            style={{
-              display: 'block',
-              fontSize: 14,
-              fontWeight: 650,
-              lineHeight: 1.4,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {name}
-          </span>
+    <li className={styles.cardItem}>
+      <button type="button" className={`lk-project-card ${styles.item}`} onClick={onOpen} onMouseEnter={onPrefetch} onFocus={onPrefetch}>
+        <span className={styles.cardButtonInner}>
+          <span className={styles.cardName}>{name}</span>
           {isDefaultProject && (
-            <Text
-              as="span"
-              size={12}
-              tone="muted"
-              leading={1.4}
-              style={{
-                display: 'block',
-                marginTop: 2,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
+            <Text as="span" size={12} tone="muted" leading={1.4} className={styles.cardDefaultLabel}>
               Default Project
             </Text>
           )}
@@ -241,19 +104,7 @@ function ProjectCard({
           onOpenHarness();
         }}
         onMouseEnter={onPrefetch}
-        style={{
-          ...glassSurfaceStyle('--lk-bg-2'),
-          position: 'absolute',
-          top: 10,
-          right: 10,
-          width: 26,
-          height: 26,
-          minWidth: 26,
-          minHeight: 26,
-          borderRadius: 6,
-          boxShadow: 'none',
-          color: 'var(--lk-fg-3)',
-        }}
+        className={styles.manageButton}
       >
         <Icon name="Settings" size="sm" />
       </Button>
@@ -263,8 +114,8 @@ function ProjectCard({
 
 function ProjectsSidebar({ view, onSelectView }: { view: ProjectsView; onSelectView: (view: ProjectsView) => void }) {
   return (
-    <aside className="lk-projects-sidebar lk-glass-surface" style={sidebarStyle} aria-label={uiText('components.projects.2ae76d')}>
-      <nav style={sidebarNavStyle} aria-label={uiText('components.projects.2ae76d')}>
+    <aside className={`lk-projects-sidebar lk-glass-surface ${styles.sidebar}`} aria-label={uiText('components.projects.2ae76d')}>
+      <nav className={styles.sidebarNav} aria-label={uiText('components.projects.2ae76d')}>
         <SidebarItem icon="FolderOpen" label={uiText('components.projects.2ae76d')} onClick={() => onSelectView('projects')} active={view === 'projects'} />
         <SidebarItem
           icon="Bell"
@@ -276,8 +127,8 @@ function ProjectsSidebar({ view, onSelectView }: { view: ProjectsView; onSelectV
         <SidebarItem icon="Market" label="Marketplace" onClick={() => onSelectView('marketplace')} active={view === 'marketplace'} />
         <SidebarItem icon="Box" label="Console" onClick={() => onSelectView('console')} active={view === 'console'} />
 
-        <div style={sidebarBottomStyle}>
-          <div style={sidebarDividerStyle} />
+        <div className={styles.sidebarBottom}>
+          <div className={styles.sidebarDivider} />
           <SidebarItem icon="User" label={uiText('settings.profile.d197d5')} onClick={() => onSelectView('settings')} active={view === 'settings'} />
         </div>
       </nav>
@@ -441,13 +292,13 @@ export function ProjectsListLayout() {
         }
         constrainWidth={false}
       >
-        <div style={layoutStyle}>
+        <div className={styles.layout}>
           {/* One rail at a time: inside a hub view the view owns its navigation. */}
           {view === 'projects' ? <ProjectsSidebar view={view} onSelectView={selectView} /> : null}
 
-          <div style={contentAreaStyle}>
+          <div className={styles.contentArea}>
             {view === 'notifications' ? (
-              <Stack style={{ height: '100%', minHeight: 0 }}>
+              <Stack className={styles.navFill}>
                 <InboxPanel layout="page" />
               </Stack>
             ) : view === 'console' ? (
@@ -455,28 +306,17 @@ export function ProjectsListLayout() {
             ) : view === 'settings' ? (
               <SettingsContent section={settingsSection} onSectionChange={selectSettingsSection} />
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '20px 24px', width: '100%', boxSizing: 'border-box' }}>
-                <Inline gap={8} align="center" style={{ width: 'min(360px, 100%)' }}>
-                  <label style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+              <div className={styles.projectsArea}>
+                <Inline gap={8} align="center" className={styles.searchInline}>
+                  <label className={styles.searchLabel}>
                     <span className="lk-sr-only">{uiText('chat.search.projects.6edafa')}</span>
-                    <Icon name="Search" size="sm" style={{ position: 'absolute', top: 8, left: 9, color: 'var(--lk-fg-3)' }} />
+                    <Icon name="Search" size="sm" className={styles.searchIcon} />
                     <input
                       ref={searchInputRef}
                       value={query}
                       onChange={(event) => setQuery(event.target.value)}
                       placeholder={uiText('projects.search.projects.63db2a')}
-                      style={{
-                        ...glassSurfaceStyle('--lk-bg-2'),
-                        width: '100%',
-                        height: 32,
-                        boxSizing: 'border-box',
-                        padding: '0 10px 0 30px',
-                        border: '1px solid var(--lk-border)',
-                        borderRadius: 6,
-                        color: 'var(--lk-fg)',
-                        fontFamily: 'var(--lk-ff)',
-                        fontSize: 12,
-                      }}
+                      className={styles.searchInput}
                     />
                   </label>
                   <Button
@@ -486,15 +326,7 @@ export function ProjectsListLayout() {
                     aria-label={uiText('chat.new.project.77aee6')}
                     title={uiText('chat.new.project.77aee6')}
                     onClick={() => setCreateOpen(true)}
-                    style={{
-                      ...glassSurfaceStyle('--lk-bg-2'),
-                      width: 32,
-                      height: 32,
-                      minWidth: 32,
-                      minHeight: 32,
-                      borderRadius: 6,
-                      boxShadow: 'none',
-                    }}
+                    className={styles.newProjectButton}
                   >
                     <Icon name="Plus" size="sm" />
                   </Button>
@@ -519,7 +351,7 @@ export function ProjectsListLayout() {
                     ]}
                   />
                 ) : (
-                  <ul style={gridStyle} aria-label={uiText('projects.project.list.4c9664')}>
+                  <ul className={styles.grid} aria-label={uiText('projects.project.list.4c9664')}>
                     {filteredProjects.map((project) => {
                       const isDefaultProject = (project.description ?? '').startsWith('Default project');
                       return (

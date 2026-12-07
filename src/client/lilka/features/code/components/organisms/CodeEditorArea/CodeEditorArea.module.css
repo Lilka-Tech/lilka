@@ -4,6 +4,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  background: var(--lk-bg);
 }
 
 .tabIcon {
@@ -124,7 +125,7 @@
 
 .largeFileMeta {
   max-width: 420px;
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
@@ -132,7 +133,7 @@
   position: absolute;
   inset: 0;
   text-align: center;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--lk-fg-3);
 }
 

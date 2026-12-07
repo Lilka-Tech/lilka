@@ -116,7 +116,7 @@ export function MemoryScopeSelector({ scope, locked = false }: { scope: MemorySc
       {locked && (
         <div style={{ ...fieldStyle, flex: '1 1 240px' }}>
           <span style={memoryLabelStyle}>{uiText('components.fixed.scope.a1e7ca')}</span>
-          <div style={{ fontSize: 13, fontWeight: 650 }}>{label}</div>
+          <div style={{ fontSize: 13, fontWeight: 600 }}>{label}</div>
         </div>
       )}
       <InlineStatus compact>{scopeInjectionHints[scope.scopeType]}</InlineStatus>

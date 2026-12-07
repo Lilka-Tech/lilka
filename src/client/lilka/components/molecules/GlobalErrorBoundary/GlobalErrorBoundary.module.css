@@ -1,0 +1,53 @@
+.fatal {
+  min-height: 100vh;
+  width: 100vw;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  box-sizing: border-box;
+  background: var(--lk-bg);
+  color: var(--lk-fg);
+}
+
+.card {
+  width: min(100%, 520px);
+  border: 1px solid color-mix(in oklab, var(--lk-err) 34%, var(--lk-border));
+  border-radius: var(--lk-r-lg);
+  background: var(--lk-panel);
+  text-align: center;
+  box-shadow: var(--lk-sh-1);
+}
+
+.iconBadge {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--lk-r-lg);
+  display: grid;
+  place-items: center;
+  background: var(--lk-err-soft);
+  color: var(--lk-err);
+  border: 1px solid color-mix(in oklab, var(--lk-err) 30%, var(--lk-border));
+}
+
+.tight {
+  margin: 0;
+}
+
+.detail {
+  width: 100%;
+  max-height: 160px;
+  overflow: auto;
+  margin: 4px 0 0;
+  padding: 12px;
+  box-sizing: border-box;
+  border-radius: var(--lk-r-md);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+  text-align: left;
+  font-size: 11px;
+  line-height: 1.45;
+  font-family: var(--lk-ff-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

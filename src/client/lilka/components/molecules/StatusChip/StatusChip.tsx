@@ -1,5 +1,6 @@
 import { Chip, Dot } from '@/client/lilka/components/atoms';
 import { t as uiText } from '@/client/lilka/i18n';
+import styles from './StatusChip.module.css';
 
 export type StatusKind = 'done' | 'running' | 'queued' | 'error' | 'skipped' | 'cancelled';
 
@@ -37,7 +38,7 @@ export function StatusChip({ status }: StatusChipProps) {
       leftIcon={<Dot status={dotStatus} />}
       aria-label={m.ariaLabel}
       title={m.ariaLabel}
-      style={{ maxWidth: '100%', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+      className={styles.chip}
     >
       {m.label}
     </Chip>

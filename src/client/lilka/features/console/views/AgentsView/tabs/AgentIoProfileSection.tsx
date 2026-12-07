@@ -1,25 +1,15 @@
-import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { type AgentIoProfile, AgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
 import '@/client/lilka/features/hooks/scoped-hooks.css';
 import { Grid } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './AgentIoProfileSection.module.css';
 
 export const AGENT_IO_PROFILE_DOCS_HREF = 'https://github.com/Lilka-Tech/lilka/blob/main/docs/sdd/adr-specialized-agents-v2-m1.md';
 
-const textareaStyle: CSSProperties = {
-  ...inputStyle,
-  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-  fontSize: 12,
-  lineHeight: 1.45,
-  minHeight: 140,
-  resize: 'vertical',
-  width: '100%',
-  boxSizing: 'border-box',
-};
 
 function formatIoProfile(profile: AgentIoProfile | null | undefined): string {
   if (profile === null || profile === undefined) return '';
@@ -90,7 +80,7 @@ export function AgentIoProfileSection({ agent, readOnly = false, onChange }: Age
 
   return (
     <CollapsibleCard defaultExpanded={Boolean(agent.ioProfile)} title={uiText('agents.ioProfile.sectionTitle')} subtitle={uiText('agents.ioProfile.subtitle')}>
-      <Text as="p" size={12} tone="secondary" leading={1.45} style={{ margin: 0 }}>
+      <Text as="p" size={12} tone="secondary" leading={1.45} className={styles.intro}>
         {uiText('agents.ioProfile.intro')}{' '}
         <a href={AGENT_IO_PROFILE_DOCS_HREF} target="_blank" rel="noopener noreferrer">
           {uiText('agents.ioProfile.docsLink')}
@@ -102,13 +92,13 @@ export function AgentIoProfileSection({ agent, readOnly = false, onChange }: Age
       {!agent.ioProfile && !text.trim() ? <p className="lk-hook-editor__help">{uiText('agents.ioProfile.empty')}</p> : null}
 
       <Grid as="label" gap={6}>
-        <Text as="span" size={11} weight={600} tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
+        <Text as="span" size={11} weight={600} tone="muted" className={styles.jsonLabel}>
           {uiText('agents.ioProfile.jsonLabel')}
         </Text>
         <textarea
           aria-label={uiText('agents.ioProfile.jsonLabel')}
           readOnly={readOnly}
-          style={textareaStyle}
+          className={styles.textarea}
           placeholder={uiText('agents.ioProfile.jsonPlaceholder')}
           value={text}
           onInput={(event) => commitText(event.currentTarget.value)}

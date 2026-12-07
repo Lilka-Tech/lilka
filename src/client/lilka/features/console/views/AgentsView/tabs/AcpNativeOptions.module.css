@@ -1,0 +1,21 @@
+.section {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.help {
+  margin: 0;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}

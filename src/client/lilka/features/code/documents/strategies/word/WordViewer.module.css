@@ -1,0 +1,43 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--lk-bg);
+  color: var(--lk-fg);
+}
+
+.scrollArea {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 24px 16px;
+  background: var(--lk-bg);
+}
+
+.page {
+  max-width: 820px;
+  margin: 0 auto;
+  background: var(--lk-panel);
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  padding: 48px 56px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  color: var(--lk-fg);
+}
+
+.notice {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px 20px;
+  border-radius: 6px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-panel);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.error {
+  color: var(--lk-err);
+}

@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { FormSelect } from '@/client/lilka/components/molecules/FormField/FormSelect';
-import { EditorialBadge, EditorialListItem, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
+import { EditorialListItem, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { SkillEditorPanel } from '@/client/lilka/features/console/views/SkillsView/SkillEditorPanel';
@@ -70,7 +71,7 @@ export function HarnessSkillsContent() {
         <div className={editorialStyles.paneHeader}>
           <div className={editorialStyles.panelTitleRow}>
             <span className={editorialStyles.paneTitle}>{uiText('ui.project.skills.e1ee90')}</span>
-            <EditorialBadge mono>{skills.length}</EditorialBadge>
+            <Chip className="lk-mono">{skills.length}</Chip>
           </div>
           <Button size="sm" variant="primary" onClick={startCreate}>
             <Icon name="Plus" style={{ width: 13, height: 13 }} /> {uiText('ui.new.b73f28')}
@@ -120,7 +121,7 @@ export function HarnessSkillsContent() {
           ) : null}
 
           {skills.map((skill) => {
-            const tierTone = skill.scopeTier === 'subproject' ? 'accent' : skill.scopeTier === 'user' ? 'neutral' : 'ok';
+            const tierTone = skill.scopeTier === 'subproject' ? 'accent' : skill.scopeTier === 'user' ? 'default' : 'ok';
             const tierLabel =
               skill.scopeTier === 'subproject' && skill.subprojectPath ? skill.subprojectPath : skill.scopeTier === 'user' ? '~/.agents' : 'Projeto';
             const metaParts = [
@@ -135,7 +136,7 @@ export function HarnessSkillsContent() {
                 active={selectedId === skill.id}
                 title={skill.name}
                 meta={metaParts.join(' · ')}
-                right={<EditorialBadge tone={tierTone}>{tierLabel}</EditorialBadge>}
+                right={<Chip tone={tierTone}>{tierLabel}</Chip>}
                 onClick={() => select(skill.id)}
               />
             );

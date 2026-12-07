@@ -41,7 +41,7 @@ const planCardActiveStyle: CSSProperties = {
 };
 
 const priceStyle: CSSProperties = {
-  fontSize: 24,
+  fontSize: 22,
   fontWeight: 700,
   color: 'var(--lk-fg)',
   lineHeight: 1.1,
@@ -59,7 +59,7 @@ const benefitRowStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'flex-start',
   gap: 10,
-  fontSize: 12.5,
+  fontSize: 12,
   lineHeight: 1.4,
   color: 'var(--lk-fg-2)',
 };
@@ -88,7 +88,7 @@ const sectionTitleStyle: CSSProperties = {
 };
 
 const sectionHintStyle: CSSProperties = {
-  fontSize: 11.5,
+  fontSize: 11,
   color: 'var(--lk-fg-3)',
   margin: 0,
   maxWidth: '65ch',
@@ -265,7 +265,7 @@ function OrganizationPlanCard({
       <div>
         <Text as="span" size={14} weight={500} leading={1.5} tone="muted">{uiText('subscription.w12.pricing.pending')}</Text>
       </div>
-      <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{uiText('subscription.plan.organization.tagline')}</p>
+      <p style={{ margin: 0, fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('subscription.plan.organization.tagline')}</p>
       <ul style={benefitListStyle}>
         {organizationBenefits().map((benefit) => (
           <li key={benefit} style={benefitRowStyle}>
@@ -317,7 +317,7 @@ function PaidFeatures({ subscription }: { subscription: ReturnType<typeof useSub
                 />
                 <span
                   style={{
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: 600,
                     color: 'var(--lk-fg)',
                   }}
@@ -331,7 +331,7 @@ function PaidFeatures({ subscription }: { subscription: ReturnType<typeof useSub
               <p
                 style={{
                   margin: 0,
-                  fontSize: 11.5,
+                  fontSize: 11,
                   lineHeight: 1.4,
                   color: 'var(--lk-fg-3)',
                 }}

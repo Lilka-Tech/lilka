@@ -1,26 +1,13 @@
 import { useEditor } from '@client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
-import { type CSSProperties, useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { resolveCodeExplorerRoot } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import { CodeFileSearchField } from '../CodeFileSearchField';
-
-export const codeExplorerIconButtonStyle: CSSProperties = {
-  width: 28,
-  height: 28,
-  minWidth: 28,
-  borderRadius: 6,
-  border: 0,
-  background: 'transparent',
-  color: 'var(--lk-fg-3)',
-  display: 'grid',
-  placeItems: 'center',
-  cursor: 'pointer',
-  flexShrink: 0,
-};
+import styles from './CodeExplorerToolbar.module.css';
 
 export interface CodeExplorerToolbarControlsProps {
   onOpenFile?: (path: string) => void;
@@ -32,15 +19,13 @@ export function CodeExplorerToolbarControls({ onOpenFile, compact = false }: Cod
   const { openFile } = useEditor();
   const showProtectedFiles = !preferences.codeHideConfiguredFiles;
   const handleOpenFile = onOpenFile ?? openFile;
-  const iconButtonStyle = compact ? compactIconButtonStyle : codeExplorerIconButtonStyle;
+  const iconButtonClass = compact ? styles.iconButtonCompact : styles.iconButton;
 
   return (
     <div
+      className={styles.controls}
       style={{
-        display: 'flex',
-        alignItems: 'center',
         gap: compact ? 6 : 4,
-        minWidth: 0,
         width: compact ? '100%' : undefined,
         flex: compact ? 1 : undefined,
         height: compact ? 30 : undefined,
@@ -57,11 +42,11 @@ export function CodeExplorerToolbarControls({ onOpenFile, compact = false }: Cod
         aria-label={showProtectedFiles ? uiText('code.hide.protected.files.0f902d') : uiText('code.show.protected.files.5a4295')}
         title={showProtectedFiles ? uiText('code.hide.protected.files.0f902d') : uiText('code.show.protected.files.5a4295')}
         onClick={() => updatePreferences({ codeHideConfiguredFiles: showProtectedFiles })}
+        className={iconButtonClass}
         style={{
-          ...iconButtonStyle,
-          height: compact ? '100%' : iconButtonStyle.height,
+          height: compact ? '100%' : undefined,
           alignSelf: compact ? 'center' : undefined,
-          borderRadius: compact ? 4 : iconButtonStyle.borderRadius,
+          borderRadius: compact ? 4 : undefined,
           color: showProtectedFiles ? 'var(--lk-fg-3)' : 'var(--lk-accent)',
           background: !showProtectedFiles && compact ? 'var(--lk-accent-soft)' : 'transparent',
         }}
@@ -71,36 +56,6 @@ export function CodeExplorerToolbarControls({ onOpenFile, compact = false }: Cod
       <CodeFileSearchField onOpenFile={handleOpenFile} compact={compact} />
     </div>
   );
-}
-
-const compactIconButtonStyle: CSSProperties = {
-  width: 26,
-  height: 26,
-  minWidth: 26,
-  minHeight: 26,
-  borderRadius: 5,
-  border: 0,
-  background: 'transparent',
-  color: 'var(--lk-fg-3)',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  cursor: 'pointer',
-  flexShrink: 0,
-  padding: 0,
-};
-
-function toolbarStyle(placement: 'top' | 'bottom'): CSSProperties {
-  return {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 4,
-    padding: placement === 'top' ? '6px 8px' : '6px 6px 8px',
-    borderTop: placement === 'bottom' ? '1px solid var(--lk-border)' : undefined,
-    borderBottom: placement === 'top' ? '1px solid var(--lk-border)' : undefined,
-    background: 'var(--lk-bg-2)',
-    flexShrink: 0,
-  };
 }
 
 export interface CodeExplorerToolbarProps {
@@ -142,7 +97,16 @@ export function CodeExplorerToolbar({ placement = 'bottom', showTerminalButton =
   }, [openTerminal, projectId, projectRoot, terminalWorktreePath]);
 
   return (
-    <div role="toolbar" style={toolbarStyle(placement)} aria-label={uiText('code.explorer.tools.fd0247')}>
+    <div
+      role="toolbar"
+      className={styles.toolbar}
+      style={{
+        padding: placement === 'top' ? '6px 8px' : '6px 6px 8px',
+        borderTop: placement === 'bottom' ? '1px solid var(--lk-border)' : undefined,
+        borderBottom: placement === 'top' ? '1px solid var(--lk-border)' : undefined,
+      }}
+      aria-label={uiText('code.explorer.tools.fd0247')}
+    >
       <CodeExplorerToolbarControls onOpenFile={onOpenFile} />
       {showTerminalButton ? (
         <button
@@ -151,8 +115,8 @@ export function CodeExplorerToolbar({ placement = 'bottom', showTerminalButton =
           title={uiText('code.new.terminal.ca1e38')}
           disabled={!projectRoot || !projectId}
           onClick={() => void handleNewTerminal()}
+          className={styles.iconButton}
           style={{
-            ...codeExplorerIconButtonStyle,
             color: 'var(--lk-fg-3)',
             opacity: projectRoot ? 1 : 0.4,
             cursor: projectRoot ? 'pointer' : 'not-allowed',

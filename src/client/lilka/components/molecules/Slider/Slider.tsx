@@ -3,6 +3,7 @@ import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './Slider.module.css';
 
 export interface SliderProps {
   label: string;
@@ -35,69 +36,35 @@ export function Slider({ label, value, min = 0, max = 1, step = 0.05, help, form
   const pct = range === 0 ? 0 : Math.min(Math.max(((boundedValue - min) / range) * 100, 0), 100);
   const fmt = format ?? ((v: number) => v);
   return (
-    <div style={{ minWidth: 0, padding: '8px 0' }}>
+    <div className={styles.root}>
       <Inline
         gap={12}
         align="center"
         justify="between"
-        style={{
-          marginBottom: 6,
-        }}
+        className={styles.header}
       >
-        <Text as="span" size={12} weight={500} style={{ minWidth: 0, overflowWrap: 'anywhere' }} title={labelText}>
+        <Text as="span" size={12} weight={500} className={styles.label} title={labelText}>
           {labelText}
         </Text>
-        <span className="lk-mono" style={{ flexShrink: 0, fontSize: 11.5, color: 'var(--lk-fg-2)' }} title={String(fmt(boundedValue))}>
+        <span className={`lk-mono ${styles.value}`} title={String(fmt(boundedValue))}>
           {fmt(boundedValue)}
         </span>
       </Inline>
       <Inline
         align="center"
-        style={{
-          position: 'relative',
-          minHeight: 44,
-        }}
+        className={styles.trackArea}
       >
         <div
           aria-hidden="true"
-          style={{
-            position: 'absolute',
-            right: 0,
-            left: 0,
-            height: 4,
-            background: 'var(--lk-bg-3)',
-            borderRadius: 999,
-          }}
+          className={styles.track}
         >
           <div
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: `${pct}%`,
-              background: 'var(--lk-accent)',
-              borderRadius: 999,
-              transition: reduced ? 'none' : 'width .12s var(--ease-out)',
-            }}
+            className={styles.fill} style={{ width: `${pct}%`, transition: reduced ? 'none' : 'width .12s var(--ease-out)' }}
           />
         </div>
         <div
           aria-hidden="true"
-          style={{
-            position: 'absolute',
-            left: `${pct}%`,
-            top: '50%',
-            transform: 'translate(-50%, -50%)',
-            width: 14,
-            height: 14,
-            borderRadius: 999,
-            background: 'var(--lk-panel)',
-            border: '1.5px solid var(--lk-accent)',
-            boxShadow: 'var(--lk-sh-1)',
-            pointerEvents: 'none',
-            transition: reduced ? 'none' : 'left .12s var(--ease-out)',
-          }}
+          className={styles.thumb} style={{ left: `${pct}%`, transition: reduced ? 'none' : 'left .12s var(--ease-out)' }}
         />
         <input
           type="range"
@@ -109,19 +76,11 @@ export function Slider({ label, value, min = 0, max = 1, step = 0.05, help, form
           aria-label={labelText}
           aria-describedby={helpId}
           aria-valuetext={String(fmt(boundedValue))}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            opacity: 0,
-            cursor: onChange ? 'pointer' : 'default',
-            margin: 0,
-          }}
+          className={styles.range} style={{ cursor: onChange ? 'pointer' : 'default' }}
         />
       </Inline>
       {help && (
-        <div id={helpId} style={{ overflowWrap: 'anywhere', fontSize: 10.5, color: 'var(--lk-fg-3)', marginTop: 4 }}>
+        <div id={helpId} className={styles.help}>
           {help}
         </div>
       )}

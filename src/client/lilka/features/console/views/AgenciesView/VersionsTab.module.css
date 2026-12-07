@@ -1,0 +1,16 @@
+.root {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(16px, 3vw, 32px);
+  overflow-y: auto;
+  background: var(--lk-bg-2);
+  position: relative;
+}
+
+.stateShell {
+  min-height: 260px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

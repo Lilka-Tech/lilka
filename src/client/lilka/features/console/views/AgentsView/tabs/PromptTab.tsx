@@ -1,25 +1,16 @@
-import { type CSSProperties, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { SaveStatusLabel } from './SaveStatusLabel';
+import styles from './PromptTab.module.css';
 
 export interface PromptTabProps {
   agent: AgentResponse;
 }
 
-const rootStyle: CSSProperties = {
-  padding: '16px clamp(16px, 3vw, 24px)',
-  minWidth: 0,
-  width: '100%',
-  boxSizing: 'border-box',
-  flex: 1,
-  minHeight: 0,
-  display: 'flex',
-  flexDirection: 'column',
-};
 
 const promptEditorCss = `
 .lk-agent-prompt-card-wrap {
@@ -61,7 +52,7 @@ const promptEditorCss = `
   border: 1px solid var(--lk-border);
   border-radius: 8px;
   font-family: var(--lk-ff-mono);
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--lk-fg);
   outline: none;
@@ -125,7 +116,7 @@ export function PromptTab({ agent }: PromptTabProps) {
   const approxTokens = Math.round(chars / 4);
 
   return (
-    <div style={rootStyle}>
+    <div className={styles.root}>
       <style>{promptEditorCss}</style>
       <div className="lk-agent-prompt-card-wrap">
         <Card title={uiText('components.system.prompt.8269be')} subtitle={uiText('console.base.instructions.that.guide.all.agent.behavior.db84b1')} pad={false}>

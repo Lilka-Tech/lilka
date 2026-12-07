@@ -35,7 +35,7 @@ export function ConsoleCatalogGridSkeleton({
     <Stack role="status" aria-busy="true" aria-label={ariaLabel} gap={16}>
       {showSearch ? (
         <div style={consoleCatalogToolbarStyle}>
-          <Skeleton height={34} radius="var(--lk-r-sm)" style={{ flex: '1 1 240px' }} />
+          <Skeleton height={34} radius="var(--lk-r-sm)" className={styles.skeletonSearch} />
         </div>
       ) : null}
       <div className={styles.grid}>

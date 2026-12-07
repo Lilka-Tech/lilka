@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { Stack, Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './ComputerUseTab.module.css';
 
 /**
  * Settings tab to manage the Computer Use per-app always-allow list. Backed by
@@ -49,7 +50,7 @@ export function ComputerUseTab() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div className={styles.root}>
       <section aria-label={uiText('device.permissions.title')}>
         <strong>{uiText('device.permissions.title')}</strong>
         <p>{uiText('device.permissions.help')}</p>
@@ -71,7 +72,7 @@ export function ComputerUseTab() {
       </section>
       <div>
         <Text as="div" size={13} weight={600}>{uiText('components.allowed.apps.30baa2')}</Text>
-        <Text as="div" tone="muted" leading={1.45} style={{ fontSize: 11.5 }}>
+        <Text as="div" tone="muted" leading={1.45} size={11}>
           {uiText('console.control.which.apps.the.agent.can.operate.through.computer.8e77ff')}
         </Text>
       </div>
@@ -103,20 +104,11 @@ export function ComputerUseTab() {
             {alwaysAllowed.map((app) => (
               <div
                 key={app}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                  padding: '8px 10px',
-                  background: 'var(--lk-bg-2)',
-                  border: '1px solid var(--lk-border)',
-                  borderRadius: 'var(--lk-r-sm)',
-                }}
+                className={styles.appRow}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                <div className={styles.appInfo}>
                   <Icon name="Tool" size="sm" />
-                  <span style={{ fontSize: 12.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{app}</span>
+                  <span className={styles.appName}>{app}</span>
                   <Chip tone="ok">{uiText('components.always.allowed.d2c674')}</Chip>
                 </div>
                 <Button
@@ -139,7 +131,7 @@ export function ComputerUseTab() {
 
       <Stack gap={8}>
         <Inline gap={8} align="end" wrap>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 200 }}>
+          <div className={styles.appField}>
             <Text as="span" size={11} weight={600} tone="secondary">{uiText('console.app.name.7f5082')}</Text>
             <input
               aria-label={uiText('console.name.of.the.app.to.allow.1670ac')}
@@ -149,7 +141,7 @@ export function ComputerUseTab() {
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && canAdd) void addApp();
               }}
-              style={{ ...inputStyle, width: '100%', minWidth: 0 }}
+              className={INPUT_CLASS}
             />
           </div>
           <Button variant="primary" size="sm" disabled={!canAdd} onClick={() => void addApp()} leftIcon={<Icon name="Plus" size="sm" />}>

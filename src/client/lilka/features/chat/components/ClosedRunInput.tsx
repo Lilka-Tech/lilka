@@ -5,6 +5,7 @@ import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ClosedExecutionDetails } from './ClosedExecutionDetails';
+import styles from './ClosedRunInput.module.css';
 
 type InputDefinition = { type?: string; title?: string; enum?: unknown[] };
 
@@ -37,8 +38,8 @@ function ClosedInputField({
   const id = `closed-input-${requestId}-${field}`;
   const label = definition.title ?? field;
   return (
-    <label htmlFor={id} style={{ display: 'grid', gap: 6, minWidth: 0 }}>
-      <Text as="span" weight={600} tone="secondary" leading={1.4} style={{ fontSize: 12.5 }}>{label}</Text>
+    <label htmlFor={id} className={styles.fieldLabelRow}>
+      <Text as="span" size={12} weight={600} tone="secondary" leading={1.4}>{label}</Text>
       <ClosedInputControl id={id} field={field} definition={definition} options={options} value={value} label={label} onChange={onChange} />
     </label>
   );
@@ -76,9 +77,8 @@ function ClosedInputControl({
   return (
     <input
       id={id}
-      className="lk-input"
+      className={`lk-input ${styles.controlInput}`}
       required
-      style={{ minWidth: 0 }}
       type={numeric ? 'number' : 'text'}
       step={definition.type === 'integer' ? 1 : 'any'}
       value={String(value ?? '')}
@@ -134,27 +134,19 @@ export function ClosedRunInput({ conversationId }: { conversationId: string }) {
       {details}
       <form
         aria-label={uiText('operational.operationalInput')}
-        style={{
-          minWidth: 0,
-          margin: '10px 16px 16px',
-          borderRadius: 'var(--lk-r-lg)',
-          border: '1px solid var(--lk-border-strong)',
-          background: 'var(--lk-panel)',
-          boxShadow: 'var(--lk-sh-2)',
-          overflow: 'hidden',
-        }}
+        className={styles.form}
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
       >
-        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--lk-divider)', display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-          <Text as="span" size={10} weight={700} tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
+        <div className={styles.formHeader}>
+          <Text as="span" size={10} weight={700} tone="muted" className={styles.formEyebrow}>
             {uiText('operational.operationalInput')}
           </Text>
           <Text as="strong" size={13} weight={600} tone="default" leading={1.4}>{uiText('operational.inputToContinue')}</Text>
         </div>
-        <div style={{ padding: 16, display: 'grid', gap: 14, minWidth: 0 }}>
+        <div className={styles.formBody}>
           {waiting.fields.map((field) => (
             <ClosedInputField
               key={`${waiting.requestId}:${field}`}
@@ -166,7 +158,7 @@ export function ClosedRunInput({ conversationId }: { conversationId: string }) {
             />
           ))}
           {error ? (
-            <Text role="alert" as="p" size={12} tone="err" leading={1.45} style={{ margin: 0 }}>
+            <Text role="alert" as="p" size={12} tone="err" leading={1.45} className={styles.errorText}>
               {error}
             </Text>
           ) : null}

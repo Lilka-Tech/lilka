@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { useMemo } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -7,6 +6,7 @@ import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { SYNTHETIC_END_ID, SYNTHETIC_START_ID } from '../../utils/agency-ui.helpers';
 import { TeamMemberRow } from './TeamMemberRow';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import styles from './TeamRosterList.module.css';
 
 export interface TeamRosterListProps {
   agencyId: string;
@@ -15,42 +15,10 @@ export interface TeamRosterListProps {
   onAddStep?: () => void;
 }
 
-const listStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 4,
-  padding: 16,
-  overflowY: 'auto',
-  flex: 1,
-};
 
-const headerStyle: CSSProperties = {
-  padding: '0 16px 12px 16px',
-  borderBottom: '1px solid var(--lk-divider)',
-  marginBottom: 8,
-};
 
-const titleStyle: CSSProperties = {
-  fontSize: 14,
-  fontWeight: 600,
-  color: 'var(--lk-fg)',
-};
 
-const subtitleStyle: CSSProperties = {
-  fontSize: 12,
-  color: 'var(--lk-fg-3)',
-  marginTop: 2,
-};
 
-const groupContainerStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 4,
-  padding: '4px 0 4px 12px',
-  marginLeft: 16,
-  borderLeft: '1px solid var(--lk-divider)',
-  position: 'relative',
-};
 
 function sortSteps(steps: StepResponse[]): StepResponse[] {
   return [...steps].sort((a, b) => a.id.localeCompare(b.id));
@@ -86,18 +54,18 @@ export function TeamRosterList({ agencyId, selectedStepId, onSelectStep, onAddSt
           active={selectedStepId === step.id}
           onClick={() => onSelectStep(step.id)}
         />
-        {children.length > 0 && <div style={groupContainerStyle}>{children.map((child) => renderStep(child))}</div>}
+        {children.length > 0 && <div className={styles.groupContainer}>{children.map((child) => renderStep(child))}</div>}
       </Stack>
     );
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <div style={headerStyle}>
-        <div style={titleStyle}>Team Roster</div>
-        <div style={subtitleStyle}>{uiText('console.define.the.default.sequence.and.team.members.f02c6f')}</div>
+    <div className={styles.root}>
+      <div className={styles.header}>
+        <div className={styles.title}>Team Roster</div>
+        <div className={styles.subtitle}>{uiText('console.define.the.default.sequence.and.team.members.f02c6f')}</div>
       </div>
-      <div style={listStyle}>
+      <div className={styles.list}>
         <TeamMemberRow
           id={SYNTHETIC_START_ID}
           name={uiText('common.input')}
@@ -107,15 +75,15 @@ export function TeamRosterList({ agencyId, selectedStepId, onSelectStep, onAddSt
           onClick={() => onSelectStep(SYNTHETIC_START_ID)}
         />
 
-        <div style={{ padding: '8px 0', display: 'flex', justifyContent: 'center' }}>
-          <div style={{ width: 1, height: 16, background: 'var(--lk-divider)' }} />
+        <div className={styles.connectorRow}>
+          <div className={styles.connector} />
         </div>
 
         {rootSteps.map((step) => (
           <Stack key={step.id} gap={4}>
             {renderStep(step)}
-            <div style={{ padding: '8px 0', display: 'flex', justifyContent: 'center' }}>
-              <div style={{ width: 1, height: 16, background: 'var(--lk-divider)' }} />
+            <div className={styles.connectorRow}>
+              <div className={styles.connector} />
             </div>
           </Stack>
         ))}
@@ -132,22 +100,7 @@ export function TeamRosterList({ agencyId, selectedStepId, onSelectStep, onAddSt
         <button
           type="button"
           onClick={onAddStep}
-          style={{
-            marginTop: 12,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            padding: '10px',
-            borderRadius: 8,
-            border: '1px dashed var(--lk-border)',
-            color: 'var(--lk-fg-3)',
-            fontSize: 13,
-            cursor: 'pointer',
-            background: 'transparent',
-            transition: 'all 0.12s',
-          }}
-          className="hover:border-accent hover:text-accent hover:bg-accent-soft"
+          className={`${styles.addButton} hover:border-accent hover:text-accent hover:bg-accent-soft`}
         >
           <Icon name="Plus" size="sm" />
 

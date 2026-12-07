@@ -1,0 +1,40 @@
+.projectLink {
+  padding: 6px 8px;
+  background: var(--lk-bg-2);
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--lk-fg);
+  text-decoration: none;
+  min-width: 0;
+}
+
+.projectName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.projectHint {
+  font-size: 10px;
+  margin-top: 2px;
+}
+
+.conversationPanel {
+  padding: 6px 8px;
+  font-size: 11px;
+  min-width: 0;
+}
+
+.conversationTitle {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.conversationSurface {
+  font-size: 10px;
+  margin-top: 2px;
+}
+
+.mutedSmall {
+  font-size: 11px;
+}

@@ -1,0 +1,42 @@
+.root {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.formBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+.descriptionText {
+  margin: 0;
+}
+
+.loadError {
+  border: 1px solid var(--lk-err);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.fieldLabel {
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.footer {
+  padding: 12px;
+  border-top: 1px solid var(--lk-border);
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.footerActions {
+  margin-left: auto;
+}

@@ -95,10 +95,10 @@ export function AgencyKanbanMonitorPane({ agencyId, projectId, onSelectTask, onT
       <BackgroundCanvas />
       <div style={graphStyle}>
         {isLoading && steps.length === 0 && (
-          <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>{uiText('components.loading.bca482')}</div>
+          <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('components.loading.bca482')}</div>
         )}
         {!isLoading && steps.length === 0 && (
-          <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5, textAlign: 'center', maxWidth: 360, lineHeight: 1.45 }}>
+          <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center', maxWidth: 360, lineHeight: 1.45 }}>
             {uiText('chat.no.steps.defined.for.this.agency.351094')}
           </div>
         )}

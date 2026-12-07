@@ -1,44 +1,16 @@
-import { type CSSProperties, memo, useState } from 'react';
+import { memo, useState } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Button } from '../../atoms/Button';
 import { Icon } from '../../atoms/Icon';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
 import { ToolPayloadInspector } from './ToolPayloadInspector';
+import styles from './CodeModeHtmlPreview.module.css';
 
 export interface CodeModeHtmlPreviewProps {
   html: string;
   title?: string;
 }
-
-const rootStyle: CSSProperties = {
-  overflow: 'hidden',
-};
-
-const toolbarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '6px 10px',
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  flexShrink: 0,
-  minHeight: 32,
-};
-
-const titleStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 5,
-};
-
-const iframeStyle: CSSProperties = {
-  width: '100%',
-  height: 400,
-  border: 0,
-  background: '#fff',
-  display: 'block',
-};
 
 /**
  * Inline HTML preview rendered inside a sandboxed iframe.
@@ -48,20 +20,20 @@ export const CodeModeHtmlPreview = memo(function CodeModeHtmlPreview({ html, tit
   const [showSource, setShowSource] = useState(false);
 
   return (
-    <Panel as="div" radius={8} style={rootStyle}>
-      <div style={toolbarStyle} role="toolbar" aria-label="HTML Preview">
-        <Text as="span" size={11} weight={600} tone="muted" style={titleStyle}>
+    <Panel as="div" radius={8} className={styles.root}>
+      <div className={styles.toolbar} role="toolbar" aria-label={uiText('aria.htmlPreview')}>
+        <Text as="span" size={11} weight={600} tone="muted" className={styles.title}>
           <Icon name="Web" size="sm" />
           {title}
         </Text>
-        <div style={{ flex: 1 }} />
+        <div className={styles.spacer} />
         <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={() => setShowSource((v) => !v)}
           aria-pressed={showSource}
-          style={{ fontSize: 10, minHeight: 24, padding: '2px 6px' }}
+          className={styles.toggleButton}
         >
           <Icon name="CodeM" size="sm" />
           {showSource ? 'Preview' : uiText('components.code.c35510')}
@@ -70,7 +42,7 @@ export const CodeModeHtmlPreview = memo(function CodeModeHtmlPreview({ html, tit
       {showSource ? (
         <ToolPayloadInspector label={uiText('components.html.code.11d6fa')} value={html} />
       ) : (
-        <iframe title={title} srcDoc={html} sandbox="allow-scripts allow-forms" style={iframeStyle} aria-label={`HTML preview: ${title}`} />
+        <iframe title={title} srcDoc={html} sandbox="allow-scripts allow-forms" className={styles.iframe} aria-label={`HTML preview: ${title}`} />
       )}
     </Panel>
   );

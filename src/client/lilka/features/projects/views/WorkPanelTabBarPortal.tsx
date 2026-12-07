@@ -12,6 +12,7 @@ import {
   type WorkPanelTabsDockView,
   workPanelTabsHostForView,
 } from './workPanelTabsHostContext';
+import { rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 
 export function useWorkPanelTabBarDock(dockView: WorkPanelTabsDockView, dockActive: boolean) {
   const host = useWorkPanelTabsHost();
@@ -56,6 +57,7 @@ export function WorkPanelTabBarPortal({
       style={docked ? editorTabsBarDockedStyle : editorTabsBarStyle}
       role="tablist"
       aria-label={ariaLabel}
+      onKeyDown={(event) => rovingFocusOnKeyDown(event, { horizontal: true })}
     >
       <div className="lk-code-editor-tabs__scroll" style={editorTabsScrollStyleFor(docked)}>
         {children}

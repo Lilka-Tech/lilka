@@ -1,0 +1,72 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.stepRow {
+  min-width: 0;
+}
+
+.rail {
+  padding-top: 2px;
+  flex-shrink: 0;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+}
+
+.connector {
+  width: 1px;
+  flex: 1;
+  min-height: 34px;
+  background: var(--lk-border);
+}
+
+.card {
+  flex: 1;
+  min-width: 0;
+  border-radius: 8px;
+  padding: 9px;
+  text-align: left;
+}
+
+.stepText {
+  flex: 1;
+  min-width: 0;
+}
+
+.stepName {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--lk-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stepAgent {
+  font-size: 10px;
+  color: var(--lk-fg-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statusWrap {
+  flex-shrink: 0;
+}
+
+.preview {
+  margin-top: 7px;
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 120px;
+  overflow: auto;
+}

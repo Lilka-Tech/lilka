@@ -1,0 +1,24 @@
+.root {
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.versionText {
+  margin-top: 8px;
+}
+
+.statusBlock {
+  margin-top: 12px;
+  display: grid;
+  gap: 6px;
+}
+
+.preferences {
+  padding: 16px;
+  border: 1px solid var(--lk-border);
+  border-radius: 10px;
+  display: grid;
+  gap: 12px;
+}

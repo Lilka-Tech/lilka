@@ -3,6 +3,7 @@ import { Text } from '@/client/lilka/components/ui/text';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
 import { cn } from '@/client/lilka/lib/utils';
+import styles from './ConvItem.module.css';
 
 export type ConvItemKind = 'agent' | 'agency';
 
@@ -101,37 +102,16 @@ export function ConvItem({
       aria-label={ariaLabel}
       title={inWorktree ? `${safeTitle} · ${worktreeLabel}` : safeTitle}
       data-motion={reduced ? 'reduce' : 'full'}
-      className={cn(!reduced && 'lk-row-motion')}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 6,
-        padding: '7px 8px',
-        borderRadius: 5,
-        border: 0,
-        background: 'transparent',
-        boxShadow: 'none',
-        opacity: muted && !active ? 0.72 : 1,
-        cursor: 'pointer',
-        textAlign: 'left',
-        width: '100%',
-        minWidth: 0,
-        minHeight: 34,
-        color: 'inherit',
-        font: 'inherit',
-      }}
+      className={cn(styles.row, !reduced && 'lk-row-motion')}
+      style={{ opacity: muted && !active ? 0.72 : 1 }}
     >
-      {inWorktree ? <Icon name="Branch" size="sm" aria-hidden style={{ flexShrink: 0, color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} /> : null}
+      {inWorktree ? <Icon name="Branch" size="sm" aria-hidden className={styles.branchIcon} style={{ color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} /> : null}
       <Text
         as="span"
-        className="lk-conv-item__title"
+        className={`lk-conv-item__title ${styles.title}`}
         size={12}
         weight={active || unread ? 600 : 500}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          fontStyle: muted && !active ? 'italic' : 'normal',
-        }}
+        style={{ fontStyle: muted && !active ? 'italic' : 'normal' }}
       >
         {safeTitle}
       </Text>

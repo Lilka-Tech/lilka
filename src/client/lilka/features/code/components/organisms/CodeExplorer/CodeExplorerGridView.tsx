@@ -1,6 +1,6 @@
 import { type FileNode, sortCodeExplorerNodes } from '@client/lilka/features/code/hooks/useFileTree';
 import type { GitTreeStatus } from '@client/lilka/features/code/hooks/useGitStatusDecorations';
-import { type CSSProperties, type DragEvent, type MouseEvent } from 'react';
+import { type DragEvent, type MouseEvent } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { Inline } from '@/client/lilka/components/ui/layout';
@@ -9,74 +9,7 @@ import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 import { CodeExplorerGridSkeleton } from './CodeExplorerLoadingSkeleton';
-
-const gridBodyStyle: CSSProperties = {
-  padding: '10px 12px 12px',
-  overflow: 'auto',
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
-};
-
-const gridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))',
-  gap: 10,
-  alignContent: 'start',
-};
-
-const breadcrumbBarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 4,
-  padding: '6px 8px',
-  borderBottom: '1px solid var(--lk-border)',
-  flexShrink: 0,
-  minWidth: 0,
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-};
-
-const breadcrumbButtonStyle: CSSProperties = {
-  border: 0,
-  background: 'transparent',
-  color: 'inherit',
-  cursor: 'pointer',
-  padding: '2px 4px',
-  borderRadius: 4,
-  font: 'inherit',
-  minWidth: 0,
-  maxWidth: '100%',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const gridItemButtonStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: 6,
-  padding: 4,
-  border: 0,
-  background: 'transparent',
-  borderRadius: 8,
-  cursor: 'pointer',
-  minWidth: 0,
-  color: 'var(--lk-fg-2)',
-};
-
-const gridItemLabelStyle: CSSProperties = {
-  width: '100%',
-  fontSize: 11,
-  lineHeight: 1.25,
-  textAlign: 'center',
-  overflowWrap: 'anywhere',
-  display: '-webkit-box',
-  WebkitLineClamp: 2,
-  WebkitBoxOrient: 'vertical',
-  overflow: 'hidden',
-};
+import styles from './CodeExplorerGridView.module.css';
 
 function iconColorForStatus(status: GitTreeStatus | null, fallback: string): string {
   if (status?.kind === 'ignored' || status?.kind === 'deleted') return 'var(--lk-fg-4)';
@@ -137,22 +70,22 @@ export function CodeExplorerGridView({
 
   return (
     <>
-      <div role="group" style={{ ...breadcrumbBarStyle, fontSize: gridFontSize }} aria-label={uiText('code.current.location.61f6f9')}>
+      <div role="group" className={styles.breadcrumbBar} style={{ fontSize: gridFontSize }} aria-label={uiText('code.current.location.61f6f9')}>
         {canGoUp ? (
-          <button type="button" aria-label={uiText('code.back.to.previous.folder.6557b7')} onClick={onGoUp} style={{ ...breadcrumbButtonStyle, flexShrink: 0 }}>
+          <button type="button" aria-label={uiText('code.back.to.previous.folder.6557b7')} onClick={onGoUp} className={`${styles.breadcrumbButton} ${styles.breadcrumbBack}`}>
             <Icon name="ChevL" size="sm" style={{ width: 12, height: 12 }} />
           </button>
         ) : null}
-        <Inline gap={2} align="center" style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
+        <Inline gap={2} align="center" className={styles.breadcrumbInline}>
           {breadcrumbs.map((segment, index) => (
-            <span key={segment.path} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
+            <span key={segment.path} className={styles.breadcrumbSegment}>
               {index > 0 ? <span aria-hidden="true">/</span> : null}
               <button
                 type="button"
                 title={segment.name}
                 onClick={() => onNavigateBreadcrumb(segment.path)}
+                className={styles.breadcrumbButton}
                 style={{
-                  ...breadcrumbButtonStyle,
                   color: index === breadcrumbs.length - 1 ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
                   fontWeight: index === breadcrumbs.length - 1 ? 600 : 400,
                 }}
@@ -163,9 +96,9 @@ export function CodeExplorerGridView({
           ))}
         </Inline>
       </div>
-      <div style={gridBodyStyle} role="grid" aria-label={uiText('code.files.and.folders.1d130c')} onContextMenu={onRootContextMenu}>
+      <div className={styles.gridBody} role="grid" aria-label={uiText('code.files.and.folders.1d130c')} onContextMenu={onRootContextMenu}>
         {isLoading && sortedItems.length === 0 ? <CodeExplorerGridSkeleton /> : null}
-        <div style={gridStyle}>
+        <div className={styles.grid}>
           {sortedItems.map((node) => {
             const gitStatus = statusForPath(node.path, node.isDirectory);
             const active = activePath === node.path;
@@ -203,8 +136,8 @@ export function CodeExplorerGridView({
                   else onOpenFile(node.path);
                 }}
                 onContextMenu={(event) => onContextMenu(node, event)}
+                className={styles.gridItemButton}
                 style={{
-                  ...gridItemButtonStyle,
                   background: active ? 'var(--lk-panel)' : 'transparent',
                   color: rowColor,
                 }}
@@ -218,14 +151,14 @@ export function CodeExplorerGridView({
                   color={iconColorForStatus(gitStatus, node.isDirectory ? 'var(--lk-accent)' : 'var(--lk-fg-4)')}
                 >
                   {gitStatus && gitStatus.kind !== 'ignored' ? (
-                    <span style={{ position: 'absolute', top: 6, right: 6 }}>
+                    <span className={styles.gitBadge}>
                       <WorkspaceGitStatusBadge status={gitStatus} compact variant="dot" />
                     </span>
                   ) : null}
                 </FileSystemIconGlyph>
                 <span
+                  className={styles.gridItemLabel}
                   style={{
-                    ...gridItemLabelStyle,
                     fontSize: gridLabelFontSize,
                     textDecoration: deleted ? 'line-through' : 'none',
                   }}

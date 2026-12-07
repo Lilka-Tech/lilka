@@ -1,4 +1,4 @@
-import { type CSSProperties, type FormEvent, useCallback, useId, useState } from 'react';
+import { type FormEvent, useCallback, useId, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -7,6 +7,7 @@ import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } fr
 import { FormField } from '../FormField/FormField';
 import { RecordingsTtlSelect } from '../RecordingsTtlSelect/RecordingsTtlSelect';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import styles from './ProjectForm.module.css';
 
 export interface ProjectFormValues {
   name: string;
@@ -24,75 +25,6 @@ export interface ProjectFormProps {
 const NAME_MAX = 100;
 const DESCRIPTION_MAX = 500;
 type ProjectFormErrors = Partial<Record<keyof ProjectFormValues, string>>;
-
-const formStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 18,
-  minWidth: 0,
-};
-
-const fieldGroupStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 8,
-  width: '100%',
-  minWidth: 0,
-};
-
-const labelStyle: CSSProperties = {
-  display: 'block',
-  maxWidth: '100%',
-  fontSize: 12,
-  fontWeight: 600,
-  lineHeight: '20px',
-  color: 'var(--lk-fg-2)',
-  overflowWrap: 'anywhere',
-};
-
-const errorHelperStyle: CSSProperties = {
-  margin: 0,
-  maxWidth: '65ch',
-  fontSize: 11.5,
-  lineHeight: '20px',
-  color: 'var(--lk-err)',
-  overflowWrap: 'anywhere',
-};
-
-const helperStyle: CSSProperties = {
-  margin: 0,
-  maxWidth: '65ch',
-  fontSize: 11.5,
-  lineHeight: '20px',
-  color: 'var(--lk-fg-3)',
-  overflowWrap: 'anywhere',
-};
-
-const inputStyle: CSSProperties = {
-  minHeight: 0,
-  minWidth: 0,
-  borderRadius: 'var(--lk-r-sm)',
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  padding: '0 10px',
-  fontSize: 12.5,
-  lineHeight: '20px',
-  color: 'var(--lk-fg)',
-  height: 34,
-  flex: 1,
-  boxSizing: 'border-box',
-};
-
-const compactButtonStyle: CSSProperties = { minHeight: 32, height: 32, width: 34 };
-
-const actionsRowStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column-reverse',
-  gap: 10,
-  marginTop: 4,
-  paddingTop: 16,
-  borderTop: '1px solid var(--lk-divider)',
-};
 
 /**
  * ProjectForm — molecule form for creating / editing a project.
@@ -200,7 +132,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   );
 
   return (
-    <form onSubmit={handleSubmit} style={formStyle} noValidate>
+    <form onSubmit={handleSubmit} className={styles.form} noValidate>
       <FormField
         id={nameId}
         label={uiText('components.project.name.2d2fe8')}
@@ -214,11 +146,11 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         autoFocus
       />
 
-      <div style={fieldGroupStyle}>
-        <label htmlFor={`${fieldPrefix}-localFolderPath`} style={{ minWidth: 0 }}>
-          <span style={labelStyle}>{uiText('components.local.folder.d596fa')}</span>
+      <div className={styles.fieldGroup}>
+        <label htmlFor={`${fieldPrefix}-localFolderPath`} className={styles.labelWrap}>
+          <span className={styles.label}>{uiText('components.local.folder.d596fa')}</span>
         </label>
-        <Inline gap={8} align="center" style={{ minWidth: 0 }}>
+        <Inline gap={8} align="center" className={styles.folderRow}>
           <input
             id={`${fieldPrefix}-localFolderPath`}
             aria-describedby={`${fieldPrefix}-localFolderPath-help`}
@@ -229,14 +161,14 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
               clearError('localFolderPath');
               setSubmitError(null);
             }}
-            style={inputStyle}
+            className={styles.input}
           />
           <Button
             type="button"
             variant="default"
             size="sm"
             iconOnly
-            style={compactButtonStyle}
+            className={styles.compactButton}
             onClick={() => void chooseFolder()}
             aria-label={uiText('components.choose.folder.7753c1')}
           >
@@ -244,11 +176,11 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
           </Button>
         </Inline>
         {errors.localFolderPath || submitError ? (
-          <p id={`${fieldPrefix}-localFolderPath-help`} role="alert" style={errorHelperStyle}>
+          <p id={`${fieldPrefix}-localFolderPath-help`} role="alert" className={styles.errorHelper}>
             {errors.localFolderPath || submitError}
           </p>
         ) : (
-          <p id={`${fieldPrefix}-localFolderPath-help`} style={helperStyle}>
+          <p id={`${fieldPrefix}-localFolderPath-help`} className={styles.helper}>
             {uiText('components.select.a.git.repository.root.or.a.folder.whose.57d779')}
           </p>
         )}
@@ -262,9 +194,9 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         errorText={errors.recordingsTtlDays}
       />
 
-      <div style={fieldGroupStyle}>
-        <label htmlFor={descriptionId} style={{ minWidth: 0 }}>
-          <span style={labelStyle}>{uiText('components.description.469768')}</span>
+      <div className={styles.fieldGroup}>
+        <label htmlFor={descriptionId} className={styles.labelWrap}>
+          <span className={styles.label}>{uiText('components.description.469768')}</span>
         </label>
         <textarea
           id={descriptionId}
@@ -277,29 +209,20 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
           rows={3}
           aria-describedby={errors.description ? descriptionErrorId : undefined}
           aria-invalid={Boolean(errors.description) || undefined}
-          style={{
-            ...inputStyle,
-            height: 'auto',
-            minHeight: 86,
-            width: '100%',
-            resize: 'none',
-            padding: '8px 10px',
-            overflowWrap: 'anywhere',
-            ...(errors.description ? { borderColor: 'var(--lk-err)' } : {}),
-          }}
+          className={`${styles.input} ${styles.textarea}`} style={errors.description ? { borderColor: 'var(--lk-err)' } : undefined}
         />
         {errors.description ? (
-          <p id={descriptionErrorId} role="alert" style={errorHelperStyle}>
+          <p id={descriptionErrorId} role="alert" className={styles.errorHelper}>
             {errors.description}
           </p>
         ) : null}
       </div>
 
-      <div style={actionsRowStyle}>
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel} style={{ minHeight: 32, height: 32 }}>
+      <div className={styles.actionsRow}>
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel} className={styles.smallButton}>
           {uiText('components.cancel.c111e0')}
         </Button>
-        <Button disabled={submitting} type="submit" variant="accent" size="sm" style={{ minHeight: 32, height: 32 }}>
+        <Button disabled={submitting} type="submit" variant="accent" size="sm" className={styles.smallButton}>
           {uiText('components.save.project.e78686')}
         </Button>
       </div>

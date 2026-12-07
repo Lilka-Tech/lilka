@@ -164,7 +164,7 @@ export function OAuthTab() {
     <Stack gap={12}>
       <div>
         <Text as="div" size={13} weight={600}>{uiText('console.connect.with.subscription.858670')}</Text>
-        <Text as="div" tone="muted" leading={1.45} style={{ fontSize: 11.5 }}>
+        <Text as="div" tone="muted" leading={1.45} size={11}>
           {uiText('console.use.the.models.included.in.your.subscription.connections.and.7d02c9')}
         </Text>
       </div>

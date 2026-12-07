@@ -1,4 +1,4 @@
-import { type CSSProperties, useId, useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
@@ -6,6 +6,7 @@ import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
+import styles from './PromptAssist.module.css';
 
 type PromptCommand = { id: string; name: string; description?: string };
 
@@ -55,52 +56,6 @@ export interface PromptTrigger {
   end: number;
   query: string;
 }
-
-const panelStyle: CSSProperties = {
-  position: 'absolute',
-  left: 0,
-  right: 0,
-  bottom: 'calc(100% + 6px)',
-  zIndex: 'var(--lk-z-dropdown)',
-  border: '1px solid var(--lk-border-strong)',
-  background: 'var(--lk-panel-solid)',
-  borderRadius: 8,
-  boxShadow: 'var(--lk-sh-3)',
-  maxHeight: 280,
-  overflowY: 'auto',
-  overscrollBehavior: 'contain',
-};
-
-const itemStyle: CSSProperties = {
-  width: '100%',
-  minHeight: 44,
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '8px 10px',
-  border: 0,
-  background: 'transparent',
-  color: 'var(--lk-fg)',
-  textAlign: 'left',
-  fontFamily: 'inherit',
-  cursor: 'pointer',
-  minWidth: 0,
-};
-
-const optionTextStyle: CSSProperties = {
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  overflowWrap: 'anywhere',
-};
-
-const optionDescriptionStyle: CSSProperties = {
-  fontSize: 10.5,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  overflowWrap: 'anywhere',
-};
 
 function iconForKind(kind: TriggerKind): IconName {
   if (kind === 'command') return 'Hash';
@@ -270,7 +225,7 @@ export function PromptAssistPanel({
   const activeOptionId = activeIndex >= 0 && activeIndex < options.length ? `${optionIdPrefix}-${activeIndex}` : undefined;
   if (options.length === 0) return null;
   return (
-    <div style={panelStyle} role="listbox" aria-label={uiText('components.prompt.suggestions.621a42')} aria-activedescendant={activeOptionId} tabIndex={-1}>
+    <div className={styles.panel} role="listbox" aria-label={uiText('components.prompt.suggestions.621a42')} aria-activedescendant={activeOptionId} tabIndex={-1}>
       {options.map((option, index) => {
         const description = option.description ? `, ${option.description}` : '';
         const isActive = index === activeIndex;
@@ -290,34 +245,26 @@ export function PromptAssistPanel({
               if (isDisabled) return;
               onSelect(option);
             }}
-            style={{
-              ...itemStyle,
-              background: isActive && !isDisabled ? 'var(--lk-accent-soft)' : 'transparent',
-              color: isActive && !isDisabled ? 'var(--lk-accent)' : 'var(--lk-fg)',
-              cursor: isDisabled ? 'default' : 'pointer',
-            }}
+            className={styles.item} style={{ background: isActive && !isDisabled ? 'var(--lk-accent-soft)' : 'transparent', color: isActive && !isDisabled ? 'var(--lk-accent)' : 'var(--lk-fg)', cursor: isDisabled ? 'default' : 'pointer' }}
           >
             {option.kind === 'file' ? (
               <FileSystemIconGlyph
                 icon={option.icon}
                 resolvedIcon={option.resolvedIcon}
                 isDirectory={option.isDirectory ?? false}
-                style={{ color: 'var(--lk-accent)' }}
+                color="var(--lk-accent)"
               />
             ) : (
-              <Icon name={iconForKind(option.kind)} size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
+              <Icon name={iconForKind(option.kind)} size="sm" className={styles.accentIcon} />
             )}
-            <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
-              <Text as="span" dir="auto" size={12} weight={600} style={optionTextStyle}>
+            <span className={styles.optionBody}>
+              <Text as="span" dir="auto" size={12} weight={600} className={styles.optionText}>
                 {option.label}
               </Text>
               {option.description && (
                 <span
                   dir="auto"
-                  style={{
-                    ...optionDescriptionStyle,
-                    color: isActive && !isDisabled ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
-                  }}
+                  className={styles.optionDescription} style={{ color: isActive && !isDisabled ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }}
                 >
                   {option.description}
                 </span>

@@ -11,6 +11,7 @@ import { trpc } from '@/client/lilka/service';
 import { type AcpCatalogAgent, AcpCatalogGrid } from './AcpCatalogGrid';
 import { AcpConnectionChip, type AcpConnectStatus, providerConnectStatus } from './AcpConnectionChip';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import styles from './AcpEditorPanel.module.css';
 
 export type AcpProvider = {
   id: string;
@@ -45,11 +46,6 @@ const emptyDraft = (): AcpDraft => ({
 
 const sectionBodyStyle = consoleSectionBodyStyle;
 
-const labelStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 6,
-};
 
 const labelTextStyle = consoleLabelStyle;
 
@@ -290,7 +286,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
             </InlineStatus>
           ) : null}
 
-          <label style={labelStyle}>
+          <label className={styles.field}>
             <span style={labelTextStyle}>{uiText('account.name.13030d')}</span>
             <input
               value={draft.name}
@@ -300,8 +296,8 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
             />
           </label>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: 10 }}>
-            <label style={labelStyle}>
+          <div className={styles.twoColumn}>
+            <label className={styles.field}>
               <span style={labelTextStyle}>{uiText('components.command.b03980')}</span>
               <input
                 value={draft.command}
@@ -310,7 +306,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
                 style={inputStyle}
               />
             </label>
-            <label style={labelStyle}>
+            <label className={styles.field}>
               <span style={labelTextStyle}>{uiText('components.arguments.ed343d')}</span>
               <input
                 value={draft.args}
@@ -322,7 +318,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
           </div>
 
           {(provider?.envKeys?.length ?? 0) > 0 ? (
-            <fieldset disabled={isSaving} style={{ display: 'grid', gap: 8 }}>
+            <fieldset disabled={isSaving} className={styles.envFieldset}>
               <legend>{uiText('qa.acp.env.stored')}</legend>
               <p>{uiText('qa.acp.env.help')}</p>
               {provider!.envKeys!.map((key) => (
@@ -342,7 +338,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
               ))}
             </fieldset>
           ) : null}
-          <label style={labelStyle}>
+          <label className={styles.field}>
             <span style={labelTextStyle}>{uiText('qa.acp.env.replacements')}</span>
             <textarea
               value={draft.env}
@@ -360,36 +356,19 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
           )}
 
           {provider?.lastTestError ? (
-            <div style={{ padding: '8px 10px', border: '1px solid var(--lk-divider)', borderRadius: 8, background: 'var(--lk-bg-2)' }}>
+            <div className={styles.testErrorBox}>
               <button
                 type="button"
                 onClick={() => setExpandedErrorId((current) => (current === provider.id ? null : provider.id))}
                 aria-expanded={expandedErrorId === provider.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  background: 'none',
-                  border: 0,
-                  padding: 0,
-                  color: 'var(--lk-fg-2)',
-                  cursor: 'pointer',
-                  fontSize: 12,
-                }}
+                className={styles.testErrorToggle}
               >
                 <Icon name="ChevR" size="sm" style={{ transform: expandedErrorId === provider.id ? 'rotate(90deg)' : undefined }} />
                 {expandedErrorId === provider.id ? uiText('components.hide.log.22820b') : uiText('console.test.failed.view.log.3f12da')}
               </button>
               {expandedErrorId === provider.id ? (
                 <pre
-                  style={{
-                    margin: '8px 0 0',
-                    whiteSpace: 'pre-wrap',
-                    wordBreak: 'break-word',
-                    fontSize: 10.5,
-                    color: 'var(--lk-fg-3)',
-                    fontFamily: 'var(--lk-ff-mono)',
-                  }}
+                  className={styles.testErrorLog}
                 >
                   {provider.lastTestError}
                 </pre>

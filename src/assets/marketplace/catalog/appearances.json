@@ -144,15 +144,14 @@
     {
       "id": "lilka-default-theme",
       "name": "Lilka Default",
-      "description": "Default Lilka appearance theme — deep charcoal surfaces, crisp zinc borders, and a vivid blue accent.",
+      "description": "Lilka Default appearance theme — serene icy surfaces, ink-navy text and a steel-blue accent.",
       "type": "theme",
-      "digest": "sha256:926576f2c3417051c19ceda5fa627284ca08abb1a58264765aabc782e8d85794",
+      "digest": "sha256:9bb644d8f06142cb69449cb07bfc7a13505985d6a74629af7c6b5f4f845ab8ef",
       "version": "1.0.0",
       "downloads": 0,
       "tags": [
         "lilka",
-        "theme",
-        "dark"
+        "theme"
       ],
       "publishedAt": "2026-08-29T00:00:00.000Z",
       "source": {

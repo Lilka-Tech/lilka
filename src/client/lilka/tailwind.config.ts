@@ -6,38 +6,38 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        border: 'hsl(var(--border))',
-        input: 'hsl(var(--input))',
-        ring: 'hsl(var(--ring))',
-        background: 'hsl(var(--background))',
-        foreground: 'hsl(var(--foreground))',
+        border: 'var(--lk-border)',
+        input: 'var(--lk-border)',
+        ring: 'var(--lk-accent)',
+        background: 'var(--lk-bg)',
+        foreground: 'var(--lk-fg)',
         primary: {
-          DEFAULT: 'hsl(var(--primary))',
-          foreground: 'hsl(var(--primary-foreground))',
+          DEFAULT: 'var(--lk-fg)',
+          foreground: 'var(--lk-bg)',
         },
         secondary: {
-          DEFAULT: 'hsl(var(--secondary))',
-          foreground: 'hsl(var(--secondary-foreground))',
+          DEFAULT: 'var(--lk-bg-2)',
+          foreground: 'var(--lk-fg-2)',
         },
         destructive: {
-          DEFAULT: 'hsl(var(--destructive))',
-          foreground: 'hsl(var(--destructive-foreground))',
+          DEFAULT: 'var(--lk-err)',
+          foreground: 'var(--lk-bg)',
         },
         muted: {
-          DEFAULT: 'hsl(var(--muted))',
-          foreground: 'hsl(var(--muted-foreground))',
+          DEFAULT: 'var(--lk-bg-3)',
+          foreground: 'var(--lk-fg-3)',
         },
         accent: {
-          DEFAULT: 'hsl(var(--accent))',
-          foreground: 'hsl(var(--accent-foreground))',
+          DEFAULT: 'var(--lk-bg-3)',
+          foreground: 'var(--lk-fg)',
         },
         popover: {
-          DEFAULT: 'hsl(var(--popover))',
-          foreground: 'hsl(var(--popover-foreground))',
+          DEFAULT: 'var(--lk-panel)',
+          foreground: 'var(--lk-fg)',
         },
         card: {
-          DEFAULT: 'hsl(var(--card))',
-          foreground: 'hsl(var(--card-foreground))',
+          DEFAULT: 'var(--lk-panel)',
+          foreground: 'var(--lk-fg)',
         },
         bg: 'var(--bg)',
         surface: {

@@ -984,14 +984,14 @@ export function MarketplaceExplorer({
       variant="editorial"
     >
       {isPaidLoading && (
-        <div style={{ padding: '6px 10px' }}>
+        <div className={styles.catalogNoticeRow}>
           <InlineStatus icon="Refresh" compact role="status">
             {uiText('console.refreshing.paid.catalog.cac47d')}
           </InlineStatus>
         </div>
       )}
       {sourceWarnings.length > 0 && (
-        <details style={{ padding: '6px 10px' }}>
+        <details className={styles.catalogNoticeRow}>
           <summary>
             <span role="status">{uiText('harness.implementation.catalogStatus', { count: sourceWarnings.length })}</span>
           </summary>
@@ -1008,7 +1008,7 @@ export function MarketplaceExplorer({
         </details>
       )}
       {isLoading && (
-        <div style={{ padding: 20, textAlign: 'center' }}>
+        <div className={styles.catalogLoading}>
           <InlineStatus icon="Refresh" compact role="status">
             {uiText('console.loading.catalog.0cddb1')}
           </InlineStatus>
@@ -1124,7 +1124,7 @@ export function MarketplaceContentArea({
       variant="editorial"
       headerActions={
         selectedItem.installed && selectedItem.removalTarget && !selectedItem.versionChangeAvailable ? (
-          <Button size="sm" leftIcon={<Icon name="Trash" size="sm" />} onClick={() => onRemove(selectedItem)} style={{ color: 'var(--lk-err)' }}>
+          <Button size="sm" leftIcon={<Icon name="Trash" size="sm" />} onClick={() => onRemove(selectedItem)} className={styles.dangerText}>
             {uiText('chat.remove.4bd4ea')}
           </Button>
         ) : (

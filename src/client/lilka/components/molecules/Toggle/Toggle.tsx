@@ -2,6 +2,7 @@ import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
+import styles from './Toggle.module.css';
 export interface ToggleProps {
   on: boolean;
   onChange?: (next: boolean) => void;
@@ -28,44 +29,17 @@ export function Toggle({ on, onChange, disabled, label, helpText, ariaLabel }: T
       aria-label={ariaLabel ?? label ?? uiText('components.toggle.option.4a075d')}
       disabled={disabled}
       onClick={() => !disabled && onChange?.(!on)}
-      style={{
-        width: 32,
-        height: 32,
-        borderRadius: 999,
-        background: 'transparent',
-        position: 'relative',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        border: 0,
-        padding: 0,
-        opacity: disabled ? 0.5 : 1,
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
+      className={styles.control}
+      style={{ cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1 }}
     >
       <span
         aria-hidden="true"
-        style={{
-          width: 28,
-          height: 16,
-          borderRadius: 999,
-          background: on ? 'var(--lk-accent)' : 'var(--lk-border-strong)',
-          position: 'relative',
-          transition: reduced ? 'none' : 'background .15s',
-        }}
+        className={styles.track}
+        style={{ background: on ? 'var(--lk-accent)' : 'var(--lk-border-strong)', transition: reduced ? 'none' : 'background .15s' }}
       >
         <span
-          style={{
-            position: 'absolute',
-            top: 2,
-            left: on ? 14 : 2,
-            width: 12,
-            height: 12,
-            borderRadius: 999,
-            background: '#fff',
-            transition: reduced ? 'none' : 'left .15s',
-            boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
-          }}
+          className={styles.thumb}
+          style={{ left: on ? 14 : 2, transition: reduced ? 'none' : 'left .15s' }}
         />
       </span>
     </button>
@@ -76,7 +50,7 @@ export function Toggle({ on, onChange, disabled, label, helpText, ariaLabel }: T
   return (
     <Inline gap={6}>
       {control}
-      <Stack gap={2} style={{ minWidth: 0 }}>
+      <Stack gap={2} className={styles.labelStack}>
         {label ? <Text as="span" size={12} weight={600} tone="default">{label}</Text> : null}
         {helpText ? <Text as="span" size={11} tone="muted" leading={1.35}>{helpText}</Text> : null}
       </Stack>

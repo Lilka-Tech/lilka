@@ -3,6 +3,7 @@ import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { formatProtectedToolPayload } from '@/shared/helpers/presentation-redaction.helper';
+import styles from './ToolPayloadInspector.module.css';
 
 // Cap the rendered payload so a huge tool result cannot bloat the message; the
 // full value is still available server-side and via the conversation history.
@@ -30,7 +31,7 @@ export function ToolPayloadInspector({
 
   if (floatingLabel) {
     return (
-      <div style={{ position: 'relative', minWidth: 0 }}>
+      <div className={styles.floatingWrap}>
         <Text
           as="span"
           data-message-selection-chrome
@@ -38,36 +39,13 @@ export function ToolPayloadInspector({
           size={10}
           weight={500}
           tone="muted"
-          style={{
-            position: 'absolute',
-            top: 6,
-            right: 8,
-            letterSpacing: '0.02em',
-            opacity: 0.45,
-            pointerEvents: 'none',
-            userSelect: 'none',
-          }}
+          className={styles.floatingLabel}
         >
           {label}
         </Text>
         <pre
           dir="auto"
-          style={{
-            margin: 0,
-            padding: '20px 8px 6px',
-            border: '1px solid var(--lk-border)',
-            borderRadius: 6,
-            background: 'var(--lk-bg-2)',
-            whiteSpace: 'pre-wrap',
-            overflowWrap: 'anywhere',
-            wordBreak: 'break-word',
-            maxHeight: 200,
-            overflowY: 'auto',
-            color: 'var(--lk-fg-2)',
-            fontSize: 11,
-            userSelect: 'text',
-            cursor: 'text',
-          }}
+          className={styles.preFloating}
         >
           {preview || uiText('components.no.data.fdd3dc')}
           {truncated ? '\n…' : ''}
@@ -77,32 +55,17 @@ export function ToolPayloadInspector({
   }
 
   return (
-    <div style={{ minWidth: 0 }}>
-      <Text as="div" tone="muted" style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 3 }}>
+    <div className={styles.wrap}>
+      <Text as="div" tone="muted" className={styles.labelRow}>
         {icon ? (
-          <Icon name={icon} size="sm" aria-label={label} style={{ width: 13, height: 13, opacity: 0.7 }} />
+          <Icon name={icon} size="sm" aria-label={label} className={styles.labelIcon} />
         ) : (
-          <span style={{ fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{label}</span>
+          <span className={styles.labelText}>{label}</span>
         )}
       </Text>
       <pre
         dir="auto"
-        style={{
-          margin: 0,
-          padding: '6px 8px',
-          border: '1px solid var(--lk-border)',
-          borderRadius: 6,
-          background: 'var(--lk-bg-2)',
-          whiteSpace: 'pre-wrap',
-          overflowWrap: 'anywhere',
-          wordBreak: 'break-word',
-          maxHeight: 200,
-          overflowY: 'auto',
-          color: 'var(--lk-fg-2)',
-          fontSize: 11,
-          userSelect: 'text',
-          cursor: 'text',
-        }}
+        className={styles.pre}
       >
         {preview || uiText('components.no.data.fdd3dc')}
         {truncated ? '\n…' : ''}

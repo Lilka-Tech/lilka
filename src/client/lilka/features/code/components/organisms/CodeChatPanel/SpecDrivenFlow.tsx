@@ -3,6 +3,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
+import styles from './SpecDrivenFlow.module.css';
 
 export type SpecStepStatus = 'done' | 'run' | 'queued' | 'error';
 
@@ -29,57 +30,35 @@ const COLORS = {
  */
 export function SpecDrivenFlow({ steps }: SpecDrivenFlowProps) {
   return (
-    <div
-      style={{
-        padding: '10px 12px',
-        borderBottom: '1px solid var(--lk-divider)',
-        background: 'var(--lk-bg-2)',
-      }}
-    >
-      <Text as="div" tone="muted" style={{ fontSize: 10.5, marginBottom: 6 }}>{uiText('code.agency.flow.647248')}</Text>
-      <Inline gap={4} align="center" wrap style={{ fontSize: 10.5 }}>
+    <div className={styles.root}>
+      <Text as="div" size={10} tone="muted" className={styles.label}>{uiText('code.agency.flow.647248')}</Text>
+      <Inline gap={4} align="center" wrap className={styles.flow}>
         {steps.map((step, i) => {
           const palette = COLORS[step.status];
           return (
             <Fragment key={step.name}>
               <div
+                className={styles.chip}
                 style={{
-                  padding: '2px 7px',
-                  borderRadius: 999,
                   background: palette.bg,
                   color: palette.fg,
-                  fontWeight: 600,
-                  fontSize: 10.5,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 3,
                 }}
               >
                 {step.status === 'done' ? (
-                  <Icon name="Check" size="sm" style={{ width: 9, height: 9 }} />
+                  <Icon name="Check" size="sm" className={styles.statusIcon} />
                 ) : step.status === 'run' ? (
-                  <span
-                    style={{
-                      width: 5,
-                      height: 5,
-                      borderRadius: 999,
-                      background: 'var(--lk-run)',
-                      boxShadow: '0 0 0 3px var(--lk-run-soft)',
-                      animation: 'lk-pulse 1s ease-in-out infinite',
-                    }}
-                  />
+                  <span className={styles.runDot} />
                 ) : step.status === 'error' ? (
-                  <Icon name="X" size="sm" style={{ width: 9, height: 9 }} />
+                  <Icon name="X" size="sm" className={styles.statusIcon} />
                 ) : (
-                  <span style={{ width: 5, height: 5, borderRadius: 999, background: 'var(--lk-fg-4)' }} />
+                  <span className={styles.queuedDot} />
                 )}
                 {step.name}
               </div>
               {i < steps.length - 1 && (
                 <div
+                  className={styles.connector}
                   style={{
-                    width: 8,
-                    height: 1,
                     background: step.status === 'done' ? 'var(--lk-ok)' : step.status === 'error' ? 'var(--lk-err)' : 'var(--lk-border-strong)',
                   }}
                 />

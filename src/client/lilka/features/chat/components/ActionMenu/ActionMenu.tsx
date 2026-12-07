@@ -1,5 +1,4 @@
 import {
-  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useCallback,
@@ -12,6 +11,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
+import styles from './ActionMenu.module.css';
 
 export type ActionMenuItem<Action extends string> = {
   action: Action;
@@ -31,56 +31,6 @@ export interface ActionMenuProps<Action extends string> {
   ariaLabel?: string;
 }
 
-const MENU_BACKDROP_Z_INDEX: CSSProperties['zIndex'] = 'var(--lk-z-dropdown)';
-const MENU_PANEL_Z_INDEX: CSSProperties['zIndex'] = 'var(--lk-z-dropdown)';
-
-const menuStyle: CSSProperties = {
-  position: 'fixed',
-  background: 'var(--lk-bg-2-solid)',
-  border: '1px solid var(--lk-border-strong)',
-  borderRadius: 8,
-  boxShadow: 'var(--lk-sh-3)',
-  padding: 4,
-  zIndex: MENU_PANEL_Z_INDEX,
-  overflowY: 'auto',
-};
-
-const itemStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  width: '100%',
-  minHeight: 40,
-  padding: '8px 10px',
-  border: 0,
-  background: 'transparent',
-  textAlign: 'left',
-  fontSize: 12.5,
-  color: 'var(--lk-fg)',
-  cursor: 'pointer',
-  borderRadius: 6,
-  fontFamily: 'inherit',
-  minWidth: 0,
-  overflowWrap: 'anywhere',
-};
-
-const dangerItemStyle: CSSProperties = {
-  ...itemStyle,
-  color: 'var(--lk-danger, #c53030)',
-};
-
-const disabledItemStyle: CSSProperties = {
-  ...itemStyle,
-  cursor: 'default',
-  color: 'var(--lk-fg-3)',
-};
-
-const separatorStyle: CSSProperties = {
-  height: 1,
-  margin: '4px 2px',
-  background: 'var(--lk-border)',
-};
-
 export function ActionMenu<Action extends string>({
   trigger,
   items,
@@ -93,7 +43,7 @@ export function ActionMenu<Action extends string>({
   const wrapperRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const initialFocusSet = useRef(false);
-  const [floatingStyle, setFloatingStyle] = useState<CSSProperties | null>(null);
+  const [floatingStyle, setFloatingStyle] = useState<{ top: number; left: number; minWidth: number; maxWidth: number; maxHeight: number } | null>(null);
 
   const focusTrigger = useCallback(() => {
     wrapperRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
@@ -226,7 +176,7 @@ export function ActionMenu<Action extends string>({
   };
 
   return (
-    <div ref={wrapperRef} style={{ position: 'relative' }}>
+    <div ref={wrapperRef} className={styles.wrapper}>
       {trigger(open, toggleMenu)}
       {open &&
         createPortal(
@@ -235,17 +185,18 @@ export function ActionMenu<Action extends string>({
               type="button"
               aria-label={uiText('chat.close.030ba4', { value0: ariaLabel.toLowerCase() })}
               onClick={() => closeMenu()}
-              style={{ position: 'fixed', inset: 0, zIndex: MENU_BACKDROP_Z_INDEX, border: 0, background: 'transparent', padding: 0, cursor: 'default' }}
+              className={styles.backdrop}
             />
             <div
               role="menu"
               aria-label={ariaLabel}
-              style={{ ...menuStyle, ...floatingStyle, visibility: floatingStyle ? 'visible' : 'hidden' }}
+              className={styles.menu}
+              style={{ ...floatingStyle, visibility: floatingStyle ? 'visible' : 'hidden' }}
               onKeyDown={handleMenuKeyDown}
             >
               {items.map((item, index) => (
                 <span key={item.action} role="none">
-                  {item.separatorBefore && <hr style={separatorStyle} />}
+                  {item.separatorBefore && <hr className={styles.separator} />}
                   <button
                     ref={(element) => {
                       itemRefs.current[index] = element;
@@ -254,15 +205,15 @@ export function ActionMenu<Action extends string>({
                     role="menuitem"
                     aria-label={item.label}
                     aria-describedby={item.description ? `${menuId}-description-${index}` : undefined}
-                    style={item.disabled ? disabledItemStyle : item.danger ? dangerItemStyle : itemStyle}
+                    className={`${styles.item}${item.disabled ? ` ${styles.disabledItem}` : item.danger ? ` ${styles.dangerItem}` : ''}`}
                     disabled={item.disabled}
                     onClick={() => handleAction(item.action)}
                   >
                     {item.icon}
-                    <span style={{ minWidth: 0, overflowWrap: 'anywhere', display: 'grid', gap: 2 }}>
+                    <span className={styles.itemContent}>
                       <span>{item.label}</span>
                       {item.description ? (
-                        <Text id={`${menuId}-description-${index}`} as="span" weight={400} tone="muted" style={{ fontSize: 10.5 }}>
+                        <Text id={`${menuId}-description-${index}`} as="span" size={10} weight={400} tone="muted">
                           {item.description}
                         </Text>
                       ) : null}

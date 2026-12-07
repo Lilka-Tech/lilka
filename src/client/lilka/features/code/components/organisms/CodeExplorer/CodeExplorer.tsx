@@ -11,7 +11,7 @@ import {
   useFileTree,
 } from '@client/lilka/features/code/hooks/useFileTree';
 import { type GitStatusEntry, type GitTreeStatus, toRelativePath, useGitStatusDecorations } from '@client/lilka/features/code/hooks/useGitStatusDecorations';
-import { type CSSProperties, type DragEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type DragEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
@@ -35,24 +35,7 @@ import { trpcClient } from '@/client/lilka/service';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 import { type CodeExplorerGridBreadcrumb, CodeExplorerGridView } from './CodeExplorerGridView';
 import { CodeExplorerTreeSkeleton } from './CodeExplorerLoadingSkeleton';
-
-const asideStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  minHeight: 0,
-  overflow: 'hidden',
-};
-
-const treeBodyStyle: CSSProperties = {
-  padding: '4px 6px 8px',
-  overflow: 'auto',
-  flex: 1,
-  fontFamily: 'var(--lk-ff-mono)',
-  fontSize: 13,
-  minWidth: 0,
-  minHeight: 0,
-};
+import styles from './CodeExplorer.module.css';
 
 const TREE_ROW_BASE_PADDING = 4;
 const TREE_ROW_INDENT = 12;
@@ -93,20 +76,9 @@ function GitStatusSlot({ status }: { status: GitTreeStatus | null }) {
   return <WorkspaceGitStatusBadge status={status} compact variant="dot" />;
 }
 
-const gitStatusTrailingStyle: CSSProperties = {
-  marginLeft: 'auto',
-  paddingLeft: 6,
-  paddingRight: 2,
-  flexShrink: 0,
-  display: 'inline-flex',
-  alignItems: 'center',
-  minWidth: 8,
-  minHeight: 8,
-};
-
 function GitStatusTrailing({ status }: { status: GitTreeStatus | null }) {
   return (
-    <span style={gitStatusTrailingStyle}>
+    <span className={styles.gitStatusTrailing}>
       <GitStatusSlot status={status} />
     </span>
   );
@@ -178,23 +150,12 @@ function FileRow({
             onToggle(node.path);
           }}
           onContextMenu={(event) => onContextMenu(node, event)}
+          className={`${styles.treeRow} ${styles.treeRowDirectory}`}
           style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
             padding: `1px 4px 1px ${pad}px`,
-            boxSizing: 'border-box',
-            border: 0,
-            background: 'transparent',
-            borderRadius: 4,
-            cursor: 'pointer',
             color: rowColor,
-            fontFamily: 'inherit',
             fontSize: treeMetrics.fontSize,
-            lineHeight: 1.25,
             minHeight: treeMetrics.rowMinHeight,
-            minWidth: 0,
           }}
           title={node.name}
           aria-label={uiText('code.folder.3e5c89', {
@@ -206,12 +167,11 @@ function FileRow({
           <Icon
             name="ChevR"
             size="sm"
+            className={styles.chevron}
             style={{
               width: treeMetrics.chevronSize,
               height: treeMetrics.chevronSize,
               transform: node.isExpanded ? 'rotate(90deg)' : 'none',
-              color: 'var(--lk-fg-4)',
-              transition: 'transform 0.12s',
             }}
           />
           <FileSystemIconGlyph
@@ -221,16 +181,7 @@ function FileRow({
             size={treeMetrics.iconSize}
             color={iconColorForStatus(gitStatus, accent ? 'var(--lk-accent)' : 'var(--lk-fg-3)')}
           />
-          <span
-            style={{
-              flex: 1,
-              minWidth: 0,
-              textAlign: 'left',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
+          <span className={styles.nodeName}>
             {node.name}
           </span>
           <GitStatusTrailing status={gitStatus} />
@@ -271,22 +222,13 @@ function FileRow({
       onContextMenu={(event) => onContextMenu(node, event)}
       draggable={gitStatus?.kind !== 'deleted'}
       onDragStart={(event) => startFileDrag(event, node)}
+      className={styles.treeRow}
       style={{
-        width: '100%',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 4,
         padding: `1px 4px 1px ${treeRowPaddingLeft(depth, TREE_FILE_ICON_OFFSET)}px`,
-        boxSizing: 'border-box',
-        border: 0,
         background: active ? 'var(--lk-panel)' : 'transparent',
-        borderRadius: 4,
-        cursor: 'pointer',
         color: rowColor,
         fontSize: treeMetrics.fontSize,
-        lineHeight: 1.25,
         minHeight: treeMetrics.rowMinHeight,
-        minWidth: 0,
       }}
       disabled={gitStatus?.kind === 'deleted'}
       title={gitStatus?.kind === 'deleted' ? `${node.name} (${gitStatus.title})` : node.name}
@@ -302,19 +244,14 @@ function FileRow({
         color={iconColorForStatus(gitStatus, ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)')}
       />
       <span
+        className={styles.nodeName}
         style={{
-          flex: 1,
-          minWidth: 0,
-          textAlign: 'left',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
           textDecoration: gitStatus?.kind === 'deleted' ? 'line-through' : 'none',
         }}
       >
         {node.name}
       </span>
-      {ai && <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 9, height: 9, flexShrink: 0 }} />}
+      {ai && <Icon name="Sparkles" size="sm" className={styles.aiIcon} />}
       <GitStatusTrailing status={gitStatus} />
     </button>
   );
@@ -695,7 +632,7 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
   }, [contextMenu]);
 
   return (
-    <aside style={asideStyle} aria-label={uiText('code.project.explorer.7ae8b4')}>
+    <aside className={styles.aside} aria-label={uiText('code.project.explorer.7ae8b4')}>
       {gitStatusError && (
         <InlineStatus tone="warning" compact title={uiText('code.git.status.unavailable.d4475a')} style={{ margin: '8px 8px 0' }}>
           {uiText('code.git.decorations.did.not.load.the.explorer.remains.available.97226f')}
@@ -746,7 +683,8 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
         </>
       ) : (
         <div
-          style={{ ...treeBodyStyle, fontSize: treeMetrics.fontSize }}
+          className={styles.treeBody}
+          style={{ fontSize: treeMetrics.fontSize }}
           role="group"
           aria-label={uiText('code.file.tree.918cc2')}
           onContextMenu={openRootContextMenu}

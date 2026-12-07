@@ -1,0 +1,49 @@
+.root {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--lk-divider);
+  background: var(--lk-bg-2);
+}
+
+.label {
+  margin-bottom: 6px;
+}
+
+.flow {
+  font-size: 10px;
+}
+
+.chip {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 10px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.statusIcon {
+  width: 9px;
+  height: 9px;
+}
+
+.runDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--lk-run);
+  box-shadow: 0 0 0 3px var(--lk-run-soft);
+  animation: lk-pulse 1s ease-in-out infinite;
+}
+
+.queuedDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--lk-fg-4);
+}
+
+.connector {
+  width: 8px;
+  height: 1px;
+}

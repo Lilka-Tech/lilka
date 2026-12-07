@@ -1,0 +1,22 @@
+.status {
+  display: flex;
+  align-items: flex-start;
+  border-radius: var(--lk-r-sm);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.icon {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.body {
+  min-width: 0;
+}
+
+.title {
+  display: block;
+}

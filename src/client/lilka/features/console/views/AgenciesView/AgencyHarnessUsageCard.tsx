@@ -10,6 +10,7 @@ import { trpc } from '@/client/lilka/service';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './AgencyHarnessUsageCard.module.css';
 
 export interface AgencyHarnessUsageCardProps {
   agencyId: string;
@@ -49,7 +50,7 @@ export function AgencyHarnessUsageCard({ agencyId }: AgencyHarnessUsageCardProps
           <Stack gap={6}>
             <Text as="div" size={11} weight={700} tone="secondary">{uiText('console.projects.harness.1b4830')}</Text>
             {linkedProjects.length === 0 ? (
-              <Text as="div" tone="muted" leading={1.45} style={{ fontSize: 11.5 }}>
+              <Text as="div" tone="muted" leading={1.45} className={styles.mutedSmall}>
                 {uiText('console.no.projects.have.linked.this.agency.its.global.record.450ae9')}
               </Text>
             ) : (
@@ -57,19 +58,10 @@ export function AgencyHarnessUsageCard({ agencyId }: AgencyHarnessUsageCardProps
                 <Link
                   key={project.id}
                   to={`${projectWorkspacePath(project.id, 'harness')}`}
-                  style={{
-                    padding: '6px 8px',
-                    background: 'var(--lk-bg-2)',
-                    border: '1px solid var(--lk-border)',
-                    borderRadius: 6,
-                    fontSize: 11.5,
-                    color: 'var(--lk-fg)',
-                    textDecoration: 'none',
-                    minWidth: 0,
-                  }}
+                  className={styles.projectLink}
                 >
-                  <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{project.name}</div>
-                  <Text as="div" tone="muted" style={{ fontSize: 10.5, marginTop: 2 }}>{uiText('console.open.project.harness.0f591b')}</Text>
+                  <div className={styles.projectName}>{project.name}</div>
+                  <Text as="div" tone="muted" className={styles.projectHint}>{uiText('console.open.project.harness.0f591b')}</Text>
                 </Link>
               ))
             )}
@@ -78,21 +70,17 @@ export function AgencyHarnessUsageCard({ agencyId }: AgencyHarnessUsageCardProps
           <Stack gap={6}>
             <Text as="div" size={11} weight={700} tone="secondary">{uiText('components.recent.conversations.7e61e4')}</Text>
             {agencyConversations.length === 0 ? (
-              <Text as="div" tone="muted" leading={1.45} style={{ fontSize: 11.5 }}>
+              <Text as="div" tone="muted" leading={1.45} className={styles.mutedSmall}>
                 {uiText('console.no.agency.conversations.recorded.for.this.workflow.8356f4')}
               </Text>
             ) : (
               agencyConversations.map((conversation) => (
                 <Panel
                   key={conversation.id}
-                  as="div" tone="muted" radius={6} style={{
-                    padding: '6px 8px',
-                    fontSize: 11.5,
-                    minWidth: 0,
-                  }}
+                  as="div" tone="muted" radius={6} className={styles.conversationPanel}
                 >
-                  <div style={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{conversation.title}</div>
-                  <Text as="div" tone="muted" style={{ fontSize: 10.5, marginTop: 2 }}>
+                  <div className={styles.conversationTitle}>{conversation.title}</div>
+                  <Text as="div" tone="muted" className={styles.conversationSurface}>
                     {conversation.surface === 'code' || conversation.surface === 'cowork' ? 'Cowork' : 'Chat'}
                   </Text>
                 </Panel>

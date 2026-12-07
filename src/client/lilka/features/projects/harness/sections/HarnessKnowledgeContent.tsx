@@ -8,6 +8,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './HarnessKnowledgeContent.module.css';
 
 type LabSummary = {
   id: string;
@@ -74,7 +75,7 @@ export function HarnessKnowledgeContent() {
   return (
     <>
       <div className={editorialStyles.masterDetail}>
-        <div className={editorialStyles.pane} style={{ maxHeight: 'min(70vh, 640px)' }}>
+        <div className={`${editorialStyles.pane} ${styles.paneHeight}`}>
           <ResourceExplorer
             variant="editorial"
             title={uiText('components.knowledge.labs.title.7f3a21')}
@@ -128,15 +129,15 @@ export function HarnessKnowledgeContent() {
           </ResourceExplorer>
         </div>
 
-        <section className={editorialStyles.pane} style={{ maxHeight: 'min(70vh, 640px)' }} aria-label={uiText('components.knowledge.lab.detail.aria.8a4b32')}>
+        <section className={`${editorialStyles.pane} ${styles.paneHeight}`} aria-label={uiText('components.knowledge.lab.detail.aria.8a4b32')}>
           {selectedLab ? (
-            <div className={editorialStyles.paneBody} style={{ padding: 16 }}>
-              <div style={{ marginBottom: 12 }}>
-                <Text as="h2" size={15} weight={700} tone="default" style={{ margin: 0 }}>{selectedLab.name}</Text>
+            <div className={`${editorialStyles.paneBody} ${styles.paneBodyPadded}`}>
+              <div className={styles.detailHeader}>
+                <Text as="h2" size={15} weight={700} tone="default" className={styles.title}>{selectedLab.name}</Text>
                 {selectedLab.description ? (
-                  <Text as="p" size={12} tone="muted" leading={1.45} style={{ margin: '6px 0 0' }}>{selectedLab.description}</Text>
+                  <Text as="p" size={12} tone="muted" leading={1.45} className={styles.description}>{selectedLab.description}</Text>
                 ) : (
-                  <Text as="p" size={12} tone="muted" leading={1.45} style={{ margin: '6px 0 0' }}>
+                  <Text as="p" size={12} tone="muted" leading={1.45} className={styles.description}>
                     {uiText('components.manage.this.knowledge.lab.s.sources.notes.and.artifacts.1457ef')}
                   </Text>
                 )}

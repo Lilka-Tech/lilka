@@ -1,0 +1,125 @@
+.aside {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.header {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--lk-border);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lk-fg);
+}
+
+.searchInput {
+  font-family: var(--lk-ff-mono);
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-bottom: 1px solid var(--lk-border);
+  min-width: 0;
+}
+
+.results {
+  flex: 1;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+.stateShell {
+  padding: 12px;
+  min-width: 0;
+}
+
+.fileGroup {
+  border-bottom: 1px solid var(--lk-divider);
+}
+
+.fileHeader {
+  padding: 6px 12px;
+  font-size: 11px;
+  font-family: var(--lk-ff-mono);
+  background: var(--lk-bg-3);
+  color: var(--lk-fg-2);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.filePath {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fileHeaderSpacer {
+  flex: 1;
+  min-width: 0;
+}
+
+.hitCount {
+  flex-shrink: 0;
+}
+
+.hitRow {
+  display: flex;
+  gap: 8px;
+  padding: 3px 12px;
+  font-size: 11px;
+  font-family: var(--lk-ff-mono);
+  min-width: 0;
+}
+
+.hitLine {
+  width: 38px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.hitContent {
+  min-width: 0;
+  color: var(--lk-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.searchButton {
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.searchButtonText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hiddenHits {
+  padding: 2px 12px 6px;
+  font-size: 10px;
+  color: var(--lk-fg-4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

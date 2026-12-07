@@ -8,6 +8,7 @@ import { redactPresentationText } from '@/shared/helpers/presentation-redaction.
 import type { StreamingPhase } from './streaming-phase';
 import { resolveStreamingStatusPhrases } from './streaming-status-phrases';
 import { useActivityPhrase } from './useActivityPhrase';
+import styles from './StreamingIndicator.module.css';
 
 export type { StreamingPhase } from './streaming-phase';
 
@@ -57,7 +58,7 @@ export function StreamingIndicator({ phase: fallbackPhase = 'generating', toolNa
   const visiblePhrase = factualLabel ?? (phrase || phrases[0] || '');
 
   return (
-    <Text as="div" role="status" aria-live="polite" aria-atomic="true" size={12} style={{ padding: '8px 12px', overflowWrap: 'anywhere', minWidth: 0 }}>
+    <Text as="div" role="status" aria-live="polite" aria-atomic="true" size={12} className={styles.status}>
       <span key={visiblePhrase} className="lk-streaming-phrase" data-motion={reducedMotion ? 'reduce' : 'full'}>
         {visiblePhrase}
       </span>

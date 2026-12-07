@@ -133,6 +133,7 @@ describe('simple worktree UI contract', () => {
   it('makes the agency list and workflow split resizable and persistent', () => {
     const page = read('src/client/lilka/features/projects/views/ProjectAgenciesPage.tsx');
     const resourceExplorer = read('src/client/lilka/components/shells/ResourceExplorer.tsx');
+    const resourceExplorerCss = read('src/client/lilka/components/shells/ResourceExplorer.module.css');
     expect(page).toContain('sidebarWidths[mode]');
     expectLabel(page, 'Resize agency list and workflow');
     expect(page).toContain('onPointerDown={startAgenciesResize}');
@@ -141,8 +142,8 @@ describe('simple worktree UI contract', () => {
     expect(page).toContain('minWidth: leftSidebarHidden ? 0 : TASK_FORM_MIN_WIDTH');
     expect(page).toContain("overflowX: 'hidden'");
     expect(page).not.toContain('gridTemplateColumns');
-    expect(resourceExplorer).toContain("boxSizing: 'border-box'");
-    expect(resourceExplorer).toContain('minWidth: 0');
+    expect(resourceExplorerCss).toContain('box-sizing: border-box');
+    expect(resourceExplorerCss).toContain('min-width: 0');
   });
 
   it('opens agency task history inline inside the workflow section', () => {

@@ -1,0 +1,75 @@
+.root {
+  padding: 20px;
+  min-width: 0;
+}
+
+.tableShell {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.cardBody {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cell {
+  padding: 10px 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.table {
+  width: 100%;
+  min-width: 660px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.tableHead {
+  background: var(--lk-bg-2);
+  border-bottom: 1px solid var(--lk-border);
+}
+
+.th {
+  text-align: left;
+  padding: 10px 14px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+
+.row {
+  border-bottom: 1px solid var(--lk-divider);
+}
+
+.idCell {
+  font-family: var(--lk-ff-mono);
+  font-size: 11px;
+}
+
+.mutedCell {
+  color: var(--lk-fg-3);
+}
+
+.secondaryCell {
+  color: var(--lk-fg-2);
+}
+
+.durationCell {
+  font-family: var(--lk-ff-mono);
+  color: var(--lk-fg-2);
+}
+
+.detailBlock {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.detailsList {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}

@@ -99,7 +99,7 @@ export function AgencyTasksPanel() {
               height: 28,
               minHeight: 28,
               padding: '0 8px 0 24px',
-              fontSize: 11.5,
+              fontSize: 11,
               fontFamily: 'var(--lk-ff-mono)',
               borderRadius: 6,
             }}

@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { cn } from '@/client/lilka/lib/utils';
+import { rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import styles from './EditorialSurface.module.css';
 
 export function EditorialPanel({
@@ -97,7 +98,12 @@ export function EditorialTabs<T extends string>({
   className?: string;
 }) {
   return (
-    <div role="tablist" aria-label={ariaLabel} className={cn(styles.tabsBar, className)}>
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      className={cn(styles.tabsBar, className)}
+      onKeyDown={(event) => rovingFocusOnKeyDown(event, { horizontal: true })}
+    >
       {items.map((item) => {
         const active = item.id === activeId;
         return (
@@ -106,6 +112,7 @@ export function EditorialTabs<T extends string>({
             type="button"
             role="tab"
             aria-selected={active}
+            tabIndex={active ? 0 : -1}
             className={cn(styles.tabButton, active && styles.tabButtonActive)}
             onClick={() => onChange(item.id)}
           >

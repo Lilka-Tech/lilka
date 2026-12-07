@@ -11,6 +11,7 @@ import { AGENT_COPY_PREVIEW } from '@/client/lilka/utils/agentPresentation';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { WorkshopResourceType } from './workshop.types';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './WorkshopImportDialog.module.css';
 
 export interface WorkshopImportDialogProps {
   resourceType: 'agents' | 'agencies';
@@ -27,64 +28,10 @@ export interface WorkshopImportDialogProps {
   onClose: () => void;
 }
 
-const searchWrapStyle: CSSProperties = {
-  paddingBottom: 10,
-};
-
-const searchInputStyle: CSSProperties = {
-  width: '100%',
-  height: 32,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 6,
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg)',
-  padding: '0 10px',
-  fontSize: 12,
-  boxSizing: 'border-box',
-};
-
-const listStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  maxHeight: 360,
-  overflowY: 'auto',
-  padding: 8,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 2,
-};
-
 const itemStyle = (selected: boolean): CSSProperties => ({
-  width: '100%',
   border: selected ? '1px solid var(--lk-accent)' : '1px solid var(--lk-border)',
-  borderRadius: 8,
-  padding: '10px 12px',
-  display: 'flex',
-  alignItems: 'flex-start',
-  gap: 10,
-  cursor: 'pointer',
-  textAlign: 'left',
-  fontFamily: 'var(--lk-ff)',
-  color: 'var(--lk-fg)',
   background: selected ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
 });
-
-const itemNameStyle: CSSProperties = {
-  fontSize: 13,
-  fontWeight: 600,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const itemMetaStyle: CSSProperties = {
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  marginTop: 2,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
 
 type ImportableItem = {
   id: string;
@@ -215,7 +162,7 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
       onClose={onClose}
       pending={isPending}
       title={
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+        <span className={styles.titleRow}>
           <Icon name={resourceIcon(resourceType)} size="sm" aria-hidden="true" />
           {title}
         </span>
@@ -233,15 +180,11 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
       }
     >
       {resourceType === 'agents' && selectedId && selectedAgentProjectSkills.length > 0 ? (
-        <div style={{ padding: '0 12px 12px', display: 'grid', gap: 7 }}>
+        <div className={styles.skillDeps}>
           <Text as="div" size={11} weight={700} tone="secondary">{uiText('ui.project.skill.dependencies.60055c')}</Text>
-          <Text as="div" tone="muted" style={{ fontSize: 10.5 }}>{uiText('ui.selected.skills.will.be.cloned.or.reused.i.6f3bc2')}</Text>
+          <Text as="div" tone="muted" className={styles.skillHint}>{uiText('ui.selected.skills.will.be.cloned.or.reused.i.6f3bc2')}</Text>
           {selectedAgentProjectSkills.map((skill) => (
-            <Text key={skill.id} as="label" size={12} tone="default" style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-            }}>
+            <Text key={skill.id} as="label" size={12} tone="default" className={styles.skillLabel}>
               <input
                 type="checkbox"
                 checked={selectedProjectSkillIds.has(skill.id as UUID)}
@@ -260,36 +203,32 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
         </div>
       ) : null}
 
-      <div style={searchWrapStyle}>
+      <div className={styles.searchWrap}>
         <input
           type="text"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder={uiText('workshop.search.cedadf', { value0: resourceLabel(resourceType) })}
-          style={searchInputStyle}
+          className={styles.searchInput}
           aria-label={uiText('workshop.search.8a4181', { value0: resourceLabel(resourceType) })}
         />
       </div>
 
-      <div style={listStyle}>
+      <div className={styles.list}>
         {isLoading && (
-          <div style={{ padding: 16, textAlign: 'center' }}>
+          <div className={styles.loading}>
             <InlineStatus icon="Refresh" compact>
               {uiText('components.loading.9e0a40')}
             </InlineStatus>
           </div>
         )}
         {hasError && (
-          <Text as="div" size={12} style={{
-            padding: 16,
-            color: 'var(--lk-error)',
-            textAlign: 'center',
-          }}>
+          <Text as="div" size={12} className={styles.errorText}>
             {uiText('workshop.failed.to.load.3466a2')} {resourceType === 'agents' ? uiText('workshop.agents.fa8286') : uiText('workshop.agencies.9cdebe')}.
           </Text>
         )}
         {!isLoading && !hasError && filteredItems.length === 0 && (
-          <Text as="div" size={12} tone="muted" style={{ padding: 16, textAlign: 'center' }}>
+          <Text as="div" size={12} tone="muted" className={styles.emptyText}>
             {search.trim()
               ? uiText('workshop.no.results.for.this.search.091cae')
               : uiText('workshop.no.available.to.import.fb4f33', { value0: resourceLabel(resourceType) })}
@@ -300,20 +239,20 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
             key={item.id}
             type="button"
             onClick={() => setSelectedId(item.id)}
-            style={itemStyle(selectedId === item.id)}
+            className={styles.item} style={itemStyle(selectedId === item.id)}
             aria-pressed={selectedId === item.id}
           >
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={itemNameStyle}>{item.name}</div>
-              {item.description ? <div style={itemMetaStyle}>{item.description}</div> : null}
-              <div style={itemMetaStyle}>{item.projectLabel}</div>
+            <div className={styles.itemContent}>
+              <div className={styles.itemName}>{item.name}</div>
+              {item.description ? <div className={styles.itemMeta}>{item.description}</div> : null}
+              <div className={styles.itemMeta}>{item.projectLabel}</div>
             </div>
           </button>
         ))}
       </div>
 
       {errorMessage ? (
-        <div style={{ padding: '0 12px 8px' }}>
+        <div className={styles.errorWrap}>
           <InlineStatus tone="error" compact>
             {errorMessage}
           </InlineStatus>

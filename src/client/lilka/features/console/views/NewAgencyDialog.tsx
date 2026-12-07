@@ -1,11 +1,12 @@
-import { type CSSProperties, type FormEvent, useId, useRef, useState } from 'react';
+import { type FormEvent, useId, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { INPUT_CLASS, inputStyle, TEXTAREA_CLASS } from '@/client/lilka/components/molecules/inputStyle';
+import { INPUT_CLASS, TEXTAREA_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './NewAgencyDialog.module.css';
 
 export interface NewAgencyDialogProps {
   onClose: () => void;
@@ -13,42 +14,10 @@ export interface NewAgencyDialogProps {
   scopeProjectId?: string | null;
 }
 
-const fieldStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 6,
-  minWidth: 0,
-};
 
-const fieldLabelStyle: CSSProperties = {
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  textTransform: 'uppercase',
-  letterSpacing: 0.6,
-  fontWeight: 600,
-  overflowWrap: 'anywhere',
-};
 
-const dialogInputStyle: CSSProperties = {
-  ...inputStyle,
-  fontSize: 12,
-  overflowWrap: 'anywhere',
-};
 
-const dialogTextareaStyle: CSSProperties = {
-  ...inputStyle,
-  minHeight: 60,
-  height: 'auto',
-  padding: '8px 10px',
-  resize: 'vertical',
-  fontSize: 12,
-  lineHeight: 1.45,
-  overflowWrap: 'anywhere',
-};
 
-const dialogButtonStyle: CSSProperties = {
-  minHeight: 32,
-};
 
 /**
  * NewAgencyDialog — minimal form backing `agencyRouter.createAgency`.
@@ -108,7 +77,7 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
       pending={busy}
       width={480}
       title={
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+        <span className={styles.title}>
           <Icon name="Agency" size="sm" aria-hidden="true" />
           {uiText('agencies.new.agency.e28757')}
         </span>
@@ -118,21 +87,20 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
       initialFocusRef={nameInputRef}
       footer={
         <>
-          <Button size="sm" onClick={onClose} disabled={busy} type="button" style={dialogButtonStyle}>
+          <Button size="sm" onClick={onClose} disabled={busy} type="button" className={styles.dialogButton}>
             {uiText('components.cancel.c111e0')}
           </Button>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} disabled={busy} type="submit" form={formId} style={dialogButtonStyle}>
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} disabled={busy} type="submit" form={formId} className={styles.dialogButton}>
             {busy ? uiText('components.creating.b7fa87') : uiText('agencies.create.agency.d8e173')}
           </Button>
         </>
       }
     >
-      <form id={formId} onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <label style={fieldStyle}>
-          <span style={fieldLabelStyle}>{uiText('account.name.13030d')}</span>
+      <form id={formId} onSubmit={handleSubmit} noValidate className={styles.form}>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>{uiText('account.name.13030d')}</span>
           <input
             ref={nameInputRef}
-            className={INPUT_CLASS}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={uiText('components.e.g.market.research.87bf8f')}
@@ -140,14 +108,13 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
             aria-invalid={errorMessage && !name.trim() ? true : undefined}
             disabled={busy}
             required
-            style={dialogInputStyle}
+            className={`${INPUT_CLASS} ${styles.input}`}
           />
         </label>
-        <label style={fieldStyle}>
-          <span style={fieldLabelStyle}>{uiText('components.description.469768')}</span>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>{uiText('components.description.469768')}</span>
           <textarea
             ref={descriptionInputRef}
-            className={TEXTAREA_CLASS}
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -156,7 +123,7 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
             aria-invalid={errorMessage && !description.trim() ? true : undefined}
             disabled={busy}
             required
-            style={dialogTextareaStyle}
+            className={`${TEXTAREA_CLASS} ${styles.textarea}`}
           />
         </label>
 
@@ -164,13 +131,7 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
           <Text
             id="new-agency-dialog-error"
             role="alert"
-            as="div" size={12} tone="err" leading={1.45} style={{
-              background: 'var(--lk-err-soft)',
-              border: '1px solid color-mix(in oklab, var(--lk-err) 35%, transparent)',
-              borderRadius: 8,
-              padding: 10,
-              overflowWrap: 'anywhere',
-            }}
+            as="div" size={12} tone="err" leading={1.45} className={styles.error}
           >
             {errorMessage}
           </Text>

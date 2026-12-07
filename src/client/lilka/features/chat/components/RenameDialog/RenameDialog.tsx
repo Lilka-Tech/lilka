@@ -5,6 +5,7 @@ import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
+import styles from './RenameDialog.module.css';
 
 export interface RenameDialogProps {
   isOpen: boolean;
@@ -80,13 +81,12 @@ export function RenameDialog({
       <Stack as="form" id={formId} onSubmit={handleSubmit} gap={12}>
         <input
           ref={inputRef}
-          className={INPUT_CLASS}
+          className={`${INPUT_CLASS} ${styles.input}`}
           value={value}
           onChange={(event) => setValue(event.target.value)}
           disabled={isPending}
           aria-label={inputLabel}
           aria-invalid={errorMessage ? true : undefined}
-          style={{ width: '100%', fontSize: 13, overflowWrap: 'anywhere' }}
           maxLength={200}
         />
         {errorMessage ? (

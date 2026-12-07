@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import styles from './inline-status.module.css';
 
 export type InlineStatusTone = 'info' | 'success' | 'warning' | 'error';
 
@@ -49,26 +50,19 @@ export function InlineStatus({ tone = 'info', title, children, icon, role, compa
     <div
       role={statusRole}
       aria-live={statusRole === 'alert' ? 'assertive' : 'polite'}
-      className={className}
+      className={`${styles.status} ${className ?? ''}`}
       style={{
-        display: 'flex',
-        alignItems: 'flex-start',
         gap: compact ? 6 : 8,
         padding: compact ? '7px 8px' : '10px 12px',
         border: `1px solid ${config.border}`,
-        borderRadius: 'var(--lk-r-sm)',
         background: config.bg,
         color: config.fg,
-        fontSize: 12,
-        lineHeight: 1.45,
-        overflowWrap: 'anywhere',
-        minWidth: 0,
         ...style,
       }}
     >
-      <Icon name={icon ?? config.icon} size="sm" style={{ flex: '0 0 auto', marginTop: 1 }} />
-      <span style={{ minWidth: 0 }}>
-        {title ? <strong style={{ display: 'block', color: config.fg }}>{title}</strong> : null}
+      <Icon name={icon ?? config.icon} size="sm" className={styles.icon} />
+      <span className={styles.body}>
+        {title ? <strong className={styles.title} style={{ color: config.fg }}>{title}</strong> : null}
         {children}
       </span>
     </div>

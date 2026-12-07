@@ -1,0 +1,19 @@
+.paneHeight {
+  max-height: min(70vh, 640px);
+}
+
+.paneBodyPadded {
+  padding: 16px;
+}
+
+.detailHeader {
+  margin-bottom: 12px;
+}
+
+.title {
+  margin: 0;
+}
+
+.description {
+  margin: 6px 0 0;
+}

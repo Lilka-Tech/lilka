@@ -163,7 +163,7 @@ export function AgencyOverviewSection({ agency, onNavigate }: AgencyOverviewSect
               {publishedDigest ? (
                 <Text as="p" tone="muted" style={{
                   margin: 0,
-                  fontSize: 11.5,
+                  fontSize: 11,
                   fontFamily: 'var(--lk-ff-mono)',
                   overflowWrap: 'anywhere',
                 }}>
@@ -171,7 +171,7 @@ export function AgencyOverviewSection({ agency, onNavigate }: AgencyOverviewSect
                 </Text>
               ) : null}
               {publishError ? (
-                <Text role="alert" as="p" tone="err" style={{ margin: 0, fontSize: 11.5 }}>
+                <Text role="alert" as="p" tone="err" style={{ margin: 0, fontSize: 11 }}>
                   {publishError}
                 </Text>
               ) : null}

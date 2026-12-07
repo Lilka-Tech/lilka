@@ -3,6 +3,7 @@ import { useResidentPayloadLease } from '@/client/lilka/hooks/useResidentPayload
 import { t } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { RevealOriginalDocument } from './MessagesList/MessageDurableDetails';
+import styles from './ClosedExecutionDetails.module.css';
 
 export type ClosedDetailsPage = {
   conversationId: string;
@@ -75,7 +76,7 @@ function OriginalClosedPage({ conversationId, runId }: { conversationId: string;
           <p>
             {data.offset} / {data.totalCharacters} · {data.totalBytes} {t('chat.history.details.bytes')}
           </p>
-          <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 320, overflow: 'auto' }}>{data.text}</pre>
+          <pre className={styles.pre}>{data.text}</pre>
         </>
       )}
       <button

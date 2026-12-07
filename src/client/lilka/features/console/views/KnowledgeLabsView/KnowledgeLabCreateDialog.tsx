@@ -1,9 +1,9 @@
-import type { CSSProperties } from 'react';
 import { useRef, useState } from 'react';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './KnowledgeLabCreateDialog.module.css';
 
 interface KnowledgeLabCreateDialogProps {
   onClose: () => void;
@@ -12,45 +12,9 @@ interface KnowledgeLabCreateDialogProps {
   error: string | null;
 }
 
-const labelStyle: CSSProperties = {
-  fontSize: 11,
-  fontWeight: 600,
-  color: 'var(--lk-fg-3)',
-  textTransform: 'uppercase',
-  letterSpacing: 0.5,
-  marginBottom: 4,
-};
 
-const inputStyle: CSSProperties = {
-  width: '100%',
-  padding: '10px 14px',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-bg)',
-  color: 'var(--lk-fg)',
-  fontSize: 13,
-  fontFamily: 'var(--lk-ff)',
-  boxSizing: 'border-box',
-};
 
-const btnRowStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'flex-end',
-  gap: 8,
-};
 
-const btnStyle = (primary: boolean): CSSProperties => ({
-  padding: '8px 16px',
-  borderRadius: 6,
-  border: primary ? 'none' : '1px solid var(--lk-border)',
-  background: primary ? 'var(--lk-accent)' : 'transparent',
-  color: primary ? '#fff' : 'var(--lk-fg-2)',
-  fontSize: 12,
-  fontWeight: 600,
-  cursor: 'pointer',
-  fontFamily: 'var(--lk-ff)',
-});
 
 export function KnowledgeLabCreateDialog({ onClose, onCreate, isPending, error }: KnowledgeLabCreateDialogProps) {
   const [name, setName] = useState('');
@@ -65,21 +29,21 @@ export function KnowledgeLabCreateDialog({ onClose, onCreate, isPending, error }
       width={420}
       title={uiText('knowledge.lab.create.title')}
       footer={
-        <div style={{ ...btnRowStyle, width: '100%' }}>
+        <div className={`${styles.btnRow} ${styles.fullWidth}`}>
           {error ? (
             <Text
               role="alert"
-              as="div" size={12} style={{ marginRight: 'auto', color: 'var(--lk-fg-danger)' }}
+              as="div" size={12} className={styles.errorText}
             >
               {error}
             </Text>
           ) : null}
-          <button type="button" style={btnStyle(false)} onClick={onClose} disabled={isPending}>
+          <button type="button" className={styles.btn} onClick={onClose} disabled={isPending}>
             Cancel
           </button>
           <button
             type="button"
-            style={btnStyle(true)}
+            className={`${styles.btn} ${styles.btnPrimary}`}
             onClick={async () => {
               if (!name.trim() || isPending || submitting.current) return;
               submitting.current = true;
@@ -100,7 +64,7 @@ export function KnowledgeLabCreateDialog({ onClose, onCreate, isPending, error }
     >
       <Stack gap={16}>
         <div>
-          <label htmlFor="knowledge-lab-create-name" style={labelStyle}>
+          <label htmlFor="knowledge-lab-create-name" className={styles.label}>
             Name
           </label>
           <input
@@ -108,23 +72,23 @@ export function KnowledgeLabCreateDialog({ onClose, onCreate, isPending, error }
             aria-required="true"
             aria-describedby="knowledge-lab-create-name-help"
             type="text"
-            style={inputStyle}
+            className={styles.input}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g., Project Architecture Research"
           />
-          <Text id="knowledge-lab-create-name-help" as="div" size={12} tone="muted" style={{ marginTop: 6 }}>
+          <Text id="knowledge-lab-create-name-help" as="div" size={12} tone="muted" className={styles.nameHelp}>
             {uiText('console.enter.a.unique.name.for.this.project.the.name.c279d3')}
           </Text>
         </div>
 
         <div>
-          <label htmlFor="knowledge-lab-create-description" style={labelStyle}>
+          <label htmlFor="knowledge-lab-create-description" className={styles.label}>
             Description
           </label>
           <textarea
             id="knowledge-lab-create-description"
-            style={{ ...inputStyle, minHeight: 80, resize: 'vertical' }}
+            className={`${styles.input} ${styles.textarea}`}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="What is this Knowledge Lab for?"

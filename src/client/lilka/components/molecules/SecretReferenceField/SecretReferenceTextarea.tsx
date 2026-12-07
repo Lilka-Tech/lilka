@@ -3,37 +3,13 @@ import { useProjectSecretNames } from '@/client/lilka/hooks/useProjectSecretName
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { applySecretReferenceCompletion, detectSecretReferenceCompletion, filterSecretNameSuggestions } from '@/client/lilka/lib/secret-reference-completion';
+import styles from './SecretReferenceTextarea.module.css';
 
 type SecretReferenceTextareaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange'> & {
   projectId?: string | null;
   /** Extra names (e.g. tool-declared secrets) merged with project vault names. */
   extraSecretNames?: string[];
   onChange: (value: string) => void;
-};
-
-const listStyle: CSSProperties = {
-  position: 'absolute',
-  zIndex: 'var(--lk-z-dropdown)',
-  margin: 0,
-  listStyle: 'none',
-  maxHeight: 180,
-  overflowY: 'auto',
-  boxShadow: '0 8px 24px color-mix(in oklab, var(--lk-fg) 12%, transparent)',
-  minWidth: 200,
-  fontFamily: 'var(--lk-ff-mono, monospace)',
-  fontSize: 12,
-};
-
-const itemStyle: CSSProperties = {
-  padding: '6px 8px',
-  borderRadius: 6,
-  cursor: 'pointer',
-  color: 'var(--lk-fg)',
-};
-
-const itemActiveStyle: CSSProperties = {
-  ...itemStyle,
-  background: 'color-mix(in oklab, var(--lk-accent) 18%, var(--lk-bg-2))',
 };
 
 export function SecretReferenceTextarea({
@@ -117,7 +93,7 @@ export function SecretReferenceTextarea({
   };
 
   return (
-    <div ref={rootRef} style={{ position: 'relative', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+    <div ref={rootRef} className={styles.root}>
       <textarea
         {...rest}
         ref={textareaRef}
@@ -136,14 +112,14 @@ export function SecretReferenceTextarea({
         aria-autocomplete="list"
       />
       {open && suggestions.length > 0 ? (
-        <Panel as="div" id={listId} role="listbox" aria-label={uiText('components.secret.bindings.72cb2d')} tone="solid" radius={8} padding={4} style={{ ...listStyle, top: '100%', left: 0, marginTop: 4 }}>
+        <Panel as="div" id={listId} role="listbox" aria-label={uiText('components.secret.bindings.72cb2d')} tone="solid" radius={8} padding={4} className={styles.list}>
           {suggestions.map((name, index) => (
             <div
               key={name}
               role="option"
               tabIndex={-1}
               aria-selected={index === activeIndex}
-              style={index === activeIndex ? itemActiveStyle : itemStyle}
+              className={`${styles.item} ${index === activeIndex ? styles.itemActive : ''}`}
               onMouseDown={(event) => {
                 event.preventDefault();
                 pick(name);

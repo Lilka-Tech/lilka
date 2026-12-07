@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
@@ -19,6 +19,7 @@ import { KnowledgeLabBindings } from './KnowledgeLabBindings';
 import { SaveStatusLabel } from './SaveStatusLabel';
 import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './ConfigTab.module.css';
 
 export interface ConfigTabProps {
   agent: AgentResponse;
@@ -32,17 +33,6 @@ export interface ConfigTabProps {
   };
 }
 
-const rootStyle: CSSProperties = {
-  padding: '20px clamp(16px, 4vw, 28px)',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 14,
-  minWidth: 0,
-  maxWidth: 960,
-  margin: '0 auto',
-  width: '100%',
-  boxSizing: 'border-box',
-};
 
 const tabSectionsCss = `
 .lk-agent-tab-sections > * {
@@ -112,7 +102,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   }, [agent.id, agent.scopeProjectId, persistedKnowledgeLabIds]);
 
   return (
-    <div className="lk-agent-tab-sections" style={rootStyle}>
+    <div className={`lk-agent-tab-sections ${styles.root}`}>
       <style>{tabSectionsCss}</style>
       <CollapsibleCard
         defaultExpanded
@@ -169,22 +159,16 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                   setContextStrategy(option.value);
                   updateField('contextStrategy', option.value);
                 }}
+                className={styles.strategyOption}
                 style={{
-                  width: '100%',
-                  textAlign: 'left',
                   border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
                   background: selected ? 'color-mix(in srgb, var(--lk-accent) 12%, var(--lk-bg-2))' : 'var(--lk-bg-2)',
-                  color: 'var(--lk-fg)',
-                  borderRadius: 8,
-                  padding: '10px 12px',
-                  display: 'grid',
-                  gap: 4,
                   cursor: disabled ? 'not-allowed' : 'pointer',
                   opacity: disabled ? 0.55 : 1,
                 }}
               >
                 <Text as="span" size={13} weight={700}>{option.label}</Text>
-                <Text as="span" tone="secondary" leading={1.4} style={{ fontSize: 11.5 }}>{option.description}</Text>
+                <Text as="span" tone="secondary" leading={1.4} className={styles.optionDescription}>{option.description}</Text>
               </button>
             );
           })}
@@ -263,7 +247,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
 
       {showGenerationParameters ? (
         <CollapsibleCard defaultExpanded={false} title={uiText('console.parameters.405e9a')} subtitle={uiText('console.generation.controls.d7dd53')}>
-          <Text as="div" size={11} tone="muted" leading={1.4} style={{ marginBottom: 8 }}>
+          <Text as="div" size={11} tone="muted" leading={1.4} className={styles.paramsHint}>
             {uiText('console.applies.only.when.the.active.backend.is.an.llm.f97fbf')}
           </Text>
           <Slider

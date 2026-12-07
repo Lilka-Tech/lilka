@@ -1,17 +1,18 @@
-import { type CSSProperties, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import styles from './GoalBar.module.css';
 
 type GoalStatus = 'active' | 'paused' | 'blocked' | 'completed' | 'stopped';
 
-const STATUS_STYLES: Record<GoalStatus, CSSProperties> = {
-  active: { background: 'var(--lk-ok-soft)', color: 'var(--lk-ok)' },
-  paused: { background: 'var(--lk-run-soft)', color: 'var(--lk-run)' },
-  blocked: { background: 'var(--lk-err-soft)', color: 'var(--lk-err)' },
-  completed: { background: 'var(--lk-ok-soft)', color: 'var(--lk-ok)' },
-  stopped: { background: 'var(--lk-bg-2)', color: 'var(--lk-fg-3)' },
+const STATUS_CLASS: Record<GoalStatus, string> = {
+  active: styles.statusActive,
+  paused: styles.statusPaused,
+  blocked: styles.statusBlocked,
+  completed: styles.statusCompleted,
+  stopped: styles.statusStopped,
 };
 
 const STATUS_LABELS: Record<GoalStatus, string> = {
@@ -21,35 +22,6 @@ const STATUS_LABELS: Record<GoalStatus, string> = {
   completed: uiText('goal.status.completed'),
   stopped: uiText('goal.status.stopped'),
 };
-
-const barStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '6px 16px',
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  flexShrink: 0,
-  flexWrap: 'wrap',
-};
-const statusBadgeStyle: CSSProperties = {
-  fontSize: 11,
-  fontWeight: 650,
-  padding: '2px 8px',
-  borderRadius: 999,
-  border: '1px solid var(--lk-border)',
-};
-const objectiveStyle: CSSProperties = {
-  flex: '1 1 220px',
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  fontSize: 12,
-  color: 'var(--lk-fg-2)',
-};
-const metaStyle: CSSProperties = { fontSize: 11, color: 'var(--lk-fg-3)', whiteSpace: 'nowrap' };
-const actionsStyle: CSSProperties = { marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' };
 
 export interface GoalBarProps {
   conversationId: string;
@@ -76,18 +48,18 @@ export function GoalBar({ conversationId, isGenerating = false }: GoalBarProps) 
 
   return (
     <>
-      <div style={barStyle} role="status" aria-label={uiText('goal.bar.aria')}>
-        <span style={{ ...statusBadgeStyle, ...(STATUS_STYLES[status] ?? {}) }}>
+      <div className={styles.bar} role="status" aria-label={uiText('goal.bar.aria')}>
+        <span className={`${styles.statusBadge} ${STATUS_CLASS[status] ?? ''}`}>
           {isGenerating && status === 'active' ? '● ' : ''}
           {STATUS_LABELS[status] ?? status}
         </span>
-        <span style={objectiveStyle} title={goal.objective}>
+        <span className={styles.objective} title={goal.objective}>
           {goal.objective}
         </span>
-        <span style={metaStyle}>{uiText('goal.turns', { value0: String(goal.turns) })}</span>
-        {goal.pauseReason && <span style={metaStyle}>· {goal.pauseReason}</span>}
-        {update.isError && <span style={{ ...metaStyle, color: 'var(--lk-err)' }}>{update.error.message}</span>}
-        <div style={actionsStyle}>
+        <span className={styles.meta}>{uiText('goal.turns', { value0: String(goal.turns) })}</span>
+        {goal.pauseReason && <span className={styles.meta}>· {goal.pauseReason}</span>}
+        {update.isError && <span className={`${styles.meta} ${styles.errorMeta}`}>{update.error.message}</span>}
+        <div className={styles.actions}>
           {(status === 'active' || status === 'paused' || status === 'blocked') && (
             <Button size="sm" variant="ghost" disabled={pending} onClick={() => setStatus(status === 'active' ? 'paused' : 'active')}>
               {status === 'active' ? uiText('goal.action.pause') : uiText('goal.action.resume')}

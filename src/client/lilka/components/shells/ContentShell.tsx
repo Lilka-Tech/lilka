@@ -1,126 +1,14 @@
-import { type CSSProperties, createContext, type ReactNode, useContext } from 'react';
+import { createContext, type ReactNode, useContext } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { t as uiText } from '@/client/lilka/i18n';
-import styles from './editorialShells.module.css';
+import shellStyles from './editorialShells.module.css';
+import styles from './ContentShell.module.css';
 import { PageBreadcrumbs, PageHeader } from './pageHeader';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 
 const ContentLandmarkContext = createContext(false);
-
-// --- Styles ---
-
-const shellStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  overflow: 'hidden',
-  background: 'transparent',
-};
-
-const breadcrumbSepStyle: CSSProperties = {
-  opacity: 0.5,
-};
-
-const headerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'flex-start',
-  justifyContent: 'space-between',
-  gap: 16,
-  padding: '10px 16px 8px',
-  flexShrink: 0,
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-};
-
-const headerLeftStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  minWidth: 0,
-  flex: 1,
-};
-
-const headerNameStyle: CSSProperties = {
-  fontSize: 14,
-  fontWeight: 600,
-  color: 'var(--lk-fg)',
-  lineHeight: 1.3,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const headerDescStyle: CSSProperties = {
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  marginTop: 2,
-};
-
-const headerRightStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  flexShrink: 0,
-};
-
-const bodyStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  minWidth: 0,
-};
-
-const sectionGroupLabelStyle: CSSProperties = {
-  textTransform: 'uppercase',
-  letterSpacing: 0.5,
-  padding: '8px 10px 4px',
-  marginTop: 4,
-};
-
-const sectionItemStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '7px 10px',
-  borderRadius: 6,
-  border: '1px solid transparent',
-  background: 'transparent',
-  cursor: 'pointer',
-  fontFamily: 'var(--lk-ff)',
-  fontSize: 12,
-  fontWeight: 500,
-  color: 'var(--lk-fg-3)',
-  textAlign: 'left',
-  transition: 'background 0.1s, color 0.1s',
-};
-
-const sectionItemActiveStyle: CSSProperties = {
-  background: 'var(--lk-accent-soft)',
-  color: 'var(--lk-accent)',
-  fontWeight: 600,
-  borderColor: 'color-mix(in oklab, var(--lk-accent) 30%, transparent)',
-};
-
-const contentStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
-  overflow: 'auto',
-};
-
-const contentInnerStyle: CSSProperties = {
-  width: '100%',
-  maxWidth: 'var(--lk-content-max)',
-  marginInline: 'auto',
-  padding: 16,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 16,
-};
 
 // --- Types ---
 
@@ -184,7 +72,7 @@ export function ContentShell({
 
   return (
     <ContentLandmarkContext.Provider value={true}>
-      <div style={shellStyle} className={editorial ? `lk-content-shell ${styles.contentShell}` : 'lk-content-shell'}>
+      <div className={editorial ? `lk-content-shell ${styles.shell} ${shellStyles.contentShell}` : `lk-content-shell ${styles.shell}`}>
         {/* Breadcrumb */}
         {!hideHeader && !hideBreadcrumb && !editorial && <PageBreadcrumbs segments={breadcrumbs} />}
 
@@ -193,42 +81,41 @@ export function ContentShell({
           <PageHeader icon={icon as IconName | undefined} title={title} description={description ?? undefined} actions={headerActions} />
         )}
         {!hideHeader && editorial && (
-          <header style={{ ...headerStyle, padding: undefined, background: undefined }} className={styles.contentHeader}>
-            <Stack style={{ minWidth: 0, flex: 1 }}>
-              <nav className={styles.contentContext} aria-label="Breadcrumb">
+          <header className={`${styles.header} ${shellStyles.contentHeader}`}>
+            <Stack className={styles.headerStack}>
+              <nav className={shellStyles.contentContext} aria-label={uiText('components.breadcrumb.label')}>
                 {breadcrumbs.map((segment, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: breadcrumb segments may repeat, index keeps each occurrence addressable
                   <span key={`${segment}-${i}`}>
-                    {i > 0 ? <span style={breadcrumbSepStyle}> › </span> : null}
+                    {i > 0 ? <span className={styles.breadcrumbSep}> › </span> : null}
                     <span>{segment}</span>
                   </span>
                 ))}
               </nav>
-              <div style={headerLeftStyle}>
-                {icon && <Icon name={icon as IconName} size="md" style={{ flexShrink: 0, color: 'var(--lk-fg-2)' }} />}
-                <h1 style={{ ...headerNameStyle, fontSize: undefined }} className={styles.contentTitle}>
+              <div className={styles.headerLeft}>
+                {icon && <Icon name={icon as IconName} size="md" className={styles.headerIcon} />}
+                <h1 className={`${styles.headerName} ${shellStyles.contentTitle}`}>
                   {title}
                 </h1>
               </div>
               {description && (
-                <Text as="p" size={12} tone="muted" leading={1.4} style={headerDescStyle} className={styles.contentDescription}>
+                <Text as="p" size={12} tone="muted" leading={1.4} className={`${styles.headerDesc} ${shellStyles.contentDescription}`}>
                   {description}
                 </Text>
               )}
             </Stack>
-            {headerActions && <div style={headerRightStyle}>{headerActions}</div>}
+            {headerActions && <div className={styles.headerRight}>{headerActions}</div>}
           </header>
         )}
 
         {/* Body */}
         {hasSectionNav ? (
-          <div className="lk-content-shell-body" style={bodyStyle}>
+          <div className={`lk-content-shell-body ${styles.body}`}>
             <SectionNav sections={sections} activeSection={activeSection ?? ''} onSectionChange={onSectionChange} />
-            <ContentRegion style={contentStyle} className={editorial ? styles.contentMain : undefined} aria-label={title}>
+            <ContentRegion className={editorial ? `${styles.content} ${shellStyles.contentMain}` : styles.content} aria-label={title}>
               {constrainWidth ? (
                 <div
-                  style={editorial ? { ...contentInnerStyle, maxWidth: undefined, padding: undefined } : contentInnerStyle}
-                  className={editorial ? styles.contentInner : undefined}
+                  className={editorial ? `${styles.contentInnerBase} ${shellStyles.contentInner}` : `${styles.contentInnerBase} ${styles.contentInnerDefault}`}
                 >
                   {children}
                 </div>
@@ -238,11 +125,10 @@ export function ContentShell({
             </ContentRegion>
           </div>
         ) : (
-          <ContentRegion style={contentStyle} className={editorial ? styles.contentMain : undefined} aria-label={title}>
+          <ContentRegion className={editorial ? `${styles.content} ${shellStyles.contentMain}` : styles.content} aria-label={title}>
             {constrainWidth ? (
               <div
-                style={editorial ? { ...contentInnerStyle, maxWidth: undefined, padding: undefined } : contentInnerStyle}
-                className={editorial ? styles.contentInner : undefined}
+                className={editorial ? `${styles.contentInnerBase} ${shellStyles.contentInner}` : `${styles.contentInnerBase} ${styles.contentInnerDefault}`}
               >
                 {children}
               </div>
@@ -273,7 +159,7 @@ function SectionNav({
     <nav className="lk-content-section-nav" aria-label={uiText('components.sections.cec5a3')}>
       {groups.map(({ group, items }) => (
         <div key={group}>
-          {group !== '_ungrouped' && <Text as="div" size={10} weight={700} tone="muted" style={sectionGroupLabelStyle}>{group}</Text>}
+          {group !== '_ungrouped' && <Text as="div" size={10} weight={700} tone="muted" className={styles.sectionGroupLabel}>{group}</Text>}
           {items.map((section) => {
             const isActive = section.id === activeSection;
             return (
@@ -281,7 +167,7 @@ function SectionNav({
                 key={section.id}
                 type="button"
                 onClick={() => onSectionChange?.(section.id)}
-                style={{ ...sectionItemStyle, ...(isActive ? sectionItemActiveStyle : {}) }}
+                className={`${styles.sectionItem} ${isActive ? styles.sectionItemActive : ''}`}
                 aria-current={isActive ? 'page' : undefined}
               >
                 <Icon name={section.icon as IconName} size="sm" style={{ color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />

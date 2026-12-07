@@ -128,16 +128,11 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
+        className={styles.trigger}
         style={{
           height: triggerHeight,
           width: fullWidth ? '100%' : undefined,
           minWidth: fullWidth ? 0 : compact ? 190 : 220,
-          padding: '0 8px',
-          gap: 8,
-          justifyContent: 'flex-start',
-          borderRadius: 8,
-          background: 'var(--lk-bg-2)',
-          border: '1px solid var(--lk-border)',
         }}
         aria-haspopup="listbox"
         aria-expanded={open}

@@ -10,6 +10,7 @@ import { ConfigTab } from './tabs/ConfigTab';
 import { PromptTab } from './tabs/PromptTab';
 import { RunsTab } from './tabs/RunsTab';
 import { SkillsTab } from './tabs/SkillsTab';
+import styles from './AgentConfigView.module.css';
 
 type TabId = 'prompt' | 'config' | 'skills' | 'hooks' | 'runs';
 
@@ -48,21 +49,21 @@ export function AgentConfigView({ agent, onOpenSkills, onRequestDelete, isDeleti
       };
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
+    <div className={styles.root}>
       <TopBar ariaLabel={uiText('console.agent.configuration.85b877')} tabs={TABS} activeTab={tab} onTabChange={(id) => setTab(id as TabId)} />
 
       {saveController.error && (
-        <InlineStatus tone="error" compact style={{ margin: '10px 22px 0' }}>
+        <InlineStatus tone="error" compact className={styles.saveError}>
           {saveController.error}
         </InlineStatus>
       )}
 
-      <div style={{ flex: 1, minHeight: 0, minWidth: 0, overflowY: 'auto', overflowX: 'hidden', background: 'var(--lk-bg-2)' }} role="tabpanel">
+      <div className={styles.body} role="tabpanel">
         {tab === 'prompt' && <PromptTab agent={agent} />}
         {tab === 'config' && <ConfigTab agent={agent} actions={configActions} />}
         {tab === 'skills' && <SkillsTab agent={agent} onOpenSkills={onOpenSkills} />}
         {tab === 'hooks' && (
-          <div style={{ padding: '20px clamp(16px, 4vw, 28px)', maxWidth: 'var(--lk-content-max)', margin: '0 auto' }}>
+          <div className={styles.tabContent}>
             <ScopedHookConfiguration owner={{ type: 'agent', id: agent.id }} inheritedScopes={agent.scopeProjectId ? ['user', 'project'] : ['user']} />
           </div>
         )}

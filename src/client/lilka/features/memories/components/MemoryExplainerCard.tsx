@@ -32,7 +32,7 @@ export function MemoryExplainerCard({ compact = false, focus = 'global' }: Memor
         <Icon name="DB" size="sm" style={{ color: 'var(--lk-accent)', marginTop: 2, flexShrink: 0 }} />
         <div style={{ minWidth: 0 }}>
           <div style={memorySectionTitleStyle}>{uiText('memory.native.how')}</div>
-          <p style={{ fontSize: 12.5, color: 'var(--lk-fg-3)', margin: '6px 0 0', lineHeight: 1.5 }}>{focusLine}</p>
+          <p style={{ fontSize: 12, color: 'var(--lk-fg-3)', margin: '6px 0 0', lineHeight: 1.5 }}>{focusLine}</p>
         </div>
       </Inline>
 
@@ -40,12 +40,12 @@ export function MemoryExplainerCard({ compact = false, focus = 'global' }: Memor
         <div style={gridStyle}>
           <div style={layerStyle}>
             <div style={memoryLabelStyle}>{uiText('memory.native.how')}</div>
-            <div style={{ fontSize: 12.5, color: 'var(--lk-fg-2)', marginTop: 6, lineHeight: 1.45 }}>{uiText('memory.native.hooks')}</div>
+            <div style={{ fontSize: 12, color: 'var(--lk-fg-2)', marginTop: 6, lineHeight: 1.45 }}>{uiText('memory.native.hooks')}</div>
           </div>
         </div>
       )}
 
-      {!compact && <div style={{ fontSize: 11.5, color: 'var(--lk-fg-4)', marginTop: 10, lineHeight: 1.45 }}>{uiText('memory.native.hooks')}</div>}
+      {!compact && <div style={{ fontSize: 11, color: 'var(--lk-fg-4)', marginTop: 10, lineHeight: 1.45 }}>{uiText('memory.native.hooks')}</div>}
     </div>
   );
 }
