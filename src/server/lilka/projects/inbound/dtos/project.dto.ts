@@ -119,7 +119,6 @@ export const SaveRemoteProjectSchema = z.object({
   inviteCode: z.string().nullable().optional(),
   version: z.number(),
 });
-export const SaveRemoteProjectsInputSchema = z.array(SaveRemoteProjectSchema);
 
 export const BuildProjectSnapshotInputSchema = z.object({ projectId: z.uuid() });
 export const AcpBindingSelectionSchema = z.record(z.string().startsWith('acp-provider:').max(512), z.uuid());
@@ -209,14 +208,14 @@ export const HarnessStatusResponseSchema = z.object({
   reconciliation: HarnessReconciliationResultSchema.nullable(),
   portable: z
     .object({
-      migrationState: z.enum(['not-required', 'required', 'incomplete', 'migrated']),
+      migrationState: z.enum(['not-required', 'incomplete', 'migrated']),
       root: z.string(),
       sync: z
         .object({
           enabled: z.boolean(),
           mode: z.enum(['workspace', 'dedicated']),
           root: z.string(),
-          migrationState: z.enum(['not-required', 'required', 'incomplete', 'migrated']),
+          migrationState: z.enum(['not-required', 'incomplete', 'migrated']),
           lastReconciledAt: z.string().nullable(),
           pendingLocalChanges: z.number().int().nonnegative(),
           pendingFilesystemChanges: z.number().int().nonnegative(),
@@ -228,28 +227,6 @@ export const HarnessStatusResponseSchema = z.object({
     .optional(),
 });
 export const InitializeHarnessInputSchema = z.object({ projectId: z.uuid() });
-export const PortableMigrationPreviewSchema = z.object({
-  mode: z.enum(['workspace', 'dedicated']),
-  sourceRoot: z.string(),
-  destinationRoot: z.string(),
-  mappings: z.array(
-    z.object({
-      source: z.string(),
-      destination: z.string(),
-      redacted: z.boolean().optional(),
-      ignored: z.boolean().optional(),
-      reason: z.string().optional(),
-    }),
-  ),
-  files: z.number().int().nonnegative(),
-  bytes: z.number().int().nonnegative(),
-  conflicts: z.array(z.string()),
-  unsafe: z.array(z.string()),
-  ignoredInstructions: z.array(z.string()),
-  canMigrate: z.boolean(),
-});
-export const PreviewPortableMigrationInputSchema = InitializeHarnessInputSchema;
-export const ExecutePortableMigrationInputSchema = InitializeHarnessInputSchema;
 export const ReconcileHarnessInputSchema = InitializeHarnessInputSchema.extend({
   acpBindings: AcpBindingSelectionSchema.optional(),
 });
@@ -290,17 +267,8 @@ export const SetHarnessRepositoryResponseSchema = z.object({
   orphanedHarnessPath: z.string().nullable(),
   status: HarnessStatusResponseSchema,
 });
-export const MigrateHarnessInputSchema = z.object({ projectId: z.uuid(), snapshot: ProjectSnapshotSchema });
 export const AppendHarnessEventInputSchema = z.object({ projectId: z.uuid(), event: HarnessEventV1Schema.omit({ projectRef: true }) });
 export const AppendHarnessEventResponseSchema = z.object({ path: z.string(), event: HarnessEventV1Schema });
-export const DecideHarnessTrustInputSchema = z.object({
-  projectId: z.uuid(),
-  path: z.string().min(1),
-  digest: z.string().regex(/^[a-f0-9]{64}$/i),
-  decision: z.enum(['trusted', 'rejected']),
-  reason: z.string().max(1000).optional(),
-  userId: z.string().max(200).optional(),
-});
 
 export type CreateProjectInput = z.infer<typeof CreateProjectSchema>;
 export type UpdateProjectInput = z.infer<typeof UpdateProjectSchema>;

@@ -31,13 +31,13 @@ export class BillingRouter {
   ) {}
   @Mutation({ input: CheckoutInputSchema, output: UrlOutputSchema }) async checkout(
     @Ctx() ctx: MarketplaceContextData,
-    @Input() input: { successUrl: string; cancelUrl: string },
+    @Input() input: { successUrl: string; cancelUrl: string; planCode?: 'team' | 'enterprise'; quantity?: number },
   ) {
-    const tenant = await this.currentTenant.require(ctx, 'billing:manage');
+    const tenant = await this.currentTenant.require(ctx);
     return this.subscriptions.checkout({ tenantId: tenant.tenantId, email: ctx.email, ...input });
   }
   @Mutation({ input: PortalInputSchema, output: UrlOutputSchema }) async portal(@Ctx() ctx: MarketplaceContextData, @Input() input: { returnUrl: string }) {
-    const tenant = await this.currentTenant.require(ctx, 'billing:manage');
+    const tenant = await this.currentTenant.require(ctx);
     return this.subscriptions.portal(tenant.tenantId, input.returnUrl);
   }
   @Query({ output: EntitlementOutputSchema }) async entitlements(@Ctx() ctx: MarketplaceContextData) {
@@ -45,7 +45,7 @@ export class BillingRouter {
     return this.entitlementPolicy.effective(tenant.tenantId);
   }
   @Query({ input: UsageInputSchema, output: UsageOutputSchema }) async usage(@Ctx() ctx: MarketplaceContextData, @Input() input: { from: Date; to: Date }) {
-    const tenant = await this.currentTenant.require(ctx, 'billing:manage');
+    const tenant = await this.currentTenant.require(ctx);
     return this.ledger.aggregate(tenant.tenantId, input.from, input.to);
   }
   @Query({ output: QuotaStatusOutputSchema }) async currentQuotaStatus(@Ctx() ctx: MarketplaceContextData) {
@@ -59,7 +59,7 @@ export class BillingRouter {
     @Ctx() ctx: MarketplaceContextData,
     @Input() input: { providerEventId: string },
   ) {
-    const tenant = await this.currentTenant.require(ctx, 'billing:manage');
+    const tenant = await this.currentTenant.require(ctx);
     return this.stripeEvents.replay(tenant.tenantId, input.providerEventId);
   }
 }

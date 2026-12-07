@@ -40,41 +40,6 @@ describe('Project Hook snapshot portability', () => {
     expect(JSON.stringify(parsed.harness.hooks)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i);
   });
 
-  it('migrates an old RTK flag into a portable tool Hook', () => {
-    const legacy = {
-      ...structuredClone(EMPTY_PROJECT_SNAPSHOT),
-      schemaVersion: 11,
-      meta: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.meta), useRtk: true },
-      harness: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.harness), hooks: undefined },
-    };
-    expect(ProjectSnapshotSchema.parse(legacy).harness.hooks).toContainEqual(
-      expect.objectContaining({
-        ref: 'legacy:project:rtk',
-        event: 'tool_calling_after',
-        actions: [expect.objectContaining({ kind: 'tool', reference: { type: 'tool', ref: 'tool:rtk_filter_text' } })],
-      }),
-    );
-  });
-
-  it('migrates enabled memory injection into a retrieval Hook', () => {
-    const legacy = {
-      ...structuredClone(EMPTY_PROJECT_SNAPSHOT),
-      schemaVersion: 11,
-      harness: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.harness), hooks: undefined },
-    };
-    expect(ProjectSnapshotSchema.parse(legacy).harness.hooks?.map((item) => item.ref)).toContain('legacy:project:memory-context');
-  });
-
-  it('preserves a disabled legacy memory outcome by omitting its Hook', () => {
-    const legacy = {
-      ...structuredClone(EMPTY_PROJECT_SNAPSHOT),
-      schemaVersion: 11,
-      meta: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.meta), injectMemoryContext: false },
-      harness: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.harness), hooks: undefined },
-    };
-    expect(ProjectSnapshotSchema.parse(legacy).harness.hooks?.map((item) => item.ref)).not.toContain('legacy:project:memory-context');
-  });
-
   it('imports portable refs unchanged on a second installation', () => {
     expect(reconcilePortableProjectHooks([], [hook()], new Set(['retrieval:project-memory'])).hooks).toEqual([hook()]);
   });

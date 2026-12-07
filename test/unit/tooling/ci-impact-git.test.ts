@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { changedFiles, classifyImpact } from '../../../scripts/ci/impact.mjs';
+import { changedFiles, classifyImpact } from '../../../src/infrastructure/repo/scripts/ci/impact.mjs';
 
 test('a rename between product areas validates both its source and destination', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'lilka-impact-'));

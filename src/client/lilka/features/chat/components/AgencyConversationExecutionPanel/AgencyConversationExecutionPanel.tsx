@@ -1,7 +1,8 @@
-import { type CSSProperties, useMemo } from 'react';
+import { type CSSProperties, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
 import {
   displayTaskLabel,
@@ -75,6 +76,7 @@ export function AgencyConversationExecutionPanel({
   hideHeader = false,
 }: AgencyConversationExecutionPanelProps) {
   const navigate = useNavigate();
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const {
     tasks,
     isLoading,
@@ -250,25 +252,7 @@ export function AgencyConversationExecutionPanel({
                   <Icon name="Refresh" size="sm" /> {uiText('chat.run.again.d22162')}
                 </Button>
               )}
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={isActionPending || canCancel}
-                onClick={async () => {
-                  if (window.confirm(uiText('chat.are.you.sure.you.want.to.delete.this.task.0a920a'))) {
-                    try {
-                      await deleteTask(hydratedTask.id);
-                      if (projectId) {
-                        navigate(projectAgenciesPath(projectId, agencyId));
-                      } else {
-                        navigate(-1);
-                      }
-                    } catch {
-                      // Keep this task view open when deletion fails so its execution details remain available.
-                    }
-                  }
-                }}
-              >
+              <Button variant="ghost" size="sm" disabled={isActionPending || canCancel} onClick={() => setDeleteConfirmOpen(true)}>
                 <Icon name="Trash" size="sm" /> {uiText('chat.delete.8e7c13')}
               </Button>
             </div>
@@ -380,6 +364,29 @@ export function AgencyConversationExecutionPanel({
           }
         />
       </div>
+      <ConfirmDialog
+        isOpen={deleteConfirmOpen}
+        title={uiText('projects.delete.task.cffdf6')}
+        message={uiText('chat.are.you.sure.you.want.to.delete.this.task.0a920a')}
+        confirmLabel={uiText('chat.delete.8e7c13')}
+        isPending={isActionPending}
+        onCancel={() => setDeleteConfirmOpen(false)}
+        onConfirm={() => {
+          setDeleteConfirmOpen(false);
+          void (async () => {
+            try {
+              await deleteTask(hydratedTask.id);
+              if (projectId) {
+                navigate(projectAgenciesPath(projectId, agencyId));
+              } else {
+                navigate(-1);
+              }
+            } catch {
+              // Keep this task view open when deletion fails so its execution details remain available.
+            }
+          })();
+        }}
+      />
     </section>
   );
 }

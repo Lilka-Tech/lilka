@@ -108,7 +108,6 @@ export class SkillMutationService {
           manager.create(SkillEntity, {
             name,
             description: data.description,
-            promptTemplate: data.content ?? data.promptTemplate ?? `# ${name}\n\n${data.description}\n`,
             groupId: data.groupId,
             installationOrigin: data.installationOrigin ?? 'local',
             originProjectId: projectId,
@@ -119,7 +118,7 @@ export class SkillMutationService {
           }),
         );
         const files = new Map<string, string>([
-          ['SKILL.md', data.content ?? data.promptTemplate ?? `# ${name}\n\n${data.description}\n`],
+          ['SKILL.md', data.content ?? `# ${name}\n\n${data.description}\n`],
           ['manifest.json', JSON.stringify({ name, description: data.description, scripts: [] }, null, 2)],
         ]);
         for (const file of data.files ?? []) files.set(file.path, file.content);
@@ -176,47 +175,6 @@ export class SkillMutationService {
     });
   }
 
-  /** Migration-only rename for historical rows that shared the same physical directory. */
-  async migrateConflictingName(id: string, name: string): Promise<SkillWithFiles | null> {
-    return serializeDataSourceWrite(this.dataSource, async () => {
-      await ensureSkillPackageRevisions(this.dataSource);
-      const runner = this.dataSource.createQueryRunner();
-      try {
-        await runner.connect();
-        await runner.startTransaction();
-        const previous = (await runner.manager.findOne(SkillEntity, { where: { id }, relations: ['files', 'group'] })) as SkillWithFiles | null;
-        if (!previous) {
-          await runner.commitTransaction();
-          return null;
-        }
-        await this.assertUniqueName(runner.manager, previous.originProjectId ?? null, name, id);
-        await runner.manager.update(SkillEntity, id, { name });
-        const manifest = previous.files.find((file) => file.path === 'manifest.json');
-        if (manifest) {
-          try {
-            const value = JSON.parse(manifest.content) as Record<string, unknown>;
-            await runner.manager.update(SkillFileEntity, manifest.id, { content: JSON.stringify({ ...value, name }, null, 2) });
-          } catch {
-            // Preserve malformed user-authored manifests; validation keeps the package non-executable.
-          }
-        }
-        const next = (await runner.manager.findOneOrFail(SkillEntity, { where: { id }, relations: ['files', 'group'] })) as SkillWithFiles;
-        return await this.filesystem.changeSkillDirectory(
-          { reuseIdentical: true, nextName: skillStorageKey(next), files: next.files, sourceRevision: await this.revision(runner.manager, next.id) },
-          async () => {
-            await runner.commitTransaction();
-            return next;
-          },
-        );
-      } catch (error) {
-        if (runner.isTransactionActive) await runner.rollbackTransaction();
-        throw error;
-      } finally {
-        await runner.release();
-      }
-    });
-  }
-
   validatePortablePackage(files: Array<{ path: string; content: string }>): void {
     this.assertValidPackage(files);
   }
@@ -258,7 +216,6 @@ export class SkillMutationService {
       await manager.update(SkillEntity, input.skillId, {
         name,
         description: input.description ?? previous.description,
-        promptTemplate: input.files.find((file) => file.path === 'SKILL.md')!.content,
       });
       await bindSkillLearningSources(manager, input.skillId, input.learningProvenance);
       await manager.delete(SkillFileEntity, { skill: { id: input.skillId } });
@@ -398,7 +355,6 @@ export class SkillMutationService {
             name,
             description: input.description,
             installationOrigin: 'downloaded',
-            promptTemplate: input.files.find((file) => file.path === 'SKILL.md')?.content ?? '',
           }),
         );
         if (previous) await manager.delete(SkillFileEntity, { skill: { id: skill.id } });
@@ -455,7 +411,6 @@ export class SkillMutationService {
       await manager.update(SkillEntity, before.skillId, {
         name: before.name,
         description: before.description,
-        promptTemplate: before.promptTemplate,
         groupId: before.groupId,
         installationOrigin: before.installationOrigin,
       });
@@ -554,7 +509,6 @@ export class SkillMutationService {
           description: source.description,
           installationOrigin: 'local',
           groupId: null,
-          promptTemplate: source.files.find((file) => file.path === 'SKILL.md')?.content ?? null,
           originProjectId: input.targetProjectId,
           originCapabilityId: null,
           clonedFromSkillId: source.id,

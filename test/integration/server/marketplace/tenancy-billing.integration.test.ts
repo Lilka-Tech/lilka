@@ -52,15 +52,15 @@ describe('tenancy and billing persistence', () => {
     await billing.upsertProviderSubscription({
       tenantId: tenantA.id,
       providerSubscriptionId: 'sub_a',
-      planCode: 'pro',
+      planCode: 'team',
       status: 'active',
       providerCreatedAt: new Date('2026-08-27T00:00:00Z'),
     });
-    expect((await policy.effective(tenantA.id)).capabilities).toEqual(['cloud_runs', 'webhooks', 'project_secrets', 'cloud_sharing']);
+    expect((await policy.effective(tenantA.id)).capabilities).toEqual(['cloud_runs', 'app:coding-agents', 'webhooks', 'project_secrets', 'cloud_sharing']);
     await billing.upsertProviderSubscription({
       tenantId: tenantA.id,
       providerSubscriptionId: 'sub_a',
-      planCode: 'pro',
+      planCode: 'team',
       status: 'canceled',
       providerCreatedAt: new Date('2026-08-28T00:00:00Z'),
     });
@@ -68,7 +68,7 @@ describe('tenancy and billing persistence', () => {
     await billing.upsertProviderSubscription({
       tenantId: tenantA.id,
       providerSubscriptionId: 'sub_a',
-      planCode: 'pro',
+      planCode: 'team',
       status: 'active',
       providerCreatedAt: new Date('2026-08-26T00:00:00Z'),
     });

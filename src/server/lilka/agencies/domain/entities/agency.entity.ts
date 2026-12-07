@@ -50,10 +50,6 @@ export class AgencyEntity {
   @JoinColumn({ name: 'projectId' })
   project?: Relation<ProjectEntity> | null;
 
-  /** @deprecated Use `projectId` instead. Kept for migration compatibility. */
-  @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
-  originProjectId?: UUID | null;
-
   @ManyToOne(
     () => AgencyEntity,
     (agency) => agency.childAgencies,

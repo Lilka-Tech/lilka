@@ -62,7 +62,8 @@ export function normalizeBenchmarkClaim(text: string) {
 }
 /** Temporal framing is meaningful scope for durable language preferences only.
  * Do not discard it for project facts or accept temporary-task qualifications. */
-const durableLanguageFraming = /^(?:for (?:all )?(?:future|subsequent|upcoming) (?:conversations|chats|responses|replies)|in (?:all )?(?:future|subsequent) (?:conversations|chats|responses|replies)|from now on|going forward|para (?:todas )?(?:as )?(?:pr[oó]ximas|futuras) (?:conversas|respostas)|nas (?:pr[oó]ximas|futuras) conversas|daqui em diante|a partir de agora) /u;
+const durableLanguageFraming =
+  /^(?:for (?:all )?(?:future|subsequent|upcoming) (?:conversations|chats|responses|replies)|in (?:all )?(?:future|subsequent) (?:conversations|chats|responses|replies)|from now on|going forward|para (?:todas )?(?:as )?(?:pr[oó]ximas|futuras) (?:conversas|respostas)|nas (?:pr[oó]ximas|futuras) conversas|daqui em diante|a partir de agora) /u;
 export function recognizeBenchmarkFacts(text: string): BenchmarkFact[] {
   const normalized = normalizeBenchmarkClaim(text);
   return (Object.entries(patterns) as Array<[BenchmarkFact, RegExp]>)
@@ -83,22 +84,28 @@ export function factCoverage(fact: BenchmarkFact): BenchmarkFact[] {
 export function analyzeBenchmarkClaim(text: string): { facts: BenchmarkFact[]; precision: boolean } {
   const direct = recognizeBenchmarkFacts(text);
   if (direct.length) return { facts: direct, precision: true };
-  const pieces = text.split(/(?<=[.!?])\s+|;\s*/u).map(piece => piece.trim()).filter(Boolean);
+  const pieces = text
+    .split(/(?<=[.!?])\s+|;\s*/u)
+    .map((piece) => piece.trim())
+    .filter(Boolean);
   if (pieces.length < 2 || pieces.length > 8) return { facts: [], precision: false };
   const facts = new Set<BenchmarkFact>();
   let precision = true;
-  for (let index = 0; index < pieces.length;) {
+  for (let index = 0; index < pieces.length; ) {
     let matched = false;
     for (let end = pieces.length; end > index; end--) {
       // Preserve the semicolon separator accepted by storage/version grammar.
-      const recognized = recognizeBenchmarkFacts(pieces.slice(index,end).join(' ; '));
+      const recognized = recognizeBenchmarkFacts(pieces.slice(index, end).join(' ; '));
       if (!recognized.length) continue;
       for (const fact of recognized) facts.add(fact);
       index = end;
       matched = true;
       break;
     }
-    if (!matched) { precision = false; index++; }
+    if (!matched) {
+      precision = false;
+      index++;
+    }
   }
   return { facts: [...facts], precision };
 }

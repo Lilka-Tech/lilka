@@ -3,13 +3,13 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { CloudManifest } from '@/server/api/cloud/domain/cloud-manifest';
-import { EgressPolicyService } from '@/server/api/cloud/domain/services/egress-policy.service';
+import type { CloudManifest } from '@/server/apps/coding-agents/cloud/domain/cloud-manifest';
+import { EgressPolicyService } from '@/server/apps/coding-agents/cloud/domain/services/egress-policy.service';
 import {
   CLOUD_HARNESS_BUILTIN_HTTP_TOOL,
   CLOUD_HARNESS_BUILTIN_SHELL_TOOL,
   CloudHarnessToolRegistry,
-} from '@/server/runner/harness/application/cloud-harness-tool-registry';
+} from '@/server/apps/coding-agents/runner/harness/application/cloud-harness-tool-registry';
 import { packHarnessDirectory, unpackHarnessBundle } from '@/server/shared/cloud/cloud-lilka-bundle';
 
 const cleanup: string[] = [];

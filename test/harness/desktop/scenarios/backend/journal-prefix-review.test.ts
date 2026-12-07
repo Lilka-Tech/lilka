@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { DataSource } from 'typeorm';
 import path from 'node:path';
+import { DataSource } from 'typeorm';
 import { ExecutionJournalService } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
 import { JournalPartBuffer } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
@@ -11,6 +11,7 @@ import { ResponsePartBatchEntity } from '@/server/lilka/messages/journal/domain/
 import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 import { TraceRedactionService } from '@/server/lilka/messages/journal/domain/services/trace-redaction.service';
 import { StreamResourceBudget } from '@/server/shared/helpers/http/stream-resource-budget';
+
 const absent = { findOne: async () => null, find: async () => [], findBy: async () => [], update: async () => undefined };
 const logger = { info() {}, debug() {}, warn() {}, error() {} };
 async function fixture() {

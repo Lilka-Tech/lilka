@@ -4,7 +4,7 @@ import { channel } from 'node:diagnostics_channel';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Agent, fetch } from 'undici/index.js';
 
-const key = readFileSync('src/infrastructure/env/.env', 'utf8')
+const key = readFileSync('src/infrastructure/deploy/env/.env', 'utf8')
   .match(/^\s*openrouter_api_key\s*=\s*(.*?)\s*$/im)?.[1]
   .trim()
   .replace(/^["']|["']$/g, '');

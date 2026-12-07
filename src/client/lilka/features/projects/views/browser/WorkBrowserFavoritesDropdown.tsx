@@ -22,7 +22,7 @@ const dropdownBaseStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
   borderRadius: 8,
   boxShadow: 'var(--lk-sh-pop, var(--lk-sh-3))',
-  zIndex: 12,
+  zIndex: 'var(--lk-z-dropdown)' as CSSProperties['zIndex'],
   padding: 4,
 };
 
@@ -171,6 +171,17 @@ export function WorkBrowserFavoritesDropdown({
     },
     [onClose],
   );
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose, open]);
 
   if (!open) return null;
   return (

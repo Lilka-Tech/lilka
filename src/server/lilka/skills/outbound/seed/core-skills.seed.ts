@@ -423,12 +423,11 @@ export class CoreSkillsSeed {
       return;
     }
 
-    if (existing.installationOrigin !== 'system' || existing.description !== definition.description || existing.promptTemplate !== definition.content) {
+    if (existing.installationOrigin !== 'system' || existing.description !== definition.description) {
       const [, error] = await this.updateSkillUseCase.execute({
         id: existing.id,
         installationOrigin: 'system',
         description: definition.description,
-        promptTemplate: definition.content,
       });
       if (error) throw error;
     }

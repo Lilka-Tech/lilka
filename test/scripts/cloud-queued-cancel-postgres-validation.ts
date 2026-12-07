@@ -3,11 +3,11 @@ import 'reflect-metadata';
 import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
-import { CloudRunAttemptEntity, CloudRunEntity, CloudRunOutboxEntity } from '@/server/api/cloud/domain/entities/cloud-execution.entity';
-import { TypeOrmCloudControlPlaneService } from '@/server/api/cloud/domain/typeorm-cloud-control-plane.service';
-import { CloudTaskEntity } from '@/server/api/cloud-tasks/domain/entities/cloud-task.entity';
 import { API_ENTITIES } from '@/server/api/database/entities.registry';
-import { TypeOrmRunnerJobRepository } from '@/server/runner/outbound/typeorm-runner-job.repository';
+import { CloudRunAttemptEntity, CloudRunEntity, CloudRunOutboxEntity } from '@/server/apps/coding-agents/cloud/domain/entities/cloud-execution.entity';
+import { TypeOrmCloudControlPlaneService } from '@/server/apps/coding-agents/cloud/domain/typeorm-cloud-control-plane.service';
+import { CloudTaskEntity } from '@/server/apps/coding-agents/cloud-tasks/domain/entities/cloud-task.entity';
+import { TypeOrmRunnerJobRepository } from '@/server/apps/coding-agents/runner/outbound/typeorm-runner-job.repository';
 
 const dir = process.env.CLOUD_FIXTURE_OUTPUT ?? '/validation';
 const plan = await Bun.file(`${dir}/fixture-plan.json`).json();

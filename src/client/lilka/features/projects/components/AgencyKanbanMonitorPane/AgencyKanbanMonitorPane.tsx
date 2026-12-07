@@ -1,6 +1,7 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { BackgroundCanvas } from '@/client/lilka/features/appearance/backgrounds/BackgroundCanvas';
 import { AgencyDagView } from '@/client/lilka/features/console/views/AgenciesView/DagView';
 import type { TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
@@ -23,39 +24,6 @@ const rootStyle: CSSProperties = {
   isolation: 'isolate',
   overflow: 'hidden',
   background: 'var(--lk-bg)',
-};
-
-const taskFormOverlayStyle: CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  zIndex: 4,
-  display: 'grid',
-  placeItems: 'center',
-  padding: '24px 20px',
-  background: 'color-mix(in srgb, var(--lk-bg) 18%, transparent)',
-  backdropFilter: 'blur(6px)',
-};
-
-const taskFormDialogStyle: CSSProperties = {
-  width: 'min(920px, 96%)',
-  height: 'min(85%, 860px)',
-  maxHeight: 'calc(100% - 48px)',
-  display: 'flex',
-  flexDirection: 'column',
-  borderRadius: 12,
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-panel-solid)',
-  boxShadow: 'var(--lk-sh-3)',
-  overflow: 'hidden',
-  animation: 'lk-agency-task-form-expand 220ms cubic-bezier(0.2, 0.8, 0.2, 1)',
-  transformOrigin: 'center center',
-};
-
-const taskFormBodyStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  padding: '16px clamp(16px, 4vw, 32px) 24px',
-  overflowY: 'auto',
 };
 
 const graphStyle: CSSProperties = {
@@ -84,15 +52,6 @@ export function AgencyKanbanMonitorPane({ agencyId, projectId, onSelectTask, onT
   const graphTargetRef = useRef<HTMLElement>(null);
   const [flyAnimation, setFlyAnimation] = useState<{ text: string; from: DOMRect; to: DOMRect } | null>(null);
   const [taskFormOpen, setTaskFormOpen] = useState(false);
-
-  useEffect(() => {
-    if (!taskFormOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setTaskFormOpen(false);
-    };
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [taskFormOpen]);
 
   useEffect(() => {
     const onNewTask = () => {
@@ -170,57 +129,29 @@ export function AgencyKanbanMonitorPane({ agencyId, projectId, onSelectTask, onT
             {uiText('projects.create.task.5fdd2e')}
           </Button>
 
-          {taskFormOpen && (
-            <div id="agency-task-create-surface" style={taskFormOverlayStyle} role="presentation">
-              <style>{`@keyframes lk-agency-task-form-expand { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } } @media (prefers-reduced-motion: reduce) { #agency-task-create-surface [role="dialog"] { animation: none !important; } }`}</style>
-              <div style={taskFormDialogStyle} role="dialog" aria-modal="true" aria-label={uiText('projects.create.task.5fdd2e')}>
-                <div
-                  style={{
-                    minHeight: 48,
-                    padding: '0 14px 0 20px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                    borderBottom: '1px solid var(--lk-border)',
-                    flexShrink: 0,
+          <div id="agency-task-create-surface">
+            <Dialog
+              open={taskFormOpen}
+              onClose={() => setTaskFormOpen(false)}
+              size="xl"
+              title={uiText('projects.create.task.5fdd2e')}
+              description={agencyName || uiText('components.agency.0a20ba')}
+            >
+              <AgencyKanbanProvider value={kanban}>
+                <AgencyTaskCreateForm
+                  agencyId={agencyId}
+                  projectId={projectId}
+                  sidebarDock
+                  textareaRef={textareaRef}
+                  onLaunchAnimation={triggerLaunchAnimation}
+                  onCreated={(task, options) => {
+                    onTaskCreated?.(task);
+                    if (!options?.stayOnForm) setTaskFormOpen(false);
                   }}
-                >
-                  <div>
-                    <strong style={{ display: 'block', fontSize: 13, color: 'var(--lk-fg)' }}>{uiText('projects.create.task.5fdd2e')}</strong>
-                    <span style={{ display: 'block', marginTop: 2, fontSize: 11, color: 'var(--lk-fg-3)' }}>
-                      {agencyName || uiText('components.agency.0a20ba')}
-                    </span>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    iconOnly
-                    onClick={() => setTaskFormOpen(false)}
-                    aria-label={uiText('projects.close.task.creation.418d8e')}
-                    title={uiText('components.close.7b2006')}
-                  >
-                    <Icon name="X" size="sm" />
-                  </Button>
-                </div>
-                <div style={taskFormBodyStyle}>
-                  <AgencyKanbanProvider value={kanban}>
-                    <AgencyTaskCreateForm
-                      agencyId={agencyId}
-                      projectId={projectId}
-                      sidebarDock
-                      textareaRef={textareaRef}
-                      onLaunchAnimation={triggerLaunchAnimation}
-                      onCreated={(task, options) => {
-                        onTaskCreated?.(task);
-                        if (!options?.stayOnForm) setTaskFormOpen(false);
-                      }}
-                    />
-                  </AgencyKanbanProvider>
-                </div>
-              </div>
-            </div>
-          )}
+                />
+              </AgencyKanbanProvider>
+            </Dialog>
+          </div>
         </>
       )}
 

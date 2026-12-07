@@ -3,6 +3,10 @@
   min-height: 320px;
   color: var(--lk-fg);
 }
+.lk-md-editor .ProseMirror:focus-visible {
+  outline: 2px solid var(--lk-accent);
+  outline-offset: 1px;
+}
 .lk-md-editor .ProseMirror > * + * {
   margin-top: 0.75em;
 }

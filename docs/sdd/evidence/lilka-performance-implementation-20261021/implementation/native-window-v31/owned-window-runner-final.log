@@ -1,4 +1,0 @@
-PASSED test/harness/desktop/tests/contracts/packaged-runner.test.ts (10 pass, 0 fail) 1026ms
-PASSED test/harness/desktop/tests/contracts/packaged-restart.test.ts (20 pass, 0 fail) 2040ms
-PASSED test/harness/desktop/contracts/owned-window-controller.test.ts (4 pass, 0 fail) 463ms
-{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/tests/contracts/packaged-runner.test.ts","passed":10,"failed":0,"artifacts":"/private/tmp/lilka-quality-RZQ3Hq/artifacts"},{"status":"passed","file":"test/harness/desktop/tests/contracts/packaged-restart.test.ts","passed":20,"failed":0,"artifacts":"/private/tmp/lilka-quality-2Huwq6/artifacts"},{"status":"passed","file":"test/harness/desktop/contracts/owned-window-controller.test.ts","passed":4,"failed":0,"artifacts":"/private/tmp/lilka-quality-luAWlf/artifacts"}]}

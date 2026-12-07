@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { ForbiddenException } from '@nestjs/common';
-import { CloudProjectFilesRouter } from '@/server/api/cloud/inbound/cloud-project-files.router';
+import { CloudProjectFilesRouter } from '@/server/apps/coding-agents/cloud/inbound/cloud-project-files.router';
 
 // Spec anchors: CLOUD-05 (Manager convida/sincroniza), CLOUD-06 (pull entrega versão atual),
 // CLOUD-07/08 (push aceito/conflito propagado), CLOUD-09 (não-membro → 403), CLOUD-13 (delete).

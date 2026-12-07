@@ -57,8 +57,6 @@ import { SkillFilesystemAdapter } from './outbound/adapters/skill-filesystem.ada
 import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.parser';
 import { SkillGroupRepositoryAdapter } from './outbound/adapters/skill-group.repository.adapter';
 import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
-import { SkillInstallationOriginMigration } from './outbound/seed/skill-installation-origin.migration';
-import { SkillScopeUniquenessMigration } from './outbound/seed/skill-scope-uniqueness.migration';
 
 @Module({
   imports: [
@@ -112,8 +110,6 @@ import { SkillScopeUniquenessMigration } from './outbound/seed/skill-scope-uniqu
     SkillsShCatalogSourceAdapter,
     HuggingFaceSkillCatalogSourceAdapter,
     CoreSkillsSeed,
-    SkillInstallationOriginMigration,
-    SkillScopeUniquenessMigration,
     {
       provide: SKILL_CATALOG_SOURCE,
       useFactory: (installed: InstalledSkillCatalogSourceAdapter, marketplace: LilkaMarketplaceCatalogSourceAdapter) => [installed, marketplace],

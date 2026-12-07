@@ -95,7 +95,6 @@ const timezoneInputStyle: CSSProperties = {
   minWidth: 0,
   border: 0,
   background: 'transparent',
-  outline: 'none',
   fontSize: 12.5,
   color: 'var(--lk-fg)',
   fontFamily: 'var(--lk-ff-mono)',
@@ -332,6 +331,7 @@ export function CronScheduleField({
             onChange={(event) => onExpressionChange(event.target.value)}
             placeholder="0 9 * * 1-5"
             disabled={disabled}
+            aria-label={uiText('console.cron.expression.required.88f0fd')}
             aria-invalid={invalid}
           />
         </div>

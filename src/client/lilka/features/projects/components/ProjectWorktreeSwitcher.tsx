@@ -66,7 +66,7 @@ const menuStyle: CSSProperties = {
   borderRadius: 10,
   boxShadow: '0 12px 40px rgba(0,0,0,0.35)',
   padding: '4px 0',
-  zIndex: 1000,
+  zIndex: 'var(--lk-z-dropdown)' as CSSProperties['zIndex'],
 };
 
 const itemStyle: CSSProperties = {

@@ -1,9 +1,0 @@
-bun test v1.4.2 (744846f84)
-
-test/harness/desktop/tests/contracts/acp-isolation.test.ts:
-(pass) H01 OS supervisor launches real ACP without bypassing isolation [566.43ms]
-
- 1 pass
- 0 fail
- 1 expect() calls
-Ran 1 test across 1 file. [576.00ms]

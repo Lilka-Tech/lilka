@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import { AppearanceModule } from '@/server/api/appearance/appearance.module';
-import { AppearanceRouter } from '@/server/api/appearance/inbound/routers/appearance.router';
 import { CurrentApiUserContract } from '@/server/api/users/domain/contracts/current-api-user.contract';
+import { AppearanceModule } from '@/server/marketplace/appearance/appearance.module';
+import { AppearanceRouter } from '@/server/marketplace/appearance/inbound/routers/appearance.router';
 import { createTestApp } from './setup';
 
 const mockCtx = { externalIdentity: 'test-user', displayName: 'Test', email: 'test@test.com', avatarUrl: null } as any;

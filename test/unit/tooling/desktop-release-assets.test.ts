@@ -2,8 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { assertCompleteRelease, assertPlatformAssets, platformAssets } from '../../../scripts/releases/desktop-assets.mjs';
-import { executeRelease } from '../../../scripts/releases/publish-desktop.mjs';
+import { assertCompleteRelease, assertPlatformAssets, platformAssets } from '../../../src/infrastructure/repo/scripts/releases/desktop-assets.mjs';
+import { executeRelease } from '../../../src/infrastructure/repo/scripts/releases/publish-desktop.mjs';
 
 const desktopComplete = Object.entries(platformAssets).flatMap(([platform, files]) =>
   [...files, `dist-bundle-report-${platform}.json`].map((name) => ({ name, size: 100 })),
@@ -11,7 +11,7 @@ const desktopComplete = Object.entries(platformAssets).flatMap(([platform, files
 const complete = desktopComplete;
 describe('desktop release publication boundary', () => {
   it('rejects release mutations from a pull request before invoking GitHub', () => {
-    const child = Bun.spawnSync([process.execPath, path.resolve('scripts/releases/publish-desktop.mjs'), 'prepare'], {
+    const child = Bun.spawnSync([process.execPath, path.resolve('src/infrastructure/repo/scripts/releases/publish-desktop.mjs'), 'prepare'], {
       env: { ...process.env, GITHUB_EVENT_NAME: 'pull_request', RELEASE_TAG: 'v0.20260907.1', GH_TOKEN: '', GITHUB_TOKEN: '' },
     });
     expect(child.exitCode).not.toBe(0);

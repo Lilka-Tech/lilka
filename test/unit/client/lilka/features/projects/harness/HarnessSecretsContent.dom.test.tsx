@@ -58,6 +58,8 @@ mock.module('@/client/lilka/features/projects/contexts/ActiveProjectContext', ()
 }));
 
 mock.module('@/client/lilka/service', () => ({
+  codingAgentsTrpc: { cloudTasks: { subscribeAgencyCloudTasks: { useSubscription: () => ({ data: null, error: null, status: 'idle' }) } } },
+  codingAgentsTrpcClient: { cloudTasks: { subscribeAgencyCloudTasks: { subscribe: () => ({ unsubscribe() {} }) } } },
   trpc: {
     useUtils: () => ({ localSecretRouter: { listUserProjectSecrets: { invalidate: async () => {} } } }),
     localSecretRouter: {
@@ -75,7 +77,14 @@ mock.module('@/client/lilka/service', () => ({
     },
   },
   apiTrpc: {
-    tenants: { list: { useQuery: () => result([{ id: tenantId, name: 'Test organization', role: 'owner', status: 'active' }]) } },
+    apps: {
+      list: { useQuery: () => result([]) },
+      launch: { useMutation: () => ({ mutateAsync: async () => ({}), isPending: false, error: null }) },
+    },
+    tenants: {
+      createOrganization: { useMutation: () => ({ mutateAsync: async () => ({}), isPending: false, error: null }) },
+      list: { useQuery: () => result([{ id: tenantId, name: 'Test organization', role: 'owner', status: 'active' }]) },
+    },
     userRouter: { getMyProfile: { useQuery: () => result({ id: 'user-1' }) } },
     projectRouter: { listMyProjects: { useQuery: () => result([{ id: 'remote-project', ownerId: 'user-1', role: 'owner' }]) } },
     projectSecretRouter: {

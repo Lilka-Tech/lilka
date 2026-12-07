@@ -69,8 +69,15 @@ export function ContextWindowControl({
     const close = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
     window.addEventListener('pointerdown', close);
-    return () => window.removeEventListener('pointerdown', close);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      window.removeEventListener('pointerdown', close);
+      window.removeEventListener('keydown', closeOnEscape);
+    };
   }, [open]);
 
   useEffect(() => setDraftThreshold(compactAt), [compactAt]);
@@ -81,6 +88,7 @@ export function ContextWindowControl({
         type="button"
         aria-label={totalWindow ? uiText('chat.context.window.used.4ae6b4', { value0: percentage }) : uiText('components.context.window.ec209a')}
         aria-expanded={open}
+        aria-haspopup="dialog"
         title={
           totalWindow
             ? uiText('chat.context.4d89fa', { value0: compactNumber(usedTokens), value1: compactNumber(totalWindow) })
@@ -113,7 +121,7 @@ export function ContextWindowControl({
             right: 0,
             bottom: 34,
             width: 320,
-            zIndex: 40,
+            zIndex: 'var(--lk-z-dropdown)',
             border: '1px solid var(--lk-border-strong)',
             borderRadius: 12,
             background: 'var(--lk-panel)',

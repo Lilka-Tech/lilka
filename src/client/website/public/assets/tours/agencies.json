@@ -1,7 +1,7 @@
 {
   "scene": "agencies",
   "source": "real UI screencast",
-  "generator": "scripts/website/tours/record.mjs",
+  "generator": "src/infrastructure/repo/scripts/website/tours/record.mjs",
   "recordedAt": "2026-09-21T15:39:34.064Z",
   "durationSeconds": 10.07,
   "frames": 371,

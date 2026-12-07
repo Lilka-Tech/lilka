@@ -68,11 +68,9 @@ export class CreateTaskUseCase {
 
       const workspaceRequest =
         enriched.workspace ??
-        (enriched.newWorktreeBaseBranches
-          ? { mode: 'isolated' as const, baseBranches: enriched.newWorktreeBaseBranches }
-          : enriched.useWorktree
-            ? { mode: 'isolated' as const, baseBranches: enriched.worktreeBaseBranch ? { '*': enriched.worktreeBaseBranch } : undefined }
-            : undefined);
+        (enriched.useWorktree
+          ? { mode: 'isolated' as const, baseBranches: enriched.worktreeBaseBranch ? { '*': enriched.worktreeBaseBranch } : undefined }
+          : undefined);
       let provisionedSelection = enriched.workspaceSelection ?? null;
       const taskId = workspaceRequest && enriched.projectId ? randomUUID() : undefined;
       if (workspaceRequest && enriched.projectId && taskId) {
@@ -141,8 +139,7 @@ export class CreateTaskUseCase {
       next.context = { ...(next.context ?? {}), originAgentId: parentTask.context.originAgentId };
     if (!next.projectId && parentTask?.projectId) next.projectId = parentTask.projectId;
     if (!next.workspaceSelection && parentTask?.workspaceSelection) next.workspaceSelection = parentTask.workspaceSelection;
-    if (!next.workspaceSelection && next.projectId && !next.workspace && !next.newWorktreeBaseBranches)
-      next.workspaceSelection = await this.worktrees.currentSelection(next.projectId);
+    if (!next.workspaceSelection && next.projectId && !next.workspace) next.workspaceSelection = await this.worktrees.currentSelection(next.projectId);
     const project = next.projectId ? await this.projects.findOne({ where: { id: next.projectId } }) : null;
     if (project?.localFolderPath && !next.context?.currentPath) {
       next.context = { ...(next.context ?? {}), currentPath: project?.localFolderPath ?? undefined };

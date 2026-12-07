@@ -1,0 +1,12 @@
+{
+  "ignore": {
+    "files": [
+      "**/dist-electron/**",
+      "**/dist/**",
+      "**/dist-runner/**",
+      "dist-coding-agents/**",
+      "src/server/apps/*/ui/dist/**",
+      "src/server/apps/*/ui/node_modules/**"
+    ]
+  }
+}

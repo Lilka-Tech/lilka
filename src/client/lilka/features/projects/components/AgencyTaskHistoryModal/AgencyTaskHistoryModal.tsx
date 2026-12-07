@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { AgencyConversationExecutionPanel } from '@/client/lilka/features/chat/components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -20,17 +20,6 @@ export interface AgencyTaskHistoryModalProps {
   inline?: boolean;
 }
 
-const overlayStyle: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  zIndex: 1200,
-  display: 'grid',
-  placeItems: 'center',
-  padding: '24px 16px',
-  background: 'color-mix(in srgb, var(--lk-bg) 18%, transparent)',
-  backdropFilter: 'blur(6px)',
-};
-
 const inlineOverlayStyle: CSSProperties = {
   position: 'absolute',
   inset: 0,
@@ -40,19 +29,6 @@ const inlineOverlayStyle: CSSProperties = {
   padding: 0,
   background: 'var(--lk-bg-solid)',
   backdropFilter: 'blur(6px)',
-};
-
-const dialogStyle: CSSProperties = {
-  width: 'min(1180px, 96vw)',
-  height: 'min(90vh, 980px)',
-  maxHeight: 'calc(100% - 48px)',
-  display: 'flex',
-  flexDirection: 'column',
-  borderRadius: 12,
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-  boxShadow: 'var(--lk-sh-3)',
-  overflow: 'hidden',
 };
 
 const inlineDialogStyle: CSSProperties = {
@@ -86,7 +62,6 @@ const bodyStyle: CSSProperties = {
 };
 
 export function AgencyTaskHistoryModal({ isOpen, agencyId, agencyName, taskId, taskLabel, projectId, onClose, inline = false }: AgencyTaskHistoryModalProps) {
-  const dialogRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
@@ -103,7 +78,7 @@ export function AgencyTaskHistoryModal({ isOpen, agencyId, agencyName, taskId, t
   });
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !inline) return;
     previouslyFocusedRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeButtonRef.current?.focus();
 
@@ -111,10 +86,10 @@ export function AgencyTaskHistoryModal({ isOpen, agencyId, agencyName, taskId, t
       previouslyFocusedRef.current?.focus();
       previouslyFocusedRef.current = null;
     };
-  }, [isOpen]);
+  }, [isOpen, inline]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !inline) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !deleteConfirmOpen) {
@@ -125,71 +100,97 @@ export function AgencyTaskHistoryModal({ isOpen, agencyId, agencyName, taskId, t
 
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [deleteConfirmOpen, isOpen, onClose]);
+  }, [deleteConfirmOpen, inline, isOpen, onClose]);
 
   if (!isOpen) return null;
 
-  const panel = (
-    <section ref={dialogRef} style={inline ? inlineDialogStyle : dialogStyle} role="dialog" aria-modal={true} aria-labelledby={titleId}>
-      <div style={headerStyle}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div
-            id={titleId}
-            style={{ fontSize: 15, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-          >
-            {taskLabel?.trim() || uiText('projects.task.history.d3a7f4')}
-          </div>
-          {agencyName && (
-            <div style={{ marginTop: 3, fontSize: 12.5, color: 'var(--lk-fg-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {agencyName}
-            </div>
-          )}
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          aria-label={uiText('projects.delete.task.cffdf6')}
-          disabled={deleteTask.isPending}
-          onClick={() => {
-            setDeleteError(null);
-            setDeleteConfirmOpen(true);
-          }}
-          style={{ color: 'var(--lk-err)' }}
-        >
-          <Icon name="Trash" size="sm" />
-        </Button>
-        <Button ref={closeButtonRef} variant="ghost" size="sm" iconOnly aria-label={uiText('projects.close.task.history.198966')} onClick={onClose}>
-          <Icon name="X" size="sm" />
-        </Button>
-      </div>
-      <div style={bodyStyle}>
-        <AgencyConversationExecutionPanel agencyId={agencyId} agencyName={agencyName} linkedTaskId={taskId} projectId={projectId} hideKanbanLink hideHeader />
-      </div>
-      <ConfirmDialog
-        isOpen={deleteConfirmOpen}
-        title={uiText('projects.delete.this.task.53b02a')}
-        message={uiText('projects.delete.history.will.be.permanently.removed.and.active.e5cf52', {
-          value0: taskLabel?.trim() || taskId,
-          value1: agencyName ? uiText('projects.from.3fcc33', { value0: agencyName }) : '',
-        })}
-        confirmLabel={uiText('projects.delete.task.cffdf6')}
-        isPending={deleteTask.isPending}
-        errorMessage={deleteError}
-        onConfirm={() => deleteTask.mutate({ id: taskId })}
-        onCancel={() => {
-          setDeleteConfirmOpen(false);
-          setDeleteError(null);
-        }}
-      />
-    </section>
+  const title = taskLabel?.trim() || uiText('projects.task.history.d3a7f4');
+
+  const deleteConfirm = (
+    <ConfirmDialog
+      isOpen={deleteConfirmOpen}
+      title={uiText('projects.delete.this.task.53b02a')}
+      message={uiText('projects.delete.history.will.be.permanently.removed.and.active.e5cf52', {
+        value0: taskLabel?.trim() || taskId,
+        value1: agencyName ? uiText('projects.from.3fcc33', { value0: agencyName }) : '',
+      })}
+      confirmLabel={uiText('projects.delete.task.cffdf6')}
+      isPending={deleteTask.isPending}
+      errorMessage={deleteError}
+      onConfirm={() => deleteTask.mutate({ id: taskId })}
+      onCancel={() => {
+        setDeleteConfirmOpen(false);
+        setDeleteError(null);
+      }}
+    />
+  );
+
+  const deleteButton = (
+    <Button
+      variant="ghost"
+      size="sm"
+      iconOnly
+      aria-label={uiText('projects.delete.task.cffdf6')}
+      disabled={deleteTask.isPending}
+      onClick={() => {
+        setDeleteError(null);
+        setDeleteConfirmOpen(true);
+      }}
+      style={{ color: 'var(--lk-err)' }}
+    >
+      <Icon name="Trash" size="sm" />
+    </Button>
+  );
+
+  const closeButton = (
+    <Button ref={closeButtonRef} variant="ghost" size="sm" iconOnly aria-label={uiText('projects.close.task.history.198966')} onClick={onClose}>
+      <Icon name="X" size="sm" />
+    </Button>
   );
 
   if (inline) {
-    return <div style={inlineOverlayStyle}>{panel}</div>;
+    return (
+      <div style={inlineOverlayStyle}>
+        <section style={inlineDialogStyle} role="dialog" aria-modal={true} aria-labelledby={titleId}>
+          <div style={headerStyle}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div
+                id={titleId}
+                style={{ fontSize: 15, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              >
+                {title}
+              </div>
+              {agencyName && (
+                <div style={{ marginTop: 3, fontSize: 12.5, color: 'var(--lk-fg-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {agencyName}
+                </div>
+              )}
+            </div>
+            {deleteButton}
+            {closeButton}
+          </div>
+          <div style={bodyStyle}>
+            <AgencyConversationExecutionPanel
+              agencyId={agencyId}
+              agencyName={agencyName}
+              linkedTaskId={taskId}
+              projectId={projectId}
+              hideKanbanLink
+              hideHeader
+            />
+          </div>
+          {deleteConfirm}
+        </section>
+      </div>
+    );
   }
 
-  // Sidebars use backdrop-filter, which otherwise contains position:fixed.
-  // The viewport modal must escape their clipping and stacking context.
-  return createPortal(<div style={overlayStyle}>{panel}</div>, document.body);
+  return (
+    <Dialog open onClose={onClose} width={1180} title={title} description={agencyName ?? undefined} footer={deleteButton}>
+      <div style={bodyStyle}>
+        <AgencyConversationExecutionPanel agencyId={agencyId} agencyName={agencyName} linkedTaskId={taskId} projectId={projectId} hideKanbanLink hideHeader />
+      </div>
+      {deleteConfirm}
+    </Dialog>
+  );
 }

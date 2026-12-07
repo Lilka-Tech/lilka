@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { CallbackWorkerService } from '@/server/api/cloud/domain/services/callback-worker.service';
-import { CloudMaintenanceWorkerService } from '@/server/api/cloud/domain/services/cloud-maintenance-worker.service';
+import { CallbackWorkerService } from '@/server/apps/coding-agents/cloud/domain/services/callback-worker.service';
+import { CloudMaintenanceWorkerService } from '@/server/apps/coding-agents/cloud/domain/services/cloud-maintenance-worker.service';
 
 describe('CallbackWorkerService', () => {
   it('does not start PostgreSQL-specific background work on the local SQLite database', () => {

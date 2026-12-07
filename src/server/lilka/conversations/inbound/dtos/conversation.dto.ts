@@ -78,7 +78,7 @@ export const ConversationMessageSchema = z.object({
   tokens: z.string().optional(),
   durationMs: z.number().optional(),
   generationRunId: z.string().nullable().optional(),
-  lifecycleStatus: z.enum(['accepted', 'generating', 'completed', 'failed', 'cancelled', 'legacy']).optional(),
+  lifecycleStatus: z.enum(['accepted', 'generating', 'completed', 'failed', 'cancelled']).optional(),
   generationStartedAt: z.coerce.date().nullable().optional(),
   firstPartAt: z.coerce.date().nullable().optional(),
   completedAt: z.coerce.date().nullable().optional(),
@@ -133,8 +133,6 @@ export const CreateConversationSchema = z.object({
     .optional(),
   workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
   workspace: WorkspaceRequestSchema.optional(),
-  /** @deprecated Compatibility with clients from before workspace requests. */
-  newWorktreeBaseBranches: z.record(z.string(), z.string().min(1)).optional(),
 });
 
 export const UpdateConversationSchema = z.object({

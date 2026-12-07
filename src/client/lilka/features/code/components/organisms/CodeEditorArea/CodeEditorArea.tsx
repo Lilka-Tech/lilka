@@ -18,6 +18,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import { RenameDialog } from '@/client/lilka/features/chat/components/RenameDialog';
@@ -153,6 +154,7 @@ export function CodeEditorArea({
   const [forcedTextPaths, setForcedTextPaths] = useState<Set<string>>(() => new Set());
   const [htmlBrowserPaths, setHtmlBrowserPaths] = useState<Set<string>>(() => new Set());
   const [largeTextFile, setLargeTextFile] = useState<LargeTextFile | null>(null);
+  const [pendingClose, setPendingClose] = useState<{ paths: string[]; message: string } | null>(null);
   const isMonacoPath = useCallback(
     (path: string) => forcedTextPaths.has(path) || resolveViewerStrategy(buildDocumentDescriptor(path)).loadMode === 'monaco-text',
     [forcedTextPaths],
@@ -396,15 +398,6 @@ export function CodeEditorArea({
     [markChangedOnDisk, markDirty, replaceFileContent, resolveFilesystemPath, workspaceBoundaryRoot],
   );
 
-  const confirmCloseFiles = useCallback((filesToClose: typeof openFiles) => {
-    const dirtyFiles = filesToClose.filter((file) => file.isDirty);
-    if (dirtyFiles.length === 0) return true;
-    if (dirtyFiles.length === 1) {
-      return window.confirm(uiText('code.close.without.saving.210aba', { value0: basename(dirtyFiles[0].path) }));
-    }
-    return window.confirm(uiText('code.close.tabs.with.unsaved.changes.92e7a9', { value0: dirtyFiles.length }));
-  }, []);
-
   const closeEditorFiles = useCallback(
     (paths: string[]) => {
       if (paths.length === 0) return;
@@ -465,11 +458,20 @@ export function CodeEditorArea({
 
   const handleClosePaths = useCallback(
     (paths: string[]) => {
-      const filesToClose = openFiles.filter((file) => paths.includes(file.path));
-      if (!confirmCloseFiles(filesToClose)) return;
-      closeEditorFiles(paths);
+      const dirtyFiles = openFiles.filter((file) => paths.includes(file.path) && file.isDirty);
+      if (dirtyFiles.length === 0) {
+        closeEditorFiles(paths);
+        return;
+      }
+      setPendingClose({
+        paths,
+        message:
+          dirtyFiles.length === 1
+            ? uiText('code.close.without.saving.210aba', { value0: basename(dirtyFiles[0].path) })
+            : uiText('code.close.tabs.with.unsaved.changes.92e7a9', { value0: dirtyFiles.length }),
+      });
     },
-    [closeEditorFiles, confirmCloseFiles, openFiles],
+    [closeEditorFiles, openFiles],
   );
 
   const resetCloseAllChord = useCallback(() => {
@@ -981,6 +983,18 @@ export function CodeEditorArea({
             endWrite();
             setScratchSaving(false);
           }
+        }}
+      />
+      <ConfirmDialog
+        isOpen={Boolean(pendingClose)}
+        title={uiText('code.close.tab.28d136')}
+        message={pendingClose?.message ?? ''}
+        confirmLabel={uiText('components.discard.63a77c')}
+        onCancel={() => setPendingClose(null)}
+        onConfirm={() => {
+          const paths = pendingClose?.paths;
+          setPendingClose(null);
+          if (paths) closeEditorFiles(paths);
         }}
       />
       {auxiliaryActive ? <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex' }}>{auxiliaryContent}</div> : null}

@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T02:17:15.541Z",
+  "version": 105,
+  "commit": "c1ae812c896c092221e28b637b43c0cfbc65454e",
+  "entries": [
+    {
+      "id": "find-skills",
+      "name": "find-skills",
+      "description": "Popular skill find-skills",
+      "type": "skill",
+      "digest": "sha256:52b4e2205e43f4c03fb46915941d575cc49c26526a5e6c21b1e1472828623677",
+      "version": "1.0.0",
+      "downloads": 3200000,
+      "tags": [
+        "skills",
+        "discovery",
+        "popular"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/skills/find-skills",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "grill-me",
+      "name": "grill-me",
+      "description": "Popular skill grill-me",
+      "type": "skill",
+      "digest": "sha256:bcb2e3b6f8f7d5c8dbc433b110acd6673d61a948199a025ff7259f46a46676e2",
+      "version": "1.0.1",
+      "downloads": 999200,
+      "tags": [
+        "requirements",
+        "clarification",
+        "popular"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "c21f82579fb65312d8e760cd73a5b464375c0170",
+        "path": "free/skills/grill-me",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "improve-codebase-architecture",
+      "name": "improve-codebase-architecture",
+      "description": "Popular skill improve-codebase-architecture",
+      "type": "skill",
+      "digest": "sha256:e62a6013cc8243555300d45d041cf515ebbd2f27a71d3fe6b607e06bdbdd1d18",
+      "version": "1.0.1",
+      "downloads": 819100,
+      "tags": [
+        "architecture",
+        "codebase",
+        "popular"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "c21f82579fb65312d8e760cd73a5b464375c0170",
+        "path": "free/skills/improve-codebase-architecture",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "tdd",
+      "name": "tdd",
+      "description": "Popular skill tdd",
+      "type": "skill",
+      "digest": "sha256:3cc817a9c560a955be8931966cef9150b49b2eeb6931c0f178275b2526dbe3d7",
+      "version": "1.0.1",
+      "downloads": 791800,
+      "tags": [
+        "testing",
+        "tdd",
+        "popular"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "c21f82579fb65312d8e760cd73a5b464375c0170",
+        "path": "free/skills/tdd",
+        "format": "auto"
+      }
+    }
+  ]
+}

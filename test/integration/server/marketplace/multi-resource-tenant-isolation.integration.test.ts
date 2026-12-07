@@ -1,15 +1,20 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { CloudModule } from '@/server/api/cloud/cloud.module';
-import { CloudDeploymentEntity, CloudRunArtifactEntity, CloudRunEntity, CloudRunEventEntity } from '@/server/api/cloud/domain/entities/cloud-execution.entity';
-import { SecretMetadataEntity } from '@/server/api/cloud/domain/entities/secret-metadata.entity';
-import { WebhookEndpointEntity } from '@/server/api/cloud/domain/entities/webhook-endpoint.entity';
-import { SecretManagementService } from '@/server/api/cloud/domain/services/secret-management.service';
-import { WebhookEndpointService } from '@/server/api/cloud/domain/services/webhook-endpoint.service';
-import { TypeOrmCloudControlPlaneService } from '@/server/api/cloud/domain/typeorm-cloud-control-plane.service';
-import { CloudProjectMembershipContract } from '@/server/api/cloud-tasks/domain/contracts/cloud-project-membership.contract';
 import { ProjectRepository } from '@/server/api/projects/domain/repositories/project.repository';
+import { CloudModule } from '@/server/apps/coding-agents/cloud/cloud.module';
+import {
+  CloudDeploymentEntity,
+  CloudRunArtifactEntity,
+  CloudRunEntity,
+  CloudRunEventEntity,
+} from '@/server/apps/coding-agents/cloud/domain/entities/cloud-execution.entity';
+import { SecretMetadataEntity } from '@/server/apps/coding-agents/cloud/domain/entities/secret-metadata.entity';
+import { WebhookEndpointEntity } from '@/server/apps/coding-agents/cloud/domain/entities/webhook-endpoint.entity';
+import { SecretManagementService } from '@/server/apps/coding-agents/cloud/domain/services/secret-management.service';
+import { WebhookEndpointService } from '@/server/apps/coding-agents/cloud/domain/services/webhook-endpoint.service';
+import { TypeOrmCloudControlPlaneService } from '@/server/apps/coding-agents/cloud/domain/typeorm-cloud-control-plane.service';
+import { CloudProjectMembershipContract } from '@/server/apps/coding-agents/cloud-tasks/domain/contracts/cloud-project-membership.contract';
 import { createTestApp } from './setup';
 
 let app: INestApplication | undefined;

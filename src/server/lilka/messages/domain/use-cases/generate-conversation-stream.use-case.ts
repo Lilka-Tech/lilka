@@ -4,6 +4,7 @@ import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { GoalCommandService } from '@/server/lilka/goals/domain/services/goal-command.service';
 import { HarnessCheckpointService } from '@/server/lilka/harness/application/services/harness-checkpoint.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
@@ -95,6 +96,8 @@ type DeliveryRecoveryContext = {
   sessionContext: string | null;
 };
 
+type DirectiveResolution = Awaited<ReturnType<PromptDirectiveResolverService['resolve']>>;
+
 @Injectable()
 export class GenerateConversationStreamUseCase {
   constructor(
@@ -132,6 +135,7 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly removedTelemetrySlot?: never,
     @Optional() private readonly freeReadiness?: FreeResourceReadinessService,
     @Optional() private readonly transcriptSources?: JournalTranscriptSourceService,
+    @Optional() private readonly goalCommand?: GoalCommandService,
   ) {}
 
   private withTurnHookConversationContext(base?: string, turnHook?: string | null): string | undefined {
@@ -385,7 +389,7 @@ export class GenerateConversationStreamUseCase {
       this.resetIdleTimers();
     }
 
-    const [resolvedPrompt, attachmentParts, userSettings] = await Promise.all([
+    const [directivePrompt, goalCommandResolution, attachmentParts, userSettings] = await Promise.all([
       this.promptDirectiveResolver.resolve(
         input.userPrompt,
         (conversation.projectId ?? input.projectId) as UUID | null | undefined,
@@ -393,9 +397,29 @@ export class GenerateConversationStreamUseCase {
         input.commandOrigin,
         ...(input.commandName !== undefined ? ([input.commandName] as [string]) : []),
       ),
+      this.goalCommand
+        ? this.goalCommand.resolve({
+            prompt: input.userPrompt,
+            conversationId,
+            conversationKind: conversation.kind,
+            projectId: conversation.projectId ?? input.projectId ?? null,
+            runId: generationRunId,
+            hasExplicitCommand: Boolean(input.commandId || input.commandOrigin || input.deliveryRecovery || input.resumeUserMessageId),
+          })
+        : Promise.resolve(null),
       this.localAttachmentResolver.resolve(input.attachments ?? [], agent.model),
       this.userSettingsService.getOrCreateDefault(),
     ]);
+    const resolvedPrompt: DirectiveResolution = goalCommandResolution
+      ? {
+          originalPrompt: input.userPrompt,
+          prompt: goalCommandResolution.prompt,
+          parts: [],
+          explicitSkills: [],
+          fileMentions: [],
+        }
+      : directivePrompt;
+    const persistedPrompt = goalCommandResolution?.displayPrompt ?? null;
     const activeAccountId = input.accountUserId ?? userSettings.activeAccountId ?? null;
     const privateMemoryPrincipal = input.accountUserId ?? resolvePrivateMemoryPrincipal(userSettings);
     // Authorship is embedded on the message and frozen at send time: a stable id
@@ -408,6 +432,9 @@ export class GenerateConversationStreamUseCase {
     const parsedPrompt: ParsedUserPrompt[] = input.deliveryRecovery
       ? recoverySnapshot!.parsedPrompt
       : [...this.userPromptParser.parse(resolvedPrompt.prompt), ...resolvedPrompt.parts, ...attachmentParts, ...(input.uploadedAttachmentParts ?? [])];
+    const persistedPromptParts: ParsedUserPrompt[] = persistedPrompt
+      ? [...this.userPromptParser.parse(persistedPrompt), ...attachmentParts, ...(input.uploadedAttachmentParts ?? [])]
+      : parsedPrompt;
     let acpPromptPartsPromise: Promise<ParsedUserPrompt[]> | null = null;
     const resolveAcpPrompt = async (): Promise<string> => {
       if (!agent.model?.inputModalities?.includes('audio') || !input.attachments?.length) return this.toAcpUserPrompt(parsedPrompt);
@@ -511,7 +538,7 @@ export class GenerateConversationStreamUseCase {
       resumedUser ??
       (await this.messagesRepository.createUserConversationMessage(
         conversationId,
-        parsedPrompt,
+        persistedPromptParts,
         authorIdentity.authorId as UUID,
         generationRunId,
         authorIdentity.authorName,
@@ -528,6 +555,14 @@ export class GenerateConversationStreamUseCase {
               }
             : {}),
           ...(input.conversationMessage ? { conversationMessage: input.conversationMessage } : {}),
+        },
+      });
+    }
+    if (!resumedUser && input.lifecycleTrigger === 'goal') {
+      await this.messagesRepository.updateMessage(userMessage.id, {
+        providerMetadata: {
+          ...(userMessage.providerMetadata ?? {}),
+          goalContinuation: { version: 1 },
         },
       });
     }

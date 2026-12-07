@@ -40,7 +40,10 @@ export async function seedQualitySmoke({
   loopback(modelFixture.baseUrl);
   if (!isAbsolute(workspace)) throw new Error('SEED_WORKSPACE_MUST_BE_ABSOLUTE');
   if (acpFixture && (!isAbsolute(acpFixture.command) || !client.acpRouter)) throw new Error('SEED_ACP_COMMAND_OR_ROUTER_INVALID');
-  const projectId = identity(await client.projectRouter.createProject.mutate({ name: `Desktop fixture project (${workspace.split('/').at(-1)})`, localFolderPath: workspace }), 'PROJECT');
+  const projectId = identity(
+    await client.projectRouter.createProject.mutate({ name: `Desktop fixture project (${workspace.split('/').at(-1)})`, localFolderPath: workspace }),
+    'PROJECT',
+  );
   const providerId = identity(
     await client.providerRouter.createProvider.mutate({
       name: 'desktop-http-fixture',

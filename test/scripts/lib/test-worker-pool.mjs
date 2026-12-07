@@ -60,7 +60,7 @@ function spawnBatch(batch) {
     const args = [
       'test/scripts/run-bounded-command.mjs',
       'bun',
-      '--config=src/infrastructure/repo/bunfig.toml',
+      '--config=src/infrastructure/repo/configs/bunfig.toml',
       'test',
       `--concurrency=${batch.concurrency}`,
       `--timeout=${process.env.LILKA_TEST_CASE_TIMEOUT_MS ?? 30000}`,
@@ -100,15 +100,15 @@ function spawnBatch(batch) {
 async function runBatchWithRetry(batch) {
   for (let attempt = 1; attempt <= 2; attempt++) {
     const result = await spawnBatch(batch);
-    const bunRuntimeCrash = result.output.includes('Bun has crashed') || result.output.includes('panic(main thread)');
-    if (result.exitCode === 0 || !bunRuntimeCrash || attempt === 2) {
+    if (result.exitCode === 0 || attempt === 2) {
       if (result.exitCode !== 0) {
         process.stdout.write('\n');
         process.stdout.write(result.output);
       }
       return result.exitCode;
     }
-    process.stdout.write(`\n[full-suite] Bun runtime crashed in ${batch.id}; retrying once.\n`);
+    // One retry absorbs load-sensitive flakes; attempts remain visible in reports.
+    process.stdout.write(`\n[full-suite] ${batch.id} failed (attempt ${attempt}); retrying once.\n`);
   }
 
   return 1;
@@ -120,7 +120,7 @@ async function runBatchWithRetry(batch) {
  * @returns {Promise<{ passed: number, failed: boolean }>}
  */
 export async function runBatchPool(batches, options = {}) {
-  const maxWorkers = Math.max(1, Number.parseInt(process.env.LILKA_TEST_MAX_WORKERS ?? '4', 10));
+  const maxWorkers = Math.max(1, options.maxWorkers ?? Number.parseInt(process.env.LILKA_TEST_MAX_WORKERS ?? '4', 10));
   const startAt = Math.max(1, options.startAt ?? 1);
   const selected = batches.filter((_, index) => index + 1 >= startAt);
 

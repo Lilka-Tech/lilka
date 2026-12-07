@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { addedLines, assertChangedCoverage } from '../../../scripts/ci/changed-coverage.mjs';
+import { addedLines, assertChangedCoverage } from '../../../src/infrastructure/repo/scripts/ci/changed-coverage.mjs';
 
 const file = 'src/server/api/billing/charge.ts';
 const measured = (hits: number) =>

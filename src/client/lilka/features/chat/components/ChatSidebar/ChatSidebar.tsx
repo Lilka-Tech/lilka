@@ -596,10 +596,15 @@ export function NewConversationButton({
       const target = event.target as Node | null;
       if (target && !anchorRef.current?.contains(target) && !worktreeMenuRef.current?.contains(target)) closeWorktreeMenu();
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeWorktreeMenu();
+    };
     document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
     };
   }, [worktreeMenuOpen, closeWorktreeMenu]);
 

@@ -1,7 +1,5 @@
 import { Module } from '@nestjs/common';
-import { AgencyCatalogModule } from '../agency-catalog/agency-catalog.module';
 import { AuthModule } from '../auth/auth.module';
-import { SkillCatalogModule } from '../skill-catalog/skill-catalog.module';
 import { ListingLookupContract } from './domain/contracts/listing-lookup.contract';
 import { GetSellerProfileUseCase } from './domain/use-cases/get-seller-profile.use-case';
 import { GetUserPreferencesUseCase } from './domain/use-cases/get-user-preferences.use-case';
@@ -12,7 +10,7 @@ import { ListingLookupAdapter } from './outbound/adapters/listing-lookup.adapter
 import { UserAccountsModule } from './user-accounts.module';
 
 @Module({
-  imports: [AuthModule, UserAccountsModule, AgencyCatalogModule, SkillCatalogModule],
+  imports: [AuthModule, UserAccountsModule],
   providers: [
     UserRouter,
     UpdateUserProfileUseCase,

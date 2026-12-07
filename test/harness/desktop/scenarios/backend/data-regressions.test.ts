@@ -73,21 +73,6 @@ describe('D01 D02 D04 regressions; D03 disk-cache partial acceptance', () => {
   });
 });
 
-it('D01 existing-db lookup migration is idempotent and preserves files', async () => {
-  const fixture = await createDataFixture(root('legacy-index'));
-  try {
-    const { migrateSkillFileLookupSchema } = await import('../../../../../src/server/lilka/bootstrap/initialize-lilka-data-source');
-    await fixture.db.query('DROP INDEX "IDX_skill_file_entity_skillId"');
-    await migrateSkillFileLookupSchema(fixture.db);
-    await migrateSkillFileLookupSchema(fixture.db);
-    expect((await fixture.db.query('SELECT COUNT(*) count FROM skill_file_entity'))[0].count).toBe(fixture.dataset.manifest.totalFiles);
-    const plan = await fixture.db.query('EXPLAIN QUERY PLAN SELECT * FROM skill_file_entity WHERE skillId=?', [fixture.dataset.skills[0].id]);
-    expect(plan.some((row: { detail: string }) => /USING INDEX/.test(row.detail))).toBe(true);
-  } finally {
-    await fixture.db.destroy();
-  }
-});
-
 it('D01 large IN batches preserve all files and missing/duplicate ID semantics', async () => {
   const fixture = await createDataFixture(root('batch-boundary'), 'representative');
   try {

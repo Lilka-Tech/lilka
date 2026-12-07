@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   digestMarketplaceCatalog,
   LilkaMarketplaceMetadataVerifier,
+  PINNED_ROOT_JWK,
 } from '@/server/lilka/skills/outbound/adapters/catalog/lilka-marketplace-metadata.verifier';
 
 describe('Lilka marketplace metadata verifier', () => {
+  it('pins the same Ed25519 root committed under the marketplace metadata', () => {
+    const root = JSON.parse(readFileSync(join(process.cwd(), 'src/assets/marketplace/metadata/root.json'), 'utf8'));
+    expect(root.signed.keys['root-1']).toEqual(PINNED_ROOT_JWK);
+  });
   it.each([
     undefined,
     '',

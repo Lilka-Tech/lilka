@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test';
-import { FailClosedRunnerArtifactPublisher } from '@/server/runner/domain/runner-artifact.publisher';
-import { RunnerLoopService } from '@/server/runner/domain/runner-loop.service';
+import { FailClosedRunnerArtifactPublisher } from '@/server/apps/coding-agents/runner/domain/runner-artifact.publisher';
+import { RunnerLoopService } from '@/server/apps/coding-agents/runner/domain/runner-loop.service';
 
 for (const fault of ['heartbeat', 'cancellation'] as const)
   it(`contains ${fault} database rejection and aborts work without an unhandled timer promise`, async () => {

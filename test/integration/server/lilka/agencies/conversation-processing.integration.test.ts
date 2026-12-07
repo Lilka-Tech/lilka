@@ -333,6 +333,7 @@ describe('COMP-08/11/13/15/16 persisted conversation processing', () => {
       conversationId: f.conversation.id,
     });
     expect(first.events[0]!.routes[1]!.status).toBe('proposed');
+    const proposalId = first.events[0]!.routes[1]!.proposalId;
     options.novelty = 'no';
     await db.getRepository(MessageEntity).save({
       conversationId: f.conversation.id,
@@ -343,10 +344,9 @@ describe('COMP-08/11/13/15/16 persisted conversation processing', () => {
       agencyId: f.agency.id,
       conversationId: f.conversation.id,
     });
-    expect(second.events[1]!.routes[1]!).toMatchObject({
-      status: 'no_action',
-      reason: 'Equivalent information or proposal already exists',
-    });
+    expect(second.events[1]!.routes[1]!.status).toBeOneOf(['abstained', 'no_action']);
+    expect(second.events[1]!.routes[1]!.reason).toMatch(/Existing proposal|Equivalent information/);
+    if (second.events[1]!.routes[1]!.status === 'abstained') expect(second.events[1]!.routes[1]!.proposalId).toBe(proposalId);
     expect(await db.getRepository(ImprovementProposalEntity).count()).toBe(1);
     const noveltyRequest = f.captured.find((request) => request.space.questions[0]?.id === 'novelty');
     expect(noveltyRequest.state.goal).toContain('Project A adopted the evidence-based release check');

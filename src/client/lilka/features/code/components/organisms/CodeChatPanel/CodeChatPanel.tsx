@@ -16,6 +16,7 @@ import { resolveChatAgentSelection } from '@/client/lilka/components/molecules/A
 import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from '@/client/lilka/features/chat/components/ChatComposer';
+import { GoalBar } from '@/client/lilka/features/chat/components/GoalBar';
 import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList';
 import { uploadAttachments } from '@/client/lilka/features/chat/uploadAttachments';
 import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
@@ -686,6 +687,7 @@ function ActiveAgentChat({
 
   return (
     <>
+      <GoalBar conversationId={conversationId} isGenerating={isGenerating} />
       <MessagesList conversation={conversationForList} streaming={streaming} onRespondToAcpUserPrompt={respondToAcpUserPrompt} />
 
       {error && (
@@ -729,6 +731,7 @@ function ActiveAgentChat({
         onAttachmentsChange={onAttachmentsChange}
         onSend={handleSend}
         onQueue={handleQueue}
+        goalEnabled={Boolean(projectScope?.projectId)}
         queuedMessages={queuedMessages}
         onUpdateQueuedMessage={updateQueuedMessage}
         onRemoveQueuedMessage={removeQueuedMessage}

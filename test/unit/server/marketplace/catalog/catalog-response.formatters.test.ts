@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'bun:test';
-import type { AgencyCatalogEntryEntity } from '@server/api/agency-catalog/domain/entities/agency-catalog-entry.entity';
+import type { AgencyCatalogEntryEntity } from '@server/marketplace/agency-catalog/domain/entities/agency-catalog-entry.entity';
 import {
   toAgencyCatalogDownloadOutput,
   toAgencyCatalogListingOutput,
   toBrowseAgencyCatalogOutput,
-} from '@server/api/agency-catalog/inbound/formatters/agency-catalog-response.formatter';
-import type { SkillCatalogEntryEntity } from '@server/api/skill-catalog/domain/entities/skill-catalog-entry.entity';
-import { toSkillCatalogDownloadOutput, toSkillCatalogListingOutput } from '@server/api/skill-catalog/inbound/formatters/skill-catalog-response.formatter';
+} from '@server/marketplace/agency-catalog/inbound/formatters/agency-catalog-response.formatter';
+import type { SkillCatalogEntryEntity } from '@server/marketplace/skill-catalog/domain/entities/skill-catalog-entry.entity';
+import {
+  toSkillCatalogDownloadOutput,
+  toSkillCatalogListingOutput,
+} from '@server/marketplace/skill-catalog/inbound/formatters/skill-catalog-response.formatter';
 
 function agency(overrides: Partial<AgencyCatalogEntryEntity> = {}): AgencyCatalogEntryEntity {
   return {

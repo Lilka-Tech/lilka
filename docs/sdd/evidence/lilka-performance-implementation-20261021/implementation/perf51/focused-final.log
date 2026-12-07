@@ -1,4 +1,0 @@
-PASSED test/unit/server/lilka/modules/messages/outbound/adapters/acp-cooperative-cancel.test.ts (12 pass, 0 fail) 2810ms
-PASSED test/unit/server/lilka/modules/messages/outbound/adapters/acp-stream.adapter.test.ts (67 pass, 0 fail) 5471ms
-PASSED test/harness/desktop/scenarios/backend/acp-bounded-reader.test.ts (8 pass, 0 fail) 515ms
-{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/unit/server/lilka/modules/messages/outbound/adapters/acp-cooperative-cancel.test.ts","passed":12,"failed":0,"artifacts":"/private/tmp/lilka-quality-tVUiCk/artifacts"},{"status":"passed","file":"test/unit/server/lilka/modules/messages/outbound/adapters/acp-stream.adapter.test.ts","passed":67,"failed":0,"artifacts":"/private/tmp/lilka-quality-8uOW2Y/artifacts"},{"status":"passed","file":"test/harness/desktop/scenarios/backend/acp-bounded-reader.test.ts","passed":8,"failed":0,"artifacts":"/private/tmp/lilka-quality-pTpF7h/artifacts"}]}

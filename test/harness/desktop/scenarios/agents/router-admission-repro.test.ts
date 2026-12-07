@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { generateText } from 'ai';
+import { admittedLanguageModel, ExecutionAdmission } from '@/server/lilka/messages/domain/services/execution-admission';
 import { RouterModelFactory } from '@/server/lilka/models/domain/services/router-model.factory';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
-import { ExecutionAdmission, admittedLanguageModel } from '@/server/lilka/messages/domain/services/execution-admission';
 import { startModelFixture } from '../../fixtures/model-http';
 
 test('SC37 Router concrete candidates respect cap one without a composite-lease deadlock and preserve the final decision', async () => {

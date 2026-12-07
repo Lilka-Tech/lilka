@@ -1,14 +1,14 @@
 import { expect, test } from 'bun:test';
+import { startModelFixture } from '../fixtures/model-http/index';
 import {
-  createSoakFixtureCleanup,
-  restoreSoakConversationScope,
-  assertSoakIdleState,
   assertSoakCompletion,
-  createSoakPlan,
   assertSoakFixturePrefix,
+  assertSoakIdleState,
+  createSoakFixtureCleanup,
+  createSoakPlan,
+  restoreSoakConversationScope,
   soakCheckpointIdentity,
 } from './soak.mjs';
-import { startModelFixture } from '../fixtures/model-http/index';
 
 test('checkpoint callback receives the minute identity needed by the real team fixture', () => {
   for (const checkpoint of createSoakPlan(60).checkpoints)
@@ -128,11 +128,41 @@ test('SC32 idle guard rejects unexpected request immediately and completion refu
   expect(() => assertSoakCompletion(plan, manifest, 3600000, abort.signal)).toThrow('outer deadline');
 });
 
-test('SC32 supplemental ACP/team navigation is restored to exact main scope before editor or next cycle',async()=>{
- const calls:string[]=[];let hash='#/projects/ACP/work?conversation=ACP';
- const page:any={evaluate:async(_fn:any,route:string)=>{hash=route;calls.push('navigate:'+route);},waitForFunction:async(_fn:any,route:string)=>{expect(hash).toBe(route);calls.push('route-ready');},getByRole:(role:string)=>({waitFor:async()=>{expect(role).toBe('textbox');calls.push('composer-ready');}}),locator:(selector:string)=>({first:()=>({waitFor:async()=>{expect(selector).toContain('data-view="files"');calls.push('files-ready');}})})};
- await restoreSoakConversationScope(page,{projectId:'MAIN',conversationId:'CONVERSATION'},new AbortController().signal);
- expect(calls).toEqual(['navigate:#/projects/MAIN/work?conversation=CONVERSATION','route-ready','composer-ready','files-ready']);
- hash='#/projects/TEAM/work?task=other';await restoreSoakConversationScope(page,{projectId:'MAIN',conversationId:'CONVERSATION'});expect(hash).toBe('#/projects/MAIN/work?conversation=CONVERSATION');
- const abort=new AbortController();abort.abort(Error('STOP'));const previous=calls.length;await expect(restoreSoakConversationScope(page,{projectId:'MAIN',conversationId:'CONVERSATION'},abort.signal)).rejects.toThrow('STOP');expect(calls).toHaveLength(previous);
+test('SC32 supplemental ACP/team navigation is restored to exact main scope before editor or next cycle', async () => {
+  const calls: string[] = [];
+  let hash = '#/projects/ACP/work?conversation=ACP';
+  const page: any = {
+    evaluate: async (_fn: any, route: string) => {
+      hash = route;
+      calls.push('navigate:' + route);
+    },
+    waitForFunction: async (_fn: any, route: string) => {
+      expect(hash).toBe(route);
+      calls.push('route-ready');
+    },
+    getByRole: (role: string) => ({
+      waitFor: async () => {
+        expect(role).toBe('textbox');
+        calls.push('composer-ready');
+      },
+    }),
+    locator: (selector: string) => ({
+      first: () => ({
+        waitFor: async () => {
+          expect(selector).toContain('data-view="files"');
+          calls.push('files-ready');
+        },
+      }),
+    }),
+  };
+  await restoreSoakConversationScope(page, { projectId: 'MAIN', conversationId: 'CONVERSATION' }, new AbortController().signal);
+  expect(calls).toEqual(['navigate:#/projects/MAIN/work?conversation=CONVERSATION', 'route-ready', 'composer-ready', 'files-ready']);
+  hash = '#/projects/TEAM/work?task=other';
+  await restoreSoakConversationScope(page, { projectId: 'MAIN', conversationId: 'CONVERSATION' });
+  expect(hash).toBe('#/projects/MAIN/work?conversation=CONVERSATION');
+  const abort = new AbortController();
+  abort.abort(Error('STOP'));
+  const previous = calls.length;
+  await expect(restoreSoakConversationScope(page, { projectId: 'MAIN', conversationId: 'CONVERSATION' }, abort.signal)).rejects.toThrow('STOP');
+  expect(calls).toHaveLength(previous);
 });

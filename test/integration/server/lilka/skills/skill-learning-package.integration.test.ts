@@ -110,11 +110,12 @@ describe('learned skill package: disk SQLite, filesystem and isolated subprocess
       where: { id: skill.id },
       relations: ['files'],
     });
-    expect(persisted.promptTemplate).toContain('Before publishing follow original steps.');
-    expect(persisted.promptTemplate).toContain('Verify the published path');
+    const skillMarkdown = persisted.files.find((file) => file.path === 'SKILL.md')?.content ?? '';
+    expect(skillMarkdown).toContain('Before publishing follow original steps.');
+    expect(skillMarkdown).toContain('Verify the published path');
     expect(persisted.files).toHaveLength(4);
-    expect(persisted.promptTemplate).toContain('name: cds-publication');
-    expect(persisted.promptTemplate).toContain('description: Publish CDS/DGO');
+    expect(skillMarkdown).toContain('name: cds-publication');
+    expect(skillMarkdown).toContain('description: Publish CDS/DGO');
   });
   it('rejects cross-project changes and stale concurrent package versions without altering disk', async () => {
     const skill = await service.create({
@@ -325,7 +326,7 @@ it('materializes every existing SQLite package after a root change without impor
   const filesystem = new SkillFilesystemAdapter(logger);
   Object.defineProperty(filesystem, 'skillsDir', { value: join(root, '.agents/skills') });
   const sync = new SkillFileSyncService(logger, repo, fileRepo, filesystem, db);
-  const registry = new SkillsRegistry(logger, new QuerySkillsUseCase(logger, repo, new SkillValidatorService()), {} as never, sync);
+  const registry = new SkillsRegistry(logger, new QuerySkillsUseCase(logger, repo, new SkillValidatorService()), sync, db);
   await registry.runBootstrap();
   await registry.runBootstrap();
   expect(await readFile(join(root, '.agents/skills/projects/project-a/Existing CDS/SKILL.md'), 'utf8')).toBe(files[0].content);

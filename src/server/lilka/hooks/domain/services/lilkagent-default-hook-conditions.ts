@@ -24,10 +24,3 @@ export const LILKAGENT_TOOL_FAILURE_CONDITION: HookCondition = {
   op: 'all',
   conditions: [CONVERSATION, { op: 'eq', path: 'tool.status', value: 'error' }],
 };
-
-export const LEGACY_LILKAGENT_HOOK_SOURCE_KINDS = [
-  'lilkagent-memory-extraction-project-default',
-  'lilkagent-memory-extraction-user-default',
-  'lilkagent-conversation-improvement-default',
-  'lilkagent-conversation-title-default',
-] as const;

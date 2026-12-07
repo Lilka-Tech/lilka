@@ -1,11 +1,11 @@
-import { spawn, execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFile, writeFile, realpath, lstat } from 'node:fs/promises';
+import { lstat, readFile, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHarnessEnvironment } from './environment.mjs';
+import { hashFile, sourceFingerprint } from './packaged-runner.mjs';
 import { createHarnessSupervisor } from './supervisor.mjs';
-import { sourceFingerprint, hashFile } from './packaged-runner.mjs';
 
 const repoRoot = path.resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 const manifestPath = fileURLToPath(new URL('../desktop-ci-manifest.json', import.meta.url));

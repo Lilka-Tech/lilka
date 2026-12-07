@@ -82,7 +82,7 @@ describe('CreateTaskUseCase', () => {
     } as never;
     const useCase = new CreateTaskUseCase(repository, executor, agencies, steps, logger, projects, worktrees, venue, cloud);
     await expect(
-      useCase.execute({ type: TaskType.RAW, projectId: 'project-1', newWorktreeBaseBranches: { '/repo': 'main' }, autoStart: false }),
+      useCase.execute({ type: TaskType.RAW, projectId: 'project-1', workspace: { mode: 'isolated', baseBranches: { '/repo': 'main' } }, autoStart: false }),
     ).rejects.toThrow('db failed');
     expect(calls).toEqual(['provision', 'persist', 'rollback']);
   });

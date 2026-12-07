@@ -6,6 +6,7 @@ import { UsageMeterExportService } from './usage-meter-export.service';
 export class BillingReconciliationWorkerService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(BillingReconciliationWorkerService.name);
   private timer?: ReturnType<typeof setInterval>;
+  private running = false;
 
   constructor(
     private readonly events: StripeEventService,
@@ -23,6 +24,9 @@ export class BillingReconciliationWorkerService implements OnApplicationBootstra
   }
 
   private async run(): Promise<void> {
+    // Never overlap two reconciliations over the same provider events.
+    if (this.running) return;
+    this.running = true;
     try {
       const result = await this.events.reconcile();
       if (result.processed || result.deadLettered) this.logger.log(result);
@@ -30,6 +34,8 @@ export class BillingReconciliationWorkerService implements OnApplicationBootstra
       if (meter.exported) this.logger.log(meter);
     } catch (error) {
       this.logger.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.running = false;
     }
   }
 }

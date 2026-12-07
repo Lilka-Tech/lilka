@@ -1,9 +1,0 @@
-bun test v1.4.2 (744846f84)
-
-test/harness/desktop/tests/contracts/acp-process-ownership.test.ts:
-(pass) ACP manager confirms actual owned subtree under inherited H01 policy [1283.78ms]
-
- 1 pass
- 0 fail
- 3 expect() calls
-Ran 1 test across 1 file. [1293.00ms]

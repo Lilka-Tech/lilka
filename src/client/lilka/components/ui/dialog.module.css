@@ -1,0 +1,129 @@
+/* Native <dialog> owns behavior (focus trap, inert background, top layer);
+   this module only defines the visual frame. */
+
+.dialog {
+  border: 0;
+  padding: 0;
+  margin: auto;
+  max-width: none;
+  max-height: none;
+  background: transparent;
+  color: var(--lk-fg);
+  font-family: var(--lk-ff);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow: visible;
+}
+
+.dialog::backdrop {
+  background: oklch(0.12 0.01 300 / 0.5);
+}
+
+.dialog[data-placement="top-right"] {
+  margin: 48px 12px auto auto;
+}
+
+.frame {
+  display: flex;
+  flex-direction: column;
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow: hidden;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-lg);
+  background: var(--lk-panel-solid);
+  box-shadow: var(--lk-sh-pop);
+  color: var(--lk-fg);
+  text-align: left;
+}
+
+.frame[data-size="sm"] {
+  width: min(400px, calc(100vw - 32px));
+}
+.frame[data-size="md"] {
+  width: min(520px, calc(100vw - 32px));
+}
+.frame[data-size="lg"] {
+  width: min(680px, calc(100vw - 32px));
+}
+.frame[data-size="xl"] {
+  width: min(920px, calc(100vw - 32px));
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--lk-divider);
+}
+
+.heading {
+  min-width: 0;
+  flex: 1;
+}
+
+.title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--lk-fg);
+  overflow-wrap: anywhere;
+}
+
+.description {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--lk-fg-3);
+  overflow-wrap: anywhere;
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lk-r-xs);
+  background: transparent;
+  color: var(--lk-fg-3);
+  cursor: pointer;
+}
+
+.close:hover:not(:disabled) {
+  background: var(--lk-bg-3);
+  color: var(--lk-fg);
+}
+
+.close:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.body {
+  min-width: 0;
+  padding: 16px;
+  overflow: auto;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--lk-fg-2);
+}
+
+.bodyBare {
+  padding-top: 16px;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--lk-divider);
+  background: var(--lk-bg-2);
+}

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises';
+import { lstat, mkdir, open, readFile, rename, rm, unlink } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PortableDocumentCodec } from '../portable/portable-document.codec';
@@ -55,9 +55,15 @@ export class PortableHistoryProjectionService {
     return `conversations/${this.safeId(input.id)}/conversation.md`;
   }
 
-  async writeConversationRevision(portableRoot: string, input: PortableConversationMetadata, guard?: ConversationMetadataWriteGuard): Promise<string | null> {
+  async writeConversationRevision(
+    portableRoot: string,
+    input: PortableConversationMetadata,
+    guard?: ConversationMetadataWriteGuard,
+    relativeDirectory?: string,
+  ): Promise<string | null> {
     const id = this.safeId(input.id);
-    return this.atomicWrite(portableRoot, `conversations/${id}/conversation.md`, this.markdown('conversation', { ...input }, input.summary ?? ''), guard);
+    const directory = relativeDirectory ?? `conversations/${id}`;
+    return this.atomicWrite(portableRoot, `${directory}/conversation.md`, this.markdown('conversation', { ...input }, input.summary ?? ''), guard);
   }
 
   appendMessage(
@@ -65,9 +71,10 @@ export class PortableHistoryProjectionService {
     conversationId: string,
     input: Omit<PortableJournalRecord, 'schemaVersion' | 'contentDigest' | 'kind' | 'aggregateId'>,
     options: PortableJournalAppendOptions = {},
+    relativeDirectory?: string,
   ) {
     const id = this.safeId(conversationId);
-    return this.append(portableRoot, `conversations/${id}/messages.ndjson`, 'message', conversationId, input, options);
+    return this.append(portableRoot, `${relativeDirectory ?? `conversations/${id}`}/messages.ndjson`, 'message', conversationId, input, options);
   }
 
   appendConversationTrace(
@@ -75,9 +82,25 @@ export class PortableHistoryProjectionService {
     conversationId: string,
     input: Omit<PortableJournalRecord, 'schemaVersion' | 'contentDigest' | 'kind' | 'aggregateId'>,
     options: PortableJournalAppendOptions = {},
+    relativeDirectory?: string,
   ) {
     const id = this.safeId(conversationId);
-    return this.append(portableRoot, `conversations/${id}/traces.ndjson`, 'trace', conversationId, input, options);
+    return this.append(portableRoot, `${relativeDirectory ?? `conversations/${id}`}/traces.ndjson`, 'trace', conversationId, input, options);
+  }
+
+  /** Removes a legacy flat child conversation directory after it moved under its parent. */
+  async removeConversationDirectory(portableRoot: string, conversationId: string): Promise<void> {
+    const id = this.safeId(conversationId);
+    const root = resolve(portableRoot);
+    const target = resolve(root, 'conversations', id);
+    if (!target.startsWith(`${root}${sep}`)) throw new Error(`Portable conversation path escapes root: ${conversationId}`);
+    const details = await lstat(target).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    });
+    if (!details) return;
+    await this.journals.assertNoSymlinkComponents(root, target);
+    await withPortableRootLock(dirname(target), () => rm(target, { recursive: true, force: true }), `.${id}.remove.lock`);
   }
 
   async writeTerminalTask(portableRoot: string, input: PortableAgencyTaskMetadata): Promise<string> {

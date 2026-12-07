@@ -4,7 +4,6 @@ import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity'
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { LILKA_FREE_MODEL_NAME, LilkaFreeSeed } from '@/server/lilka/providers/outbound/seed/lilka-free.seed';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
-import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 /** In-memory repository double keyed by entity target, sufficient for the seed's access pattern. */
 function makeManager() {
@@ -83,32 +82,5 @@ describe('LilkaFreeSeed', () => {
 
     expect((store.get(ProviderEntity) ?? []).filter((p) => p.name === 'custom-models')).toHaveLength(1);
     expect((store.get(ModelEntity) ?? []).filter((m: ModelEntity) => m.name === LILKA_FREE_MODEL_NAME)).toHaveLength(1);
-  });
-
-  it('converges a legacy provider row to the free facade', async () => {
-    const { seed, store } = makeSeed();
-    (store.get(ProviderEntity) ?? []).push({
-      id: 'legacy',
-      name: ProviderName.LILKA_FREE,
-      baseUrl: '',
-      billingMode: ProviderBillingMode.UNKNOWN,
-      configurationRequired: true,
-    } as ProviderEntity);
-
-    const legacyModel = {
-      id: 'preserved-model',
-      name: LILKA_FREE_MODEL_NAME,
-      provider: (store.get(ProviderEntity) ?? [])[0],
-      executionSequence: [{ type: 'acp', id: 'user-connection' }],
-    };
-    (store.get(ModelEntity) ?? []).push(legacyModel);
-    const { provider, model } = await seed.seed();
-
-    expect(provider.name).toBe('custom-models');
-    expect(model.id).toBe('preserved-model');
-    expect(model.executionSequence).toEqual([{ type: 'acp', id: 'user-connection' }]);
-    expect((store.get(ProviderEntity) ?? []).some((entry) => entry.name === ProviderName.LILKA_FREE)).toBe(false);
-    expect(provider.billingMode).toBe(ProviderBillingMode.UNKNOWN);
-    expect(provider.configurationRequired).toBe(false);
   });
 });

@@ -60,11 +60,11 @@ it('model is visible without profile-language flag; explicit consent and cancel 
       select.dispatchEvent(new browser.Event('change', { bubbles: true }));
     });
     expect(writes).toEqual([{ id: 'settings', transcriptionWhisperModel: 'tiny' }]);
-    browser.confirm = () => false;
     await act(async () => [...host.querySelectorAll('button')].find((x) => x.textContent === 'Download selected model')!.click());
+    await act(async () => [...host.querySelectorAll('dialog button')].find((x) => x.textContent === 'Cancel')!.click());
     expect(requests.some((x) => x.method === 'POST')).toBe(false);
-    browser.confirm = () => true;
     await act(async () => [...host.querySelectorAll('button')].find((x) => x.textContent === 'Download selected model')!.click());
+    await act(async () => [...host.querySelectorAll('dialog button')].find((x) => x.textContent === 'Download selected model')!.click());
     expect(requests.find((x) => x.method === 'POST')?.body).toBe(JSON.stringify({ confirmDownload: true }));
     await act(async () => [...host.querySelectorAll('button')].find((x) => x.textContent === 'Cancel download')!.click());
     expect(requests.some((x) => x.method === 'DELETE' && x.url.includes('/base/download'))).toBe(true);

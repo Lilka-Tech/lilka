@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import type { HealthOutput } from 'fallow/types';
 import type { DiagnoseResult as NestjsDoctorResult } from 'nestjs-doctor/api';
 import type { JsonReport as ReactDoctorReport } from 'react-doctor/api';
-import { assertQualityBaseline, qualitySnapshot } from '../../../scripts/ci/quality-ratchet.mjs';
+import { assertQualityBaseline, qualitySnapshot } from '../../../src/infrastructure/repo/scripts/ci/quality-ratchet.mjs';
 
 interface HealthGates {
   reactDoctor: { minimumScore: number; maximumErrors: number };
@@ -59,13 +59,18 @@ console.log(
   `React Doctor: ${react.summary.score}/100, ${react.summary.errorCount} errors, ${react.summary.warningCount} warnings in ${react.summary.affectedFileCount} files`,
 );
 
-const nest = runJson<NestjsDoctorResult & NestHealthReport>('nestjs-doctor', ['src/server', '--json']);
+const nest = runJson<NestjsDoctorResult & NestHealthReport>('nestjs-doctor', [
+  'src/server',
+  '--json',
+  '--config',
+  'src/infrastructure/repo/configs/doctor.config.json',
+]);
 if (nest.score.value < gates.nestjsDoctor.minimumScore) failures.push(`NestJS Doctor score ${nest.score.value} is below ${gates.nestjsDoctor.minimumScore}`);
 if (nest.summary.errors > gates.nestjsDoctor.maximumErrors)
   failures.push(`NestJS Doctor errors ${nest.summary.errors} exceed ${gates.nestjsDoctor.maximumErrors}`);
 console.log(`NestJS Doctor: ${nest.score.value}/100 (${nest.score.label}), ${nest.summary.errors} errors, ${nest.summary.warnings} warnings`);
 
-const fallow = runJson<HealthOutput>('fallow', ['health', '--format', 'json', '--quiet']);
+const fallow = runJson<HealthOutput>('fallow', ['health', '--format', 'json', '--quiet', '--config', 'src/infrastructure/repo/configs/.fallowrc.json']);
 if (!fallow.health_score) throw new Error('Fallow did not return a health score');
 if (fallow.health_score.score < gates.fallow.minimumScore)
   failures.push(`Fallow health score ${fallow.health_score.score} is below ${gates.fallow.minimumScore}`);

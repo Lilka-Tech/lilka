@@ -134,10 +134,7 @@ export class MemoryEngineStoreService {
       if (input.scope.type === MemoryStoreScopeType.PROJECT) {
         const [table] = await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='agency_entity'");
         const agencies: Array<{ id: string }> = table
-          ? await manager.query('SELECT id FROM agency_entity WHERE COALESCE(projectId, originProjectId)=? AND name=? ORDER BY id', [
-              input.scope.id,
-              'Memory Extraction',
-            ])
+          ? await manager.query('SELECT id FROM agency_entity WHERE projectId=? AND name=? ORDER BY id', [input.scope.id, 'Memory Extraction'])
           : [];
         if (agencies.length === 1) {
           const document = structuredClone(revision.document);

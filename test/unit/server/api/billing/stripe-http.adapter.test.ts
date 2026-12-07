@@ -53,6 +53,7 @@ describe('StripeHttpAdapter', () => {
       tenantId: 'tenant-a',
       customerId: 'cus_1',
       priceId: 'price_pro',
+      quantity: 3,
       successUrl: 'https://app.example.com/success',
       cancelUrl: 'https://app.example.com/cancel',
     });
@@ -67,7 +68,7 @@ describe('StripeHttpAdapter', () => {
       mode: 'subscription',
       customer: 'cus_1',
       'line_items[0][price]': 'price_pro',
-      'line_items[0][quantity]': '1',
+      'line_items[0][quantity]': '3',
       success_url: 'https://app.example.com/success',
       cancel_url: 'https://app.example.com/cancel',
       'subscription_data[metadata][tenant_id]': 'tenant-a',
@@ -85,6 +86,7 @@ describe('StripeHttpAdapter', () => {
       tenantId: 'tenant-a',
       customerEmail: 'owner@example.com',
       priceId: 'price_pro',
+      quantity: 3,
       successUrl: 'https://app.example.com/success',
       cancelUrl: 'https://app.example.com/cancel',
     });
@@ -141,6 +143,7 @@ describe('StripeHttpAdapter', () => {
       tenantId: 'tenant-a',
       customerId: 'cus_1',
       priceId: 'price_pro',
+      quantity: 3,
       successUrl: 'https://app.example.com/success',
       cancelUrl: 'https://app.example.com/cancel',
     });

@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { SecretVaultJournalEntity } from '@/server/api/shared/secrets/entities/secret-vault-journal.entity';
+import { createConfiguredSecretVault } from '@/server/api/shared/secrets/secret-vault.factory';
+import { SecretVaultPort } from '@/server/api/shared/secrets/secret-vault.service';
+import { SecretVaultJournalService } from '@/server/api/shared/secrets/secret-vault-journal.service';
 import { BillingModule } from '../billing/billing.module';
-import { SecretVaultJournalEntity } from '../cloud/domain/entities/secret-vault-journal.entity';
-import { createConfiguredSecretVault } from '../cloud/domain/services/secret-vault.factory';
-import { SecretVaultPort } from '../cloud/domain/services/secret-vault.service';
-import { SecretVaultJournalService } from '../cloud/domain/services/secret-vault-journal.service';
 import { TenancyModule } from '../tenancy/tenancy.module';
 import { UserAccountsModule } from '../users/user-accounts.module';
 import { ProjectEntity } from './domain/entities/project.entity';

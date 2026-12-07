@@ -4,7 +4,7 @@ const TOOL_CATALOG_MUTATIONS = new Set([
   'saveTool', 'savePack', 'setSecret', 'removeSecret', 'bindMcp', 'approve',
   'setEnabled', 'applyRevocations', 'remove', 'removePack',
 ]);
-const HARNESS_CATALOG_MUTATIONS = new Set(['migrateV4', 'reconcile', 'decideTrust']);
+const HARNESS_CATALOG_MUTATIONS = new Set(['reconcile']);
 
 export function createQueryClient(): QueryClient {
   const queryClient = new QueryClient({

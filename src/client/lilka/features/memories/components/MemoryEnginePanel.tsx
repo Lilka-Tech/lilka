@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t } from '@/client/lilka/i18n';
 import { projectHarnessPath } from '@/client/lilka/lib/projectWorkspaceStorage';
@@ -51,6 +52,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
     ...(candidateState ? { state: candidateState } : {}),
   });
   const [draftId, setDraftId] = useState('');
+  const [pendingDraftId, setPendingDraftId] = useState<string | null>(null);
   const [legacyAgency, setLegacyAgency] = useState('');
   const selected = drafts.data?.find((draft) => draft.id === draftId);
   const [documentText, setDocumentText] = useState('');
@@ -331,9 +333,13 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
               value={draftId}
               disabled={busy}
               onChange={(event) => {
-                if (busy || (dirty && !window.confirm(t('memory.native.discard')))) return;
-                setDraftId(event.target.value);
-                setDirty(false);
+                const next = event.target.value;
+                if (busy) return;
+                if (dirty) {
+                  setPendingDraftId(next);
+                  return;
+                }
+                setDraftId(next);
                 setLocalError('');
                 setProposalId('');
               }}
@@ -558,6 +564,22 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
           ) : null}
         </section>
       </MemorySection>
+      <ConfirmDialog
+        isOpen={pendingDraftId !== null}
+        title={t('memory.engine.draft')}
+        message={t('memory.native.discard')}
+        variant="primary"
+        onConfirm={() => {
+          if (pendingDraftId !== null) {
+            setDraftId(pendingDraftId);
+            setDirty(false);
+            setLocalError('');
+            setProposalId('');
+          }
+          setPendingDraftId(null);
+        }}
+        onCancel={() => setPendingDraftId(null)}
+      />
       <LearningSignalsPanel target={target} />
     </>
   );

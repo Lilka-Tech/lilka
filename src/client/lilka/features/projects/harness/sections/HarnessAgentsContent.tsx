@@ -1,7 +1,8 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { SpotlightCard } from '@/client/lilka/components/react-bits/SpotlightCard/SpotlightCard';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
@@ -18,6 +19,7 @@ export function HarnessAgentsContent({ toast }: HarnessAgentsContentProps) {
   const navigate = useNavigate();
   const { scope, refetch: refetchProject } = useActiveProject();
   const { unlinkAgent } = useProjects();
+  const [pendingUnlink, setPendingUnlink] = useState<{ id: string; name: string } | null>(null);
   const projectId = scope?.projectId ?? '';
   const linkedAgents = scope?.linkedAgents ?? [];
 
@@ -51,39 +53,52 @@ export function HarnessAgentsContent({ toast }: HarnessAgentsContentProps) {
   }
 
   return (
-    <div className={styles.linkedResourceGrid}>
-      {linkedAgents.map((agent) => (
-        <SpotlightCard key={agent.id} className={styles.linkedResourceCard} role="article" aria-label={agent.name}>
-          <div className={styles.linkedResourceBody}>
-            <h2 className={styles.linkedResourceTitle} title={agent.name}>
-              {agent.name}
-            </h2>
-            <p className={styles.linkedResourceDescription} title={agent.description || undefined}>
-              {agent.description || uiText('console.no.description.583d8a')}
-            </p>
-          </div>
-          <div className={styles.linkedResourceFooter}>
-            <Button
-              variant="default"
-              size="sm"
-              onClick={() =>
-                window.confirm(uiText('harness.implementation.unlink', { name: agent.name })) &&
-                mutateProjectRelation(
-                  unlinkAgent,
-                  { projectId, agentId: agent.id },
-                  uiText('projects.agent.unlinked.from.project.c45761'),
-                  uiText('projects.failed.to.unlink.agent.020fd2'),
-                )
-              }
-              className={styles.unlinkResourceButton}
-              aria-label={`${uiText('components.unlink.cfb7f1')} ${agent.name}`}
-              disabled={unlinkAgent.isPending}
-            >
-              <Icon name="Trash" size="sm" /> {uiText('components.unlink.cfb7f1')}
-            </Button>
-          </div>
-        </SpotlightCard>
-      ))}
-    </div>
+    <>
+      <div className={styles.linkedResourceGrid}>
+        {linkedAgents.map((agent) => (
+          <SpotlightCard key={agent.id} className={styles.linkedResourceCard} role="article" aria-label={agent.name}>
+            <div className={styles.linkedResourceBody}>
+              <h2 className={styles.linkedResourceTitle} title={agent.name}>
+                {agent.name}
+              </h2>
+              <p className={styles.linkedResourceDescription} title={agent.description || undefined}>
+                {agent.description || uiText('console.no.description.583d8a')}
+              </p>
+            </div>
+            <div className={styles.linkedResourceFooter}>
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => setPendingUnlink({ id: agent.id, name: agent.name })}
+                className={styles.unlinkResourceButton}
+                aria-label={`${uiText('components.unlink.cfb7f1')} ${agent.name}`}
+                disabled={unlinkAgent.isPending}
+              >
+                <Icon name="Trash" size="sm" /> {uiText('components.unlink.cfb7f1')}
+              </Button>
+            </div>
+          </SpotlightCard>
+        ))}
+      </div>
+      <ConfirmDialog
+        isOpen={pendingUnlink !== null}
+        title={uiText('components.unlink.cfb7f1')}
+        message={pendingUnlink ? uiText('harness.implementation.unlink', { name: pendingUnlink.name }) : ''}
+        confirmLabel={uiText('components.unlink.cfb7f1')}
+        isPending={unlinkAgent.isPending}
+        errorMessage={unlinkAgent.error?.message ?? null}
+        onConfirm={() => {
+          if (!pendingUnlink) return;
+          mutateProjectRelation(
+            unlinkAgent,
+            { projectId, agentId: pendingUnlink.id },
+            uiText('projects.agent.unlinked.from.project.c45761'),
+            uiText('projects.failed.to.unlink.agent.020fd2'),
+          );
+          setPendingUnlink(null);
+        }}
+        onCancel={() => setPendingUnlink(null)}
+      />
+    </>
   );
 }

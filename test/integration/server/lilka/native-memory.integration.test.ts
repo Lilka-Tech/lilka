@@ -421,7 +421,7 @@ describe('native Harness packaging and reconciliation worker', () => {
     const migration = new NativeMemoryMigrationService(store, projection);
     const location = {
       resolve: async () => ({ project: input.project, harnessRoot: join(directory, '.agents') }),
-      resolvePortable: async () => ({ root: join(directory, '.agents'), migrationState: 'migrated' }),
+      resolvePortable: async () => ({ root: join(directory, '.agents'), migrationState: 'migrated', project: input.project }),
     };
     const bundles = new HarnessCloudBundleService(
       location as unknown as InstanceType<typeof HarnessLocationResolver>,

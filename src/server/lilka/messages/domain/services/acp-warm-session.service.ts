@@ -383,9 +383,13 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     if (entry.closePromise) return entry.closePromise;
     entry.releaseRequested = true;
     entry.closePromise = (async () => {
-      if (entry.connection) await this.acpStream.closeConnection(entry.connection, { closeSession: true, killProcess: true });
-      this.sessions.delete(warmSessionId);
-      if (this.keyIndex.get(entry.key) === warmSessionId) this.keyIndex.delete(entry.key);
+      try {
+        if (entry.connection) await this.acpStream.closeConnection(entry.connection, { closeSession: true, killProcess: true });
+      } finally {
+        // A failed close must not strand the conversation in "releasing" until restart.
+        this.sessions.delete(warmSessionId);
+        if (this.keyIndex.get(entry.key) === warmSessionId) this.keyIndex.delete(entry.key);
+      }
     })();
     try {
       await entry.closePromise;

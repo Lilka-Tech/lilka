@@ -3,6 +3,7 @@ import path from 'node:path';
 import { seedQualitySmoke } from '../fixtures/datasets/seed-api.ts';
 import { startModelFixture } from '../fixtures/model-http/index.ts';
 import { assertFileDatabaseOracle } from './quality-smoke.mjs';
+
 async function until(operation, signal) {
   const end = Date.now() + 20000;
   let last;
@@ -108,8 +109,7 @@ export async function verifyReconnect(context, registerFixture) {
   const final = snapshot();
   if (final.text !== a + b + c) throw new Error('Reconnect canonical journal differs from expected');
   for (const batch of committed.rows)
-    if (!final.rows.some((row) => row.id === batch.id && row.digest === batch.digest))
-      throw new Error('Reconnect rewrote committed journal identity');
+    if (!final.rows.some((row) => row.id === batch.id && row.digest === batch.digest)) throw new Error('Reconnect rewrote committed journal identity');
   return {
     status: 'passed',
     conversationId,

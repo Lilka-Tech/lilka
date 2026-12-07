@@ -14,6 +14,7 @@ export abstract class BillingRepository {
     status: SubscriptionStatus;
     providerCreatedAt: Date;
     periodEnd?: Date | null;
+    quantity?: number;
   }): Promise<void>;
   abstract recordProviderEvent(input: {
     id: string;

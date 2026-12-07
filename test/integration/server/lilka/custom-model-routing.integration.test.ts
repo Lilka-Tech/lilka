@@ -8,10 +8,9 @@ import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity'
 import { CustomModelService } from '@/server/lilka/models/domain/services/custom-model.service';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { ProvidersRepositoryAdapter } from '@/server/lilka/providers/outbound/adapters/providers.repository.adapter';
-import { LilkaFreeSeed } from '@/server/lilka/providers/outbound/seed/lilka-free.seed';
 import { createLilkaSqliteDataSource } from '../../../shared/lilka-sqlite-test-db';
 
-test('custom routes persist, expand model key identities and ACP order, and preserve the Free facade on edit', async () => {
+test('custom routes persist and expand model key identities and ACP order', async () => {
   const db = await createLilkaSqliteDataSource().initialize();
   try {
     const providers = db.getRepository(ProviderEntity);
@@ -75,23 +74,6 @@ test('custom routes persist, expand model key identities and ACP order, and pres
         executionSequence: [{ type: 'model', id: custom.id }],
       }),
     ).rejects.toThrow();
-    const freeProvider = await providers.save(providers.create({ name: 'lilka-free', baseUrl: '' }));
-    const free = await models.save(models.create({ name: 'Lilka Free', provider: freeProvider }));
-    const edited = await service.save({
-      id: free.id,
-      name: 'Rename ignored',
-      executionSequence: sequence,
-    });
-    expect(edited.name).toBe('Lilka Free');
-    expect(edited.provider.id).toBe(freeProvider.id);
-    expect(await service.sequence(free.id)).toEqual(sequence);
-    const rebootSeed = new LilkaFreeSeed(db);
-    const reseeded = await rebootSeed.seed();
-    expect(reseeded.model.id).toBe(free.id);
-    expect(reseeded.model.provider.name).toBe('custom-models');
-    expect(await providers.findOneBy({ name: 'lilka-free' })).toBeNull();
-    expect((await rebootSeed.seed()).model.id).toBe(free.id);
-    expect(await service.sequence(free.id)).toEqual(sequence);
     const providerRepository = new ProvidersRepositoryAdapter(logger as any, providers);
     await expect(providerRepository.update(provider.id, { credentials: [] })).rejects.toThrow('chave utilizada');
     expect((await providers.findOneByOrFail({ id: provider.id })).credentials?.length).toBe(1);

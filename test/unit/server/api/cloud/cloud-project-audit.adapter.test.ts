@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { CloudProjectAuditAdapter } from '@/server/api/cloud/outbound/cloud-project-audit.adapter';
+import { CloudProjectAuditAdapter } from '@/server/apps/coding-agents/cloud/outbound/cloud-project-audit.adapter';
 
 test('cloud audit persists the tenant, actor, action and project details as bound parameters', async () => {
   const query = mock(async (_sql: string, _parameters: unknown[]) => []);

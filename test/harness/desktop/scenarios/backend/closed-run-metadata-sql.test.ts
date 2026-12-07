@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
-import path from 'node:path';
 import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { DataSource, EntitySchema, getMetadataArgsStorage } from 'typeorm';
 import { ConversationGenerationRunEntity } from '@/server/lilka/messages/domain/entities/conversation-generation-run.entity';
 import { ConversationGenerationRunRepositoryAdapter } from '@/server/lilka/messages/outbound/adapters/conversation-generation-run.repository.adapter';
+
 const logger = { info() {}, debug() {}, warn() {}, error() {} };
 test('actual TypeORM run metadata never hydrates legacy closed trace/observations and keeps pending input schema', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'closed-metadata-'));

@@ -1,7 +1,7 @@
 {
   "slug": "section-04-visibility",
   "source": "scripted motion illustration",
-  "generator": "scripts/website/render-motion.mjs",
+  "generator": "src/infrastructure/repo/scripts/website/render-motion.mjs",
   "width": 2880,
   "height": 1800,
   "fps": 60,

@@ -3,15 +3,10 @@ import { ProjectHarnessService } from '@/server/lilka/harness/application/servic
 import {
   AppendHarnessEventInputSchema,
   AppendHarnessEventResponseSchema,
-  DecideHarnessTrustInputSchema,
   EnsureHarnessSharingResponseSchema,
-  ExecutePortableMigrationInputSchema,
   HarnessStatusResponseSchema,
   InitializeHarnessInputSchema,
   InitializeHarnessResponseSchema,
-  MigrateHarnessInputSchema,
-  PortableMigrationPreviewSchema,
-  PreviewPortableMigrationInputSchema,
   QueryProjectByIdInput,
   ReconcileHarnessInputSchema,
   SetHarnessRepositoryInputSchema,
@@ -33,21 +28,6 @@ export class HarnessRouter {
   @Mutation({ input: InitializeHarnessInputSchema, output: InitializeHarnessResponseSchema })
   initialize(@Input() input: { projectId: string }) {
     return this.harness.initialize(input.projectId);
-  }
-
-  @Mutation({ input: MigrateHarnessInputSchema, output: InitializeHarnessResponseSchema })
-  migrateV4(@Input() input: { projectId: string; snapshot: unknown }) {
-    return this.harness.migrate(input.projectId, input.snapshot);
-  }
-
-  @Query({ input: PreviewPortableMigrationInputSchema, output: PortableMigrationPreviewSchema })
-  previewPortableMigration(@Input() input: { projectId: string }) {
-    return this.harness.previewPortableMigration(input.projectId);
-  }
-
-  @Mutation({ input: ExecutePortableMigrationInputSchema, output: InitializeHarnessResponseSchema })
-  executePortableMigration(@Input() input: { projectId: string }) {
-    return this.harness.executePortableMigration(input.projectId);
   }
 
   @Mutation({ input: SetHarnessRepositoryInputSchema, output: SetHarnessRepositoryResponseSchema })
@@ -73,11 +53,5 @@ export class HarnessRouter {
   @Mutation({ input: ReconcileHarnessInputSchema, output: HarnessReconciliationResultSchema })
   reconcile(@Input() input: { projectId: string; acpBindings?: Record<string, string> }) {
     return this.harness.reconcile(input.projectId, input.acpBindings);
-  }
-
-  @Mutation({ input: DecideHarnessTrustInputSchema, output: HarnessStatusResponseSchema })
-  decideTrust(@Input() input: { projectId: string; path: string; digest: string; decision: 'trusted' | 'rejected'; reason?: string; userId?: string }) {
-    const { projectId, ...decision } = input;
-    return this.harness.decideTrust(projectId, decision);
   }
 }

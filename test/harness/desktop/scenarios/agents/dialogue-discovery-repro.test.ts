@@ -3,7 +3,8 @@ import { SubagentDialogueCoordinator } from '@/server/lilka/messages/domain/serv
 import { SubagentExecutorAdapter } from '@/server/lilka/messages/outbound/adapters/subagent-executor.adapter';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 import { startModelFixture } from '../../fixtures/model-http/index';
-import { dialogueTeamModelScenario, DIALOGUE_TEXT } from '../dialogue-team-quality-smoke.mjs';
+import { DIALOGUE_TEXT, dialogueTeamModelScenario } from '../dialogue-team-quality-smoke.mjs';
+
 const logger = { info() {}, debug() {}, warn() {}, error() {} };
 test('actual discovery ask_parent waits for parent and never dispatches an empty team', async () => {
   const coordinator = new SubagentDialogueCoordinator();

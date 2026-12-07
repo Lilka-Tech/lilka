@@ -1,5 +1,5 @@
 import { expect, it, mock } from 'bun:test';
-import { WebhookManagementController } from '@/server/api/cloud/inbound/webhook-management.controller';
+import { WebhookManagementController } from '@/server/apps/coding-agents/cloud/inbound/webhook-management.controller';
 
 it('never accepts actor/tenant overrides from a webhook payload and strips stored credential hashes', async () => {
   const endpoint = { id: 'endpoint', projectId: 'project', secretHash: 'HASH', previousSecretHash: 'OLD_HASH' };
@@ -33,7 +33,7 @@ it('checks project role before updating a webhook endpoint', async () => {
 });
 
 it('requires the project role before a tenant-authenticated caller cancels a cloud run', async () => {
-  const { CloudControlPlaneController } = await import('@/server/api/cloud/inbound/cloud-control-plane.controller');
+  const { CloudControlPlaneController } = await import('@/server/apps/coding-agents/cloud/inbound/cloud-control-plane.controller');
   const cancelRun = mock(async () => ({}));
   const authorizeRun = mock(async () => {
     throw new Error('Project permission denied');

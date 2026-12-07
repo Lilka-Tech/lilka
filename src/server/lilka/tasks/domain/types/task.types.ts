@@ -37,8 +37,6 @@ export type StepExecutionRecord = {
   parentStepId?: string | null;
   agentId?: string | null;
   agentName?: string | null;
-  agentVersionId?: string | null;
-  agentVersionLabel?: string | null;
   input: string;
   output?: string | null;
   status: 'running' | 'completed' | 'failed' | 'skipped';
@@ -48,12 +46,10 @@ export type StepExecutionRecord = {
   validation?: StepExecutionValidation;
 };
 
-export type AgentVersionSnapshot = {
+export type AgentIdentitySnapshot = {
   stepId: string;
   agentId: string | null;
   agentName: string | null;
-  agentVersionId?: string | null;
-  agentVersionLabel?: string | null;
 };
 
 export type TaskExecutionVenue = 'local' | 'cloud';
@@ -106,8 +102,6 @@ export type CreateTaskInput = {
   workspaceSelection?: WorkspaceSelection | null;
   workspaceExecutionSnapshot?: WorkspaceExecutionSnapshot | null;
   workspace?: WorkspaceRequest;
-  /** @deprecated Compatibility with pre-workspace-request callers. */
-  newWorktreeBaseBranches?: Record<string, string>;
   workspaceBaseSha?: string | null;
   executionVenue?: TaskExecutionVenue;
   platformAuth?: PlatformAuthInput;
@@ -157,7 +151,7 @@ export type TaskUpdatePayload = {
   dependsOnTaskId?: string;
   completedStepIds?: string[];
   stepExecutions?: StepExecutionRecord[];
-  agentVersions?: AgentVersionSnapshot[];
+  agentVersions?: AgentIdentitySnapshot[];
   status?: TaskStatus;
   worktreeBranch?: string | null;
   worktreePath?: string | null;

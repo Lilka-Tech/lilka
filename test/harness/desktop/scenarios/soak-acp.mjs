@@ -50,8 +50,7 @@ export async function verifySoakAcpCycle(context, { cycle, modelFixture, onProce
     await sendTwoTurnsThroughUi({ page, client, projectId: seeded.projectId, conversationId: seeded.acp.conversationId, turns, signal, mark });
     evidence.durable = await assertFileDatabaseOracle(environment.env.LILKA_DATABASE_PATH, [{ conversationId: seeded.acp.conversationId, turns }]);
     endpoint.assertScriptComplete();
-    if (endpoint.events.filter((event) => event.type === 'turn-complete' && !event.cancelled).length !== 2)
-      throw new Error('SC32_ACP_COMPLETION_COUNT');
+    if (endpoint.events.filter((event) => event.type === 'turn-complete' && !event.cancelled).length !== 2) throw new Error('SC32_ACP_COMPLETION_COUNT');
     evidence.acceptedSequence = endpoint.acceptedSequence;
     evidence.status = 'passed';
     return evidence;

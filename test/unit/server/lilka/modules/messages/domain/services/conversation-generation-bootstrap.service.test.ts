@@ -26,22 +26,4 @@ describe('ConversationGenerationBootstrapService', () => {
     expect(updates.every((item) => item.data.error === CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE)).toBe(true);
     expect(updates.every((item) => item.data.errorCode === 'runtime_restart' && item.data.canResend === true)).toBe(true);
   });
-
-  it('adds interruption columns before querying legacy generation runs', async () => {
-    const queries: string[] = [];
-    const dataSource = {
-      query: async (sql: string) => {
-        queries.push(sql);
-        return sql.startsWith('PRAGMA') ? [{ name: 'id' }, { name: 'status' }] : [];
-      },
-    };
-    const repo = { findByStatuses: async () => [], update: async () => null };
-
-    await new ConversationGenerationBootstrapService(createPinoLoggerMock() as any, repo as any, dataSource as any).runPostListenBootstrap();
-
-    expect(queries.some((query) => query.includes('ADD COLUMN "errorCode"'))).toBe(true);
-    expect(queries.some((query) => query.includes('ADD COLUMN "canResend"'))).toBe(true);
-    expect(queries.some((query) => query.includes('ADD COLUMN "interruptedBackend"'))).toBe(true);
-    expect(queries.some((query) => query.includes('ADD COLUMN "interruptionTimeoutMs"'))).toBe(true);
-  });
 });

@@ -4,7 +4,6 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DataSource } from 'typeorm';
-import { migrateExecutionReplayLookupSchema } from '@/server/lilka/bootstrap/initialize-lilka-data-source';
 import { MessageStreamService } from '@/server/lilka/messages/domain/services/message-stream.service';
 import { ExecutionJournalService } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
@@ -186,12 +185,9 @@ describe('A03/A04 file SQLite durability', () => {
     }
   });
 
-  test('existing SQLite replay index migration is additive, idempotent and used for event lookup', async () => {
+  test('SQLite replay index is present exactly once and used for event lookup', async () => {
     const f = await fixture();
     try {
-      await f.db.query('DROP INDEX IF EXISTS IDX_response_part_batch_eventId');
-      await migrateExecutionReplayLookupSchema(f.db);
-      await migrateExecutionReplayLookupSchema(f.db);
       const indexes = await f.db.query('PRAGMA index_list(response_part_batch_entity)');
       expect(indexes.filter((row: any) => row.name === 'IDX_response_part_batch_eventId')).toHaveLength(1);
       const plan = await f.db.query('EXPLAIN QUERY PLAN SELECT id FROM response_part_batch_entity WHERE eventId=?', ['fixture']);

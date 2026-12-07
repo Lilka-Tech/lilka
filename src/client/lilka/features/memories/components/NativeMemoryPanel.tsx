@@ -1,6 +1,7 @@
 import './memorySurfaces.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -21,6 +22,8 @@ export function NativeMemoryPanel({ target, editable }: { target: Target; editab
   const [dirty, setDirty] = useState(false);
   const [revision, setRevision] = useState(0);
   const [operationError, setOperationError] = useState<string | null>(null);
+  const [pendingSelect, setPendingSelect] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [loadedPrincipal, setLoadedPrincipal] = useState<string | null>(null);
   const settings = trpc.userSettingsRouter.queryUserSettings.useQuery();
   const principal = settings.data?.activeAccountId ?? settings.data?.id ?? null;
@@ -132,12 +135,18 @@ export function NativeMemoryPanel({ target, editable }: { target: Target; editab
     updateInjection.error ??
     migration.error ??
     resolveMigration.error;
-  const select = (next: string) => {
-    if (busy) return;
-    if (dirty && !window.confirm(t('memory.native.discard'))) return;
+  const applySelect = (next: string) => {
     setDirty(false);
     setPath(next);
     setRenamePath('');
+  };
+  const select = (next: string) => {
+    if (busy) return;
+    if (dirty) {
+      setPendingSelect(next);
+      return;
+    }
+    applySelect(next);
   };
   if (target.scopeType === MemoryStoreScopeType.USER && (!principal || loadedPrincipal !== principal)) {
     return <InlineStatus tone={settings.isError ? 'error' : undefined}>{settings.error?.message ?? t('memory.native.loading')}</InlineStatus>;
@@ -323,15 +332,7 @@ ${item.file?.replace(/^<!-- lilka-memory-v1 [^\n]* -->\r?\n/, '') ?? t('memory.n
                   >
                     {t('memory.native.save')}
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy || !memory.data}
-                    onClick={() => {
-                      if (memory.data && window.confirm(t('memory.native.deleteConfirm')))
-                        remove.mutate({ ...requestTarget, path, expectedRevision: revision });
-                    }}
-                  >
+                  <Button size="sm" variant="ghost" disabled={busy || !memory.data} onClick={() => setDeleteOpen(true)}>
                     {t('memory.native.delete')}
                   </Button>
                 </div>
@@ -382,6 +383,30 @@ ${item.file?.replace(/^<!-- lilka-memory-v1 [^\n]* -->\r?\n/, '') ?? t('memory.n
         </div>
       )}
       {(error || operationError) && <InlineStatus tone="error">{operationError ?? error?.message}</InlineStatus>}
+      <ConfirmDialog
+        isOpen={pendingSelect !== null}
+        title={path}
+        message={t('memory.native.discard')}
+        variant="primary"
+        onConfirm={() => {
+          if (pendingSelect !== null) applySelect(pendingSelect);
+          setPendingSelect(null);
+        }}
+        onCancel={() => setPendingSelect(null)}
+      />
+      <ConfirmDialog
+        isOpen={deleteOpen}
+        title={path}
+        message={t('memory.native.deleteConfirm')}
+        confirmLabel={t('memory.native.delete')}
+        isPending={remove.isPending}
+        errorMessage={remove.error?.message ?? null}
+        onConfirm={() => {
+          if (memory.data) remove.mutate({ ...requestTarget, path, expectedRevision: revision });
+          setDeleteOpen(false);
+        }}
+        onCancel={() => setDeleteOpen(false)}
+      />
     </section>
   );
 }

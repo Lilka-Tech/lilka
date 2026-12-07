@@ -824,7 +824,6 @@ describe('scoped lifecycle sink', () => {
       },
       undefined,
       undefined,
-      undefined,
       new IdleSkillReviewService(),
     );
     useCase.stableLifecycle = new StableAgentLifecycle(sink);

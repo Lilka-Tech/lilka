@@ -7,6 +7,7 @@ export class BillingSubscriptionEntity {
   @Column() planId!: string;
   @Column({ unique: true, nullable: true }) providerSubscriptionId!: string | null;
   @Column({ type: 'varchar' }) status!: SubscriptionStatus;
+  @Column({ default: 1 }) quantity!: number;
   @Column() effectiveAt!: Date;
   @Column({ nullable: true }) currentPeriodEnd!: Date | null;
   @Column({ nullable: true }) gracePeriodEnd!: Date | null;

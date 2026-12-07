@@ -44,7 +44,7 @@ const dropdownStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
   borderRadius: 8,
   boxShadow: 'var(--lk-sh-pop, var(--lk-sh-3))',
-  zIndex: 12,
+  zIndex: 'var(--lk-z-dropdown)',
   padding: 4,
 };
 

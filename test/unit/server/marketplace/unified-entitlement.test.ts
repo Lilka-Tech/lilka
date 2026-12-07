@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { DownloadAgencyUseCase } from '@server/api/agency-catalog/domain/use-cases/download-agency.use-case';
+import { DownloadAgencyUseCase } from '@server/marketplace/agency-catalog/domain/use-cases/download-agency.use-case';
 
 describe('unified marketplace entitlement', () => {
   it('lets a tenant purchase authorize the existing catalog download path', async () => {

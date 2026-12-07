@@ -1,13 +1,10 @@
 import { expect, test } from 'bun:test';
-import { DataSource } from 'typeorm';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import {
-  ensureDialogueStorageBudget,
-  dialogueStorageUsage,
-  DIALOGUE_STORAGE_MAX_BYTES,
-} from '@/server/lilka/messages/domain/services/dialogue-storage-budget';
+import { DataSource } from 'typeorm';
+import { DIALOGUE_STORAGE_MAX_BYTES, dialogueStorageUsage, ensureDialogueStorageBudget } from '@/server/lilka/messages/domain/services/dialogue-storage-budget';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+
 async function fixture(options = { bytes: 2000, rows: 8 }) {
   if (!process.env.LILKA_DATA_DIR || !process.env.LILKA_HARNESS_RUN_ID) throw Error('PRIVATE_H01_REQUIRED');
   const directory = path.join(process.env.LILKA_DATA_DIR, 'dialogue-quota-' + crypto.randomUUID());
@@ -37,9 +34,7 @@ async function actual(db: DataSource) {
   const [r] = await db.query(
     "SELECT COALESCE(SUM(256+length(CAST(questionId AS BLOB))+length(CAST(runId AS BLOB))+length(CAST(subagentId AS BLOB))+length(CAST(payload AS BLOB))+MAX(128,length(CAST(COALESCE(outcome,'') AS BLOB)))),0) AS bytes,COUNT(*) AS rows FROM subagent_dialogue_record",
   );
-  const [c] = await db.query(
-    'SELECT COALESCE(SUM(264+length(CAST(runId AS BLOB))),0) AS bytes,COUNT(*) AS rows FROM subagent_dialogue_context_budget',
-  );
+  const [c] = await db.query('SELECT COALESCE(SUM(264+length(CAST(runId AS BLOB))),0) AS bytes,COUNT(*) AS rows FROM subagent_dialogue_context_budget');
   return { usedBytes: r.bytes + c.bytes, usedRows: r.rows + c.rows };
 }
 test('global dialogue raw insert/update/upsert/replace/delete counters match both tables and never count context referenced body', async () => {
@@ -47,13 +42,15 @@ test('global dialogue raw insert/update/upsert/replace/delete counters match bot
   try {
     await pending(f.db, 'á', 'π');
     await f.db.query('INSERT INTO subagent_dialogue_context_budget VALUES(?,?)', ['context', 1024 * 1024]);
-    let a = await actual(f.db);
+    const a = await actual(f.db);
     expect(await f.usage()).toMatchObject(a);
     expect(a.usedBytes).toBeLessThan(1000);
-    await f.db.query(
-      "INSERT INTO subagent_dialogue_record VALUES(?,?,?,'pending',?,NULL) ON CONFLICT(questionId) DO UPDATE SET payload=excluded.payload",
-      ['á', 'run-á', 'child', 'larger'],
-    );
+    await f.db.query("INSERT INTO subagent_dialogue_record VALUES(?,?,?,'pending',?,NULL) ON CONFLICT(questionId) DO UPDATE SET payload=excluded.payload", [
+      'á',
+      'run-á',
+      'child',
+      'larger',
+    ]);
     expect(await f.usage()).toMatchObject(await actual(f.db));
     await f.db.query("INSERT OR REPLACE INTO subagent_dialogue_record VALUES(?,?,?,'pending',?,NULL)", ['á', 'run-á', 'child', 'replacement']);
     expect(await f.usage()).toMatchObject(await actual(f.db));
@@ -73,9 +70,7 @@ test('full quota permits pre-reserved cancellation, zero/shrinking updates and d
     const before = await f.usage();
     await f.db.query('UPDATE subagent_dialogue_storage_budget SET maxBytes=usedBytes,maxRows=usedRows');
     await expect(pending(f.db, 'new')).rejects.toThrow('SUBAGENT_DIALOGUE_STORAGE_QUOTA_EXCEEDED');
-    await expect(f.db.query("UPDATE subagent_dialogue_record SET payload=payload||'growth'")).rejects.toThrow(
-      'SUBAGENT_DIALOGUE_STORAGE_QUOTA_EXCEEDED',
-    );
+    await expect(f.db.query("UPDATE subagent_dialogue_record SET payload=payload||'growth'")).rejects.toThrow('SUBAGENT_DIALOGUE_STORAGE_QUOTA_EXCEEDED');
     await f.db.query("UPDATE subagent_dialogue_record SET state='cancelled',outcome=?", [
       JSON.stringify({ status: 'cancelled', reason: 'interrupted_restart' }),
     ]);

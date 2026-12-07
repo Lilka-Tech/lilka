@@ -365,7 +365,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
             aria-label={uiText('projects.linked.agencies.d20415')}
           >
             {sidebarHeader ? <div style={{ flexShrink: 0 }}>{sidebarHeader}</div> : null}
-            <div style={agenciesRail ? agencyListRailStyle : agencyListStyle} role="listbox" aria-label={uiText('projects.linked.agencies.d20415')}>
+            <div style={agenciesRail ? agencyListRailStyle : agencyListStyle} role="group" aria-label={uiText('projects.linked.agencies.d20415')}>
               {isEntitiesLoading ? (
                 <div
                   style={{ padding: '8px 4px', display: 'flex', flexDirection: 'column', gap: 8 }}
@@ -392,8 +392,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
                       key={agency.id}
                       type="button"
                       className="lk-conv-item lk-conv-item--rail"
-                      role="option"
-                      aria-selected={agency.id === activeAgencyId}
+                      aria-pressed={agency.id === activeAgencyId}
                       aria-label={agency.name}
                       title={agency.name}
                       data-active={agency.id === activeAgencyId ? 'true' : undefined}

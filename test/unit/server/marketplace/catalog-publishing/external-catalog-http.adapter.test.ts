@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { ExternalCatalogHttpAdapter } from '@/server/api/catalog-publishing/outbound/adapters/external-catalog-http.adapter';
+import { ExternalCatalogHttpAdapter } from '@/server/marketplace/catalog-publishing/outbound/adapters/external-catalog-http.adapter';
 
 describe('ExternalCatalogHttpAdapter', () => {
   it('returns JSON for successful responses with shared timeout and headers', async () => {

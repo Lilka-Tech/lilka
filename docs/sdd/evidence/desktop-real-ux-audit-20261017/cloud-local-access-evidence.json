@@ -1,8 +1,0 @@
-{
-  "fixture": true,
-  "apiOrigin": "http://127.0.0.1:59401",
-  "anonymousStatus": 401,
-  "foreignTenantStatus": 404,
-  "foreignProjectStatus": 404,
-  "noNewRuns": true
-}

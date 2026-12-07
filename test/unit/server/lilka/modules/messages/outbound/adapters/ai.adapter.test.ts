@@ -181,7 +181,12 @@ describe('AiAdapter System 2 direct capabilities', () => {
   it('normalizes stored capability modes to progressive delivery at build time', async () => {
     const fixture = adapterFixture();
     await execute(fixture.adapter, {
-      agent: { ...base.agent, toolUseMode: AgentCapabilityMode.DIRECT, skillUseMode: AgentCapabilityMode.DISCOVERY, mcpUseMode: AgentCapabilityMode.DISCOVERY },
+      agent: {
+        ...base.agent,
+        toolUseMode: AgentCapabilityMode.DISCOVERY,
+        skillUseMode: AgentCapabilityMode.DISCOVERY,
+        mcpUseMode: AgentCapabilityMode.DISCOVERY,
+      },
     });
     expect(fixture.builds[0].options).toMatchObject({ toolUseMode: 'progressive', skillUseMode: 'progressive', mcpUseMode: 'progressive' });
   });

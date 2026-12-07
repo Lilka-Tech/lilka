@@ -33,7 +33,7 @@ it('pages metadata without selecting file contents and traverses invalid rows wi
     expect(third.nextCursor).toBeNull();
     expect(JSON.stringify(second)).not.toContain('PRIVATE_BODY');
     expect(second.items[0]).not.toHaveProperty('files');
-    expect(queries.filter((sql) => /SELECT/i.test(sql)).every((sql) => !/content|promptTemplate/.test(sql))).toBe(true);
+    expect(queries.filter((sql) => /SELECT/i.test(sql)).every((sql) => !/content/.test(sql))).toBe(true);
     expect(await querySkillCatalogPage(db, { cursor: ids[4], limit: 2 })).toEqual({ items: [], nextCursor: null });
   } finally {
     await db.destroy();

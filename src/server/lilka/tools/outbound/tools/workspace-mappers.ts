@@ -7,7 +7,7 @@ import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity'
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
-import { McpTransport, normalizeMcpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
 export interface WorkspaceAgencySummary {
@@ -188,7 +188,7 @@ export class WorkspaceToolsMappers {
     return {
       id: mcp.id,
       name: mcp.name,
-      transport: normalizeMcpTransport(mcp.transport) as McpTransport,
+      transport: mcp.transport as McpTransport,
       ...(mcp.command ? { command: mcp.command } : {}),
       ...(mcp.url ? { url: mcp.url } : {}),
     };

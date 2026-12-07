@@ -128,6 +128,7 @@ interface CommandTriggerSectionProps {
  */
 export function CommandTriggerSection({ command, projectId, onNavigate, toast }: CommandTriggerSectionProps) {
   const [name, setName] = useState(command.name);
+  const [nameFocused, setNameFocused] = useState(false);
   const utils = trpc.useUtils();
   const updateMutation = trpc.commandRouter.updateCommand.useMutation({
     onSuccess: () => {
@@ -187,13 +188,20 @@ export function CommandTriggerSection({ command, projectId, onNavigate, toast }:
           <label style={labelStyle} htmlFor="command-invocation-name">
             {uiText('workshop.command.invocation.name.label')}
           </label>
-          <div style={inputWrapStyle}>
+          <div
+            style={{
+              ...inputWrapStyle,
+              ...(nameFocused ? { borderColor: 'var(--lk-accent)', boxShadow: '0 0 0 2px var(--lk-accent-ring)' } : null),
+            }}
+          >
             <span style={inputPrefixStyle}>/</span>
             <input
               id="command-invocation-name"
               style={inputStyle}
               value={name}
               onChange={(e) => setName(e.target.value)}
+              onFocus={() => setNameFocused(true)}
+              onBlur={() => setNameFocused(false)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleSave();
               }}

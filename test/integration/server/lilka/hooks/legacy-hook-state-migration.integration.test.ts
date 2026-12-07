@@ -4,14 +4,8 @@ import { DataSource } from 'typeorm';
 import { CONTEXT_COMPRESSOR_AGENT_ID } from '@/server/lilka/agents/outbound/seed/context-compressor-agent.seed';
 import { HookActionEntity, HookDefinitionEntity, HookReactionDispatchEntity } from '@/server/lilka/hooks/domain';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain/hook-configuration.repository';
-import { LEGACY_IMPROVEMENT_HOOK_DEFAULTS } from '@/server/lilka/hooks/domain/services/legacy-improvement-hook-defaults';
-import { LILKAGENT_PROJECT_IMPROVEMENT_CONDITION } from '@/server/lilka/hooks/domain/services/lilkagent-default-hook-conditions';
 import { ProjectHookDefaultsService } from '@/server/lilka/hooks/domain/services/project-hook-defaults.service';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import {
-  LILKAGENT_CONVERSATION_IMPROVEMENT_HOOK_PROMPT,
-  LILKAGENT_USER_IMPROVEMENT_HOOK_PROMPT,
-} from '@/server/shared/constants/improvement-manager.constants';
 import { LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
 
 describe('lilkagent Hook defaults (v0)', () => {
@@ -75,68 +69,5 @@ describe('lilkagent Hook defaults (v0)', () => {
       });
       expect(hook.actions[0]?.config).toMatchObject({ engineSource: 'conversation' });
     }
-  });
-  async function installLegacyReview(kind: string) {
-    await seed.ensureForLilkagent(agentId, projectId);
-    const hook = (await new HookConfigurationRepository(db).listForOwner('agent', agentId)).find((row) => row.migrationSource?.kind === kind)!;
-    const legacy = LEGACY_IMPROVEMENT_HOOK_DEFAULTS[kind]!;
-    const action = hook.actions[0]!;
-    await db.getRepository(HookDefinitionEntity).update(hook.id, { condition: legacy.condition, revision: 1 });
-    await db.getRepository(HookActionEntity).update(action.id, {
-      config: { ...action.config, inputTemplate: legacy.prompt } as never,
-      revision: 1,
-    });
-    return { hook, action };
-  }
-
-  it('upgrades intact installed project and USER review hooks once without touching memory hooks', async () => {
-    const repository = new HookConfigurationRepository(db);
-    await seed.ensureForLilkagent(agentId, projectId);
-    const before = await repository.listForOwner('agent', agentId);
-    for (const kind of Object.keys(LEGACY_IMPROVEMENT_HOOK_DEFAULTS)) await installLegacyReview(kind);
-    await seed.ensureForLilkagent(agentId, projectId);
-    const upgraded = await repository.listForOwner('agent', agentId);
-    for (const kind of Object.keys(LEGACY_IMPROVEMENT_HOOK_DEFAULTS)) {
-      const hook = upgraded.find((row) => row.migrationSource?.kind === kind)!;
-      expect(hook.revision).toBe(2);
-      expect(hook.actions[0]!.revision).toBe(2);
-      expect(hook.actions[0]!.config).toMatchObject({
-        inputTemplate: kind.includes('conversation') ? LILKAGENT_CONVERSATION_IMPROVEMENT_HOOK_PROMPT : LILKAGENT_USER_IMPROVEMENT_HOOK_PROMPT,
-      });
-      if (kind.includes('conversation')) expect(hook.condition).toEqual(LILKAGENT_PROJECT_IMPROVEMENT_CONDITION);
-    }
-    const memory = (rows: typeof before) => rows.filter((row) => row.migrationSource?.kind.includes('memory-extraction'));
-    expect(memory(upgraded)).toEqual(memory(before));
-    await seed.ensureForLilkagent(agentId, projectId);
-    expect(await repository.listForOwner('agent', agentId)).toEqual(upgraded);
-  });
-
-  it('preserves disabled, customized, revised and dismissed review hooks', async () => {
-    const kind = 'lilkagent-conversation-improvement-v2';
-    const repository = new HookConfigurationRepository(db);
-    const { hook, action } = await installLegacyReview(kind);
-    const definitions = db.getRepository(HookDefinitionEntity);
-    const actions = db.getRepository(HookActionEntity);
-    for (const patch of [{ enabled: false }, { revision: 7 }, { condition: { op: 'always' } }]) {
-      await definitions.update(hook.id, patch as never);
-      const before = await repository.findDefinition(hook.id);
-      await seed.ensureForLilkagent(agentId, projectId);
-      expect(await repository.findDefinition(hook.id)).toEqual(before);
-      await definitions.update(hook.id, { enabled: true, revision: 1, condition: LEGACY_IMPROVEMENT_HOOK_DEFAULTS[kind]!.condition });
-    }
-    for (const patch of [{ enabled: false }, { revision: 8 }, { config: { ...action.config, inputTemplate: 'Custom review instructions' } }]) {
-      await actions.update(action.id, patch as never);
-      const before = await repository.findDefinition(hook.id);
-      await seed.ensureForLilkagent(agentId, projectId);
-      expect(await repository.findDefinition(hook.id)).toEqual(before);
-      await actions.update(action.id, {
-        enabled: true,
-        revision: 1,
-        config: { ...action.config, inputTemplate: LEGACY_IMPROVEMENT_HOOK_DEFAULTS[kind]!.prompt } as never,
-      });
-    }
-    await repository.deleteDefinition(hook.id, 1);
-    await seed.ensureForLilkagent(agentId, projectId);
-    expect((await repository.listForOwner('agent', agentId)).some((row) => row.migrationSource?.kind === kind)).toBe(false);
   });
 });

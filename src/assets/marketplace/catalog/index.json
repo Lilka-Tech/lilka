@@ -1,0 +1,447 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T02:17:15.541Z",
+  "version": 105,
+  "commit": "c1ae812c896c092221e28b637b43c0cfbc65454e",
+  "entries": [
+    {
+      "id": "content-pipeline",
+      "name": "Content Pipeline",
+      "description": "A generic two-step workflow that researches a topic and delivers structured content.",
+      "type": "agency",
+      "digest": "sha256:4d2b03ead5121ee3ceefbd2df72d6a04c4715274c884e88956dd8b98389face3",
+      "version": "1.0.0",
+      "downloads": 0,
+      "tags": [
+        "starter",
+        "workflow",
+        "content"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/agencies/content-pipeline",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "task-development",
+      "name": "Task Development",
+      "description": "A context-first delivery workflow with planning, implementation, and a review gate that returns inconsistencies to planning.",
+      "type": "agency",
+      "digest": "sha256:d8036b78fcf1a6fe588d3c7e8d7be0ed9b9b4ac5012ee0b79ee6dd2ab23a35dc",
+      "version": "1.0.1",
+      "downloads": 0,
+      "tags": [
+        "starter",
+        "workflow",
+        "development"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "c7c84816dcf8be5a4f420339ff336d978163be9a",
+        "path": "free/agencies/task-development",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "conversation-titler",
+      "name": "Conversation Titler",
+      "description": "Creates concise, descriptive conversation titles when invoked by a Lilka trigger.",
+      "type": "agent",
+      "digest": "sha256:d736baf9e460c5be6f3ece8914ede6e48859bb30f596e08fc41efedab958b759",
+      "version": "1.0.0",
+      "downloads": 0,
+      "tags": [
+        "conversation",
+        "title",
+        "automation",
+        "trigger"
+      ],
+      "publishedAt": "2026-08-31T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/agents/conversation-titler",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "general-assistant",
+      "name": "General Assistant",
+      "description": "A versatile assistant for planning, writing, analysis, and structured deliverables.",
+      "type": "agent",
+      "digest": "sha256:53790f224152d808e3bbf82c181129b5bb5e0e131e986207f5d3a7ae1a3efbbc",
+      "version": "1.0.0",
+      "downloads": 0,
+      "tags": [
+        "starter",
+        "general",
+        "assistant"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/agents/general-assistant",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "migration-assistant",
+      "name": "Migration Assistant",
+      "description": "Discovers and migrates agents, instructions, skills, and skill-based plugins from other coding-agent ecosystems into a Lilka project.",
+      "type": "agent",
+      "digest": "sha256:27550b820ce30ae3bb8a0d3c3baa2983e842b7fcec6b411992569d3aa0ac2eb6",
+      "version": "1.0.0",
+      "downloads": 0,
+      "tags": [
+        "migration",
+        "agents",
+        "skills",
+        "codex",
+        "claude"
+      ],
+      "publishedAt": "2026-08-31T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/agents/migration-assistant",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "lilka-default-icons",
+      "name": "Lilka Default Icons",
+      "description": "Default Lilka file icon theme.",
+      "type": "iconTheme",
+      "digest": "sha256:4cd9351f20b7d4af4196c18ca27ad6f3d0194fd5b797cc3f430e8f0dd4c12c64",
+      "version": "1.0.0",
+      "downloads": 0,
+      "tags": [
+        "lilka",
+        "icons"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/appearances/lilka-default-icons",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "material-icon-theme",
+      "name": "Material Icon Theme",
+      "description": "Popular MIT-licensed icon theme adapted for Lilka from material-extensions/vscode-material-icon-theme.",
+      "type": "iconTheme",
+      "digest": "sha256:d23127b39920550d69451adecaf139fbae8e6fa33d906e67f8e6671a02f38451",
+      "version": "1.0.0",
+      "downloads": 2953,
+      "tags": [
+        "icons",
+        "material",
+        "popular"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/appearances/material-icon-theme",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "vscode-icons",
+      "name": "vscode-icons",
+      "description": "Popular MIT-licensed icon theme adapted for Lilka from vscode-icons/vscode-icons.",
+      "type": "iconTheme",
+      "digest": "sha256:d172cf7215edf35068eee42d450ab93b7180bf063f2ceb9b1524b031337a98a3",
+      "version": "1.0.0",
+      "downloads": 5132,
+      "tags": [
+        "icons",
+        "files",
+        "popular"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/appearances/vscode-icons",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "find-skills",
+      "name": "find-skills",
+      "description": "Popular skill find-skills",
+      "type": "skill",
+      "digest": "sha256:52b4e2205e43f4c03fb46915941d575cc49c26526a5e6c21b1e1472828623677",
+      "version": "1.0.0",
+      "downloads": 3200000,
+      "tags": [
+        "skills",
+        "discovery",
+        "popular"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/skills/find-skills",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "grill-me",
+      "name": "grill-me",
+      "description": "Popular skill grill-me",
+      "type": "skill",
+      "digest": "sha256:bcb2e3b6f8f7d5c8dbc433b110acd6673d61a948199a025ff7259f46a46676e2",
+      "version": "1.0.1",
+      "downloads": 999200,
+      "tags": [
+        "requirements",
+        "clarification",
+        "popular"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "c21f82579fb65312d8e760cd73a5b464375c0170",
+        "path": "free/skills/grill-me",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "improve-codebase-architecture",
+      "name": "improve-codebase-architecture",
+      "description": "Popular skill improve-codebase-architecture",
+      "type": "skill",
+      "digest": "sha256:e62a6013cc8243555300d45d041cf515ebbd2f27a71d3fe6b607e06bdbdd1d18",
+      "version": "1.0.1",
+      "downloads": 819100,
+      "tags": [
+        "architecture",
+        "codebase",
+        "popular"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "c21f82579fb65312d8e760cd73a5b464375c0170",
+        "path": "free/skills/improve-codebase-architecture",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "tdd",
+      "name": "tdd",
+      "description": "Popular skill tdd",
+      "type": "skill",
+      "digest": "sha256:3cc817a9c560a955be8931966cef9150b49b2eeb6931c0f178275b2526dbe3d7",
+      "version": "1.0.1",
+      "downloads": 791800,
+      "tags": [
+        "testing",
+        "tdd",
+        "popular"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "c21f82579fb65312d8e760cd73a5b464375c0170",
+        "path": "free/skills/tdd",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "catppuccin-mocha",
+      "name": "Catppuccin Mocha",
+      "description": "The popular Catppuccin Mocha palette adapted for Lilka.",
+      "type": "theme",
+      "digest": "sha256:a95b7dbaf75bff8d548ee4595e7a8bdc08435b75b75d8cd506c9ae6004120d39",
+      "version": "1.0.0",
+      "downloads": 2247,
+      "tags": [
+        "theme",
+        "dark",
+        "popular"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/appearances/catppuccin-mocha",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "dracula",
+      "name": "Dracula",
+      "description": "The popular Dracula dark palette adapted for Lilka.",
+      "type": "theme",
+      "digest": "sha256:fcdb5eddfe07db9a0a6776a99731ee1c1d9d2401d2b62f06054c44ac07d2e325",
+      "version": "1.0.0",
+      "downloads": 880,
+      "tags": [
+        "theme",
+        "dark",
+        "popular"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/appearances/dracula",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "lilka-dark-theme",
+      "name": "Solarized",
+      "description": "Solarized Lilka appearance theme with a warm dark surface and violet accents.",
+      "type": "theme",
+      "digest": "sha256:32113321f026621c6e41a69ba9a505f4f9c8d9afacc5387627bcd21cb7211121",
+      "version": "1.0.0",
+      "downloads": 0,
+      "tags": [
+        "lilka",
+        "theme",
+        "dark"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/appearances/lilka-dark-theme",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "lilka-default-theme",
+      "name": "Lilka Default",
+      "description": "Default Lilka appearance theme — deep charcoal surfaces, crisp zinc borders, and a vivid blue accent.",
+      "type": "theme",
+      "digest": "sha256:926576f2c3417051c19ceda5fa627284ca08abb1a58264765aabc782e8d85794",
+      "version": "1.0.0",
+      "downloads": 0,
+      "tags": [
+        "lilka",
+        "theme",
+        "dark"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/appearances/lilka-default-theme",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "lilka-light-theme",
+      "name": "Lilka Light",
+      "description": "Light Lilka appearance theme with crisp neutral surfaces and a focused lilac accent.",
+      "type": "theme",
+      "digest": "sha256:243389e2858ddfdf1dda4a8fa089823f0893acd9bafd0c4c3e4c50dc3fb9a16e",
+      "version": "1.0.0",
+      "downloads": 0,
+      "tags": [
+        "lilka",
+        "theme",
+        "light"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/appearances/lilka-light-theme",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "lilka-medium-light-theme",
+      "name": "Lilka Medium Light",
+      "description": "Medium-light Lilka appearance theme built from calm gray surfaces and graphite accents.",
+      "type": "theme",
+      "digest": "sha256:8f52028269db37aec81e6595298244e09619d78300e2dcb135e17331e1b19185",
+      "version": "1.0.0",
+      "downloads": 0,
+      "tags": [
+        "lilka",
+        "theme",
+        "light"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/appearances/lilka-medium-light-theme",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "one-dark-pro",
+      "name": "One Dark Pro",
+      "description": "The widely used One Dark Pro palette adapted for Lilka.",
+      "type": "theme",
+      "digest": "sha256:7e0cdc690eb5f2ad029552b4abb9a712f1c358e9d0d157cb6f444200953ab6a4",
+      "version": "1.0.0",
+      "downloads": 1781,
+      "tags": [
+        "theme",
+        "dark",
+        "popular"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/appearances/one-dark-pro",
+        "format": "auto"
+      }
+    }
+  ]
+}

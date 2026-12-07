@@ -10,9 +10,9 @@ import { QueryAgencyByIdUseCase } from './query-agency-by-id.use-case';
 type PlatformAuth = { accessToken: string; tenantId: string };
 
 function resolvePlatformApiOrigin(): string {
-  const configured = process.env.LILKA_PLATFORM_API_URL?.trim();
+  const configured = process.env.LILKA_CODING_AGENTS_API_URL?.trim() ?? process.env.LILKA_PLATFORM_API_URL?.trim();
   if (configured) return configured.replace(/\/$/, '');
-  return 'http://127.0.0.1:3001';
+  return 'http://127.0.0.1:3003';
 }
 
 @Injectable()

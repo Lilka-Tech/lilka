@@ -1,6 +1,0 @@
-[test]
-preload = ["./test/setup/dom-constructor-globals.ts"]
-timeout = 30000
-
-[test.env]
-NODE_ENV = "test"

@@ -203,7 +203,14 @@ function DotAgentsToolPackEditor({
               </Button>
             </>
           ) : (
-            <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(true)} disabled={busy} style={{ color: 'var(--lk-err)' }}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={uiText('common.remove')}
+              onClick={() => setConfirmDelete(true)}
+              disabled={busy}
+              style={{ color: 'var(--lk-err)' }}
+            >
               <Icon name="Trash" size="sm" />
             </Button>
           )}

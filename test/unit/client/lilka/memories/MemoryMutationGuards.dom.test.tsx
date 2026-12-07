@@ -239,12 +239,6 @@ it('requires confirmation before discarding an engine draft and locks a pending 
   const ui = await setup();
   const { MemoryEnginePanel } = await import('@/client/lilka/features/memories/components/MemoryEnginePanel');
   try {
-    let confirmed = false,
-      confirmations = 0;
-    ui.browser.confirm = () => {
-      confirmations++;
-      return confirmed;
-    };
     await ui.render(<MemoryEnginePanel target={{ scopeType: 'project' as any, projectId: 'test' }} editable />);
     await act(async () => [...ui.host.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Expand section Memory engine')!.click());
     const select = ui.host.querySelector<HTMLSelectElement>('select[aria-label="Draft"]')!;
@@ -260,7 +254,9 @@ it('requires confirmation before discarding an engine draft and locks a pending 
       select.value = 'draft-b';
       select.dispatchEvent(new ui.browser.Event('change', { bubbles: true }));
     });
-    expect(confirmations).toBe(1);
+    const firstDialog = ui.host.querySelector('dialog')!;
+    expect(firstDialog.open).toBe(true);
+    await act(async () => [...firstDialog.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!.click());
     expect(select.value).toBe('draft-a');
     expect(editor.value).toBe(updated);
     const createControls = [...ui.host.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Create draft');
@@ -277,13 +273,14 @@ it('requires confirmation before discarding an engine draft and locks a pending 
     expect(editor.readOnly).toBe(false);
     expect(editor.value).toContain('Unsaved revised prompt');
     await ui.edit(editor, JSON.stringify({ ...engineDocument, stages: [{ ...engineDocument.stages[0], prompt: 'Another local edit' }] }));
-    confirmed = true;
     await act(async () => {
       select.value = 'draft-b';
       select.dispatchEvent(new ui.browser.Event('change', { bubbles: true }));
     });
+    const secondDialog = ui.host.querySelector('dialog')!;
+    expect(secondDialog.open).toBe(true);
+    await act(async () => [...secondDialog.querySelectorAll('button')].find((b) => b.textContent === 'Confirm')!.click());
     await flush();
-    expect(confirmations).toBe(2);
     expect(select.value).toBe('draft-b');
     expect(editor.value).toContain('Second draft');
   } finally {

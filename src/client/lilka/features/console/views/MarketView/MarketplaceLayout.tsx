@@ -13,7 +13,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { resolveApiRestOrigin } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { t as uiText } from '@/client/lilka/i18n';
-import { apiTrpc, trpc } from '@/client/lilka/service';
+import { trpc } from '@/client/lilka/service';
 import { MarketplaceCompactNavigation } from './MarketplaceCompactNavigation';
 import { MarketplaceDetailPanel } from './MarketplaceDetailPanel';
 import styles from './MarketplaceEditorial.module.css';
@@ -29,7 +29,6 @@ import {
   installPaidMarketplaceTool,
   readPendingMarketplaceInstall,
 } from './paidMarketplace.handler';
-import { downloadPublishedMarketplacePackage, toPublishedMarketplaceItems } from './publishedMarketplace';
 import type { ListingSummary, MarketFilterId, MarketItem, MarketSortId } from './types';
 
 // --- Category definitions for Column 1 ---
@@ -175,20 +174,6 @@ export function MarketplaceLayout() {
       });
     return () => controller.abort();
   }, [apiOrigin, paidReloadKey]);
-
-  const publishedApi = apiTrpc.useUtils();
-  const publishedThemes = apiTrpc.appearanceRouter.browseCatalogThemes.useQuery({ query: search.trim(), limit: 100 }, { retry: false, staleTime: 30_000 });
-  const publishedIcons = apiTrpc.appearanceRouter.browseCatalogIcons.useQuery({ query: search.trim(), limit: 100 }, { retry: false, staleTime: 30_000 });
-  const publishedSkills = apiTrpc.skillCatalogRouter.searchSkills.useQuery(
-    { query: search.trim(), source: 'lilka-published', limit: 50 },
-    { retry: false, staleTime: 30_000 },
-  );
-  const downloadPublished = (item: MarketItem) =>
-    downloadPublishedMarketplacePackage(item, {
-      theme: (ref) => publishedApi.client.appearanceRouter.getTheme.query(ref),
-      icon: (ref) => publishedApi.client.appearanceRouter.getIcon.query(ref),
-      skill: (ref) => publishedApi.client.skillCatalogRouter.downloadSkill.query({ ref }),
-    });
 
   const catalogQuery = trpc.marketplaceCatalogRouter.browseMarketplaceCatalog.useQuery(
     {
@@ -430,21 +415,11 @@ export function MarketplaceLayout() {
     installationsQuery.data,
   ]);
 
-  const publishedItems = useMemo(
-    () => [
-      ...toPublishedMarketplaceItems('theme', publishedThemes.data ?? [], localInstallState),
-      ...toPublishedMarketplaceItems('iconTheme', publishedIcons.data ?? [], localInstallState),
-      ...toPublishedMarketplaceItems('skill', publishedSkills.data ?? [], localInstallState),
-    ],
-    [publishedThemes.data, publishedIcons.data, publishedSkills.data, localInstallState],
-  );
-
   const items: MarketItem[] = useMemo(() => {
     const allItems = sortMarketItems(
       filterMarketItemsByTab(
         [
           ...toGitMarketplaceItems(catalogQuery.data ?? [], localInstallState),
-          ...publishedItems,
           ...paidItems.map((item) => ({
             ...item,
             installed:
@@ -473,7 +448,7 @@ export function MarketplaceLayout() {
     const searched = filterMarketItemsBySearch(allItems, search);
     if (category === 'installed') return searched.filter((i) => i.installed || i.active);
     return searched;
-  }, [catalogQuery.data, category, filter, localInstallState, paidItems, publishedItems, search, sort]);
+  }, [catalogQuery.data, category, filter, localInstallState, paidItems, search, sort]);
 
   const selectedItem = useMemo(() => {
     const item = items.find((candidate) => candidate.id === selectedId) ?? null;
@@ -521,11 +496,8 @@ export function MarketplaceLayout() {
   // --- Catalog query status ---
 
   const isLoading = catalogQuery.isLoading;
-  const hasBlockingLoadError = catalogQuery.isError && !catalogQuery.data?.length && !publishedItems.length && !paidItems.length;
+  const hasBlockingLoadError = catalogQuery.isError && !catalogQuery.data?.length && !paidItems.length;
   const sourceWarnings = [
-    ...(publishedThemes.isError || publishedIcons.isError || publishedSkills.isError
-      ? [uiText('console.part.of.the.publication.catalog.is.unavailable.other.items.263800')]
-      : []),
     ...(catalogQuery.isError
       ? [
           catalogQuery.data?.length
@@ -540,9 +512,6 @@ export function MarketplaceLayout() {
     setPaidSourceState('loading');
     setPaidReloadKey((value) => value + 1);
     void catalogQuery.refetch();
-    void publishedThemes.refetch();
-    void publishedIcons.refetch();
-    void publishedSkills.refetch();
   };
 
   // --- Counts for categories ---
@@ -550,7 +519,7 @@ export function MarketplaceLayout() {
   const categoryCounts = useMemo(() => {
     const allItems = [
       ...toGitMarketplaceItems(catalogQuery.data ?? [], localInstallState),
-      ...publishedItems,
+
       ...paidItems.map((item) => ({
         ...item,
         installed:
@@ -572,7 +541,7 @@ export function MarketplaceLayout() {
     ];
 
     return countMarketplaceTypes(allItems);
-  }, [catalogQuery.data, localInstallState, paidItems, publishedItems]);
+  }, [catalogQuery.data, localInstallState, paidItems]);
 
   const categoriesWithCounts = useMemo(
     () =>
@@ -588,12 +557,6 @@ export function MarketplaceLayout() {
   const handlePreview = (item: MarketItem) => {
     setInstallError(null);
     setPreviewItem(item);
-    if (item.apiCatalogRef && item.type === 'theme' && !item.themePreviewTokens)
-      void downloadPublished(item)
-        .then(({ packageJson }) => {
-          setPreviewItem((current) => (current?.id === item.id ? { ...current, themePreviewTokens: packageJson.tokens as Record<string, string> } : current));
-        })
-        .catch((error) => setInstallError(error instanceof Error ? error.message : uiText('console.could.not.load.the.preview.dd71cc')));
   };
 
   const handleInstall = (item: ListingSummary) => {
@@ -687,7 +650,7 @@ export function MarketplaceLayout() {
             : {}),
         }),
       installCatalogSkill: (input) => installCatalogSkill.mutateAsync(input),
-      downloadPackage: (input) => (marketItem.apiCatalogRef ? downloadPublished(marketItem) : downloadPackage.mutateAsync(input)),
+      downloadPackage: (input) => downloadPackage.mutateAsync(input),
       installGitPlugin: (input) => installGitPlugin.mutateAsync(input),
       installDotAgentsHook: (input) => installDotAgentsHook.mutateAsync(input),
       installOfficialPack: (input) => installOfficialPack.mutateAsync(input),
@@ -898,14 +861,7 @@ export function MarketplaceLayout() {
           />
         </div>
         {/* Dialogs — preserved from original */}
-        {publishOpen && (
-          <MarketplacePublishDialog
-            onClose={() => setPublishOpen(false)}
-            onPublished={() => {
-              void publishedApi.invalidate();
-            }}
-          />
-        )}
+        {publishOpen && <MarketplacePublishDialog onClose={() => setPublishOpen(false)} onPublished={() => undefined} />}
         {previewItem && (
           <MarketplacePreviewDialog
             item={previewItem}

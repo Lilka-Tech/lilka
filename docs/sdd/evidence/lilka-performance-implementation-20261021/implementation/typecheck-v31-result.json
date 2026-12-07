@@ -1,8 +1,0 @@
-{
-  "candidate": "V31",
-  "status": "passed",
-  "command": "tsc --noEmit --incremental false --pretty false",
-  "sourceFingerprint": "df914a3e801c05a4610adf0e510b75661984515e4437c8734de0025a95536dce",
-  "exitCode": 0,
-  "r1": "callbackreturnnumber TS2322, fixedvoid callback braces; r1log retained"
-}

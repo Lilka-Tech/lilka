@@ -1,6 +1,0 @@
-{"probe":"actual inline leader with mocked streams, consumer paused after one event","started":40,"peakActive":40,"producedWorkerEvents":4000,"bufferedPayloadLowerBoundBytes":4094976}
-{"probe":"drain and cleanup","consumed":4041,"activeAfter":0,"pendingQuestions":0}
-{"probe":"one full polling round, actual validatePlan on mocked repositories","workers":1,"queries":10,"agentHydrations":3,"total":13}
-{"probe":"one full polling round, actual validatePlan on mocked repositories","workers":4,"queries":64,"agentHydrations":24,"total":88}
-{"probe":"one full polling round, actual validatePlan on mocked repositories","workers":16,"queries":640,"agentHydrations":288,"total":928}
-{"probe":"one full polling round, actual validatePlan on mocked repositories","workers":40,"queries":3520,"agentHydrations":1680,"total":5200}

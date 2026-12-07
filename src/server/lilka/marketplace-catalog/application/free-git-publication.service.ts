@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { parseHookYaml } from '@/server/shared/dotagents';
+import {
+  MARKETPLACE_CATALOG_ENTRIES_PATH,
+  MARKETPLACE_CATALOG_PATH,
+  MARKETPLACE_REPOSITORY,
+} from '@/server/shared/marketplace/marketplace-repository.constants';
 import { canonicalToolArtifactValue, ToolArtifactV1Schema, ToolPackArtifactV1Schema } from '@/server/shared/schemas/custom-tool.schema';
 import { type PublishFreePackageInput, PublishFreePackageInputSchema } from '../domain/free-publication.schema';
 import { type MarketplaceCatalogEntryV2, MarketplaceCatalogEntryV2Schema, MarketplaceCatalogV2Schema } from '../domain/marketplace-catalog.schema';
@@ -99,7 +104,7 @@ export function prepareFreePublication(input: PublishFreePackageInput): { files:
 /** Payload commits live in the publisher's repository; the catalog PR carries metadata only. */
 @Injectable()
 export class FreeGitPublicationService {
-  private readonly catalogRepository = process.env.LILKA_MARKETPLACE_GITHUB_REPOSITORY ?? 'Lilka-Tech/lilka-marketplace';
+  private readonly catalogRepository = process.env.LILKA_MARKETPLACE_GITHUB_REPOSITORY ?? MARKETPLACE_REPOSITORY;
   private readonly inFlight = new Map<string, Promise<unknown>>();
   constructor(private readonly github: GhGithubClient) {}
 
@@ -238,8 +243,8 @@ export class FreeGitPublicationService {
       MarketplaceCatalogV2Schema.parse(parsed);
       return parsed as ReturnType<typeof MarketplaceCatalogV2Schema.parse>;
     };
-    const index = await getCatalog('catalog/index.json');
-    const entryFile = `catalog/entries/${createHash('sha256').update(`${entry.type}:${entry.id}@${entry.version}`).digest('hex')}.json`;
+    const index = await getCatalog(`${MARKETPLACE_CATALOG_PATH}/index.json`);
+    const entryFile = `${MARKETPLACE_CATALOG_ENTRIES_PATH}/${createHash('sha256').update(`${entry.type}:${entry.id}@${entry.version}`).digest('hex')}.json`;
     let prior = index.entries.find((candidate) => candidate.id === entry.id && candidate.version === entry.version);
     try {
       const file = await request<{ content: string }>('GET', `${repoPath(this.catalogRepository)}/contents/${entryFile}?ref=${head.object.sha}`);

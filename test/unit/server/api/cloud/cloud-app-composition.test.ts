@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { CloudAppComposition } from '@/server/api/cloud/domain/services/cloud-app-composition';
+import { CloudAppComposition } from '@/server/apps/coding-agents/cloud/domain/services/cloud-app-composition';
 
 test('same app composition has the same digest regardless of input order; changed files change the digest', () => {
   const files = [

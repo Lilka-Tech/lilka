@@ -1,9 +1,0 @@
-{
-  "passed": false,
-  "rawOutput": "",
-  "error": "SyntaxError",
-  "errorCode": "JSON Parse error: Unexpected EOF",
-  "configurationReader": "bun-sqlite-readonly",
-  "productionDispatcher": true,
-  "productionAcpAdapter": true
-}

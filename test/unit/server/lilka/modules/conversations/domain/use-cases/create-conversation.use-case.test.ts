@@ -75,7 +75,12 @@ describe('CreateConversationUseCase', () => {
     } as never;
     const useCase = new CreateConversationUseCase(logger, repository, worktrees, { assertTarget: async () => {} } as never);
     await expect(
-      useCase.execute({ title: 'Projeto', kind: 'agent' as never, projectId: crypto.randomUUID() as UUID, newWorktreeBaseBranches: { '/repo': 'main' } }),
+      useCase.execute({
+        title: 'Projeto',
+        kind: 'agent' as never,
+        projectId: crypto.randomUUID() as UUID,
+        workspace: { mode: 'isolated', baseBranches: { '/repo': 'main' } },
+      }),
     ).rejects.toThrow('db failed');
     expect(calls).toEqual(['provision', 'persist', 'rollback']);
   });

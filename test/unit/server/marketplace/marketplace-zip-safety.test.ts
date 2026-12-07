@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import JSZip from 'jszip';
-import { MarketplacePluginValidatorService } from '@/server/api/marketplace/domain/services/marketplace-plugin-validator.service';
-import { MarketplaceToolValidatorService } from '@/server/api/marketplace/domain/services/marketplace-tool-validator.service';
-import { assertMarketplaceZipSafe } from '@/server/api/marketplace/domain/services/marketplace-zip-safety';
+import { MarketplacePluginValidatorService } from '@/server/marketplace/marketplace/domain/services/marketplace-plugin-validator.service';
+import { MarketplaceToolValidatorService } from '@/server/marketplace/marketplace/domain/services/marketplace-tool-validator.service';
+import { assertMarketplaceZipSafe } from '@/server/marketplace/marketplace/domain/services/marketplace-zip-safety';
 
 const tool = {
   schemaVersion: 1,

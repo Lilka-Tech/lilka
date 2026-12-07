@@ -150,17 +150,35 @@ test('stopOwned includes a spawn already in flight before process registration',
   }
 }, 10000);
 
-test('explicit SIGKILL stop confirms owned exit without grace, preserves sentinel and accepts next incarnation',async()=>{
- const environment=await createHarnessEnvironment();const supervisor=await createHarnessSupervisor({environment,graceMs:10000});
- try{
-  const child=await supervisor.spawn(process.execPath,['-e',"process.on('SIGTERM',()=>{});console.log('ready');setInterval(()=>{},1000)"],{cwd:environment.root});await firstLine(child);
-  await expect(supervisor.stopOwned({initialSignal:'SIGINT'})).rejects.toThrow('Only SIGTERM or SIGKILL');
-  expect(supervisor.snapshot().some((row:any)=>row.pid===child.pid)).toBe(true);
-  const start=performance.now(),result=await supervisor.stopOwned({initialSignal:'SIGKILL'});
-  expect(result.status).toBe('exit-confirmed');expect(result.signal).toBe('SIGKILL');expect(performance.now()-start).toBeLessThan(5000);
-  expect(()=>process.kill(child.pid,0)).toThrow();expect(process.kill(process.pid,0)).toBe(true);
-  const{readFile}=await import('node:fs/promises');const ledger=JSON.parse(await readFile(`${environment.paths.artifacts}/process-ledger.json`,'utf8'));expect(ledger.stopHistory.at(-1).signal).toBe('SIGKILL');
-  const next=await supervisor.spawn(process.execPath,['-e',"console.log('ready');setInterval(()=>{},1000)"],{cwd:environment.root});await firstLine(next);await supervisor.stopOwned({initialSignal:'SIGKILL'});expect(()=>process.kill(next.pid,0)).toThrow();
-  await expect(supervisor.spawn(process.execPath,[],{cwd:'/private/nonexistent-fixture-directory'})).rejects.toThrow();await supervisor.stopOwned({initialSignal:'SIGKILL'});expect(supervisor.snapshot()).toHaveLength(0);
- }finally{await supervisor.close();await environment.cleanup();}
-},15000);
+test('explicit SIGKILL stop confirms owned exit without grace, preserves sentinel and accepts next incarnation', async () => {
+  const environment = await createHarnessEnvironment();
+  const supervisor = await createHarnessSupervisor({ environment, graceMs: 10000 });
+  try {
+    const child = await supervisor.spawn(process.execPath, ['-e', "process.on('SIGTERM',()=>{});console.log('ready');setInterval(()=>{},1000)"], {
+      cwd: environment.root,
+    });
+    await firstLine(child);
+    await expect(supervisor.stopOwned({ initialSignal: 'SIGINT' })).rejects.toThrow('Only SIGTERM or SIGKILL');
+    expect(supervisor.snapshot().some((row: any) => row.pid === child.pid)).toBe(true);
+    const start = performance.now(),
+      result = await supervisor.stopOwned({ initialSignal: 'SIGKILL' });
+    expect(result.status).toBe('exit-confirmed');
+    expect(result.signal).toBe('SIGKILL');
+    expect(performance.now() - start).toBeLessThan(5000);
+    expect(() => process.kill(child.pid, 0)).toThrow();
+    expect(process.kill(process.pid, 0)).toBe(true);
+    const { readFile } = await import('node:fs/promises');
+    const ledger = JSON.parse(await readFile(`${environment.paths.artifacts}/process-ledger.json`, 'utf8'));
+    expect(ledger.stopHistory.at(-1).signal).toBe('SIGKILL');
+    const next = await supervisor.spawn(process.execPath, ['-e', "console.log('ready');setInterval(()=>{},1000)"], { cwd: environment.root });
+    await firstLine(next);
+    await supervisor.stopOwned({ initialSignal: 'SIGKILL' });
+    expect(() => process.kill(next.pid, 0)).toThrow();
+    await expect(supervisor.spawn(process.execPath, [], { cwd: '/private/nonexistent-fixture-directory' })).rejects.toThrow();
+    await supervisor.stopOwned({ initialSignal: 'SIGKILL' });
+    expect(supervisor.snapshot()).toHaveLength(0);
+  } finally {
+    await supervisor.close();
+    await environment.cleanup();
+  }
+}, 15000);

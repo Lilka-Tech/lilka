@@ -1,9 +1,0 @@
-{
-  "status": "PASS",
-  "realElectronPartitions": true,
-  "productPartitionHelper": true,
-  "persistedAcrossRestart": true,
-  "sameOriginDifferentProjectIsolated": true,
-  "personalProfileTouched": false,
-  "syntheticOnly": true
-}

@@ -68,12 +68,15 @@ describe('portable history between independent SQLite installations', () => {
   });
 
   async function add(db: DataSource, text: string, time: string, lifecycle = 'completed') {
+    return addTo(db, conversation, text, time, lifecycle);
+  }
+  async function addTo(db: DataSource, conversationId: string, text: string, time: string, lifecycle = 'completed') {
     const id = randomUUID();
     await db.query('INSERT INTO message_entity (id, role, content, conversationId, lifecycleStatus, createdAt) VALUES (?, ?, ?, ?, ?, ?)', [
       id,
       'user',
       JSON.stringify(text),
-      conversation,
+      conversationId,
       lifecycle,
       time,
     ]);
@@ -328,6 +331,36 @@ describe('portable history between independent SQLite installations', () => {
     await writer;
     expect(observations).toBeGreaterThan(0);
     expect((await readFile(join(root, relative), 'utf8')).trim().split('\n')).toHaveLength(records.length);
+  });
+
+  it('exports child conversations under the parent subagents folder and reimports the parent link', async () => {
+    const child = randomUUID();
+    const grandchild = randomUUID();
+    await a.query(
+      'INSERT INTO conversation_entity (id, title, kind, surface, targetId, parentConversationId, archived, projectId, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [child, 'Subagent', 'agent', 'chat', agentA, conversation, 0, projectA, '2026-09-19 12:00:00.000', '2026-09-19 12:00:00.000'],
+    );
+    await a.query(
+      'INSERT INTO conversation_entity (id, title, kind, surface, targetId, parentConversationId, archived, projectId, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [grandchild, 'Nested subagent', 'agent', 'chat', agentA, child, 0, projectA, '2026-09-19 12:00:30.000', '2026-09-19 12:00:30.000'],
+    );
+    const childMessage = await addTo(a, child, 'child work', '2026-09-19 12:03:00.000');
+    const grandchildMessage = await addTo(a, grandchild, 'grandchild work', '2026-09-19 12:04:00.000');
+    await add(a, 'parent work', '2026-09-19 12:02:00.000');
+    // A legacy flat child directory must not survive once the canonical nested copy exists.
+    await mkdir(join(root, 'conversations', child), { recursive: true });
+    await writeFile(join(root, 'conversations', child, 'conversation.md'), 'legacy');
+    await project(a, projectA);
+    expect(await readFile(join(root, 'conversations', conversation, 'subagents', child, 'conversation.md'), 'utf8')).toContain(`id: "${child}"`);
+    expect(await readFile(join(root, 'conversations', conversation, 'subagents', child, 'subagents', grandchild, 'conversation.md'), 'utf8')).toContain(
+      `id: "${grandchild}"`,
+    );
+    await expect(readFile(join(root, 'conversations', child, 'conversation.md'))).rejects.toThrow();
+    await load(b, projectB);
+    expect((await b.query('SELECT parentConversationId FROM conversation_entity WHERE id = ?', [child]))[0].parentConversationId).toBe(conversation);
+    expect((await b.query('SELECT parentConversationId FROM conversation_entity WHERE id = ?', [grandchild]))[0].parentConversationId).toBe(child);
+    expect((await b.query('SELECT content FROM message_entity WHERE id = ?', [childMessage]))[0].content).toBe(JSON.stringify('child work'));
+    expect((await b.query('SELECT content FROM message_entity WHERE id = ?', [grandchildMessage]))[0].content).toBe(JSON.stringify('grandchild work'));
   });
 
   it('keeps newer metadata when an older replica exports and observes the update without recreation', async () => {

@@ -1,9 +1,0 @@
-{
-  "environment": "macOS/Electron",
-  "identity": "synthetic cloud identity fixture; actual local AuthContext/account sync/SQLite/UI",
-  "checks": [
-    "process/server restart: account A persisted",
-    "process/server restart: account B persisted and isolated",
-    "process/server restart: project persisted and shared with B"
-  ]
-}

@@ -78,19 +78,10 @@ export class JournalTranscriptSourceService {
       const modelCallKeyPrefix =
         owner.ownerKind === 'task' ? `task:${owner.taskId}:step:${owner.taskStepKey}:message:${owner.taskInputMessageId}:backend:` : undefined;
       const [stats] = await this.db.query(
-        `SELECT COALESCE(MAX(e.sequence),0) throughSequence,COALESCE(SUM(length(CAST(COALESCE(b.canonicalBody,b.body) AS BLOB))),0) bytes,COALESCE(SUM(b.partCount),0) parts,COUNT(*) batchCount,SUM(CASE WHEN b.canonicalBody IS NULL AND b.canonicalDigest IS NULL AND b.canonicalByteLength IS NULL THEN 1 ELSE 0 END) legacyBatches,SUM(CASE WHEN b.canonicalBody IS NULL OR b.canonicalDigest IS NULL OR b.canonicalByteLength IS NULL THEN 1 ELSE 0 END) missingCanonical,CASE WHEN length(CAST(MIN(e.occurredAt) AS BLOB))<=64 THEN MIN(e.occurredAt) END firstPartAt,CASE WHEN length(CAST(MAX(e.occurredAt) AS BLOB))<=64 THEN MAX(e.occurredAt) END lastPartAt FROM response_part_batch_entity b JOIN trace_event_entity e ON e.id=b.eventId AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId WHERE b.executionId=? AND c.phase<>'compaction' ${modelCallKeyPrefix ? 'AND substr(c.idempotencyKey,1,?)=?' : ''}`,
+        `SELECT COALESCE(MAX(e.sequence),0) throughSequence,COALESCE(SUM(length(CAST(b.canonicalBody AS BLOB))),0) bytes,COALESCE(SUM(b.partCount),0) parts,COUNT(*) batchCount,SUM(CASE WHEN b.canonicalBody IS NULL OR b.canonicalDigest IS NULL OR b.canonicalByteLength IS NULL THEN 1 ELSE 0 END) missingCanonical,CASE WHEN length(CAST(MIN(e.occurredAt) AS BLOB))<=64 THEN MIN(e.occurredAt) END firstPartAt,CASE WHEN length(CAST(MAX(e.occurredAt) AS BLOB))<=64 THEN MAX(e.occurredAt) END lastPartAt FROM response_part_batch_entity b JOIN trace_event_entity e ON e.id=b.eventId AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId WHERE b.executionId=? AND c.phase<>'compaction' ${modelCallKeyPrefix ? 'AND substr(c.idempotencyKey,1,?)=?' : ''}`,
         [executionId, ...(modelCallKeyPrefix ? [modelCallKeyPrefix.length, modelCallKeyPrefix] : [])],
       );
-      const legacy = Number(stats.batchCount) > 0 && Number(stats.legacyBatches) === Number(stats.batchCount);
-      if (Number(stats.missingCanonical) > 0 && !legacy) throw new Error('JOURNAL_TRANSCRIPT_CANONICAL_UNAVAILABLE');
-      if (legacy) {
-        const [pinned] = await this.db.query(
-          "SELECT id FROM message_entity WHERE CASE WHEN json_valid(streamParts) THEN json_extract(streamParts,'$[0].type') END='journal-transcript-reference' AND CASE WHEN json_valid(streamParts) THEN json_extract(streamParts,'$[0].executionId') END=? LIMIT 1",
-          [executionId],
-        );
-        if (pinned) throw new Error('JOURNAL_TRANSCRIPT_CANONICAL_UNAVAILABLE');
-        if (Number(stats.bytes) * 4 + Number(stats.parts) * 256 > 8 * 1024 * 1024) throw new Error('JOURNAL_TRANSCRIPT_LEGACY_CAPACITY');
-      }
+      if (Number(stats.missingCanonical) > 0) throw new Error('JOURNAL_TRANSCRIPT_CANONICAL_UNAVAILABLE');
       const reference: JournalTranscriptReferencePart =
         owner.ownerKind === 'task'
           ? {
@@ -114,7 +105,7 @@ export class JournalTranscriptSourceService {
       );
       if (Number(stats.parts) > 0 && !last?.modelCallId) throw new Error('JOURNAL_TRANSCRIPT_ANCHOR_MISSING');
       const anchor = last?.modelCallId ? { executionId, modelCallId: String(last.modelCallId) } : null;
-      return { reference, stats, modelCallKeyPrefix, anchor, legacy };
+      return { reference, stats, modelCallKeyPrefix, anchor };
     } finally {
       releaseMetadata();
     }
@@ -128,7 +119,7 @@ export class JournalTranscriptSourceService {
     const retention = new StreamRunRetention();
     const narrative: StoredStreamPart[] = [];
     const inline: StoredStreamPart[] = [];
-    const keepInline = plan.legacy || Number(plan.stats.bytes) * 4 + Number(plan.stats.parts) * 256 <= 256 * 1024;
+    const keepInline = Number(plan.stats.bytes) * 4 + Number(plan.stats.parts) * 256 <= 256 * 1024;
     try {
       await this.journal.visitCommittedConversationParts(
         executionId,
@@ -145,7 +136,7 @@ export class JournalTranscriptSourceService {
         {
           throughSequence: plan.reference.throughSequence,
           modelCallKeyPrefix: plan.modelCallKeyPrefix,
-          canonical: !plan.legacy,
+          canonical: true,
         },
       );
       let joinedBytes = 0;
@@ -195,7 +186,7 @@ export class JournalTranscriptSourceService {
           {
             throughSequence: plan.reference.throughSequence,
             modelCallKeyPrefix: plan.modelCallKeyPrefix,
-            canonical: !plan.legacy,
+            canonical: true,
           },
         );
         return parts;

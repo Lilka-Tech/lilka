@@ -19,6 +19,7 @@ import { NativePluginService } from '@/server/lilka/plugins/application/services
 import { ExternalPluginSourceService } from '@/server/lilka/plugins/domain/services/external-plugin-source.service';
 import { LilkaMarketplaceMetadataVerifier } from '@/server/lilka/skills/outbound/adapters/catalog/lilka-marketplace-metadata.verifier';
 import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
+import { MARKETPLACE_CATALOG_INDEX_URL } from '@/server/shared/marketplace/marketplace-repository.constants';
 import { canonicalToolArtifactValue } from '@/server/shared/schemas/custom-tool.schema';
 import { resolveMarketplaceCatalogRevision } from '../../skills/outbound/adapters/catalog/marketplace-catalog-revision';
 
@@ -32,8 +33,7 @@ const CacheSchema = z.object({
 
 @Injectable()
 export class MarketplaceCatalogService {
-  private readonly indexUrl =
-    process.env.LILKA_MARKETPLACE_CATALOG_URL ?? 'https://raw.githubusercontent.com/Lilka-Tech/lilka-marketplace/main/catalog/index.json';
+  private readonly indexUrl = process.env.LILKA_MARKETPLACE_CATALOG_URL ?? MARKETPLACE_CATALOG_INDEX_URL;
   private readonly cachePath = path.join(resolveLilkaDataDirectory(), 'marketplace-cache', 'index.json');
 
   constructor(

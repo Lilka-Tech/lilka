@@ -14,7 +14,7 @@ export interface SubscriptionState {
   /** Whether the entitlement query failed (e.g. offline or signed out). */
   isError: boolean;
   errorMessage: string | null;
-  /** Plan identifier reported by the billing service (e.g. `free`, `pro`, `team`). */
+  /** Plan identifier reported by the billing service (`free`, `team` or `enterprise`). */
   plan: string;
   /** Presentation only: true for the known Plus and Pro plans. Never use to grant a feature. */
   isPaid: boolean;
@@ -55,7 +55,7 @@ export function useSubscription(): SubscriptionState {
     () => planCapabilities(plan).filter((capability) => entitlements.data?.capabilities?.includes(capability)),
     [plan, entitlements.data],
   );
-  const isPaid = plan === 'plus' || plan === 'pro';
+  const isPaid = plan === 'team' || plan === 'enterprise' || plan === 'plus' || plan === 'pro';
 
   const subscribe = useCallback(async () => {
     const returnUrl = `${window.location.origin}${window.location.pathname}`;

@@ -13,60 +13,30 @@ import { z } from "zod";
 
 const t = initTRPC.create();
 const publicProcedure = t.procedure;
-import { AgencyCatalogEntryIdInputSchema, AgencyCatalogEntryOutputSchema, BrowseAgencyCatalogInputSchema, BrowseAgencyCatalogOutputSchema, PublishAgencyInputSchema } from "../../../server/api/agency-catalog/inbound/routers/../dtos/agency-catalog.dto";
-import { AppearanceCatalogListingOutputSchema, AppearanceIconPayloadSchema, AppearanceIconResponseSchema, AppearanceThemePayloadSchema, AppearanceThemeResponseSchema, BrowseAppearanceInputSchema } from "../../../server/api/appearance/inbound/routers/../dtos/appearance.dto";
 import { ExchangeDesktopSignInSchema, StartDesktopSignInSchema } from "../../../server/api/auth/inbound/routers/../../domain/dtos/desktop-sign-in.input";
 import { AuthSessionResponseSchema, ExchangeDesktopSignInResponseSchema, RefreshAuthSessionInputSchema, SignInWithGoogleInputSchema, SignOutInputSchema, SignOutResponseSchema, StartDesktopSignInResponseSchema } from "../../../server/api/auth/inbound/routers/../dtos/auth.dto";
 import { CheckoutInputSchema, EntitlementOutputSchema, PortalInputSchema, QuotaStatusOutputSchema, ReplayBillingEventInputSchema, StripeWebhookInputSchema, StripeWebhookOutputSchema, SuccessOutputSchema, UrlOutputSchema, UsageInputSchema, UsageOutputSchema } from "../../../server/api/billing/inbound/routers/../dtos/billing.dto";
-import { DeleteProjectFilesInputSchema, DeleteProjectFilesOutputSchema, PublishProjectFilesInputSchema, PublishProjectFilesOutputSchema, PullProjectFilesInputSchema, PullProjectFilesOutputSchema, PushProjectFileInputSchema, PushProjectFileOutputSchema } from "../../../server/api/cloud/inbound/dtos/cloud-project-files.dto";
-import { CloudAppFilePathSchema, CloudAppRevisionInputSchema, CloudModulePublishSchema } from "../../../server/api/cloud/inbound/routers/../../domain/dtos/cloud-app-revision.dto";
-import { AcceptTenantInviteSchema, ChangeTenantMemberRoleSchema, InviteTenantMemberOutputSchema, InviteTenantMemberSchema, RemoveTenantMemberSchema, SuccessSchema, TenantOutputSchema, TransferTenantOwnershipSchema } from "../../../server/api/tenancy/inbound/routers/../dtos/tenant.dto";
-import { CloudTaskCommentListResponseSchema, CloudTaskListResponseSchema, CloudTaskLiveEventSchema, QueryCloudTaskCommentsInput, QueryCloudTasksByAgencyInput, SubscriptionAgencyCloudTasksInput } from "../../../server/api/cloud-tasks/inbound/routers/../dtos/cloud-task.dto";
 import { CreatedProjectSecretOutputSchema, CreateProjectSecretInputSchema, CreateUserProjectSecretInputSchema, CreateUserSecretInputSchema, ListProjectSecretsInputSchema, ListSecretSharesInputSchema, ListUserProjectSecretsInputSchema, ProjectSecretIdInputSchema, ProjectSecretMetadataOutputSchema, ProjectSecretMutationSuccessSchema, RevealProjectSecretOutputSchema, RevealSharedSecretInputSchema, SecretShareOutputSchema, SharedSecretOutputSchema, ShareSecretInputSchema, UserProjectSecretIdInputSchema, UserSecretIdInputSchema, UserSecretMetadataOutputSchema } from "../../../server/api/projects/inbound/routers/../dtos/project-secret.dto";
 import { CreatedProjectInviteOutputSchema, CreateProjectInputSchema, DeleteProjectInputSchema, JoinByInviteInputSchema, ManageProjectMemberInputSchema, MutationSuccessResponseSchema, ProjectIdInputSchema, ProjectInviteOutputSchema, ProjectMemberOutputSchema, ProjectOutputSchema, QueryProjectByIdInputSchema, RemoveProjectMemberInputSchema, RevokeProjectInviteInputSchema, RotateProjectInviteInputSchema, SyncProjectInputSchema, SyncResultSchema } from "../../../server/api/projects/inbound/routers/../dtos/project.dto";
-import { DownloadSkillInputSchema, PublishSkillInputSchema, SearchSkillsInputSchema, SkillCatalogEntryOutputSchema, SkillCatalogListingOutputSchema } from "../../../server/api/skill-catalog/inbound/routers/../dtos/skill-catalog.dto";
+import { CreateOrganizationSchema, TenantOutputSchema } from "../../../server/api/tenancy/inbound/routers/../dtos/tenant.dto";
 import { SellerProfileInputSchema, SellerProfileResponseSchema, UpdatePreferencesInputSchema, UpdateProfileInputSchema, UserPreferencesResponseSchema, UserResponseSchema } from "../../../server/api/users/inbound/routers/../dtos/user.dto";
 
 const appRouter = t.router({
-  agencyCatalogRouter: t.router({
-    browseAgencies: publicProcedure
-      .input(BrowseAgencyCatalogInputSchema)
-      .output(BrowseAgencyCatalogOutputSchema)
+  apps: t.router({
+    list: publicProcedure
+      .output(z.object({
+  key: z.string(),
+  name: z.string(),
+  description: z.string(),
+  url: z.string(),
+  requiredCapabilities: z.array(z.string()),
+  enabled: z.boolean(),
+}).array())
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    publishAgency: publicProcedure
-      .input(PublishAgencyInputSchema)
-      .output(AgencyCatalogEntryOutputSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    downloadAgency: publicProcedure
-      .input(AgencyCatalogEntryIdInputSchema)
-      .output(AgencyCatalogEntryOutputSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  appearanceRouter: t.router({
-    publishTheme: publicProcedure
-      .input(AppearanceThemePayloadSchema)
-      .output(AppearanceThemeResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    getTheme: publicProcedure
-      .input(z.string())
-      .output(AppearanceThemeResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    publishIcon: publicProcedure
-      .input(AppearanceIconPayloadSchema)
-      .output(AppearanceIconResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    getIcon: publicProcedure
-      .input(z.string())
-      .output(AppearanceIconResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    browseCatalogThemes: publicProcedure
-      .input(BrowseAppearanceInputSchema)
-      .output(AppearanceCatalogListingOutputSchema.array())
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    browseCatalogIcons: publicProcedure
-      .input(BrowseAppearanceInputSchema)
-      .output(AppearanceCatalogListingOutputSchema.array())
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    launch: publicProcedure
+      .input(z.object({ key: z.string().min(1).max(80) }))
+      .output(z.object({ url: z.string().url() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   authRouter: t.router({
     startDesktopSignIn: publicProcedure
@@ -117,119 +87,6 @@ const appRouter = t.router({
       .input(ReplayBillingEventInputSchema)
       .output(SuccessOutputSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  cloudProjectFilesRouter: t.router({
-    publish: publicProcedure
-      .input(PublishProjectFilesInputSchema)
-      .output(PublishProjectFilesOutputSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    pull: publicProcedure
-      .input(PullProjectFilesInputSchema)
-      .output(PullProjectFilesOutputSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    push: publicProcedure
-      .input(PushProjectFileInputSchema)
-      .output(PushProjectFileOutputSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    delete: publicProcedure
-      .input(DeleteProjectFilesInputSchema)
-      .output(DeleteProjectFilesOutputSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  cloudApps: t.router({
-    create: publicProcedure
-      .input(z.strictObject({ projectId: z.uuid(), name: z.string().trim().min(1).max(100) }))
-      .output(z.object({ id: z.uuid() }))
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    publish: publicProcedure
-      .input(CloudAppRevisionInputSchema)
-      .output(z.object({ id: z.uuid(), appId: z.uuid(), digest: z.string() }))
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    setApprovalPolicy: publicProcedure
-      .input(z.strictObject({ appId: z.uuid(), approverIds: z.array(z.uuid()).max(100) }))
-      .output(SuccessSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    approve: publicProcedure
-      .input(z.strictObject({ appId: z.uuid(), revisionId: z.uuid() }))
-      .output(SuccessSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    activate: publicProcedure
-      .input(z.strictObject({ appId: z.uuid(), revisionId: z.uuid() }))
-      .output(SuccessSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    run: publicProcedure
-      .input(z.strictObject({ appId: z.uuid(), revisionId: z.uuid() }).extend({
-  agencyName: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/),
-  idempotencyKey: z.string().trim().min(1).max(128),
-  payload: z.json(),
-}))
-      .output(z.object({ runId: z.uuid() }))
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    runStatus: publicProcedure
-      .input(z.strictObject({ appId: z.uuid(), runId: z.uuid() }))
-      .output(z.object({ runId: z.uuid(), revisionId: z.uuid(), status: z.string(), outcome: z.json().nullable() }))
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    audit: publicProcedure
-      .input(z.strictObject({ appId: z.uuid(), revisionId: z.uuid().optional(), limit: z.number().int().min(1).max(200).default(100) }))
-      .output(z.array(
-  z.object({
-    id: z.uuid(),
-    revisionId: z.uuid().nullable(),
-    runId: z.uuid().nullable(),
-    actorId: z.string().nullable(),
-    action: z.string(),
-    occurredAt: z.iso.datetime(),
-  }),
-))
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    usage: publicProcedure
-      .input(UsageInputSchema)
-      .output(UsageOutputSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    revision: publicProcedure
-      .input(z.strictObject({ appId: z.uuid(), revisionId: z.uuid().optional(), path: CloudAppFilePathSchema.optional() }))
-      .output(z.object({
-  id: z.uuid(),
-  digest: z.string(),
-  active: z.boolean(),
-  contents: z.string().nullable(),
-  files: z.array(z.object({ path: z.string(), checksum: z.string(), size: z.number() })),
-  agencies: z.array(z.string()),
-  modules: z.array(z.string()),
-}))
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    publishModule: publicProcedure
-      .input(CloudModulePublishSchema)
-      .output(z.object({ id: z.uuid(), digest: z.string() }))
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    shareModule: publicProcedure
-      .input(z.strictObject({ versionId: z.uuid(), recipientTenantId: z.uuid() }))
-      .output(SuccessSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    module: publicProcedure
-      .input(z.strictObject({ appId: z.uuid(), revisionId: z.uuid() }).extend({ name: z.string().min(1).max(64), path: CloudAppFilePathSchema.optional() }))
-      .output(z.object({
-  versionId: z.uuid(),
-  digest: z.string(),
-  configuration: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
-  files: z.array(z.object({ path: z.string(), checksum: z.string(), size: z.number() })),
-  contents: z.string().nullable(),
-}))
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  cloudTasks: t.router({
-    listByAgency: publicProcedure
-      .input(QueryCloudTasksByAgencyInput)
-      .output(CloudTaskListResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    listTaskComments: publicProcedure
-      .input(QueryCloudTaskCommentsInput)
-      .output(CloudTaskCommentListResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    subscribeAgencyCloudTasks: publicProcedure
-      .input(SubscriptionAgencyCloudTasksInput)
-      .output(CloudTaskLiveEventSchema)
-      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   projectSecretRouter: t.router({
     createProjectSecret: publicProcedure
@@ -352,42 +209,12 @@ const appRouter = t.router({
       .output(SyncResultSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
-  skillCatalogRouter: t.router({
-    searchSkills: publicProcedure
-      .input(SearchSkillsInputSchema)
-      .output(SkillCatalogListingOutputSchema.array())
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    publishSkill: publicProcedure
-      .input(PublishSkillInputSchema)
-      .output(SkillCatalogEntryOutputSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    downloadSkill: publicProcedure
-      .input(DownloadSkillInputSchema)
-      .output(SkillCatalogEntryOutputSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
   tenants: t.router({
     list: publicProcedure
       .output(TenantOutputSchema.array())
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    setMemberRole: publicProcedure
-      .input(ChangeTenantMemberRoleSchema)
-      .output(SuccessSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    removeMember: publicProcedure
-      .input(RemoveTenantMemberSchema)
-      .output(SuccessSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    transferOwnership: publicProcedure
-      .input(TransferTenantOwnershipSchema)
-      .output(SuccessSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    inviteMember: publicProcedure
-      .input(InviteTenantMemberSchema)
-      .output(InviteTenantMemberOutputSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    acceptInvite: publicProcedure
-      .input(AcceptTenantInviteSchema)
+    createOrganization: publicProcedure
+      .input(CreateOrganizationSchema)
       .output(TenantOutputSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),

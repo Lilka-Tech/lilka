@@ -2,8 +2,11 @@ import { Injectable, RequestMethod } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type Dispatcher, request } from 'undici';
 import { ResultHelper } from '../../helpers/result.helper';
+import { assertPublicHostname } from '../../security/public-egress.helper';
 import { HttpRequestOptions, HttpResponse, UndiciRequestOptions } from '../../types/http-port.type';
 import { Result } from '../../types/result-helper.type';
+
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 @Injectable()
 export class HttpPort {
@@ -33,24 +36,72 @@ export class HttpPort {
   }
 
   private async makeRequest<T>(method: RequestMethod, options: HttpRequestOptions): Promise<Result<HttpResponse<T>>> {
-    const url = this.buildUrlWithQuery(options.url, options.query);
+    let url = this.buildUrlWithQuery(options.url, options.query);
+    let currentMethod = method;
 
-    this.logRequest(method, url, options);
+    for (let redirect = 0; ; redirect++) {
+      this.logRequest(currentMethod, url, options);
 
-    const [response, error] = await ResultHelper.execute(() => request(url, this.buildRequestOptions(method, options)));
+      const destinationError = await this.publicDestinationError(url, options);
+      if (destinationError) return this.handleFailure<T>(url, options, destinationError);
 
-    if (error || !response) {
-      return this.handleFailure<T>(url, options, error);
-    }
+      const [response, error] = await ResultHelper.execute(() =>
+        request(url, this.buildRequestOptions(currentMethod, options, options.assertPublicDestination)),
+      );
 
-    try {
-      return await this.handleSuccess<T>(response, options);
-    } catch (error) {
-      return this.handleFailure<T>(url, options, error instanceof Error ? error : new Error(String(error)));
+      if (error || !response) return this.handleFailure<T>(url, options, error);
+      if (!options.assertPublicDestination || !REDIRECT_STATUSES.has(response.statusCode)) return this.settleSuccess<T>(response, options, url);
+
+      // Redirects are followed manually only for public-destination requests so
+      // every hop is re-validated against private/loopback address ranges.
+      const target = await this.redirectTarget(response, url, redirect);
+      if (target instanceof Error) return this.handleFailure<T>(url, options, target);
+      currentMethod = target.method ?? currentMethod;
+      url = target.url;
     }
   }
 
-  private buildRequestOptions(method: RequestMethod, options: HttpRequestOptions): UndiciRequestOptions {
+  private async publicDestinationError(url: string, options: HttpRequestOptions): Promise<Error | null> {
+    if (!options.assertPublicDestination) return null;
+    try {
+      await assertPublicHostname(new URL(url).hostname);
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error : new Error(String(error));
+    }
+  }
+
+  private async settleSuccess<T>(response: Dispatcher.ResponseData, options: HttpRequestOptions, url: string): Promise<Result<HttpResponse<T>>> {
+    try {
+      return await this.handleSuccess<T>(response, options);
+    } catch (failure) {
+      return this.handleFailure<T>(url, options, failure instanceof Error ? failure : new Error(String(failure)));
+    }
+  }
+
+  private async redirectTarget(
+    response: Dispatcher.ResponseData,
+    currentUrl: string,
+    redirect: number,
+  ): Promise<{ url: string; method?: RequestMethod } | Error> {
+    const location = response.headers.location;
+    await response.body.dump().catch(() => undefined);
+    if (!location) return new Error('Redirect response without Location header');
+    if (redirect >= 5) return new Error('Too many redirects');
+
+    let next: URL;
+    try {
+      next = new URL(String(location), currentUrl);
+    } catch {
+      return new Error('Invalid redirect Location header');
+    }
+    if (next.protocol !== 'http:' && next.protocol !== 'https:') return new Error(`Redirect to unsupported protocol ${next.protocol}`);
+
+    const method = response.statusCode === 303 || response.statusCode === 301 || response.statusCode === 302 ? RequestMethod.GET : undefined;
+    return { url: next.toString(), method };
+  }
+
+  private buildRequestOptions(method: RequestMethod, options: HttpRequestOptions, disableRedirects = false): UndiciRequestOptions {
     return {
       method: this.getHttpMethodName(method),
       headers: {
@@ -59,7 +110,7 @@ export class HttpPort {
       },
       body: this.stringifyBody(options.body),
       signal: this.combineSignals(options.signal, this.createTimeoutSignal(options.timeout)),
-      maxRedirections: 5,
+      maxRedirections: disableRedirects ? 0 : 5,
     };
   }
 

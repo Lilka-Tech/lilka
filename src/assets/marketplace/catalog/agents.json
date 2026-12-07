@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T02:17:15.541Z",
+  "version": 105,
+  "commit": "c1ae812c896c092221e28b637b43c0cfbc65454e",
+  "entries": [
+    {
+      "id": "conversation-titler",
+      "name": "Conversation Titler",
+      "description": "Creates concise, descriptive conversation titles when invoked by a Lilka trigger.",
+      "type": "agent",
+      "digest": "sha256:d736baf9e460c5be6f3ece8914ede6e48859bb30f596e08fc41efedab958b759",
+      "version": "1.0.0",
+      "downloads": 0,
+      "tags": [
+        "conversation",
+        "title",
+        "automation",
+        "trigger"
+      ],
+      "publishedAt": "2026-08-31T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/agents/conversation-titler",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "general-assistant",
+      "name": "General Assistant",
+      "description": "A versatile assistant for planning, writing, analysis, and structured deliverables.",
+      "type": "agent",
+      "digest": "sha256:53790f224152d808e3bbf82c181129b5bb5e0e131e986207f5d3a7ae1a3efbbc",
+      "version": "1.0.0",
+      "downloads": 0,
+      "tags": [
+        "starter",
+        "general",
+        "assistant"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/agents/general-assistant",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "migration-assistant",
+      "name": "Migration Assistant",
+      "description": "Discovers and migrates agents, instructions, skills, and skill-based plugins from other coding-agent ecosystems into a Lilka project.",
+      "type": "agent",
+      "digest": "sha256:27550b820ce30ae3bb8a0d3c3baa2983e842b7fcec6b411992569d3aa0ac2eb6",
+      "version": "1.0.0",
+      "downloads": 0,
+      "tags": [
+        "migration",
+        "agents",
+        "skills",
+        "codex",
+        "claude"
+      ],
+      "publishedAt": "2026-08-31T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-packages",
+        "ref": "ea52e2cd961a49d26d88242f35f1da1abf04bc80",
+        "path": "free/agents/migration-assistant",
+        "format": "auto"
+      }
+    }
+  ]
+}

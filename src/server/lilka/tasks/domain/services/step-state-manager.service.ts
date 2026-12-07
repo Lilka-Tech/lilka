@@ -85,8 +85,6 @@ export class StepStateManager {
       parentStepId: step.parentId ?? null,
       agentId: step.agent?.id ?? null,
       agentName: step.agent?.name ?? step.subAgency?.name ?? null,
-      agentVersionId: null,
-      agentVersionLabel: step.agent?.id ? 'v1' : null,
       input,
       output: null,
       status: 'running',

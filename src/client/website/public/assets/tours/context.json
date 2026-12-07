@@ -1,7 +1,7 @@
 {
   "scene": "context",
   "source": "real UI screencast",
-  "generator": "scripts/website/tours/record.mjs",
+  "generator": "src/infrastructure/repo/scripts/website/tours/record.mjs",
   "recordedAt": "2026-09-15T10:52:13.715Z",
   "durationSeconds": 11.9,
   "frames": 582,

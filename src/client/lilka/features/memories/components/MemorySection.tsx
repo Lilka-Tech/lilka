@@ -1,5 +1,5 @@
-import { ChevronRight } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { SpotlightCard } from '@/client/lilka/components/react-bits/SpotlightCard/SpotlightCard';
 import { t } from '@/client/lilka/i18n';
 import './memorySurfaces.css';
@@ -30,7 +30,7 @@ export function MemorySection({
           <strong>{title}</strong>
           {subtitle ? <span className="memory-section-subtitle">{subtitle}</span> : null}
         </span>
-        <ChevronRight size={18} style={{ transform: expanded ? 'rotate(90deg)' : undefined }} />
+        <Icon name="ChevR" size="md" style={{ width: 18, height: 18, transform: expanded ? 'rotate(90deg)' : undefined }} />
       </button>
       {expanded ? <div className="memory-section-body">{children}</div> : null}
     </SpotlightCard>

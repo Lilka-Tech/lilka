@@ -7,7 +7,6 @@
 !src/shared/**
 !src/assets/**
 !src/infrastructure/
-!src/infrastructure/repo/**
 !src/infrastructure/native/
 !src/infrastructure/native/harness-fs/**
 !test/

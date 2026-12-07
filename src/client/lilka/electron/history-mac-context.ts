@@ -29,11 +29,12 @@ function run(argv) {
 /** Electron window source IDs contain the native CGWindowID on macOS. */
 export async function historyMacContext(surfaceId: string): Promise<{ appId: string; pid: number; windowId: number } | null> {
   const match = /^window:(\d+):\d+$/.exec(surfaceId);
-  if (!match) return null;
-  const { stdout } = await execute('osascript', ['-l', 'JavaScript', '-e', script, match[1]!], { timeout: 5000 });
+  const nativeWindowId = match?.[1];
+  if (!nativeWindowId) return null;
+  const { stdout } = await execute('osascript', ['-l', 'JavaScript', '-e', script, nativeWindowId], { timeout: 5000 });
   const value = JSON.parse(stdout);
   if (!value) return null;
-  if (typeof value.appId !== 'string' || !value.appId || !Number.isInteger(value.pid) || value.pid <= 0 || value.windowId !== Number(match[1]))
+  if (typeof value.appId !== 'string' || !value.appId || !Number.isInteger(value.pid) || value.pid <= 0 || value.windowId !== Number(nativeWindowId))
     throw new Error('Invalid native capture identity');
   return value;
 }

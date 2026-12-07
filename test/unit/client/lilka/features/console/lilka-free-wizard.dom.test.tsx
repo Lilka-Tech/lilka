@@ -243,10 +243,10 @@ it('does not close the modal with Escape during a key save', async () => {
   applyKey.mockImplementationOnce(() => pending.promise);
   await typeKey('synthetic-key');
   await submit();
-  await act(async () => window.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Escape' })));
+  await act(async () => document.querySelector('dialog')!.dispatchEvent(new browser.Event('cancel', { cancelable: true })));
   expect(close).not.toHaveBeenCalled();
   await act(async () => pending.resolve({ configured: true }));
-  await act(async () => window.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Escape' })));
+  await act(async () => document.querySelector('dialog')!.dispatchEvent(new browser.Event('cancel', { cancelable: true })));
   expect(close).toHaveBeenCalledTimes(1);
 });
 
@@ -282,7 +282,7 @@ it('lets the user close the modal while native browser logins remain in progress
   const pending = deferred<any>();
   loginAll.mockImplementationOnce(() => pending.promise);
   await click('Connect agents and sign in');
-  await act(async () => window.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Escape' })));
+  await act(async () => document.querySelector('dialog')!.dispatchEvent(new browser.Event('cancel', { cancelable: true })));
   expect(close).toHaveBeenCalledTimes(1);
   await act(async () => pending.resolve(report()));
 });

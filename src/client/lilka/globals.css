@@ -1,5 +1,28 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
 @import "./components/ui/form-controls.css";
+
+/* Inter (OFL) and IBM Plex Mono (OFL) are bundled with the app: a local-first
+   desktop tool must render its own type offline, never depend on a font CDN. */
+@font-face {
+  font-family: "Inter";
+  src: url("../../assets/fonts/Inter.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../../assets/fonts/IBMPlexMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../../assets/fonts/IBMPlexMono-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
 
 @tailwind base;
 @tailwind components;
@@ -60,13 +83,13 @@
     --lk-fg: oklch(0.22 0.008 240);
     --lk-fg-2: oklch(0.35 0.008 240);
     --lk-fg-3: oklch(0.50 0.006 240);
-    --lk-fg-4: oklch(0.70 0.005 240);
+    --lk-fg-4: oklch(0.55 0.005 240);
 
     /* Accent */
     --lk-accent: oklch(0.18 0.005 240);
     --lk-accent-2: oklch(0.35 0.005 240);
     --lk-accent-soft: oklch(0.96 0.003 240);
-    --lk-accent-ring: oklch(0.18 0.005 240 / 0.15);
+    --lk-accent-ring: color-mix(in oklab, var(--lk-accent) 60%, transparent);
 
     /* Status */
     --lk-ok: oklch(0.62 0.13 150);
@@ -100,9 +123,113 @@
 
     /* Typography */
     --lk-ff: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
-    --lk-ff-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --lk-ff-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     --lk-chat-user-bg: color-mix(in oklab, var(--lk-fg) 10%, var(--lk-bg));
     --lk-chat-user-border: color-mix(in oklab, var(--lk-fg) 22%, var(--lk-bg));
+
+    /* -----------------------------------------------------------------
+       Tailwind bridge + semantic aliases.
+       tailwind.config.ts consumes these names; if they are not defined the
+       generated utilities are invalid at computed-value time and silently do
+       nothing. Keep this block as the single bridge between the lk scale and
+       the Tailwind utility names.
+       ----------------------------------------------------------------- */
+    --text-xs: 10px;
+    --text-sm: 11px;
+    --text-base: 13px;
+    --text-lg: 15px;
+    --text-xl: 18px;
+    --text-2xl: 22px;
+    --text-3xl: 28px;
+    --text-4xl: 34px;
+    --leading-body: 1.5;
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-12: 48px;
+    --space-16: 64px;
+    --space-24: 96px;
+
+    --bg: var(--lk-bg);
+    --surface: var(--lk-bg);
+    --surface-raised: var(--lk-bg-2);
+    --surface-basis: var(--lk-bg-solid);
+    --surface-container-lowest: var(--lk-bg-solid);
+    --surface-container-low: var(--lk-bg);
+    --surface-container: var(--lk-bg-2);
+    --surface-container-high: var(--lk-bg-3);
+    --surface-container-highest: var(--lk-bg-3);
+
+    --fg: var(--lk-fg);
+    --fg-muted: var(--lk-fg-3);
+    --fg-subtle: var(--lk-fg-4);
+
+    --radius-xs: var(--lk-r-xs);
+    --radius-sm: var(--lk-r-sm);
+    --radius-md: var(--lk-r-md);
+    --radius-lg: var(--lk-r-lg);
+    --radius-full: 999px;
+
+    --shadow-sm: var(--lk-sh-1);
+    --shadow-md: var(--lk-sh-2);
+    --shadow-lg: var(--lk-sh-3);
+    --shadow-xl: var(--lk-sh-pop);
+
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --lk-dur: 120ms;
+    --lk-tip-delay: 320ms;
+
+    /* Canonical status aliases: one vocabulary (ok / run / err / info).
+       Legacy names (warn, warning, danger, error) must map onto it instead
+       of inventing parallel palettes. */
+    --lk-ok-bg: var(--lk-ok-soft);
+    --lk-warn: var(--lk-run);
+    --lk-warn-bg: var(--lk-run-soft);
+    --lk-warn-soft: var(--lk-run-soft);
+    --lk-warning: var(--lk-run);
+    --lk-warning-bg: var(--lk-run-soft);
+    --lk-warning-fg: var(--lk-run);
+    --lk-danger: var(--lk-err);
+    --lk-danger-fg: var(--lk-err);
+    --lk-error: var(--lk-err);
+    --lk-err-bg: var(--lk-err-soft);
+    --lk-fg-danger: var(--lk-err);
+    --lk-fg-success: var(--lk-ok);
+    --lk-bg-danger: var(--lk-err-soft);
+    --lk-bg-success: var(--lk-ok-soft);
+    --lk-border-danger: color-mix(in oklab, var(--lk-err) 40%, var(--lk-border));
+
+    /* Ramp + surface aliases kept for legacy components. */
+    --lk-bg-1: var(--lk-bg);
+    --lk-bg-4: var(--lk-bg-3);
+    --lk-fg-1: var(--lk-fg-2);
+    --lk-surface: var(--lk-bg-2);
+    --lk-hover: var(--lk-bg-3);
+    --lk-border-soft: var(--lk-border);
+    --lk-text-muted: var(--lk-fg-3);
+    --lk-font-mono: var(--lk-ff-mono);
+    --lk-ff-sans: var(--lk-ff);
+    --lk-on-accent: #fff;
+    --lk-accent-fg: #fff;
+    --lk-accent-contrast: #fff;
+    --lk-accent-hover: var(--lk-accent-2);
+    --lk-sh-4: var(--lk-sh-pop);
+    --lk-shadow-panel: var(--lk-sh-2);
+    --lk-titlebar-height: var(--lk-titlebar-h, 40px);
+
+    /* Chat readability defaults; the provider overrides these at runtime. */
+    --lk-chat-font-size: 13.5px;
+    --lk-chat-font-scale: 1;
+    --lk-chat-message-gap: 22px;
+    --lk-chat-activity-gap: 8px;
+    --lk-chat-message-padding: 11px 12px;
+    --lk-chat-user-padding: 10px 14px;
 
     /* -----------------------------------------------------------------
        shadcn compat — HSL triplets repointed onto slate/monochrome.
@@ -157,12 +284,12 @@
     --lk-fg: oklch(0.97 0.002 240);
     --lk-fg-2: oklch(0.78 0.004 240);
     --lk-fg-3: oklch(0.62 0.004 240);
-    --lk-fg-4: oklch(0.48 0.004 240);
+    --lk-fg-4: oklch(0.58 0.004 240);
 
     --lk-accent: #0070f3;
     --lk-accent-2: #3b9eff;
     --lk-accent-soft: #0a1f38;
-    --lk-accent-ring: rgb(0 112 243 / 0.3);
+    --lk-accent-ring: color-mix(in oklab, var(--lk-accent) 60%, transparent);
 
     --lk-ok: oklch(0.75 0.14 150);
     --lk-ok-soft: oklch(0.28 0.05 150);
@@ -246,11 +373,9 @@ body {
 }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .lk-btn:not(.lk-ghost),
-  .lk-input,
-  .lk-textarea,
-  .lk-form-panel,
-  .lk-input-stack,
+  /* Glass is reserved for chrome that floats over a user background; controls,
+     cards and content surfaces stay opaque. Never apply blur to every button,
+     input or nav: each one becomes a compositing layer. */
   .lk-workspace-sidebar,
   .lk-projects-sidebar,
   .lk-chat-sidebar-footer,
@@ -260,28 +385,7 @@ body {
   .lk-work-sidebar-topbar__band,
   .lk-worktree-bar-band,
   .lk-terminal-view,
-  .lk-work-side-panel .lk-code-editor-tabs,
-  [data-background-canvas-content] :is(aside, nav, header, footer, button, input, textarea, select, [role="dialog"], [role="menu"]) {
-    -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-    backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-  }
-
-  [data-background-canvas-content] .lk-chat-composer :is(textarea, input) {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-    background: transparent !important;
-    background-color: transparent !important;
-  }
-
-  [data-background-canvas-content] .lk-agent-response-copy {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-    background: none !important;
-    background-color: transparent !important;
-    box-shadow: none !important;
-  }
-
-  [data-background-canvas-content] :is(div, section, article, main, li)[style*="background"]:not([style*="background: transparent"]):not([style*="background:transparent"]):not([style*="background: none"]):not([style*="background:none"]) {
+  .lk-work-side-panel .lk-code-editor-tabs {
     -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
     backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
   }
@@ -316,19 +420,13 @@ body {
   }
 
   .lk-glass-surface,
-  .lk-btn:not(.lk-ghost),
-  .lk-input,
-  .lk-textarea,
-  .lk-form-panel,
-  .lk-input-stack,
   .lk-workspace-sidebar,
   .lk-projects-sidebar,
   .lk-chat-sidebar-footer,
   .lk-electron-titlebar,
   .lk-work-side-panel,
   .lk-sidebar-slide[data-side='right'] .lk-sidebar-slide__inner,
-  .lk-work-sidebar-topbar__band,
-  [data-background-canvas-content] :is(aside, nav, header, footer, button, input, textarea, select, [role="dialog"], [role="menu"], div, section, article, main, li)[style*="background"] {
+  .lk-work-sidebar-topbar__band {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -366,7 +464,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: 32px;
   padding: 0 10px;
   border-radius: var(--lk-r-sm);
   background: var(--lk-panel);
@@ -388,6 +486,17 @@ body {
 }
 .lk-btn:active {
   transform: translateY(0.5px);
+}
+.lk-btn:disabled,
+.lk-btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+.lk-btn:disabled:hover,
+.lk-btn[aria-disabled='true']:hover {
+  background: var(--lk-panel);
 }
 /* Press micro-interaction (React Bits style), token-driven and layered on the
    base `.lk-btn`. A subtle lift on hover and press-in on active. Disabled under
@@ -445,16 +554,17 @@ body {
   background: var(--lk-bg-3);
 }
 .lk-btn.lk-sm {
+  min-height: 26px;
   padding: 0 8px;
   font-size: 11.5px;
 }
 .lk-btn.lk-icon {
-  min-width: 44px;
+  min-width: 32px;
   padding: 0;
   justify-content: center;
 }
 .lk-btn.lk-icon.lk-sm {
-  min-width: 44px;
+  min-width: 26px;
 }
 
 .lk-agent-node:hover {
@@ -787,7 +897,7 @@ body[data-electron="true"] .lk-electron-titlebar {
   left: 0;
   right: 0;
   height: 40px;
-  z-index: 130;
+  z-index: var(--lk-z-chrome);
   pointer-events: none;
   -webkit-app-region: drag;
   box-sizing: border-box;
@@ -1824,21 +1934,18 @@ body[data-electron="true"] [contenteditable="true"] {
 }
 
 :focus-visible {
-  outline: 2px solid var(--lk-accent-ring);
+  outline: 2px solid var(--lk-accent);
   outline-offset: 1px;
-  border-radius: 4px;
+}
+
+/* Non-keyboard focus keeps no ring; keyboard focus always gets the visible one. */
+:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .lk-project-card:focus-visible {
-  outline: none !important;
-  box-shadow: var(--lk-sh-1) !important;
-  border-color: var(--lk-border) !important;
-}
-
-.lk-project-card:focus {
-  outline: none !important;
-  box-shadow: var(--lk-sh-1) !important;
-  border-color: var(--lk-border) !important;
+  outline: 2px solid var(--lk-accent);
+  outline-offset: 2px;
 }
 
 .lk-project-card:hover {
@@ -1875,7 +1982,7 @@ body[data-electron="true"] [contenteditable="true"] {
   line-height: 1.3;
   max-width: min(260px, calc(100vw - 24px));
   white-space: normal;
-  z-index: 50;
+  z-index: var(--lk-z-tooltip);
   pointer-events: none;
   opacity: 0;
   transition:
@@ -2060,41 +2167,6 @@ body[data-electron="true"] [contenteditable="true"] {
 
 @media (prefers-reduced-motion: reduce) {
   [data-context-nav] [aria-label="Em andamento"] svg { animation: none !important; }
-}
-
-@keyframes lk-streaming-status-shimmer {
-  from { background-position: 200% 50%; }
-  to { background-position: -20% 50%; }
-}
-
-@keyframes lk-streaming-status-enter {
-  from { opacity: 0; transform: translateY(2px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.lk-streaming-status-text {
-  color: transparent;
-  background: linear-gradient(100deg, var(--lk-fg-3) 12%, var(--lk-fg) 42%, var(--lk-accent) 52%, var(--lk-fg) 62%, var(--lk-fg-3) 88%);
-  background-size: 220% 100%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  font-weight: 500;
-  animation: lk-streaming-status-enter 250ms ease-out both;
-  min-height: 1.5em;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lk-streaming-status-text:not([data-motion="full"]) {
-    color: var(--lk-fg-3);
-    background: none;
-    animation: none;
-  }
-}
-
-.lk-streaming-status-text[data-motion="reduce"] {
-  color: var(--lk-fg-3);
-  background: none;
-  animation: none;
 }
 
 /* Work keeps the reading column usable when secondary panels are open. */
@@ -2475,11 +2547,8 @@ body[data-electron="true"] [contenteditable="true"] {
 
 
 /* Project cards: hover/focus handled purely in CSS so the border can never get
-   "stuck" (a JS hover state could keep the border after the cursor left). The
-   border stays a faint translucent white; focus uses a soft ring, never a solid
-   white border/outline. */
+   "stuck" (a JS hover state could keep the border after the cursor left). */
 .lk-project-card {
-  outline: none;
   border: 1px solid var(--lk-border);
   transition: border-color 150ms ease-out, background 150ms ease-out, transform 150ms ease-out, box-shadow 150ms ease-out;
 }
@@ -2489,6 +2558,6 @@ body[data-electron="true"] [contenteditable="true"] {
   box-shadow: var(--lk-sh-2, 0 6px 18px rgba(0, 0, 0, 0.22));
 }
 .lk-project-card:focus-visible {
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 0 0 2px rgba(120, 170, 255, 0.5);
+  border-color: var(--lk-accent);
+  box-shadow: 0 0 0 2px var(--lk-accent-ring);
 }

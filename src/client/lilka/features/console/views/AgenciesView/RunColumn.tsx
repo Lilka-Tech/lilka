@@ -25,7 +25,6 @@ export interface StepExecutionCardData {
   error?: string | null;
   agentName: string | null;
   agentId: string | null;
-  agentVersionLabel: string | null;
   validationStatus: 'pending' | 'approved' | 'changes_requested';
   executionVenue?: 'cloud' | null;
   groupMembers?: Array<{
@@ -627,7 +626,7 @@ export function TaskLaunchFlyAnimation({ text, from, to, onDone }: TaskLaunchFly
     left: from.left,
     top: from.top,
     width: from.width,
-    zIndex: 200,
+    zIndex: 'var(--lk-z-dropdown)' as CSSProperties['zIndex'],
     pointerEvents: 'none',
     opacity: 1,
     transform: 'translate(0, 0) scale(1)',
@@ -652,7 +651,7 @@ export function TaskLaunchFlyAnimation({ text, from, to, onDone }: TaskLaunchFly
         left: from.left,
         top: from.top,
         width: Math.min(from.width, 320),
-        zIndex: 200,
+        zIndex: 'var(--lk-z-dropdown)' as CSSProperties['zIndex'],
         pointerEvents: 'none',
         opacity: 0,
         transform: `translate(${deltaX}px, ${deltaY}px) scale(0.82)`,

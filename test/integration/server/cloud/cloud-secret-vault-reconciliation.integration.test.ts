@@ -4,13 +4,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DataSource } from 'typeorm';
-import { CloudAuditEventEntity } from '@/server/api/cloud/domain/entities/operations.entity';
-import { SecretBindingEntity, SecretMetadataEntity } from '@/server/api/cloud/domain/entities/secret-metadata.entity';
-import { SecretVaultJournalEntity } from '@/server/api/cloud/domain/entities/secret-vault-journal.entity';
-import { SecretManagementService } from '@/server/api/cloud/domain/services/secret-management.service';
-import { EncryptedFileVault } from '@/server/api/cloud/domain/services/secret-vault.service';
-import { SecretVaultJournalService } from '@/server/api/cloud/domain/services/secret-vault-journal.service';
 import { ProjectSecretMetadataEntity } from '@/server/api/projects/domain/entities/project-secret-metadata.entity';
+import { SecretVaultJournalEntity } from '@/server/api/shared/secrets/entities/secret-vault-journal.entity';
+import { EncryptedFileVault } from '@/server/api/shared/secrets/secret-vault.service';
+import { SecretVaultJournalService } from '@/server/api/shared/secrets/secret-vault-journal.service';
+import { CloudAuditEventEntity } from '@/server/apps/coding-agents/cloud/domain/entities/operations.entity';
+import { SecretBindingEntity, SecretMetadataEntity } from '@/server/apps/coding-agents/cloud/domain/entities/secret-metadata.entity';
+import { SecretManagementService } from '@/server/apps/coding-agents/cloud/domain/services/secret-management.service';
 
 const suite = process.env.DATABASE_URL ? describe : describe.skip;
 suite('PostgreSQL durable cloud vault reconciliation (isolated schema + encrypted files)', () => {

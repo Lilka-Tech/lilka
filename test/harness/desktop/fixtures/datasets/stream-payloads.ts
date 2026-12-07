@@ -7,7 +7,16 @@ export function makeStreamPayloads({ events = 20000, deltaCharacters = 16, think
   const delta = base.repeat(Math.ceil(deltaCharacters / base.length)).slice(0, deltaCharacters);
   const prefix = think ? '<think>private fixture reasoning</think>' : '';
   const expected = delta.repeat(events);
-  return { version: 1, seed, events, delta, prefix, expected, expectedSha256: createHash('sha256').update(expected).digest('hex'), inputCharacters: prefix.length + expected.length };
+  return {
+    version: 1,
+    seed,
+    events,
+    delta,
+    prefix,
+    expected,
+    expectedSha256: createHash('sha256').update(expected).digest('hex'),
+    inputCharacters: prefix.length + expected.length,
+  };
 }
 export const REASONING_GOLDENS = [
   { input: 'hello', expected: 'hello' },

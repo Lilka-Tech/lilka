@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { NotFoundException } from '@nestjs/common';
-import type { SecretVaultPort } from '@/server/api/cloud/domain/services/secret-vault.service';
 import { ProjectSecretService } from '@/server/api/projects/domain/services/project-secret.service';
+import type { SecretVaultPort } from '@/server/api/shared/secrets/secret-vault.service';
 
 // Spec anchors:
 // SEC-01 — Manager cria secret -> valor armazenado no vault cloud (fonte da verdade).

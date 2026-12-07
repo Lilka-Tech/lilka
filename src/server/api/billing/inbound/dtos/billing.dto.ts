@@ -1,5 +1,10 @@
 import { z } from 'zod';
-export const CheckoutInputSchema = z.object({ successUrl: z.string().url(), cancelUrl: z.string().url() });
+export const CheckoutInputSchema = z.object({
+  planCode: z.enum(['team', 'enterprise']).optional(),
+  quantity: z.number().int().min(1).max(10_000).optional(),
+  successUrl: z.string().url(),
+  cancelUrl: z.string().url(),
+});
 export const PortalInputSchema = z.object({ returnUrl: z.string().url() });
 export const UrlOutputSchema = z.object({ url: z.string().url() });
 export const EntitlementOutputSchema = z.object({

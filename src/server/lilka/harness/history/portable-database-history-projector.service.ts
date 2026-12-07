@@ -29,84 +29,51 @@ export class PortableDatabaseHistoryProjector {
     let conversations = 0;
     let tasks = 0;
     let records = 0;
+    const conversationRows: Row[] = [];
     for await (const conversation of this.pages(
       'SELECT id, title, kind, surface, targetId, parentConversationId, archived, createdAt, COALESCE(portableMetadataUpdatedAt, updatedAt) AS updatedAt, portableMetadataBaselineDigest, portableMetadataDirty FROM conversation_entity WHERE projectId = ? ORDER BY id',
       [projectId],
-    )) {
-      const id = this.string(conversation.id);
-      const digest = await this.projection
-        .writeConversationRevision(
-          portableRoot,
-          {
-            id,
-            title: this.string(conversation.title),
-            kind: this.string(conversation.kind),
-            surface: this.string(conversation.surface),
-            targetRef: reference(this.string(conversation.kind), conversation.targetId),
-            parentConversationRef: this.optionalString(conversation.parentConversationId),
-            archived: Boolean(conversation.archived),
-            createdAt: this.date(conversation.createdAt),
-            updatedAt: this.date(conversation.updatedAt),
-          },
-          { baselineDigest: this.optionalString(conversation.portableMetadataBaselineDigest) ?? null, dirty: Boolean(conversation.portableMetadataDirty) },
-        )
-        .catch(async (error: unknown) => {
-          if (error instanceof PortableConversationMetadataConflict) {
-            await serializeDataSourceWrite(this.dataSource, () =>
-              this.dataSource.query('UPDATE conversation_entity SET portableMetadataConflictDigest = ? WHERE id = ? AND projectId = ?', [
-                error.sharedDigest,
-                id,
-                projectId,
-              ]),
-            );
-          }
-          throw error;
-        });
-      if (digest && (digest !== conversation.portableMetadataBaselineDigest || conversation.portableMetadataDirty)) {
-        await serializeDataSourceWrite(this.dataSource, () =>
-          this.dataSource.query(
-            'UPDATE conversation_entity SET portableMetadataBaselineDigest = ?, portableMetadataConflictDigest = NULL, portableMetadataDirty = CASE WHEN julianday(COALESCE(portableMetadataUpdatedAt, updatedAt)) = julianday(?) THEN 0 ELSE portableMetadataDirty END WHERE id = ? AND projectId = ?',
-            [digest, this.date(conversation.updatedAt), id, projectId],
-          ),
-        );
-      }
-      await this.projection.withJournalIndex(portableRoot, `conversations/${id}/messages.ndjson`, async (options) => {
-        let sequence = 0;
-        for await (const message of this.pages(
-          `SELECT id, actorUserId, authorName, role, content, streamParts, input, output, revisionOfMessageId, lifecycleStatus, createdAt FROM message_entity WHERE conversationId = ? AND (lifecycleStatus IS NULL OR lifecycleStatus IN ('completed', 'failed', 'cancelled', 'legacy')) ORDER BY createdAt, id`,
-          [id],
-        )) {
-          sequence += 1;
-          await this.projection.appendMessage(
-            portableRoot,
-            id,
-            {
-              id: this.string(message.id),
-              aggregateGeneration: 1,
-              sequence,
-              occurredAt: this.date(message.createdAt),
-              author: {
-                kind: this.authorKind(message.role),
-                ref: this.optionalString(message.actorUserId),
-                name: this.optionalString(message.authorName),
-              },
-              supersedes: this.optionalString(message.revisionOfMessageId),
-              payload: {
-                role: this.string(message.role),
-                content: this.visibleParts(this.json(message.content)),
-                streamParts: this.visibleParts(this.json(message.streamParts)),
-                input: this.optionalString(message.input),
-                output: this.optionalString(message.output),
-                completionState: this.optionalString(message.lifecycleStatus) ?? 'completed',
-              },
-            },
-            options,
-          );
-          records += 1;
-        }
-      });
-      records += await this.projectConversationTraces(portableRoot, projectId, id);
-      conversations += 1;
+    ))
+      conversationRows.push(conversation);
+    const conversationIds = new Set(conversationRows.map((conversation) => this.string(conversation.id)));
+    const childrenByParent = new Map<string, Row[]>();
+    const roots: Row[] = [];
+    for (const conversation of conversationRows) {
+      const parentId = this.optionalString(conversation.parentConversationId);
+      if (parentId && conversationIds.has(parentId)) {
+        const children = childrenByParent.get(parentId) ?? [];
+        children.push(conversation);
+        childrenByParent.set(parentId, children);
+      } else roots.push(conversation);
+    }
+    const visited = new Set<string>();
+    for (const root of roots) {
+      const stats = await this.projectConversationTree(
+        portableRoot,
+        projectId,
+        root,
+        `conversations/${this.string(root.id)}`,
+        childrenByParent,
+        reference,
+        visited,
+      );
+      conversations += stats.conversations;
+      records += stats.records;
+    }
+    // A parent cycle must never hide history from the portable export.
+    for (const conversation of conversationRows) {
+      if (visited.has(this.string(conversation.id))) continue;
+      const stats = await this.projectConversationTree(
+        portableRoot,
+        projectId,
+        conversation,
+        `conversations/${this.string(conversation.id)}`,
+        childrenByParent,
+        reference,
+        visited,
+      );
+      conversations += stats.conversations;
+      records += stats.records;
     }
     for await (const task of this.pages(
       `SELECT id, agencyId, input, output, status, createdAt, updatedAt, spawnedByTaskId FROM task_entity WHERE projectId = ? AND agencyId IS NOT NULL AND status IN (${TERMINAL_STATUSES.map(() => '?').join(',')}) ORDER BY id`,
@@ -168,9 +135,115 @@ export class PortableDatabaseHistoryProjector {
     return { conversations, tasks, records };
   }
 
-  private async projectConversationTraces(root: string, projectId: string, conversationId: string): Promise<number> {
+  private async projectConversationTree(
+    portableRoot: string,
+    projectId: string,
+    conversation: Row,
+    relativeDirectory: string,
+    childrenByParent: Map<string, Row[]>,
+    reference: (type: string, id: unknown) => string | undefined,
+    visited: Set<string>,
+  ): Promise<{ conversations: number; records: number }> {
+    const id = this.string(conversation.id);
+    if (visited.has(id)) return { conversations: 0, records: 0 };
+    visited.add(id);
+    const digest = await this.projection
+      .writeConversationRevision(
+        portableRoot,
+        {
+          id,
+          title: this.string(conversation.title),
+          kind: this.string(conversation.kind),
+          surface: this.string(conversation.surface),
+          targetRef: reference(this.string(conversation.kind), conversation.targetId),
+          parentConversationRef: this.optionalString(conversation.parentConversationId),
+          archived: Boolean(conversation.archived),
+          createdAt: this.date(conversation.createdAt),
+          updatedAt: this.date(conversation.updatedAt),
+        },
+        { baselineDigest: this.optionalString(conversation.portableMetadataBaselineDigest) ?? null, dirty: Boolean(conversation.portableMetadataDirty) },
+        relativeDirectory,
+      )
+      .catch(async (error: unknown) => {
+        if (error instanceof PortableConversationMetadataConflict) {
+          await serializeDataSourceWrite(this.dataSource, () =>
+            this.dataSource.query('UPDATE conversation_entity SET portableMetadataConflictDigest = ? WHERE id = ? AND projectId = ?', [
+              error.sharedDigest,
+              id,
+              projectId,
+            ]),
+          );
+        }
+        throw error;
+      });
+    if (digest && (digest !== conversation.portableMetadataBaselineDigest || conversation.portableMetadataDirty)) {
+      await serializeDataSourceWrite(this.dataSource, () =>
+        this.dataSource.query(
+          'UPDATE conversation_entity SET portableMetadataBaselineDigest = ?, portableMetadataConflictDigest = NULL, portableMetadataDirty = CASE WHEN julianday(COALESCE(portableMetadataUpdatedAt, updatedAt)) = julianday(?) THEN 0 ELSE portableMetadataDirty END WHERE id = ? AND projectId = ?',
+          [digest, this.date(conversation.updatedAt), id, projectId],
+        ),
+      );
+    }
+    let records = 0;
+    await this.projection.withJournalIndex(portableRoot, `${relativeDirectory}/messages.ndjson`, async (options) => {
+      let sequence = 0;
+      for await (const message of this.pages(
+        `SELECT id, actorUserId, authorName, role, content, streamParts, input, output, revisionOfMessageId, lifecycleStatus, createdAt FROM message_entity WHERE conversationId = ? AND (lifecycleStatus IS NULL OR lifecycleStatus IN ('completed', 'failed', 'cancelled')) ORDER BY createdAt, id`,
+        [id],
+      )) {
+        sequence += 1;
+        await this.projection.appendMessage(
+          portableRoot,
+          id,
+          {
+            id: this.string(message.id),
+            aggregateGeneration: 1,
+            sequence,
+            occurredAt: this.date(message.createdAt),
+            author: {
+              kind: this.authorKind(message.role),
+              ref: this.optionalString(message.actorUserId),
+              name: this.optionalString(message.authorName),
+            },
+            supersedes: this.optionalString(message.revisionOfMessageId),
+            payload: {
+              role: this.string(message.role),
+              content: this.visibleParts(this.json(message.content)),
+              streamParts: this.visibleParts(this.json(message.streamParts)),
+              input: this.optionalString(message.input),
+              output: this.optionalString(message.output),
+              completionState: this.optionalString(message.lifecycleStatus) ?? 'completed',
+            },
+          },
+          options,
+          relativeDirectory,
+        );
+        records += 1;
+      }
+    });
+    records += await this.projectConversationTraces(portableRoot, projectId, id, relativeDirectory);
+    let conversations = 1;
+    for (const child of childrenByParent.get(id) ?? []) {
+      const childId = this.string(child.id);
+      const stats = await this.projectConversationTree(
+        portableRoot,
+        projectId,
+        child,
+        `${relativeDirectory}/subagents/${childId}`,
+        childrenByParent,
+        reference,
+        visited,
+      );
+      conversations += stats.conversations;
+      records += stats.records;
+      await this.projection.removeConversationDirectory(portableRoot, childId);
+    }
+    return { conversations, records };
+  }
+
+  private async projectConversationTraces(root: string, projectId: string, conversationId: string, relativeDirectory: string): Promise<number> {
     let count = 0;
-    await this.projection.withJournalIndex(root, `conversations/${conversationId}/traces.ndjson`, async (options) => {
+    await this.projection.withJournalIndex(root, `${relativeDirectory}/traces.ndjson`, async (options) => {
       for await (const event of this.traceEvents('conversationId', projectId, conversationId)) {
         count += 1;
         await this.projection.appendConversationTrace(
@@ -185,6 +258,7 @@ export class PortableDatabaseHistoryProjector {
             payload: event.payload,
           },
           options,
+          relativeDirectory,
         );
       }
     });

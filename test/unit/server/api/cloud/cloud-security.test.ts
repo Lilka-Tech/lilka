@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { EgressPolicyService } from '@/server/api/cloud/domain/services/egress-policy.service';
-import { PayloadMapperService } from '@/server/api/cloud/domain/services/payload-mapper.service';
-import { CloudRedactionService } from '@/server/api/cloud/domain/services/redaction.service';
-import { EncryptedEnvironmentVault, WorkloadSecretBroker } from '@/server/api/cloud/domain/services/secret-vault.service';
-import { WebhookEndpointService } from '@/server/api/cloud/domain/services/webhook-endpoint.service';
-import { WebhookSecurityService } from '@/server/api/cloud/domain/services/webhook-security.service';
+import { EncryptedEnvironmentVault, WorkloadSecretBroker } from '@/server/api/shared/secrets/secret-vault.service';
+import { EgressPolicyService } from '@/server/apps/coding-agents/cloud/domain/services/egress-policy.service';
+import { PayloadMapperService } from '@/server/apps/coding-agents/cloud/domain/services/payload-mapper.service';
+import { CloudRedactionService } from '@/server/apps/coding-agents/cloud/domain/services/redaction.service';
+import { WebhookEndpointService } from '@/server/apps/coding-agents/cloud/domain/services/webhook-endpoint.service';
+import { WebhookSecurityService } from '@/server/apps/coding-agents/cloud/domain/services/webhook-security.service';
 
 describe('cloud webhook security', () => {
   it('rejects oversized ingress before endpoint lookup or dispatch', async () => {

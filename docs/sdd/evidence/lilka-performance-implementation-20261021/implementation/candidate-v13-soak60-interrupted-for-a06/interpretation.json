@@ -1,7 +1,0 @@
-{
-  "status": "interrupted-not-passed",
-  "completedCycles": 4,
-  "timedCheckpointsReached": [],
-  "reason": "Intentional stop to fix A06; original CLI lacked cooperative signal cleanup. Identity-checked native rescue closed six owned processes; zero remaining. Original running report retained as forensic evidence, not current process state.",
-  "rescueEvidence": "interruption-rescue.json"
-}

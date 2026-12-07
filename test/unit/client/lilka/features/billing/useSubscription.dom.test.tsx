@@ -243,9 +243,9 @@ it('refresh() triggers a refetch of the entitlement query', async () => {
 });
 
 it.each([
-  { plan: 'plus', capabilities: ['cloud_runs', 'webhooks', 'project_secrets', 'cloud_sharing'], cloud: true, pro: false },
+  { plan: 'plus', capabilities: ['cloud_runs', 'webhooks', 'project_secrets', 'cloud_sharing'], cloud: true, pro: true },
   { plan: 'pro', capabilities: ['cloud_runs', 'webhooks', 'project_secrets', 'cloud_sharing'], cloud: true, pro: true },
-  { plan: 'team', capabilities: ['cloud_runs', 'webhooks', 'project_secrets', 'cloud_sharing'], cloud: false, pro: false },
+  { plan: 'team', capabilities: ['cloud_runs', 'webhooks', 'project_secrets', 'cloud_sharing'], cloud: true, pro: true },
   { plan: 'pro', capabilities: [], cloud: false, pro: false },
 ])('uses canonical and effective capabilities for $plan', async ({ plan, capabilities, cloud, pro }) => {
   entitlementsData = { plan, capabilities };

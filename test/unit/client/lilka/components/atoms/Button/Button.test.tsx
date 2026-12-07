@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { Button } from '@/client/lilka/components/ui/button';
+import { Button } from '@/client/lilka/components/atoms/Button';
 
 describe('Button', () => {
   it('exports Button component', () => {

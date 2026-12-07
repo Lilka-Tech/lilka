@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { isBuiltInChatAgent, resolveChatAgentSelection } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/GlobalWorkspaceNotice';
 import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
 import { StreamingIndicator } from '@/client/lilka/components/molecules/StreamingIndicator/StreamingIndicator';
@@ -13,6 +14,8 @@ import { resolveLocalApiUrl } from '@/client/lilka/config';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { useBackground } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
 import { resolveBackgroundActivity } from '@/client/lilka/features/appearance/backgrounds/resolveBackgroundActivity';
+import { GoalBar } from '@/client/lilka/features/chat/components/GoalBar';
+import { parseGoalSlashCommand } from '@/client/lilka/features/chat/goalCommand';
 import { publishConversationSubagents } from '@/client/lilka/features/chat/subagentTargets';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import { ConversationActivity } from '@/client/lilka/features/conversation-debugger';
@@ -130,6 +133,10 @@ function titleFromPrompt(text: string, attachments: ChatComposerAttachment[]): s
   const title = firstLine || attachmentLabel || uiText('chat.new.conversation.09adc6');
   return title.length > 64 ? `${title.slice(0, 61)}...` : title;
 }
+function titleSourceFromPrompt(text: string): string {
+  const goalCommand = parseGoalSlashCommand(text);
+  return goalCommand?.kind === 'start' ? goalCommand.objective : text;
+}
 
 /** Maps live StreamUiSubagent[] (from streaming state) to the panel's Map<string, SubagentState>. */
 function toSubagentStateMap(subagents: import('@/client/lilka/utils/stream-event-state').StreamUiSubagent[]): Map<string, SubagentState> {
@@ -195,6 +202,7 @@ export function ChatPage({
     title: string;
   } | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
+  const [deleteConversationTarget, setDeleteConversationTarget] = useState<{ id: string; title: string } | null>(null);
   const [importChatOpen, setImportChatOpen] = useState(false);
   const [importChatError, setImportChatError] = useState<string | null>(null);
   const [newAgentOpen, setNewAgentOpen] = useState(false);
@@ -862,20 +870,26 @@ export function ChatPage({
       }
       const target = typedAllConversations.find((conversation) => conversation.id === conversationId);
       const title = target?.title?.trim() || conversationId;
-      if (!window.confirm(uiText('chat.delete.conversation.its.history.will.be.permanently.deleted.957ffb', { value0: title }))) return;
-      remove.mutate(
-        { id: conversationId },
-        {
-          onSuccess: () => {
-            if (activeConversationId === conversationId) setActiveConversationId(null);
-            showInfo(uiText('chat.conversation.deleted.057296'));
-          },
-          onError: (err) => showError(err.message ?? uiText('chat.could.not.delete.the.conversation.466186')),
-        },
-      );
+      setDeleteConversationTarget({ id: conversationId, title });
     },
-    [activeConversationId, typedAllConversations, remove, setActiveConversationId, showError, showInfo, handleManageAgent, handleSelectConversation],
+    [activeConversationId, typedAllConversations, handleManageAgent, handleSelectConversation],
   );
+
+  const handleDeleteConversation = useCallback(() => {
+    const target = deleteConversationTarget;
+    if (!target) return;
+    setDeleteConversationTarget(null);
+    remove.mutate(
+      { id: target.id },
+      {
+        onSuccess: () => {
+          if (activeConversationId === target.id) setActiveConversationId(null);
+          showInfo(uiText('chat.conversation.deleted.057296'));
+        },
+        onError: (err) => showError(err.message ?? uiText('chat.could.not.delete.the.conversation.466186')),
+      },
+    );
+  }, [activeConversationId, deleteConversationTarget, remove, setActiveConversationId, showError, showInfo]);
 
   const handleImportMarkdownConfirm = useCallback(
     (payload: ImportChatMarkdownPayload) => {
@@ -1165,6 +1179,19 @@ export function ChatPage({
         }}
         onConfirm={handleRenameConfirm}
       />
+      <ConfirmDialog
+        isOpen={Boolean(deleteConversationTarget)}
+        title={uiText('chat.delete.conversation.594d4d')}
+        message={
+          deleteConversationTarget
+            ? uiText('chat.delete.conversation.its.history.will.be.permanently.deleted.957ffb', { value0: deleteConversationTarget.title })
+            : ''
+        }
+        confirmLabel={uiText('chat.delete.8e7c13')}
+        isPending={remove.isPending}
+        onCancel={() => setDeleteConversationTarget(null)}
+        onConfirm={handleDeleteConversation}
+      />
       <ImportChatMarkdownDialog
         isOpen={importChatOpen}
         agents={agents}
@@ -1353,7 +1380,7 @@ export function NewChatWorktreeBasePicker({
 const activityOverlayStyle: CSSProperties = {
   position: 'absolute',
   inset: 0,
-  zIndex: 12,
+  zIndex: 'var(--lk-z-dropdown)',
   display: 'flex',
   flexDirection: 'column',
   background: 'var(--lk-bg)',
@@ -1991,6 +2018,7 @@ function ActiveChatPaneWithChanges({
             {uiText('chat.history.loading')}
           </p>
         )}
+        <GoalBar conversationId={conversation.id} isGenerating={isGenerating} />
         <MessagesList
           historyNavigation={historyNavigation}
           conversation={
@@ -2050,6 +2078,13 @@ function ActiveChatPaneWithChanges({
           onValueChange={onDraftValueChange}
           attachments={draftAttachments}
           onAttachmentsChange={onDraftAttachmentsChange}
+          goalEnabled={
+            conversation.kind === ConversationKind.AGENT &&
+            Boolean(conversationTargetId) &&
+            Boolean(conversation.projectId) &&
+            agentStatus === 'ready' &&
+            !workspaceBlocked
+          }
           onSend={async (text, attachments, command) => {
             if (workspaceBlocked || agentStatus !== 'ready' || updateConversation.isPending) return;
             const untitled = messages.length === 0 && conversation.title === uiText('chat.new.conversation.09adc6');
@@ -2057,7 +2092,7 @@ function ActiveChatPaneWithChanges({
               await updateConversation.mutateAsync({
                 id: conversation.id,
                 ...(!conversationTargetId && selectedAssistant ? { targetId: selectedAssistant.id, targetName: selectedAssistant.name } : {}),
-                ...(untitled ? { title: titleFromPrompt(text, attachments) } : {}),
+                ...(untitled ? { title: titleFromPrompt(titleSourceFromPrompt(text), attachments) } : {}),
               });
             }
             // Text-only fast path: skip the upload round-trip entirely so `send`
@@ -2089,7 +2124,7 @@ function ActiveChatPaneWithChanges({
               await updateConversation.mutateAsync({
                 id: conversation.id,
                 ...(!conversationTargetId && selectedAssistant ? { targetId: selectedAssistant.id, targetName: selectedAssistant.name } : {}),
-                ...(untitled ? { title: titleFromPrompt(text, attachments) } : {}),
+                ...(untitled ? { title: titleFromPrompt(titleSourceFromPrompt(text), attachments) } : {}),
               });
             }
             const uploaded = await uploadAttachments(attachments, onToastError);

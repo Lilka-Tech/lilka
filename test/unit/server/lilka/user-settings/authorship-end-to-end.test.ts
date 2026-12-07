@@ -67,9 +67,8 @@ describe('authorship end-to-end flow', () => {
     expect(resolveAuthorDisplayName(foreign, [{ localUuid: localId, accountId, accountName: 'Grace Hopper' }])).toBe('Remote Person');
   });
 
-  it('falls back to the default name when authorship is entirely absent (legacy v9 import)', () => {
+  it('falls back to the default name when authorship is entirely absent', () => {
     const legacy = structuredClone(EMPTY_PROJECT_SNAPSHOT) as unknown as Record<string, any>;
-    legacy.schemaVersion = 9;
     legacy.conversations.items = [
       {
         ref: 'conversation:legacy',

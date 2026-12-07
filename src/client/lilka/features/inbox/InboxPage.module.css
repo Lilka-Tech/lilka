@@ -429,49 +429,11 @@
 
 /* ── Modal shell ── */
 
-.modalOverlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--lk-z-modal);
-  pointer-events: none;
-}
-
-.modalBackdrop {
-  position: absolute;
-  inset: 0;
-  border: 0;
-  padding: 0;
-  background: color-mix(in oklab, var(--lk-bg) 28%, transparent);
-  backdrop-filter: blur(3px);
-  cursor: default;
-  pointer-events: auto;
-}
-
-.modalPanel {
-  position: fixed;
-  top: calc(var(--lk-titlebar-height, 40px) + 6px);
-  right: 10px;
-  width: min(380px, calc(100vw - 20px));
-  max-height: min(560px, calc(100dvh - var(--lk-titlebar-height, 40px) - 16px));
+.inboxDialogBody.inboxDialogBody {
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  max-height: min(560px, calc(100dvh - 48px));
+  padding: 0;
   overflow: hidden;
-  border: 1px solid var(--lk-border-strong);
-  border-radius: var(--lk-r-lg);
-  background: var(--lk-panel);
-  color: var(--lk-fg);
-  box-shadow: var(--lk-sh-3);
-  outline: none;
-  pointer-events: auto;
-}
-
-@media (max-width: 560px) {
-  .modalPanel {
-    top: auto;
-    right: 8px;
-    left: 8px;
-    bottom: 8px;
-    width: auto;
-    max-height: calc(100dvh - 16px);
-  }
 }

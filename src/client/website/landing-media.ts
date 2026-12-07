@@ -1,6 +1,6 @@
 /**
  * Product tours are screencasts of the real Lilka desktop app, recorded by
- * scripts/website/tours/record.mjs against the seeded demo instance.
+ * src/infrastructure/repo/scripts/website/tours/record.mjs against the seeded demo instance.
  * Files live in public/assets/tours/<scene>.{mp4,webm,jpg,json}.
  */
 export const tourScenes = ['transparency', 'context', 'agencies', 'permissions'] as const;

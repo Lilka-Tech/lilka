@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { Repository } from 'typeorm';
-import type { CloudProjectFileEntity } from '@/server/api/cloud/domain/entities/cloud-project-file.entity';
-import { TypeOrmCloudProjectFileRepository } from '@/server/api/cloud/outbound/typeorm-cloud-project-file.repository';
+import type { CloudProjectFileEntity } from '@/server/apps/coding-agents/cloud/domain/entities/cloud-project-file.entity';
+import { TypeOrmCloudProjectFileRepository } from '@/server/apps/coding-agents/cloud/outbound/typeorm-cloud-project-file.repository';
 
 // Spec anchor: CLOUD-07 (WHEN um membro envia push cuja base está atualizada THEN the system SHALL
 // aceitar a escrita e incrementar a versão) and CLOUD-08 (base desatualizada → rejeitar). The

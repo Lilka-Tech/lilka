@@ -32,10 +32,6 @@ export class SkillEntity {
   )
   files?: Relation<SkillFileEntity[]>;
 
-  /** @deprecated Legacy column. Will be removed once all skills are migrated to SkillFileEntity. */
-  @Column({ type: 'text', nullable: true })
-  promptTemplate?: string | null;
-
   @Column({ nullable: true })
   originCapabilityId?: string | null;
 

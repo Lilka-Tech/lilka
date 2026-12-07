@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ProviderEntity } from '../entities/provider.entity';
 import { ProvidersRepository } from '../repositories/providers.repository';
-import { isRemovedCustomProvider } from '../services/removed-custom-providers';
 
 @Injectable()
 export class QueryProvidersUseCase {
@@ -16,7 +15,7 @@ export class QueryProvidersUseCase {
     this.logger.debug({}, 'Querying providers');
     const providers = await this.providersRepository.findAll();
     return providers
-      .filter((provider) => !['custom-models', 'lilka-free'].includes(provider.name) && !isRemovedCustomProvider(provider.name))
+      .filter((provider) => !['custom-models', 'lilka-free'].includes(provider.name))
       .sort((left, right) => left.name.localeCompare(right.name, 'en', { sensitivity: 'base' }));
   }
 }

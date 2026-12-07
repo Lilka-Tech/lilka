@@ -36,97 +36,16 @@ export class PortableDatabaseHistoryImporter {
     let conversations = 0;
     let tasks = 0;
     let records = 0;
-    for (const conversationId of await this.directories(join(portableRoot, 'conversations'))) {
+    const conversationRoot = join(portableRoot, 'conversations');
+    const imported = new Set<string>();
+    for (const conversationId of await this.directories(conversationRoot)) {
       const relativeBase = `conversations/${conversationId}`;
       const metadata = this.documents.parse(await this.readDocument(portableRoot, `${relativeBase}/conversation.md`)).frontmatter;
-      if (this.field(metadata, 'id') !== conversationId) throw new Error(`Portable conversation identity mismatch: ${conversationId}`);
-      const conflict = await runSerializedTransaction(this.dataSource, async (manager) => {
-        await this.assertOwnedEntity(manager, 'conversation_entity', conversationId, 'projectId', projectId);
-        const revision = this.databaseDate(this.field(metadata, 'updatedAt'));
-        const incoming = {
-          title: this.field(metadata, 'title'),
-          kind: this.optionalField(metadata, 'kind') ?? 'agent',
-          surface: this.field(metadata, 'surface'),
-          targetId: localReference(this.optionalField(metadata, 'kind') ?? 'agent', this.optionalField(metadata, 'targetRef')),
-          parentConversationId: this.optionalField(metadata, 'parentConversationRef'),
-          archived: metadata.archived ? 1 : 0,
-        };
-        const digest = conversationMetadataDigest(metadata);
-        const rows = await manager.query(
-          'SELECT title, kind, surface, targetId, parentConversationId, archived, portableMetadataDirty, portableMetadataBaselineDigest, portableMetadataConflictDigest, julianday(COALESCE(portableMetadataUpdatedAt, updatedAt)) AS revision FROM conversation_entity WHERE id = ?',
-          [conversationId],
-        );
-        const existing = rows[0];
-        const sameContent = existing && Object.entries(incoming).every(([key, value]) => (existing[key] ?? null) === value);
-        if (
-          existing &&
-          !existing.portableMetadataDirty &&
-          existing.portableMetadataBaselineDigest === digest &&
-          !existing.portableMetadataConflictDigest &&
-          sameContent
-        )
-          return null;
-        if (existing && !existing.portableMetadataBaselineDigest && !sameContent) {
-          await manager.query('UPDATE conversation_entity SET portableMetadataConflictDigest = ? WHERE id = ?', [digest, conversationId]);
-          return new PortableConversationMetadataConflict(digest, `${conversationId} has no acknowledged shared baseline; both versions were retained`);
-        }
-        if (existing?.portableMetadataDirty) {
-          // Import runs before projection: retain our pending local edit until it is published.
-          if (digest === existing.portableMetadataBaselineDigest) return null;
-          if (!sameContent) {
-            await manager.query('UPDATE conversation_entity SET portableMetadataConflictDigest = ? WHERE id = ?', [digest, conversationId]);
-            return new PortableConversationMetadataConflict(digest, `${conversationId} changed since this installation last observed it`);
-          }
-        }
-        const incomingRevision = existing ? (await manager.query('SELECT julianday(?) AS incomingRevision', [revision]))[0].incomingRevision : undefined;
-        if (existing && existing.revision === incomingRevision && !sameContent) {
-          await manager.query('UPDATE conversation_entity SET portableMetadataConflictDigest = ? WHERE id = ?', [digest, conversationId]);
-          return new PortableConversationMetadataConflict(digest, `${conversationId} has different content at revision ${revision}`);
-        }
-        if (existing?.portableMetadataDirty && existing.revision > incomingRevision) {
-          // Identical public content can rebase without discarding the newer local revision.
-          await manager.query('UPDATE conversation_entity SET portableMetadataBaselineDigest = ?, portableMetadataConflictDigest = NULL WHERE id = ?', [
-            digest,
-            conversationId,
-          ]);
-          return null;
-        }
-        await manager.query(
-          'INSERT INTO conversation_entity (id, title, kind, surface, targetId, parentConversationId, archived, projectId, createdAt, updatedAt, portableMetadataUpdatedAt, portableMetadataBaselineDigest, portableMetadataDirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0) ON CONFLICT(id) DO UPDATE SET title = excluded.title, kind = excluded.kind, surface = excluded.surface, targetId = excluded.targetId, parentConversationId = excluded.parentConversationId, archived = excluded.archived, updatedAt = CASE WHEN julianday(excluded.updatedAt) > julianday(conversation_entity.updatedAt) THEN excluded.updatedAt ELSE conversation_entity.updatedAt END, portableMetadataUpdatedAt = excluded.portableMetadataUpdatedAt, portableMetadataBaselineDigest = excluded.portableMetadataBaselineDigest, portableMetadataDirty = 0, portableMetadataConflictDigest = NULL WHERE conversation_entity.projectId = excluded.projectId AND (conversation_entity.portableMetadataBaselineDigest IS NULL OR julianday(excluded.portableMetadataUpdatedAt) >= julianday(COALESCE(conversation_entity.portableMetadataUpdatedAt, conversation_entity.updatedAt)))',
-          [
-            conversationId,
-            this.field(metadata, 'title'),
-            this.optionalField(metadata, 'kind') ?? 'agent',
-            this.field(metadata, 'surface'),
-            localReference(this.optionalField(metadata, 'kind') ?? 'agent', this.optionalField(metadata, 'targetRef')),
-            this.optionalField(metadata, 'parentConversationRef'),
-            metadata.archived ? 1 : 0,
-            projectId,
-            this.databaseDate(this.field(metadata, 'createdAt')),
-            this.databaseDate(this.field(metadata, 'updatedAt')),
-            this.databaseDate(this.field(metadata, 'updatedAt')),
-            digest,
-          ],
-        );
-      });
-      if (conflict) throw conflict;
-      records += await this.importJournal(
-        portableRoot,
-        `${relativeBase}/messages.ndjson`,
-        this.cursor(localStateRoot, `${relativeBase}/messages.ndjson`),
-        conversationId,
-        new Set(['message']),
-        async (record) => this.importMessage(conversationId, record),
-      );
-      records += await this.importJournal(
-        portableRoot,
-        `${relativeBase}/traces.ndjson`,
-        this.cursor(localStateRoot, `${relativeBase}/traces.ndjson`),
-        conversationId,
-        new Set(['trace']),
-        async (record) => this.importTrace(projectId, conversationId, null, record),
-      );
-      conversations += 1;
+      // Nested children are imported under their parent directory.
+      if (this.optionalField(metadata, 'parentConversationRef')) continue;
+      const stats = await this.importConversationTree(portableRoot, localStateRoot, projectId, relativeBase, conversationId, null, imported, localReference);
+      conversations += stats.conversations;
+      records += stats.records;
     }
     const agencyTaskRoot = join(portableRoot, 'agency-tasks');
     for (const agencyId of await this.directories(agencyTaskRoot)) {
@@ -176,6 +95,127 @@ export class PortableDatabaseHistoryImporter {
       }
     }
     return { conversations, tasks, records };
+  }
+
+  private async importConversationTree(
+    portableRoot: string,
+    localStateRoot: string,
+    projectId: string,
+    relativeBase: string,
+    directoryId: string,
+    structuralParentId: string | null,
+    imported: Set<string>,
+    localReference: (type: string, ref: string | null) => string | null,
+  ): Promise<{ conversations: number; records: number }> {
+    if (imported.has(directoryId)) return { conversations: 0, records: 0 };
+    const metadata = this.documents.parse(await this.readDocument(portableRoot, `${relativeBase}/conversation.md`)).frontmatter;
+    if (this.field(metadata, 'id') !== directoryId) throw new Error(`Portable conversation identity mismatch: ${directoryId}`);
+    imported.add(directoryId);
+    const parentConversationId = this.optionalField(metadata, 'parentConversationRef') ?? structuralParentId;
+    const conflict = await runSerializedTransaction(this.dataSource, async (manager) => {
+      await this.assertOwnedEntity(manager, 'conversation_entity', directoryId, 'projectId', projectId);
+      const revision = this.databaseDate(this.field(metadata, 'updatedAt'));
+      const incoming = {
+        title: this.field(metadata, 'title'),
+        kind: this.optionalField(metadata, 'kind') ?? 'agent',
+        surface: this.field(metadata, 'surface'),
+        targetId: localReference(this.optionalField(metadata, 'kind') ?? 'agent', this.optionalField(metadata, 'targetRef')),
+        parentConversationId,
+        archived: metadata.archived ? 1 : 0,
+      };
+      const digest = conversationMetadataDigest(metadata);
+      const rows = await manager.query(
+        'SELECT title, kind, surface, targetId, parentConversationId, archived, portableMetadataDirty, portableMetadataBaselineDigest, portableMetadataConflictDigest, julianday(COALESCE(portableMetadataUpdatedAt, updatedAt)) AS revision FROM conversation_entity WHERE id = ?',
+        [directoryId],
+      );
+      const existing = rows[0];
+      const sameContent = existing && Object.entries(incoming).every(([key, value]) => (existing[key] ?? null) === value);
+      if (
+        existing &&
+        !existing.portableMetadataDirty &&
+        existing.portableMetadataBaselineDigest === digest &&
+        !existing.portableMetadataConflictDigest &&
+        sameContent
+      )
+        return null;
+      if (existing && !existing.portableMetadataBaselineDigest && !sameContent) {
+        await manager.query('UPDATE conversation_entity SET portableMetadataConflictDigest = ? WHERE id = ?', [digest, directoryId]);
+        return new PortableConversationMetadataConflict(digest, `${directoryId} has no acknowledged shared baseline; both versions were retained`);
+      }
+      if (existing?.portableMetadataDirty) {
+        // Import runs before projection: retain our pending local edit until it is published.
+        if (digest === existing.portableMetadataBaselineDigest) return null;
+        if (!sameContent) {
+          await manager.query('UPDATE conversation_entity SET portableMetadataConflictDigest = ? WHERE id = ?', [digest, directoryId]);
+          return new PortableConversationMetadataConflict(digest, `${directoryId} changed since this installation last observed it`);
+        }
+      }
+      const incomingRevision = existing ? (await manager.query('SELECT julianday(?) AS incomingRevision', [revision]))[0].incomingRevision : undefined;
+      if (existing && existing.revision === incomingRevision && !sameContent) {
+        await manager.query('UPDATE conversation_entity SET portableMetadataConflictDigest = ? WHERE id = ?', [digest, directoryId]);
+        return new PortableConversationMetadataConflict(digest, `${directoryId} has different content at revision ${revision}`);
+      }
+      if (existing?.portableMetadataDirty && existing.revision > incomingRevision) {
+        // Identical public content can rebase without discarding the newer local revision.
+        await manager.query('UPDATE conversation_entity SET portableMetadataBaselineDigest = ?, portableMetadataConflictDigest = NULL WHERE id = ?', [
+          digest,
+          directoryId,
+        ]);
+        return null;
+      }
+      await manager.query(
+        'INSERT INTO conversation_entity (id, title, kind, surface, targetId, parentConversationId, archived, projectId, createdAt, updatedAt, portableMetadataUpdatedAt, portableMetadataBaselineDigest, portableMetadataDirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0) ON CONFLICT(id) DO UPDATE SET title = excluded.title, kind = excluded.kind, surface = excluded.surface, targetId = excluded.targetId, parentConversationId = excluded.parentConversationId, archived = excluded.archived, updatedAt = CASE WHEN julianday(excluded.updatedAt) > julianday(conversation_entity.updatedAt) THEN excluded.updatedAt ELSE conversation_entity.updatedAt END, portableMetadataUpdatedAt = excluded.portableMetadataUpdatedAt, portableMetadataBaselineDigest = excluded.portableMetadataBaselineDigest, portableMetadataDirty = 0, portableMetadataConflictDigest = NULL WHERE conversation_entity.projectId = excluded.projectId AND (conversation_entity.portableMetadataBaselineDigest IS NULL OR julianday(excluded.portableMetadataUpdatedAt) >= julianday(COALESCE(conversation_entity.portableMetadataUpdatedAt, conversation_entity.updatedAt)))',
+        [
+          directoryId,
+          this.field(metadata, 'title'),
+          this.optionalField(metadata, 'kind') ?? 'agent',
+          this.field(metadata, 'surface'),
+          localReference(this.optionalField(metadata, 'kind') ?? 'agent', this.optionalField(metadata, 'targetRef')),
+          parentConversationId,
+          metadata.archived ? 1 : 0,
+          projectId,
+          this.databaseDate(this.field(metadata, 'createdAt')),
+          this.databaseDate(this.field(metadata, 'updatedAt')),
+          this.databaseDate(this.field(metadata, 'updatedAt')),
+          digest,
+        ],
+      );
+    });
+    if (conflict) throw conflict;
+    let records = 0;
+    records += await this.importJournal(
+      portableRoot,
+      `${relativeBase}/messages.ndjson`,
+      this.cursor(localStateRoot, `${relativeBase}/messages.ndjson`),
+      directoryId,
+      new Set(['message']),
+      async (record) => this.importMessage(directoryId, record),
+    );
+    records += await this.importJournal(
+      portableRoot,
+      `${relativeBase}/traces.ndjson`,
+      this.cursor(localStateRoot, `${relativeBase}/traces.ndjson`),
+      directoryId,
+      new Set(['trace']),
+      async (record) => this.importTrace(projectId, directoryId, null, record),
+    );
+    let conversations = 1;
+    const nestedRoot = join(portableRoot, relativeBase, 'subagents');
+    for (const childId of await this.directories(nestedRoot)) {
+      const stats = await this.importConversationTree(
+        portableRoot,
+        localStateRoot,
+        projectId,
+        `${relativeBase}/subagents/${childId}`,
+        childId,
+        directoryId,
+        imported,
+        localReference,
+      );
+      conversations += stats.conversations;
+      records += stats.records;
+    }
+    return { conversations, records };
   }
 
   private async importMessage(conversationId: string, record: PortableJournalRecord): Promise<void> {

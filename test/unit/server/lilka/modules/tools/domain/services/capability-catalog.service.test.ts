@@ -252,6 +252,23 @@ describe('CapabilityCatalogService', () => {
     });
   });
 
+  it('marks unified discovery effective when only MCP servers are attached', async () => {
+    const catalog = await makeService({
+      toolCallPermissions: [
+        {
+          kind: ToolCallPermissionKind.MCP,
+          mcpId: '00000000-0000-4000-8000-000000000099',
+          mcp: { id: '00000000-0000-4000-8000-000000000099', name: 'brave' },
+        },
+      ] as never,
+    }).query({ agentId: AGENT_ID });
+
+    expect(catalog.find((item) => item.name === 'search_tools')).toMatchObject({
+      kind: 'discovery-proxy',
+      effective: true,
+    });
+  });
+
   it('always exposes agency-only capabilities as conditional and non-selectable outside a task', async () => {
     const catalog = await makeService().query({ agentId: AGENT_ID });
     expect(catalog.find((item) => item.name === 'send_task')).toMatchObject({

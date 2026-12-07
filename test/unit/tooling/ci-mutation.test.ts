@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { assertMutation } from '../../../scripts/ci/check-mutation.mjs';
-import { mutationImpact, mutationTargets } from '../../../scripts/ci/mutation-impact.mjs';
-import { assertNativeMutation } from '../../../scripts/ci/native-mutation.mjs';
+import { assertMutation } from '../../../src/infrastructure/repo/scripts/ci/check-mutation.mjs';
+import { mutationImpact, mutationTargets } from '../../../src/infrastructure/repo/scripts/ci/mutation-impact.mjs';
+import { assertNativeMutation } from '../../../src/infrastructure/repo/scripts/ci/native-mutation.mjs';
 
 const report = (summaries: string[]) => ({
   outcomes: [{ scenario: 'Baseline', summary: 'Success' }, ...summaries.map((summary) => ({ summary }))],

@@ -24,7 +24,7 @@ const selectStyle: CSSProperties = {
 
 const popoverStyle: CSSProperties = {
   position: 'fixed',
-  zIndex: 10000,
+  zIndex: 'var(--lk-z-tooltip)',
   width: DIFF_COMMENT_POPOVER_WIDTH,
   maxWidth: 'calc(100vw - 24px)',
   boxSizing: 'border-box',
@@ -116,7 +116,17 @@ export function DiffSelectionCommentPopover({
   }, []);
 
   const popover = (
-    <div data-diff-selection-ui="comment" style={{ ...popoverStyle, top, left }}>
+    <div
+      data-diff-selection-ui="comment"
+      role="dialog"
+      aria-label={uiText('components.comment.on.the.selected.text.23c41e')}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        onCancel();
+      }}
+      style={{ ...popoverStyle, top, left }}
+    >
       {showTargetPicker ? (
         <select
           aria-label={uiText('sideChats.send.target.aria')}
@@ -149,10 +159,6 @@ export function DiffSelectionCommentPopover({
           if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
             event.preventDefault();
             onSubmit(resolveTarget());
-          }
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            onCancel();
           }
         }}
         placeholder={uiText('components.comment.on.the.selected.text.23c41e')}

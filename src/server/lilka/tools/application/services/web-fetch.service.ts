@@ -64,6 +64,7 @@ export class WebFetchService {
         method: HttpMethod.GET,
         headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8', 'User-Agent': userAgent },
         timeoutMs,
+        assertPublicDestination: true,
       },
       signal,
     );

@@ -4,6 +4,7 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import { TRPCError } from '@trpc/server';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
+import { assertRecordingPath } from '../../domain/services/recording-storage';
 import { CreateRecordingUseCase } from '../../domain/use-cases/create-recording.use-case';
 import { DeleteRecordingUseCase } from '../../domain/use-cases/delete-recording.use-case';
 import { QueryRecordingsUseCase } from '../../domain/use-cases/query-recordings.use-case';
@@ -20,7 +21,6 @@ import {
   RecordingSettingsResponseSchema,
   RecordingTranscriptInput,
   RecordingTranscriptResponseSchema,
-  recordingFilePath,
   SaveRecordingTranscriptInput,
   TranscribeRecordingResponseSchema,
   toRecordingResponse,
@@ -44,29 +44,33 @@ export class RecordingRouter {
 
   @Query({ input: RecordingTranscriptInput, output: RecordingTranscriptResponseSchema })
   async getTranscript(@Input() input: { id: string; projectId: string }) {
-    const content = await readFile(recordingFilePath(input.projectId, `${input.id}.transcript.md`), 'utf8').catch(() => '');
+    const file = await assertRecordingPath(input.projectId, `${input.id}.transcript.md`);
+    const content = await readFile(file, 'utf8').catch(() => '');
     return { content };
   }
 
   @Mutation({ input: SaveRecordingTranscriptInput, output: RecordingTranscriptResponseSchema })
   async saveTranscript(@Input() input: { id: string; projectId: string; content: string }) {
-    await writeFile(recordingFilePath(input.projectId, `${input.id}.transcript.md`), input.content, 'utf8');
+    const file = await assertRecordingPath(input.projectId, `${input.id}.transcript.md`);
+    await writeFile(file, input.content, 'utf8');
     return { content: input.content };
   }
 
   @Query({ input: RecordingSettingsInput, output: RecordingSettingsResponseSchema })
   async getSettings(@Input() input: { projectId: string }) {
-    const raw = await readFile(recordingSettingsPath(input.projectId), 'utf8').catch(() => null);
+    const directory = await assertRecordingPath(input.projectId);
+    const raw = await readFile(join(directory, 'settings.json'), 'utf8').catch(() => null);
     const parsed = raw ? (JSON.parse(raw) as { autoTranscribe?: unknown }) : {};
     return {
       autoTranscribe: parsed.autoTranscribe === true,
-      recordingsDir: recordingFilePath(input.projectId, '').replace(/\/?$/, ''),
+      recordingsDir: directory,
     };
   }
 
   @Mutation({ input: UpdateRecordingSettingsInput, output: RecordingSettingsResponseSchema })
   async updateSettings(@Input() input: { projectId: string; autoTranscribe: boolean }) {
-    await writeFile(recordingSettingsPath(input.projectId), JSON.stringify({ autoTranscribe: input.autoTranscribe }), 'utf8');
+    const directory = await assertRecordingPath(input.projectId);
+    await writeFile(join(directory, 'settings.json'), JSON.stringify({ autoTranscribe: input.autoTranscribe }), 'utf8');
     return this.getSettings({ projectId: input.projectId });
   }
 
@@ -74,9 +78,11 @@ export class RecordingRouter {
   async transcribeRecording(@Input() input: { id: string; projectId: string }) {
     const recording = await this.queryRecordingsUseCase.execute(input.projectId).then((items) => items.find((item) => item.id === input.id));
     if (!recording) throw new NotFoundException('Recording not found');
+    const recordingFile = await assertRecordingPath(input.projectId, recording.filename);
+    const transcriptFile = await assertRecordingPath(input.projectId, `${input.id}.transcript.md`);
     try {
-      const result = await this.transcription.transcribeVideo({ path: recordingFilePath(input.projectId, recording.filename) });
-      await writeFile(recordingFilePath(input.projectId, `${input.id}.transcript.md`), result.transcript ?? '', 'utf8');
+      const result = await this.transcription.transcribeVideo({ path: recordingFile });
+      await writeFile(transcriptFile, result.transcript ?? '', 'utf8');
       return { status: 'completed', error: null };
     } catch (error) {
       return { status: 'failed', error: error instanceof Error ? error.message : String(error) };
@@ -100,10 +106,6 @@ export class RecordingRouter {
       throwRecordingError(error);
     }
   }
-}
-
-function recordingSettingsPath(projectId: string): string {
-  return join(recordingFilePath(projectId, ''), 'settings.json');
 }
 
 function throwRecordingError(error: unknown): never {

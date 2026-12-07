@@ -5,7 +5,7 @@ import type { BillingCustomerEntity } from '@/server/api/billing/domain/entities
 import type { BillingRepository } from '@/server/api/billing/domain/repositories/billing.repository';
 import { SubscriptionService } from '@/server/api/billing/domain/services/subscription.service';
 
-const previousProPrice = process.env.STRIPE_PRO_PRICE_ID;
+const previousProPrice = process.env.STRIPE_TEAM_PRICE_ID;
 
 function customer(overrides: Partial<BillingCustomerEntity> = {}): BillingCustomerEntity {
   return {
@@ -27,12 +27,12 @@ const checkoutInput = {
 
 describe('SubscriptionService', () => {
   afterEach(() => {
-    if (previousProPrice === undefined) delete process.env.STRIPE_PRO_PRICE_ID;
-    else process.env.STRIPE_PRO_PRICE_ID = previousProPrice;
+    if (previousProPrice === undefined) delete process.env.STRIPE_TEAM_PRICE_ID;
+    else process.env.STRIPE_TEAM_PRICE_ID = previousProPrice;
   });
 
-  test('checkout creates a customer when none exists and passes the pro price id', async () => {
-    process.env.STRIPE_PRO_PRICE_ID = 'price_pro';
+  test('checkout creates a customer when none exists and passes the organization price id', async () => {
+    process.env.STRIPE_TEAM_PRICE_ID = 'price_pro';
     const billing = {
       findCustomer: mock(async () => null),
       saveCustomer: mock(async () => customer({ providerCustomerId: 'cus_created' })),
@@ -52,11 +52,12 @@ describe('SubscriptionService', () => {
       ...checkoutInput,
       customerId: 'cus_created',
       priceId: 'price_pro',
+      quantity: 1,
     });
   });
 
   test('checkout reuses an existing billing customer without creating a new one', async () => {
-    process.env.STRIPE_PRO_PRICE_ID = 'price_pro';
+    process.env.STRIPE_TEAM_PRICE_ID = 'price_pro';
     const billing = {
       findCustomer: mock(async () => customer({ providerCustomerId: 'cus_existing' })),
       saveCustomer: mock(async () => customer()),
@@ -75,11 +76,12 @@ describe('SubscriptionService', () => {
       ...checkoutInput,
       customerId: 'cus_existing',
       priceId: 'price_pro',
+      quantity: 1,
     });
   });
 
-  test('checkout throws when STRIPE_PRO_PRICE_ID is missing', async () => {
-    delete process.env.STRIPE_PRO_PRICE_ID;
+  test('checkout throws when STRIPE_TEAM_PRICE_ID is missing', async () => {
+    delete process.env.STRIPE_TEAM_PRICE_ID;
     const billing = {
       findCustomer: mock(async () => customer()),
       saveCustomer: mock(async () => customer()),
@@ -90,7 +92,7 @@ describe('SubscriptionService', () => {
     } as unknown as PaymentProviderContract;
     const service = new SubscriptionService(billing, payments);
 
-    await expect(service.checkout(checkoutInput)).rejects.toThrow('STRIPE_PRO_PRICE_ID is required');
+    await expect(service.checkout(checkoutInput)).rejects.toThrow('STRIPE_TEAM_PRICE_ID is required');
   });
 
   test('portal returns a portal session for a tenant with a billing customer', async () => {

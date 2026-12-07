@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import type { CloudManifest } from '@/server/api/cloud/domain/cloud-manifest';
-import type { SnapshotAgencySource, SnapshotAgentSource } from '@/server/api/cloud/domain/cloud-snapshot.builder';
+import type { CloudManifest } from '@/server/apps/coding-agents/cloud/domain/cloud-manifest';
+import type { SnapshotAgencySource, SnapshotAgentSource } from '@/server/apps/coding-agents/cloud/domain/cloud-snapshot.builder';
 import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';

@@ -1,8 +1,9 @@
 import type { CSSProperties } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -25,55 +26,8 @@ export interface WorkshopImportDialogProps {
   onClose: () => void;
 }
 
-const OVERLAY_Z_INDEX = 70;
-
-const backdropStyle: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  background: 'oklch(0.2 0.01 300 / 0.45)',
-  display: 'grid',
-  placeItems: 'center',
-  padding: 'max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left))',
-  overflow: 'auto',
-  zIndex: OVERLAY_Z_INDEX,
-};
-
-const backdropButtonStyle: CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  border: 0,
-  background: 'transparent',
-  cursor: 'default',
-  padding: 0,
-};
-
-const modalStyle: CSSProperties = {
-  width: 'min(520px, 100%)',
-  maxWidth: 'calc(100vw - 16px)',
-  maxHeight: 'calc(100dvh - 16px)',
-  minHeight: 0,
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 10,
-  boxShadow: 'var(--lk-sh-pop)',
-  display: 'flex',
-  flexDirection: 'column',
-  position: 'relative',
-  overflow: 'hidden',
-  outline: 'none',
-};
-
-const headerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  padding: '14px 16px',
-  borderBottom: '1px solid var(--lk-border)',
-};
-
 const searchWrapStyle: CSSProperties = {
-  padding: '10px 12px',
-  borderBottom: '1px solid var(--lk-border)',
+  paddingBottom: 10,
 };
 
 const searchInputStyle: CSSProperties = {
@@ -131,15 +85,6 @@ const itemMetaStyle: CSSProperties = {
   whiteSpace: 'nowrap',
 };
 
-const footerStyle: CSSProperties = {
-  padding: 12,
-  borderTop: '1px solid var(--lk-border)',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  justifyContent: 'flex-end',
-};
-
 type ImportableItem = {
   id: string;
   name: string;
@@ -160,7 +105,6 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedProjectSkillIds, setSelectedProjectSkillIds] = useState<Set<UUID>>(new Set());
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
   const utils = trpc.useUtils();
 
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
@@ -233,14 +177,6 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
   const isLoading = projectsQuery.isLoading || (resourceType === 'agents' ? agentsQuery.isLoading : agenciesQuery.isLoading);
   const hasError = projectsQuery.isError || (resourceType === 'agents' ? agentsQuery.isError : agenciesQuery.isError);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isPending) onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isPending, onClose]);
-
   const handleConfirm = async () => {
     if (!selectedId) return;
     setErrorMessage(null);
@@ -273,111 +209,107 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
   const description = resourceType === 'agents' ? AGENT_COPY_PREVIEW : uiText('workshop.select.an.agency.from.any.project.the.agency.and.23c615');
 
   return (
-    <div style={backdropStyle}>
-      <button type="button" aria-label={uiText('components.close.7b2006')} onClick={onClose} disabled={isPending} tabIndex={-1} style={backdropButtonStyle} />
-      <div ref={dialogRef} style={modalStyle} role="dialog" aria-modal="true" aria-labelledby="workshop-import-title" tabIndex={-1}>
-        <div style={headerStyle}>
+    <Dialog
+      open
+      onClose={onClose}
+      pending={isPending}
+      title={
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
           <Icon name={resourceIcon(resourceType)} size="sm" aria-hidden="true" />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div id="workshop-import-title" style={{ fontSize: 13, fontWeight: 600 }}>
-              {title}
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 2 }}>{description}</div>
-          </div>
-          <Button variant="ghost" size="sm" iconOnly aria-label={uiText('components.close.7b2006')} onClick={onClose} disabled={isPending}>
-            <Icon name="X" size="sm" aria-hidden="true" />
-          </Button>
-        </div>
-
-        {resourceType === 'agents' && selectedId && selectedAgentProjectSkills.length > 0 ? (
-          <div style={{ padding: '0 12px 12px', display: 'grid', gap: 7 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{uiText('ui.project.skill.dependencies.60055c')}</div>
-            <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{uiText('ui.selected.skills.will.be.cloned.or.reused.i.6f3bc2')}</div>
-            {selectedAgentProjectSkills.map((skill) => (
-              <label key={skill.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--lk-fg)' }}>
-                <input
-                  type="checkbox"
-                  checked={selectedProjectSkillIds.has(skill.id as UUID)}
-                  onChange={(event) => {
-                    setSelectedProjectSkillIds((current) => {
-                      const next = new Set(current);
-                      if (event.target.checked) next.add(skill.id as UUID);
-                      else next.delete(skill.id as UUID);
-                      return next;
-                    });
-                  }}
-                />
-                <span>{skill.name}</span>
-              </label>
-            ))}
-          </div>
-        ) : null}
-
-        <div style={searchWrapStyle}>
-          <input
-            type="text"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={uiText('workshop.search.cedadf', { value0: resourceLabel(resourceType) })}
-            style={searchInputStyle}
-            aria-label={uiText('workshop.search.8a4181', { value0: resourceLabel(resourceType) })}
-          />
-        </div>
-
-        <div style={listStyle}>
-          {isLoading && (
-            <div style={{ padding: 16, textAlign: 'center' }}>
-              <InlineStatus icon="Refresh" compact>
-                {uiText('components.loading.9e0a40')}
-              </InlineStatus>
-            </div>
-          )}
-          {hasError && (
-            <div style={{ padding: 16, color: 'var(--lk-error)', fontSize: 12, textAlign: 'center' }}>
-              {uiText('workshop.failed.to.load.3466a2')} {resourceType === 'agents' ? uiText('workshop.agents.fa8286') : uiText('workshop.agencies.9cdebe')}.
-            </div>
-          )}
-          {!isLoading && !hasError && filteredItems.length === 0 && (
-            <div style={{ padding: 16, color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center' }}>
-              {search.trim()
-                ? uiText('workshop.no.results.for.this.search.091cae')
-                : uiText('workshop.no.available.to.import.fb4f33', { value0: resourceLabel(resourceType) })}
-            </div>
-          )}
-          {filteredItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSelectedId(item.id)}
-              style={itemStyle(selectedId === item.id)}
-              aria-pressed={selectedId === item.id}
-            >
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={itemNameStyle}>{item.name}</div>
-                {item.description ? <div style={itemMetaStyle}>{item.description}</div> : null}
-                <div style={itemMetaStyle}>{item.projectLabel}</div>
-              </div>
-            </button>
-          ))}
-        </div>
-
-        {errorMessage ? (
-          <div style={{ padding: '0 12px 8px' }}>
-            <InlineStatus tone="error" compact>
-              {errorMessage}
-            </InlineStatus>
-          </div>
-        ) : null}
-
-        <div style={footerStyle}>
+          {title}
+        </span>
+      }
+      description={description}
+      footer={
+        <>
           <Button size="sm" onClick={onClose} disabled={isPending}>
             {uiText('components.cancel.c111e0')}
           </Button>
           <Button variant="primary" size="sm" onClick={handleConfirm} disabled={!selectedId || isPending}>
             {isPending ? uiText('components.importing.f1c6a8') : uiText('workshop.import.copy.4badb8')}
           </Button>
+        </>
+      }
+    >
+      {resourceType === 'agents' && selectedId && selectedAgentProjectSkills.length > 0 ? (
+        <div style={{ padding: '0 12px 12px', display: 'grid', gap: 7 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{uiText('ui.project.skill.dependencies.60055c')}</div>
+          <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{uiText('ui.selected.skills.will.be.cloned.or.reused.i.6f3bc2')}</div>
+          {selectedAgentProjectSkills.map((skill) => (
+            <label key={skill.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--lk-fg)' }}>
+              <input
+                type="checkbox"
+                checked={selectedProjectSkillIds.has(skill.id as UUID)}
+                onChange={(event) => {
+                  setSelectedProjectSkillIds((current) => {
+                    const next = new Set(current);
+                    if (event.target.checked) next.add(skill.id as UUID);
+                    else next.delete(skill.id as UUID);
+                    return next;
+                  });
+                }}
+              />
+              <span>{skill.name}</span>
+            </label>
+          ))}
         </div>
+      ) : null}
+
+      <div style={searchWrapStyle}>
+        <input
+          type="text"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={uiText('workshop.search.cedadf', { value0: resourceLabel(resourceType) })}
+          style={searchInputStyle}
+          aria-label={uiText('workshop.search.8a4181', { value0: resourceLabel(resourceType) })}
+        />
       </div>
-    </div>
+
+      <div style={listStyle}>
+        {isLoading && (
+          <div style={{ padding: 16, textAlign: 'center' }}>
+            <InlineStatus icon="Refresh" compact>
+              {uiText('components.loading.9e0a40')}
+            </InlineStatus>
+          </div>
+        )}
+        {hasError && (
+          <div style={{ padding: 16, color: 'var(--lk-error)', fontSize: 12, textAlign: 'center' }}>
+            {uiText('workshop.failed.to.load.3466a2')} {resourceType === 'agents' ? uiText('workshop.agents.fa8286') : uiText('workshop.agencies.9cdebe')}.
+          </div>
+        )}
+        {!isLoading && !hasError && filteredItems.length === 0 && (
+          <div style={{ padding: 16, color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center' }}>
+            {search.trim()
+              ? uiText('workshop.no.results.for.this.search.091cae')
+              : uiText('workshop.no.available.to.import.fb4f33', { value0: resourceLabel(resourceType) })}
+          </div>
+        )}
+        {filteredItems.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setSelectedId(item.id)}
+            style={itemStyle(selectedId === item.id)}
+            aria-pressed={selectedId === item.id}
+          >
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={itemNameStyle}>{item.name}</div>
+              {item.description ? <div style={itemMetaStyle}>{item.description}</div> : null}
+              <div style={itemMetaStyle}>{item.projectLabel}</div>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {errorMessage ? (
+        <div style={{ padding: '0 12px 8px' }}>
+          <InlineStatus tone="error" compact>
+            {errorMessage}
+          </InlineStatus>
+        </div>
+      ) : null}
+    </Dialog>
   );
 }

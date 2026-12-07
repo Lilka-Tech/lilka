@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { evaluateContributors, signatureFor } from '../../../scripts/contributions/agreement-policy.mjs';
+import { evaluateContributors, signatureFor } from '../../../src/infrastructure/repo/scripts/contributions/agreement-policy.mjs';
 
 const hash = 'a'.repeat(64);
 const comment = (login = 'alice', body = signatureFor('1.0', hash, 'Alice Example'), type = 'User') => ({

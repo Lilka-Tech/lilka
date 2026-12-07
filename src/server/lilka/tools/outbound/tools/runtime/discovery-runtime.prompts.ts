@@ -15,8 +15,8 @@ export const InstructionTools: Record<string, ToolDefinition> = {
     name: PROGRESSIVE_TOOL_INSTRUCTIONS_NAME,
     description: [
       'Ferramentas em modo progressive:',
-      '- Use search_tools para descobrir ferramentas operacionais disponíveis e seus schemas.',
-      '- Use execute_tool para executar uma ferramenta operacional descoberta.',
+      '- Use search_tools para descobrir ferramentas operacionais e ferramentas de MCPs conectados, junto com seus schemas.',
+      '- Use execute_tool para executar qualquer ferramenta descoberta, seja nativa ou de MCP.',
     ].join('\n'),
     group: 'ai',
     parametersSchema: EMPTY_SCHEMA,
@@ -26,8 +26,8 @@ export const InstructionTools: Record<string, ToolDefinition> = {
     name: PROGRESSIVE_MCP_INSTRUCTIONS_NAME,
     description: [
       'MCP em modo progressive:',
-      '- Use find_mcp para descobrir ferramentas MCP disponíveis e seus schemas.',
-      '- Use execute_mcp para executar uma ferramenta MCP descoberta.',
+      '- Ferramentas de MCPs conectados são expostas como ferramentas comuns de descoberta.',
+      '- Use search_tools para encontrá-las e execute_tool para executá-las; não existe proxy separado de MCP.',
     ].join('\n'),
     group: 'ai',
     parametersSchema: EMPTY_SCHEMA,

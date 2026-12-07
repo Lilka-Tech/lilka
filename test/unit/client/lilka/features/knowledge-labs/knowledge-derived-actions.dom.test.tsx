@@ -85,7 +85,7 @@ it('requires confirmation, preserves the record on cancel/error, and prevents re
   await act(async () => button('Cancel').click());
   expect(calls).toBe(0);
   await act(async () => button('Delete').click());
-  const confirm = () => container.querySelector('[role="dialog"]')!.querySelectorAll('button');
+  const confirm = () => container.querySelector('dialog')!.querySelectorAll('button');
   const deleteButton = () => Array.from(confirm()).find((item) => item.textContent === 'Delete')!;
   await act(async () => deleteButton().click());
   expect(container.textContent).toContain('Delete fixture failed');
@@ -96,5 +96,5 @@ it('requires confirmation, preserves the record on cancel/error, and prevents re
   await act(async () => deletingButton().click());
   expect(calls).toBe(2);
   await act(async () => finish());
-  expect(container.querySelector('[role="dialog"]')).toBeNull();
+  expect(container.querySelector<HTMLDialogElement>('dialog')?.open ?? false).toBe(false);
 });

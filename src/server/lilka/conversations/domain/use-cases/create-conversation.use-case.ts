@@ -19,10 +19,8 @@ export class CreateConversationUseCase {
     private readonly targetScope: ConversationTargetScopeService,
   ) {}
 
-  async execute(
-    initialData: DeepPartial<ConversationEntity> & { workspace?: WorkspaceRequest; newWorktreeBaseBranches?: Record<string, string> },
-  ): Promise<ConversationEntity> {
-    let data: DeepPartial<ConversationEntity> & { workspace?: WorkspaceRequest; newWorktreeBaseBranches?: Record<string, string> } = initialData;
+  async execute(initialData: DeepPartial<ConversationEntity> & { workspace?: WorkspaceRequest }): Promise<ConversationEntity> {
+    let data: DeepPartial<ConversationEntity> & { workspace?: WorkspaceRequest } = initialData;
 
     this.logger.info(`Creating conversation with title ${data.title}`);
     if (data.title !== undefined) {
@@ -37,7 +35,7 @@ export class CreateConversationUseCase {
       projectId: data.projectId as string | null | undefined,
     });
     const baselineSha = data.baselineSha ?? null;
-    const workspaceRequest = data.workspace ?? (data.newWorktreeBaseBranches ? { mode: 'isolated', baseBranches: data.newWorktreeBaseBranches } : undefined);
+    const workspaceRequest = data.workspace;
     const conversationId = data.projectId && workspaceRequest ? randomUUID() : undefined;
     const requestedSelection = data.workspaceSelection as WorkspaceSelection | null | undefined;
     // Plain folders and Default can host chats without inventing a Git selection.

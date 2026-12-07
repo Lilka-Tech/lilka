@@ -29,16 +29,16 @@ describe('DiscoveryToolSetBuilder (tool and MCP proxies)', () => {
     expect(Object.keys(tools).sort()).toEqual(['execute_tool', 'search_tools']);
   });
 
-  it('builds find_mcp and execute_mcp when MCP names are permitted', async () => {
+  it('builds the unified proxies when only MCP servers are permitted', async () => {
     const { builder } = buildBuilder();
     const tools = await builder.build([], ['brave']);
-    expect(Object.keys(tools).sort()).toEqual(['execute_mcp', 'find_mcp']);
+    expect(Object.keys(tools).sort()).toEqual(['execute_tool', 'search_tools']);
   });
 
-  it('builds both proxy pairs when tools and MCPs are permitted', async () => {
+  it('builds a single proxy pair when tools and MCPs are permitted', async () => {
     const { builder } = buildBuilder();
     const tools = await builder.build(['file_read'], ['brave']);
-    expect(Object.keys(tools).sort()).toEqual(['execute_mcp', 'execute_tool', 'find_mcp', 'search_tools']);
+    expect(Object.keys(tools).sort()).toEqual(['execute_tool', 'search_tools']);
   });
 
   it('search_tools delegates to ToolDiscoveryService.search with the permitted capabilities', async () => {
@@ -47,7 +47,7 @@ describe('DiscoveryToolSetBuilder (tool and MCP proxies)', () => {
 
     await tools.search_tools.execute({ query: 'file', include_schema: true });
 
-    expect(discoveryService.search).toHaveBeenCalledWith('file', true, ['file_read', 'git_status'], expect.any(Object));
+    expect(discoveryService.search).toHaveBeenCalledWith('file', true, ['file_read', 'git_status'], expect.objectContaining({ permittedMcpNames: ['github'] }));
   });
 
   it('execute_tool forwards parsed arguments and the permitted scope', async () => {
@@ -99,12 +99,34 @@ describe('DiscoveryToolSetBuilder (tool and MCP proxies)', () => {
     expect(discoveryService.search).toHaveBeenCalledWith('', false, ['file_read'], expect.any(Object));
   });
 
-  it('execute_mcp forwards the permitted servers and arguments', async () => {
+  it('execute_tool routes MCP candidates through the same discovery service', async () => {
     const { builder, discoveryService } = buildBuilder();
     const tools = (await builder.build([], ['brave'])) as any;
 
-    await tools.execute_mcp.execute({ name: 'brave_search', arguments: { q: 'lilka' } });
+    await tools.execute_tool.execute({ name: 'brave_search', arguments: { q: 'lilka' } });
 
-    expect(discoveryService.executeMcp).toHaveBeenCalledWith('brave_search', { q: 'lilka' }, ['brave'], undefined);
+    expect(discoveryService.execute).toHaveBeenCalledWith(
+      'brave_search',
+      { q: 'lilka' },
+      [],
+      undefined,
+      [],
+      expect.objectContaining({ permittedMcpNames: ['brave'] }),
+    );
+  });
+
+  it('execute_tool also runs MCP tools in the background in ASYNC mode', async () => {
+    const { builder, registry } = buildBuilder();
+    const tools = (await builder.build([], ['brave'], { toolExecutionMode: ToolExecutionMode.ASYNC })) as any;
+
+    const result = (await tools.execute_tool.execute({ name: 'brave_search', arguments: { q: 'lilka' }, blocking: false })) as {
+      processId: string;
+      status: string;
+    };
+
+    expect(result).toMatchObject({ status: 'running', tool: 'brave_search' });
+    expect(result.processId).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(registry.getStatus(result.processId)).toMatchObject({ status: 'completed', result: { result: 'tool executed' } });
   });
 });

@@ -47,7 +47,7 @@ bun test/scripts/run-test-runner.mjs schedule
 Execute manifest batches with a Tokio worker pool. Each batch runs through the bounded Bun wrapper:
 
 ```bash
-bun test/scripts/run-bounded-command.mjs bun --config=src/infrastructure/repo/bunfig.toml test --concurrency=N <paths>
+bun test/scripts/run-bounded-command.mjs bun --config=src/infrastructure/repo/configs/bunfig.toml test --concurrency=N <paths>
 ```
 
 Outputs:
@@ -114,6 +114,6 @@ bun run test:mutation:native
 
 `cargo mutants` must be installed for native mutation (`cargo install --locked cargo-mutants`).
 
-### Nightly CI
+### Full mutation run
 
-`.github/workflows/mutation-nightly.yml` runs daily at 03:00 UTC (and on `workflow_dispatch`) with `LILKA_TEST_TIMEOUT_MS=1800000` and `LILKA_TEST_MAX_RSS_MIB=4096`, uploading `reports/mutation/` and `reports/test/` artifacts.
+Run `LILKA_TEST_TIMEOUT_MS=1800000 LILKA_TEST_MAX_RSS_MIB=4096 bun run test:mutation`; artifacts are written under `reports/mutation/` and `reports/test/`.

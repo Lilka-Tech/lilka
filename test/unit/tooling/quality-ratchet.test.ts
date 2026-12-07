@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { assertQualityBaseline, qualitySnapshot } from '../../../scripts/ci/quality-ratchet.mjs';
+import { assertQualityBaseline, qualitySnapshot } from '../../../src/infrastructure/repo/scripts/ci/quality-ratchet.mjs';
 
 const baseline = {
   scores: { react: 90, nest: 94, fallow: 65 },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import JSZip from 'jszip';
-import type { MarketplacePluginMetadata } from '@/server/api/marketplace/domain/entities/marketplace.entities';
-import { MarketplacePluginValidatorService } from '@/server/api/marketplace/domain/services/marketplace-plugin-validator.service';
+import type { MarketplacePluginMetadata } from '@/server/marketplace/marketplace/domain/entities/marketplace.entities';
+import { MarketplacePluginValidatorService } from '@/server/marketplace/marketplace/domain/services/marketplace-plugin-validator.service';
 
 const metadata: MarketplacePluginMetadata = {
   artifactType: 'plugin',

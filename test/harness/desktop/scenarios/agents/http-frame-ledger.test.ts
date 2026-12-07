@@ -1,10 +1,15 @@
 /** Private fixture: complements REAL adapter tests, not a substitute for them. */
 import { expect, test } from 'bun:test';
+import { frameLedger, wrapTransportTransformer } from '@/server/shared/helpers/http/http-frame-ledger';
 import { desktopStreamBudget } from '@/server/shared/helpers/http/stream-resource-budget';
 import { TransportOwner, transportSnapshot } from '@/server/shared/helpers/http/transport-owner';
-import { frameLedger, wrapTransportTransformer } from '@/server/shared/helpers/http/http-frame-ledger';
 
-function fixture(kind: 'sse' | 'jsonl') { const owner = new TransportOwner(), ledger = frameLedger(owner); ledger.kind = kind; return { owner, ledger }; }
+function fixture(kind: 'sse' | 'jsonl') {
+  const owner = new TransportOwner(),
+    ledger = frameLedger(owner);
+  ledger.kind = kind;
+  return { owner, ledger };
+}
 
 test('SSE connected/ping/return + triple-newline do not steal payload lease; last write ack settles exactly one source+encoding', () => {
   const baseline = desktopStreamBudget.snapshot().usedBytes;
@@ -23,7 +28,10 @@ test('SSE connected/ping/return + triple-newline do not steal payload lease; las
     last[0]!.release();
     expect(transportSnapshot().usedBytes).toBeLessThan(held);
     expect(ledger.acceptWrite('event: return\ndata: \n\n\n')).toHaveLength(0);
-  } finally { owner.transportEnded(); owner.handlerSettled(); }
+  } finally {
+    owner.transportEnded();
+    owner.handlerSettled();
+  }
   expect(desktopStreamBudget.snapshot().usedBytes).toBe(baseline);
 });
 
@@ -36,7 +44,10 @@ test('serialized-error frame owns encoded error and malformed frame fails closed
     expect(leases).toHaveLength(1);
     leases[0]!.release();
     expect(() => ledger.acceptWrite('data: "unowned"\n\n')).toThrow('UNOWNED_SSE_FRAME');
-  } finally { owner.transportEnded(); owner.handlerSettled(); }
+  } finally {
+    owner.transportEnded();
+    owner.handlerSettled();
+  }
   expect(desktopStreamBudget.snapshot().usedBytes).toBe(baseline);
 });
 
@@ -48,17 +59,41 @@ test('JSONL framing distinguishes escaped newline from actual frame delimiter; h
     expect(ledger.acceptWrite(' ')).toHaveLength(0);
     expect(ledger.acceptWrite('{"text":"a\\nb"}')).toHaveLength(0);
     const leases = ledger.acceptWrite('\n');
-    expect(leases).toHaveLength(1); leases[0]!.release();
-  } finally { owner.transportEnded(); owner.handlerSettled(); }
+    expect(leases).toHaveLength(1);
+    leases[0]!.release();
+  } finally {
+    owner.transportEnded();
+    owner.handlerSettled();
+  }
   expect(desktopStreamBudget.snapshot().usedBytes).toBe(baseline);
 });
 
 test('existing input/output transformer delegates with its original this and error semantics', () => {
   const calls: string[] = [];
-  const input = { serialize(value: unknown) { calls.push('inputS'); return value; }, deserialize(value: unknown) { calls.push('inputD'); return value; } };
-  const output = { serialize(value: unknown) { calls.push('outputS'); return value; }, deserialize(value: unknown) { calls.push('outputD'); return value; } };
+  const input = {
+    serialize(value: unknown) {
+      calls.push('inputS');
+      return value;
+    },
+    deserialize(value: unknown) {
+      calls.push('inputD');
+      return value;
+    },
+  };
+  const output = {
+    serialize(value: unknown) {
+      calls.push('outputS');
+      return value;
+    },
+    deserialize(value: unknown) {
+      calls.push('outputD');
+      return value;
+    },
+  };
   const wrapped = wrapTransportTransformer({ input, output });
   expect(wrapped.input).toBe(input);
-  wrapped.input.deserialize('input'); wrapped.output.serialize('output'); wrapped.output.deserialize('response');
+  wrapped.input.deserialize('input');
+  wrapped.output.serialize('output');
+  wrapped.output.deserialize('response');
   expect(calls).toEqual(['inputD', 'outputS', 'outputD']);
 });

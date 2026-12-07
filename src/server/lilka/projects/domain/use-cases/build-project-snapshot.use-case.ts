@@ -735,7 +735,6 @@ export class BuildProjectSnapshotUseCase {
         promotions: [],
       },
     };
-    snapshot.meta.referenceAliases = await this.harnessRefs.legacyEventAliases(projectId);
     this.logger.info(`Built safe V${PROJECT_SNAPSHOT_VERSION} project snapshot for ${projectId}`);
     return ProjectSnapshotSchema.parse(snapshot);
   }

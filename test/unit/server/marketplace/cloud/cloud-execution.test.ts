@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'bun:test';
-import { CloudDeploymentService, type PreflightContext } from '@/server/api/cloud/domain/cloud-deployment.service';
-import { FakeCloudExecutionBackend } from '@/server/api/cloud/domain/cloud-execution.contract';
-import { createCloudSnapshot, validateCloudManifest } from '@/server/api/cloud/domain/cloud-manifest';
-import { CloudArtifactService, CloudEventStream } from '@/server/api/cloud/domain/cloud-output.service';
-import { CloudPackageValidator } from '@/server/api/cloud/domain/cloud-package-validator';
-import { type CloudRunGate, CloudRunService, FairCloudDispatcher } from '@/server/api/cloud/domain/cloud-run.service';
-import { CloudLilkaRuntime } from '@/server/api/cloud/domain/cloud-runtime';
-import { CloudSnapshotBuilder } from '@/server/api/cloud/domain/cloud-snapshot.builder';
-import { InMemoryCloudStore } from '@/server/api/cloud/domain/cloud-store';
-import { CloudWorkerService } from '@/server/api/cloud/domain/cloud-worker.service';
+import { CloudDeploymentService, type PreflightContext } from '@/server/apps/coding-agents/cloud/domain/cloud-deployment.service';
+import { FakeCloudExecutionBackend } from '@/server/apps/coding-agents/cloud/domain/cloud-execution.contract';
+import { createCloudSnapshot, validateCloudManifest } from '@/server/apps/coding-agents/cloud/domain/cloud-manifest';
+import { CloudArtifactService, CloudEventStream } from '@/server/apps/coding-agents/cloud/domain/cloud-output.service';
+import { CloudPackageValidator } from '@/server/apps/coding-agents/cloud/domain/cloud-package-validator';
+import { type CloudRunGate, CloudRunService, FairCloudDispatcher } from '@/server/apps/coding-agents/cloud/domain/cloud-run.service';
+import { CloudLilkaRuntime } from '@/server/apps/coding-agents/cloud/domain/cloud-runtime';
+import { CloudSnapshotBuilder } from '@/server/apps/coding-agents/cloud/domain/cloud-snapshot.builder';
+import { InMemoryCloudStore } from '@/server/apps/coding-agents/cloud/domain/cloud-store';
+import { CloudWorkerService } from '@/server/apps/coding-agents/cloud/domain/cloud-worker.service';
 
 const manifest = {
   schemaVersion: 2,

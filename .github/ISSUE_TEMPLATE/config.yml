@@ -1,8 +1,0 @@
-blank_issues_enabled: false
-contact_links:
-  - name: Product proposals and substantial changes
-    url: https://github.com/Lilka-Tech/lilka/discussions
-    about: Start a Discussion and wait for maintainer approval before implementation.
-  - name: Report a security vulnerability
-    url: https://github.com/Lilka-Tech/lilka/security/advisories/new
-    about: Report vulnerabilities privately. Never disclose them in a public issue.

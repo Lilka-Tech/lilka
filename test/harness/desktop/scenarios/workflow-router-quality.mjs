@@ -143,7 +143,9 @@ export async function assertWorkflowDatabaseOracle(databasePath, seeded) {
       task.output !== `[concluído] ${WORKFLOW_TEXT.final}` ||
       parsed(task.terminalOutcome)?.status !== 'completed'
     )
-      throw new Error(`WORKFLOW_TERMINAL_OUTCOME_MISMATCH:${JSON.stringify({projectId:task.projectId,status:task.status,output:String(task.output).slice(0,512),terminalOutcome:String(task.terminalOutcome).slice(0,2048)})}`);
+      throw new Error(
+        `WORKFLOW_TERMINAL_OUTCOME_MISMATCH:${JSON.stringify({ projectId: task.projectId, status: task.status, output: String(task.output).slice(0, 512), terminalOutcome: String(task.terminalOutcome).slice(0, 2048) })}`,
+      );
     const records = parsed(task.stepExecutions) ?? [];
     for (const stepId of [seeded.firstStepId, seeded.secondStepId])
       if (records.filter((record) => record.stepId === stepId && record.status === 'completed').length !== 1)
@@ -274,12 +276,12 @@ async function runningSnapshot(databasePath, { providerId, conversationId, taskI
   }
 }
 
-export function workflowTerminalUiMatches({expected,taskId}){
-    if(new URLSearchParams(location.hash.split('?')[1]).get('task')!==taskId)return false;
-    const labels=[...document.querySelectorAll('div')].filter(node=>node.childElementCount===0&&node.textContent==='Output');
-    if(labels.length!==1)return false;
-    const field=labels[0].nextElementSibling;
-    return field?.tagName==='DIV'&&field.getClientRects().length>0&&field.textContent===expected;
+export function workflowTerminalUiMatches({ expected, taskId }) {
+  if (new URLSearchParams(location.hash.split('?')[1]).get('task') !== taskId) return false;
+  const labels = [...document.querySelectorAll('div')].filter((node) => node.childElementCount === 0 && node.textContent === 'Output');
+  if (labels.length !== 1) return false;
+  const field = labels[0].nextElementSibling;
+  return field?.tagName === 'DIV' && field.getClientRects().length > 0 && field.textContent === expected;
 }
 
 export async function verifyWorkflowQuality({ page, client, environment, signal, mark = () => {} }, registerFixture) {
@@ -295,7 +297,10 @@ export async function verifyWorkflowQuality({ page, client, environment, signal,
   await page.evaluate((route) => {
     location.hash = route;
   }, `#/projects/${seeded.projectId}/work?view=agencies&agency=${seeded.agencyId}`);
-  await page.getByRole('button', { name: /^(Create task|Criar tarefa)$/i }).first().click();
+  await page
+    .getByRole('button', { name: /^(Create task|Criar tarefa)$/i })
+    .first()
+    .click();
   const dialog = page.getByRole('dialog', { name: /^(Create task|Criar tarefa)$/i });
   const input = dialog
     .getByPlaceholder(
@@ -337,7 +342,7 @@ export async function verifyWorkflowQuality({ page, client, environment, signal,
   }, `#/projects/${seeded.projectId}/work?view=agencies&agency=${seeded.agencyId}&task=${taskId}`);
   // AgencyConversationExecutionPanel renders Output label + a sibling DIV
   // (not a textarea/Monaco model). Read the public DOM field in the selected route.
-  await page.waitForFunction(workflowTerminalUiMatches,{expected:`[concluído] ${WORKFLOW_TEXT.final}`,taskId},{timeout:30_000});
+  await page.waitForFunction(workflowTerminalUiMatches, { expected: `[concluído] ${WORKFLOW_TEXT.final}`, taskId }, { timeout: 30_000 });
   mark('workflow-two-real-steps-durable');
   return { status: 'passed', durable, admissions, realUiTaskCreate: true, realRoutingToolResults: 2, httpRequests: 2, realModels: false, realAcps: false };
 }

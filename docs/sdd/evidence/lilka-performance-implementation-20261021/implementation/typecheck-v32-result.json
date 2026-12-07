@@ -1,8 +1,0 @@
-{
-  "status": "passed",
-  "exitCode": 0,
-  "startedAtUtc": "2026-10-22T01:24:24.188391+00:00",
-  "finishedAtUtc": "2026-10-22T01:24:44.011062+00:00",
-  "scope": "all configured src; no new exclusions or suppressions; test files executed separately",
-  "log": "/tmp/lilka-performance-implementation-20261021/typecheck-v32-final.log"
-}

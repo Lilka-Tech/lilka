@@ -10,7 +10,6 @@ import { MessageRole } from '@/server/shared/enums/conversations/message-role.en
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
-import { omitLegacyEntityEmoji } from '@/server/shared/helpers/legacy-entity-emoji';
 import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { SkillFilePathPolicy } from '@/server/shared/helpers/skill-file-path-policy';
 import { PortableConversationProcessingPolicySchema } from '@/server/shared/portable/conversation-processing.schema';
@@ -344,96 +343,74 @@ export const CustomToolPackSnapshotSchema = z.union([
     .strict(),
 ]);
 
-export const AgentSnapshotSchema = z.preprocess(
-  // Decision Card v2 (Phase E) — drop the retired `decisionEngine` field (removed with the
-  // Workshop Engine in Phase D) so pre-Phase-E snapshots still parse under this strict object.
-  (value) => {
-    const withoutEmoji = omitLegacyEntityEmoji(value);
-    if (!withoutEmoji || typeof withoutEmoji !== 'object' || Array.isArray(withoutEmoji)) return withoutEmoji;
-    const { decisionEngine: _legacyDecisionEngine, ...rest } = withoutEmoji as Record<string, unknown>;
-    return rest;
-  },
-  z
-    .object({
-      ref: RefSchema,
-      name: z.string().min(1).max(200),
-      description: z.string().max(20_000).optional().default(''),
-      type: z.enum(AgentType).default(AgentType.INTERNAL),
-      systemPrompt: SafeTextSchema.nullable().optional(),
-      defaultResponses: AgentDefaultResponsesSchema.default([]),
-      toolUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DISCOVERY),
-      skillUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DISCOVERY),
-      mcpUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DISCOVERY),
-      toolExecutionMode: z.enum(ToolExecutionMode).default(ToolExecutionMode.SYNC),
-      injectSkillMarkdown: z.boolean().optional(),
-      generativeUiEnabled: z.boolean().optional(),
-      injectKnowledgeContext: z.boolean().optional(),
-      injectProjectMemory: z.boolean().optional(),
-      injectUserMemory: z.boolean().optional(),
-      knowledgeLabRefs: z.array(z.uuid()).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).optional(),
-      contextStrategy: z.enum(AgentContextStrategy).optional(),
-      modelRef: RefSchema.nullable().optional(),
-      generationModelRef: RefSchema.nullable().optional(),
-      temperature: z.number().nullable().optional(),
-      topP: z.number().nullable().optional(),
-      presencePenalty: z.number().nullable().optional(),
-      frequencyPenalty: z.number().nullable().optional(),
-      reasoningEffort: z.number().nullable().optional(),
-      ioProfile: AgentIoProfileSchema.superRefine((profile, ctx) => {
-        if (profile.response?.source.toolRef && z.uuid().safeParse(profile.response.source.toolRef).success) {
-          ctx.addIssue({ code: 'custom', path: ['response', 'source', 'toolRef'], message: 'Agent ioProfile toolRef must not contain bare local IDs' });
+export const AgentSnapshotSchema = z
+  .object({
+    ref: RefSchema,
+    name: z.string().min(1).max(200),
+    description: z.string().max(20_000).optional().default(''),
+    type: z.enum(AgentType).default(AgentType.INTERNAL),
+    systemPrompt: SafeTextSchema.nullable().optional(),
+    defaultResponses: AgentDefaultResponsesSchema.default([]),
+    toolUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DISCOVERY),
+    skillUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DISCOVERY),
+    mcpUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DISCOVERY),
+    toolExecutionMode: z.enum(ToolExecutionMode).default(ToolExecutionMode.SYNC),
+    injectSkillMarkdown: z.boolean().optional(),
+    generativeUiEnabled: z.boolean().optional(),
+    injectKnowledgeContext: z.boolean().optional(),
+    injectProjectMemory: z.boolean().optional(),
+    injectUserMemory: z.boolean().optional(),
+    knowledgeLabRefs: z.array(z.uuid()).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).optional(),
+    contextStrategy: z.enum(AgentContextStrategy).optional(),
+    modelRef: RefSchema.nullable().optional(),
+    generationModelRef: RefSchema.nullable().optional(),
+    temperature: z.number().nullable().optional(),
+    topP: z.number().nullable().optional(),
+    presencePenalty: z.number().nullable().optional(),
+    frequencyPenalty: z.number().nullable().optional(),
+    reasoningEffort: z.number().nullable().optional(),
+    ioProfile: AgentIoProfileSchema.superRefine((profile, ctx) => {
+      if (profile.response?.source.toolRef && z.uuid().safeParse(profile.response.source.toolRef).success) {
+        ctx.addIssue({ code: 'custom', path: ['response', 'source', 'toolRef'], message: 'Agent ioProfile toolRef must not contain bare local IDs' });
+      }
+      for (const [index, req] of (profile.integrationRequirements ?? []).entries()) {
+        if (z.uuid().safeParse(req.ref).success) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['integrationRequirements', index, 'ref'],
+            message: 'Agent ioProfile integration requirement ref must not contain bare local IDs',
+          });
         }
-        for (const [index, req] of (profile.integrationRequirements ?? []).entries()) {
-          if (z.uuid().safeParse(req.ref).success) {
-            ctx.addIssue({
-              code: 'custom',
-              path: ['integrationRequirements', index, 'ref'],
-              message: 'Agent ioProfile integration requirement ref must not contain bare local IDs',
-            });
-          }
-        }
-      })
-        .nullable()
-        .optional(),
-      executionSequence: z.array(SnapshotExecutionBackendSchema).optional(),
-      // Decision Card v2 (Phase E) — the agent snapshot carries its embedded single-Decision
-      // graph. New snapshots always emit a valid `DecisionGraphV1`. A snapshot written before
-      // Phase A may carry a LEGACY multi-node graph here that `DecisionGraphV1Schema` rejects;
-      // it is accepted as a passthrough object so parsing succeeds, then converted to the
-      // single-Decision shape on apply via `legacyGraphToSingleDecision` (read retrocompat).
-      actionSurface: ActionSurfaceConfigSchema.nullable().optional(),
-      decisionGraph: z
-        .union([DecisionGraphV1Schema, z.object({ nodes: z.array(z.unknown()) }).loose()])
-        .nullable()
-        .optional(),
-      // Decision Card v2 (Phase E) — legacy field from the removed Workshop Engine. It never
-      // carried a graph (only name/description/revision), so it is dropped by the preprocess
-      // above and no longer accepted by this strict object. Old snapshots parse because the
-      // preprocess removes the field before validation.
-      toolPermissionRefs: BoundedRefsSchema.default([]),
-      advisorBindings: z
-        .array(
-          z
-            .object({
-              agentRef: RefSchema,
-              policy: AdvisorPolicySchema.nullable().optional(),
-            })
-            .strict(),
-        )
-        .max(100)
-        .optional(),
-      mcpRefs: BoundedRefsSchema.default([]),
-      skillRefs: BoundedRefsSchema.default([]),
-      executionStrategy: RemovedTopologyFieldSchema,
-      decisionModelRef: RemovedTopologyFieldSchema,
-      decisionMode: RemovedTopologyFieldSchema,
-      decisionPolicy: RemovedTopologyFieldSchema,
-      cognitivePolicy: RemovedTopologyFieldSchema,
-      runtimeProfile: RemovedTopologyFieldSchema,
-      runtimeBehaviorOverrides: RemovedTopologyFieldSchema,
+      }
     })
-    .strict(),
-);
+      .nullable()
+      .optional(),
+    executionSequence: z.array(SnapshotExecutionBackendSchema).optional(),
+    actionSurface: ActionSurfaceConfigSchema.nullable().optional(),
+    decisionGraph: DecisionGraphV1Schema.nullable().optional(),
+    toolPermissionRefs: BoundedRefsSchema.default([]),
+    advisorBindings: z
+      .array(
+        z
+          .object({
+            agentRef: RefSchema,
+            policy: AdvisorPolicySchema.nullable().optional(),
+          })
+          .strict(),
+      )
+      .max(100)
+      .optional(),
+    mcpRefs: BoundedRefsSchema.default([]),
+    skillRefs: BoundedRefsSchema.default([]),
+    executionStrategy: RemovedTopologyFieldSchema,
+    decisionModelRef: RemovedTopologyFieldSchema,
+    decisionMode: RemovedTopologyFieldSchema,
+    decisionPolicy: RemovedTopologyFieldSchema,
+    cognitivePolicy: RemovedTopologyFieldSchema,
+    runtimeProfile: RemovedTopologyFieldSchema,
+    runtimeBehaviorOverrides: RemovedTopologyFieldSchema,
+  })
+  .strict();
 
 export const StepSnapshotSchema = z
   .object({
@@ -450,20 +427,17 @@ export const StepSnapshotSchema = z
   })
   .strict();
 
-export const AgencySnapshotSchema = z.preprocess(
-  omitLegacyEntityEmoji,
-  z
-    .object({
-      ref: RefSchema,
-      name: z.string().min(1).max(200),
-      description: z.string().max(20_000),
-      outputFormat: z.string().max(64).nullable().optional(),
-      entryStepRef: RefSchema.nullable(),
-      conversationProcessing: PortableConversationProcessingPolicySchema.nullable().optional(),
-      steps: z.array(StepSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS).default([]),
-    })
-    .strict(),
-);
+export const AgencySnapshotSchema = z
+  .object({
+    ref: RefSchema,
+    name: z.string().min(1).max(200),
+    description: z.string().max(20_000),
+    outputFormat: z.string().max(64).nullable().optional(),
+    entryStepRef: RefSchema.nullable(),
+    conversationProcessing: PortableConversationProcessingPolicySchema.nullable().optional(),
+    steps: z.array(StepSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS).default([]),
+  })
+  .strict();
 
 export const CommandSnapshotSchema = z
   .object({
@@ -801,36 +775,7 @@ export const ProjectSnapshotV5Schema = z
     }
   });
 
-export const ProjectSnapshotSchema = z.preprocess((value) => {
-  const redacted = redactProjectSnapshotValue(value);
-  const sourceVersion = Number((redacted as { schemaVersion?: unknown })?.schemaVersion);
-  if (redacted && typeof redacted === 'object' && [6, 7, 8, 9, 10, 11, 12].includes(sourceVersion)) {
-    const legacy = redacted as Record<string, unknown> & {
-      harness?: Record<string, unknown>;
-    };
-    const tasks = legacy.tasks && typeof legacy.tasks === 'object' ? (legacy.tasks as Record<string, unknown>) : {};
-    // v6/v7 comments lacked step/attempt/scope fields; v8+ already carries them.
-    const comments =
-      sourceVersion <= 7 && Array.isArray(tasks.comments)
-        ? tasks.comments.map((comment) => ({
-            ...(comment as Record<string, unknown>),
-            stepRef: null,
-            attempt: null,
-            executionScope: null,
-          }))
-        : (tasks.comments ?? []);
-    return {
-      ...legacy,
-      schemaVersion: PROJECT_SNAPSHOT_VERSION,
-      // v6 predates custom tools; v7+ already carries them. Behaviors gain optional inline fields
-      // that older packages simply omit (agent-less config falls back to defaults on import).
-      // v9 predates embedded authorship; authorId/authorName are optional and simply absent.
-      harness: migrateLegacyProjectHooks(sourceVersion === 6 ? { ...legacy.harness, tools: [], toolPacks: [] } : { ...legacy.harness }, legacy.meta),
-      tasks: { ...tasks, comments },
-    };
-  }
-  return redacted;
-}, ProjectSnapshotV5Schema);
+export const ProjectSnapshotSchema = z.preprocess((value) => redactProjectSnapshotValue(value), ProjectSnapshotV5Schema);
 
 export type ProjectSnapshot = z.infer<typeof ProjectSnapshotSchema>;
 export type ProjectSnapshotMeta = z.infer<typeof ProjectSnapshotMetaSchema>;
@@ -882,76 +827,6 @@ function portableConditionUsesDecision(condition: unknown): boolean {
   if (node.op === 'not') return portableConditionUsesDecision(node.condition);
   if ((node.op === 'all' || node.op === 'any') && Array.isArray(node.conditions)) return node.conditions.some(portableConditionUsesDecision);
   return false;
-}
-
-function migrateLegacyProjectHooks(harness: Record<string, unknown>, meta: unknown): Record<string, unknown> {
-  const hooks = Array.isArray(harness.hooks) ? harness.hooks : [];
-  if (hooks.length) return { ...harness, hooks };
-  const legacyMeta = meta && typeof meta === 'object' ? (meta as Record<string, unknown>) : {};
-  const migrated: PortableProjectHook[] = [];
-  if (legacyMeta.useRtk === true) migrated.push(legacyRtkToolHook());
-  if (legacyMeta.injectMemoryContext !== false)
-    migrated.push(legacyFlagHook('legacy:project:memory-context', 'user_message_before', 'retrieval', 'retrieval:project-memory'));
-  for (const [index, _item] of (Array.isArray(harness.sessionContextHooks) ? harness.sessionContextHooks : []).entries()) {
-    migrated.push(legacyFlagHook(`legacy:project:session-context:${index}`, 'user_message_before', 'script', `script:session-context:${index}`));
-  }
-  return { ...harness, hooks: migrated };
-}
-
-function legacyRtkToolHook(): PortableProjectHook {
-  const ref = 'legacy:project:rtk';
-  return {
-    ref,
-    event: 'tool_calling_after',
-    resolution: 'compose',
-    enabled: true,
-    order: 0,
-    condition: { op: 'eq', path: 'tool.name', value: 'run_shell' },
-    migrationSource: { kind: 'legacy-project-setting', ref },
-    actions: [
-      {
-        ref: `${ref}:action`,
-        kind: 'tool',
-        enabled: true,
-        order: 0,
-        parallel: false,
-        condition: null,
-        reference: { type: 'tool', ref: 'tool:rtk_filter_text' },
-        config: { inputTemplate: '{"text":"{{tool.output}}"}' },
-        failurePolicy: { kind: 'continue' },
-      },
-    ],
-  };
-}
-
-function legacyFlagHook(
-  ref: string,
-  event: z.infer<typeof HookEventNameSchema>,
-  kind: 'transform' | 'retrieval' | 'script',
-  reference: string,
-): PortableProjectHook {
-  return {
-    ref,
-    event,
-    resolution: 'compose',
-    enabled: true,
-    order: 0,
-    condition: null,
-    migrationSource: { kind: 'legacy-project-setting', ref },
-    actions: [
-      {
-        ref: `${ref}:action`,
-        kind,
-        enabled: true,
-        order: 0,
-        parallel: false,
-        condition: null,
-        reference: { type: kind, ref: reference },
-        config: {},
-        failurePolicy: { kind: 'continue' },
-      },
-    ],
-  };
 }
 
 export const EMPTY_PROJECT_SNAPSHOT: ProjectSnapshot = {

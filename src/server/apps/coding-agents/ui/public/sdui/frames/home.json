@@ -1,0 +1,71 @@
+{
+  "id": "coding-agents-home",
+  "variables": [],
+  "actions": [],
+  "blocks": [
+    {
+      "id": "root",
+      "key": "root",
+      "keyType": "ROOT",
+      "parentId": null,
+      "slot": null,
+      "position": 0,
+      "properties": [],
+      "data": [],
+      "slots": [{ "slot": "content" }]
+    },
+    {
+      "id": "hero",
+      "key": "hero",
+      "keyType": "COLUMN",
+      "parentId": "root",
+      "slot": "content",
+      "position": 0,
+      "properties": [
+        { "key": "paddingTop", "valueMobile": "24", "valueTablet": "24", "valueDesktop": "24", "type": "string" },
+        { "key": "paddingStart", "valueMobile": "24", "valueTablet": "24", "valueDesktop": "24", "type": "string" },
+        { "key": "paddingBottom", "valueMobile": "24", "valueTablet": "24", "valueDesktop": "24", "type": "string" },
+        { "key": "paddingEnd", "valueMobile": "24", "valueTablet": "24", "valueDesktop": "24", "type": "string" }
+      ],
+      "data": [],
+      "slots": [{ "slot": "content" }]
+    },
+    {
+      "id": "title",
+      "key": "title",
+      "keyType": "TEXT",
+      "parentId": "hero",
+      "slot": "content",
+      "position": 0,
+      "properties": [
+        { "key": "text", "valueMobile": "Coding Agents", "valueTablet": "Coding Agents", "valueDesktop": "Coding Agents", "type": "string" },
+        { "key": "fontSize", "valueMobile": "32", "valueTablet": "32", "valueDesktop": "32", "type": "string" },
+        { "key": "fontWeight", "valueMobile": "700", "valueTablet": "700", "valueDesktop": "700", "type": "string" },
+        { "key": "foregroundColor", "valueMobile": "#111827", "valueTablet": "#111827", "valueDesktop": "#111827", "type": "string" }
+      ],
+      "data": [],
+      "slots": []
+    },
+    {
+      "id": "subtitle",
+      "key": "subtitle",
+      "keyType": "TEXT",
+      "parentId": "hero",
+      "slot": "content",
+      "position": 1,
+      "properties": [
+        {
+          "key": "text",
+          "valueMobile": "Cloud runs for your organization",
+          "valueTablet": "Cloud runs for your organization",
+          "valueDesktop": "Cloud runs for your organization",
+          "type": "string"
+        },
+        { "key": "fontSize", "valueMobile": "15", "valueTablet": "15", "valueDesktop": "15", "type": "string" },
+        { "key": "foregroundColor", "valueMobile": "#4b5563", "valueTablet": "#4b5563", "valueDesktop": "#4b5563", "type": "string" }
+      ],
+      "data": [],
+      "slots": []
+    }
+  ]
+}

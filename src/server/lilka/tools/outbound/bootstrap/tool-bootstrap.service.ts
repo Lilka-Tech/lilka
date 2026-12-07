@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { LilkaToolsOrchestrator } from '../tools/lilka-orchestrator';
 import { ToolGroupsSeed } from './tool-groups.seed';
 import { ToolMetadataSyncSeed } from './tool-metadata-sync.seed';
-import { ToolPermissionAuditSeed } from './tool-permission-audit.seed';
 import { WorkspaceToolsPermissionsSeed } from './workspace-tools-permissions.seed';
 
 @Injectable()
@@ -12,7 +11,6 @@ export class ToolBootstrapService {
     private readonly lilkaToolsOrchestrator: LilkaToolsOrchestrator,
     private readonly toolMetadataSyncSeed: ToolMetadataSyncSeed,
     private readonly workspaceToolsPermissionsSeed: WorkspaceToolsPermissionsSeed,
-    private readonly toolPermissionAudit: ToolPermissionAuditSeed,
   ) {}
 
   async runBootstrap(): Promise<void> {
@@ -20,6 +18,5 @@ export class ToolBootstrapService {
     this.lilkaToolsOrchestrator.registerAll();
     await this.toolMetadataSyncSeed.sync();
     await this.workspaceToolsPermissionsSeed.seedPermissions();
-    await this.toolPermissionAudit.audit();
   }
 }

@@ -681,7 +681,12 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                               </select>
                             </Field>
                             <Field label={uiText('trigger.target.agent')}>
-                              <select value={form.agentId} onChange={(event) => setFormValue(setForm, 'agentId', event.target.value)} style={triggerInputStyle}>
+                              <select
+                                aria-label={uiText('trigger.target.agent')}
+                                value={form.agentId}
+                                onChange={(event) => setFormValue(setForm, 'agentId', event.target.value)}
+                                style={triggerInputStyle}
+                              >
                                 <option value="">{uiText('trigger.target.inheritAgent')}</option>
                                 {agents.map((agent) => (
                                   <option key={agent.id} value={agent.id}>
@@ -692,6 +697,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                             </Field>
                             <Field label={uiText('trigger.target.resumePrompt')}>
                               <textarea
+                                aria-label={uiText('trigger.target.resumePrompt')}
                                 value={form.resumePrompt}
                                 onChange={(event) => setFormValue(setForm, 'resumePrompt', event.target.value)}
                                 style={triggerInputStyle}

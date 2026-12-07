@@ -108,12 +108,11 @@ export class SkillRepositoryAdapter implements SkillRepository {
 
   async update(data: SkillUpdateData) {
     this.logger.debug(`input=${JSON.stringify(data)}`);
-    const { id, name, description, groupId, promptTemplate } = data;
+    const { id, name, description, groupId } = data;
     const fields: Record<string, unknown> = {};
     if (name !== undefined) fields.name = name;
     if (description !== undefined) fields.description = description;
     if (groupId !== undefined) fields.groupId = groupId;
-    if (promptTemplate !== undefined) fields.promptTemplate = promptTemplate;
     await this.repo.update(id, fields);
     const result = await this.findById(id);
     this.logger.debug('completed');

@@ -6,9 +6,8 @@ Authorized tools, skills and MCPs reach the LLM **only through discovery proxies
 
 | Proxy family | Runtime tools |
 |--------------|---------------|
-| Tools (incl. subagents, custom project tools) | `search_tools` + `execute_tool` |
+| Tools (incl. subagents, custom project tools and MCP tools) | `search_tools` + `execute_tool` |
 | Skills | `search_skills` + `read_skill` + `execute_skill_script` |
-| MCPs | `find_mcp` + `execute_mcp` |
 
 Prompt instructions for each family are injected when the agent has permissions in that family. Synthetic advisor tools (`ask_advisor_*`) and agency runtime tools remain declaration-only exceptions outside this catalog.
 

@@ -3,7 +3,7 @@ import {
   CloudProjectSharingLifecycleService,
   type ProjectSharingStateRepository,
   type ProjectSharingStateSnapshot,
-} from '@/server/api/cloud/domain/services/cloud-project-sharing-lifecycle.service';
+} from '@/server/apps/coding-agents/cloud/domain/services/cloud-project-sharing-lifecycle.service';
 
 // Spec anchors: CLOUD-10 (downgrade → read-only), CLOUD-11 (WHILE em retenção manter leitura, não
 // apagar), CLOUD-12 (fim da retenção → arquivar). Reuses the state + grace pattern (env

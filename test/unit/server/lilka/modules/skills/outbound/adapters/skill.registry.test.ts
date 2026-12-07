@@ -11,7 +11,6 @@ describe('SkillsRegistry', () => {
     const registry = new SkillsRegistry(
       createPinoLoggerMock() as any,
       { execute: async () => [skills, null] } as any,
-      {} as any,
       {
         syncSnapshotToFilesystem: async (skill: any, options: any) => {
           expect(options).toEqual({ reuseIdentical: true });
@@ -36,16 +35,10 @@ describe('SkillsRegistry', () => {
   });
 
   it('reloads a migrated package whose initial snapshot had no files', async () => {
-    const created: string[] = [];
     const synced: any[] = [];
     const registry = new SkillsRegistry(
       createPinoLoggerMock() as any,
-      { execute: async () => [[{ id: 'legacy', name: 'Legacy', files: [], promptTemplate: 'old' }], null] } as any,
-      {
-        execute: async (input: any) => {
-          created.push(input.path);
-        },
-      } as any,
+      { execute: async () => [[{ id: 'legacy', name: 'Legacy', files: [] }], null] } as any,
       {
         syncToFilesystem: async (...args: any[]) => {
           synced.push(args);
@@ -53,7 +46,6 @@ describe('SkillsRegistry', () => {
       } as any,
     );
     await registry.runBootstrap();
-    expect(created).toEqual(['SKILL.md', 'manifest.json']);
     expect(synced).toEqual([['legacy', { reuseIdentical: true }]]);
   });
 });

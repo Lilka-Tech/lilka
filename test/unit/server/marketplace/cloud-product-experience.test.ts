@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { WebhookEndpointService } from '@server/api/cloud/domain/services/webhook-endpoint.service';
-import { TypeOrmCloudControlPlaneService } from '@server/api/cloud/domain/typeorm-cloud-control-plane.service';
+import { WebhookEndpointService } from '@server/apps/coding-agents/cloud/domain/services/webhook-endpoint.service';
+import { TypeOrmCloudControlPlaneService } from '@server/apps/coding-agents/cloud/domain/typeorm-cloud-control-plane.service';
 import { t } from '@/client/lilka/i18n';
 
 describe('cloud product experience contracts', () => {
@@ -25,9 +25,9 @@ describe('cloud product experience contracts', () => {
     const section = readFileSync('src/client/lilka/features/projects/harness/sections/HarnessSubscriptionContent.tsx', 'utf8');
     expect(section).toContain('useSubscription');
     for (const key of [
-      'subscription.plan.pro.a1f232',
+      'subscription.plan.organization',
       'subscription.plan.free.a1f233',
-      'subscription.subscribe.to.pro.a1f240',
+      'subscription.subscribe.to.organization',
       'subscription.manage.billing.a1f239',
       'subscription.paid.features.title.a1f241',
     ]) {
@@ -118,7 +118,6 @@ describe('cloud product experience contracts', () => {
       {} as any,
       {} as any,
       {} as any,
-      {} as any,
       { findOneBy: async () => run } as any,
       {
         find: async () => [
@@ -126,6 +125,8 @@ describe('cloud product experience contracts', () => {
           { number: 2, usage: { input_tokens: 4, costCents: 3 } },
         ],
       } as any,
+      {} as any,
+      {} as any,
       {} as any,
       {} as any,
       {} as any,

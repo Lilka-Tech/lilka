@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { ConflictException } from '@nestjs/common';
-import { TypeOrmCatalogPublishingRepository } from '@/server/api/catalog-publishing/outbound/adapters/typeorm-catalog-publishing.repository';
+import { TypeOrmCatalogPublishingRepository } from '@/server/marketplace/catalog-publishing/outbound/adapters/typeorm-catalog-publishing.repository';
 
 describe('TypeOrmCatalogPublishingRepository', () => {
   const loggerMock = { info: () => {}, debug: () => {} };

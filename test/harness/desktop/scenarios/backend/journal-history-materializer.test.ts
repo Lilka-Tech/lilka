@@ -1,27 +1,41 @@
 import { afterEach, expect, test } from 'bun:test';
 import { EntitySchema, getMetadataArgsStorage } from 'typeorm';
+import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { materializeJournalMessage } from '@/server/lilka/messages/domain/services/journal-history-materializer';
-import { streamResourceSnapshot } from '@/server/shared/helpers/http/stream-resource-budget';
-import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
-import { MessagesRepositoryAdapter } from '@/server/lilka/messages/outbound/adapters/messages.repository.adapter';
 import { ConversationExportController } from '@/server/lilka/messages/inbound/routers/conversation-export.controller';
+import { MessagesRepositoryAdapter } from '@/server/lilka/messages/outbound/adapters/messages.repository.adapter';
+import { streamResourceSnapshot } from '@/server/shared/helpers/http/stream-resource-budget';
 import { createJournalReferenceFixture } from '../../fixtures/datasets/journal-reference';
 
 const owners: ContextSourceOwner[] = [];
-const owner = () => { const result = new ContextSourceOwner(); owners.push(result); return result; };
-afterEach(() => { for (const value of owners.splice(0)) value.close(); });
+const owner = () => {
+  const result = new ContextSourceOwner();
+  owners.push(result);
+  return result;
+};
+afterEach(() => {
+  for (const value of owners.splice(0)) value.close();
+});
 const usage = () => streamResourceSnapshot().contextSource.usedBytes;
 const silent = { info() {}, debug() {}, warn() {} } as any;
-const schema = () => new EntitySchema<MessageEntity>({ name: 'MessageEntity', target: MessageEntity, tableName: 'message_entity', columns: Object.fromEntries(
-  getMetadataArgsStorage().columns.filter(column => column.target === MessageEntity).map(column => [column.propertyName, { ...column.options, ...(column.mode === 'createDate' ? { createDate: true } : {}) }]),
-) as any });
+const schema = () =>
+  new EntitySchema<MessageEntity>({
+    name: 'MessageEntity',
+    target: MessageEntity,
+    tableName: 'message_entity',
+    columns: Object.fromEntries(
+      getMetadataArgsStorage()
+        .columns.filter((column) => column.target === MessageEntity)
+        .map((column) => [column.propertyName, { ...column.options, ...(column.mode === 'createDate' ? { createDate: true } : {}) }]),
+    ) as any,
+  });
 
 async function fixture(parts?: Array<Record<string, any>>, task = false) {
   const f = await createJournalReferenceFixture({ parts, task, messageSchema: schema() });
   const repo = f.db.getRepository(MessageEntity);
   const adapter = new MessagesRepositoryAdapter(repo, silent);
-  return { ...f, repo, adapter, message: (await repo.findOneByOrFail({ id: f.messageId })) };
+  return { ...f, repo, adapter, message: await repo.findOneByOrFail({ id: f.messageId }) };
 }
 
 test('reference context expands every ordered Unicode result and keeps ownership through actual consumer', async () => {
@@ -40,7 +54,9 @@ test('reference context expands every ordered Unicode result and keeps ownership
     const projected = await f.adapter.findHistoryPageByConversationId(f.conversationId!, { limit: 200 });
     expect(projected.messages[0]!.presentation?.detailAvailable).toBe(true);
     expect(projected.messages[0]!.streamParts).toEqual([f.source]);
-  } finally { await f.close(); }
+  } finally {
+    await f.close();
+  }
 });
 
 test('reference export preserves full streamParts and releases source on download abandonment', async () => {
@@ -51,10 +67,22 @@ test('reference export preserves full streamParts and releases source on downloa
     expect(first.value?.streamParts).toEqual([f.source]);
     await iterator.return(undefined);
     let release!: () => void, entered!: () => void;
-    const held = new Promise<void>(resolve => { release = resolve; });
-    const started = new Promise<void>(resolve => { entered = resolve; });
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
     const cancellation = new AbortController();
-    const consuming = f.adapter.visitDurableMessageJournalParts(f.conversationId!, f.messageId, async () => { entered(); await held; }, cancellation.signal);
+    const consuming = f.adapter.visitDurableMessageJournalParts(
+      f.conversationId!,
+      f.messageId,
+      async () => {
+        entered();
+        await held;
+      },
+      cancellation.signal,
+    );
     await started;
     cancellation.abort(new Error('EXPORT_ABANDONED'));
     expect(streamResourceSnapshot().replay.usedBytes).toBeGreaterThan(0);
@@ -62,14 +90,19 @@ test('reference export preserves full streamParts and releases source on downloa
     await expect(consuming).rejects.toThrow('EXPORT_ABANDONED');
     expect(streamResourceSnapshot().replay.usedBytes).toBe(0);
     expect(usage()).toBe(0);
-    const controller = new ConversationExportController({ findConversationMetadataById: async () => ({ id: f.conversationId, title: 'Journal export', kind: 'agent' }) } as any, f.adapter);
+    const controller = new ConversationExportController(
+      { findConversationMetadataById: async () => ({ id: f.conversationId, title: 'Journal export', kind: 'agent' }) } as any,
+      f.adapter,
+    );
     const response = await controller.export(f.conversationId!, 'json');
     let output = '';
     for await (const chunk of response.getStream()) output += String(chunk);
     expect(JSON.parse(output).messages[0].streamParts).toEqual(f.parts);
     expect(output).not.toContain('journal-transcript-reference');
     expect(usage()).toBe(0);
-  } finally { await f.close(); }
+  } finally {
+    await f.close();
+  }
 });
 
 test('oversize journal inventory fails before payload decoding or provider dispatch', async () => {
@@ -78,13 +111,23 @@ test('oversize journal inventory fails before payload decoding or provider dispa
     await f.db.query('UPDATE response_part_batch_entity SET canonicalBody=CAST(zeroblob(9437184) AS TEXT) WHERE id=?', [f.batches[0]!.id]);
     const manager = f.db.manager;
     const original = manager.query.bind(manager);
-    let payloadReads = 0, dispatches = 0;
-    manager.query = ((query: string, parameters?: any[]) => { if (/THEN b\.canonicalBody/.test(query)) payloadReads++; return original(query, parameters); }) as typeof manager.query;
-    await expect(materializeJournalMessage(manager, f.message, owner()).then(() => { dispatches++; })).rejects.toThrow('CONTEXT_SOURCE_CAPACITY');
+    let payloadReads = 0,
+      dispatches = 0;
+    manager.query = ((query: string, parameters?: any[]) => {
+      if (/THEN b\.canonicalBody/.test(query)) payloadReads++;
+      return original(query, parameters);
+    }) as typeof manager.query;
+    await expect(
+      materializeJournalMessage(manager, f.message, owner()).then(() => {
+        dispatches++;
+      }),
+    ).rejects.toThrow('CONTEXT_SOURCE_CAPACITY');
     expect(payloadReads).toBe(0);
     expect(dispatches).toBe(0);
     expect(usage()).toBe(0);
-  } finally { await f.close(); }
+  } finally {
+    await f.close();
+  }
 });
 
 test('corrupt body and stale source cannot become a successful empty context', async () => {
@@ -93,15 +136,32 @@ test('corrupt body and stale source cannot become a successful empty context', a
     await f.db.query("UPDATE response_part_batch_entity SET canonicalDigest='invalid' WHERE id=?", [f.batches[0]!.id]);
     await expect(materializeJournalMessage(f.db.manager, f.message, owner())).rejects.toThrow();
     expect(usage()).toBe(0);
-    await expect(materializeJournalMessage(f.db.manager, { ...f.message, streamParts: [{ ...f.source, throughSequence: f.source.throughSequence + 1 }] } as MessageEntity, owner())).rejects.toThrow('SOURCE_CHANGED');
+    await expect(
+      materializeJournalMessage(
+        f.db.manager,
+        { ...f.message, streamParts: [{ ...f.source, throughSequence: f.source.throughSequence + 1 }] } as MessageEntity,
+        owner(),
+      ),
+    ).rejects.toThrow('SOURCE_CHANGED');
     expect(usage()).toBe(0);
-  } finally { await f.close(); }
+  } finally {
+    await f.close();
+  }
 });
 
 test('legacy inline transcript remains unchanged without querying journal storage', async () => {
   const message = { id: 'legacy', streamParts: [{ type: 'text', text: 'Legacy' }] } as MessageEntity;
   let queries = 0;
-  const result = await materializeJournalMessage({ query: async () => { queries++; throw Error('UNEXPECTED'); } } as any, message, owner());
+  const result = await materializeJournalMessage(
+    {
+      query: async () => {
+        queries++;
+        throw Error('UNEXPECTED');
+      },
+    } as any,
+    message,
+    owner(),
+  );
   expect(result).toBe(message);
   expect(queries).toBe(0);
 });
@@ -111,14 +171,19 @@ test('journal-backed export applies the same secret redaction as legacy content'
   const f = await fixture([{ type: 'tool-result', toolCallId: 'redaction-fixture', output: `visible ${secret} tail` }]);
   try {
     await f.repo.update(f.messageId, { providerMetadata: { token: secret } });
-    const controller = new ConversationExportController({ findConversationMetadataById: async () => ({ id: f.conversationId, title: 'Journal export', kind: 'agent' }) } as any, f.adapter);
+    const controller = new ConversationExportController(
+      { findConversationMetadataById: async () => ({ id: f.conversationId, title: 'Journal export', kind: 'agent' }) } as any,
+      f.adapter,
+    );
     const response = await controller.export(f.conversationId!, 'json');
     let output = '';
     for await (const chunk of response.getStream()) output += String(chunk);
     expect(output).not.toContain(secret);
     expect(JSON.parse(output).messages[0].streamParts[0].output).toBe('visible [REDACTED] tail');
     expect(usage()).toBe(0);
-  } finally { await f.close(); }
+  } finally {
+    await f.close();
+  }
 });
 
 test('canonical reference and immutable call anchor commit together; a foreign anchor rolls back the message', async () => {
@@ -126,7 +191,13 @@ test('canonical reference and immutable call anchor commit together; a foreign a
   try {
     await f.repo.delete(f.messageId);
     const result = { text: 'NARRATIVE', streamParts: [f.source], journalTranscriptAnchor: { executionId: f.executionId, modelCallId: crypto.randomUUID() } };
-    const interrupted = { id: f.messageId, at: new Date(), lifecycleStatus: 'completed' as const, executionId: f.executionId, modelCallId: result.journalTranscriptAnchor.modelCallId };
+    const interrupted = {
+      id: f.messageId,
+      at: new Date(),
+      lifecycleStatus: 'completed' as const,
+      executionId: f.executionId,
+      modelCallId: result.journalTranscriptAnchor.modelCallId,
+    };
     await expect(f.adapter.createAssistantConversationMessage(f.conversationId!, result, f.principalId, f.generationRunId, interrupted)).rejects.toThrow();
     expect(await f.repo.count()).toBe(0);
     result.journalTranscriptAnchor.modelCallId = f.callId;
@@ -137,7 +208,9 @@ test('canonical reference and immutable call anchor commit together; a foreign a
     const expanded = await materializeJournalMessage(f.db.manager, saved, owner());
     expect(expanded.streamParts).toEqual(f.parts);
     expect(await f.repo.count()).toBe(1);
-  } finally { await f.close(); }
+  } finally {
+    await f.close();
+  }
 });
 
 test('task canonical reference and frozen input-call family commit atomically', async () => {
@@ -162,21 +235,47 @@ test('task canonical reference and frozen input-call family commit atomically', 
     expect(saved.taskId).toBe(f.taskId);
     expect((await materializeJournalMessage(f.db.manager, saved, owner())).streamParts).toEqual(f.parts);
     expect(await f.repo.count()).toBe(2);
-  } finally { await f.close(); }
+  } finally {
+    await f.close();
+  }
 });
 
 test('full export preserves 2000 native results and refinements under the existing aggregate budget', async () => {
   const parts: Array<Record<string, any>> = [{ type: 'reasoning-delta', text: 'PRIVATE_PRESSURE_THINK_π🙂漢字' }];
   for (let index = 0; index < 2000; index++) {
-    const call = { type: 'tool-call', toolCallId: `pressure-native-${String(index).padStart(4, '0')}`, toolName: `pressure native ${index}`,
-      input: { fixture: 'pressure-native', index }, acpKind: 'read', occurredAt: '2026-10-21T00:00:00.000Z' };
-    parts.push(call, { ...call }, { type: 'tool-result', toolCallId: call.toolCallId, toolName: call.toolName,
-      output: (() => { const prefix = `NATIVE_RESULT_${index}_`; const remaining = 4096 - Buffer.byteLength(prefix); return prefix + 'π🙂漢字'.repeat(Math.floor(remaining / 12)) + 'x'.repeat(remaining % 12); })(), occurredAt: call.occurredAt });
+    const call = {
+      type: 'tool-call',
+      toolCallId: `pressure-native-${String(index).padStart(4, '0')}`,
+      toolName: `pressure native ${index}`,
+      input: { fixture: 'pressure-native', index },
+      acpKind: 'read',
+      occurredAt: '2026-10-21T00:00:00.000Z',
+    };
+    parts.push(
+      call,
+      { ...call },
+      {
+        type: 'tool-result',
+        toolCallId: call.toolCallId,
+        toolName: call.toolName,
+        output: (() => {
+          const prefix = `NATIVE_RESULT_${index}_`;
+          const remaining = 4096 - Buffer.byteLength(prefix);
+          return prefix + 'π🙂漢字'.repeat(Math.floor(remaining / 12)) + 'x'.repeat(remaining % 12);
+        })(),
+        occurredAt: call.occurredAt,
+      },
+    );
   }
   const f = await fixture(parts);
   try {
-    expect((await f.db.query('SELECT sum(length(CAST(canonicalBody AS BLOB))) bytes FROM response_part_batch_entity'))[0].bytes).toBeGreaterThan(8 * 1024 * 1024);
-    const controller = new ConversationExportController({ findConversationMetadataById: async () => ({ id: f.conversationId, title: 'Native 2000 export', kind: 'agent' }) } as any, f.adapter);
+    expect((await f.db.query('SELECT sum(length(CAST(canonicalBody AS BLOB))) bytes FROM response_part_batch_entity'))[0].bytes).toBeGreaterThan(
+      8 * 1024 * 1024,
+    );
+    const controller = new ConversationExportController(
+      { findConversationMetadataById: async () => ({ id: f.conversationId, title: 'Native 2000 export', kind: 'agent' }) } as any,
+      f.adapter,
+    );
     const response = await controller.export(f.conversationId!, 'json');
     let output = '';
     for await (const chunk of response.getStream()) output += String(chunk);
@@ -186,5 +285,7 @@ test('full export preserves 2000 native results and refinements under the existi
     expect(streamResourceSnapshot().aggregate.peakBytes).toBeLessThanOrEqual(32 * 1024 * 1024);
     expect(usage()).toBe(0);
     expect(streamResourceSnapshot().replay.usedBytes).toBe(0);
-  } finally { await f.close(); }
+  } finally {
+    await f.close();
+  }
 });

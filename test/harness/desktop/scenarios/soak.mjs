@@ -3,16 +3,12 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { seedQualitySmoke } from '../fixtures/datasets/seed-api.ts';
 import { startModelFixture } from '../fixtures/model-http/index.ts';
-import { assertFileDatabaseOracle, sendTwoTurnsThroughUi } from './quality-smoke.mjs';
 import { verifyEditorRetention } from './editor-retention.mjs';
 import { verifyGuestLifecycle } from './guest-lifecycle.mjs';
+import { assertFileDatabaseOracle, sendTwoTurnsThroughUi } from './quality-smoke.mjs';
 
 export function soakCheckpointIdentity(checkpoint) {
-  if (
-    ![10, 30, 60].includes(checkpoint?.minute) ||
-    checkpoint.name !== `SC32-${checkpoint.minute}min` ||
-    checkpoint.offsetMs !== checkpoint.minute * 60000
-  )
+  if (![10, 30, 60].includes(checkpoint?.minute) || checkpoint.name !== `SC32-${checkpoint.minute}min` || checkpoint.offsetMs !== checkpoint.minute * 60000)
     throw new Error('SC32_CHECKPOINT_IDENTITY_INVALID');
   return { name: checkpoint.name, minute: checkpoint.minute, scheduledOffsetMs: checkpoint.offsetMs };
 }
@@ -33,9 +29,7 @@ export function createSoakPlan(durationMinutes = 10) {
     durationMs: durationMinutes * 60000,
     cadenceMs: 60000,
     expectedRequests: durationMinutes * 2,
-    checkpoints: [10, 30, 60]
-      .filter((minute) => minute <= durationMinutes)
-      .map((minute) => ({ name: `SC32-${minute}min`, minute, offsetMs: minute * 60000 })),
+    checkpoints: [10, 30, 60].filter((minute) => minute <= durationMinutes).map((minute) => ({ name: `SC32-${minute}min`, minute, offsetMs: minute * 60000 })),
     cycles,
   };
 }
@@ -89,14 +83,16 @@ export function assertSoakCompletion(plan, manifest, elapsedMs, signal) {
     throw Error('SC32_REQUIRED_DURATION_OR_COVERAGE_MISSING');
 }
 /** Supplemental ACP/team campaigns navigate to other projects; restore the real UI scope. */
-export async function restoreSoakConversationScope(page,{projectId,conversationId},signal){
- signal?.throwIfAborted();
- const route=`#/projects/${projectId}/work?conversation=${conversationId}`;
- await page.evaluate(route=>{location.hash=route;},route);
- await page.waitForFunction(expected=>location.hash===expected,route,{timeout:20000});
- await page.getByRole('textbox',{name:/^(Message|Mensagem)$/i}).waitFor({state:'visible',timeout:20000});
- await page.locator('.lk-work-aux-segment[data-view="files"] button').first().waitFor({state:'visible',timeout:20000});
- signal?.throwIfAborted();
+export async function restoreSoakConversationScope(page, { projectId, conversationId }, signal) {
+  signal?.throwIfAborted();
+  const route = `#/projects/${projectId}/work?conversation=${conversationId}`;
+  await page.evaluate((route) => {
+    location.hash = route;
+  }, route);
+  await page.waitForFunction((expected) => location.hash === expected, route, { timeout: 20000 });
+  await page.getByRole('textbox', { name: /^(Message|Mensagem)$/i }).waitFor({ state: 'visible', timeout: 20000 });
+  await page.locator('.lk-work-aux-segment[data-view="files"] button').first().waitFor({ state: 'visible', timeout: 20000 });
+  signal?.throwIfAborted();
 }
 async function residency(page) {
   const rows = await page.evaluate(() => ({
@@ -191,7 +187,7 @@ export async function verifySoak(context, { durationMinutes = 10, onCheckpoint, 
     manifest.fixtureScope = { projectId: seeded.projectId, workspace };
     const databasePath = environment.env.LILKA_DATABASE_PATH;
     if (!databasePath) throw new Error('SC32_SQLITE_FILE_PATH_REQUIRED');
-    let currentConversationId=seeded.http.conversationId;
+    let currentConversationId = seeded.http.conversationId;
     start = performance.now();
     const checkpoints = async () => {
       for (const checkpoint of plan.checkpoints) {
@@ -204,7 +200,13 @@ export async function verifySoak(context, { durationMinutes = 10, onCheckpoint, 
           sqlite: await sqliteCounts(databasePath, seeded.projectId, manifest.completedCycles),
           residency: await residency(page),
         };
-        if (onCheckpoint){evidence.supervisor = await onCheckpoint(evidence);await restoreSoakConversationScope(page,{projectId:seeded.projectId,conversationId:currentConversationId},signal);evidence.afterSupplementalResidency=await residency(page);if(evidence.afterSupplementalResidency.guests.length||evidence.afterSupplementalResidency.editors)throw Error('SC32_CHECKPOINT_RESOURCES_NOT_CLEANED');}
+        if (onCheckpoint) {
+          evidence.supervisor = await onCheckpoint(evidence);
+          await restoreSoakConversationScope(page, { projectId: seeded.projectId, conversationId: currentConversationId }, signal);
+          evidence.afterSupplementalResidency = await residency(page);
+          if (evidence.afterSupplementalResidency.guests.length || evidence.afterSupplementalResidency.editors)
+            throw Error('SC32_CHECKPOINT_RESOURCES_NOT_CLEANED');
+        }
         manifest.checkpoints.push(evidence);
         mark(`soak-checkpoint-${checkpoint.minute}min`);
         await persist();
@@ -234,12 +236,12 @@ export async function verifySoak(context, { durationMinutes = 10, onCheckpoint, 
                 projectId: seeded.projectId,
               })
             ).id;
-      currentConversationId=conversationId;
+      currentConversationId = conversationId;
       const turns = await sendTwoTurnsThroughUi({ page, client, projectId: seeded.projectId, conversationId, turns: cycle.turns, signal, mark });
       const conversation = await assertFileDatabaseOracle(databasePath, [{ conversationId, turns: cycle.turns }]);
       const afterConversation = await residency(page);
       const supplemental = onCycle ? await onCycle({ cycle: cycle.cycle, modelFixture: fixture }) : null;
-      await restoreSoakConversationScope(page,{projectId:seeded.projectId,conversationId},signal);
+      await restoreSoakConversationScope(page, { projectId: seeded.projectId, conversationId }, signal);
       const editor = await verifyEditorRetention({ ...context, quality });
       const afterEditor = await residency(page);
       // Every cycle exercises real form/guest retention and three full route teardown cycles.

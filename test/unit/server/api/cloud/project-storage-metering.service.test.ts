@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { UsageLedgerService } from '@/server/api/billing/domain/services/usage-ledger.service';
-import { ProjectStorageMeteringService } from '@/server/api/cloud/domain/services/project-storage-metering.service';
+import { ProjectStorageMeteringService } from '@/server/apps/coding-agents/cloud/domain/services/project-storage-metering.service';
 
 // Spec anchors: CLOUD-03 (medir o volume usado sem bloquear a escrita por volume) and CLOUD-18
 // (contabilizar uso sem rejeitar a escrita). Mirrors CloudRunBillingService: Math.floor, skip <= 0.

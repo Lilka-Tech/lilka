@@ -1,7 +1,7 @@
-import {listenNamedFixture} from '../network/listen.mjs';
 import { createHash } from 'node:crypto';
 import { createServer, type ServerResponse } from 'node:http';
 import { isDeepStrictEqual } from 'node:util';
+import { listenNamedFixture } from '../network/listen.mjs';
 
 export type FixtureChunk =
   | { text: string }

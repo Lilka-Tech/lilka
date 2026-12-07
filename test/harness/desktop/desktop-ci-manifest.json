@@ -85,7 +85,6 @@
         "test/harness/desktop/scenarios/backend/history-sql.test.ts",
         "test/harness/desktop/scenarios/backend/original-upgrade-oracle.test.ts",
         "test/harness/desktop/scenarios/backend/prepare-context-sqlite.test.ts",
-        "test/harness/desktop/scenarios/backend/schema-legacy-matrix.test.ts",
         "test/harness/desktop/scenarios/backend/skill-incremental-catalog.test.ts",
         "test/harness/desktop/scenarios/backend/task-metadata-sql.test.ts",
         "test/integration/server/lilka/skill-catalog-pagination.integration.test.ts",
@@ -181,9 +180,7 @@
     {
       "id": "process-tree-host",
       "mode": "host-macos",
-      "files": [
-        "test/unit/server/lilka/modules/messages/outbound/adapters/acp-process-tree.test.ts"
-      ],
+      "files": ["test/unit/server/lilka/modules/messages/outbound/adapters/acp-process-tree.test.ts"],
       "hostReason": "Process-tree tests deliberately inspect direct host /bin/ps identities; this is a host ownership contract, not an isolation proof."
     },
     {
@@ -294,17 +291,13 @@
       "id": "private-native-acp-sandbox-host",
       "mode": "host-macos",
       "hostReason": "Executes the generated inner Seatbelt helper policy against private HOME, workspace and sentinels. A positive internal write/read canary is required before external denials; nesting the outer H01 policy prevents isolating that helper contract. Does not claim full application PTY acceptance.",
-      "files": [
-        "test/harness/desktop/scenarios/native/acp-terminal-sandbox.test.ts"
-      ]
+      "files": ["test/harness/desktop/scenarios/native/acp-terminal-sandbox.test.ts"]
     },
     {
       "id": "private-loopback-policy-host",
       "mode": "host-macos",
       "hostReason": "Runs its own inherited Seatbelt supervisor with private environment and live IPv4/IPv6 sentinel listeners. Outer H01 denies process inspection required by this OS policy contract; this mode does not claim host credential isolation.",
-      "files": [
-        "test/harness/desktop/contracts/loopback-port-manifest.test.ts"
-      ]
+      "files": ["test/harness/desktop/contracts/loopback-port-manifest.test.ts"]
     },
     {
       "id": "owned-loopback-electron",

@@ -264,7 +264,11 @@ export function parallelTeamModelScenario(options = {}) {
       validate(request) {
         for (const worker of definition.workers) {
           const escaped = worker.result.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          if (!request.messages.some((message) => message.role === 'tool' && new RegExp(`(?:^|[^A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`).test(JSON.stringify(message.content))))
+          if (
+            !request.messages.some(
+              (message) => message.role === 'tool' && new RegExp(`(?:^|[^A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`).test(JSON.stringify(message.content)),
+            )
+          )
             throw new Error(`TEAM_EXPECTED_TOOL_RESULT:${worker.result}`);
         }
       },

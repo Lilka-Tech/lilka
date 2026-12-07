@@ -88,7 +88,7 @@ describe('website App routes', () => {
     for (const scene of tourScenes) {
       const metadata = JSON.parse(await Bun.file(new URL(`../../../../src/client/website/public/assets/tours/${scene}.json`, import.meta.url)).text());
       expect(metadata.source).toBe('real UI screencast');
-      expect(metadata.generator).toBe('scripts/website/tours/record.mjs');
+      expect(metadata.generator).toBe('src/infrastructure/repo/scripts/website/tours/record.mjs');
       expect(metadata.durationSeconds).toBeGreaterThan(6);
       expect(Object.keys(metadata.sha256).sort()).toEqual(['mp4', 'poster', 'webm']);
     }

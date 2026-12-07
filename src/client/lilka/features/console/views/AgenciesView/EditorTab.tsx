@@ -62,7 +62,6 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
           role="alert"
           style={{
             position: 'absolute',
-            zIndex: 20,
             top: 12,
             left: '50%',
             transform: 'translateX(-50%)',

@@ -107,7 +107,6 @@ export function editorTabStyle(selected: boolean, monospace = false, _docked = f
     fontFamily: monospace ? 'var(--lk-ff-mono)' : undefined,
     cursor: 'pointer',
     userSelect: 'none',
-    outline: 'none',
     overflow: 'hidden',
     flexShrink: 1,
   };

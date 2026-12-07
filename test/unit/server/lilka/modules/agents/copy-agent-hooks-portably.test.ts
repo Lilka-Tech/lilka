@@ -4,7 +4,7 @@ import { DataSource } from 'typeorm';
 import { AgentRuntimeInspector } from '@/server/lilka/agents/application/services/agent-runtime-inspection.service';
 import { CopyAgentToProjectUseCase } from '@/server/lilka/agents/domain/use-cases/copy-agent-to-project.use-case';
 import { HookActionEntity, HookConfigurationRepository, HookDefinitionEntity, HookReactionDispatchEntity } from '@/server/lilka/hooks/domain';
-import { emptyDecisionGraphFallback } from '@/server/shared/types/decision-graph-legacy';
+import { emptyDecisionGraphFallback } from '../../../../../utils/decision-graph.fixture';
 
 describe('copy Agent Hooks portably', () => {
   let db: DataSource;

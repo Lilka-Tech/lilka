@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { evaluateQualityGate, parseSendTasksFromModelOutput } from '@/server/runner/harness/kernel/engine';
-import { executeHarnessAgencySequence } from '@/server/runner/harness/kernel/engine/harness-traversal.engine';
-import { snapshotToExecutableSteps } from '@/server/runner/harness/kernel/engine/snapshot-to-steps';
-import type { HarnessTraversalRuntime } from '@/server/runner/harness/kernel/engine/types';
+import { evaluateQualityGate, parseSendTasksFromModelOutput } from '@/server/apps/coding-agents/runner/harness/kernel/engine';
+import { executeHarnessAgencySequence } from '@/server/apps/coding-agents/runner/harness/kernel/engine/harness-traversal.engine';
+import { snapshotToExecutableSteps } from '@/server/apps/coding-agents/runner/harness/kernel/engine/snapshot-to-steps';
+import type { HarnessTraversalRuntime } from '@/server/apps/coding-agents/runner/harness/kernel/engine/types';
 
 function createTestRuntime(input: string): HarnessTraversalRuntime {
   return {

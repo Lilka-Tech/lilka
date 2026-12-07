@@ -1,8 +1,0 @@
-{
-  "status": "failed",
-  "scenario": "native-session-download",
-  "events": [],
-  "stderrBytes": 0,
-  "stderrTail": "",
-  "failure": "NATIVE_DOWNLOAD_PROCESS_TIMEOUT"
-}

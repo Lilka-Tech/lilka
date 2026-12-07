@@ -223,7 +223,7 @@ describe('A03/U08 durable orphan conversation prefix', () => {
         update: async () => {},
       };
       const logger = createPinoLoggerMock() as any;
-      await new ConversationGenerationBootstrapService(logger, repo as any, undefined, recovery).runPostListenBootstrap();
+      await new ConversationGenerationBootstrapService(logger, repo as any, recovery).runPostListenBootstrap();
       const replay = await new ConversationGenerationSubscribeGuardService(logger, repo as any, { getLiveRun: () => null } as any, recovery).prepare(
         f.runId as any,
       );

@@ -50,7 +50,7 @@ describe('tool mutations refresh cached agent capabilities', () => {
     const key = [['toolRouter', 'queryCapabilityCatalog'], { input: { agentId: 'a' }, type: 'query' }];
     const unrelated = [['modelRouter', 'queryModels']];
     try {
-      for (const operation of ['migrateV4', 'reconcile', 'decideTrust']) {
+      for (const operation of ['reconcile']) {
         client.setQueryData(key, []);
         client.setQueryData(unrelated, []);
         await client

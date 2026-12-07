@@ -13,7 +13,7 @@ it('blocks Harness export before filesystem reads when a skill has deleted suppo
     await db.query('INSERT INTO memory_skill_source_review VALUES (?,?)', ['skill-a', 'project-a']);
     let reads = 0;
     const resolver = {
-      resolve: async () => {
+      resolvePortable: async () => {
         reads++;
         throw new Error('filesystem reached');
       },
@@ -83,7 +83,7 @@ it('blocks cached learned skill export after source revocation before packaging 
     await db.manager.update(HistorySourceEntity, source.id, { state: 'deleted' });
     let reads = 0;
     const resolver = {
-      resolve: async () => {
+      resolvePortable: async () => {
         reads++;
         throw new Error('filesystem reached');
       },

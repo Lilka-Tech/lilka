@@ -23,9 +23,9 @@ const VARIANT_CLASSES: Record<TypographyVariant, string> = {
 const COLOR_CLASSES: Record<TypographyColor, string> = {
   primary: 'text-primary',
   secondary: 'text-secondary',
-  surface: 'text-[var(--on-surface)]',
-  'surface-variant': 'text-[var(--on-surface-variant)]',
-  error: 'text-[var(--error)]',
+  surface: 'text-[var(--lk-fg)]',
+  'surface-variant': 'text-[var(--lk-fg-3)]',
+  error: 'text-[var(--lk-err)]',
 };
 
 const DEFAULT_TAG: Record<TypographyVariant, React.ElementType> = {

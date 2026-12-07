@@ -4,6 +4,7 @@ import type { AnyRouter, inferRouterContext } from '@trpc/server';
 import { getWSConnectionHandler } from '@trpc/server/adapters/ws';
 import { WebSocketServer } from 'ws';
 import { BoundedWsSession, WS_SESSION } from './bounded-ws-session';
+import { isAllowedLocalHost, isAllowedLocalOrigin } from './local-origin-policy';
 
 export function attachLocalSubscriptions<TRouter extends AnyRouter>(
   server: Server,
@@ -16,8 +17,8 @@ export function attachLocalSubscriptions<TRouter extends AnyRouter>(
   let closePromise: Promise<void> | undefined;
   const wss = new WebSocketServer({ server, path: '/trpc', maxPayload: 1_048_576 });
   wss.on('connection', (client, request) => {
-    if (closing) {
-      client.terminate();
+    if (closing || !isAllowedLocalOrigin(request.headers.origin) || !isAllowedLocalHost(request.headers.host)) {
+      client.close(1008, 'FORBIDDEN_ORIGIN');
       return;
     }
     let session: BoundedWsSession;

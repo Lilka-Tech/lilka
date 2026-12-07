@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { RemoteSessionControls } from '@/client/lilka/features/account/RemoteSessionControls';
 import { useSubscription } from '@/client/lilka/features/billing/useSubscription';
@@ -63,6 +64,7 @@ function RemoteAdministrationBody({ projectId }: { projectId: string }) {
   const [payload, setPayload] = useState('{}');
   const [retention, setRetention] = useState(30);
   const [confirm, setConfirm] = useState(false);
+  const [pendingRevoke, setPendingRevoke] = useState<Metadata | null>(null);
   const [requestKey, setRequestKey] = useState(() => crypto.randomUUID());
   const [result, setResult] = useState<unknown>();
   const [error, setError] = useState('');
@@ -147,17 +149,7 @@ function RemoteAdministrationBody({ projectId }: { projectId: string }) {
             >
               {t('remote.admin.rotateCloudSecret')}
             </Button>
-            <Button
-              disabled={!subscription.canManageSecrets || secret.status !== 'active'}
-              onClick={() => {
-                if (window.confirm(t('remote.admin.confirmRevokeCloudSecret')))
-                  void execute(
-                    'cloud',
-                    { action: 'revokeSecret', secretId: String(secret.id) },
-                    () => void execute('cloud', { action: 'listSecrets' }, (value) => setCloudSecrets(rows(value))),
-                  );
-              }}
-            >
+            <Button disabled={!subscription.canManageSecrets || secret.status !== 'active'} onClick={() => setPendingRevoke(secret)}>
               {t('remote.admin.revokeCloudSecret')}
             </Button>
           </div>
@@ -437,6 +429,25 @@ function RemoteAdministrationBody({ projectId }: { projectId: string }) {
           <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify(result, null, 2)}</pre>
         </details>
       ) : null}
+
+      <ConfirmDialog
+        isOpen={pendingRevoke !== null}
+        title={t('remote.admin.revokeCloudSecret')}
+        message={t('remote.admin.confirmRevokeCloudSecret')}
+        confirmLabel={t('remote.admin.revokeCloudSecret')}
+        isPending={busy}
+        onConfirm={() => {
+          const secret = pendingRevoke;
+          if (!secret) return;
+          setPendingRevoke(null);
+          void execute(
+            'cloud',
+            { action: 'revokeSecret', secretId: String(secret.id) },
+            () => void execute('cloud', { action: 'listSecrets' }, (value) => setCloudSecrets(rows(value))),
+          );
+        }}
+        onCancel={() => setPendingRevoke(null)}
+      />
     </div>
   );
 }

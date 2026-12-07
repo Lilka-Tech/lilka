@@ -2,6 +2,7 @@ import type { CSSProperties, DragEvent, PointerEvent as ReactPointerEvent, Wheel
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -697,40 +698,6 @@ function StepCard({
   );
 }
 
-const backdropDismissStyle: CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  border: 0,
-  background: 'transparent',
-  cursor: 'default',
-  padding: 0,
-};
-
-const modalOverlayStyle: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  zIndex: 1200,
-  display: 'grid',
-  placeItems: 'center',
-  padding: 16,
-  overflow: 'auto',
-  background: 'oklch(0.2 0.01 300 / 0.45)',
-};
-
-const modalDialogStyle: CSSProperties = {
-  position: 'relative',
-  zIndex: 1,
-  width: 'min(560px, calc(100vw - 32px))',
-  maxHeight: 'calc(100dvh - 32px)',
-  display: 'flex',
-  flexDirection: 'column',
-  background: 'var(--lk-panel-solid)',
-  border: '1px solid var(--lk-border-strong)',
-  borderRadius: 12,
-  boxShadow: 'var(--lk-sh-pop)',
-  overflow: 'hidden',
-};
-
 function StepEditModal({
   step,
   agents,
@@ -757,7 +724,6 @@ function StepEditModal({
   allowedNextCount: number;
 }) {
   const terminal = isTerminal(step);
-  const dialogRef = useRef<HTMLDivElement>(null);
   const storedParallelTaskKey = JSON.stringify(
     parallelSteps
       .filter((item) => Boolean(item.agentId))
@@ -788,14 +754,6 @@ function StepEditModal({
     setMaxRetries(step.maxRetries ?? 3);
     setCurationStage(step.curationStage ?? null);
   }, [step.name, step.description, step.agentId, step.subAgencyId, step.maxRetries, step.curationStage, storedKind, storedParallelTasks]);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    dialogRef.current?.focus();
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
   const resources = kind === 'agent' ? agents : agencies;
   const invalidParallelTasks = kind === 'parallel' && (parallelTasks.length < 2 || parallelTasks.some((task) => !task.name.trim() || !task.agentId));
   const save = () =>
@@ -809,337 +767,301 @@ function StepEditModal({
       curationStage,
     });
   return (
-    <div style={modalOverlayStyle} onPointerDown={(event) => event.stopPropagation()} onWheel={(event) => event.stopPropagation()}>
-      <button type="button" aria-label={uiText('common.close')} onClick={onClose} style={backdropDismissStyle} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={uiText('console.step.name.6e2677')} tabIndex={-1} style={modalDialogStyle}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            padding: '14px 16px',
-            borderBottom: '1px solid var(--lk-divider)',
-            flexShrink: 0,
-          }}
-        >
-          <strong
-            style={{
-              fontSize: 14,
-              color: 'var(--lk-fg)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {step.name}
-          </strong>
-          <Button variant="ghost" size="sm" iconOnly aria-label={uiText('common.close')} onClick={onClose}>
-            <Icon name="X" size="sm" />
-          </Button>
-        </div>
-        <div
-          onWheel={(event) => event.stopPropagation()}
-          style={{
-            padding: 18,
-            overflowY: 'auto',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 13,
-            minHeight: 0,
-          }}
-        >
-          <label style={labelStyle}>
-            {uiText('console.step.name.6e2677')}
-            <input value={name} onChange={(event) => setName(event.target.value)} />
-          </label>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr 1.2fr',
-              gap: 8,
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setKind('agent');
-                setExecutorId(step.agentId ?? agents[0]?.id ?? '');
-              }}
-              style={segmentStyle(kind === 'agent')}
-            >
-              {uiText('components.agent.354b2d')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setKind('subagency');
-                setExecutorId(step.subAgencyId ?? agencies[0]?.id ?? '');
-              }}
-              style={segmentStyle(kind === 'subagency')}
-            >
-              {uiText('console.subagency.d2f342')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setKind('parallel');
-                if (parallelTasks.length < 2) {
-                  setParallelTasks(
-                    agents.slice(0, 2).map((agent, index) => ({
-                      name: uiText('console.task.cecc6c', {
-                        value0: index + 1,
-                      }),
-                      description: uiText('console.describe.the.specific.responsibility.of.this.task.901add'),
-                      agentId: agent.id,
-                      maxRetries: maxRetries || 3,
-                    })),
-                  );
-                }
-              }}
-              style={segmentStyle(kind === 'parallel')}
-            >
-              {uiText('console.parallel.execution.b21e6e')}
-            </button>
-          </div>
-          {kind === 'parallel' ? (
-            <div
-              style={{
-                padding: 10,
-                border: '1px solid var(--lk-accent)',
-                borderRadius: 7,
-                background: 'var(--lk-accent-soft)',
-              }}
-            >
-              <strong
-                style={{
-                  display: 'block',
-                  color: 'var(--lk-accent)',
-                  fontSize: 11,
-                }}
-              >
-                {uiText('components.tasks.running.concurrently.9993f9')}
-              </strong>
-              <span
-                style={{
-                  display: 'block',
-                  marginTop: 3,
-                  color: 'var(--lk-fg-2)',
-                  fontSize: 10,
-                }}
-              >
-                {uiText('console.each.assignee.receives.the.same.initial.context.but.carries.aa6c19')}
-              </span>
-              <div
-                onWheel={(event) => event.stopPropagation()}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                  marginTop: 9,
-                  maxHeight: 245,
-                  overflowY: 'auto',
-                  overscrollBehavior: 'contain',
-                  paddingRight: 3,
-                }}
-              >
-                {parallelTasks.map((task, index) => (
-                  <div
-                    key={task.id ?? `${index}-${task.agentId}`}
-                    style={{
-                      padding: 8,
-                      border: '1px solid var(--lk-border)',
-                      borderRadius: 6,
-                      background: 'var(--lk-panel-solid)',
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'minmax(0, 1fr) 150px',
-                        gap: 8,
-                      }}
-                    >
-                      <label style={labelStyle}>
-                        {uiText('components.responsibility.5991c6')}
-                        <input
-                          value={task.name}
-                          onChange={(event) =>
-                            setParallelTasks((current) =>
-                              current.map((item, itemIndex) => (itemIndex === index ? { ...item, name: event.target.value } : item)),
-                            )
-                          }
-                          placeholder={uiText('components.e.g.check.risks.bd54cb')}
-                        />
-                      </label>
-                      <label style={labelStyle}>
-                        {uiText('console.assignee.b1ce0b')}
-                        <select
-                          className="lk-select lk-control-compact"
-                          value={task.agentId}
-                          onChange={(event) =>
-                            setParallelTasks((current) =>
-                              current.map((item, itemIndex) => (itemIndex === index ? { ...item, agentId: event.target.value } : item)),
-                            )
-                          }
-                        >
-                          <option value="">{uiText('components.select.ba8aed')}</option>
-                          {agents.map((agent) => (
-                            <option key={agent.id} value={agent.id}>
-                              {agent.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-                    <label style={{ ...labelStyle, marginTop: 7 }}>
-                      {uiText('console.specific.instructions.6eafa2')}
-                      <textarea
-                        value={task.description}
-                        onChange={(event) =>
-                          setParallelTasks((current) =>
-                            current.map((item, itemIndex) => (itemIndex === index ? { ...item, description: event.target.value } : item)),
-                          )
-                        }
-                        style={{
-                          ...inputStyle,
-                          height: 58,
-                          padding: 8,
-                          resize: 'vertical',
-                          lineHeight: 1.35,
-                        }}
-                      />
-                    </label>
-                    {parallelTasks.length > 2 ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setParallelTasks((current) => current.filter((_, itemIndex) => itemIndex !== index))}
-                        style={{ marginTop: 6 }}
-                      >
-                        {uiText('console.remove.task.521d32')}
-                      </Button>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  setParallelTasks((current) => [
-                    ...current,
-                    {
-                      name: uiText('console.task.cecc6c', {
-                        value0: current.length + 1,
-                      }),
-                      description: uiText('console.describe.the.specific.responsibility.of.this.task.901add'),
-                      agentId: agents.find((agent) => !current.some((task) => task.agentId === agent.id))?.id ?? agents[0]?.id ?? '',
-                      maxRetries: maxRetries || 3,
-                    },
-                  ])
-                }
-                style={{ marginTop: 8 }}
-              >
-                <Icon name="Plus" size="sm" /> {uiText('console.add.task.ec3413')}
-              </Button>
-            </div>
-          ) : (
-            <label style={labelStyle}>
-              {uiText('console.assignee.b1ce0b')}
-              <select className="lk-select lk-control-compact" value={executorId} onChange={(event) => setExecutorId(event.target.value)}>
-                <option value="">{uiText('components.select.ba8aed')}</option>
-                {resources.map((resource) => (
-                  <option key={resource.id} value={resource.id}>
-                    {resource.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <label style={labelStyle}>
-            {uiText('console.instructions.7961e8')}
-            <textarea
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              style={{
-                ...inputStyle,
-                height: 154,
-                padding: 10,
-                resize: 'vertical',
-                lineHeight: 1.45,
-              }}
-            />
-          </label>
-          <label style={labelStyle}>
-            {uiText('console.memory.curation.role.10b92e')}
-            <select
-              className="lk-select lk-control-compact"
-              value={curationStage ?? ''}
-              onChange={(event) => setCurationStage((event.target.value || null) as StepResponse['curationStage'])}
-            >
-              <option value="">{uiText('console.not.configured.7cc6b8')}</option>
-              <option value="classify">{uiText('components.classify.read.only.edb836')}</option>
-              <option value="operational">{uiText('console.operational.memory.ai.memory.1c2fdf')}</option>
-              <option value="summary">{uiText('console.summary.no.provider.access.e071d9')}</option>
-              <option value="chronicle">{uiText('components.publish.chronicle.fc3776')}</option>
-            </select>
-            <span style={{ fontSize: 11, color: 'var(--lk-fg-2)' }}>{uiText('console.restricts.tools.during.curation.runs.does.not.grant.agent.2e18e1')}</span>
-          </label>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '106px minmax(0, 1fr)',
-              gap: 10,
-            }}
-          >
-            <label style={labelStyle}>
-              Retries
-              <input type="number" min={1} max={10} value={maxRetries} onChange={(event) => setMaxRetries(Number(event.target.value))} />
-            </label>
-            <div style={{ ...labelStyle, justifyContent: 'end' }}>
-              <span>{uiText('console.next.steps.8fb164')}</span>
-              <span
-                style={{
-                  fontSize: 12,
-                  fontWeight: 500,
-                  color: 'var(--lk-fg-2)',
-                }}
-              >
-                {allowedNextCount
-                  ? uiText('console.defined.by.arrows.e6d645', {
-                      value0: allowedNextCount,
-                      value1: allowedNextCount === 1 ? '' : 's',
-                    })
-                  : uiText('components.drag.the.arrow.bc1261')}
-              </span>
-            </div>
-          </div>
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: 8,
-            padding: '12px 16px',
-            borderTop: '1px solid var(--lk-divider)',
-            flexShrink: 0,
-          }}
-        >
-          <Button variant="ghost" size="sm" onClick={() => onDeleteStep(step.id)} disabled={isSaving}>
-            {uiText('console.delete.step.fe1871')}
-          </Button>
-          {!terminal && !isEntry ? (
-            <Button variant="ghost" size="sm" onClick={() => onSetEntryStep(step.id)} disabled={isSaving}>
-              {uiText('console.set.as.entry.1fd660')}
+    <Dialog
+      open
+      onClose={onClose}
+      pending={isSaving}
+      width={560}
+      title={step.name}
+      footer={
+        <>
+          <div style={{ marginRight: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Button variant="ghost" size="sm" onClick={() => onDeleteStep(step.id)} disabled={isSaving}>
+              {uiText('console.delete.step.fe1871')}
             </Button>
-          ) : null}
+            {!terminal && !isEntry ? (
+              <Button variant="ghost" size="sm" onClick={() => onSetEntryStep(step.id)} disabled={isSaving}>
+                {uiText('console.set.as.entry.1fd660')}
+              </Button>
+            ) : null}
+          </div>
           <Button variant="primary" size="sm" onClick={save} disabled={isSaving || invalidParallelTasks}>
             {isSaving ? uiText('common.saving') : uiText('console.save.step.1c7888')}
           </Button>
+        </>
+      }
+    >
+      <div
+        onPointerDown={(event) => event.stopPropagation()}
+        onWheel={(event) => event.stopPropagation()}
+        style={{ display: 'flex', flexDirection: 'column', gap: 13 }}
+      >
+        <label style={labelStyle}>
+          {uiText('console.step.name.6e2677')}
+          <input value={name} onChange={(event) => setName(event.target.value)} />
+        </label>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr 1.2fr',
+            gap: 8,
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setKind('agent');
+              setExecutorId(step.agentId ?? agents[0]?.id ?? '');
+            }}
+            style={segmentStyle(kind === 'agent')}
+          >
+            {uiText('components.agent.354b2d')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setKind('subagency');
+              setExecutorId(step.subAgencyId ?? agencies[0]?.id ?? '');
+            }}
+            style={segmentStyle(kind === 'subagency')}
+          >
+            {uiText('console.subagency.d2f342')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setKind('parallel');
+              if (parallelTasks.length < 2) {
+                setParallelTasks(
+                  agents.slice(0, 2).map((agent, index) => ({
+                    name: uiText('console.task.cecc6c', {
+                      value0: index + 1,
+                    }),
+                    description: uiText('console.describe.the.specific.responsibility.of.this.task.901add'),
+                    agentId: agent.id,
+                    maxRetries: maxRetries || 3,
+                  })),
+                );
+              }
+            }}
+            style={segmentStyle(kind === 'parallel')}
+          >
+            {uiText('console.parallel.execution.b21e6e')}
+          </button>
+        </div>
+        {kind === 'parallel' ? (
+          <div
+            style={{
+              padding: 10,
+              border: '1px solid var(--lk-accent)',
+              borderRadius: 7,
+              background: 'var(--lk-accent-soft)',
+            }}
+          >
+            <strong
+              style={{
+                display: 'block',
+                color: 'var(--lk-accent)',
+                fontSize: 11,
+              }}
+            >
+              {uiText('components.tasks.running.concurrently.9993f9')}
+            </strong>
+            <span
+              style={{
+                display: 'block',
+                marginTop: 3,
+                color: 'var(--lk-fg-2)',
+                fontSize: 10,
+              }}
+            >
+              {uiText('console.each.assignee.receives.the.same.initial.context.but.carries.aa6c19')}
+            </span>
+            <div
+              onWheel={(event) => event.stopPropagation()}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+                marginTop: 9,
+                maxHeight: 245,
+                overflowY: 'auto',
+                overscrollBehavior: 'contain',
+                paddingRight: 3,
+              }}
+            >
+              {parallelTasks.map((task, index) => (
+                <div
+                  key={task.id ?? `${index}-${task.agentId}`}
+                  style={{
+                    padding: 8,
+                    border: '1px solid var(--lk-border)',
+                    borderRadius: 6,
+                    background: 'var(--lk-panel-solid)',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 1fr) 150px',
+                      gap: 8,
+                    }}
+                  >
+                    <label style={labelStyle}>
+                      {uiText('components.responsibility.5991c6')}
+                      <input
+                        value={task.name}
+                        onChange={(event) =>
+                          setParallelTasks((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, name: event.target.value } : item)))
+                        }
+                        placeholder={uiText('components.e.g.check.risks.bd54cb')}
+                      />
+                    </label>
+                    <label style={labelStyle}>
+                      {uiText('console.assignee.b1ce0b')}
+                      <select
+                        className="lk-select lk-control-compact"
+                        value={task.agentId}
+                        onChange={(event) =>
+                          setParallelTasks((current) =>
+                            current.map((item, itemIndex) => (itemIndex === index ? { ...item, agentId: event.target.value } : item)),
+                          )
+                        }
+                      >
+                        <option value="">{uiText('components.select.ba8aed')}</option>
+                        {agents.map((agent) => (
+                          <option key={agent.id} value={agent.id}>
+                            {agent.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <label style={{ ...labelStyle, marginTop: 7 }}>
+                    {uiText('console.specific.instructions.6eafa2')}
+                    <textarea
+                      value={task.description}
+                      onChange={(event) =>
+                        setParallelTasks((current) =>
+                          current.map((item, itemIndex) => (itemIndex === index ? { ...item, description: event.target.value } : item)),
+                        )
+                      }
+                      style={{
+                        ...inputStyle,
+                        height: 58,
+                        padding: 8,
+                        resize: 'vertical',
+                        lineHeight: 1.35,
+                      }}
+                    />
+                  </label>
+                  {parallelTasks.length > 2 ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setParallelTasks((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                      style={{ marginTop: 6 }}
+                    >
+                      {uiText('console.remove.task.521d32')}
+                    </Button>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                setParallelTasks((current) => [
+                  ...current,
+                  {
+                    name: uiText('console.task.cecc6c', {
+                      value0: current.length + 1,
+                    }),
+                    description: uiText('console.describe.the.specific.responsibility.of.this.task.901add'),
+                    agentId: agents.find((agent) => !current.some((task) => task.agentId === agent.id))?.id ?? agents[0]?.id ?? '',
+                    maxRetries: maxRetries || 3,
+                  },
+                ])
+              }
+              style={{ marginTop: 8 }}
+            >
+              <Icon name="Plus" size="sm" /> {uiText('console.add.task.ec3413')}
+            </Button>
+          </div>
+        ) : (
+          <label style={labelStyle}>
+            {uiText('console.assignee.b1ce0b')}
+            <select className="lk-select lk-control-compact" value={executorId} onChange={(event) => setExecutorId(event.target.value)}>
+              <option value="">{uiText('components.select.ba8aed')}</option>
+              {resources.map((resource) => (
+                <option key={resource.id} value={resource.id}>
+                  {resource.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label style={labelStyle}>
+          {uiText('console.instructions.7961e8')}
+          <textarea
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            style={{
+              ...inputStyle,
+              height: 154,
+              padding: 10,
+              resize: 'vertical',
+              lineHeight: 1.45,
+            }}
+          />
+        </label>
+        <label style={labelStyle}>
+          {uiText('console.memory.curation.role.10b92e')}
+          <select
+            className="lk-select lk-control-compact"
+            value={curationStage ?? ''}
+            onChange={(event) => setCurationStage((event.target.value || null) as StepResponse['curationStage'])}
+          >
+            <option value="">{uiText('console.not.configured.7cc6b8')}</option>
+            <option value="classify">{uiText('components.classify.read.only.edb836')}</option>
+            <option value="operational">{uiText('console.operational.memory.ai.memory.1c2fdf')}</option>
+            <option value="summary">{uiText('console.summary.no.provider.access.e071d9')}</option>
+            <option value="chronicle">{uiText('components.publish.chronicle.fc3776')}</option>
+          </select>
+          <span style={{ fontSize: 11, color: 'var(--lk-fg-2)' }}>{uiText('console.restricts.tools.during.curation.runs.does.not.grant.agent.2e18e1')}</span>
+        </label>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '106px minmax(0, 1fr)',
+            gap: 10,
+          }}
+        >
+          <label style={labelStyle}>
+            Retries
+            <input type="number" min={1} max={10} value={maxRetries} onChange={(event) => setMaxRetries(Number(event.target.value))} />
+          </label>
+          <div style={{ ...labelStyle, justifyContent: 'end' }}>
+            <span>{uiText('console.next.steps.8fb164')}</span>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 500,
+                color: 'var(--lk-fg-2)',
+              }}
+            >
+              {allowedNextCount
+                ? uiText('console.defined.by.arrows.e6d645', {
+                    value0: allowedNextCount,
+                    value1: allowedNextCount === 1 ? '' : 's',
+                  })
+                : uiText('components.drag.the.arrow.bc1261')}
+            </span>
+          </div>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }
 

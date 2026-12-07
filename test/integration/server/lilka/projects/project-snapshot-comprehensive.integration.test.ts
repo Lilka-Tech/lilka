@@ -16,11 +16,6 @@ import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { HarnessProjectionRefreshService } from '@/server/lilka/harness/application/services/harness-projection-refresh.service';
-import { HarnessEventJournal } from '@/server/lilka/harness/domain/services/harness-event-journal.service';
-import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/harness-filesystem.store';
-import { HarnessManifestParser } from '@/server/lilka/harness/domain/services/harness-manifest-parser.service';
-import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
-import { HarnessSecurityService } from '@/server/lilka/harness/domain/services/harness-security.service';
 import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from '@/server/lilka/hooks/domain/entities/hook-migration-diagnostic.entity';
@@ -88,7 +83,7 @@ class LateFailingProjectRepositoryAdapter extends ProjectRepositoryAdapter {
 
 function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
   return {
-    schemaVersion: 6,
+    schemaVersion: 13,
     meta: {
       name,
       emoji: '🧪',
@@ -535,7 +530,7 @@ describe.serial('project snapshot comprehensive integration', () => {
   }
 
   it('observes real table metadata for every portable collection and its dependencies', () => {
-    const refresh = new HarnessProjectionRefreshService({} as never, {} as never, {} as never, {} as never, {} as never, dataSource, {
+    const refresh = new HarnessProjectionRefreshService({} as never, {} as never, {} as never, dataSource, {
       warn: () => undefined,
     } as never);
     const observed: string[] = [];
@@ -682,219 +677,6 @@ describe.serial('project snapshot comprehensive integration', () => {
     expect(second.name).toBe(first.name);
     expect((await dataSource.getRepository(ProjectEntity).findOneByOrFail({ id: source.id })).name).toBe('Collision source');
   });
-
-  it('projects actual SQLite mutations into every populated portable collection without a restart', async () => {
-    const root = await mkdtemp(path.join(tmpdir(), 'lilka-continuous-projection-'));
-    execFileSync('git', ['init', '-b', 'main'], { cwd: root, stdio: 'ignore' });
-    const harnessRoot = path.join(root, '.lilka');
-    const security = new HarnessSecurityService();
-    const filesystem = new HarnessFilesystemStore(new HarnessManifestParser(security), security);
-    const migration = new HarnessMigrationService(filesystem, new HarnessEventJournal(filesystem, security));
-    let tearingDown = false;
-    const refresh = new HarnessProjectionRefreshService(
-      projects,
-      buildSnapshot,
-      filesystem,
-      { resolveForProject: () => ({ harnessRoot }) } as never,
-      migration,
-      dataSource,
-      {
-        warn: (message: string) => {
-          if (tearingDown) return;
-          throw new Error(message);
-        },
-      } as never,
-    );
-    const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-    const readAll = async () =>
-      (
-        await Promise.all(
-          [...(await filesystem.listResourceFiles(harnessRoot)), ...(await filesystem.listEventFiles(harnessRoot))].map((file) =>
-            filesystem.readText(harnessRoot, file),
-          ),
-        )
-      ).join('\n');
-    try {
-      await dataSource.getRepository(ProjectEntity).update(project.id, {
-        localFolderPath: root,
-        harnessSharingEnabled: true,
-        harnessAdoptionStatus: 'adopted',
-      });
-      const artifact = ToolArtifactV1Schema.parse({
-        schemaVersion: 1,
-        type: 'tool',
-        ref: 'tool:continuous-qa',
-        name: 'Continuous tool',
-        runtimeName: 'continuous_qa',
-        description: 'Initial tool',
-        version: '1.0.0',
-        executor: { type: 'http', url: 'https://example.invalid/qa' },
-      });
-      const tool = await dataSource.getRepository(ToolEntity).save({
-        projectId: project.id,
-        kind: 'custom',
-        ref: artifact.ref,
-        name: artifact.name,
-        runtimeName: artifact.runtimeName,
-        displayName: artifact.name,
-        description: artifact.description,
-        source: 'local',
-        parametersSchema: artifact.inputSchema,
-        executor: artifact.executor,
-        permissionManifest: artifact.permissions,
-        compatibility: artifact.compatibility,
-        version: artifact.version,
-        digest: 'a'.repeat(64),
-      });
-      const packArtifact = ToolPackArtifactV1Schema.parse({
-        schemaVersion: 1,
-        type: 'toolPack',
-        ref: 'pack:continuous-qa',
-        name: 'Continuous pack',
-        description: 'Initial pack',
-        version: '1.0.0',
-        tools: [artifact],
-      });
-      const pack = await dataSource.getRepository(CustomToolPackEntity).save({
-        projectId: project.id,
-        ref: packArtifact.ref,
-        name: packArtifact.name,
-        description: packArtifact.description,
-        version: '1.0.0',
-        digest: 'b'.repeat(64),
-        artifact: packArtifact,
-      });
-      const plugin = await dataSource.getRepository(PluginEntity).save({
-        projectId: project.id,
-        namespace: 'continuous-qa',
-        name: 'Continuous plugin',
-        format: 'codex',
-        scope: 'project',
-        status: 'installed',
-        trusted: true,
-      });
-      const version = await dataSource.getRepository(PluginVersionEntity).save({
-        pluginId: plugin.id,
-        version: '1.0.0',
-        format: 'codex',
-        digest: 'c'.repeat(64),
-        storagePath: '/private/local-only',
-        manifestPath: '.codex-plugin/plugin.json',
-      });
-      await dataSource.getRepository(PluginEntity).update(plugin.id, { activeVersionId: version.id });
-      const component = await dataSource.getRepository(PluginComponentEntity).save({
-        pluginId: plugin.id,
-        versionId: version.id,
-        componentRef: 'skill:initial',
-        namespace: plugin.namespace,
-        kind: 'skill',
-        name: 'Initial component',
-        compatibility: 'supported',
-      });
-      await migration.migrateV4(harnessRoot, await buildSnapshot.execute(project.id), project.id);
-      refresh.onApplicationBootstrap();
-      await delay(100);
-      const cases = [
-        [AgentEntity, 'systemPrompt'],
-        [AgencyEntity, 'description'],
-        [StepEntity, 'name'],
-        [CommandEntity, 'description'],
-        [McpEntity, 'name'],
-        [SkillEntity, 'name'],
-        [SkillFileEntity, 'content'],
-        [ProviderEntity, 'name'],
-        [ModelEntity, 'name'],
-        [ConversationEntity, 'title'],
-        [MessageEntity, 'content'],
-        [TaskEntity, 'output'],
-        [TaskCommentEntity, 'body'],
-        [ExecutionTraceEntity, 'status'],
-        [ToolEntity, 'description'],
-        [RecordingEntity, 'name'],
-        [TriggerEntity, 'name'],
-        [ImprovementProposalEntity, 'title'],
-        [ProjectWorkspaceBundleEntity, 'status'],
-        [ProjectWorkspaceLineageEntity, 'destinationBranch'],
-        [ProjectWorkspaceRevisionSetEntity, 'status'],
-        [ProjectWorkspaceRevisionEntity, 'headSha'],
-        [ProjectWorkspacePromotionEntity, 'destinationBranch'],
-      ] as const;
-      for (const [entity, field] of cases) {
-        const repository = dataSource.getRepository(entity as any);
-        const rows = await repository.find();
-        const row = rows.find((candidate: any) => !candidate.scopeType || candidate.scopeType === 'project');
-        expect(row).toBeDefined();
-        const marker = `QA_CONTINUOUS_${entity.name}`;
-        await repository.update(row.id, { [field]: marker });
-        let observed = false;
-        for (let i = 0; i < 100; i++) {
-          if ((await readAll()).includes(marker)) {
-            observed = true;
-            break;
-          }
-          await delay(20);
-        }
-        expect(observed, `Missing projection of ${dataSource.getMetadata(entity).tableName}.${field}`).toBe(true);
-      }
-      async function expectProjection(marker: string) {
-        for (let i = 0; i < 100; i++) {
-          if ((await readAll()).includes(marker)) return;
-          await delay(20);
-        }
-        throw new Error(`Missing projection ${marker}`);
-      }
-      await dataSource.getRepository(CustomToolPackEntity).update(pack.id, {
-        artifact: { ...packArtifact, description: 'QA_CONTINUOUS_PACK' },
-      });
-      await expectProjection('QA_CONTINUOUS_PACK');
-      await dataSource.getRepository(PluginVersionEntity).update(version.id, { version: '1.0.1-qa-version' });
-      await expectProjection('1.0.1-qa-version');
-      await dataSource.getRepository(PluginComponentEntity).update(component.id, {
-        componentRef: 'skill:qa-continuous-component',
-      });
-      await expectProjection('skill:qa-continuous-component');
-      const secondVersion = await dataSource.getRepository(PluginVersionEntity).save({
-        pluginId: plugin.id,
-        version: '2.0.0-qa-active',
-        format: 'codex',
-        digest: 'd'.repeat(64),
-        storagePath: '/private/local-only',
-        manifestPath: '.codex-plugin/plugin.json',
-      });
-      await dataSource.getRepository(PluginEntity).update(plugin.id, { activeVersionId: secondVersion.id });
-      await expectProjection('2.0.0-qa-active');
-      await dataSource.getRepository(PluginRequirementEntity).save({
-        projectId: project.id,
-        requirementRef: 'plugin:qa-unresolved',
-        format: 'codex',
-        version: '3.0.0-qa-required',
-        digest: 'e'.repeat(64),
-        source: { type: 'local-import' },
-        componentRefs: [],
-        bindings: [],
-      });
-      await expectProjection('3.0.0-qa-required');
-      expect(await readAll()).not.toContain('/private/local-only');
-      expect(await readAll()).not.toContain('PRIVATE_USER_MEMORY_MUST_NOT_BE_SHARED');
-      expect(() =>
-        execFileSync('git', ['rev-parse', '--verify', 'HEAD'], {
-          cwd: root,
-          stdio: 'ignore',
-        }),
-      ).toThrow();
-    } finally {
-      tearingDown = true;
-      await dataSource.getRepository(ProjectEntity).update(project.id, {
-        localFolderPath: null,
-        harnessSharingEnabled: false,
-        harnessAdoptionStatus: 'absent',
-      });
-      await delay(100);
-      refresh.onApplicationShutdown();
-      await delay(300);
-      await rm(root, { recursive: true, force: true });
-    }
-  }, 45_000);
 
   it('rolls back every aggregate when the final project update fails', async () => {
     // A prior projection test intentionally mutates snapshot refs directly and can
@@ -1473,29 +1255,6 @@ describe.serial('project snapshot comprehensive integration', () => {
     const definitions = await dataSource.getRepository(HookDefinitionEntity).find({ where: { ownerType: 'project', ownerId: target.id } });
     expect(definitions).toHaveLength(1);
     expect(definitions[0].enabled).toBe(false);
-  });
-
-  it('migrates an old project flag through the primary apply flow', async () => {
-    const target = await dataSource.getRepository(ProjectEntity).save({ name: `Legacy hook ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
-    const legacy = structuredClone(EMPTY_PROJECT_SNAPSHOT) as any;
-    legacy.schemaVersion = 11;
-    legacy.meta.useRtk = true;
-    delete legacy.harness.hooks;
-    await applySnapshot.execute(target.id, legacy);
-    const definitions = await dataSource.getRepository(HookDefinitionEntity).find({ where: { ownerType: 'project', ownerId: target.id } });
-    expect(definitions.some((item) => item.event === 'tool_calling_after')).toBe(true);
-  });
-
-  it('records an explicit diagnostic for a legacy Behavior package that cannot become a Hook', async () => {
-    const target = await dataSource.getRepository(ProjectEntity).save({ name: `Legacy behavior ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
-    const legacy = structuredClone(EMPTY_PROJECT_SNAPSHOT) as any;
-    legacy.schemaVersion = 12;
-    legacy.harness.behaviors = [{ key: 'custom-policy' }];
-    await applySnapshot.execute(target.id, legacy);
-    const diagnostics = await dataSource
-      .getRepository(HookMigrationDiagnosticEntity)
-      .find({ where: { sourceKind: 'portable-legacy-behavior', ownerId: target.id } });
-    expect(diagnostics.map((item) => [item.sourceId, item.code])).toEqual([['custom-policy', 'HOOK_LEGACY_BEHAVIOR_UNSUPPORTED']]);
   });
 
   it('disables imported legacy decision gates with a persisted diagnostic after the one-time migration', async () => {

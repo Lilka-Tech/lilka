@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { ImportMarketplacePackageUseCase } from '@/server/lilka/agencies/domain/use-cases/import-marketplace-package.use-case';
 import { CONTEXT_COMPRESSOR_IO_PROFILE_V1 } from '@/server/lilka/agents/outbound/seed/context-compressor-agent.seed';
-import { emptyDecisionGraphFallback, type LegacyDecisionGraph } from '@/server/shared/types/decision-graph-legacy';
+import { emptyDecisionGraphFallback } from '../../../../../../../utils/decision-graph.fixture';
 
 const projectId = 'project-1';
 const generativeModel = { id: 'generative-local', name: 'Local generative', interactionKind: 'generative', supportsTools: true };
@@ -237,132 +237,6 @@ describe('ImportMarketplacePackageUseCase', () => {
     expect(createdAgents[0]?.name).toBe('General Assistant');
     expect(createdInput?.ioProfile).toEqual(CONTEXT_COMPRESSOR_IO_PROFILE_V1);
     expect(createdInput?.modelId).toBe(generativeModel.id);
-  });
-
-  it('ignores legacy decisionGraph and decisionEngine fields on import (retrocompat)', async () => {
-    const createdAgents: Array<{ id: string; name: string }> = [];
-    let createdInput: Record<string, unknown> | undefined;
-    const useCase = new ImportMarketplacePackageUseCase(
-      { info: () => {} } as never,
-      { execute: async () => createdAgents } as never,
-      { execute: async () => [generativeModel] } as never,
-      {
-        execute: async (input) => {
-          createdInput = input;
-          const agent = { id: `agent-${createdAgents.length + 1}`, name: input.name as string };
-          createdAgents.push(agent);
-          return agent;
-        },
-      } as never,
-      { execute: async () => ({ id: 'agency-1' }) } as never,
-      { execute: async (input) => ({ id: `step-${input.name}` }) } as never,
-      { execute: async () => ({}) } as never,
-      terminalService as never,
-      undefined,
-      agencyRepository,
-      projectRepository,
-    );
-
-    const legacyGraph: LegacyDecisionGraph = {
-      version: 1,
-      revision: 2,
-      entryNodeId: 'ask',
-      maxSteps: 12,
-      maxProviderCalls: 48,
-      defaultResponses: [],
-      nodes: [
-        { id: 'ask', kind: 'choice', prompt: 'Proceed?', enabled: true, order: 0, options: [{ id: 'yes', description: 'Yes' }], sources: [] },
-        { id: 'run', kind: 'tool', toolId: 'search', argumentSource: 'fixed' },
-        { id: 'end', kind: 'terminal', result: 'completed' },
-      ],
-    };
-
-    const result = await useCase.execute(
-      importInput({
-        ...GENERAL_ASSISTANT_PACKAGE,
-        agent: {
-          ...GENERAL_ASSISTANT_PACKAGE.agent,
-          decisionGraph: legacyGraph as never,
-          decisionEngine: { name: 'Legacy engine', description: 'Removed in Phase D', revision: 7 },
-        },
-      }),
-    );
-
-    expect(result.success).toBe(true);
-    expect(createdInput?.decisionGraph).toBeUndefined();
-    expect(createdInput?.decisionEngine).toBeUndefined();
-  });
-
-  it.each([
-    {
-      label: 'unknown ioProfile property',
-      agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, ioProfile: { ...CONTEXT_COMPRESSOR_IO_PROFILE_V1, extra: 'unsupported' } },
-    },
-    {
-      label: 'tool.result response source without toolRef',
-      agent: {
-        ...GENERAL_ASSISTANT_PACKAGE.agent,
-        ioProfile: {
-          version: 1,
-          response: { source: { kind: 'tool.result' }, data: { op: 'path', path: '/summary' } },
-        },
-      },
-    },
-    {
-      label: 'literal secret inside ioProfile',
-      agent: {
-        ...GENERAL_ASSISTANT_PACKAGE.agent,
-        ioProfile: {
-          version: 1,
-          response: {
-            source: { kind: 'assistant.content' },
-            data: { op: 'literal', value: 'Bearer secret-token-value-1234567890' },
-          },
-        },
-      },
-    },
-    {
-      label: 'mismatched modelPolicy outputContract vs ioProfile outputContract',
-      agent: {
-        ...GENERAL_ASSISTANT_PACKAGE.agent,
-        ioProfile: CONTEXT_COMPRESSOR_IO_PROFILE_V1,
-        modelPolicy: {
-          requirements: {
-            supportsTools: false,
-            outputContract: { id: 'context-compression', version: 2 },
-          },
-        },
-      },
-    },
-  ])('rejects $label before writing', async ({ agent }) => {
-    let writes = 0;
-    const useCase = new ImportMarketplacePackageUseCase(
-      { info: () => {} } as never,
-      { execute: async () => [] } as never,
-      { execute: async () => [] } as never,
-      {
-        execute: async () => {
-          writes++;
-          return { id: 'unexpected' };
-        },
-      } as never,
-      { execute: async () => ({ id: 'agency-1' }) } as never,
-      { execute: async () => ({ id: 'step-1' }) } as never,
-      { execute: async () => ({}) } as never,
-      terminalService as never,
-      undefined,
-      agencyRepository,
-      projectRepository,
-    );
-    await expect(
-      useCase.execute(
-        importInput({
-          ...GENERAL_ASSISTANT_PACKAGE,
-          agent,
-        }),
-      ),
-    ).rejects.toThrow();
-    expect(writes).toBe(0);
   });
 
   it('resolves marketplace toolRefs into agent permissions', async () => {

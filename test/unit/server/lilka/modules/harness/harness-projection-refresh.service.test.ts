@@ -5,12 +5,34 @@ import { join } from 'node:path';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { ConversationRepositoryAdapter } from '@/server/lilka/conversations/outbound/adapters/conversation.repository.adapter';
 import { HarnessProjectionRefreshService } from '@/server/lilka/harness/application/services/harness-projection-refresh.service';
-import { harnessOriginReviewDigest } from '@/server/lilka/harness/domain/services/harness-origin-review-digest';
 import { PortableSyncStateService } from '@/server/lilka/harness/portable/portable-sync-state.service';
 import { LocalBootstrapState } from '@/server/shared/database/local-bootstrap-state.service';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { createLilkaSqliteDataSource } from '../../../../../shared/lilka-sqlite-test-db';
 import { createPinoLoggerMock } from '../../../../../utils/logger.mock';
+
+type Mocks = {
+  projects?: unknown;
+  snapshots?: unknown;
+  location?: unknown;
+  dataSource?: unknown;
+  history?: unknown;
+  configuration?: unknown;
+  manifests?: unknown;
+};
+
+function service(mocks: Mocks = {}) {
+  return new HarnessProjectionRefreshService(
+    (mocks.projects ?? {}) as never,
+    (mocks.snapshots ?? {}) as never,
+    (mocks.location ?? {}) as never,
+    (mocks.dataSource ?? { subscribers: [] }) as never,
+    createPinoLoggerMock() as never,
+    mocks.history as never,
+    mocks.configuration as never,
+    mocks.manifests as never,
+  );
+}
 
 describe('HarnessProjectionRefreshService', () => {
   it('does not queue another projection when a poll overlaps an in-flight refresh', async () => {
@@ -27,102 +49,42 @@ describe('HarnessProjectionRefreshService', () => {
       await held;
       return [];
     });
-    const service = new HarnessProjectionRefreshService(
-      { findAll } as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      { subscribers: [] } as never,
-      createPinoLoggerMock() as never,
-    );
-    const first = service.refresh();
+    const refresh = service({ projects: { findAll } });
+    const first = refresh.refresh();
     await started;
-    await service.refresh();
-    expect((service as unknown as { rerun: boolean }).rerun).toBe(false);
+    await refresh.refresh();
+    expect((refresh as unknown as { rerun: boolean }).rerun).toBe(false);
     release();
     await first;
     expect(findAll).toHaveBeenCalledTimes(1);
-    service.onApplicationShutdown();
-  });
-
-  it('does not rebuild an unchanged legacy project on every filesystem poll', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'lilka-legacy-poll-'));
-    const project = { id: 'legacy', localFolderPath: root, harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' };
-    const snapshots = { execute: mock(async () => ({ id: 'snapshot' })) };
-    const migration = { migrateV4: mock(async () => {}) };
-    const service = new HarnessProjectionRefreshService(
-      { findAll: async () => [project], findById: async () => project } as never,
-      snapshots as never,
-      { isConfigured: async () => true, readManifest: async () => ({}) } as never,
-      { resolveForProject: () => ({ harnessRoot: root }), resolvePortableForProject: async () => null } as never,
-      migration as never,
-      { subscribers: [] } as never,
-      createPinoLoggerMock() as never,
-    );
-    try {
-      await writeFile(join(root, 'manifest.yaml'), 'first');
-      await service.refresh();
-      await service.refresh();
-      expect(snapshots.execute).toHaveBeenCalledTimes(1);
-      await writeFile(join(root, 'manifest.yaml'), 'second content');
-      await service.refresh();
-      expect(snapshots.execute).toHaveBeenCalledTimes(2);
-      expect(migration.migrateV4).toHaveBeenCalledTimes(2);
-    } finally {
-      service.onApplicationShutdown();
-      await rm(root, { recursive: true, force: true });
-    }
+    refresh.onApplicationShutdown();
   });
 
   it('reports history failures for the affected project/root until a complete refresh succeeds', async () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-refresh-history-error-'));
-    const project = {
-      id: 'local',
-      localFolderPath: root,
-      harnessSharingEnabled: true,
-      harnessAdoptionStatus: 'adopted',
-    };
+    const project = { id: 'local', localFolderPath: root, harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' };
     const location = { root, mode: 'workspace', migrationState: 'migrated' };
-    const roots = { resolveForProject: async () => location };
     const manifests = {
-      read: async () => ({
-        resources: [],
-        extensions: {},
-        migration: {},
-        checkpoint: { reconciledAt: null },
-      }),
+      read: async () => ({ resources: [], extensions: {}, migration: {}, checkpoint: { reconciledAt: null } }),
     };
     const configuration = { inspect: async () => [] };
-    const sync = new PortableSyncStateService(roots as never, manifests as never, configuration as never);
+    const sync = new PortableSyncStateService({ resolveForProject: async () => location } as never, manifests as never, configuration as never);
     let historyError: Error | null = new Error('Portable conversation metadata conflict: conversation-1');
-    const service = new HarnessProjectionRefreshService(
-      {
-        findAll: async () => [project],
-        findById: async () => project,
-      } as never,
-      {} as never,
-      {} as never,
-      {
-        resolveForProject: () => ({ harnessRoot: root }),
-        resolvePortableForProject: async () => location,
-      } as never,
-      {} as never,
-      { subscribers: [] } as never,
-      createPinoLoggerMock() as never,
-      undefined,
-      {
+    const refresh = service({
+      projects: { findAll: async () => [project], findById: async () => project },
+      location: { resolvePortableForProject: async () => location },
+      history: {
         projectProject: async () => {
           if (historyError) throw historyError;
         },
-      } as never,
-      { synchronize: async () => ({ conflicts: [] }) } as never,
-      {} as never,
-    );
-    Object.assign(service, { portableSyncState: sync });
+      },
+      configuration: { synchronize: async () => ({ conflicts: [] }) },
+      manifests,
+    });
+    Object.assign(refresh, { portableSyncState: sync });
     try {
       await writeFile(join(root, 'lilka.json'), '{}');
-      await service.refresh();
+      await refresh.refresh();
       const failed = await sync.inspect(project, true);
       expect(failed.error).toBe(historyError.message);
       expect(failed.conflicts).toBe(1);
@@ -134,11 +96,11 @@ describe('HarnessProjectionRefreshService', () => {
       location.root = originalRoot;
       historyError = null;
       await writeFile(join(root, 'lilka.json'), JSON.stringify({ revision: 'resolved' }));
-      await service.refresh();
+      await refresh.refresh();
       expect((await sync.inspect(project, true)).error).toBeNull();
       expect((await sync.inspect(project, true)).conflicts).toBe(0);
     } finally {
-      service.onApplicationShutdown();
+      refresh.onApplicationShutdown();
       await rm(root, { recursive: true, force: true });
     }
   });
@@ -146,12 +108,7 @@ describe('HarnessProjectionRefreshService', () => {
   it.each(['filesystem', 'local'])('retries a real %s change immediately after maximum backoff while ignoring unchanged self-invalidations', async (change) => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-refresh-backoff-'));
     const db = await createLilkaSqliteDataSource().initialize();
-    const project = {
-      id: 'local',
-      localFolderPath: root,
-      harnessSharingEnabled: true,
-      harnessAdoptionStatus: 'adopted',
-    };
+    const project = { id: 'local', localFolderPath: root, harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' };
     const conversations = new ConversationRepositoryAdapter(db.getRepository(ConversationEntity), createPinoLoggerMock());
     const conversation = await conversations.createConversation({
       title: 'Conflicting title',
@@ -161,64 +118,42 @@ describe('HarnessProjectionRefreshService', () => {
     let attempts = 0;
     const projectProject = mock(async () => {
       await writeFile(join(root, 'agents.md'), `# Projection attempt ${++attempts}`);
-      // Reconciliation itself writes private activity and triggers TypeORM subscribers.
-      // Those notifications must not cancel its own failure cooldown.
-      await conversations.updateConversation(conversation.id, {
-        updatedAt: new Date(),
-      });
+      await conversations.updateConversation(conversation.id, { updatedAt: new Date() });
       const local = await conversations.findConversationById(conversation.id);
       const shared = JSON.parse(await readFile(join(root, 'lilka.json'), 'utf8'));
       if (local.title !== 'Reviewed title' && shared.title !== 'Reviewed title') throw new Error('Portable conversation metadata conflict: pending review');
     });
-    const service = new HarnessProjectionRefreshService(
-      {
-        findAll: async () => [project],
-        findById: async () => project,
-      } as never,
-      {} as never,
-      {} as never,
-      {
-        resolveForProject: () => ({ harnessRoot: root }),
-        resolvePortableForProject: async () => ({
-          root,
-          migrationState: 'migrated',
-        }),
-      } as never,
-      {} as never,
-      db,
-      createPinoLoggerMock(),
-      undefined,
-      { projectProject } as never,
-      { synchronize: async () => ({ conflicts: [] }) } as never,
-      {} as never,
-    );
+    const refresh = service({
+      projects: { findAll: async () => [project], findById: async () => project },
+      location: { resolvePortableForProject: async () => ({ root, migrationState: 'migrated' }) },
+      dataSource: db,
+      history: { projectProject },
+      configuration: { synchronize: async () => ({ conflicts: [] }) },
+      manifests: { read: async () => ({ resources: [], checkpoint: { reconciledAt: null }, migration: {} }) },
+    });
     try {
       await writeFile(join(root, 'lilka.json'), JSON.stringify({ title: 'Conflicting title' }));
       let time = new Date('2030-01-01T00:00:00.000Z').getTime();
       setSystemTime(time);
-      service.onApplicationBootstrap();
-      await service.refresh();
+      refresh.onApplicationBootstrap();
+      await refresh.refresh();
       for (const delay of [5_000, 10_000, 20_000, 40_000, 80_000, 160_000]) {
         time += delay;
         setSystemTime(time);
-        await service.refresh();
+        await refresh.refresh();
       }
       expect(projectProject).toHaveBeenCalledTimes(7);
-      // At this point the unchanged failure has a five-minute cooldown.
-      service.invalidate(project.id);
-      await service.refresh();
-      await service.refresh(new Set([project.id]));
+      refresh.invalidate(project.id);
+      await refresh.refresh();
+      await refresh.refresh(new Set([project.id]));
       expect(projectProject).toHaveBeenCalledTimes(7);
       if (change === 'filesystem') await writeFile(join(root, 'lilka.json'), JSON.stringify({ title: 'Reviewed title' }));
-      else
-        await conversations.updateConversation(conversation.id, {
-          title: 'Reviewed title',
-        });
-      await service.refresh();
+      else await conversations.updateConversation(conversation.id, { title: 'Reviewed title' });
+      await refresh.refresh();
       expect(projectProject).toHaveBeenCalledTimes(8);
       expect(Date.now()).toBe(time);
     } finally {
-      service.onApplicationShutdown();
+      refresh.onApplicationShutdown();
       setSystemTime();
       await db.destroy();
       await rm(root, { recursive: true, force: true });
@@ -227,289 +162,53 @@ describe('HarnessProjectionRefreshService', () => {
 
   it('skips unchanged polling but processes wildcard local invalidations', async () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-refresh-wildcard-'));
-    const project = {
-      id: 'local',
-      localFolderPath: root,
-      harnessSharingEnabled: true,
-      harnessAdoptionStatus: 'adopted',
-    };
+    const project = { id: 'local', localFolderPath: root, harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' };
     const projectProject = mock(async () => undefined);
-    const service = new HarnessProjectionRefreshService(
-      {
-        findAll: async () => [project],
-        findById: async () => project,
-      } as never,
-      {} as never,
-      {} as never,
-      {
-        resolveForProject: () => ({ harnessRoot: root }),
-        resolvePortableForProject: async () => ({
-          root,
-          migrationState: 'migrated',
-        }),
-      } as never,
-      {} as never,
-      { subscribers: [] } as never,
-      createPinoLoggerMock() as never,
-      undefined,
-      { projectProject } as never,
-      { synchronize: async () => ({ conflicts: [] }) } as never,
-      {} as never,
-    );
+    const refresh = service({
+      projects: { findAll: async () => [project], findById: async () => project },
+      location: { resolvePortableForProject: async () => ({ root, migrationState: 'migrated' }) },
+      history: { projectProject },
+      configuration: { synchronize: async () => ({ conflicts: [] }) },
+      manifests: { read: async () => ({ resources: [], checkpoint: { reconciledAt: null }, migration: {} }) },
+    });
     const state = new LocalBootstrapState();
-    Object.assign(service, { bootstrapState: state });
+    Object.assign(refresh, { bootstrapState: state });
     try {
-      await service.refresh();
+      await refresh.refresh();
       expect(projectProject).not.toHaveBeenCalled();
       state.markComplete();
-      await service.refresh();
-      await service.refresh();
+      await refresh.refresh();
+      await refresh.refresh();
       expect(projectProject).toHaveBeenCalledTimes(1);
-      (service as any).dirtyProjects.add('*');
-      await (service as any).refreshDirty();
+      (refresh as any).dirtyProjects.add('*');
+      await (refresh as any).refreshDirty();
       expect(projectProject).toHaveBeenCalledTimes(2);
     } finally {
-      service.onApplicationShutdown();
+      refresh.onApplicationShutdown();
       await rm(root, { recursive: true, force: true });
     }
   });
 
-  it('refreshes only projects whose Harness is already configured', async () => {
-    const projectRows = [
-      {
-        id: 'project-a',
-        localFolderPath: '/workspace/a',
-        harnessAdoptionStatus: 'adopted',
-      },
-      {
-        id: 'project-b',
-        localFolderPath: '/workspace/b',
-        harnessAdoptionStatus: 'pending_review',
-      },
-      {
-        id: 'project-c',
-        localFolderPath: null,
-        harnessAdoptionStatus: 'adopted',
-      },
-    ].map((project) => ({
-      ...project,
-      harnessSharingEnabled: project.id !== 'project-b',
-    }));
-    const projects = {
-      findAll: mock(async () => projectRows),
-      findById: mock(async (id: string) => projectRows.find((project) => project.id === id) ?? null),
-    };
-    const snapshot = { schemaVersion: 4 };
-    const snapshots = { execute: mock(async () => snapshot) };
-    const filesystem = {
-      readManifest: mock(async () => ({ project: { originId: 'project-a' } })),
-      isConfigured: mock(async (root: string) => root === '/workspace/a/.agents'),
-    };
-    const location = {
-      resolveForProject: mock((project: { localFolderPath: string | null; harnessRepositoryPath?: string | null }) => {
-        if (project.harnessRepositoryPath)
-          return {
-            harnessRoot: project.harnessRepositoryPath,
-            mode: 'dedicated' as const,
-          };
-        if (!project.localFolderPath) throw new Error('no workspace');
-        return {
-          harnessRoot: `${project.localFolderPath}/.agents`,
-          mode: 'project' as const,
-        };
-      }),
-    };
-    const migration = {
-      migrateV4: mock(async () => ({ manifest: {}, events: 0 })),
-    };
-    const dataSource = { subscribers: [] };
-    const service = new HarnessProjectionRefreshService(
-      projects as never,
-      snapshots as never,
-      filesystem as never,
-      location as never,
-      migration as never,
-      dataSource as never,
-      createPinoLoggerMock() as never,
-    );
-
-    await service.refresh();
-
-    expect(snapshots.execute).toHaveBeenCalledTimes(1);
-    expect(snapshots.execute).toHaveBeenCalledWith('project-a');
-    expect(migration.migrateV4).toHaveBeenCalledWith('/workspace/a/.agents', snapshot, 'project-a');
-  });
-
-  it('preserves a foreign Harness copied into a previously adopted project until explicit reconciliation', async () => {
-    const project = {
-      id: 'destination',
-      localFolderPath: '/workspace/destination',
-      harnessAdoptionStatus: 'adopted',
-      harnessSharingEnabled: true,
-    };
-    const projects = {
-      findAll: mock(async () => [project]),
-      findById: mock(async () => project),
-      update: mock(async (_id: string, patch: object) => Object.assign(project, patch)),
-    };
-    const snapshots = { execute: mock(async () => ({})) };
-    const filesystem = {
-      root: (value: string) => value,
-      isConfigured: mock(async () => true),
-      readManifest: mock(async () => ({ project: { originId: 'source' } })),
-    };
-    const migration = { migrateV4: mock(async () => ({})) };
-    const service = new HarnessProjectionRefreshService(
-      projects as never,
-      snapshots as never,
-      filesystem as never,
-      {
-        resolveForProject: () => ({
-          harnessRoot: '/workspace/destination/.agents',
-        }),
-      } as never,
-      migration as never,
-      {
-        subscribers: [],
-        getRepository: () => ({ findOneBy: async () => null }),
-      } as never,
-      createPinoLoggerMock() as never,
-    );
-    await service.refresh();
-    expect(migration.migrateV4).toHaveBeenCalledTimes(1);
-    expect(snapshots.execute).toHaveBeenCalledTimes(1);
-    expect(project.harnessAdoptionStatus).toBe('adopted');
-    expect(project.harnessSharingEnabled).toBe(true);
-  });
-
-  for (const scenario of ['approved', 'rejected', 'changed-manifest', 'other-project', 'other-root', 'awaiting-reconcile']) {
-    it(`resumes an imported projection only for its exact approved origin: ${scenario}`, async () => {
-      const root = '/workspace/destination/.agents';
-      const approvedManifest = {
-        project: { originId: 'source', name: 'Imported' },
-      };
-      const manifest = scenario === 'changed-manifest' ? { project: { originId: 'source', name: 'Replaced' } } : approvedManifest;
-      const digest = harnessOriginReviewDigest(scenario === 'other-root' ? '/another/root' : root, approvedManifest);
-      const project = {
-        id: 'destination',
-        localFolderPath: '/workspace/destination',
-        harnessAdoptionStatus: scenario === 'awaiting-reconcile' ? 'pending_review' : 'adopted',
-        harnessSharingEnabled: true,
-      };
-      const projects = {
-        findAll: async () => [project],
-        findById: async () => project,
-        update: async (_id: string, patch: object) => Object.assign(project, patch),
-      };
-      const findOneBy = mock(async (key: any) =>
-        key.digest === digest && key.projectId === (scenario === 'other-project' ? 'other' : 'destination')
-          ? { decision: scenario === 'rejected' ? 'rejected' : 'trusted' }
-          : null,
-      );
-      const migration = { migrateV4: mock(async () => ({})) };
-      const service = new HarnessProjectionRefreshService(
-        projects as never,
-        { execute: async () => ({}) } as never,
-        {
-          root: (value: string) => value,
-          isConfigured: async () => true,
-          readManifest: async () => manifest,
-        } as never,
-        { resolveForProject: () => ({ harnessRoot: root }) } as never,
-        migration as never,
-        { subscribers: [], getRepository: () => ({ findOneBy }) } as never,
-        createPinoLoggerMock() as never,
-      );
-      await service.refresh();
-      const shouldRefresh = scenario !== 'awaiting-reconcile';
-      expect(project.harnessAdoptionStatus).toBe(scenario === 'awaiting-reconcile' ? 'pending_review' : 'adopted');
-      expect(migration.migrateV4).toHaveBeenCalledTimes(shouldRefresh ? 1 : 0);
-    });
-  }
-
-  it('never discovers a Harness added after project creation without adoption', async () => {
-    const project = {
-      id: 'project-a',
-      localFolderPath: '/workspace/a',
-      harnessAdoptionStatus: 'absent',
-      harnessSharingEnabled: false,
-    };
-    const projects = {
-      findAll: mock(async () => [project]),
-      findById: mock(async () => project),
-    };
-    const snapshots = { execute: mock(async () => ({})) };
-    const filesystem = { isConfigured: mock(async () => true) };
-    const location = {
-      resolveForProject: mock(() => ({
-        harnessRoot: '/workspace/a/.agents',
-        mode: 'project' as const,
-      })),
-    };
-    const migration = { migrateV4: mock(async () => ({})) };
-    const service = new HarnessProjectionRefreshService(
-      projects as never,
-      snapshots as never,
-      filesystem as never,
-      location as never,
-      migration as never,
-      { subscribers: [] } as never,
-      createPinoLoggerMock() as never,
-    );
-
-    await service.refresh();
-    service.invalidate('project-a');
-    await service.refresh(new Set(['project-a']));
-
-    expect(filesystem.isConfigured).not.toHaveBeenCalled();
-    expect(snapshots.execute).not.toHaveBeenCalled();
-    expect(migration.migrateV4).not.toHaveBeenCalled();
-  });
-
   it('invalidates only the owning project for a conversation message', async () => {
-    const service = new HarnessProjectionRefreshService(
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      { subscribers: [] } as never,
-      createPinoLoggerMock() as never,
-    );
+    const refresh = service();
     const capture = (tableName: string, entity: Record<string, unknown>) =>
-      (service as unknown as { captureMutation(event: unknown): void }).captureMutation({
+      (refresh as unknown as { captureMutation(event: unknown): void }).captureMutation({
         metadata: { tableName },
         entity,
-        manager: {
-          getRepository: () => ({
-            findOne: async () => ({ projectId: 'project-message' }),
-          }),
-        },
+        manager: { getRepository: () => ({ findOne: async () => ({ projectId: 'project-message' }) }) },
       });
-
     capture('tools', { projectId: 'project-tool' });
     capture('agent_entity', { originProjectId: 'project-agent' });
-    capture('memory_entry_entity', {
-      scopeType: 'project',
-      scopeId: 'project-memory',
-    });
+    capture('memory_entry_entity', { scopeType: 'project', scopeId: 'project-memory' });
     capture('message_entity', { conversationId: 'conversation-1' });
     await Promise.resolve();
-
-    expect([...(service as unknown as { dirtyProjects: Set<string> }).dirtyProjects]).toEqual(['project-tool', 'project-agent', 'project-message']);
-    service.onApplicationShutdown();
+    expect([...(refresh as unknown as { dirtyProjects: Set<string> }).dirtyProjects]).toEqual(['project-tool', 'project-agent', 'project-message']);
+    refresh.onApplicationShutdown();
   });
+
   it('does not schedule another refresh for writes imported by the projection itself', () => {
-    const service = new HarnessProjectionRefreshService(
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      { subscribers: [] } as never,
-      createPinoLoggerMock() as never,
-    );
-    const internal = service as unknown as {
+    const refresh = service();
+    const internal = refresh as unknown as {
       projectionContext: { run<T>(value: boolean, callback: () => T): T };
       captureMutation(event: unknown): void;
       dirtyProjects: Set<string>;
@@ -518,21 +217,14 @@ describe('HarnessProjectionRefreshService', () => {
       internal.captureMutation({ metadata: { tableName: 'agent_entity' }, entity: { projectId: 'imported-project' } }),
     );
     expect([...internal.dirtyProjects]).toEqual([]);
-    service.onApplicationShutdown();
+    refresh.onApplicationShutdown();
   });
+
   it('invalidates workspace state and permissions, but never private memory or secrets', () => {
-    const service = new HarnessProjectionRefreshService(
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      { subscribers: [] } as never,
-      createPinoLoggerMock() as never,
-    );
+    const refresh = service();
     const invalidate = mock();
-    service.invalidate = invalidate;
-    const capture = (tableName: string, entity: Record<string, unknown>) => (service as any).captureMutation({ metadata: { tableName }, entity });
+    refresh.invalidate = invalidate;
+    const capture = (tableName: string, entity: Record<string, unknown>) => (refresh as any).captureMutation({ metadata: { tableName }, entity });
     for (const table of [
       'project_workspace_bundle_entity',
       'project_workspace_lineage_entity',
@@ -553,12 +245,7 @@ describe('HarnessProjectionRefreshService', () => {
 
   it('drains an in-flight refresh before shutdown so it cannot query a closed handle', async () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-refresh-drain-'));
-    const project = {
-      id: 'local',
-      localFolderPath: root,
-      harnessSharingEnabled: true,
-      harnessAdoptionStatus: 'adopted',
-    };
+    const project = { id: 'local', localFolderPath: root, harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' };
     let release!: () => void;
     const gate = new Promise<void>((resolveGate) => {
       release = resolveGate;
@@ -568,86 +255,51 @@ describe('HarnessProjectionRefreshService', () => {
       await gate;
       finished = true;
     });
-    const service = new HarnessProjectionRefreshService(
-      {
-        findAll: async () => [project],
-        findById: async () => project,
-      } as never,
-      {} as never,
-      {} as never,
-      {
-        resolveForProject: () => ({ harnessRoot: root }),
-        resolvePortableForProject: async () => ({
-          root,
-          migrationState: 'migrated',
-        }),
-      } as never,
-      {} as never,
-      { subscribers: [], isInitialized: true } as never,
-      createPinoLoggerMock() as never,
-      undefined,
-      { projectProject } as never,
-      { synchronize: async () => ({ conflicts: [] }) } as never,
-      {} as never,
-    );
+    const refresh = service({
+      projects: { findAll: async () => [project], findById: async () => project },
+      location: { resolvePortableForProject: async () => ({ root, migrationState: 'migrated' }) },
+      dataSource: { subscribers: [], isInitialized: true },
+      history: { projectProject },
+      configuration: { synchronize: async () => ({ conflicts: [] }) },
+      manifests: { read: async () => ({ resources: [], checkpoint: { reconciledAt: null }, migration: {} }) },
+    });
     try {
       await writeFile(join(root, 'lilka.json'), '{}');
-      const inFlight = service.refresh();
-      // Let the refresh reach the blocked projector before shutting down.
-      await new Promise((r) => setTimeout(r, 20));
+      const inFlight = refresh.refresh();
+      await new Promise((resolve) => setTimeout(resolve, 20));
       expect(projectProject).toHaveBeenCalledTimes(1);
-      const shutdown = service.beforeApplicationShutdown();
+      const shutdown = refresh.beforeApplicationShutdown();
       expect(finished).toBe(false);
       release();
       await shutdown;
-      // beforeApplicationShutdown must not resolve until the projection settled.
       expect(finished).toBe(true);
       await inFlight;
     } finally {
-      service.onApplicationShutdown();
+      refresh.onApplicationShutdown();
       await rm(root, { recursive: true, force: true });
     }
   });
 
   it('aborts a refresh scheduled after the DataSource was destroyed', async () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-refresh-closed-'));
-    const project = {
-      id: 'local',
-      localFolderPath: root,
-      harnessSharingEnabled: true,
-      harnessAdoptionStatus: 'adopted',
-    };
+    const project = { id: 'local', localFolderPath: root, harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' };
     const projectProject = mock(async () => undefined);
     const dataSource = { subscribers: [], isInitialized: true };
-    const service = new HarnessProjectionRefreshService(
-      {
-        findAll: async () => [project],
-        findById: async () => project,
-      } as never,
-      {} as never,
-      {} as never,
-      {
-        resolveForProject: () => ({ harnessRoot: root }),
-        resolvePortableForProject: async () => ({
-          root,
-          migrationState: 'migrated',
-        }),
-      } as never,
-      {} as never,
-      dataSource as never,
-      createPinoLoggerMock() as never,
-      undefined,
-      { projectProject } as never,
-      { synchronize: async () => ({ conflicts: [] }) } as never,
-      {} as never,
-    );
+    const refresh = service({
+      projects: { findAll: async () => [project], findById: async () => project },
+      location: { resolvePortableForProject: async () => ({ root, migrationState: 'migrated' }) },
+      dataSource,
+      history: { projectProject },
+      configuration: { synchronize: async () => ({ conflicts: [] }) },
+      manifests: { read: async () => ({ resources: [], checkpoint: { reconciledAt: null }, migration: {} }) },
+    });
     try {
       await writeFile(join(root, 'lilka.json'), '{}');
       dataSource.isInitialized = false;
-      await service.refresh();
+      await refresh.refresh();
       expect(projectProject).not.toHaveBeenCalled();
     } finally {
-      service.onApplicationShutdown();
+      refresh.onApplicationShutdown();
       await rm(root, { recursive: true, force: true });
     }
   });

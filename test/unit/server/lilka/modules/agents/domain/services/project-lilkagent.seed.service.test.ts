@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { DataSource } from 'typeorm';
 import { ProjectLilkagentSeedService } from '@/server/lilka/agents/application/services/project-lilkagent.seed.service';
 import { DEFAULT_SYSTEM_PROMPT } from '@/server/lilka/agents/outbound/seed/agent-system.prompts';
@@ -71,23 +70,12 @@ describe('native project assistant provisioning', () => {
   });
 
   it('preserves edited native prompts and permissions', async () => {
-    const f = await fixture(readFileSync('test/shared/fixtures/lilkagent-v5.prompt.txt', 'utf8') + '\nCustom restrictions');
+    const f = await fixture(DEFAULT_SYSTEM_PROMPT + '\nCustom restrictions');
     await f.service.ensureForProject('project-1');
     expect(f.create.execute).not.toHaveBeenCalled();
     expect(f.update.execute).not.toHaveBeenCalled();
     expect(f.permissions.size).toBe(0);
     expect(f.grant.execute).not.toHaveBeenCalled();
-  });
-
-  it('recovers an already-v5 assistant and preserves revocations after successful provisioning', async () => {
-    const f = await fixture(readFileSync('test/shared/fixtures/lilkagent-v5.prompt.txt', 'utf8'));
-    await f.service.ensureForProject('project-1');
-    expect(f.permissions.size).toBe(CORE_SKILL_DEFINITIONS.length);
-    expect(f.agent().systemPrompt).toBe(DEFAULT_SYSTEM_PROMPT);
-    f.permissions.clear();
-    await f.service.ensureForProject('project-1');
-    expect(f.permissions.size).toBe(0);
-    expect(f.grant.execute).toHaveBeenCalledTimes(CORE_SKILL_DEFINITIONS.length);
   });
 
   it('repairs missing skills even if the current prompt version was already persisted', async () => {
@@ -98,13 +86,11 @@ describe('native project assistant provisioning', () => {
   });
 
   it('retries interrupted grants without duplicate inserts or marking incomplete work complete', async () => {
-    const f = await fixture(readFileSync('test/shared/fixtures/lilkagent-v5.prompt.txt', 'utf8'), CORE_SKILL_DEFINITIONS[2].name);
+    const f = await fixture(DEFAULT_SYSTEM_PROMPT, CORE_SKILL_DEFINITIONS[2].name);
     await expect(f.service.ensureForProject('project-1')).rejects.toThrow('write interrupted');
-    expect(await f.database.query('SELECT * FROM lilka_schema_migration')).toEqual([]);
     expect(f.update.execute).not.toHaveBeenCalled();
     await f.service.ensureForProject('project-1');
     expect(f.permissions.size).toBe(CORE_SKILL_DEFINITIONS.length);
-    expect((await f.database.query('SELECT * FROM lilka_schema_migration')).length).toBe(1);
   });
 
   it('keeps imported project bindings instead of provisioning global-source duplicates', async () => {
@@ -129,21 +115,10 @@ describe('native project assistant provisioning', () => {
     expect(f.grant.execute).not.toHaveBeenCalled();
   });
 
-  it('converts legacy native grants even when the user customized the assistant prompt', async () => {
-    const f = await fixture('User customized prompt');
-    const sourceId = CORE_SKILL_DEFINITIONS[0].name;
-    f.permissions.set(sourceId, { agentId: 'agent-1', skillId: sourceId });
-    await f.service.ensureForProject('project-1');
-    expect([...f.permissions.keys()]).toEqual([`project-1:${sourceId}`]);
-    expect(f.agent().systemPrompt).toBe('User customized prompt');
-    expect(f.update.execute).not.toHaveBeenCalled();
-  });
-
   it('does not silently succeed when a required native skill is missing', async () => {
     const f = await fixture(DEFAULT_SYSTEM_PROMPT);
     f.query.execute.mockImplementation(async () => null as any);
     await expect(f.service.ensureForProject('project-1')).rejects.toThrow('NATIVE_CORE_SKILL_UNAVAILABLE');
-    expect(await f.database.query('SELECT * FROM lilka_schema_migration')).toEqual([]);
   });
 
   it('serializes concurrent provisioning and grants each native skill once', async () => {

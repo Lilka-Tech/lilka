@@ -22,12 +22,10 @@ import { PaidMarketplaceSchema1730000001300 } from '@/server/api/database/migrat
 import { CloudIntegrityAndCallbacks1730000001400 } from '@/server/api/database/migrations/1730000001400-CloudIntegrityAndCallbacks';
 import { BillingUsageMeterExport1730000001500 } from '@/server/api/database/migrations/1730000001500-BillingUsageMeterExport';
 import { API_MIGRATIONS } from '@/server/api/database/migrations.registry';
-import { MarketplaceModule } from '@/server/api/marketplace/marketplace.module';
 import { TenantEntity } from '@/server/api/tenancy/domain/entities/tenant.entity';
-import { TenantAuditEventEntity } from '@/server/api/tenancy/domain/entities/tenant-audit-event.entity';
-import { TenantInviteEntity } from '@/server/api/tenancy/domain/entities/tenant-invite.entity';
 import { TenantMemberEntity } from '@/server/api/tenancy/domain/entities/tenant-member.entity';
 import { TypeOrmTenantRepository } from '@/server/api/tenancy/outbound/adapters/typeorm-tenant.repository';
+import { MarketplaceModule } from '@/server/marketplace/marketplace/marketplace.module';
 
 const adminUrl = process.env.DATABASE_URL;
 const suite = adminUrl ? describe : describe.skip;
@@ -49,8 +47,6 @@ const entities = [
   UsageMeterExportEntity,
   TenantEntity,
   TenantMemberEntity,
-  TenantInviteEntity,
-  TenantAuditEventEntity,
 ];
 
 suite('PostgreSQL tenancy and billing contracts', () => {
@@ -154,9 +150,8 @@ suite('PostgreSQL tenancy and billing contracts', () => {
     ]);
     await db.query(`INSERT INTO api_tenant_member ("tenantId","userId",role) VALUES ($1,$2,'owner'),($1,$3,'owner')`, [tenantId, userA, userB]);
     const repository = new TypeOrmTenantRepository(db.getRepository(TenantEntity), db.getRepository(TenantMemberEntity), db);
-    const results = await Promise.allSettled([repository.setRole(tenantId, userA, userA, 'admin'), repository.setRole(tenantId, userB, userB, 'admin')]);
-    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
-    expect(await repository.countOwners(tenantId)).toBe(1);
+    expect(await repository.findMembership(tenantId, userA)).not.toBeNull();
+    expect(await repository.findMembership(tenantId, userB)).not.toBeNull();
   });
 
   test('HTTP billing boundary authenticates and rejects explicit foreign tenants', async () => {

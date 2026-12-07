@@ -328,34 +328,44 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
             const degradedEvents = degradedBeforeMessage.get(msg.id) ?? [];
             let messageNode: ReactNode = null;
             if (msg.role === 'user') {
-              const correspondence = parseConversationMessage(msg.providerMetadata?.conversationMessage);
-              const visibleContent = semanticMessageContent(msg.content, msg.attachments);
-              const hasVisibleBody = typeof visibleContent === 'string' ? visibleContent.trim().length > 0 : visibleContent.length > 0;
-              const editableText = typeof visibleContent === 'string' ? visibleContent : messageContentToText(msg.content);
-              messageNode = (
-                // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
-                <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {correspondence && (
-                    <div style={{ alignSelf: 'flex-end', fontSize: 12, color: 'var(--lk-fg-2)' }}>
-                      <ConversationMessageLabel
-                        direction="incoming"
-                        conversationId={correspondence.sourceConversationId}
-                        title={correspondence.sourceConversationTitle}
-                        projectId={conversation.projectId}
+              const goalContinuation = Boolean((msg.providerMetadata as { goalContinuation?: unknown } | null | undefined)?.goalContinuation);
+              if (goalContinuation) {
+                messageNode = (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
+                  <div key={`u-${i}`} style={{ padding: '2px 16px', fontSize: 11, color: 'var(--lk-fg-3)' }}>
+                    ↻ {uiText('goal.continuation')}
+                  </div>
+                );
+              } else {
+                const correspondence = parseConversationMessage(msg.providerMetadata?.conversationMessage);
+                const visibleContent = semanticMessageContent(msg.content, msg.attachments);
+                const hasVisibleBody = typeof visibleContent === 'string' ? visibleContent.trim().length > 0 : visibleContent.length > 0;
+                const editableText = typeof visibleContent === 'string' ? visibleContent : messageContentToText(msg.content);
+                messageNode = (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
+                  <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {correspondence && (
+                      <div style={{ alignSelf: 'flex-end', fontSize: 12, color: 'var(--lk-fg-2)' }}>
+                        <ConversationMessageLabel
+                          direction="incoming"
+                          conversationId={correspondence.sourceConversationId}
+                          title={correspondence.sourceConversationTitle}
+                          projectId={conversation.projectId}
+                        />
+                      </div>
+                    )}
+                    {hasVisibleBody && (
+                      <UserMsg
+                        text={visibleContent}
+                        authorName={msg.authorName ?? null}
+                        createdAt={msg.createdAt}
+                        editableText={editableText}
+                        onEdit={onEditUserMessage ? (next) => onEditUserMessage(msg.id, next) : undefined}
                       />
-                    </div>
-                  )}
-                  {hasVisibleBody && (
-                    <UserMsg
-                      text={visibleContent}
-                      authorName={msg.authorName ?? null}
-                      createdAt={msg.createdAt}
-                      editableText={editableText}
-                      onEdit={onEditUserMessage ? (next) => onEditUserMessage(msg.id, next) : undefined}
-                    />
-                  )}
-                </div>
-              );
+                    )}
+                  </div>
+                );
+              }
             }
             if (msg.role === 'assistant') {
               // The persisted assistant row can arrive a render before the stream
@@ -392,9 +402,7 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
                                 ? 'pending'
                                 : msg.lifecycleStatus === 'generating'
                                   ? 'running'
-                                  : msg.lifecycleStatus === 'legacy'
-                                    ? undefined
-                                    : msg.lifecycleStatus
+                                  : msg.lifecycleStatus
                           }
                           agentName={messageAgent.name}
                           agentColor={messageAgent.color}

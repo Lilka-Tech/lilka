@@ -1,4 +1,4 @@
-import { FileText } from 'lucide-react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t } from '@/client/lilka/i18n';
 
 export type MemoryTreeRecord = { path: string; title: string };
@@ -48,7 +48,7 @@ export function MemoryTree({
           aria-pressed={selectedPath === item.path}
           onClick={() => onSelect(item.path)}
         >
-          <FileText size={14} />
+          <Icon name="File" size="md" />
           <span>{item.title || item.path.split('/').at(-1)}</span>
         </button>
       ))}
@@ -57,7 +57,7 @@ export function MemoryTree({
   return (
     <nav className="memory-tree" aria-label={t('memory.native.navigation')}>
       <button type="button" className="memory-tree-row" disabled={disabled} aria-pressed={selectedPath === 'memory.md'} onClick={() => onSelect('memory.md')}>
-        <FileText size={14} />
+        <Icon name="File" size="md" />
         <span>{t('memory.native.principal')}</span>
       </button>
       {render(buildMemoryTree(records))}

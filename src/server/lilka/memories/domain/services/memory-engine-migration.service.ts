@@ -39,11 +39,7 @@ export class MemoryEngineMigrationService {
         action.config.kind === 'agency' && action.config.memoryScope && action.config.memoryScope !== 'none' ? [action.config.agency.id] : [],
       ),
     );
-    // Match the canonical owner used by runtime: projectId takes precedence over portable originProjectId.
-    const owners =
-      input.scope.type === 'project'
-        ? [{ projectId: input.scope.id as never }, { projectId: IsNull(), originProjectId: input.scope.id as never }]
-        : [{ projectId: IsNull(), originProjectId: IsNull() }];
+    const owners = input.scope.type === 'project' ? [{ projectId: input.scope.id as never }] : [{ projectId: IsNull() }];
     const base = input.scope.type === 'project' ? { name: 'Memory Extraction' } : { id: '00000000-0000-4000-8000-000000000101' as never };
     const agencies = await this.db.getRepository(AgencyEntity).find({
       where: owners.flatMap((owner) => [{ ...owner, ...base }, ...(referencedAgencies.length ? [{ ...owner, id: In(referencedAgencies) }] : [])]),

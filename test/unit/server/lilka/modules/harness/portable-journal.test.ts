@@ -9,9 +9,6 @@ import { PortableHistoryBundleService } from '@/server/lilka/harness/history/por
 import { PortableHistoryProjectionService } from '@/server/lilka/harness/history/portable-history-projection.service';
 import { PortableHistorySanitizer } from '@/server/lilka/harness/history/portable-history-sanitizer.service';
 import { PortableJournalService } from '@/server/lilka/harness/history/portable-journal.service';
-import { PortableJournalOutbox } from '@/server/lilka/harness/history/portable-journal-outbox.service';
-import { PortableJournalReconciliationService } from '@/server/lilka/harness/history/portable-journal-reconciliation.service';
-import { PortableSnapshotHistoryProjector } from '@/server/lilka/harness/history/portable-snapshot-history-projector.service';
 import { EMPTY_PROJECT_SNAPSHOT, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 
 describe('portable append-only history', () => {
@@ -61,21 +58,6 @@ describe('portable append-only history', () => {
       kind: 'message',
       aggregateId: conversationId,
       ...message(2, { role: 'assistant', text: 'after crash' }),
-    });
-    const outbox = new PortableJournalOutbox(journals);
-    await outbox.enqueue(join(local, 'outbox'), {
-      schemaVersion: 1,
-      portableRoot: root,
-      relativePath,
-      record: second,
-    });
-    expect(await outbox.flush(join(local, 'outbox'))).toEqual({
-      appended: 1,
-      failed: 0,
-    });
-    expect(await outbox.flush(join(local, 'outbox'))).toEqual({
-      appended: 0,
-      failed: 0,
     });
   });
 
@@ -186,60 +168,6 @@ describe('portable append-only history', () => {
     expect(result.recordsRead).toBe(0);
   });
 
-  it('classifies prefix appends, mutations, conflict markers, and tombstoned generations', async () => {
-    const conversationId = randomUUID();
-    await projections.appendMessage(root, conversationId, message(1, { role: 'user', text: 'base' }));
-    const localPath = join(root, 'conversations', conversationId, 'messages.ndjson');
-    const incomingPath = join(local, 'incoming.ndjson');
-    await writeFile(incomingPath, await readFile(localPath));
-    const reconciliation = new PortableJournalReconciliationService(journals);
-    expect(
-      await reconciliation.reconcile({
-        localPath,
-        incomingPath,
-        aggregateGeneration: 1,
-      }),
-    ).toEqual({ action: 'identical' });
-    await appendFile(
-      incomingPath,
-      `${JSON.stringify(journals.createRecord({ kind: 'message', aggregateId: conversationId, ...message(2, { text: 'tail' }) }))}\n`,
-    );
-    expect(
-      await reconciliation.reconcile({
-        localPath,
-        incomingPath,
-        aggregateGeneration: 1,
-      }),
-    ).toMatchObject({ action: 'accept-append', source: 'incoming' });
-    await writeFile(incomingPath, '<<<<<<< ours\n=======\n>>>>>>> theirs\n');
-    expect(
-      await reconciliation.reconcile({
-        localPath,
-        incomingPath,
-        aggregateGeneration: 1,
-      }),
-    ).toEqual({ action: 'conflict', reason: 'git-markers' });
-    expect(
-      await reconciliation.reconcile({
-        localPath,
-        incomingPath: localPath,
-        aggregateGeneration: 2,
-        tombstone: {
-          generation: 2,
-          lastDigest: 'sha256:dead',
-          deletedAt: '2026-09-17T00:00:00.000Z',
-        },
-      }),
-    ).toEqual({ action: 'keep-deleted', generation: 2 });
-    expect(
-      reconciliation.nextRestoredGeneration({
-        generation: 2,
-        lastDigest: 'sha256:dead',
-        deletedAt: '2026-09-17T00:00:00.000Z',
-      }),
-    ).toBe(3);
-  });
-
   it('projects conversation/task documents and inventories bundles without following symlinks', async () => {
     const conversationId = randomUUID();
     await projections.writeConversation(root, {
@@ -266,74 +194,6 @@ describe('portable append-only history', () => {
     expect(inventory.every((entry) => entry.digest.startsWith('sha256:'))).toBe(true);
     await symlink(join(root, 'conversations', conversationId, 'conversation.md'), join(root, 'conversations', conversationId, 'linked.md'));
     await expect(new PortableHistoryBundleService().inventory(root)).rejects.toThrow('cannot include a symlink');
-  });
-
-  it('projects the legacy compatibility view into portable histories idempotently', async () => {
-    const conversationRef = `conversation:${randomUUID()}`;
-    const taskRef = `task:${randomUUID()}`;
-    const agencyRef = `agency:${randomUUID()}`;
-    const snapshot = ProjectSnapshotSchema.parse({
-      ...EMPTY_PROJECT_SNAPSHOT,
-      conversations: {
-        items: [
-          {
-            ref: conversationRef,
-            title: 'Release',
-            kind: 'agency',
-            surface: 'chat',
-            targetRef: agencyRef,
-            updatedAt: '2026-09-17T12:01:00.000Z',
-            messages: [
-              {
-                ref: `message:${randomUUID()}`,
-                role: 'user',
-                content: 'Ship it',
-                createdAt: '2026-09-17T12:00:00.000Z',
-              },
-            ],
-          },
-        ],
-      },
-      tasks: {
-        items: [
-          {
-            ref: taskRef,
-            type: 'agency',
-            status: 'completed',
-            input: 'Ship it',
-            output: 'Done',
-            agencyRef,
-            createdAt: '2026-09-17T12:00:00.000Z',
-            updatedAt: '2026-09-17T12:02:00.000Z',
-          },
-        ],
-        comments: [
-          {
-            ref: `task-comment:${randomUUID()}`,
-            taskRef,
-            authorType: 'user',
-            body: 'Validated',
-            evidence: [],
-            createdAt: '2026-09-17T12:01:00.000Z',
-          },
-        ],
-        traces: [],
-      },
-    });
-    const projector = new PortableSnapshotHistoryProjector(projections);
-    expect(await projector.project(root, snapshot)).toEqual({
-      conversations: 1,
-      tasks: 1,
-      records: 3,
-    });
-    expect(await projector.project(root, snapshot)).toEqual({
-      conversations: 1,
-      tasks: 1,
-      records: 3,
-    });
-    const inventory = await new PortableHistoryBundleService().inventory(root);
-    expect(inventory.map((entry) => entry.path)).toHaveLength(4);
-    expect((await readFile(join(root, 'conversations', conversationRef.split(':')[1]!, 'messages.ndjson'), 'utf8')).trim().split('\n')).toHaveLength(1);
   });
 
   it('projects history directly from paged database rows without the bounded snapshot', async () => {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, mock } from 'bun:test';
-import { CloudHarnessExecutionService } from '@/server/runner/harness/application/cloud-harness-execution.service';
-import { TypeOrmRunnerJobRepository } from '@/server/runner/outbound/typeorm-runner-job.repository';
+import { CloudHarnessExecutionService } from '@/server/apps/coding-agents/runner/harness/application/cloud-harness-execution.service';
+import { TypeOrmRunnerJobRepository } from '@/server/apps/coding-agents/runner/outbound/typeorm-runner-job.repository';
 
 const envNames = ['RUNNER_TRUSTED_TENANT_IDS', 'RUNNER_TRUSTED_ARTIFACT_DIGESTS', 'CLOUD_MULTI_TENANT_EXECUTION_ENABLED'] as const;
 let previous: Record<string, string | undefined>;

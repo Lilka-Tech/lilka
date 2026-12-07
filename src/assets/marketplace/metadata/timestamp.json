@@ -1,0 +1,15 @@
+{
+  "signed": {
+    "schemaVersion": 1,
+    "version": 105,
+    "expiresAt": "2026-12-09T02:17:15.541Z",
+    "snapshotVersion": 105
+  },
+  "signatures": [
+    {
+      "keyid": "root-1",
+      "algorithm": "EdDSA",
+      "signature": "1omkFvMcn3PNw9V39pcIz_7qB6TcMbehVGyqq7_qbmMp6vDIGd4dGVnu5Myc0TcVirYIQjvLYwRjlqnshHlICA"
+    }
+  ]
+}

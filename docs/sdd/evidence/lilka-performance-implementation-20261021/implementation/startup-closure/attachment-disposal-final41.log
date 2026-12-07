@@ -1,2 +1,0 @@
-PASSED test/harness/desktop/tests/contracts/packaged-restart.test.ts (41 pass, 0 fail) 7243ms
-{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/tests/contracts/packaged-restart.test.ts","passed":41,"failed":0,"artifacts":"/private/tmp/lilka-quality-tYkWPL/artifacts"}]}

@@ -7,10 +7,10 @@ import {
   MarketplaceDownloadTicketEntity,
   MarketplaceListingVersionEntity,
   MarketplacePackageSubmissionEntity,
-} from '@/server/api/marketplace/domain/entities/marketplace.entities';
-import { MarketplaceService } from '@/server/api/marketplace/domain/services/marketplace.service';
-import { MarketplacePackageDeliveryService } from '@/server/api/marketplace/domain/services/marketplace-package-delivery.service';
-import { MarketplaceToolValidatorService } from '@/server/api/marketplace/domain/services/marketplace-tool-validator.service';
+} from '@/server/marketplace/marketplace/domain/entities/marketplace.entities';
+import { MarketplaceService } from '@/server/marketplace/marketplace/domain/services/marketplace.service';
+import { MarketplacePackageDeliveryService } from '@/server/marketplace/marketplace/domain/services/marketplace-package-delivery.service';
+import { MarketplaceToolValidatorService } from '@/server/marketplace/marketplace/domain/services/marketplace-tool-validator.service';
 
 for (const type of ['tool', 'toolPack'] as const)
   it(`${type} submission rejects divergent manifest identity and preserves versioned artifacts`, async () => {

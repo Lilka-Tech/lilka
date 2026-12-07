@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
-import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { SubagentDialogueCoordinator } from '@/server/lilka/messages/domain/services/subagent-dialogue-coordinator.service';
 import type { UUID } from '@/server/shared/types/uuid';

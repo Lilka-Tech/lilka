@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { Queue, Worker } from 'bullmq';
-import { CLOUD_RUN_QUEUE_NAME } from '@/server/api/cloud-tasks/outbound/cloud-run-bullmq.producer';
+import { CLOUD_RUN_QUEUE_NAME } from '@/server/apps/coding-agents/cloud-tasks/outbound/cloud-run-bullmq.producer';
 
 it.skipIf(!process.env.TEST_REDIS_URL)(
   'real BullMQ dispatch accepts canonical queue and UUID job ids',

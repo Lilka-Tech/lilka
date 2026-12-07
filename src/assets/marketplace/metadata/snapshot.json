@@ -1,0 +1,36 @@
+{
+  "signed": {
+    "schemaVersion": 1,
+    "version": 105,
+    "expiresAt": "2027-01-01T02:17:15.541Z",
+    "catalogs": {
+      "index": {
+        "sha256": "27b5c65d8102394e530408d42a651d06147dd9045be69547d2a3f56bb8b9abc9",
+        "version": 105
+      },
+      "agents": {
+        "sha256": "2622b498e56be2c279564e150d215e91bea49a5c9453a0bfdc290ee59faf6e39",
+        "version": 105
+      },
+      "agencies": {
+        "sha256": "24873f6a9663b06986e0f287680db15cee53e2c415c378506340b55ab46948cc",
+        "version": 105
+      },
+      "skills": {
+        "sha256": "0e5730a5ca92da6ce87b86fdc4e4d049f9e778169ec83a3137e10a17f15ccf02",
+        "version": 105
+      },
+      "appearances": {
+        "sha256": "3fa558163916eb2e15522fbf78b723df12e18d50cb90661a0e0a330d8dc7ceca",
+        "version": 105
+      }
+    }
+  },
+  "signatures": [
+    {
+      "keyid": "root-1",
+      "algorithm": "EdDSA",
+      "signature": "TqCFpiSJ0Js3Aecy7Wp5htMIE60An7bYBNMSrU2BO6gz532nvTEPEBWel2tLFyh8nqHKBoAL5H-cqp5p-0J5BA"
+    }
+  ]
+}

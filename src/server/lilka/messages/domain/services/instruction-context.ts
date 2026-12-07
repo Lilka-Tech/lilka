@@ -62,6 +62,9 @@ export function lilkaExecutionInstructionBlock(input: LilkaExecutionContextInput
       ...(input.nativeCapabilities?.length ? [`ACP client capabilities: ${uniqueNames(input.nativeCapabilities).join(', ')}`] : []),
       resource('Skills', skills, input.skillMode),
       resource('MCP servers', mcps, input.mcpMode),
+      ...(input.mcpMode === 'progressive' && mcps.length
+        ? ['MCP tools from these servers are part of the same discovery catalog: find them with search_tools and run them with execute_tool.']
+        : []),
       `Knowledge: ${input.hasKnowledge ? 'retrieved project-scoped context is attached separately' : 'none attached for this request'}`,
       `Memory scopes: USER=${input.hasUserMemory ? 'attached privately' : 'none'}; PROJECT=${input.hasProjectMemory ? 'attached for the active project' : 'none'}. Keep these scopes separate; project context takes precedence for project work.`,
       'This inventory describes Lilka-supplied capabilities. An ACP provider may also supply its own tools independently; report those from the provider tool inventory, never assume they are absent. Discovery mode means resources can be discovered before use; it does not mean no access.',

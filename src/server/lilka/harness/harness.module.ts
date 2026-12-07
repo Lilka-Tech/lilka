@@ -4,7 +4,6 @@ import { HarnessCheckpointService } from '@/server/lilka/harness/application/ser
 import { HarnessCloudBundleService } from '@/server/lilka/harness/application/services/harness-cloud-bundle.service';
 import { HarnessLocationResolver } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
 import { HarnessProjectionRefreshService } from '@/server/lilka/harness/application/services/harness-projection-refresh.service';
-import { HarnessReconciliationService } from '@/server/lilka/harness/application/services/harness-reconciliation.service';
 import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
 import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
@@ -13,27 +12,17 @@ import { KnowledgeLabsModule } from '../knowledge-labs/knowledge-labs.module';
 import { HistoryCaptureCredentialService } from '../memories/domain/services/history-capture-credential.service';
 import { MemoriesModule } from '../memories/memories.module';
 import { ProjectsModule } from '../projects/projects.module';
-import { HarnessProjectionStateEntity } from './domain/entities/harness-projection-state.entity';
-import { HarnessTrustDecisionEntity } from './domain/entities/harness-trust-decision.entity';
-import { HarnessEventJournal } from './domain/services/harness-event-journal.service';
-import { HarnessFilesystemStore } from './domain/services/harness-filesystem.store';
 import { HarnessGitStatusService } from './domain/services/harness-git-status.service';
-import { HarnessManifestParser } from './domain/services/harness-manifest-parser.service';
-import { HarnessMigrationService } from './domain/services/harness-migration.service';
-import { HarnessSecurityService } from './domain/services/harness-security.service';
-import { HarnessTrustPolicy } from './domain/services/harness-trust-policy.service';
 import { PortableDatabaseHistoryImporter } from './history/portable-database-history-importer.service';
 import { PortableDatabaseHistoryProjector } from './history/portable-database-history-projector.service';
 import { PortableHistoryBundleService } from './history/portable-history-bundle.service';
 import { PortableHistoryProjectionService } from './history/portable-history-projection.service';
 import { PortableHistorySanitizer } from './history/portable-history-sanitizer.service';
 import { PortableJournalService } from './history/portable-journal.service';
-import { PortableSnapshotHistoryProjector } from './history/portable-snapshot-history-projector.service';
 import { HarnessHistoryFileController } from './inbound/controllers/harness-history-file.controller';
 import { HarnessRouter } from './inbound/routers/harness.router';
 import { PortableFilesystem } from './portable/portable-filesystem.service';
 import { PortableManifestStore } from './portable/portable-manifest.store';
-import { PortableMigrationService } from './portable/portable-migration.service';
 import { PortableRootResolver } from './portable/portable-root-resolver.service';
 import { PortableSyncStateService } from './portable/portable-sync-state.service';
 import { PortableConfigurationImportService } from './portable-resources/portable-configuration-import.service';
@@ -46,18 +35,14 @@ import { PortableConfigurationStore } from './portable-resources/portable-config
     MemoriesModule,
     forwardRef(() => ProjectsModule),
     forwardRef(() => KnowledgeLabsModule),
-    TypeOrmModule.forFeature([HarnessTrustDecisionEntity, HarnessProjectionStateEntity, TaskCommentEntity, TraceEventEntity, ExecutionTraceEntity]),
+    TypeOrmModule.forFeature([TaskCommentEntity, TraceEventEntity, ExecutionTraceEntity]),
   ],
   providers: [
     HarnessRouter,
     HarnessHistoryFileController,
     HistoryCaptureCredentialService,
-    HarnessSecurityService,
-    HarnessManifestParser,
-    HarnessFilesystemStore,
     PortableFilesystem,
     PortableRootResolver,
-    PortableMigrationService,
     PortableConfigurationStore,
     PortableConfigurationProjectionService,
     PortableConfigurationImportService,
@@ -65,12 +50,8 @@ import { PortableConfigurationStore } from './portable-resources/portable-config
     PortableManifestStore,
     PortableSyncStateService,
     HarnessLocationResolver,
-    HarnessEventJournal,
     HarnessCheckpointService,
-    HarnessTrustPolicy,
     HarnessGitStatusService,
-    HarnessReconciliationService,
-    HarnessMigrationService,
     HarnessProjectionRefreshService,
     ProjectHarnessService,
     HarnessCloudBundleService,
@@ -80,19 +61,14 @@ import { PortableConfigurationStore } from './portable-resources/portable-config
     PortableJournalService,
     PortableHistoryProjectionService,
     PortableHistoryBundleService,
-    PortableSnapshotHistoryProjector,
   ],
   exports: [
-    HarnessFilesystemStore,
     PortableFilesystem,
     PortableRootResolver,
     PortableConfigurationStore,
     HarnessLocationResolver,
-    HarnessEventJournal,
     HarnessCheckpointService,
     HarnessGitStatusService,
-    HarnessReconciliationService,
-    HarnessMigrationService,
     ProjectHarnessService,
     HarnessCloudBundleService,
   ],

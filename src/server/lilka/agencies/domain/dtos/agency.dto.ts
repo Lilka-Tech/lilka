@@ -25,8 +25,3 @@ export const CreateAgencySchema = AgencyBaseSchema.omit({ id: true })
     projectId: UuidSchema.nullable().optional(),
   })
   .strip();
-
-// Persisted legacy snapshots include entity identity and relations. Only configuration fields belong in a version.
-export const AgencySnapshotSchema = CreateAgencySchema.strip();
-
-export type AgencySnapshot = z.infer<typeof AgencySnapshotSchema>;

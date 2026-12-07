@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { startModelFixture } from '../fixtures/model-http/index.ts';
 import { seedQualitySmoke } from '../fixtures/datasets/seed-api.ts';
-import { readCrashSnapshot, crashJournal } from './crash-matrix.mjs';
+import { startModelFixture } from '../fixtures/model-http/index.ts';
+import { crashJournal, readCrashSnapshot } from './crash-matrix.mjs';
 import { messageText } from './quality-smoke.mjs';
 import { assertGenerationResourceDiagnostics } from './resource-diagnostics.mjs';
 export const QUOTA_PREFIX = 'SC19_CONFIRMED_PREFIX';
@@ -33,16 +33,46 @@ export function assertQuotaTerminal({ snapshot, error, resources, events }) {
     storage: resources.storage,
   };
 }
-export function quotaFailureDiagnostic(snapshot){
-  const digest=text=>createHash('sha256').update(text).digest('hex');
-  const info=text=>({characters:text.length,codePoints:[...text].length,utf8Bytes:Buffer.byteLength(text),sha256:digest(text)});
-  const diagnostic={runs:snapshot.runs,messages:snapshot.messages.map(row=>({id:row.id,role:row.role,generationRunId:row.generationRunId,lifecycleStatus:row.lifecycleStatus,...info(messageText(row)),prefix:messageText(row).slice(0,128)})),batches:snapshot.batches.map(row=>({id:row.id,modelCallId:row.modelCallId,partIndexStart:row.partIndexStart,partIndexEnd:row.partIndexEnd,storedDigest:row.digest,actualDigest:digest(row.body),bodyBytes:Buffer.byteLength(row.body)}))};
-  try{
-    const journal=crashJournal(snapshot);diagnostic.journal={...info(journal.text),identity:journal.identity};
-    const canonical=messageText(snapshot.messages.find(row=>row.role==='assistant')??{content:''});
-    let offset=0;while(offset<canonical.length&&offset<journal.text.length&&canonical[offset]===journal.text[offset])offset++;
-    if(canonical!==journal.text)diagnostic.divergence={utf16Offset:offset,canonicalCodePointOffset:[...canonical.slice(0,offset)].length,journalCodePointOffset:[...journal.text.slice(0,offset)].length,canonicalWindow:canonical.slice(Math.max(0,offset-64),offset+64),journalWindow:journal.text.slice(Math.max(0,offset-64),offset+64)};
-  }catch(error){diagnostic.journalFailure=error.message;}
+export function quotaFailureDiagnostic(snapshot) {
+  const digest = (text) => createHash('sha256').update(text).digest('hex');
+  const info = (text) => ({ characters: text.length, codePoints: [...text].length, utf8Bytes: Buffer.byteLength(text), sha256: digest(text) });
+  const diagnostic = {
+    runs: snapshot.runs,
+    messages: snapshot.messages.map((row) => ({
+      id: row.id,
+      role: row.role,
+      generationRunId: row.generationRunId,
+      lifecycleStatus: row.lifecycleStatus,
+      ...info(messageText(row)),
+      prefix: messageText(row).slice(0, 128),
+    })),
+    batches: snapshot.batches.map((row) => ({
+      id: row.id,
+      modelCallId: row.modelCallId,
+      partIndexStart: row.partIndexStart,
+      partIndexEnd: row.partIndexEnd,
+      storedDigest: row.digest,
+      actualDigest: digest(row.body),
+      bodyBytes: Buffer.byteLength(row.body),
+    })),
+  };
+  try {
+    const journal = crashJournal(snapshot);
+    diagnostic.journal = { ...info(journal.text), identity: journal.identity };
+    const canonical = messageText(snapshot.messages.find((row) => row.role === 'assistant') ?? { content: '' });
+    let offset = 0;
+    while (offset < canonical.length && offset < journal.text.length && canonical[offset] === journal.text[offset]) offset++;
+    if (canonical !== journal.text)
+      diagnostic.divergence = {
+        utf16Offset: offset,
+        canonicalCodePointOffset: [...canonical.slice(0, offset)].length,
+        journalCodePointOffset: [...journal.text.slice(0, offset)].length,
+        canonicalWindow: canonical.slice(Math.max(0, offset - 64), offset + 64),
+        journalWindow: journal.text.slice(Math.max(0, offset - 64), offset + 64),
+      };
+  } catch (error) {
+    diagnostic.journalFailure = error.message;
+  }
   return diagnostic;
 }
 async function until(operation, signal) {
@@ -62,8 +92,7 @@ async function until(operation, signal) {
 export async function verifyStorageQuota(context, registerFixture) {
   const { page, client, environment, signal } = context;
   const initial = assertGenerationResourceDiagnostics(await client.messageRouter.queryGenerationResourceDiagnostics.query());
-  if (initial.storage.maxLogicalBytes !== 256 * 1024 || initial.storage.logicalBytes > 224 * 1024)
-    throw Error('SC19_PRIVATE_QUOTA_HEADROOM_REQUIRED');
+  if (initial.storage.maxLogicalBytes !== 256 * 1024 || initial.storage.logicalBytes > 224 * 1024) throw Error('SC19_PRIVATE_QUOTA_HEADROOM_REQUIRED');
   const prompt = 'SC19_SYNTHETIC_EXHAUST_DIAGNOSTIC_QUOTA';
   const fixture = await startModelFixture({
     scenario: {

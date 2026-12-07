@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { BadRequestException } from '@nestjs/common';
-import { MarketplaceEconomicsService } from '@server/api/marketplace/domain/services/marketplace-economics.service';
+import { MarketplaceEconomicsService } from '@server/marketplace/marketplace/domain/services/marketplace-economics.service';
 
 describe('MarketplaceEconomicsService', () => {
   const service = new MarketplaceEconomicsService();

@@ -44,6 +44,7 @@ export type ExecContext = {
   maxBuffer: number;
   settled: boolean;
   timeoutId?: NodeJS.Timeout;
+  abortHandler?: () => void;
 };
 
 export const DEFAULT_MAX_BUFFER = 1024 * 1024;

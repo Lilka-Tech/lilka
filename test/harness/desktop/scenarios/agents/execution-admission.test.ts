@@ -1,5 +1,6 @@
-import { test, expect } from 'bun:test';
-import { ExecutionAdmission, admittedLanguageModel } from '@/server/lilka/messages/domain/services/execution-admission';
+import { expect, test } from 'bun:test';
+import { admittedLanguageModel, ExecutionAdmission } from '@/server/lilka/messages/domain/services/execution-admission';
+
 for (const count of [1, 4, 16, 40])
   test(`SC13 admission bounds ${count} requests across two teams`, async () => {
     const admission = new ExecutionAdmission({ desktop: 3, team: 2, provider: 2, queued: 100 });

@@ -1,10 +1,10 @@
 import JSZip from 'jszip';
 import type { CSSProperties } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useId, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { resolveApiRestOrigin } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
@@ -38,44 +38,6 @@ type AppearanceIconEntityLike = {
 };
 
 const SEMVER_REGEX = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-const MARKETPLACE_OVERLAY_Z_INDEX = 1200;
-
-const backdropStyle: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  background: 'oklch(0.2 0.01 300 / 0.45)',
-  display: 'grid',
-  placeItems: 'center',
-  padding: 'max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left))',
-  overflow: 'auto',
-  zIndex: MARKETPLACE_OVERLAY_Z_INDEX,
-};
-
-const backdropButtonStyle: CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  border: 0,
-  background: 'transparent',
-  cursor: 'default',
-  padding: 0,
-};
-
-const modalStyle: CSSProperties = {
-  width: 'min(720px, 100%)',
-  maxWidth: 'calc(100vw - 16px)',
-  maxHeight: 'calc(100dvh - 16px)',
-  minHeight: 0,
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 10,
-  boxShadow: 'var(--lk-sh-pop)',
-  display: 'flex',
-  flexDirection: 'column',
-  position: 'relative',
-  overflow: 'hidden',
-  outline: 'none',
-};
-
 const labelStyle: CSSProperties = {
   fontSize: 11,
   color: 'var(--lk-fg-3)',
@@ -129,41 +91,9 @@ const typeTabsStyle: CSSProperties = {
 };
 
 const modalBodyStyle: CSSProperties = {
-  flex: '1 1 auto',
-  minHeight: 0,
-  padding: 16,
   display: 'flex',
   flexDirection: 'column',
   gap: 14,
-  overflowY: 'auto',
-};
-
-const modalHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  padding: '14px 16px',
-  borderBottom: '1px solid var(--lk-border)',
-  flexWrap: 'wrap',
-};
-
-const modalTitleStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  fontWeight: 600,
-  fontSize: 13,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const modalFooterStyle: CSSProperties = {
-  padding: 12,
-  borderTop: '1px solid var(--lk-border)',
-  display: 'flex',
-  gap: 8,
-  justifyContent: 'flex-end',
-  flexWrap: 'wrap',
 };
 
 const controlStyle: CSSProperties = {
@@ -172,7 +102,7 @@ const controlStyle: CSSProperties = {
 };
 
 export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }: MarketplacePublishDialogProps) {
-  const dialogRef = useRef<HTMLFormElement>(null);
+  const formId = useId();
   const localClient = trpc.useUtils().client;
   const { getAccessToken } = useAuth();
   const [type, setType] = useState<ListingType>(initialTheme ? 'theme' : 'tool');
@@ -212,20 +142,6 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
   const hookFilesQuery = trpc.hookConfigurationRouter.listDotAgentsHookFiles.useQuery({ projectId }, { enabled: Boolean(projectId) && type === 'hook' });
 
   const busy = isPackaging || isPublishing;
-  const busyRef = useRef(busy);
-  busyRef.current = busy;
-
-  useEffect(() => {
-    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    focusFirstDialogControl(dialogRef.current);
-
-    const onKey = (event: KeyboardEvent) => handleDialogKeydown(event, dialogRef.current, busyRef.current, onClose);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      previouslyFocused?.focus();
-    };
-  }, [onClose]);
 
   const tags = useMemo(
     () =>
@@ -460,51 +376,42 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
   const statusId = errorMessage || busy ? 'marketplace-publish-status' : undefined;
   const describedBy = ['marketplace-publish-description', statusId].filter(Boolean).join(' ');
 
-  const overlay = (
-    <div style={backdropStyle}>
-      <button
-        type="button"
-        aria-label={uiText('console.close.marketplace.publishing.dialog.75937b')}
-        onClick={onClose}
-        disabled={busy}
-        tabIndex={-1}
-        style={backdropButtonStyle}
-      />
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      pending={busy}
+      width={720}
+      describedById={describedBy}
+      title={
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+          <Icon name="Plus" size="sm" aria-hidden="true" />
+          {uiText('components.publish.to.marketplace.2df24a')}
+        </span>
+      }
+      footer={
+        <>
+          <Button size="sm" onClick={onClose} disabled={busy} type="button">
+            {uiText('components.cancel.c111e0')}
+          </Button>
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={busy || Boolean(publication)} type="submit" form={formId}>
+            {busy
+              ? busyLabel
+              : uiText((type === 'tool' || type === 'toolPack') && priceMinor > 0 ? 'components.publish.listing.055d6f' : 'marketplace.publication.openPr')}
+          </Button>
+        </>
+      }
+    >
       <form
-        ref={dialogRef}
-        style={modalStyle}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="marketplace-publish-title"
-        aria-describedby={describedBy}
-        tabIndex={-1}
+        id={formId}
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
           void handleSubmit();
         }}
       >
-        <div style={modalHeaderStyle}>
-          <Icon name="Plus" size="sm" aria-hidden="true" />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div id="marketplace-publish-title" style={modalTitleStyle}>
-              {uiText('components.publish.to.marketplace.2df24a')}
-            </div>
-            <div id="marketplace-publish-description" style={{ marginTop: 3, ...fieldHelpStyle }}>
-              {uiText('console.choose.an.artifact.review.its.public.details.and.submit.55685b')}
-            </div>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            aria-label={uiText('console.close.marketplace.publishing.dialog.75937b')}
-            onClick={onClose}
-            disabled={busy}
-            type="button"
-          >
-            <Icon name="X" size="sm" aria-hidden="true" />
-          </Button>
+        <div id="marketplace-publish-description" style={{ marginBottom: 14, ...fieldHelpStyle }}>
+          {uiText('console.choose.an.artifact.review.its.public.details.and.submit.55685b')}
         </div>
 
         <div style={modalBodyStyle}>
@@ -741,6 +648,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                 <div style={{ display: 'grid', gap: 8 }}>
                   <select
                     className="lk-select lk-control-compact"
+                    aria-label={uiText('marketplace.publish.project.label')}
                     value={projectId}
                     onChange={(event) => {
                       setProjectId(event.target.value);
@@ -757,6 +665,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                   </select>
                   <select
                     className="lk-select lk-control-compact"
+                    aria-label={uiText('marketplace.publish.hooksFile.label')}
                     value={entityId}
                     onChange={(event) => setEntityId(event.target.value)}
                     disabled={!projectId || hookFilesQuery.isLoading}
@@ -776,6 +685,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                 <div style={{ display: 'grid', gap: 8 }}>
                   <select
                     className="lk-select lk-control-compact"
+                    aria-label={uiText('marketplace.publish.project.label')}
                     value={projectId}
                     onChange={(event) => {
                       setProjectId(event.target.value);
@@ -792,6 +702,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                   </select>
                   <select
                     className="lk-select lk-control-compact"
+                    aria-label={artifactLabel(type)}
                     value={entityId}
                     onChange={(event) => setEntityId(event.target.value)}
                     disabled={!projectId || toolCatalog.isLoading}
@@ -1026,21 +937,9 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
             </div>
           )}
         </div>
-
-        <div style={modalFooterStyle}>
-          <Button size="sm" onClick={onClose} disabled={busy} type="button">
-            {uiText('components.cancel.c111e0')}
-          </Button>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={busy || Boolean(publication)} type="submit">
-            {busy
-              ? busyLabel
-              : uiText((type === 'tool' || type === 'toolPack') && priceMinor > 0 ? 'components.publish.listing.055d6f' : 'marketplace.publication.openPr')}
-          </Button>
-        </div>
       </form>
-    </div>
+    </Dialog>
   );
-  return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
 }
 
 /**
@@ -1311,50 +1210,6 @@ function hexToRgb(value: string): { r: number; g: number; b: number } | null {
 
 function rgbToHex(r: number, g: number, b: number): string {
   return `#${[r, g, b].map((value) => value.toString(16).padStart(2, '0')).join('')}`;
-}
-
-function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
-  if (!container) return [];
-  return Array.from(
-    container.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ),
-  ).filter((element) => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true');
-}
-
-function focusFirstDialogControl(dialog: HTMLElement | null) {
-  window.setTimeout(() => {
-    const focusable = getFocusableElements(dialog);
-    const firstTaskControl =
-      focusable.find((element) => !element.getAttribute('aria-label')?.toLowerCase().startsWith(uiText('components.close.dialog.ae0b45').toLowerCase())) ??
-      focusable[0];
-    (firstTaskControl ?? dialog)?.focus();
-  }, 0);
-}
-
-function handleDialogKeydown(event: KeyboardEvent, dialog: HTMLElement | null, busy: boolean, onClose: () => void) {
-  if (event.key === 'Escape') {
-    if (!busy) onClose();
-    return;
-  }
-
-  if (event.key !== 'Tab') return;
-  const focusable = getFocusableElements(dialog);
-  if (focusable.length === 0) {
-    event.preventDefault();
-    dialog?.focus();
-    return;
-  }
-
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
 }
 
 function artifactLabel(type: ListingType): string {

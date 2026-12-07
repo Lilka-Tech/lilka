@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { seedQualitySmoke } from './seed-api';
+
 const agentConfig = (projectId: string, modelId: string, name: string) => ({
   name,
   description: 'Deterministic local workflow/router fixture',

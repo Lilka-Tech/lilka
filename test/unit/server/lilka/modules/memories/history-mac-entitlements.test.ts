@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 it('configures Apple Events for the main bundle without expanding helper entitlements', () => {
-  const config = readFileSync(resolve('src/infrastructure/repo/electron-builder.yml'), 'utf8');
+  const config = readFileSync(resolve('src/infrastructure/repo/configs/electron-builder.yml'), 'utf8');
   const main = readFileSync(resolve('src/assets/packaging/entitlements.mac.plist'), 'utf8');
   const previous = readFileSync(resolve('node_modules/app-builder-lib/templates/entitlements.mac.plist'), 'utf8');
   const keys = (xml: string) => [...xml.matchAll(/<key>([^<]+)<\/key>\s*<true\s*\/>/g)].map((match) => match[1]!).sort();

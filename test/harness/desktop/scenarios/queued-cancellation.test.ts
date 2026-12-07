@@ -1,8 +1,8 @@
-import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
+import { expect, test } from 'bun:test';
 import path from 'node:path';
 import { startModelFixture } from '../fixtures/model-http';
-import { QUEUED_CANCEL_TEXT, assertQueuedCancellationDatabaseOracle, queuedCancellationModelScenario } from './queued-cancellation.mjs';
+import { assertQueuedCancellationDatabaseOracle, QUEUED_CANCEL_TEXT, queuedCancellationModelScenario } from './queued-cancellation.mjs';
 
 const request = (fixture: any, text: string) =>
   fetch(`${fixture.baseUrl}/chat/completions`, {

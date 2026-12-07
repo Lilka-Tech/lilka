@@ -1,4 +1,4 @@
-import { resolveApiRestOrigin } from '@/client/lilka/config';
+import { resolveCodingAgentsRestOrigin } from '@/client/lilka/config';
 import type { TaskLike, TaskStatus } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { AGENCY_KANBAN_TASK_LIMIT } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 
@@ -59,7 +59,7 @@ export async function resolveCloudPlatformAuth(getAccessToken: () => Promise<str
 }
 
 async function cloudTaskApiRequest<T>(path: string, auth: CloudPlatformAuth, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${resolveApiRestOrigin()}${path}`, {
+  const response = await fetch(`${resolveCodingAgentsRestOrigin()}${path}`, {
     ...init,
     headers: {
       authorization: `Bearer ${auth.accessToken}`,

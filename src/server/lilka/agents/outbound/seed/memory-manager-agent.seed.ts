@@ -11,7 +11,6 @@ import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
 import { MEMORY_MANAGER_PROMPT_VERSION, OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT } from './memory-manager-agent.prompt';
 
-export const LEGACY_MEMORY_MANAGER_AGENT_NAME = 'Memory Manager';
 export const MEMORY_MANAGER_AGENT_NAME = 'Operational Memory Curator';
 
 const DEFINITIONS = [
@@ -42,9 +41,7 @@ export class MemoryManagerAgentSeed {
     const agents = await this.queryAgentsUseCase.execute();
     const bootstrapModelId = resolveUniqueConfiguredModelId(agents);
     for (const definition of DEFINITIONS) {
-      const existing =
-        agents.find((agent) => agent.name === definition.name) ??
-        (definition.name === MEMORY_MANAGER_AGENT_NAME ? agents.find((agent) => agent.name === LEGACY_MEMORY_MANAGER_AGENT_NAME) : undefined);
+      const existing = agents.find((agent) => agent.name === definition.name);
       if (existing) {
         if (this.db)
           await recordCurationSeedReview(this.db, {
@@ -54,17 +51,8 @@ export class MemoryManagerAgentSeed {
             expected: definition.prompt,
             observed: existing.systemPrompt ?? '',
           });
-        const migrateIdentity = existing.name === LEGACY_MEMORY_MANAGER_AGENT_NAME;
-        const fillEmptyPrompt = shouldMigrateMemoryManagerPrompt(existing.systemPrompt);
-        if (migrateIdentity || fillEmptyPrompt)
-          await this.updateAgentUseCase.execute(
-            existing.id,
-            {
-              ...(migrateIdentity ? { name: definition.name, type: AgentType.SYSTEM } : {}),
-              ...(fillEmptyPrompt ? { systemPrompt: definition.prompt } : {}),
-            },
-            { nativeIdentityMigration: true },
-          );
+        if (shouldMigrateMemoryManagerPrompt(existing.systemPrompt))
+          await this.updateAgentUseCase.execute(existing.id, { systemPrompt: definition.prompt }, { nativeIdentityMigration: true });
         continue;
       }
       await this.createAgentUseCase.execute(

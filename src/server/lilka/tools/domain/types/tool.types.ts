@@ -85,6 +85,8 @@ export const HttpFetchOptionsSchema = z.object({
   headers: z.record(z.string(), z.string()).optional(),
   body: z.string().optional(),
   timeoutMs: z.number().optional(),
+  /** Reject private/loopback destinations and re-validate every redirect hop. */
+  assertPublicDestination: z.boolean().optional(),
 });
 export type HttpFetchOptions = z.infer<typeof HttpFetchOptionsSchema>;
 

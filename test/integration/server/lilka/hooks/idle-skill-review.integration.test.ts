@@ -82,7 +82,6 @@ describe('idle project skill review lifecycle', () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       idle,
     );
   });

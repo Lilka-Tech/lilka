@@ -23,6 +23,8 @@ const baseAgent = {
 let mutations: Array<Record<string, unknown>> = [];
 
 mock.module('@/client/lilka/service', () => ({
+  codingAgentsTrpc: { cloudTasks: { subscribeAgencyCloudTasks: { useSubscription: () => ({ data: null, error: null, status: 'idle' }) } } },
+  codingAgentsTrpcClient: { cloudTasks: { subscribeAgencyCloudTasks: { subscribe: () => ({ unsubscribe() {} }) } } },
   setApiTokenGetter: () => undefined,
   trpcClient: {},
   apiTrpc: {},

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
-import { encodeSbom } from '../../../scripts/publish-ci-sbom.mjs';
+import { encodeSbom } from '../../../src/infrastructure/repo/scripts/publish-ci-sbom.mjs';
 
 describe('CI SBOM log publication', () => {
   it('preserves the complete document and proves byte integrity after recovery', () => {

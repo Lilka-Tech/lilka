@@ -34,7 +34,6 @@ const MESSAGE_PAYLOAD_FIELDS = [
   'finishReason',
   'contextExclusionReason',
   'supersessionReason',
-  'legacyTimestampPrecision',
 ] as const;
 
 @Injectable()

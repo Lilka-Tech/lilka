@@ -1,10 +1,21 @@
+import type { FastifyCorsOptions } from '@fastify/cors';
 import { Logger as NestLogger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Logger } from 'nestjs-pino';
 
+export interface CreateNestAppCorsOptions {
+  origin?: FastifyCorsOptions['origin'];
+  credentials?: boolean;
+}
+
+export interface CreateNestAppOptions {
+  rawBodyRoutes?: string[];
+  cors?: CreateNestAppCorsOptions | false;
+}
+
 export class CreateNestAppHelper {
-  static async create<TModule>(module: TModule, options: { rawBodyRoutes?: string[] } = {}): Promise<NestFastifyApplication> {
+  static async create<TModule>(module: TModule, options: CreateNestAppOptions = {}): Promise<NestFastifyApplication> {
     const compactLogs = process.env.LILKA_COMPACT_LOGS === 'true';
     if (compactLogs) {
       NestLogger.overrideLogger(['error', 'warn']);
@@ -28,13 +39,18 @@ export class CreateNestAppHelper {
     }
 
     app.useLogger(app.get(Logger));
-
-    app.enableCors({
-      origin: true,
-      methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
-      credentials: true,
-    });
+    CreateNestAppHelper.configureCors(app, options.cors);
 
     return app;
+  }
+
+  private static configureCors(app: NestFastifyApplication, option: CreateNestAppOptions['cors']): void {
+    const cors = option ?? { origin: true, credentials: false };
+    if (cors === false) return;
+    app.enableCors({
+      origin: cors.origin ?? true,
+      methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
+      credentials: cors.credentials ?? false,
+    });
   }
 }

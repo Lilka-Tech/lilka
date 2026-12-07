@@ -82,6 +82,8 @@ describe('deterministic main chat context without a configured System 1', () => 
       enrichMetadata: mock(async () => {
         throw new Error('SYSTEM_ONE_MUST_NOT_BE_CALLED');
       }),
+      toolErrors: mock(() => 0),
+      clear: mock(() => {}),
     };
     const sink = new ScopedLifecycleSink(
       db,
@@ -90,8 +92,8 @@ describe('deterministic main chat context without a configured System 1', () => 
       undefined,
       undefined,
       undefined,
-      undefined,
       engine as never,
+      undefined,
     );
     const result = await new ScopedConversationContextPlanExecutor(sink, content).execute({
       projectId: project,

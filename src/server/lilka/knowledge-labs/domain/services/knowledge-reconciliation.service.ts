@@ -73,7 +73,7 @@ export class KnowledgeReconciliationService implements OnModuleInit {
       }
       await manager.query(
         `UPDATE knowledge_source_entity SET status = CASE WHEN publishedVersionId IS NOT NULL THEN 'ready' ELSE 'stale' END
-         WHERE status IN ('extracting','indexing','processing')
+         WHERE status IN ('extracting','indexing')
            AND NOT EXISTS (SELECT 1 FROM knowledge_ingestion_job_entity j WHERE j.sourceId = knowledge_source_entity.id AND j.status = 'running')`,
       );
       await manager.query('UPDATE knowledge_source_entity SET syncEnabled = 0 WHERE syncEnabled != 0');

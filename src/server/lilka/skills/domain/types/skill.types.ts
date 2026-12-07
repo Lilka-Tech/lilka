@@ -129,24 +129,15 @@ export type SkillCreateData = z.infer<typeof SkillDto.CreateInput> & {
   operationKey?: string;
   learningProvenance?: import('../services/skill-learning-provenance').SkillLearningProvenance;
   installationOrigin?: 'system' | 'downloaded' | 'local';
-  promptTemplate?: string;
   originProjectId?: string | null;
   originCapabilityId?: string | null;
   clonedFromSkillId?: string | null;
   clonedFromVersion?: string | null;
   clonedAt?: Date | null;
 };
-export type SkillUpdateData = z.infer<typeof SkillDto.UpdateInput> & { promptTemplate?: string; installationOrigin?: 'system' | 'downloaded' | 'local' };
+export type SkillUpdateData = z.infer<typeof SkillDto.UpdateInput> & { installationOrigin?: 'system' | 'downloaded' | 'local' };
 export type SkillFileCreateData = z.infer<typeof SkillDto.CreateSkillFileInput>;
 export type SkillFileUpdateData = z.infer<typeof SkillDto.UpdateSkillFileInput>;
-
-export const SkillRecordSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string().optional(),
-  promptTemplate: z.string().optional(),
-});
-export type SkillRecord = z.infer<typeof SkillRecordSchema>;
 
 export const ManifestScriptSchema = z.object({
   name: z.string(),

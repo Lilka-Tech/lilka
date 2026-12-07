@@ -1,3 +1,0 @@
-PASSED test/harness/desktop/scenarios/agents/receipts-pending-cas.test.ts (1 pass, 0 fail) 598ms
-PASSED test/harness/desktop/scenarios/backend/memory-outbox-crash.test.ts (1 pass, 0 fail) 782ms
-{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/scenarios/agents/receipts-pending-cas.test.ts","passed":1,"failed":0,"artifacts":"/private/tmp/lilka-quality-6ZouNS/artifacts"},{"status":"passed","file":"test/harness/desktop/scenarios/backend/memory-outbox-crash.test.ts","passed":1,"failed":0,"artifacts":"/private/tmp/lilka-quality-aZgrU5/artifacts"}]}

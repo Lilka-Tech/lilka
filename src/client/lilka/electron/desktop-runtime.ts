@@ -28,6 +28,29 @@ export function resolveDesktopPlatformApiOrigin(packaged: boolean, configured = 
     throw new Error('Invalid platform origin');
   return url.origin;
 }
+
+/** Trusted origin for the first-party coding-agents app. */
+export function resolveDesktopCodingAgentsOrigin(packaged: boolean, configured = process.env.LILKA_CODING_AGENTS_API_URL): string {
+  const value = configured?.trim() || (packaged ? 'https://coding.lilka.tech' : 'http://127.0.0.1:3003');
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('Invalid coding agents origin');
+  }
+  if (
+    url.username ||
+    url.password ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash ||
+    !['http:', 'https:'].includes(url.protocol) ||
+    (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
+  )
+    throw new Error('Invalid coding agents origin');
+  return url.origin;
+}
+
 export const DESKTOP_PORT = 3000;
 export const DESKTOP_HEALTH_TIMEOUT_MS = 15_000;
 export const DESKTOP_STARTUP_TIMEOUT_MS = 45_000;
@@ -243,6 +266,7 @@ function stopOwnedProcess(child: ChildProcess, platform: NodeJS.Platform, spawnI
 
 export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): Promise<DesktopRuntimeController> {
   const platformApiOrigin = resolveDesktopPlatformApiOrigin(options.packaged ?? false);
+  const codingAgentsApiOrigin = resolveDesktopCodingAgentsOrigin(options.packaged ?? false);
   const platform = options.platform ?? process.platform;
   const arch = options.arch ?? process.arch;
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -303,6 +327,7 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
       LILKA_DESKTOP_RUNTIME: 'true',
       LILKA_APP_VERSION: options.version,
       LILKA_PLATFORM_API_URL: platformApiOrigin,
+      LILKA_CODING_AGENTS_API_URL: codingAgentsApiOrigin,
       LILKA_DESKTOP_PARENT_PID: String(process.pid),
       LILKA_DATA_DIR: options.userDataPath,
       LILKA_DATABASE_PATH: process.env.LILKA_DATABASE_PATH ? path.resolve(process.env.LILKA_DATABASE_PATH) : path.join(options.userDataPath, 'lilka.db'),

@@ -1,8 +1,7 @@
 import { type CSSProperties, useCallback, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
+import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { t as uiText } from '@/client/lilka/i18n';
 import { isElectron } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
@@ -10,51 +9,7 @@ import { useDesktopSources } from '../hooks/useDesktopSources';
 import { useMediaDevices } from '../hooks/useMediaDevices';
 import { globalRecordingSessionManager } from '../state/globalRecordingSessionManager';
 
-const overlayStyle: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  zIndex: 1200,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  background: 'rgba(0, 0, 0, 0.6)',
-  backdropFilter: 'blur(8px)',
-  padding: 24,
-};
-
-const modalStyle: CSSProperties = {
-  width: 'min(680px, calc(100vw - 48px))',
-  maxHeight: 'calc(100vh - 80px)',
-  display: 'flex',
-  flexDirection: 'column',
-  background: 'var(--lk-bg)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 16,
-  overflow: 'hidden',
-  boxShadow: '0 24px 80px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255,255,255,0.04) inset',
-};
-
-const headerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  padding: '16px 20px',
-  borderBottom: '1px solid var(--lk-border)',
-};
-
-const titleStyle: CSSProperties = {
-  fontSize: 15,
-  fontWeight: 700,
-  color: 'var(--lk-fg)',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-};
-
 const bodyStyle: CSSProperties = {
-  flex: 1,
-  overflow: 'auto',
-  padding: 20,
   display: 'flex',
   flexDirection: 'column',
   gap: 20,
@@ -129,16 +84,6 @@ const micRowSelectedStyle: CSSProperties = {
   background: 'color-mix(in oklab, var(--lk-accent-soft) 40%, var(--lk-bg-2))',
 };
 
-const footerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'flex-end',
-  gap: 10,
-  padding: '14px 20px',
-  borderTop: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-};
-
 const recordButtonStyle: CSSProperties = {
   background: '#ef4444',
   color: '#fff',
@@ -159,20 +104,7 @@ interface RecordingSetupModalProps {
   onClose: () => void;
 }
 
-const selectStyle: CSSProperties = {
-  width: '100%',
-  height: 36,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg)',
-  padding: '0 10px',
-  fontSize: 12.5,
-  outline: 'none',
-};
-
 export function RecordingSetupModal({ projectId: initialProjectId, onClose }: RecordingSetupModalProps) {
-  const modalRef = useModalFocus(true, onClose);
   const electron = isElectron();
   const { audioDevices, permission, requestPermission } = useMediaDevices();
   const desktopSources = useDesktopSources();
@@ -225,136 +157,19 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
     onClose();
   }, [canStart, selectedProjectId, selectedSourceIds, selectedMicIds, sources.sources, audioDevices, onClose]);
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    },
-    [onClose],
-  );
-
-  return createPortal(
-    // biome-ignore lint/a11y/noStaticElementInteractions: modal backdrop that closes on click/Escape; inner dialog holds the accessible role
-    <div style={overlayStyle} onClick={onClose} onKeyDown={handleKeyDown} role="presentation">
-      <div
-        style={modalStyle}
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
-        ref={modalRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={uiText('projects.configure.recording.f99d3d')}
-      >
-        <div style={headerStyle}>
-          <div style={titleStyle}>
-            <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#ef4444' }} />
-
-            {uiText('projects.new.recording.8ae8cd')}
-          </div>
-          <Button variant="ghost" size="sm" iconOnly aria-label={uiText('components.close.7b2006')} onClick={onClose}>
-            <Icon name="X" size="sm" />
-          </Button>
-        </div>
-
-        <div style={bodyStyle}>
-          {/* Project selector */}
-          <section>
-            <div style={sectionLabelStyle}>{uiText('console.project.a29580')}</div>
-            <select
-              className="lk-select lk-control-compact"
-              value={selectedProjectId}
-              onChange={(e) => setSelectedProjectId(e.target.value)}
-              aria-label={uiText('components.select.project.3d8174')}
-            >
-              <option value="">{uiText('projects.select.a.project.6cf95c')}</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </section>
-
-          {/* Desktop Sources */}
-          {electron ? (
-            <section>
-              <div style={sectionLabelStyle}>{uiText('components.screens.and.windows.4a343a')}</div>
-              {sources.loading ? (
-                <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>{uiText('projects.loading.available.sources.fc0b6f')}</div>
-              ) : desktopSources.error || !desktopSources.hasAccess || sources.sources.length === 0 ? (
-                <div role={desktopSources.error ? 'alert' : 'status'} style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>
-                  <p>
-                    {uiText(
-                      desktopSources.error ? 'recording.sources.error' : !desktopSources.hasAccess ? 'recording.sources.denied' : 'recording.sources.empty',
-                    )}
-                  </p>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => void desktopSources.refresh()}>
-                    {uiText('recording.sources.retry')}
-                  </Button>
-                </div>
-              ) : (
-                <div style={gridStyle}>
-                  {sources.sources.map((source) => {
-                    const selected = selectedSourceIds.has(source.id);
-                    return (
-                      <button
-                        key={source.id}
-                        type="button"
-                        onClick={() => toggleSource(source.id)}
-                        style={selected ? sourceCardSelectedStyle : sourceCardStyle}
-                      >
-                        {source.thumbnail ? (
-                          <img src={source.thumbnail} alt={source.name} style={thumbStyle} />
-                        ) : (
-                          <div style={{ ...thumbStyle, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <Icon name={source.isScreen ? 'Film' : 'Box'} size="lg" />
-                          </div>
-                        )}
-                        <span style={sourceNameStyle}>{source.name}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-          ) : (
-            <section>
-              <div style={sectionLabelStyle}>{uiText('components.screen.dd2f48')}</div>
-              <div style={{ fontSize: 12, color: 'var(--lk-fg-2)', padding: '8px 0' }}>
-                {uiText('projects.the.browser.will.ask.you.to.select.a.screen.f62f92')}
-              </div>
-            </section>
-          )}
-
-          {/* Microphones */}
-          <section>
-            <div style={sectionLabelStyle}>{uiText('components.microphones.2096c4')}</div>
-            {permission !== 'granted' ? (
-              <Button variant="default" size="sm" onClick={() => void requestPermission()}>
-                <Icon name="Music" size="sm" /> {uiText('components.allow.microphone.access.09a134')}
-              </Button>
-            ) : audioDevices.length === 0 ? (
-              <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>{uiText('projects.no.microphone.found.dd8734')}</div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {audioDevices.map((device) => {
-                  const selected = selectedMicIds.has(device.deviceId);
-                  return (
-                    <button key={device.deviceId} type="button" onClick={() => toggleMic(device.deviceId)} style={selected ? micRowSelectedStyle : micRowStyle}>
-                      <Icon name="Music" size="sm" style={{ color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
-                      <span style={{ flex: 1, fontSize: 12.5, fontWeight: 500, color: 'var(--lk-fg)', textAlign: 'left' }}>
-                        {device.label || uiText('projects.microphone.147eac', { value0: device.deviceId.slice(0, 6) })}
-                      </span>
-                      {selected ? <Icon name="Check" size="sm" style={{ color: 'var(--lk-accent)' }} /> : null}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        </div>
-
-        <div style={footerStyle}>
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      size="lg"
+      title={
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#ef4444' }} />
+          {uiText('projects.new.recording.8ae8cd')}
+        </span>
+      }
+      footer={
+        <>
           <Button variant="ghost" size="sm" onClick={onClose}>
             {uiText('components.cancel.c111e0')}
           </Button>
@@ -368,9 +183,101 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
 
             {uiText('projects.start.recording.550bef')}
           </button>
-        </div>
+        </>
+      }
+    >
+      <div style={bodyStyle}>
+        {/* Project selector */}
+        <section>
+          <div style={sectionLabelStyle}>{uiText('console.project.a29580')}</div>
+          <select
+            className="lk-select lk-control-compact"
+            value={selectedProjectId}
+            onChange={(e) => setSelectedProjectId(e.target.value)}
+            aria-label={uiText('components.select.project.3d8174')}
+          >
+            <option value="">{uiText('projects.select.a.project.6cf95c')}</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </section>
+
+        {/* Desktop Sources */}
+        {electron ? (
+          <section>
+            <div style={sectionLabelStyle}>{uiText('components.screens.and.windows.4a343a')}</div>
+            {sources.loading ? (
+              <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>{uiText('projects.loading.available.sources.fc0b6f')}</div>
+            ) : desktopSources.error || !desktopSources.hasAccess || sources.sources.length === 0 ? (
+              <div role={desktopSources.error ? 'alert' : 'status'} style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>
+                <p>
+                  {uiText(
+                    desktopSources.error ? 'recording.sources.error' : !desktopSources.hasAccess ? 'recording.sources.denied' : 'recording.sources.empty',
+                  )}
+                </p>
+                <Button type="button" variant="ghost" size="sm" onClick={() => void desktopSources.refresh()}>
+                  {uiText('recording.sources.retry')}
+                </Button>
+              </div>
+            ) : (
+              <div style={gridStyle}>
+                {sources.sources.map((source) => {
+                  const selected = selectedSourceIds.has(source.id);
+                  return (
+                    <button key={source.id} type="button" onClick={() => toggleSource(source.id)} style={selected ? sourceCardSelectedStyle : sourceCardStyle}>
+                      {source.thumbnail ? (
+                        <img src={source.thumbnail} alt={source.name} style={thumbStyle} />
+                      ) : (
+                        <div style={{ ...thumbStyle, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <Icon name={source.isScreen ? 'Film' : 'Box'} size="lg" />
+                        </div>
+                      )}
+                      <span style={sourceNameStyle}>{source.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        ) : (
+          <section>
+            <div style={sectionLabelStyle}>{uiText('components.screen.dd2f48')}</div>
+            <div style={{ fontSize: 12, color: 'var(--lk-fg-2)', padding: '8px 0' }}>
+              {uiText('projects.the.browser.will.ask.you.to.select.a.screen.f62f92')}
+            </div>
+          </section>
+        )}
+
+        {/* Microphones */}
+        <section>
+          <div style={sectionLabelStyle}>{uiText('components.microphones.2096c4')}</div>
+          {permission !== 'granted' ? (
+            <Button variant="default" size="sm" onClick={() => void requestPermission()}>
+              <Icon name="Music" size="sm" /> {uiText('components.allow.microphone.access.09a134')}
+            </Button>
+          ) : audioDevices.length === 0 ? (
+            <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>{uiText('projects.no.microphone.found.dd8734')}</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {audioDevices.map((device) => {
+                const selected = selectedMicIds.has(device.deviceId);
+                return (
+                  <button key={device.deviceId} type="button" onClick={() => toggleMic(device.deviceId)} style={selected ? micRowSelectedStyle : micRowStyle}>
+                    <Icon name="Music" size="sm" style={{ color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
+                    <span style={{ flex: 1, fontSize: 12.5, fontWeight: 500, color: 'var(--lk-fg)', textAlign: 'left' }}>
+                      {device.label || uiText('projects.microphone.147eac', { value0: device.deviceId.slice(0, 6) })}
+                    </span>
+                    {selected ? <Icon name="Check" size="sm" style={{ color: 'var(--lk-accent)' }} /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
-    </div>,
-    document.body,
+    </Dialog>
   );
 }

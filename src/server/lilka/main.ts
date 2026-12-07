@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { AppRouterHost } from 'nestjs-trpc';
 import { CreateNestAppHelper } from '@/server/shared/helpers/create-nest-app.helper';
 import { installHttpOwnership } from '@/server/shared/helpers/http/install-http-ownership';
+import { isAllowedLocalHost, isAllowedLocalOrigin } from '@/server/shared/helpers/http/local-origin-policy';
 import { attachLocalSubscriptions } from '@/server/shared/helpers/http/local-subscriptions';
 import { NestShutdownHelper } from '@/server/shared/helpers/nest-shutdown.helper';
 import { AppModule } from './app.module';
@@ -24,8 +25,17 @@ process.once('unhandledRejection', (error) => exitAfterFatalError('unhandledReje
 
 async function bootstrap() {
   const startedAt = performance.now();
-  const app = await CreateNestAppHelper.create(AppModule);
-  installHttpOwnership(app.getHttpAdapter().getInstance());
+  const app = await CreateNestAppHelper.create(AppModule, {
+    cors: {
+      origin: (origin, callback) => callback(null, isAllowedLocalOrigin(origin)),
+      credentials: true,
+    },
+  });
+  const fastify = app.getHttpAdapter().getInstance();
+  fastify.addHook('onRequest', async (request, reply) => {
+    if (!isAllowedLocalHost(request.headers.host)) await reply.code(403).send({ error: 'FORBIDDEN_HOST' });
+  });
+  installHttpOwnership(fastify);
   NestShutdownHelper.register(app);
 
   // The desktop runtime owns local project data (including traces and prompts).

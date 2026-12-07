@@ -177,7 +177,8 @@ export class MessageRouter {
       const agent = await this.agents.queryAgentById(data.agentId);
       assertAgentProjectScope(agent, data.projectId);
       return diagnoseExecutor(agent);
-    } catch {
+    } catch (error) {
+      this.logger.warn(`executor readiness unavailable agentId=${data.agentId}: ${error instanceof Error ? error.message : String(error)}`);
       return { status: 'unavailable' as const, source: 'configuration' as const, checkedAt: Date.now(), tested: false as const, resources: [] };
     }
   }

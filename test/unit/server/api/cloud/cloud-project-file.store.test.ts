@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { CloudProjectFileStore } from '@/server/api/cloud/outbound/cloud-project-file.store';
+import { CloudProjectFileStore } from '@/server/apps/coding-agents/cloud/outbound/cloud-project-file.store';
 
 // Spec anchor: CLOUD-16 (IF o sync é interrompido no meio THEN the system SHALL manter a fonte da
 // verdade consistente e permitir retomar sem corromper arquivos parcialmente enviados) — atomic

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { RestTenantContextService } from '@server/api/cloud/inbound/rest-tenant-context.service';
+import { RestTenantContextService } from '@server/apps/coding-agents/cloud/inbound/rest-tenant-context.service';
 
 describe('API key tenant isolation', () => {
   const context = new RestTenantContextService(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { TypeOrmCloudHarnessSessionRepository } from '@/server/runner/harness/outbound/typeorm-cloud-harness-session.repository';
+import { TypeOrmCloudHarnessSessionRepository } from '@/server/apps/coding-agents/runner/harness/outbound/typeorm-cloud-harness-session.repository';
 
 describe('TypeOrmCloudHarnessSessionRepository', () => {
   it('bootstraps a running harness session keyed by runId', async () => {

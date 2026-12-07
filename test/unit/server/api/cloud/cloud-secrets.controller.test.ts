@@ -3,10 +3,10 @@ import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { EntitlementPolicy } from '@/server/api/billing/domain/services/entitlement.policy';
-import { SecretManagementService } from '@/server/api/cloud/domain/services/secret-management.service';
-import { SecretVaultJournalService } from '@/server/api/cloud/domain/services/secret-vault-journal.service';
-import { CloudSecretsController } from '@/server/api/cloud/inbound/cloud-secrets.controller';
-import { RestTenantContextService } from '@/server/api/cloud/inbound/rest-tenant-context.service';
+import { SecretVaultJournalService } from '@/server/api/shared/secrets/secret-vault-journal.service';
+import { SecretManagementService } from '@/server/apps/coding-agents/cloud/domain/services/secret-management.service';
+import { CloudSecretsController } from '@/server/apps/coding-agents/cloud/inbound/cloud-secrets.controller';
+import { RestTenantContextService } from '@/server/apps/coding-agents/cloud/inbound/rest-tenant-context.service';
 
 test('cloud secret HTTP requires tenant permission and Pro writes; refuses identity overrides and reveals no value', async () => {
   const id = '11111111-1111-4111-8111-111111111111';

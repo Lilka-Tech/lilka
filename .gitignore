@@ -1,13 +1,13 @@
 node_modules
+/.ai-memory.toml
 .stryker-tmp
 reports/
 dist
 node_modules/
 .*
-!.github/
-!.fallowrc.json
-!.github/**
-!src/infrastructure/env/.env.example
+!src/infrastructure/repo/configs/.fallowrc.json
+!test/fixtures/knowledge/.gitattributes
+!src/infrastructure/deploy/env/.env.example
 !src/client/lilka/.env.example
 !src/client/lilka/.env.production
 !src/infrastructure/native/harness-fs/.cargo/
@@ -21,7 +21,6 @@ node_modules/
 /test-results/
 /.playwright-cli/
 /.DS_Store
-docs/superpowers/
 .superpowers/
 qa/
 .playwright-mcp/
@@ -33,24 +32,9 @@ dist-runner/
 src/client/lilka/dist-electron/
 test/e2e/lilka/chat/.server-url
 test/e2e/lilka/agency/.server-url
-docs/
-!docs/
-docs/*
-!docs/sdd/
-!docs/sdd/*.md
-!docs/testing/
-!docs/testing/sharing*.md
-!docs/README.md
-!docs/DEVELOPMENT.md
-!docs/desktop-server/
-!docs/desktop-server/**
 !.agents/
 !.agents/lilka/
 !.agents/lilka/README.md
-!docs/agent-guides/
-docs/agent-guides/*
-!docs/agent-guides/lilka-execution-workflows.md
-graphify-out/
 
 /src/infrastructure/native/harness-fs/target/
 /src/infrastructure/native/test-runner/target/
@@ -70,3 +54,6 @@ src/client/lilka/dist-electron-dev/
 # Python bytecode caches
 __pycache__/
 *.pyc
+dist-coding-agents/
+src/server/apps/coding-agents/ui/dist/
+src/server/apps/coding-agents/ui/node_modules/

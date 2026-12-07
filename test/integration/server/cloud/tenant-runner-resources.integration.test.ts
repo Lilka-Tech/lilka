@@ -6,11 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Queue } from 'bullmq';
 import IORedis from 'ioredis';
-import { EncryptedFileVault } from '@/server/api/cloud/domain/services/secret-vault.service';
-import { CloudPublishedBundleStore } from '@/server/api/cloud/outbound/cloud-published-bundle.store';
-import { LocalCloudArtifactStore } from '@/server/api/cloud/outbound/local-cloud-artifact.store';
-import { TenantFileVault } from '@/server/api/cloud/outbound/tenant-file-vault';
-import { CLOUD_RUN_QUEUE_NAME, CloudRunBullmqProducer } from '@/server/api/cloud-tasks/outbound/cloud-run-bullmq.producer';
+import { EncryptedFileVault } from '@/server/api/shared/secrets/secret-vault.service';
+import { CloudPublishedBundleStore } from '@/server/apps/coding-agents/cloud/outbound/cloud-published-bundle.store';
+import { LocalCloudArtifactStore } from '@/server/apps/coding-agents/cloud/outbound/local-cloud-artifact.store';
+import { TenantFileVault } from '@/server/apps/coding-agents/cloud/outbound/tenant-file-vault';
+import { CLOUD_RUN_QUEUE_NAME, CloudRunBullmqProducer } from '@/server/apps/coding-agents/cloud-tasks/outbound/cloud-run-bullmq.producer';
 
 test('control plane and tenant roots interoperate without exposing peer files or keys', async () => {
   const root = await mkdtemp(join(tmpdir(), 'lilka-runner-roots-'));

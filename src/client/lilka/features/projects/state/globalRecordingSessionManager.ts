@@ -374,6 +374,7 @@ class GlobalRecordingSessionManager {
     this.updateSnapshot(sessionId, { state: 'saving' });
 
     const blob = await stopMediaRecorder(recorder, runtime.chunks);
+    runtime.chunks.length = 0;
     runtime.recorder = null;
     this.releaseStreams(runtime);
 

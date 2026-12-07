@@ -2,7 +2,7 @@ import { createHash, createPublicKey, verify } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
-const PINNED_ROOT_JWK = { crv: 'Ed25519', x: 'pIFYBe2Bx4LdmmKwCfBBEQjIxiH92EFiVcEENNBwQFw', kty: 'OKP' } as const;
+export const PINNED_ROOT_JWK = { crv: 'Ed25519', x: 't7iaXEjw7bGNxtVoJUfb1CmAeX2Dg1Y5eKncSFpXWHE', kty: 'OKP' } as const;
 const EnvelopeSchema = z.object({
   signed: z.record(z.string(), z.unknown()),
   signatures: z.array(z.object({ keyid: z.string(), algorithm: z.literal('EdDSA'), signature: z.string() })).min(1),

@@ -4,10 +4,13 @@ import { MODULE_METADATA } from '@nestjs/common/constants';
 import { Test } from '@nestjs/testing';
 import { EntitlementPolicy } from '@/server/api/billing/domain/services/entitlement.policy';
 import { UsageLedgerService } from '@/server/api/billing/domain/services/usage-ledger.service';
-import { CloudModule } from '@/server/api/cloud/cloud.module';
-import { CloudProjectMembershipContract, CloudSharingEntitlementContract } from '@/server/api/cloud/domain/contracts/cloud-project-access.contract';
-import { CloudStorageLedgerContract } from '@/server/api/cloud/domain/contracts/cloud-storage-ledger.contract';
 import { ProjectMembershipService } from '@/server/api/projects/domain/services/project-membership.service';
+import { CloudModule } from '@/server/apps/coding-agents/cloud/cloud.module';
+import {
+  CloudProjectMembershipContract,
+  CloudSharingEntitlementContract,
+} from '@/server/apps/coding-agents/cloud/domain/contracts/cloud-project-access.contract';
+import { CloudStorageLedgerContract } from '@/server/apps/coding-agents/cloud/domain/contracts/cloud-storage-ledger.contract';
 
 test.each([
   [CloudProjectMembershipContract, ProjectMembershipService],

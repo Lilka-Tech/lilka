@@ -27,7 +27,7 @@ describe('harness tool Nest providers', () => {
     }).compile();
     try {
       for (const token of [UserHookTools, HookTools, HarnessTools]) module.get(token).registerAll();
-      expect(registered.size).toBe(15);
+      expect(registered.size).toBe(14);
       expect([...registered.values()].every((tool) => typeof tool.execute === 'function')).toBe(true);
     } finally {
       await module.close();

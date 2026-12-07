@@ -6,6 +6,9 @@ import type { INestApplication } from '@nestjs/common';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
+import { GoalContinuationService } from '@/server/lilka/goals/domain/services/goal-continuation.service';
+import { ConversationGenerationRunService } from '@/server/lilka/messages/domain/services/conversation-generation-run.service';
+import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
 
 /**
  * Boots the real AppModule against a brand-new SQLite file. This is the gate
@@ -46,8 +49,6 @@ describe('AppModule fresh SQLite boot', () => {
       'hook_action_entity',
       'execution_trace_entity',
       'trace_event_entity',
-      'harness_trust_decision',
-      'harness_projection_state',
       'history_capture_coverage',
       'history_capture_segment',
       'acp_subagent_team_plan',
@@ -66,5 +67,11 @@ describe('AppModule fresh SQLite boot', () => {
     const dataSource = app.get(DataSource);
     expect(dataSource.isInitialized).toBe(true);
     expect(app.getHttpAdapter()).toBeDefined();
+  });
+
+  it('wires goal continuation and the conversation run settlement bus', () => {
+    expect(app.get(GoalContinuationService)).toBeDefined();
+    expect((app.get(ConversationGenerationRunService) as unknown as { runSettlementBus?: unknown }).runSettlementBus).toBeDefined();
+    expect((app.get(GenerateConversationStreamUseCase) as unknown as { goalCommand?: unknown }).goalCommand).toBeDefined();
   });
 });

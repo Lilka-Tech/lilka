@@ -8,7 +8,6 @@ export type SkillCompensationSnapshot = {
   projectId: string;
   name: string;
   description: string;
-  promptTemplate: string | null;
   groupId: string | null;
   installationOrigin: 'system' | 'downloaded' | 'local';
   clonedFromSkillId: string | null;
@@ -33,7 +32,6 @@ export async function captureSkillCompensationSnapshot(manager: EntityManager, s
     projectId,
     name: skill.name,
     description: skill.description,
-    promptTemplate: skill.promptTemplate ?? null,
     groupId: skill.groupId ?? null,
     installationOrigin: skill.installationOrigin,
     clonedFromSkillId: skill.clonedFromSkillId ?? null,

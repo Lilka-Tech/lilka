@@ -37,8 +37,6 @@ export namespace TaskDto {
       parentStepId: z.string().nullable().optional(),
       agentId: z.string().nullable().optional(),
       agentName: z.string().nullable().optional(),
-      agentVersionId: z.string().nullable().optional(),
-      agentVersionLabel: z.string().nullable().optional(),
       input: z.string(),
       output: z.string().nullable().optional(),
       status: z.enum(['running', 'completed', 'failed', 'skipped']),
@@ -48,13 +46,11 @@ export namespace TaskDto {
       validation: StepExecutionValidation.optional(),
     })
     .strict();
-  export const AgentVersionSnapshot = z
+  export const AgentIdentitySnapshot = z
     .object({
       stepId: z.string(),
       agentId: z.string().nullable(),
       agentName: z.string().nullable(),
-      agentVersionId: z.string().nullable().optional(),
-      agentVersionLabel: z.string().nullable().optional(),
     })
     .strict();
   export const WorkspaceContext = z
@@ -109,8 +105,6 @@ export namespace TaskDto {
     workspaceStrategy: WorkspaceStrategyEnum.optional(),
     workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
     workspace: WorkspaceRequestSchema.optional(),
-    /** @deprecated Compatibility with pre-workspace-request clients. */
-    newWorktreeBaseBranches: z.record(z.string(), z.string()).optional(),
     executionVenue: ExecutionVenueEnum.optional(),
     platformAuth: PlatformAuthInput.optional(),
   });
@@ -275,7 +269,7 @@ export namespace TaskDto {
       spawnedByTaskId: z.string().nullable().optional(),
       completedStepIds: z.string().array().nullish(),
       stepExecutions: StepExecutionRecord.array().nullish(),
-      agentVersions: AgentVersionSnapshot.array().nullish(),
+      agentVersions: AgentIdentitySnapshot.array().nullish(),
       context: WorkspaceContext.nullish(),
       useWorktree: z.boolean().optional(),
       worktreeBaseBranch: z.string().nullable().optional(),
