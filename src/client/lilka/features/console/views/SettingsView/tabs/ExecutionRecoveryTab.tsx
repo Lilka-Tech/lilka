@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { includeUserContextLimit?: boolean } = {}) {
   const utils = trpc.useUtils();
@@ -26,7 +27,7 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
   return (
     <section style={{ maxWidth: 760, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ padding: 16, border: '1px solid var(--lk-border)', borderRadius: 10, background: 'var(--lk-panel)' }}>
-        <label className="lk-checkbox-label" style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+        <Inline className="lk-checkbox-label" as="label" align="start" gap={10}>
           <input
             className="lk-checkbox"
             type="checkbox"
@@ -40,11 +41,11 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
               {uiText('console.resuming.may.invoke.models.and.tools.again.when.disabled.f85582')}
             </span>
           </span>
-        </label>
+        </Inline>
       </div>
       {includeUserContextLimit ? (
         <div style={{ padding: 16, border: '1px solid var(--lk-border)', borderRadius: 10, background: 'var(--lk-panel)', display: 'grid', gap: 12 }}>
-          <label className="lk-checkbox-label" style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+          <Inline className="lk-checkbox-label" as="label" align="start" gap={10}>
             <input
               className="lk-checkbox"
               type="checkbox"
@@ -63,8 +64,8 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
                 {uiText('console.uses.the.lower.of.this.limit.and.the.context.bf12a1')}
               </span>
             </span>
-          </label>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          </Inline>
+          <Inline align="center" gap={8} wrap>
             <input
               aria-label={uiText('components.global.context.cap.in.tokens.b75e18')}
               type="number"
@@ -102,7 +103,7 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
               {uiText('components.use.150.000.ffdd21')}
             </Button>
             <span style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>tokens</span>
-          </div>
+          </Inline>
         </div>
       ) : null}
       <InlineStatus compact>{uiText('console.the.change.applies.to.new.generations.and.does.not.6080aa')}</InlineStatus>

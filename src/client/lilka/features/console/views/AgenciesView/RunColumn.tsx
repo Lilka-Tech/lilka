@@ -8,6 +8,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console/utils/agency-ui.helpers';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 export interface StepExecutionCardData {
   presentationDeferred?: boolean;
@@ -252,7 +253,7 @@ export function RunColumn({ data, variant = 'full', columnRef, onOpenExecution, 
         </div>
       ) : (
         <div style={headerStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Inline align="center" gap={8}>
             <div
               aria-hidden="true"
               style={{
@@ -285,7 +286,7 @@ export function RunColumn({ data, variant = 'full', columnRef, onOpenExecution, 
                 {data.agentName ?? uiText('chat.no.agent.8262a9')}
               </div>
             </div>
-          </div>
+          </Inline>
           <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
             <Icon name="List" size="sm" />
             <span>{executionCountLabel(data.executions.length)}</span>
@@ -359,7 +360,7 @@ function GroupMembersSection({
   if (members.length === 0) return null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <Stack gap={6}>
       <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.3, textTransform: 'uppercase', color: 'var(--lk-fg-3)' }}>
         {uiText('components.tasks.in.the.same.workspace.42ce91')}
         {members.length})
@@ -396,7 +397,7 @@ function GroupMembersSection({
           <span style={{ fontSize: 10, color: 'var(--lk-fg-4)', whiteSpace: 'nowrap' }}>{member.stepName}</span>
         </button>
       ))}
-    </div>
+    </Stack>
   );
 }
 
@@ -509,7 +510,7 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
           fontFamily: 'inherit',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Inline align="center" gap={8}>
           <Dot status={STATUS_DOT[data.status]} ariaLabel={`Status ${data.status}`} />
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 12.5, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={data.taskLabel}>
@@ -523,7 +524,7 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
           </div>
           {data.executionVenue === 'cloud' ? <CloudExecutionBadge /> : null}
           <StatusChip status={data.status} />
-        </div>
+        </Inline>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
           <Icon name={data.validationStatus === 'approved' ? 'Check' : data.validationStatus === 'changes_requested' ? 'Flag' : 'Eye'} size="sm" />
@@ -572,7 +573,7 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
       {(canCancel || canRetry) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '0 10px 10px' }}>
           {(canCancel || canRetry) && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <Inline wrap gap={6} align="stretch">
               {canCancel && onCancel && (
                 <Button
                   variant="ghost"
@@ -605,7 +606,7 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
                   {uiText('components.rerun.task.42c61b')}
                 </Button>
               )}
-            </div>
+            </Inline>
           )}
         </div>
       )}

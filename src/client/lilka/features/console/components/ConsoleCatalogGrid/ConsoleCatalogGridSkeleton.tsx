@@ -1,6 +1,7 @@
 import { Skeleton } from '@/client/lilka/components/ui/skeleton';
 import { consoleCatalogToolbarStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import styles from './ConsoleCatalogGrid.module.css';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 function CatalogSkeletonCard({ variant }: { variant: number }) {
   return (
@@ -31,7 +32,7 @@ export function ConsoleCatalogGridSkeleton({
   'aria-label'?: string;
 }) {
   return (
-    <div role="status" aria-busy="true" aria-label={ariaLabel} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <Stack role="status" aria-busy="true" aria-label={ariaLabel} gap={16}>
       {showSearch ? (
         <div style={consoleCatalogToolbarStyle}>
           <Skeleton height={34} radius="var(--lk-r-sm)" style={{ flex: '1 1 240px' }} />
@@ -43,6 +44,6 @@ export function ConsoleCatalogGridSkeleton({
           <CatalogSkeletonCard key={index} variant={index} />
         ))}
       </div>
-    </div>
+    </Stack>
   );
 }

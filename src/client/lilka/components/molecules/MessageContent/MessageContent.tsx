@@ -1,6 +1,7 @@
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ConversationMessageContentPart } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { Icon } from '../../atoms/Icon';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 export type RenderableMessageContent = string | ConversationMessageContentPart[];
 
@@ -46,7 +47,7 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
     );
   }
   return (
-    <div style={{ display: 'flex', minWidth: 0, maxWidth: '100%', flexDirection: 'column', gap: 8 }}>
+    <Stack gap={8} style={{ minWidth: 0, maxWidth: '100%' }}>
       {visibleParts.map((part) => {
         if (part.type === 'text') {
           return (
@@ -103,6 +104,6 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
           </span>
         );
       })}
-    </div>
+    </Stack>
   );
 }

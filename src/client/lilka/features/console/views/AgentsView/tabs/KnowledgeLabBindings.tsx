@@ -3,6 +3,7 @@ import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Grid } from '@/client/lilka/components/ui/layout';
 
 type Lab = { id: string; name: string; description?: string | null; status: string; sourceCount: number };
 export function KnowledgeLabBindings({
@@ -41,7 +42,7 @@ export function KnowledgeLabBindings({
       />
     );
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <Grid gap={12}>
       {visibleLabs.map((lab) => {
         const selected = selectedIds.includes(lab.id);
         const archived = lab.status !== 'active';
@@ -63,6 +64,6 @@ export function KnowledgeLabBindings({
           />
         );
       })}
-    </div>
+    </Grid>
   );
 }

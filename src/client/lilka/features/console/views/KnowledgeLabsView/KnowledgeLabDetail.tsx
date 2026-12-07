@@ -19,6 +19,7 @@ import {
 import { KnowledgeDerivedActions } from './KnowledgeDerivedActions';
 import { KnowledgeGraphPanel } from './KnowledgeGraphPanel';
 import styles from './KnowledgeLayout.module.css';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 interface KnowledgeLabDetailProps {
   labId: string;
@@ -288,7 +289,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                 {updateMutation.error.message}
               </div>
             ) : null}
-            <div style={{ display: 'flex', gap: 8 }}>
+            <Inline gap={8} align="stretch">
               <button
                 type="button"
                 disabled={updateMutation.isPending || !editName.trim()}
@@ -318,7 +319,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
               >
                 {uiText('components.cancel.c111e0')}
               </button>
-            </div>
+            </Inline>
           </div>
         ) : (
           <>
@@ -326,7 +327,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
               <div style={headerTitleStyle}>{lab.name}</div>
               {lab.description && <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 2 }}>{lab.description}</div>}
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <Inline gap={8} align="stretch">
               <button
                 type="button"
                 onClick={() => {
@@ -351,7 +352,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
               >
                 {uiText('console.delete.lab.610dad')}
               </button>
-            </div>
+            </Inline>
           </>
         )}
       </div>
@@ -409,7 +410,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
 
       {lab.isDefault ? (
         <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--lk-border)', background: 'var(--lk-bg-2)' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Inline wrap align="center" justify="between" gap={12}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)' }}>{uiText('console.project.memory.ingestion.aa11bb')}</div>
               <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>
@@ -420,7 +421,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                 })}
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <Inline align="center" gap={12}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--lk-fg-2)' }}>
                 <input
                   type="checkbox"
@@ -440,8 +441,8 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
               >
                 {ingestHistoryMutation.isPending ? uiText('components.processing.53acce') : uiText('console.ingest.pending.now.ee44ff')}
               </button>
-            </div>
-          </div>
+            </Inline>
+          </Inline>
           {ingestHistoryMutation.data ? (
             <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 6 }}>
               {uiText('console.ingestion.result.created.updated.skipped.ff5500', {
@@ -627,7 +628,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                           {source.uri && ` · ${source.uri}`}
                         </div>
                       </div>
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <Inline gap={8} align="center">
                         <span style={badgeStyle(source.status)}>{source.status}</span>
                         {(source.status === 'pending' || source.status === 'stale' || source.status === 'failed' || source.status === 'ready') && (
                           <button
@@ -667,7 +668,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                             {source.errorMessage}
                           </details>
                         ) : null}
-                      </div>
+                      </Inline>
                     </div>
                   ))
                 )}

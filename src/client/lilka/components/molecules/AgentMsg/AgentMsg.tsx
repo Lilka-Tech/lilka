@@ -53,6 +53,7 @@ import { OperationalResultView, parseOperationalResult } from './OperationalResu
 import { streamingMarkdownBlocks } from './streaming-markdown-blocks';
 import { ToolPayloadInspector } from './ToolPayloadInspector';
 import { ToolInputPresentationCache } from './tool-input-presentation-cache';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 export type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
 
@@ -336,7 +337,7 @@ export const AgentMsg = memo(function AgentMsg({
 
       <GenerationMetricsView outputText={displayBody} telemetry={generationMetrics} usage={usage} duration={duration} streaming={isStreaming} />
       {responseText.trim() && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+        <Inline gap={8} align="center" style={{ marginTop: 8 }}>
           <button
             className="lk-agent-response-copy"
             type="button"
@@ -362,7 +363,7 @@ export const AgentMsg = memo(function AgentMsg({
               {uiText('chat.response.copy.failed')}
             </span>
           )}
-        </div>
+        </Inline>
       )}
     </>
   );
@@ -413,11 +414,10 @@ export const AgentMsg = memo(function AgentMsg({
       </div>
 
       <div style={{ flex: 1, minWidth: 0, maxWidth: '100%' }}>
-        <div
+        <Inline
+          gap={6}
+          align="center"
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
             marginBottom: 4,
             minWidth: 0,
           }}
@@ -437,7 +437,7 @@ export const AgentMsg = memo(function AgentMsg({
             {displayAgentName}
           </span>
           <Chip style={{ fontSize: 10, height: 16, flexShrink: 0 }}>{uiText('components.agent.168fed')}</Chip>
-        </div>
+        </Inline>
         {content}
       </div>
     </article>
@@ -588,10 +588,10 @@ function AgentPartGroups({
         touchAction: groups.length > 1 ? 'pan-x' : undefined,
       }}
     >
-      <div
+      <Inline
+        gap={10}
+        align="stretch"
         style={{
-          display: 'flex',
-          gap: 10,
           width: 'max-content',
           maxWidth: groups.length === 1 ? '100%' : undefined,
         }}
@@ -633,7 +633,7 @@ function AgentPartGroups({
             />
           </div>
         ))}
-      </div>
+      </Inline>
       {isStreaming && <StreamingIndicator phase={phase} toolName={toolName} />}
     </div>
   );
@@ -1113,13 +1113,11 @@ function ToolCallDetailPayloads({
   return (
     <div id={detailsId} style={{ display: 'flex', gap: 8, minWidth: 0, ...style }}>
       <ToolCallDetailRail />
-      <div
+      <Stack
+        gap={8}
         style={{
           flex: 1,
           minWidth: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 8,
         }}
       >
         {hasInput ? (
@@ -1134,7 +1132,7 @@ function ToolCallDetailPayloads({
             <ToolPayloadInspector label={uiText('components.output.70db5e')} value={toolCall.out} floatingLabel />
           </CommentSelectableContent>
         ) : null}
-      </div>
+      </Stack>
     </div>
   );
 }

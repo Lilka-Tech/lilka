@@ -6,6 +6,7 @@ import { useSubscription } from '@/client/lilka/features/billing/useSubscription
 import { useProjectMembership } from '@/client/lilka/features/projects/hooks/useProjectMembership';
 import { t } from '@/client/lilka/i18n';
 import { apiTrpc } from '@/client/lilka/service';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 
 /** Remote values travel only through the authenticated API, never through agent/tool arguments. */
 export function ManagedProjectSecretsPanel({ remoteProjectId }: { remoteProjectId: string }) {
@@ -80,10 +81,10 @@ function ScopedManagedSecrets({ remoteProjectId, principal, tenantId }: { remote
     }
   };
   return (
-    <section
+    <Grid
       className="lk-managed-secrets"
       aria-label={t('remote.secrets.title')}
-      style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, minWidth: 0, overflowWrap: 'anywhere' }}
+      as="section" columns={1} gap={12} style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0, overflowWrap: 'anywhere' }}
     >
       <style>{`
         .lk-managed-secrets form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; min-width: 0; }
@@ -134,7 +135,7 @@ function ScopedManagedSecrets({ remoteProjectId, principal, tenantId }: { remote
       ) : null}
       {visible.isLoading ? <p role="status">{t('components.loading.bca482')}</p> : null}
       {scope !== 'shared' ? (
-        <form
+        <Inline
           onSubmit={(event) => {
             event.preventDefault();
             if (!canWrite || busy || !name.trim() || !value) return;
@@ -146,7 +147,7 @@ function ScopedManagedSecrets({ remoteProjectId, principal, tenantId }: { remote
               setName('');
             });
           }}
-          style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
+          as="form" gap={8} align="stretch" wrap
         >
           <label>
             {t('secrets.name')}
@@ -165,7 +166,7 @@ function ScopedManagedSecrets({ remoteProjectId, principal, tenantId }: { remote
           <Button type="submit" disabled={!canWrite || busy || !name.trim() || !value}>
             {t('remote.secrets.create')}
           </Button>
-        </form>
+        </Inline>
       ) : null}
       {records.map((secret) => (
         <article key={secret.id} style={{ border: '1px solid var(--lk-border)', padding: 12, borderRadius: 8, display: 'grid', gap: 8 }}>
@@ -175,7 +176,7 @@ function ScopedManagedSecrets({ remoteProjectId, principal, tenantId }: { remote
             {secret.version ? ` · v${secret.version}` : ''}
           </small>
           <code style={{ whiteSpace: 'pre-wrap' }}>{revealed[secret.id] ?? t('secrets.masked')}</code>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <Inline gap={8} align="stretch" wrap>
             <Button
               disabled={busy || (secret.status !== undefined && secret.status !== 'active')}
               onClick={() => {
@@ -206,7 +207,7 @@ function ScopedManagedSecrets({ remoteProjectId, principal, tenantId }: { remote
             <Button disabled={!canWrite || busy || (secret.status !== undefined && secret.status !== 'active')} onClick={() => setConfirmRevoke(secret.id)}>
               {t('secrets.revoke')}
             </Button>
-          </div>
+          </Inline>
           {confirmRevoke === secret.id ? (
             <fieldset style={{ minWidth: 0, padding: 12, border: '1px solid var(--lk-border)', borderRadius: 8 }}>
               <legend>{t('remote.secrets.confirmRevoke')}</legend>
@@ -228,7 +229,7 @@ function ScopedManagedSecrets({ remoteProjectId, principal, tenantId }: { remote
             </fieldset>
           ) : null}
           {selectedId === secret.id ? (
-            <div style={{ display: 'grid', gap: 8 }}>
+            <Grid gap={8}>
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
@@ -258,11 +259,11 @@ function ScopedManagedSecrets({ remoteProjectId, principal, tenantId }: { remote
                   </Button>
                 </div>
               ))}
-            </div>
+            </Grid>
           ) : null}
         </article>
       ))}
       {!visible.isLoading && records.length === 0 ? <p>{t('secrets.harness.empty.scope.a1d6e9')}</p> : null}
-    </section>
+    </Grid>
   );
 }

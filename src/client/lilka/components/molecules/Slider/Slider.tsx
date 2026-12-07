@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export interface SliderProps {
   label: string;
@@ -34,12 +35,11 @@ export function Slider({ label, value, min = 0, max = 1, step = 0.05, help, form
   const fmt = format ?? ((v: number) => v);
   return (
     <div style={{ minWidth: 0, padding: '8px 0' }}>
-      <div
+      <Inline
+        gap={12}
+        align="center"
+        justify="between"
         style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
           marginBottom: 6,
         }}
       >
@@ -49,13 +49,12 @@ export function Slider({ label, value, min = 0, max = 1, step = 0.05, help, form
         <span className="lk-mono" style={{ flexShrink: 0, fontSize: 11.5, color: 'var(--lk-fg-2)' }} title={String(fmt(boundedValue))}>
           {fmt(boundedValue)}
         </span>
-      </div>
-      <div
+      </Inline>
+      <Inline
+        align="center"
         style={{
           position: 'relative',
           minHeight: 44,
-          display: 'flex',
-          alignItems: 'center',
         }}
       >
         <div
@@ -119,7 +118,7 @@ export function Slider({ label, value, min = 0, max = 1, step = 0.05, help, form
             margin: 0,
           }}
         />
-      </div>
+      </Inline>
       {help && (
         <div id={helpId} style={{ overflowWrap: 'anywhere', fontSize: 10.5, color: 'var(--lk-fg-3)', marginTop: 4 }}>
           {help}

@@ -31,6 +31,7 @@ import { prefetchRouteChunk } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
 import { NewProjectDialog } from './components/NewProjectDialog';
 import { projectSyncOrchestrator } from './sync/ProjectSyncOrchestrator';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 type ProjectsView = ProjectsHubView;
 
@@ -432,9 +433,9 @@ export function ProjectsListLayout() {
 
           <div style={contentAreaStyle}>
             {view === 'notifications' ? (
-              <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+              <Stack style={{ height: '100%', minHeight: 0 }}>
                 <InboxPanel layout="page" />
-              </div>
+              </Stack>
             ) : view === 'marketplace' ? (
               <MarketView />
             ) : view === 'console' ? (
@@ -443,7 +444,7 @@ export function ProjectsListLayout() {
               <SettingsContent section={settingsSection} onSectionChange={selectSettingsSection} />
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '20px 24px', width: '100%', boxSizing: 'border-box' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: 'min(360px, 100%)' }}>
+                <Inline gap={8} align="center" style={{ width: 'min(360px, 100%)' }}>
                   <label style={{ position: 'relative', flex: 1, minWidth: 0 }}>
                     <span className="lk-sr-only">{uiText('chat.search.projects.6edafa')}</span>
                     <Icon name="Search" size="sm" style={{ position: 'absolute', top: 8, left: 9, color: 'var(--lk-fg-3)' }} />
@@ -485,7 +486,7 @@ export function ProjectsListLayout() {
                   >
                     <Icon name="Plus" size="sm" />
                   </Button>
-                </div>
+                </Inline>
 
                 {isLoading ? (
                   <InlineStatus icon="Refresh">{uiText('projects.loading.projects.3a7212')}</InlineStatus>

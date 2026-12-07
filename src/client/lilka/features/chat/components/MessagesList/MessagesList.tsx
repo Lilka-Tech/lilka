@@ -14,6 +14,7 @@ import { ConversationMessageLabel } from '@/client/lilka/components/molecules/Co
 import { ConversationTransitionDivider } from '@/client/lilka/components/molecules/ConversationTransitionDivider';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { conversationTransitionAriaLabel, conversationTransitionLabel } from '@/client/lilka/features/chat/conversation-transition-label';
@@ -298,7 +299,7 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
         <div style={{ ...listStyle, gap: 'var(--lk-chat-message-gap, 22px)' }} role="log" aria-live="polite" aria-relevant="additions text">
           <ConversationCheckpointHistory id={conversation.id} />
           {historyNavigation && (
-            <nav aria-label={uiText('chat.history.navigation')} style={{ display: 'flex', gap: 12 }}>
+            <Inline as="nav" aria-label={uiText('chat.history.navigation')} gap={12} align="stretch">
               <input
                 aria-label={uiText('chat.history.search')}
                 maxLength={200}
@@ -311,7 +312,7 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
               <button type="button" disabled={!historyNavigation.newer || historyNavigation.isLoading} onClick={() => historyNavigation.newer?.()}>
                 {uiText('chat.history.newer')}
               </button>
-            </nav>
+            </Inline>
           )}
           {showAgencyFlow && (
             <AgencyFlowInline
@@ -343,7 +344,7 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
                 const editableText = typeof visibleContent === 'string' ? visibleContent : messageContentToText(msg.content);
                 messageNode = (
                   // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
-                  <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <Stack key={`u-${i}`} gap={6}>
                     {correspondence && (
                       <div style={{ alignSelf: 'flex-end', fontSize: 12, color: 'var(--lk-fg-2)' }}>
                         <ConversationMessageLabel
@@ -363,7 +364,7 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
                         onEdit={onEditUserMessage ? (next) => onEditUserMessage(msg.id, next) : undefined}
                       />
                     )}
-                  </div>
+                  </Stack>
                 );
               }
             }
@@ -385,7 +386,7 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
                 const tools = cached?.tools ?? [];
                 messageNode = (
                   // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
-                  <div key={`a-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <Stack key={`a-${i}`} gap={4}>
                     <MessageSelectionLayer
                       conversationId={conversation.id}
                       parentConversationId={conversation.parentConversationId ?? conversation.id}
@@ -423,7 +424,7 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
                         />
                       </MessageCommentContext.Provider>
                     </MessageSelectionLayer>
-                  </div>
+                  </Stack>
                 );
               }
             }
@@ -457,7 +458,7 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
 
           {streaming?.recoveringFromJournal && <p role="status">{uiText('chat.history.loading')}</p>}
           {streaming && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <Stack gap={4}>
               <AgentMsg
                 executionKey={streaming.runId ? `${conversation.projectId ?? 'global'}:${conversation.id}:${streaming.runId}` : undefined}
                 executionStatus="running"
@@ -485,7 +486,7 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
                   onSubmit={onRespondToAcpUserPrompt ?? (() => undefined)}
                 />
               ) : null}
-            </div>
+            </Stack>
           )}
         </div>
       </section>

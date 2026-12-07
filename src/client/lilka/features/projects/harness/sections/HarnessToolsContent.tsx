@@ -12,6 +12,7 @@ import { encodeDotAgentsToolId } from '@/client/lilka/features/workshop/editors/
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
+import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 interface HarnessToolsContentProps {
   toast: {
@@ -111,7 +112,7 @@ export function HarnessToolsContent({ toast }: HarnessToolsContentProps) {
             <span className={editorialStyles.paneTitle}>{uiText('console.tools.1edaef')}</span>
             <EditorialBadge mono>{filteredTools.length}</EditorialBadge>
           </div>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <Inline gap={6} align="stretch">
             <Button
               size="sm"
               variant="ghost"
@@ -125,10 +126,10 @@ export function HarnessToolsContent({ toast }: HarnessToolsContentProps) {
             <Button size="sm" variant="primary" onClick={() => navigate('/console/market')}>
               <Icon name="Market" size="sm" /> {uiText('common.marketplace')}
             </Button>
-          </div>
+          </Inline>
         </div>
 
-        <div style={{ padding: 10, borderBottom: '1px solid var(--lk-border)', display: 'grid', gap: 8, background: 'var(--lk-bg)' }}>
+        <Grid gap={8} padding={10} style={{ borderBottom: '1px solid var(--lk-border)', background: 'var(--lk-bg)' }}>
           <FormField
             placeholder={uiText('harness.tools.searchPlaceholder')}
             aria-label={uiText('harness.tools.searchLabel')}
@@ -144,7 +145,7 @@ export function HarnessToolsContent({ toast }: HarnessToolsContentProps) {
             <option value="user">{uiText('harness.tools.scopeGlobal')}</option>
             <option value="project">{uiText('harness.tools.scopeProject')}</option>
           </FormSelect>
-        </div>
+        </Grid>
 
         <div className={editorialStyles.paneBody} style={{ padding: 6, gap: 6 }}>
           {scopedQuery.isLoading ? (
@@ -181,7 +182,7 @@ export function HarnessToolsContent({ toast }: HarnessToolsContentProps) {
           ) : null}
 
           {groupedByPack.map((bucket) => (
-            <div key={bucket.key} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <Stack key={bucket.key} gap={2}>
               <div
                 style={{
                   display: 'flex',
@@ -224,7 +225,7 @@ export function HarnessToolsContent({ toast }: HarnessToolsContentProps) {
                   />
                 );
               })}
-            </div>
+            </Stack>
           ))}
         </div>
       </section>

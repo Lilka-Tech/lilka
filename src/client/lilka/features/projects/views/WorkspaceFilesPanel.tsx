@@ -27,6 +27,7 @@ import { useWorkAuxiliaryNavigation } from './workAuxiliaryNavigation';
 import { useWorkConversationIndexHost } from './workConversationIndexHostContext';
 import { resolveWorkspaceFilesRoot } from './workspace-files-root';
 import { toWorkspaceSelectionInput } from './workspace-selection-input';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 const CodeEditorArea = lazy(() =>
   import('@/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.js').then((module) => ({ default: module.CodeEditorArea })),
@@ -285,16 +286,10 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
     <>
       <div className="lk-work-side-panel-main">
         <WorkPanelTopTabBar view={auxiliaryView} title={sectionLabel} ariaLabel={uiText('projects.side.panel.view.f35076')} />
-        <div
+        <Stack
           role="region"
           aria-label={sectionLabel}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            minHeight: 0,
-            display: 'flex',
-            flexDirection: 'column',
-          }}
+          style={{ flex: 1, minWidth: 0, minHeight: 0 }}
         >
           {auxiliaryView === 'tasks' ? <AgencyTasksPanel /> : null}
           {showConversationsOption ? (
@@ -388,7 +383,7 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
           >
             <WorkBrowserPanel projectId={projectId ?? ''} visible={auxiliaryView === 'browser'} />
           </div>
-        </div>
+        </Stack>
       </div>
       <div className="lk-work-aux-rail">
         <div className="lk-work-aux-rail__top" aria-hidden="true" />
@@ -461,21 +456,13 @@ export function WorkspaceFilesPanel({
 }) {
   return (
     <WorkspaceFilesProviders projectId={projectId} localFolderPath={localFolderPath}>
-      <aside
+      <Inline
         className="lk-work-side-panel-surface lk-work-side-panel-shell"
-        style={{
-          flex: 1,
-          width: '100%',
-          minWidth: 0,
-          display: 'flex',
-          flexDirection: 'row',
-          minHeight: 0,
-          background: 'transparent',
-        }}
+        as="aside" align="stretch" style={{ flex: 1, width: '100%', minWidth: 0, minHeight: 0, background: 'transparent' }}
         aria-label={uiText('harness.implementation.ui.28')}
       >
         <WorkspaceFilesPanelContent showChangesOption={showChangesOption} showConversationsOption={showConversationsOption} />
-      </aside>
+      </Inline>
     </WorkspaceFilesProviders>
   );
 }

@@ -4,6 +4,7 @@ import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 export interface ExecutionContextTabProps {
   step: StepResponse;
@@ -36,7 +37,7 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
   const projectMemory = instructions.find((item) => item.source === 'memory:project');
 
   return (
-    <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 24, overflowY: 'auto', flex: 1 }}>
+    <Stack gap={24} padding={16} style={{ overflowY: 'auto', flex: 1 }}>
       <section>
         <h3 style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)', marginBottom: 8 }}>System Prompt</h3>
         <pre
@@ -60,7 +61,7 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
       {(instructions.length > 0 || userMemory || projectMemory) && (
         <section>
           <h3 style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)', marginBottom: 8 }}>{uiText('task-workflow.structured.instructions.69a19a')}</h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <Stack gap={8}>
             {instructions.map((instruction) => (
               <div
                 key={instruction.source}
@@ -71,7 +72,7 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
                 <pre style={{ fontSize: 11.5, color: 'var(--lk-fg-2)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0 }}>{instruction.content}</pre>
               </div>
             ))}
-          </div>
+          </Stack>
         </section>
       )}
 
@@ -94,7 +95,7 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
 
       <section>
         <h3 style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)', marginBottom: 8 }}>{uiText('conversation-debugger.messages.d3b297')}</h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <Stack gap={12}>
           {messages.map((msg, idx) => {
             if (msg.role === 'user') {
               // biome-ignore lint/suspicious/noArrayIndexKey: read-only inspector list rendered once in stable order
@@ -111,7 +112,7 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
               />
             );
           })}
-        </div>
+        </Stack>
       </section>
 
       <section>
@@ -119,7 +120,7 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
         {tools.length === 0 ? (
           <p style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('task-workflow.no.tools.available.f38934')}</p>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <Stack gap={8}>
             {tools.map((t) => (
               <div key={t.name} style={{ padding: 12, borderRadius: 8, background: 'var(--lk-bg)', border: '1px solid var(--lk-border)' }}>
                 <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)', marginBottom: 4 }}>{t.name}</div>
@@ -131,7 +132,7 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
                 </pre>
               </div>
             ))}
-          </div>
+          </Stack>
         )}
       </section>
 
@@ -154,6 +155,6 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
           {JSON.stringify(ctx.requestMetadata ?? ctx.modelConfig ?? {}, null, 2)}
         </pre>
       </section>
-    </div>
+    </Stack>
   );
 };

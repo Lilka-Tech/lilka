@@ -2,6 +2,7 @@ import { type CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { SubagentDialogueEntry, SubagentState, ToolCallState } from '@/client/lilka/types';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 const entryBoxStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
@@ -47,19 +48,19 @@ export interface SubagentActivityViewProps {
 export function SubagentActivityView({ subagent, emptyLabel }: SubagentActivityViewProps) {
   if (!subagent) {
     return (
-      <div
+      <Inline
         role="status"
-        style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, color: 'var(--lk-text-muted)', fontSize: 12 }}
+        padding={24} align="center" justify="center" style={{ flex: 1, color: 'var(--lk-text-muted)', fontSize: 12 }}
       >
         {emptyLabel ?? uiText('subagentDialogue.empty.description')}
-      </div>
+      </Inline>
     );
   }
   const toolCalls = subagent.toolCalls ?? [];
   const dialogue = subagent.dialogue ?? [];
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 12px 4px' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }} data-testid="subagent-content">
+      <Stack gap={10} style={{ minWidth: 0 }} data-testid="subagent-content">
         {subagent.text ? (
           <div style={{ fontSize: 13, lineHeight: 1.55, color: 'var(--lk-fg-2)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{subagent.text}</div>
         ) : null}
@@ -69,7 +70,7 @@ export function SubagentActivityView({ subagent, emptyLabel }: SubagentActivityV
         {dialogue.map((entry) => (
           <SubagentDialogueEntryView key={entry.questionId} entry={entry} />
         ))}
-      </div>
+      </Stack>
     </div>
   );
 }

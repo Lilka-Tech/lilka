@@ -8,6 +8,7 @@ import { isElectron } from '@/client/lilka/lib/electron';
 import { useMediaDevices } from '../hooks/useMediaDevices';
 import { useRecordingSession } from '../hooks/useRecordingSession';
 import { DesktopSourcePicker } from './DesktopSourcePicker';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 const panelStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
@@ -77,7 +78,7 @@ export function RecordingPanel({
   return (
     <div style={isRecording || isPaused ? recordingPanelStyle : panelStyle}>
       <div style={panelHeaderStyle}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Inline gap={8} align="center">
           {(isRecording || isPaused) && <span style={pulseStyle} />}
           <span style={{ fontSize: 13, fontWeight: 600, color: isRecording || isPaused ? '#ef4444' : 'var(--lk-fg)' }}>
             {isRecording
@@ -89,7 +90,7 @@ export function RecordingPanel({
                   : uiText('projects.new.session.e3910c')}
           </span>
           {(isRecording || isPaused) && <span style={timerStyle}>{formatDuration(elapsedMs)}</span>}
-        </div>
+        </Inline>
         <button
           type="button"
           onClick={isRecording || isPaused ? undefined : onRemove}
@@ -104,9 +105,9 @@ export function RecordingPanel({
 
       {!isBusy && (
         <>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <Stack gap={6}>
             <span style={sectionLabelStyle}>{uiText('components.screens.windows.be9355')}</span>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <Stack gap={6}>
               {electron ? (
                 <>
                   <div style={rowStyle}>
@@ -139,10 +140,10 @@ export function RecordingPanel({
               ) : (
                 <span style={hintStyle}>{uiText('projects.you.will.select.the.screen.when.recording.starts.you.3b8ea3')}</span>
               )}
-            </div>
-          </div>
+            </Stack>
+          </Stack>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <Stack gap={6}>
             <span style={sectionLabelStyle}>{uiText('components.microphones.2096c4')}</span>
             <span style={hintStyle}>{uiText('projects.select.one.or.more.audio.inputs.9a52e1')}</span>
             {permission !== 'granted' ? (
@@ -152,7 +153,7 @@ export function RecordingPanel({
             ) : audioDevices.length === 0 ? (
               <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('projects.no.microphone.found.dd8734')}</span>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <Stack gap={4}>
                 {audioDevices.map((device) => (
                   <label key={device.deviceId} style={micItemStyle}>
                     <input
@@ -168,9 +169,9 @@ export function RecordingPanel({
                     {device.label || uiText('projects.microphone.147eac', { value0: device.deviceId.slice(0, 6) })}
                   </label>
                 ))}
-              </div>
+              </Stack>
             )}
-          </div>
+          </Stack>
         </>
       )}
 

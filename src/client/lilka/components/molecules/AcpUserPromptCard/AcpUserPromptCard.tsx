@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/components/molecules/AcpUserPromptCard/acpUserPrompt.types';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 export interface AcpUserPromptCardProps {
   prompt: AcpUserPromptState;
@@ -72,11 +73,11 @@ export function AcpUserPromptCard({ prompt, disabled = false, onSubmit }: AcpUse
         </span>
         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', lineHeight: 1.4, overflowWrap: 'anywhere', textWrap: 'pretty' }}>{title}</div>
       </div>
-      <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
+      <Stack gap={16} padding={16} style={{ minWidth: 0 }}>
         {prompt.questions.map((question) => (
           <fieldset key={question.id} style={{ border: 0, margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
             <legend style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg-2)', padding: 0, lineHeight: 1.45 }}>{question.prompt}</legend>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <Stack gap={6}>
               {question.options.map((option) => {
                 const selected = (selections[question.id] ?? []).includes(option.id);
                 const inputType = question.allowMultiple ? 'checkbox' : 'radio';
@@ -107,18 +108,18 @@ export function AcpUserPromptCard({ prompt, disabled = false, onSubmit }: AcpUse
                   </label>
                 );
               })}
-            </div>
+            </Stack>
           </fieldset>
         ))}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+        <Inline gap={8} align="stretch" justify="end" wrap>
           <Button variant="ghost" size="sm" disabled={disabled} onClick={() => void onSubmit({ outcome: 'skipped' })}>
             {uiText('components.skip.6ec317')}
           </Button>
           <Button variant="primary" size="sm" disabled={disabled || !canConfirm} onClick={submitAnswered}>
             {uiText('components.confirm.81b4b6')}
           </Button>
-        </div>
-      </div>
+        </Inline>
+      </Stack>
     </form>
   );
 }

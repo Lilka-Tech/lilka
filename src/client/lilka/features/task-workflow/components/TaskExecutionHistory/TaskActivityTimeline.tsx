@@ -24,6 +24,7 @@ import { inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-st
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
 import { collectPresentationSecrets, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
+import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 type TraceEvent = {
   id: string;
@@ -1303,13 +1304,13 @@ export function buildTimeline(
       }),
       preview,
       content: (
-        <div style={{ display: 'grid', gap: 10 }}>
+        <Grid gap={10}>
           {parts.length > 0 && <AgentMsgPartsList parts={parts} compact={false} />}
           <details>
             <summary style={rawSummaryStyle}>{uiText('components.view.full.entity.1526f8')}</summary>
             <pre style={payloadStyle}>{JSON.stringify(body, null, 2)}</pre>
           </details>
-        </div>
+        </Grid>
       ),
     });
   }
@@ -1499,14 +1500,14 @@ export function AgentActivityTimeline({
           <div ref={root} style={{ display: 'grid', gap: showToolbar ? 8 : 0 }}>
             {showToolbar && (
               <>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <Inline gap={8} align="stretch" wrap>
                   <Button type="button" variant="ghost" size="sm" onClick={() => setAll(true)}>
                     {uiText('components.expand.all.90a16c')}
                   </Button>
                   <Button type="button" variant="ghost" size="sm" onClick={() => setAll(false)}>
                     {uiText('components.collapse.all.66e596')}
                   </Button>
-                </div>
+                </Inline>
                 {allItems.some((item) => item.kind === 'tool') && (
                   <ToolErrorControls
                     root={root}
@@ -1525,7 +1526,7 @@ export function AgentActivityTimeline({
                 ))}
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <Stack gap={10}>
                 {timeline.map((entry) =>
                   entry.kind === 'group' ? (
                     <ActivityGroupPanel key={entry.group.key} group={entry.group} />
@@ -1533,7 +1534,7 @@ export function AgentActivityTimeline({
                     <SubagencyActivityGroupPanel key={entry.group.key} group={entry.group} />
                   ),
                 )}
-              </div>
+              </Stack>
             )}
           </div>
         </TimelinePresentationKey.Provider>

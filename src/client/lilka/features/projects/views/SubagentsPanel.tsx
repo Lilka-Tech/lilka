@@ -16,6 +16,7 @@ import type { ConversationResponse } from '@/server/lilka/conversations/inbound/
 import type { UUID } from '@/server/shared/types/uuid';
 import { SubagentActivityView } from './SubagentActivityView';
 import type { SubagentTabViewMode } from './SubagentTab';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 const panelStyle: CSSProperties = {
   flex: 1,
@@ -154,8 +155,8 @@ export function SubagentsPanel({ parentConversationId, parentAgentId, workspaceC
 /** Instant, pane-shaped placeholder shown while the first subagent is created. */
 function SubagentStartingShell({ failed, starting, onCreate }: { failed: boolean; starting: boolean; onCreate: () => void }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 }}>
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <Stack style={{ flex: 1, minHeight: 0, minWidth: 0 }}>
+      <Inline align="center" justify="center" style={{ flex: 1, minHeight: 0 }}>
         {!failed && starting ? (
           <span role="status" style={{ color: 'var(--lk-text-muted)', fontSize: 12 }}>
             {uiText('subagents.starting')}
@@ -165,7 +166,7 @@ function SubagentStartingShell({ failed, starting, onCreate }: { failed: boolean
             {uiText('subagents.new')}
           </button>
         ) : null}
-      </div>
+      </Inline>
       <div style={{ padding: '10px 12px', borderTop: '1px solid var(--lk-border)' }}>
         <div
           aria-hidden
@@ -184,7 +185,7 @@ function SubagentStartingShell({ failed, starting, onCreate }: { failed: boolean
           {uiText('sideChats.composer.placeholder')}
         </div>
       </div>
-    </div>
+    </Stack>
   );
 }
 

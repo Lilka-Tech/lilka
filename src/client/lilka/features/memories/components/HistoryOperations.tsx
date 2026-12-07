@@ -6,6 +6,7 @@ import { t, UI_LOCALE } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { HistoryOverviewSchema } from '@/server/lilka/memories/inbound/dtos/history.dto';
 import { historyPersonalCacheHash } from '../historyPersonalCache';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 
 type Overview = z.infer<typeof HistoryOverviewSchema>;
 export function HistoryOperations({
@@ -123,14 +124,9 @@ export function HistoryOperations({
             {Object.entries(policy)
               .filter(([, value]) => typeof value === 'number')
               .map(([key, value]) => (
-                <label
+                <Inline
                   key={key}
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: 8,
-                    marginBlock: 8,
-                  }}
+                  as="label" gap={8} align="stretch" wrap style={{ marginBlock: 8 }}
                 >
                   {t(`history.policy.${key}`)}
                   <input
@@ -144,10 +140,10 @@ export function HistoryOperations({
                       })
                     }
                   />
-                </label>
+                </Inline>
               ))}
             {(['excludedApps', 'excludedDomains'] as const).map((key) => (
-              <label key={key} style={{ display: 'grid', gap: 6 }}>
+              <Grid key={key} as="label" gap={6}>
                 {t(`history.policy.${key}`)}
                 <textarea
                   value={policy[key].join('\n')}
@@ -161,7 +157,7 @@ export function HistoryOperations({
                     })
                   }
                 />
-              </label>
+              </Grid>
             ))}
             {!projectId ? (
               <fieldset disabled={!processingAccepted} style={{ minWidth: 0 }}>
@@ -170,7 +166,7 @@ export function HistoryOperations({
                 <p>{t('qa.history.consent.preview')}</p>
                 {projects.error ? <p role="alert">{projects.error.message}</p> : null}
                 {rules.map((rule, index) => (
-                  <div key={index} style={{ display: 'grid', gap: 6, marginBlock: 12 }}>
+                  <Grid key={index} gap={6} style={{ marginBlock: 12 }}>
                     <label>
                       {t('history.controls.projectId')}
                       <select
@@ -215,7 +211,7 @@ export function HistoryOperations({
                     </label>
                     <output aria-live="polite">{`${rule.kind}: ${rule.value || '—'} → ${(projects.data ?? []).find((project) => project.id === rule.projectId)?.name ?? t('qa.history.project.unavailable')}`}</output>
                     <Button onClick={() => setRules(rules.filter((_, i) => i !== index))}>{t('history.controls.removeRule')}</Button>
-                  </div>
+                  </Grid>
                 ))}
                 <Button disabled={rules.length >= 200} onClick={() => setRules([...rules, { projectId: '', kind: 'app', value: '', authorized: true }])}>
                   {t('history.controls.addRule')}

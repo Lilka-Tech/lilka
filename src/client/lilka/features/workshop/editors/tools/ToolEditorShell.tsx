@@ -10,6 +10,7 @@ import { ResourceEditorShell } from '../../ResourceEditorShell';
 import { TOOL_SECTIONS } from '../../workshop.types';
 import { DotAgentsToolEditor } from './DotAgentsToolEditor';
 import { parseDotAgentsToolId } from './dotagentsToolId';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export function ToolEditorShell({
   toolRef,
@@ -281,7 +282,7 @@ function CustomToolEditorShell({
       activeSection={section}
       onSectionChange={onSectionChange}
       headerActions={
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <Inline gap={8} wrap align="stretch">
           <Button
             onClick={() => {
               try {
@@ -307,7 +308,7 @@ function CustomToolEditorShell({
           >
             {approve.isPending ? uiText('components.approving.19f73f') : uiText('components.approve.capabilities.518226')}
           </Button>
-        </div>
+        </Inline>
       }
     >
       <div style={panelStyle}>
@@ -412,7 +413,7 @@ function CustomToolEditorShell({
                 .join(', ') || uiText('workshop.none.006e5b')}
               {uiText('components.values.never.enter.the.harness.9fe22c')}
             </p>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <Inline gap={8} align="stretch">
               <input
                 style={inputStyle}
                 aria-label={uiText('workshop.secret.name.f3fae4')}
@@ -440,7 +441,7 @@ function CustomToolEditorShell({
               >
                 {uiText('workshop.save.secret.fe01dc')}
               </Button>
-            </div>
+            </Inline>
           </section>
         ) : (
           <section style={sectionStyle}>
@@ -744,12 +745,8 @@ function CompositionEditor({
     onChange(drafts.map((node, current) => (current === index ? { ...node, ...patch } : node)));
   return (
     <section style={sectionStyle} aria-label={uiText('components.visual.dag.editor.27861a')}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}
+      <Inline
+        justify="between" align="center"
       >
         <div>
           <strong>{uiText('workshop.composition.workflow.c58bf4')}</strong>
@@ -772,7 +769,7 @@ function CompositionEditor({
         >
           {uiText('workshop.add.node.e91800')}
         </Button>
-      </div>
+      </Inline>
       {graphError ? (
         <InlineStatus icon="Flag">{graphError}</InlineStatus>
       ) : (

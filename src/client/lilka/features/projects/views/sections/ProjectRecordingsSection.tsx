@@ -25,6 +25,7 @@ import {
 import { useSendRecordingToChat } from '../../hooks/useSendRecordingToChat';
 import { getRecordingPlaybackUrl } from '../../recordingUrls';
 import { globalRecordingSessionManager } from '../../state/globalRecordingSessionManager';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 const cardTitleStyle: CSSProperties = {
   fontSize: 13.5,
@@ -271,7 +272,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
             const folderToOpen = rec.folderPath ?? directoryOf(rec.filePath);
             return (
               <div key={rec.id} style={harnessRecordingCardStyle}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                <Inline gap={8} align="start" justify="between">
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={cardTitleStyle} title={rec.name}>
                       {rec.name}
@@ -290,7 +291,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
                   >
                     <Icon name="Trash" size="sm" />
                   </button>
-                </div>
+                </Inline>
 
                 {originText ? (
                   <div title={originText}>

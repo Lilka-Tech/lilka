@@ -21,6 +21,7 @@ import {
 } from '@/client/lilka/features/console/consoleViewLayout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { ConsoleCatalogGridSkeleton } from './ConsoleCatalogGridSkeleton';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 export type ConsoleCatalogGridItem = {
   id: string;
@@ -205,7 +206,7 @@ export function ConsoleCatalogGrid({
   };
 
   return (
-    <div role="region" style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-label={ariaLabel}>
+    <Stack role="region" gap={16} aria-label={ariaLabel}>
       {showSearch || toolbar ? (
         <div style={consoleCatalogToolbarStyle}>
           {showSearch ? (
@@ -248,7 +249,7 @@ export function ConsoleCatalogGrid({
           const collapsed = collapsible && collapsedSections.has(section.title);
           const panelId = `console-catalog-section-${section.title}`;
           return (
-            <section key={section.title || 'default'} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <Stack key={section.title || 'default'} as="section" gap={10}>
               {section.title ? (
                 collapsible ? (
                   <button
@@ -284,7 +285,7 @@ export function ConsoleCatalogGrid({
                   {renderSectionItems(section.items)}
                 </div>
               )}
-            </section>
+            </Stack>
           );
         })}
 
@@ -296,7 +297,7 @@ export function ConsoleCatalogGrid({
           density="panel"
         />
       ) : null}
-    </div>
+    </Stack>
   );
 }
 

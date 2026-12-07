@@ -6,6 +6,7 @@ import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useSubscription } from '@/client/lilka/features/billing/useSubscription';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 
 const rootStyle: CSSProperties = {
   display: 'grid',
@@ -194,18 +195,13 @@ function CurrentPlan({ isPaid, isLoading, plan }: { isPaid: boolean; isLoading: 
         : uiText('subscription.plan.free.a1f233');
   const isNamedPlan = plan === 'free' || plan === 'team' || plan === 'enterprise' || plan === 'plus' || plan === 'pro';
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        flexWrap: 'wrap',
-      }}
+    <Inline
+      gap={10} align="center" wrap
     >
       <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('subscription.current.plan.a1f231')}</span>
       <Chip tone={isPaid ? 'accent' : 'default'}>{planLabel}</Chip>
       {plan && !isNamedPlan ? <Chip tone="info">{plan}</Chip> : null}
-    </div>
+    </Inline>
   );
 }
 
@@ -229,10 +225,10 @@ function PlanCards({
 function FreePlanCard({ active }: { active: boolean }) {
   return (
     <article style={active ? planCardActiveStyle : planCardStyle} aria-label={uiText('subscription.plan.free.a1f233')}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+      <Inline gap={8} align="center" justify="between">
         <strong style={{ fontSize: 14 }}>{uiText('subscription.plan.free.a1f233')}</strong>
         {active ? <Chip tone="ok">{uiText('subscription.current.badge.a1f234')}</Chip> : null}
-      </div>
+      </Inline>
       <div>
         <span style={priceStyle}>{uiText('subscription.price.free.a1f235')}</span>
       </div>
@@ -261,10 +257,10 @@ function OrganizationPlanCard({
 }) {
   return (
     <article style={active ? planCardActiveStyle : planCardStyle} aria-label={uiText('subscription.plan.organization')}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+      <Inline gap={8} align="center" justify="between">
         <strong style={{ fontSize: 14 }}>{uiText('subscription.plan.organization')}</strong>
         {active ? <Chip tone="ok">{uiText('subscription.current.badge.a1f234')}</Chip> : <Chip tone="accent">{uiText('subscription.recommended.a1f236')}</Chip>}
-      </div>
+      </Inline>
       <div>
         <span style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.5, color: 'var(--lk-fg-3)' }}>{uiText('subscription.w12.pricing.pending')}</span>
       </div>
@@ -277,7 +273,7 @@ function OrganizationPlanCard({
           </li>
         ))}
       </ul>
-      <div style={{ display: 'flex', gap: 8, marginTop: 'auto', flexWrap: 'wrap' }}>
+      <Inline gap={8} align="stretch" wrap style={{ marginTop: 'auto' }}>
         {isPaid ? (
           <Button size="sm" leftIcon={<Icon name="Settings" size="sm" />} disabled={pendingAction !== null} onClick={() => void onAction('portal')}>
             {pendingAction === 'portal' ? uiText('components.loading.bca482') : uiText('subscription.manage.billing.a1f239')}
@@ -293,24 +289,24 @@ function OrganizationPlanCard({
             {pendingAction === 'checkout' ? uiText('components.loading.bca482') : uiText('subscription.subscribe.to.organization')}
           </Button>
         )}
-      </div>
+      </Inline>
     </article>
   );
 }
 
 function PaidFeatures({ subscription }: { subscription: ReturnType<typeof useSubscription> }) {
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
-      <div style={{ display: 'grid', gap: 4 }}>
+    <Grid gap={12}>
+      <Grid gap={4}>
         <h3 style={sectionTitleStyle}>{uiText('subscription.paid.features.title.a1f241')}</h3>
         <p style={sectionHintStyle}>{uiText('subscription.w12.feature.summary')}</p>
-      </div>
+      </Grid>
       <div style={gatedGridStyle}>
         {paidFeatures().map((feature) => {
           const enabled = subscription[feature.capability];
           return (
             <div key={feature.title} style={gatedCardStyle}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Inline gap={8} align="center">
                 <Icon
                   name={feature.icon}
                   size="sm"
@@ -330,7 +326,7 @@ function PaidFeatures({ subscription }: { subscription: ReturnType<typeof useSub
                 <Chip tone={enabled ? 'ok' : 'default'}>
                   {enabled ? uiText('subscription.status.enabled.a1f244') : uiText('subscription.status.locked.a1f245')}
                 </Chip>
-              </div>
+              </Inline>
               <p
                 style={{
                   margin: 0,
@@ -345,6 +341,6 @@ function PaidFeatures({ subscription }: { subscription: ReturnType<typeof useSub
           );
         })}
       </div>
-    </div>
+    </Grid>
   );
 }

@@ -6,6 +6,7 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ProjectForm, type ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
 import { Stagger } from '@/client/lilka/components/motion';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { ProjectActionsMenu } from '@/client/lilka/features/projects/components/ProjectActionsMenu';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/dtos/project.dto';
@@ -54,13 +55,13 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
   }, []);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+    <Stack style={{ flex: 1, minHeight: 0 }}>
       {/* New project button */}
-      <div style={{ padding: 10, display: 'flex', gap: 6, alignItems: 'center' }}>
+      <Inline padding={10} gap={6} align="center">
         <Button variant="primary" size="sm" onClick={handleNewProject} style={{ width: '100%', justifyContent: 'center' }}>
           <Icon name="Plus" size="sm" /> {uiText('chat.new.project.77aee6')}
         </Button>
-      </div>
+      </Inline>
 
       {/* Search input */}
       <div style={{ padding: '0 10px', marginBottom: 6 }}>
@@ -96,7 +97,7 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
       <div style={{ padding: '6px 8px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
         <Stagger>
           {filtered.map((project) => (
-            <div key={project.id} style={{ position: 'relative', display: 'flex', alignItems: 'center', minWidth: 0 }}>
+            <Inline key={project.id} align="center" style={{ position: 'relative', minWidth: 0 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <EntityListItem
                   fallbackIcon="FolderOpen"
@@ -118,7 +119,7 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
                   }}
                 />
               </div>
-            </div>
+            </Inline>
           ))}
         </Stagger>
 
@@ -131,6 +132,6 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
           />
         )}
       </div>
-    </div>
+    </Stack>
   );
 }

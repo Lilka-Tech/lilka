@@ -17,6 +17,7 @@ import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { codingAgentsTrpc, trpc } from '@/client/lilka/service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { TaskActivityTimeline } from './TaskActivityTimeline';
+import { Grid } from '@/client/lilka/components/ui/layout';
 
 type CommentItem = {
   id: string;
@@ -522,11 +523,11 @@ function CommentCard({ comment, records }: { comment: CommentItem; records: Step
 function StepCommentGroupPanel({ group, records, nested = false }: { group: StepCommentGroup; records: StepExecutionRecord[]; nested?: boolean }) {
   const { title, subtitle } = resolveStepGroupLabel(group.key, records);
   const body = (
-    <div style={{ display: 'grid', gap: 6 }}>
+    <Grid gap={6}>
       {group.items.map((item) => (
         <ActivityCard key={item.id} item={item} records={records} />
       ))}
-    </div>
+    </Grid>
   );
 
   if (nested) {
@@ -559,7 +560,7 @@ function SubagencyCommentGroup({ group, records }: { group: CommentGroup; record
       <div style={{ marginTop: 2, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
         {group.wrapperStepName} {uiText('components.attempt.e156a6')} {group.wrapperAttempt}
       </div>
-      <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+      <Grid gap={8} style={{ marginTop: 10 }}>
         {children.map((entry) =>
           entry.kind === 'step-group' ? (
             <StepCommentGroupPanel key={entry.stepGroup.key} group={entry.stepGroup} records={records} nested />
@@ -567,7 +568,7 @@ function SubagencyCommentGroup({ group, records }: { group: CommentGroup; record
             <SubagencyCommentGroup key={entry.group.key} group={entry.group} records={records} />
           ),
         )}
-      </div>
+      </Grid>
     </section>
   );
 }

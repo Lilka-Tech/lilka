@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export function AcpDelegationReceiptsPanel(props: { projectId: string; callerId: string }) {
   return <ScopedReceiptsPanel key={`${props.projectId}:${props.callerId}`} {...props} />;
@@ -41,14 +42,9 @@ function ScopedReceiptsPanel({ projectId, callerId }: { projectId: string; calle
       {query.error ? <p role="alert">{query.error.message}</p> : null}
       {query.isSuccess && !query.data?.items.length ? <p>{uiText('qa.acp.receipts.empty')}</p> : null}
       {query.data?.items.map((receipt) => (
-        <div
+        <Inline
           key={receipt.id}
-          style={{
-            display: 'flex',
-            gap: 8,
-            alignItems: 'center',
-            flexWrap: 'wrap',
-          }}
+          gap={8} align="center" wrap
         >
           <code title={receipt.id}>{receipt.id.slice(0, 12)}</code>
           <code title={uiText('qa.acp.receipts.runId')}>{receipt.runId}</code>
@@ -66,7 +62,7 @@ function ScopedReceiptsPanel({ projectId, callerId }: { projectId: string; calle
               {uiText('qa.acp.receipts.close')}
             </button>
           ) : null}
-        </div>
+        </Inline>
       ))}
       {query.data?.nextCursor ? (
         <button

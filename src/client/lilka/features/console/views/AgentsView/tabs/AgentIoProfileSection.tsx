@@ -5,6 +5,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { type AgentIoProfile, AgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
 import '@/client/lilka/features/hooks/scoped-hooks.css';
+import { Grid } from '@/client/lilka/components/ui/layout';
 
 export const AGENT_IO_PROFILE_DOCS_HREF = 'https://github.com/Lilka-Tech/lilka/blob/main/docs/sdd/adr-specialized-agents-v2-m1.md';
 
@@ -99,7 +100,7 @@ export function AgentIoProfileSection({ agent, readOnly = false, onChange }: Age
 
       {!agent.ioProfile && !text.trim() ? <p className="lk-hook-editor__help">{uiText('agents.ioProfile.empty')}</p> : null}
 
-      <label style={{ display: 'grid', gap: 6 }}>
+      <Grid as="label" gap={6}>
         <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6 }}>
           {uiText('agents.ioProfile.jsonLabel')}
         </span>
@@ -111,7 +112,7 @@ export function AgentIoProfileSection({ agent, readOnly = false, onChange }: Age
           value={text}
           onInput={(event) => commitText(event.currentTarget.value)}
         />
-      </label>
+      </Grid>
 
       {parseError ? (
         <p role="alert" className="lk-hook-editor__effect-warning" data-io-profile-error="true">

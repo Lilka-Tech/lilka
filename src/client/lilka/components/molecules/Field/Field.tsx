@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export interface FieldProps {
   label: string;
@@ -20,12 +21,11 @@ export function Field({ label, htmlFor, hint, hintId, right, children }: FieldPr
 
   return (
     <div style={{ minWidth: 0 }}>
-      <div
+      <Inline
+        gap={8}
+        align="start"
+        justify="between"
         style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: 8,
           marginBottom: 6,
           minWidth: 0,
         }}
@@ -44,7 +44,7 @@ export function Field({ label, htmlFor, hint, hintId, right, children }: FieldPr
           {labelText}
         </LabelTag>
         {right ? <div style={{ flexShrink: 0, minHeight: 24, display: 'inline-flex', alignItems: 'center' }}>{right}</div> : null}
-      </div>
+      </Inline>
       {hint ? (
         <div id={hintId} style={{ marginTop: -2, marginBottom: 6, color: 'var(--lk-fg-4)', fontSize: 11.5, lineHeight: 1.4, overflowWrap: 'anywhere' }}>
           {hint}

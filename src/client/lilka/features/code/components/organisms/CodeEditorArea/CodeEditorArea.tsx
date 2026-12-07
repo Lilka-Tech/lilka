@@ -20,6 +20,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import { RenameDialog } from '@/client/lilka/features/chat/components/RenameDialog';
 import { createCodeEditorTabIconTargets } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/codeEditorTabIconTargets';
@@ -871,17 +872,15 @@ export function CodeEditorArea({
           ? openTerminals.map((term) => <TerminalView key={term.id} sessionId={term.sessionId} active={activeTerminalTab?.id === term.id} />)
           : null}
         {largeTextFile?.path === activeFilePath && (
-          <div
+          <Stack
             role="status"
+            gap={10}
+            padding={24}
+            align="center"
+            justify="center"
             style={{
               position: 'absolute',
               inset: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 10,
-              padding: 24,
               textAlign: 'center',
               background: 'var(--lk-bg)',
               color: 'var(--lk-fg-2)',
@@ -893,7 +892,7 @@ export function CodeEditorArea({
               {basename(largeTextFile.path)} {uiText('components.has.8ac2bd')} {(largeTextFile.sizeBytes / (1024 * 1024)).toFixed(1)}{' '}
               {uiText('code.mb.the.content.was.not.read.to.avoid.freezing.8c0262')}
             </span>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <Inline gap={8} justify="center" wrap align="stretch">
               <Button
                 type="button"
                 variant="ghost"
@@ -905,20 +904,18 @@ export function CodeEditorArea({
               <Button type="button" variant="ghost" size="sm" onClick={() => handleClosePaths([largeTextFile.path])}>
                 <Icon name="X" size="sm" /> {uiText('code.close.tab.28d136')}
               </Button>
-            </div>
-          </div>
+            </Inline>
+          </Stack>
         )}
         {!permanentExplorerTab && (openTabs.length === 0 || !activeTabKey) && !showChangeDiff && (
-          <div
+          <Stack
+            gap={8}
+            padding={24}
+            align="center"
+            justify="center"
             style={{
               position: 'absolute',
               inset: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
-              padding: 24,
               textAlign: 'center',
               fontSize: 12.5,
               color: 'var(--lk-fg-3)',
@@ -931,7 +928,7 @@ export function CodeEditorArea({
                 ? uiText('code.select.a.file.in.the.explorer.on.the.left.481515')
                 : uiText('code.open.a.file.in.the.code.panel.use.search.57f7cf')}
             </span>
-          </div>
+          </Stack>
         )}
       </div>
       <RenameDialog

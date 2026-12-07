@@ -2,6 +2,7 @@ import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'r
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { bookTypeForExtension, buildWorkbookBytes, columnLetter, type EditableSheet, formatCell, parseWorkbook } from '../../spreadsheet';
 import type { DocumentViewerProps } from '../../types';
@@ -328,7 +329,7 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
           </table>
 
           {remainingRows > 0 ? (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: 12 }}>
+            <Inline padding={12} justify="center" align="stretch">
               <Button type="button" variant="ghost" size="sm" onClick={() => setRowLimit((current) => current + ROW_LIMIT_STEP)}>
                 <Icon name="Plus" size="sm" />
                 <span>
@@ -336,7 +337,7 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
                   {remainingRows.toLocaleString(UI_LOCALE)} {uiText('components.remaining.3a4301')}
                 </span>
               </Button>
-            </div>
+            </Inline>
           ) : null}
         </div>
       )}

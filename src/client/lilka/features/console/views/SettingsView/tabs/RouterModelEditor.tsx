@@ -2,6 +2,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { t as uiText } from '@/client/lilka/i18n';
 import { isRouterModelEligible, type RouterConfig, type RouterEntry } from './router-model-options';
+import { Stack, Inline } from '@/client/lilka/components/ui/layout';
 
 type Model = {
   id: string;
@@ -114,14 +115,14 @@ export function RouterModelEditor({
     );
   };
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <Stack gap={12}>
       <p style={{ margin: 0, color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('settings.router.parallel.help')}</p>
       <fieldset disabled={disabled} style={{ border: '1px solid var(--lk-border)', borderRadius: 'var(--lk-r-sm)', padding: 12 }}>
         <legend>{uiText('settings.router.parallel.title')}</legend>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <Stack gap={10}>
           {config.candidates.map((entry, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: Controlled rows retain focus by position while participants are edited.
-            <div key={index} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'end' }}>
+            <Inline key={index} wrap gap={8} align="end">
               {picker(`Participante ${index + 1}`, entry, 'candidate', (next) =>
                 onChange({ ...config, candidates: config.candidates.map((item, position) => (position === index ? next : item)) }),
               )}
@@ -134,9 +135,9 @@ export function RouterModelEditor({
               >
                 {uiText('common.remove')}
               </Button>
-            </div>
+            </Inline>
           ))}
-        </div>
+        </Stack>
         <Button
           size="sm"
           disabled={disabled || config.candidates.length >= 20}
@@ -228,6 +229,6 @@ export function RouterModelEditor({
         </div>
         <p style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('settings.router.budget.help')}</p>
       </details>
-    </div>
+    </Stack>
   );
 }

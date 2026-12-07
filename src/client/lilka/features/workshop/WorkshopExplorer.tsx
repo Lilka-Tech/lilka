@@ -18,6 +18,7 @@ import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identi
 import { encodeDotAgentsPackId, encodeDotAgentsToolId, parseDotAgentsPackId, parseDotAgentsToolId } from './editors/tools/dotagentsToolId';
 import { WorkshopImportDialog } from './WorkshopImportDialog';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
+import { Grid } from '@/client/lilka/components/ui/layout';
 
 const searchWrapStyle: CSSProperties = {
   padding: '0 14px 10px',
@@ -1361,7 +1362,7 @@ function DeleteConfirmDialog({
         </>
       }
     >
-      <div style={{ display: 'grid', gap: 12 }}>
+      <Grid gap={12}>
         <span style={dialogDescStyle}>
           {type === 'tools'
             ? uiText('workshop.identity.version.and.digest.are.immutable.removal.without.force.8931d2')
@@ -1415,7 +1416,7 @@ function DeleteConfirmDialog({
           </div>
         ) : null}
         {errorMessage ? <span style={{ ...dialogDescStyle, color: 'var(--lk-err)' }}>{errorMessage}</span> : null}
-      </div>
+      </Grid>
     </Dialog>
   );
 }

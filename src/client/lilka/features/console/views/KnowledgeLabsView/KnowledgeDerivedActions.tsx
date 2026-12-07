@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog/ConfirmDialog';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 interface Props {
   kind: 'nota' | 'artefato';
@@ -115,7 +116,7 @@ export function KnowledgeDerivedActions({ kind, title, content, onUpdate, onDele
             {uiText('console.previously.incorporated.sources.are.independent.copies.and.remain.unchanged.49989d')}
           </p>
           {error ? <p role="alert">{error}</p> : null}
-          <div style={{ display: 'flex', gap: 8 }}>
+          <Inline gap={8} align="stretch">
             <Button type="submit" size="sm" disabled={pending || !draftTitle.trim() || !draftContent.trim()}>
               {pending ? uiText('components.saving.87ef46') : uiText('chat.save.93bf2d')}
             </Button>
@@ -130,7 +131,7 @@ export function KnowledgeDerivedActions({ kind, title, content, onUpdate, onDele
             >
               {uiText('console.cancel.editing.f62a5f')}
             </Button>
-          </div>
+          </Inline>
         </form>
       ) : null}
       <ConfirmDialog

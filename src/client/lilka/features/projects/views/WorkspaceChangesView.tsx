@@ -13,6 +13,7 @@ import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelVi
 import { WorkPanelTopTabBar } from './WorkPanelTabBarPortal';
 import { useWorkAuxiliaryNavigation } from './workAuxiliaryNavigation';
 import { toWorkspaceSelectionInput } from './workspace-selection-input';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export function WorkspaceChangesView({ projectId, showChangesOption = true }: { projectId: string; showChangesOption?: boolean }) {
   const utils = trpc.useUtils();
@@ -213,14 +214,14 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
   );
 
   return (
-    <aside
+    <Inline
       className="lk-work-side-panel-surface lk-work-side-panel-shell"
+      as="aside"
+      align="stretch"
       style={{
         flex: 1,
         width: '100%',
         minWidth: 0,
-        display: 'flex',
-        flexDirection: 'row',
         minHeight: 0,
         borderRight: '1px solid var(--lk-border)',
         background: 'transparent',
@@ -381,6 +382,6 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
           expandToFill
         />
       </div>
-    </aside>
+    </Inline>
   );
 }

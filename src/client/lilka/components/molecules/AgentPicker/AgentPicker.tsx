@@ -7,6 +7,7 @@ import { Icon } from '../../atoms/Icon';
 import { buildEntry, type PickerEntry } from '../AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { EntityIdentityBadge } from '../EntityIdentityBadge';
 import { inputStyle } from '../inputStyle';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export type AgentPickerItem = {
   id: string;
@@ -100,7 +101,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
 
   if (compact) {
     return (
-      <div style={{ position: 'relative', minWidth: 0, display: 'flex', alignItems: 'center' }}>
+      <Inline align="center" style={{ position: 'relative', minWidth: 0 }}>
         <select
           className="lk-select lk-control-compact"
           value={value ?? ''}
@@ -148,7 +149,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
           size="sm"
           style={{ position: 'absolute', right: 7, width: 10, height: 10, color: 'var(--lk-fg-3)', opacity: 0.6, pointerEvents: 'none' }}
         />
-      </div>
+      </Inline>
     );
   }
 

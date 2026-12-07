@@ -7,6 +7,7 @@ import { Icon } from '../../atoms/Icon';
 import { EntityIdentityBadge } from '../EntityIdentityBadge';
 import { inputStyle } from '../inputStyle';
 import { buildEntry, type PickerEntry, type PickerKind } from './AgentAgencyPicker.helpers';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 export type { PickerKind } from './AgentAgencyPicker.helpers';
 
@@ -144,12 +145,12 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
         {selected ? (
           <>
             <EntityIdentityBadge kind={selected.kind} name={selected.name} size="sm" style={{ width: 24, height: 24, fontSize: 10 }} />
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, flex: 1, lineHeight: 1.15 }}>
+            <Stack align="start" style={{ minWidth: 0, flex: 1, lineHeight: 1.15 }}>
               <span style={{ fontWeight: 650, minWidth: 0, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {selected.name}
               </span>
               <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{kindLabel(selected.kind)}</span>
-            </div>
+            </Stack>
           </>
         ) : (
           <span style={{ color: 'var(--lk-fg-3)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

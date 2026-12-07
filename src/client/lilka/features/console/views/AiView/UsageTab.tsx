@@ -4,6 +4,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 const summaryStyle: CSSProperties = {
   display: 'grid',
@@ -63,7 +64,7 @@ export function UsageTab() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <Stack gap={16}>
       <InlineStatus>{uiText('qa.usage.coverage')}</InlineStatus>
       <section style={summaryStyle} aria-label={uiText('console.ai.usage.summary.33f38c')}>
         <Metric label={uiText('components.calls.c85faf')} value={formatNumber(usage.data.calls)} />
@@ -120,7 +121,7 @@ export function UsageTab() {
           </div>
         </Card>
       ))}
-    </div>
+    </Stack>
   );
 }
 

@@ -13,6 +13,7 @@ import { t } from '@/client/lilka/i18n';
 import { WORK_NEW_AGENCY_TASK_EVENT } from '@/client/lilka/lib/events';
 import { projectAgenciesPath, projectWorkspacePath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 const TaskHistory = lazy(() =>
   import('../components/AgencyTaskHistoryModal/AgencyTaskHistoryModal.js').then((module) => ({ default: module.AgencyTaskHistoryModal })),
@@ -44,18 +45,10 @@ export function AgencyTasksPanel() {
   }, [defaultAgencyId]);
   if (!scope) return null;
   return (
-    <section
+    <Stack
       data-work-surface="agency"
       aria-label={t('work.agencyTasks')}
-      style={{
-        position: 'relative',
-        overflow: 'hidden',
-        flex: 1,
-        minHeight: 0,
-        minWidth: 0,
-        display: 'flex',
-        flexDirection: 'column',
-      }}
+      as="section" style={{ position: 'relative', overflow: 'hidden', flex: 1, minHeight: 0, minWidth: 0 }}
     >
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         {query && agencies.length > 0 && agencies.every((agency) => matches[agency.id] === false) ? (
@@ -81,15 +74,8 @@ export function AgencyTasksPanel() {
           </p>
         ) : null}
       </div>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 4,
-          padding: 8,
-          flexShrink: 0,
-          borderTop: '1px solid var(--lk-border)',
-        }}
+      <Inline
+        gap={4} padding={8} align="center" style={{ flexShrink: 0, borderTop: '1px solid var(--lk-border)' }}
       >
         <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
           <Icon
@@ -124,8 +110,8 @@ export function AgencyTasksPanel() {
             }}
           />
         </div>
-      </div>
-    </section>
+      </Inline>
+    </Stack>
   );
 }
 
@@ -300,15 +286,8 @@ function AgencyTasksList({
           ) : (
             <>
               {tasksQuery.isLoading ? <p role="status">{t('ui.loading.efa64f')}</p> : null}
-              <ul
-                style={{
-                  listStyle: 'none',
-                  padding: 0,
-                  margin: 0,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
-                }}
+              <Stack
+                as="ul" gap={6} padding={0} style={{ listStyle: 'none', margin: 0 }}
               >
                 {visibleTasks.map((task) => (
                   <li key={task.id}>
@@ -378,7 +357,7 @@ function AgencyTasksList({
                     </button>
                   </li>
                 ))}
-              </ul>
+              </Stack>
             </>
           )}
         </div>

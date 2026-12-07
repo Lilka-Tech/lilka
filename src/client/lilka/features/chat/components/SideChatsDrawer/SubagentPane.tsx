@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { ackPendingSideChatComment, drainPendingSideChatComments } from '@/client/lilka/features/chat/sideChatTargets';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -188,7 +189,7 @@ export function SubagentPane({
         onCreateSibling={onCreateSibling}
         creatingSibling={creatingSibling}
       />
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
+      <Stack style={{ flex: 1, minHeight: 0, position: 'relative' }}>
         <MessagesList
           historyNavigation={historyNavigation}
           conversation={{ ...conversation, messages } as unknown as ConversationResponse}
@@ -228,18 +229,21 @@ export function SubagentPane({
           onQueue={(text, attachments, command) => submit(text, attachments, command, 'queue')}
           onStop={() => void cancel()}
         />
-      </div>
+      </Stack>
     </div>
   );
 }
 
 export function SubagentPaneLoading() {
   return (
-    <div
+    <Inline
       role="status"
-      style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, color: 'var(--lk-text-muted)', fontSize: 12 }}
+      gap={8}
+      align="center"
+      justify="center"
+      style={{ flex: 1, color: 'var(--lk-text-muted)', fontSize: 12 }}
     >
       <span>{uiText('subagents.pane.loading')}</span>
-    </div>
+    </Inline>
   );
 }

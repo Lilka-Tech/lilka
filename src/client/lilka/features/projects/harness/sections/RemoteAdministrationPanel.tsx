@@ -6,6 +6,7 @@ import { RemoteSessionControls } from '@/client/lilka/features/account/RemoteSes
 import { useSubscription } from '@/client/lilka/features/billing/useSubscription';
 import { t } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { Grid } from '@/client/lilka/components/ui/layout';
 
 type Metadata = Record<string, unknown>;
 function rows(value: unknown): Metadata[] {
@@ -93,7 +94,7 @@ function RemoteAdministrationBody({ projectId }: { projectId: string }) {
   const loadEndpoints = () => execute('webhook', { action: 'list' }, (value) => setEndpoints(rows(value)));
   const loadRuns = () => execute('cloud', { action: 'listRuns' }, (value) => setRuns(rows(value)));
   return (
-    <div className="lk-remote-admin-body" style={{ display: 'grid', gap: 16, minWidth: 0, overflowWrap: 'anywhere' }}>
+    <Grid className="lk-remote-admin-body" gap={16} style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
       <style>{`
         .lk-remote-admin-body fieldset { display: grid; gap: 12px; padding: 12px; margin: 0; border: 1px solid var(--lk-border); border-radius: 8px; }
         .lk-remote-admin-body legend { padding-inline: 6px; font-weight: 600; }
@@ -279,7 +280,7 @@ function RemoteAdministrationBody({ projectId }: { projectId: string }) {
         >
           {t('remote.admin.activate')}
         </Button>
-        <label style={{ display: 'grid', gap: 6 }}>
+        <Grid as="label" gap={6}>
           {t('remote.admin.payload')}
           <textarea
             rows={3}
@@ -289,7 +290,7 @@ function RemoteAdministrationBody({ projectId }: { projectId: string }) {
               setRequestKey(crypto.randomUUID());
             }}
           />
-        </label>
+        </Grid>
         <div className="lk-remote-admin-actions">
           <Button
             disabled={!subscription.canRunInCloud || !deployment}
@@ -334,10 +335,10 @@ function RemoteAdministrationBody({ projectId }: { projectId: string }) {
             <option value="datadog">{t('remote.webhook.provider.datadog')}</option>
           </select>
         </label>
-        <label style={{ display: 'grid', gap: 6 }}>
+        <Grid as="label" gap={6}>
           {t('remote.admin.mapping')}
           <textarea rows={3} value={mapping} onChange={(event) => setMapping(event.target.value)} />
-        </label>
+        </Grid>
         <Button
           disabled={!subscription.canUseWebhooks || !revision}
           onClick={() =>
@@ -448,6 +449,6 @@ function RemoteAdministrationBody({ projectId }: { projectId: string }) {
         }}
         onCancel={() => setPendingRevoke(null)}
       />
-    </div>
+    </Grid>
   );
 }

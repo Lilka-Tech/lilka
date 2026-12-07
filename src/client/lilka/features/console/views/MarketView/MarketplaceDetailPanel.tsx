@@ -9,6 +9,7 @@ import { AgencyPublicPreviewPanel } from './AgencyPublicPreviewPanel';
 import styles from './MarketplaceEditorial.module.css';
 import { marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel } from './marketplaceTypes';
 import type { MarketItem } from './types';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export interface MarketplaceDetailPanelProps {
   item: MarketItem;
@@ -122,10 +123,10 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
                   gap: 2,
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Inline align="center" gap={6}>
                   <code style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)' }}>{tool.name}</code>
                   {tool.readOnly && <Chip style={{ fontSize: 9.5, minHeight: 16 }}>{uiText('marketplace.detail.readOnly')}</Chip>}
-                </div>
+                </Inline>
                 <span style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}>{tool.description}</span>
               </div>
             ))}

@@ -6,6 +6,7 @@ import { pickNativeFolder } from '@/client/lilka/lib/pick-native-folder';
 import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
 import { FormField } from '../FormField/FormField';
 import { RecordingsTtlSelect } from '../RecordingsTtlSelect/RecordingsTtlSelect';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export interface ProjectFormValues {
   name: string;
@@ -217,7 +218,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         <label htmlFor={`${fieldPrefix}-localFolderPath`} style={{ minWidth: 0 }}>
           <span style={labelStyle}>{uiText('components.local.folder.d596fa')}</span>
         </label>
-        <div style={{ display: 'flex', minWidth: 0, alignItems: 'center', gap: 8 }}>
+        <Inline gap={8} align="center" style={{ minWidth: 0 }}>
           <input
             id={`${fieldPrefix}-localFolderPath`}
             aria-describedby={`${fieldPrefix}-localFolderPath-help`}
@@ -241,7 +242,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
           >
             <Icon name="FolderOpen" size="sm" />
           </Button>
-        </div>
+        </Inline>
         {errors.localFolderPath || submitError ? (
           <p id={`${fieldPrefix}-localFolderPath-help`} role="alert" style={errorHelperStyle}>
             {errors.localFolderPath || submitError}

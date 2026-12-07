@@ -8,6 +8,7 @@ import { trpc } from '@/client/lilka/service';
 import { useDesktopSources } from '../hooks/useDesktopSources';
 import { useMediaDevices } from '../hooks/useMediaDevices';
 import { globalRecordingSessionManager } from '../state/globalRecordingSessionManager';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 const bodyStyle: CSSProperties = {
   display: 'flex',
@@ -261,7 +262,7 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
           ) : audioDevices.length === 0 ? (
             <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>{uiText('projects.no.microphone.found.dd8734')}</div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <Stack gap={6}>
               {audioDevices.map((device) => {
                 const selected = selectedMicIds.has(device.deviceId);
                 return (
@@ -274,7 +275,7 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
                   </button>
                 );
               })}
-            </div>
+            </Stack>
           )}
         </section>
       </div>

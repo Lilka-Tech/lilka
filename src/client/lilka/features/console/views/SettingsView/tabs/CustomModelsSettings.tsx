@@ -10,6 +10,7 @@ import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
 import { isCustomModelStepEligible } from './custom-model-options';
 import { isRouterDraftValid, RouterModelEditor } from './RouterModelEditor';
 import { createRouterConfig, type RouterConfig } from './router-model-options';
+import { Stack, Inline } from '@/client/lilka/components/ui/layout';
 
 type Step = { type: 'model' | 'acp'; id: string; credentialId?: string };
 type CustomModel = {
@@ -125,8 +126,8 @@ export function CustomModelsSettings() {
   };
 
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }} aria-label={uiText('settings.customModels.title')}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+    <Stack as="section" gap={10} aria-label={uiText('settings.customModels.title')}>
+      <Inline align="center" gap={8}>
         <div style={{ flex: 1 }}>
           <strong>{uiText('settings.customModels.title')}</strong>
           <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('settings.customModels.description')}</div>
@@ -144,7 +145,7 @@ export function CustomModelsSettings() {
         >
           {uiText('settings.customModels.create')}
         </Button>
-      </div>
+      </Inline>
       {models.isError ? <InlineStatus tone="error">{models.error.message}</InlineStatus> : null}
       {models.isLoading ? (
         <div>{uiText('settings.customModels.loading')}</div>
@@ -282,15 +283,10 @@ export function CustomModelsSettings() {
               const provider = providerList.find((item) => item.id === selectedModel?.provider?.id);
               const credentials = provider?.credentials ?? [];
               return (
-                <div
+                <Inline
                   // biome-ignore lint/suspicious/noArrayIndexKey: Rows contain controlled inputs and intentionally retain focus by sequence position.
                   key={index}
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: 8,
-                    alignItems: 'center',
-                  }}
+                  wrap gap={8} align="center"
                 >
                   <span style={{ fontSize: 12 }}>{index === 0 ? '1. Principal' : `${index + 1}. Alternativa`}</span>
                   <select
@@ -383,13 +379,13 @@ export function CustomModelsSettings() {
                   >
                     {uiText('settings.customModels.step.remove')}
                   </Button>
-                </div>
+                </Inline>
               );
             })}
           {models.isError || providers.isError || (draft.strategy !== 'router' && acps.isError) ? (
             <InlineStatus tone="error">{uiText('settings.customModels.loadError')}</InlineStatus>
           ) : null}
-          <div style={{ display: 'flex', gap: 8 }}>
+          <Inline gap={8} align="stretch">
             {draft.strategy !== 'router' ? (
               <Button
                 size="sm"
@@ -410,7 +406,7 @@ export function CustomModelsSettings() {
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDraft(null)}>
               {uiText('common.cancel')}
             </Button>
-          </div>
+          </Inline>
           {error ? <InlineStatus tone="error">{error}</InlineStatus> : null}
         </div>
       ) : null}
@@ -428,6 +424,6 @@ export function CustomModelsSettings() {
           if (!remove.isPending) setPendingDelete(null);
         }}
       />
-    </section>
+    </Stack>
   );
 }

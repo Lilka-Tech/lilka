@@ -14,6 +14,7 @@ import { resolveWorkBrowserTabFavicon } from './workBrowserFavicon';
 import { type GuestProtection, guestProtectionReason, residentGuestIds } from './workBrowserGuestBudget';
 import { createDefaultWorkBrowserTabs, createWorkBrowserTab, readWorkBrowserTabs, type WorkBrowserTab, writeWorkBrowserTabs } from './workBrowserTabsStorage';
 import { workSidePanelToolbarStyle } from './workSidePanelToolbarStyle';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 const DEFAULT_START_URL = 'https://www.google.com';
 
@@ -416,13 +417,13 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
     if (layout === 'surface') {
       return (
         <>
-          <div className="lk-work-layout__workspace" style={{ minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+          <Stack className="lk-work-layout__workspace" style={{ minWidth: 0, minHeight: 0 }}>
             <section style={surfaceCentreStyle} data-work-surface="browser" aria-hidden={!visible}>
               <p role="status" style={{ padding: 16, fontSize: 12, color: 'var(--lk-fg-3)' }}>
                 {uiText('projects.work.browser.requires.project.a8c310')}
               </p>
             </section>
-          </div>
+          </Stack>
           <SidebarSlide hidden={false} side="right" fluidWidth>
             <ResizableWorkSidePanel resizeAriaLabel={uiText('projects.resize.changes.panel.370dd6')} storageKey={BROWSER_SURFACE_PANEL_WIDTH_KEY}>
               <aside style={surfaceControlsStyle} aria-label={uiText('projects.work.browser.toolbar.a8c30d')} />
@@ -559,12 +560,12 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
     // protagonist; the navigation/favorites controls own the right panel.
     return (
       <>
-        <div className="lk-work-layout__workspace" style={{ minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+        <Stack className="lk-work-layout__workspace" style={{ minWidth: 0, minHeight: 0 }}>
           <section style={surfaceCentreStyle} data-work-surface="browser" aria-hidden={!visible}>
             {tabBar}
             {webviewHost}
           </section>
-        </div>
+        </Stack>
         <SidebarSlide hidden={false} side="right" fluidWidth>
           <ResizableWorkSidePanel resizeAriaLabel={uiText('projects.resize.changes.panel.370dd6')} storageKey={BROWSER_SURFACE_PANEL_WIDTH_KEY}>
             <aside

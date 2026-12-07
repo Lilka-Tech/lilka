@@ -6,6 +6,7 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ToggleFilterChip } from '@/client/lilka/components/molecules/ToggleFilterChip';
 import { Stagger } from '@/client/lilka/components/motion';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { Stack } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
 import {
   type AgentSidebarGroupId,
@@ -94,7 +95,7 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
   const filteredCount = grouped.reduce((count, group) => count + group.agents.length, 0);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+    <Stack style={{ flex: 1, minHeight: 0 }}>
       <div style={{ padding: '8px 8px 4px' }}>
         <div style={{ position: 'relative' }}>
           <Icon name="Search" size="sm" style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
@@ -124,7 +125,7 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
           const isCollapsed = groupFilter === 'all' && !query && collapsedGroups.has(group.id);
           const showGroupHeader = groupFilter === 'all';
           return (
-            <div key={group.id} style={{ display: 'flex', flexDirection: 'column', gap: 0, marginBottom: 4 }}>
+            <Stack key={group.id} gap={0} style={{ marginBottom: 4 }}>
               {showGroupHeader ? (
                 <button
                   type="button"
@@ -178,7 +179,7 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
                   ))}
                 </Stagger>
               )}
-            </div>
+            </Stack>
           );
         })}
 
@@ -199,6 +200,6 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
           />
         )}
       </div>
-    </div>
+    </Stack>
   );
 }

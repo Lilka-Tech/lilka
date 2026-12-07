@@ -7,6 +7,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 export function OAuthTab() {
   const utils = trpc.useUtils();
@@ -159,7 +160,7 @@ export function OAuthTab() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <Stack gap={12}>
       <div>
         <div style={{ fontSize: 13, fontWeight: 600 }}>{uiText('console.connect.with.subscription.858670')}</div>
         <div style={{ fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)' }}>
@@ -181,6 +182,6 @@ export function OAuthTab() {
       {disconnectOAuth.isError ? (
         <InlineStatus tone="error">{disconnectOAuth.error?.message ?? uiText('console.could.not.disconnect.the.account.469399')}</InlineStatus>
       ) : null}
-    </div>
+    </Stack>
   );
 }

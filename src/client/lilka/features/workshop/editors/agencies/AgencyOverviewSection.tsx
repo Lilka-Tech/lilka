@@ -7,6 +7,7 @@ import { resolveCloudPlatformAuth } from '@/client/lilka/features/task-workflow/
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 const rootStyle: CSSProperties = {
   padding: 24,
@@ -150,7 +151,7 @@ export function AgencyOverviewSection({ agency, onNavigate }: AgencyOverviewSect
             Run tasks in Lilka Cloud by default (use &quot;Run locally&quot; in Work to override)
           </label>
           {cloudEnabled ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <Stack gap={8}>
               <Button size="sm" disabled={publishCloudArtifact.isPending} onClick={() => void publishToCloud()}>
                 {publishCloudArtifact.isPending ? uiText('components.publishing.ecbf57') : 'Publish harness bundle to Lilka Cloud'}
               </Button>
@@ -164,7 +165,7 @@ export function AgencyOverviewSection({ agency, onNavigate }: AgencyOverviewSect
                   {publishError}
                 </p>
               ) : null}
-            </div>
+            </Stack>
           ) : null}
         </div>
       </div>

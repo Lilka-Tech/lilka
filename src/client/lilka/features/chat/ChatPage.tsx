@@ -10,6 +10,7 @@ import { StreamingIndicator } from '@/client/lilka/components/molecules/Streamin
 import { useAppToast } from '@/client/lilka/components/molecules/Toast/ToastProvider';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg/UserMsg';
 import { WorkspaceShellOrFrame } from '@/client/lilka/components/shells/WorkspaceShell';
+import { Stack } from '@/client/lilka/components/ui/layout';
 import { resolveLocalApiUrl } from '@/client/lilka/config';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { useBackground } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
@@ -1016,13 +1017,14 @@ export function ChatPage({
       }
       return (
         <ResizableWorkSidePanel resizeAriaLabel={uiText('work.resizeThreadsPanel')} storageKey={CHAT_INDEX_PANEL_WIDTH_KEY}>
-          <nav
+          <Stack
+            as="nav"
             aria-label={uiText('work.threads')}
             data-chat-conversation-index
-            style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}
+            style={{ flex: 1, minWidth: 0, minHeight: 0 }}
           >
             {body}
-          </nav>
+          </Stack>
         </ResizableWorkSidePanel>
       );
     }
@@ -1460,7 +1462,7 @@ function OptimisticSendingPane({ text, attachmentCount }: { text: string; attach
   // pixel-identical across the swap.
   const body = text || (attachmentCount > 0 ? uiText('chat.attachment.s.8f6131', { value0: attachmentCount }) : '');
   return (
-    <div className="lk-conversation-reading" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
+    <Stack className="lk-conversation-reading" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
       <section
         style={{
           flex: 1,
@@ -1484,13 +1486,13 @@ function OptimisticSendingPane({ text, attachmentCount }: { text: string; attach
             minWidth: 0,
           }}
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <Stack gap={6}>
             <UserMsg text={body} />
-          </div>
+          </Stack>
           <StreamingIndicator phase="connecting" />
         </div>
       </section>
-    </div>
+    </Stack>
   );
 }
 
@@ -1784,11 +1786,9 @@ export function ActiveChatPane({
 
   if (isAgencyConversation && conversationTargetId) {
     return (
-      <div
+      <Stack
         className={paneChromeClassName}
         style={{
-          display: 'flex',
-          flexDirection: 'column',
           height: '100%',
           minHeight: 0,
           position: 'relative',
@@ -1813,7 +1813,7 @@ export function ActiveChatPane({
             />
           </div>
         )}
-      </div>
+      </Stack>
     );
   }
 
@@ -2002,12 +2002,10 @@ function ActiveChatPaneWithChanges({
   const workspaceBlocked = requiresLocalWorkspace && localWorkspaceReadyFor !== conversation.id;
   const chatContent = (
     <div style={chatColumnStyle}>
-      <div
+      <Stack
         style={{
           flex: 1,
           minHeight: 0,
-          display: 'flex',
-          flexDirection: 'column',
           position: 'relative',
         }}
       >
@@ -2181,23 +2179,21 @@ function ActiveChatPaneWithChanges({
             />
           </div>
         )}
-      </div>
+      </Stack>
     </div>
   );
 
   return (
-    <div
+    <Stack
       className={paneChromeClassName}
       style={{
-        display: 'flex',
-        flexDirection: 'column',
         height: '100%',
         minHeight: 0,
         position: 'relative',
       }}
     >
       {chatContent}
-    </div>
+    </Stack>
   );
 }
 
@@ -2254,11 +2250,9 @@ export function EmptyState({
   });
 
   return (
-    <div
+    <Stack
       className={paneChromeClassName}
       style={{
-        display: 'flex',
-        flexDirection: 'column',
         height: '100%',
         minHeight: 0,
         position: 'relative',
@@ -2307,6 +2301,6 @@ export function EmptyState({
         projectId={projectScope?.projectId ?? null}
         workspaceControl={workspaceControl}
       />
-    </div>
+    </Stack>
   );
 }

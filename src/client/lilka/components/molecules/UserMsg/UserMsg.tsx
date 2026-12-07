@@ -4,6 +4,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { formatDate, t as uiText } from '@/client/lilka/i18n';
 import { MessageContent, type RenderableMessageContent } from '../MessageContent';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 export interface UserMsgProps {
   /** Message body. Plain text — no markdown rendering for user messages. */
@@ -91,9 +92,9 @@ export const UserMsg = memo(function UserMsg({ text, authorName, createdAt, edit
       onBlur={() => setHovered(false)}
       style={{ ...readability, display: 'flex', gap: 12, alignSelf: 'flex-end', maxWidth: 'min(85%, 72ch)', minWidth: 0 }}
     >
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+      <Stack gap={4} align="end" style={{ flex: 1, minWidth: 0 }}>
         {editing ? (
-          <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <Stack gap={6} style={{ width: '100%' }}>
             <textarea
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
@@ -123,15 +124,15 @@ export const UserMsg = memo(function UserMsg({ text, authorName, createdAt, edit
                 lineHeight: 1.6,
               }}
             />
-            <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+            <Inline gap={6} align="stretch" justify="end">
               <Button type="button" variant="ghost" size="sm" onClick={cancelEdit} disabled={saving}>
                 {uiText('components.cancel.c111e0')}
               </Button>
               <Button type="button" size="sm" onClick={() => void submitEdit()} disabled={saving || !draft.trim()}>
                 {saving ? uiText('common.saving') : uiText('chat.send.a91a95')}
               </Button>
-            </div>
-          </div>
+            </Inline>
+          </Stack>
         ) : (
           <div
             style={{
@@ -156,11 +157,10 @@ export const UserMsg = memo(function UserMsg({ text, authorName, createdAt, edit
         )}
 
         {!editing && (
-          <div
+          <Inline
+            gap={6}
+            align="center"
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
               height: 20,
               opacity: hovered ? 1 : 0,
               transition: 'opacity 0.12s',
@@ -182,9 +182,9 @@ export const UserMsg = memo(function UserMsg({ text, authorName, createdAt, edit
                 <Icon name="Pencil" size="sm" style={{ width: 13, height: 13 }} />
               </button>
             )}
-          </div>
+          </Inline>
         )}
-      </div>
+      </Stack>
     </article>
   );
 });

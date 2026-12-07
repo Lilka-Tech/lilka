@@ -2,6 +2,7 @@ import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export interface ToastProps {
   message: string;
@@ -78,7 +79,7 @@ export const Toast: React.FC<ToastProps> = ({ message, type = 'info', duration =
       role={role}
       aria-live={ariaLive}
     >
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
+      <Inline gap={8} align="start" style={{ minWidth: 0 }}>
         <span style={{ display: 'grid', minWidth: 18, height: 24, placeItems: 'center' }} aria-hidden="true">
           <Icon name={currentTone.icon} size="sm" />
         </span>
@@ -104,7 +105,7 @@ export const Toast: React.FC<ToastProps> = ({ message, type = 'info', duration =
         >
           <Icon name="X" size="sm" aria-hidden="true" />
         </button>
-      </div>
+      </Inline>
     </div>
   );
 };

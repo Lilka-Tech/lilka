@@ -9,6 +9,7 @@ import { AgencyPublicPreviewPanel } from './AgencyPublicPreviewPanel';
 import { marketplaceTypeLabel as kindLabel, marketplaceTypeIcon } from './marketplaceTypes';
 import { ThemePalettePreview } from './ThemePalettePreview';
 import type { ListingSummary } from './types';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 type MarketplacePreviewItem = ListingSummary & {
   sourceLabel?: string;
@@ -149,7 +150,7 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
             alignItems: 'stretch',
           }}
         >
-          <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <Stack as="section" gap={8}>
             <div style={labelStyle}>{uiText('console.public.description.4c74e2')}</div>
             <div style={{ fontSize: 13, color: 'var(--lk-fg-2)', lineHeight: 1.55, overflowWrap: 'anywhere' }}>{item.description}</div>
             <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 4, minWidth: 0 }}>
@@ -163,7 +164,7 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
                 <Chip style={{ fontSize: 10 }}>{uiText('console.no.public.tags.61e0eb')}</Chip>
               )}
             </div>
-          </section>
+          </Stack>
 
           {item.type === 'agency' && (
             <section style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 10, background: 'var(--lk-bg-2)' }}>
@@ -183,7 +184,7 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
           <span>{uiText('console.the.preview.shows.public.information.only.internal.prompts.credentials.a6fd43')}</span>
         </div>
 
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <Stack as="section" gap={8}>
           <div style={labelStyle}>{uiText('console.public.comments.e88446')}</div>
           <div
             style={{
@@ -197,7 +198,7 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
           >
             {uiText('console.no.public.comments.on.this.listing.d07459')}
           </div>
-        </section>
+        </Stack>
 
         {isInstalling && (
           <div id="marketplace-preview-status">

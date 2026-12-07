@@ -5,6 +5,7 @@ import type { ActionPayload } from '@a2ui/web_core/state';
 import { MessageProcessor } from '@a2ui/web_core/v0_9';
 import { basicCatalog } from '@a2ui/web_core/v0_9/basic_catalog';
 import { useCallback, useEffect, useMemo } from 'react';
+import { Stack } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
@@ -54,12 +55,11 @@ export function A2uiPartHost({ messages, conversationId, agentId, onUserMessage 
   if (messages.length === 0) return null;
 
   return (
-    <section
+    <Stack
+      as="section"
       className="a2ui-lilka-host"
+      gap={12}
       style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 12,
         marginTop: 8,
         marginBottom: 8,
         minWidth: 0,
@@ -76,6 +76,6 @@ export function A2uiPartHost({ messages, conversationId, agentId, onUserMessage 
           </div>
         ))
       )}
-    </section>
+    </Stack>
   );
 }

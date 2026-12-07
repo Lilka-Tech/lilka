@@ -11,6 +11,7 @@ import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { buildAgencyPublication, buildAgentPublication, buildSkillPublicationContent } from './marketplace-publication-artifacts';
+import { Inline, Grid } from '@/client/lilka/components/ui/layout';
 
 export interface MarketplacePublishDialogProps {
   initialTheme?: { id: string; name: string; description: string; semver: string };
@@ -512,7 +513,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
           {(type === 'agent' || type === 'agency') && <InlineStatus compact>{uiText('marketplace.publication.bindingsHelp')}</InlineStatus>}
           <InlineStatus compact>{uiText('console.choose.the.resource.and.version.to.publish.on.the.51d72e')}</InlineStatus>
 
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <Inline gap={10} wrap align="stretch">
             <fieldset style={{ ...fieldsetStyle, flex: '1 1 260px' }}>
               <legend id="marketplace-publish-artifact-label" style={labelStyle}>
                 {artifactLabel(type)} {uiText('components.to.package.58101a')}
@@ -645,7 +646,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                   <span>{uiText('marketplace.publication.filesCount', { count: pluginFiles.length })}</span>
                 </label>
               ) : type === 'hook' ? (
-                <div style={{ display: 'grid', gap: 8 }}>
+                <Grid gap={8}>
                   <select
                     className="lk-select lk-control-compact"
                     aria-label={uiText('marketplace.publish.project.label')}
@@ -680,9 +681,9 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                       </option>
                     ))}
                   </select>
-                </div>
+                </Grid>
               ) : type === 'tool' || type === 'toolPack' ? (
-                <div style={{ display: 'grid', gap: 8 }}>
+                <Grid gap={8}>
                   <select
                     className="lk-select lk-control-compact"
                     aria-label={uiText('marketplace.publish.project.label')}
@@ -747,7 +748,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
 
                     {uiText('console.i.confirm.that.i.have.permission.to.redistribute.this.0e504c')}
                   </label>
-                </div>
+                </Grid>
               ) : (
                 <EntityPicker
                   type={type}
@@ -793,7 +794,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                 </span>
               )}
             </label>
-          </div>
+          </Inline>
 
           {type === 'theme' && visualMode === 'new' && (
             <fieldset style={fieldsetStyle} disabled={busy}>
@@ -903,7 +904,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
             )}
           </label>
 
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <Inline gap={10} wrap align="stretch">
             <label style={{ ...fieldStyle, flex: '1 1 220px' }}>
               <span style={labelStyle}>{uiText('console.tags.up.to.10.comma.separated.5ecba5')}</span>
               <input
@@ -918,7 +919,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                 {uiText('console.the.first.ten.valid.tags.will.be.submitted.ed1b77')}
               </span>
             </label>
-          </div>
+          </Inline>
 
           {busy && (
             <div id="marketplace-publish-status">

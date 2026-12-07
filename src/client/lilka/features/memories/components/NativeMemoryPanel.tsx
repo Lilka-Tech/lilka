@@ -8,6 +8,7 @@ import { trpc } from '@/client/lilka/service';
 import { MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { MemoryMigrationConflicts } from './MemoryMigrationConflicts';
 import { MemoryTree } from './MemoryTree';
+import { Grid } from '@/client/lilka/components/ui/layout';
 
 type Target = { scopeType: MemoryStoreScopeType; projectId: string | null };
 export function NativeMemoryPanel({ target, editable }: { target: Target; editable: boolean }) {
@@ -293,7 +294,7 @@ ${item.file?.replace(/^<!-- lilka-memory-v1 [^\n]* -->\r?\n/, '') ?? t('memory.n
             </div>
           )}
         </div>
-        <div style={{ display: 'grid', gap: 8 }}>
+        <Grid gap={8}>
           <strong style={{ overflowWrap: 'anywhere' }}>{path}</strong>
           {memory.isLoading ? (
             <InlineStatus>{t('memory.native.loading')}</InlineStatus>
@@ -358,7 +359,7 @@ ${item.file?.replace(/^<!-- lilka-memory-v1 [^\n]* -->\r?\n/, '') ?? t('memory.n
               )}
             </>
           )}
-        </div>
+        </Grid>
       </div>
       {editable && (
         <div className="memory-actions">

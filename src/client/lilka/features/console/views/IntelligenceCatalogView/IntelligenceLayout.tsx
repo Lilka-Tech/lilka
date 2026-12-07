@@ -12,6 +12,7 @@ import { consoleCatalogTypeBadgeStyle } from '@/client/lilka/features/console/co
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type CatalogItem, IntelligenceDetailPanel } from './IntelligenceDetailPanel';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 type CatalogEntityType = 'agent' | 'agency' | 'command' | 'custom-tool' | 'skill';
 type TypeFilter = CatalogEntityType | 'all';
@@ -312,13 +313,13 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
           }}
           ariaLabel={uiText('console.intelligence.catalog.032176')}
           toolbar={
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Inline gap={8} wrap align="stretch">
               {TYPE_FILTERS.map((filter) => (
                 <Button key={filter.id} variant={typeFilter === filter.id ? 'primary' : 'ghost'} size="sm" onClick={() => setTypeFilter(filter.id)}>
                   {filter.label} · {typeCounts[filter.id]}
                 </Button>
               ))}
-            </div>
+            </Inline>
           }
         />
         <Button variant="ghost" onClick={() => void catalogUtils.skillRouter.querySkillCatalog.reset({ limit: 100, search: search || undefined })}>

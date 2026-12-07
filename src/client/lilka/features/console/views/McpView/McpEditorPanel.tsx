@@ -10,6 +10,7 @@ import { consoleLabelStyle, consoleSectionBodyStyle } from '@/client/lilka/featu
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export type McpServer = {
   id: string;
@@ -483,13 +484,8 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
               {formError}
             </InlineStatus>
           )}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              gap: 12,
-              flexWrap: 'wrap',
-            }}
+          <Inline
+            justify="between" gap={12} wrap align="stretch"
           >
             {server ? (
               <Button
@@ -507,13 +503,8 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
             ) : (
               <div />
             )}
-            <div
-              style={{
-                display: 'flex',
-                gap: 10,
-                flexWrap: 'wrap',
-                justifyContent: 'flex-end',
-              }}
+            <Inline
+              gap={10} wrap justify="end" align="stretch"
             >
               {server &&
                 (isMcpConnected(server) ? (
@@ -539,8 +530,8 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
               <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={!canSave} onClick={save}>
                 {isSaving ? uiText('common.saving') : uiText('chat.save.93bf2d')}
               </Button>
-            </div>
-          </div>
+            </Inline>
+          </Inline>
         </div>
       </CollapsibleCard>
 

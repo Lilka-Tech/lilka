@@ -7,6 +7,7 @@ import { trpc } from '@/client/lilka/service';
 import { historyPersonalCacheHash } from '../historyPersonalCache';
 import { HistoryCaptureControls } from './HistoryCaptureControls';
 import { HistoryOperations } from './HistoryOperations';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 
 const panelStyle: CSSProperties = {
   display: 'grid',
@@ -268,20 +269,15 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
           />
 
           <section aria-labelledby="personal-chronicles-title" style={{ display: 'grid', gap: 14 }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'end',
-                justifyContent: 'space-between',
-                gap: 16,
-              }}
+            <Inline
+              gap={16} align="end" justify="between"
             >
-              <div style={{ display: 'grid', gap: 4 }}>
+              <Grid gap={4}>
                 <strong id="personal-chronicles-title" style={{ fontSize: 15 }}>
                   {uiText('memories.history.recent.title')}
                 </strong>
                 <p style={{ margin: 0, color: 'var(--lk-fg-3)', fontSize: 11.5 }}>{uiText('memories.history.recent.help')}</p>
-              </div>
+              </Grid>
               {chronicles.length ? (
                 <span style={{ color: 'var(--lk-fg-3)', fontSize: 10.5 }}>
                   {uiText('memories.history.shown', {
@@ -289,7 +285,7 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
                   })}
                 </span>
               ) : null}
-            </div>
+            </Inline>
 
             {chronicles.length ? (
               <div style={{ display: 'grid', gap: 9 }}>
@@ -315,7 +311,7 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
                     >
                       {item.localDate}
                     </time>
-                    <div style={{ display: 'grid', gap: 6 }}>
+                    <Grid gap={6}>
                       <p
                         style={{
                           margin: 0,
@@ -330,17 +326,16 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
                       <small style={{ color: 'var(--lk-fg-3)', fontSize: 10.5 }}>
                         {item.sources.length} {uiText('components.sources.task.638b79')} {item.taskId}
                       </small>
-                    </div>
+                    </Grid>
                   </article>
                 ))}
               </div>
             ) : (
-              <div
+              <Grid
+                padding={24}
                 style={{
-                  display: 'grid',
                   placeItems: 'center',
                   minHeight: 150,
-                  padding: 24,
                   border: '1px dashed color-mix(in srgb, var(--lk-border) 82%, transparent)',
                   borderRadius: 16,
                   color: 'var(--lk-fg-3)',
@@ -361,17 +356,12 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
                   </span>
                   <span style={{ fontSize: 12, lineHeight: 1.55 }}>{uiText('memories.history.empty')}</span>
                 </div>
-              </div>
+              </Grid>
             )}
 
             {offset > 0 || query.data?.nextOffset != null ? (
-              <nav
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 10,
-                }}
+              <Inline
+                as="nav" gap={10} align="center" justify="center"
                 aria-label={uiText('memories.history.recent.title')}
               >
                 <Button size="sm" variant="ghost" disabled={offset === 0 || query.isFetching} onClick={() => setOffset(Math.max(0, offset - 50))}>
@@ -388,7 +378,7 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
                 >
                   {uiText('components.oldest.records.f77de1')}
                 </Button>
-              </nav>
+              </Inline>
             ) : null}
           </section>
         </>

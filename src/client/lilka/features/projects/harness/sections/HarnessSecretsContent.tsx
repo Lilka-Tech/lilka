@@ -12,6 +12,7 @@ import { useOptionalActiveProject } from '@/client/lilka/features/projects/conte
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ManagedProjectSecretsPanel } from './ManagedProjectSecretsPanel';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 
 /** Project-scoped secrets managed directly in `.agents/.env`, plus optional Lilka Cloud team secrets. */
 export function HarnessSecretsContent() {
@@ -127,12 +128,12 @@ function ScopedHarnessSecrets() {
         ) : null}
 
         {envInfo?.data?.missingKeys && envInfo.data.missingKeys.length > 0 ? (
-          <div style={{ display: 'grid', gap: 8 }}>
+          <Grid gap={8}>
             <InlineStatus compact tone="info">
               {uiText('harness.secrets.missing.prefix')} <code>{uiText('paths.envExample')}</code> {uiText('harness.secrets.missing.suffix')}{' '}
               <code>{uiText('paths.env')}</code> {uiText('harness.secrets.missing.hint')}
             </InlineStatus>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <Inline gap={6} align="stretch" wrap>
               {envInfo.data.missingKeys.map((key) => (
                 <button
                   key={key}
@@ -153,11 +154,11 @@ function ScopedHarnessSecrets() {
                   + {key}
                 </button>
               ))}
-            </div>
-          </div>
+            </Inline>
+          </Grid>
         ) : null}
 
-        <form onSubmit={submit} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+        <Inline onSubmit={submit} as="form" gap={10} align="end" wrap>
           <div style={{ flex: '1 1 200px', minWidth: 0 }}>
             <FormField
               label={uiText('secrets.name')}
@@ -181,7 +182,7 @@ function ScopedHarnessSecrets() {
           <Button type="submit" variant="primary" size="sm" style={{ height: 34 }} disabled={upsertProject.isPending || !name.trim() || !value}>
             {isUpdating ? 'Atualizar' : uiText('secrets.create')}
           </Button>
-        </form>
+        </Inline>
 
         {upsertProject.error ? <InlineStatus tone="error">{upsertProject.error.message}</InlineStatus> : null}
       </EditorialPanel>

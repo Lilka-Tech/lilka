@@ -5,6 +5,7 @@ import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { SnapshotSectionConflict } from '../sync/mergeProjectSnapshots';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 const conflictRowStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
@@ -78,7 +79,7 @@ export function ProjectSyncConflictDialog({ isOpen, conflicts, isPending = false
         </>
       }
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <Stack gap={10}>
         {conflicts.map((conflict) => (
           <div key={conflict.key} style={conflictRowStyle}>
             <div style={{ fontSize: 13, fontWeight: 650 }}>{conflict.label}</div>
@@ -110,7 +111,7 @@ export function ProjectSyncConflictDialog({ isOpen, conflicts, isPending = false
             </label>
           </div>
         ))}
-      </div>
+      </Stack>
 
       {errorMessage ? (
         <InlineStatus tone="error" compact role="alert" style={{ marginTop: 12 }}>

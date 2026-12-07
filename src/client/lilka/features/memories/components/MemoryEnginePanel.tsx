@@ -10,6 +10,7 @@ import { MemoryEngineDocumentSchema } from '@/server/lilka/memories/domain/memor
 import type { NativeMemoryTargetInput } from '@/server/lilka/memories/inbound/dtos/memory.dto';
 import { LearningSignalsPanel } from './LearningSignalsPanel';
 import { MemorySection } from './MemorySection';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
 const editorId = 'memory-engine-draft-editor';
@@ -218,7 +219,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
                 })}
               </pre>
             </details>
-            <label style={{ display: 'flex', gap: 8, marginBlock: 10 }}>
+            <Inline as="label" gap={8} align="stretch" style={{ marginBlock: 10 }}>
               <input
                 type="checkbox"
                 aria-label={t('memory.engine.enable')}
@@ -233,7 +234,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
                 }
               />
               {t('memory.engine.enable')}
-            </label>
+            </Inline>
             <details>
               <summary>{t('memory.engine.resources')}</summary>
               <pre style={codeStyle}>
@@ -260,7 +261,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
               <pre style={codeStyle}>{pretty(migration.data)}</pre>
             </details>
             {(!migration.data.checkpoint || migration.data.pending) && editable ? (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+              <Inline gap={8} align="stretch" wrap style={{ marginTop: 8 }}>
                 {migration.data.agencies.length > 1 ? (
                   <select
                     className="lk-select"
@@ -295,7 +296,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
                 <Button size="sm" disabled={busy} onClick={() => migrate.mutate({ ...target, expectedDigest: migration.data!.digest, decision: 'defaults' })}>
                   {t('memory.engine.defaults')}
                 </Button>
-              </div>
+              </Inline>
             ) : null}
           </section>
         ) : null}
@@ -326,7 +327,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
           <p>{t('memory.engine.approval')}</p>
         </section>
         <section style={{ marginBlock: 12 }} aria-label={t('memory.engine.draft')}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Inline gap={8} align="center" wrap>
             <select
               className="lk-select"
               aria-label={t('memory.engine.draft')}
@@ -356,7 +357,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
                 {t('memory.engine.create')}
               </Button>
             ) : null}
-          </div>
+          </Inline>
           {selected ? (
             <>
               <p>{t('memory.engine.approval')}</p>
@@ -384,7 +385,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
                 </div>
               </details>
               {editable ? (
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBlock: 10 }}>
+                <Inline gap={8} align="stretch" wrap style={{ marginBlock: 10 }}>
                   <Button size="sm" disabled={busy || !dirty || selected.state !== 'draft'} onClick={save}>
                     {t('memory.engine.save')}
                   </Button>
@@ -398,7 +399,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
                   >
                     {t('memory.engine.propose')}
                   </Button>
-                </div>
+                </Inline>
               ) : null}
               {evaluations.data?.map((evaluation) => (
                 <details key={evaluation.id}>
@@ -449,21 +450,21 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
                 </summary>
                 <pre style={codeStyle}>{pretty(candidate)}</pre>
                 {candidate.state === 'awaiting-resolution' && editable ? (
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <Inline gap={8} align="stretch">
                     <Button size="sm" disabled={resolveCandidate.isPending} onClick={() => reviewCandidate(candidate, 'retry')}>
                       {t('memory.engine.retryCandidate')}
                     </Button>
                     <Button size="sm" disabled={resolveCandidate.isPending} onClick={() => reviewCandidate(candidate, 'discard')}>
                       {t('memory.engine.discardCandidate')}
                     </Button>
-                  </div>
+                  </Inline>
                 ) : null}
               </details>
             ))
           ) : (
             <p>{t('memory.engine.empty')}</p>
           )}
-          <div style={{ display: 'flex', gap: 8 }}>
+          <Inline gap={8} align="stretch">
             <Button size="sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 30))}>
               {t('memory.engine.previous')}
             </Button>
@@ -473,7 +474,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
             <Button size="sm" disabled={offset + 30 >= (candidates.data?.total ?? 0)} onClick={() => setOffset(offset + 30)}>
               {t('memory.engine.next')}
             </Button>
-          </div>
+          </Inline>
         </section>
         {target.scopeType === 'project' ? (
           <section style={{ marginBlock: 12 }} aria-label={t('memory.engine.domains')}>
@@ -547,7 +548,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
                 <pre style={codeStyle}>{sharing.data.conflict.file}</pre>
               </div>
               {editable && active.data ? (
-                <div style={{ display: 'flex', gap: 8 }}>
+                <Inline gap={8} align="stretch">
                   {(['database', 'file'] as const).map((resolution) => (
                     <Button
                       key={resolution}
@@ -558,7 +559,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
                       {resolution}
                     </Button>
                   ))}
-                </div>
+                </Inline>
               ) : null}
             </>
           ) : null}

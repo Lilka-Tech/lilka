@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { HookExecutionInspection } from '@/client/lilka/features/hooks/inspection/HookExecutionInspection';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -130,7 +131,7 @@ export function ContextWindowControl({
           }}
         >
           <div style={{ padding: '12px 16px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 12, color: 'var(--lk-fg-2)' }}>
+            <Inline gap={12} justify="between" align="stretch" style={{ fontSize: 12, color: 'var(--lk-fg-2)' }}>
               <span>
                 {usage?.estimated ? '≈ ' : ''}
                 {usage ? compactNumber(usedTokens) : '—'} / {totalWindow ? compactNumber(totalWindow) : '—'}
@@ -138,7 +139,7 @@ export function ContextWindowControl({
               <span>
                 {uiText('components.compact.at.7f0d6e')} {draftThreshold ? compactNumber(draftThreshold) : '—'}
               </span>
-            </div>
+            </Inline>
             <input
               aria-label={uiText('chat.automatic.compaction.threshold.6fc2a7')}
               aria-valuetext={draftThreshold ? `${draftThreshold.toLocaleString(UI_LOCALE)} tokens` : undefined}

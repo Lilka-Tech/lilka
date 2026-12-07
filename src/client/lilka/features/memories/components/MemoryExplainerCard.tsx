@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { memoryCardStyle, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 const gridStyle: CSSProperties = {
   display: 'grid',
@@ -27,13 +28,13 @@ export function MemoryExplainerCard({ compact = false, focus = 'global' }: Memor
 
   return (
     <div style={memoryCardStyle}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+      <Inline gap={10} align="start">
         <Icon name="DB" size="sm" style={{ color: 'var(--lk-accent)', marginTop: 2, flexShrink: 0 }} />
         <div style={{ minWidth: 0 }}>
           <div style={memorySectionTitleStyle}>{uiText('memory.native.how')}</div>
           <p style={{ fontSize: 12.5, color: 'var(--lk-fg-3)', margin: '6px 0 0', lineHeight: 1.5 }}>{focusLine}</p>
         </div>
-      </div>
+      </Inline>
 
       {!compact && (
         <div style={gridStyle}>

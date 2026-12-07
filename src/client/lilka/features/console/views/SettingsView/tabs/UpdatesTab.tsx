@@ -4,6 +4,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { getElectronAPI } from '@/client/lilka/lib/electron';
 import type { AutoUpdatePreferences, AutoUpdateState } from '@/client/lilka/types/electron';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export function UpdatesTab() {
   const [state, setState] = useState<AutoUpdateState>({ status: 'unavailable' });
@@ -98,7 +99,7 @@ export function UpdatesTab() {
         </div>
       ) : null}
 
-      <div style={{ display: 'flex', gap: 8 }}>
+      <Inline gap={8} align="stretch">
         <Button
           size="sm"
           variant="ghost"
@@ -117,7 +118,7 @@ export function UpdatesTab() {
             {uiText('console.restart.to.update.9d8427')}
           </Button>
         ) : null}
-      </div>
+      </Inline>
     </section>
   );
 }

@@ -4,6 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Reveal } from '@/client/lilka/components/motion';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import type { ReviewLineCommentPayload } from '@/client/lilka/features/chat/components/ChatComposer/ChatComposer';
 import { dispatchReviewComment, getActiveParentConversationId } from '@/client/lilka/features/chat/sideChatTargets';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
@@ -944,7 +945,7 @@ function FileChangeCard({
       style={{ ...fileCardStyle, contentVisibility: visited ? 'auto' : undefined, containIntrinsicSize: visited ? 'auto 300px' : undefined }}
       data-change-path={entry.path}
     >
-      <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+      <Inline align="center" style={{ minWidth: 0 }}>
         <button type="button" style={fileHeaderStyle} onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}>
           <Icon name={collapsed ? 'ChevR' : 'Chev'} size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: 'var(--lk-fg-3)' }} />
           <span style={filePathStyle} title={displayPath}>
@@ -971,7 +972,7 @@ function FileChangeCard({
             <Icon name="InspectFile" size="sm" style={{ color: 'var(--lk-fg)' }} />
           </Button>
         ) : null}
-      </div>
+      </Inline>
 
       {!collapsed && !visited && visibleHunks.length > 0 ? (
         <div aria-hidden="true" data-diff-placeholder style={{ height: visibleLineCount * 20 + visibleHunks.length * 24 }} />
