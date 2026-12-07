@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export type ActionMenuItem<Action extends string> = {
@@ -261,9 +262,9 @@ export function ActionMenu<Action extends string>({
                     <span style={{ minWidth: 0, overflowWrap: 'anywhere', display: 'grid', gap: 2 }}>
                       <span>{item.label}</span>
                       {item.description ? (
-                        <span id={`${menuId}-description-${index}`} style={{ fontSize: 10.5, fontWeight: 400, color: 'var(--lk-fg-3)' }}>
+                        <Text id={`${menuId}-description-${index}`} as="span" weight={400} tone="muted" style={{ fontSize: 10.5 }}>
                           {item.description}
-                        </span>
+                        </Text>
                       ) : null}
                     </span>
                   </button>

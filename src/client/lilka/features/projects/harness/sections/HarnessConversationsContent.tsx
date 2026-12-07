@@ -12,6 +12,7 @@ import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessEntityGridStyle, harnessEntityItemStyle } from '../../harnessUiShared';
 import type { ProjectWorkspaceTab } from '../../types';
 import styles from '../HarnessEditorial.module.css';
+import { Text } from '@/client/lilka/components/ui/text';
 
 function formatDate(value: string) {
   const date = new Date(value);
@@ -68,9 +69,9 @@ export function HarnessConversationsContent() {
         >
           <Icon name={conversation.kind === ConversationKind.AGENCY ? 'Agency' : 'Agents'} size="sm" />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <Text as="div" size={13} weight={600} tone="default" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {conversation.title}
-            </div>
+            </Text>
             <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
               {surfaceLabel(conversation.surface)} · {formatDate(String(conversation.updatedAt))}
             </div>

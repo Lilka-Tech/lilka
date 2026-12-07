@@ -9,6 +9,7 @@ import { useMediaDevices } from '../hooks/useMediaDevices';
 import { useRecordingSession } from '../hooks/useRecordingSession';
 import { DesktopSourcePicker } from './DesktopSourcePicker';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const panelStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
@@ -151,7 +152,7 @@ export function RecordingPanel({
                 <Icon name="Music" size="sm" /> {uiText('components.allow.microphones.f822d9')}
               </Button>
             ) : audioDevices.length === 0 ? (
-              <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('projects.no.microphone.found.dd8734')}</span>
+              <Text as="span" size={12} tone="muted">{uiText('projects.no.microphone.found.dd8734')}</Text>
             ) : (
               <Stack gap={4}>
                 {audioDevices.map((device) => (
@@ -220,7 +221,7 @@ export function RecordingPanel({
             </Button>
           </>
         ) : (
-          <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('projects.processing.video.64015e')}</span>
+          <Text as="span" size={12} tone="muted">{uiText('projects.processing.video.64015e')}</Text>
         )}
       </div>
 

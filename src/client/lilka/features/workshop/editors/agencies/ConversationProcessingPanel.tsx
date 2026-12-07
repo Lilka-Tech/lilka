@@ -9,6 +9,7 @@ import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency
 import type { ConversationProcessingPolicy, ConversationProcessingRun } from '@/server/shared/types/conversation-processing';
 import { ConversationProcessingPolicyEditor } from './ConversationProcessingPolicyEditor';
 import { Grid } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const copy = (key: string) => uiText(`processing.${key}`);
 
@@ -18,14 +19,14 @@ export function ProcessingRunDetails({ run }: { run: ConversationProcessingRun }
       <summary>
         {new Date(run.startedAt).toLocaleString()} · {copy(run.status)} · {run.events.length} {copy('events')}
       </summary>
-      <p style={{ fontSize: 12 }}>
+      <Text as="p" size={12}>
         {run.metrics.elapsedMs} ms · {copy('decisionCalls')}: {run.metrics.decisionCalls} · {copy('generativeCalls')}: {run.metrics.generativeCalls} ·{' '}
         {copy('delegations')}: {run.metrics.delegations}
         {' · '}
         {copy('inputTokens')}: {run.metrics.inputTokens ?? copy('unreported')}
         {' · '}
         {copy('outputTokens')}: {run.metrics.outputTokens ?? copy('unreported')}
-      </p>
+      </Text>
       {run.error ? <InlineStatus tone="error">{run.error}</InlineStatus> : null}
       {run.events.map((event) => (
         <section key={event.id} style={{ padding: '12px 0', borderTop: '1px solid var(--lk-border)', fontSize: 12 }}>
@@ -33,9 +34,9 @@ export function ProcessingRunDetails({ run }: { run: ConversationProcessingRun }
             {copy('evidence')} · {event.evidence.role}
           </strong>
           <blockquote style={{ margin: '8px 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{event.evidence.text}</blockquote>
-          <div style={{ color: 'var(--lk-fg-3)' }}>
+          <Text as="div" tone="muted">
             {copy('message')}: {event.evidence.messageId} · {copy('context')}: {event.evidence.contextMessageIds.join(', ') || copy('none')}
-          </div>
+          </Text>
           <details>
             <summary>{copy('evaluations')}</summary>
             <ul>
@@ -117,7 +118,7 @@ export function ConversationProcessingPanel({ agency, policy }: { agency: Agency
       {update.isSuccess ? <InlineStatus>{copy('saved')}</InlineStatus> : null}
       <Grid as="section" gap={12}>
         <strong>{copy('manual')}</strong>
-        <p style={{ margin: 0, fontSize: 12 }}>{copy('manualHelp')}</p>
+        <Text as="p" size={12} style={{ margin: 0 }}>{copy('manualHelp')}</Text>
         <select aria-label={copy('conversation')} value={conversationId} style={inputStyle} onChange={(event) => setConversationId(event.target.value)}>
           <option value="">{copy('chooseConversation')}</option>
           {(conversations.data ?? []).map((conversation) => (

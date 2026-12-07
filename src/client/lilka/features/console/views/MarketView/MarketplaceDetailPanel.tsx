@@ -10,6 +10,7 @@ import styles from './MarketplaceEditorial.module.css';
 import { marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel } from './marketplaceTypes';
 import type { MarketItem } from './types';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface MarketplaceDetailPanelProps {
   item: MarketItem;
@@ -82,7 +83,7 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
       {(item.type === 'tool' || item.type === 'toolPack') && (
         <section className={styles.section}>
           <div className={styles.sectionLabel}>{uiText('marketplace.detail.destination.title')}</div>
-          <p style={{ marginTop: 6, fontSize: 12, color: 'var(--lk-fg-3)' }}>
+          <Text as="p" size={12} tone="muted" style={{ marginTop: 6 }}>
             {uiText('marketplace.detail.destination.global')}{' '}
             <code>
               {uiText('paths.userAgentsTools')}
@@ -94,7 +95,7 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
               {item.officialPackSlug ?? item.artifactRef ?? 'pack'}/
             </code>
             {uiText('marketplace.detail.destination.workshop')}
-          </p>
+          </Text>
         </section>
       )}
 
@@ -127,7 +128,7 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
                   <code style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)' }}>{tool.name}</code>
                   {tool.readOnly && <Chip style={{ fontSize: 9.5, minHeight: 16 }}>{uiText('marketplace.detail.readOnly')}</Chip>}
                 </Inline>
-                <span style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}>{tool.description}</span>
+                <Text as="span" tone="muted" leading={1.4} style={{ fontSize: 11.5 }}>{tool.description}</Text>
               </div>
             ))}
           </div>
@@ -138,9 +139,9 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
       <section className={styles.section}>
         <div className={styles.sectionLabel}>{uiText('console.package.details.0d150b')}</div>
         {item.marketplaceCatalogVersion && !item.detail && (
-          <div style={{ marginTop: 8, fontSize: 12, color: 'var(--lk-fg-2)' }}>
+          <Text as="div" size={12} tone="secondary" style={{ marginTop: 8 }}>
             {uiText('console.version.432333')} {item.marketplaceCatalogVersion}
-          </div>
+          </Text>
         )}
         {item.tags.length > 0 && (
           <div
@@ -173,13 +174,11 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
       {item.detail && (
         <section className={styles.section} aria-label={uiText('components.verified.listing.metadata.3c9223')}>
           <div className={styles.sectionLabel}>{uiText('components.listing.published.e16dcf')}</div>
-          <div
-            style={{
+          <Text
+            as="div" size={12} tone="muted" style={{
               display: 'grid',
               gap: 6,
               marginTop: 8,
-              fontSize: 12,
-              color: 'var(--lk-fg-3)',
             }}
           >
             <span>
@@ -196,7 +195,7 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
               {uiText('console.declared.permissions.e47a4d')}{' '}
               {Object.keys(item.detail.permissions).length ? Object.keys(item.detail.permissions).join(', ') : uiText('console.none.815c88')}
             </span>
-          </div>
+          </Text>
         </section>
       )}
 
@@ -228,13 +227,13 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
           }}
         >
           <Icon name={kindIcon(item.type)} size="sm" style={{ color: 'var(--lk-accent)' }} />
-          <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
+          <Text as="span" size={12} tone="muted">
             {item.type === 'theme'
               ? item.themePreviewTokens
                 ? uiText('console.color.preview.available.without.applying.the.theme.ef47dc')
                 : uiText('console.visual.preview.unavailable.colors.are.not.available.locally.708e38')
               : uiText('market.appearance.compatibility')}
-          </span>
+          </Text>
         </section>
       )}
 

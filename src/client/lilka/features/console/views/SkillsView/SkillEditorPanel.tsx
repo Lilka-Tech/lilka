@@ -13,6 +13,7 @@ import { trpc } from '@/client/lilka/service';
 import type { SkillFileResponse, SkillGroupResponse, SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
 import { buildScriptSkillFiles, type ScriptSkillDraft } from './script-skill-draft';
 import { Stack, Grid, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const labelStyle = consoleLabelStyle;
 const sectionBodyStyle = consoleSectionBodyStyle;
@@ -679,9 +680,13 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
                   </Inline>
                 </>
               ) : (
-                <div style={{ display: 'grid', placeItems: 'center', minHeight: 280, color: 'var(--lk-fg-3)', fontSize: 13 }}>
+                <Text as="div" size={13} tone="muted" style={{
+                  display: 'grid',
+                  placeItems: 'center',
+                  minHeight: 280,
+                }}>
                   {uiText('console.select.an.existing.file.or.create.skill.md.to.fdd3e1')}
-                </div>
+                </Text>
               )}
             </div>
           </div>

@@ -21,6 +21,7 @@ import { trpc } from '@/client/lilka/service';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const embeddedPanelStyle: CSSProperties = {
   ...improvementPanelStyle,
@@ -327,16 +328,13 @@ function ImprovementsWorkspace({
                 <button key={proposal.id} type="button" onClick={() => openReview(proposal.id)} style={proposalRowStyle}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                     <Chip>{STATUS_LABELS[proposal.status]}</Chip>
-                    <span style={{ fontSize: 10, color: 'var(--lk-fg-3)', marginLeft: 'auto' }}>{TARGET_LABELS[proposal.targetType]}</span>
+                    <Text as="span" size={10} tone="muted" style={{ marginLeft: 'auto' }}>{TARGET_LABELS[proposal.targetType]}</Text>
                   </div>
-                  <div style={{ fontSize: 13, fontWeight: 650, marginBottom: 4 }}>{proposal.title}</div>
-                  {proposal.targetName ? <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginBottom: 4 }}>{proposal.targetName}</div> : null}
+                  <Text as="div" size={13} style={{ fontWeight: 650, marginBottom: 4 }}>{proposal.title}</Text>
+                  {proposal.targetName ? <Text as="div" size={11} tone="muted" style={{ marginBottom: 4 }}>{proposal.targetName}</Text> : null}
                   {proposal.rationale ? (
-                    <div
-                      style={{
-                        fontSize: 12,
-                        color: 'var(--lk-fg-3)',
-                        lineHeight: 1.45,
+                    <Text
+                      as="div" size={12} tone="muted" leading={1.45} style={{
                         display: '-webkit-box',
                         WebkitLineClamp: 2,
                         WebkitBoxOrient: 'vertical',
@@ -344,7 +342,7 @@ function ImprovementsWorkspace({
                       }}
                     >
                       {proposal.rationale}
-                    </div>
+                    </Text>
                   ) : null}
                 </button>
               ))}
@@ -429,8 +427,8 @@ function ImprovementsWorkspace({
 function StatChip({ label, value }: { label: string; value: number }) {
   return (
     <div style={{ ...improvementCardStyle, padding: '8px 10px', textAlign: 'center' }}>
-      <div style={{ fontSize: 10, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.3 }}>{label}</div>
-      <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--lk-fg)', marginTop: 2 }}>{value}</div>
+      <Text as="div" size={10} tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.3 }}>{label}</Text>
+      <Text as="div" size={18} weight={700} tone="default" style={{ marginTop: 2 }}>{value}</Text>
     </div>
   );
 }
@@ -451,8 +449,8 @@ function PreferenceRow({
   return (
     <Inline className="memory-feature" align="center" justify="between" gap={20}>
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>{label}</div>
-        <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 4, lineHeight: 1.45 }}>{help}</div>
+        <Text as="div" size={13} weight={600} tone="default">{label}</Text>
+        <Text as="div" size={12} tone="muted" leading={1.45} style={{ marginTop: 4 }}>{help}</Text>
       </div>
       <Toggle on={checked} disabled={disabled} onChange={onChange} ariaLabel={label} />
     </Inline>

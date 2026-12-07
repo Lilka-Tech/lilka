@@ -14,6 +14,7 @@ import { WORK_NEW_AGENCY_TASK_EVENT } from '@/client/lilka/lib/events';
 import { projectAgenciesPath, projectWorkspacePath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const TaskHistory = lazy(() =>
   import('../components/AgencyTaskHistoryModal/AgencyTaskHistoryModal.js').then((module) => ({ default: module.AgencyTaskHistoryModal })),
@@ -221,27 +222,29 @@ function AgencyTasksList({
           >
             <Icon name={showExpanded ? 'Chev' : 'ChevR'} size="sm" />
             <Icon name="Agency" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
-            <strong
+            <Text
+              as="strong"
+              size={12}
               style={{
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
-                fontSize: 12,
               }}
             >
               {agencyName}
-            </strong>
-            <span
+            </Text>
+            <Text
+              as="span"
+              size={10}
+              tone="muted"
               style={{
                 borderRadius: 5,
                 background: 'var(--lk-bg-3)',
                 padding: '1px 5px',
-                fontSize: 10,
-                color: 'var(--lk-fg-3)',
               }}
             >
               {visibleTasks.length}
-            </span>
+            </Text>
           </button>
           <Button
             variant="ghost"
@@ -345,14 +348,15 @@ function AgencyTasksList({
                         >
                           {toStartedLabel(task.createdAt)}
                         </span>
-                        <span
+                        <Text
+                          as="span"
+                          size={10}
                           style={{
                             fontFamily: 'var(--lk-ff-mono)',
-                            fontSize: 10,
                           }}
                         >
                           {toShortId(task.id)}
-                        </span>
+                        </Text>
                       </span>
                     </button>
                   </li>

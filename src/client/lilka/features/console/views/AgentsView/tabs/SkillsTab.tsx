@@ -20,6 +20,7 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import { AcpDelegationReceiptsPanel } from './AcpDelegationReceiptsPanel';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface SkillsTabProps {
   agent: AgentResponse;
@@ -897,22 +898,19 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
                 <Inline
                   align="center" gap={8} wrap
                 >
-                  <strong style={{ fontSize: 13 }}>{plugin.name}</strong>
+                  <Text as="strong" size={13}>{plugin.name}</Text>
                   <Chip className="lk-mono">{plugin.format}</Chip>
                   <Chip className="lk-mono">v{plugin.version}</Chip>
                   <Chip className="lk-mono">{plugin.scope}</Chip>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      color: ready ? 'var(--lk-ok)' : 'var(--lk-fg-3)',
-                    }}
+                  <Text
+                    as="span" size={11} style={{ color: ready ? 'var(--lk-ok)' : 'var(--lk-fg-3)' }}
                   >
                     {ready ? uiText('console.trusted.and.active.773469') : plugin.status}
-                  </span>
+                  </Text>
                 </Inline>
-                <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+                <Text className="lk-mono" as="div" tone="muted" style={{ fontSize: 10.5 }}>
                   {plugin.namespace} · {plugin.digest.slice(0, 12)}
-                </div>
+                </Text>
                 {missingSecrets.length ? (
                   <InlineStatus compact tone="warning">
                     {uiText('components.pending.secrets.in.harness.8d4e2c')} {missingSecrets.join(', ')}
@@ -951,8 +949,8 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
                           <code>{component.namespace}</code>
                           <Chip className="lk-mono">{component.kind}</Chip>
                         </Inline>
-                        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{component.description || component.ref}</div>
-                        {binding?.degradedReason ? <div style={{ fontSize: 11, color: 'var(--lk-warn)' }}>{binding.degradedReason}</div> : null}
+                        <Text as="div" size={11} tone="muted">{component.description || component.ref}</Text>
+                        {binding?.degradedReason ? <Text as="div" size={11} style={{ color: 'var(--lk-warn)' }}>{binding.degradedReason}</Text> : null}
                       </div>
                     </div>
                   );
@@ -1247,9 +1245,9 @@ export function ToolSection({
             const isDisabledInDotAgents = tool.reasonCode === 'TOOL_DISABLED_IN_DOTAGENTS';
             const scopeTag = tool.owner.type === 'project' ? 'Projeto' : tool.owner.name?.includes('~/.agents') ? 'Global' : null;
             return (
-              <div
+              <Text
                 key={tool.key}
-                style={{
+                as="div" tone="default" style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: 8,
@@ -1259,7 +1257,6 @@ export function ToolSection({
                   border: '1px solid',
                   borderColor: isNotInstalled ? 'var(--lk-warning)' : tool.effective ? 'var(--lk-accent)' : 'var(--lk-border)',
                   minWidth: 0,
-                  color: 'var(--lk-fg)',
                 }}
               >
                 {tool.selectable || selected.has(tool.id) ? (
@@ -1284,38 +1281,29 @@ export function ToolSection({
                     alignItems: 'flex-start',
                   }}
                 >
-                  <div
+                  <Text
                     className="lk-mono"
                     title={tool.name}
-                    style={{
-                      width: '100%',
-                      fontSize: 12,
-                      fontWeight: 600,
-                      overflowWrap: 'anywhere',
-                      lineHeight: 1.4,
-                    }}
+                    as="div" size={12} weight={600} leading={1.4} style={{ width: '100%', overflowWrap: 'anywhere' }}
                   >
                     {tool.name}
-                  </div>
+                  </Text>
                   {scopeTag ? (
-                    <span
-                      style={{
-                        fontSize: 10,
+                    <Text
+                      as="span" size={10} tone="muted" style={{
                         padding: '1px 5px',
                         borderRadius: 4,
                         border: '1px solid var(--lk-border)',
-                        color: 'var(--lk-fg-3)',
                       }}
                     >
                       {scopeTag}
-                    </span>
+                    </Text>
                   ) : null}
-                  {tool.reasonCode?.startsWith('ACP_') ? <span style={{ color: 'var(--lk-fg-3)', fontSize: 11 }}>{tool.reason}</span> : null}
+                  {tool.reasonCode?.startsWith('ACP_') ? <Text as="span" size={11} tone="muted">{tool.reason}</Text> : null}
                   {isNotInstalled ? (
-                    <span
-                      style={{
+                    <Text
+                      as="span" size={11} style={{
                         color: 'var(--lk-warning-fg, var(--lk-warning))',
-                        fontSize: 11,
                         display: 'flex',
                         alignItems: 'center',
                         gap: 6,
@@ -1340,9 +1328,9 @@ export function ToolSection({
                           {uiText('common.marketplace')}
                         </button>
                       ) : null}
-                    </span>
+                    </Text>
                   ) : null}
-                  {isDisabledInDotAgents ? <span style={{ color: 'var(--lk-fg-3)', fontSize: 11 }}>{uiText('skills.tools.disabledInDotAgents')}</span> : null}
+                  {isDisabledInDotAgents ? <Text as="span" size={11} tone="muted">{uiText('skills.tools.disabledInDotAgents')}</Text> : null}
                 </div>
                 <button type="button" className="lk-agent-tool-info" aria-label={tooltipLabel}>
                   <Icon name="Info" size="sm" />
@@ -1350,7 +1338,7 @@ export function ToolSection({
                     {tooltipLabel}
                   </span>
                 </button>
-              </div>
+              </Text>
             );
           })}
         </div>
@@ -1403,10 +1391,10 @@ function ToolExecutionModePicker({
           minWidth: 0,
         }}
       >
-        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('console.tool.execution.mode.d2c4f9')}</div>
-        <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
+        <Text as="div" weight={600} tone="default" style={{ fontSize: 12.5 }}>{uiText('console.tool.execution.mode.d2c4f9')}</Text>
+        <Text as="div" tone="muted" leading={1.45} style={{ fontSize: 11.5 }}>
           {uiText('console.controls.whether.tools.can.run.in.the.background.or.51e18c')}
-        </div>
+        </Text>
       </div>
       <div
         style={{
@@ -1465,15 +1453,11 @@ function ToolExecutionModePicker({
               >
                 {option.label}
               </span>
-              <span
-                style={{
-                  fontSize: 11,
-                  lineHeight: 1.4,
-                  color: 'var(--lk-fg-3)',
-                }}
+              <Text
+                as="span" size={11} tone="muted" leading={1.4}
               >
                 {option.help}
-              </span>
+              </Text>
             </button>
           );
         })}

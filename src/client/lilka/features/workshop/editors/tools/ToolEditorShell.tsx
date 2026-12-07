@@ -11,6 +11,7 @@ import { TOOL_SECTIONS } from '../../workshop.types';
 import { DotAgentsToolEditor } from './DotAgentsToolEditor';
 import { parseDotAgentsToolId } from './dotagentsToolId';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export function ToolEditorShell({
   toolRef,
@@ -325,7 +326,7 @@ function CustomToolEditorShell({
         ) : null}
         {section === 'test' ? (
           executor?.type === 'cognitive-runtime' ? (
-            <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--lk-fg-3)' }}>{uiText('workshop.cognitiveRuntimeTool.testDisabled.a1c062')}</p>
+            <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>{uiText('workshop.cognitiveRuntimeTool.testDisabled.a1c062')}</Text>
           ) : (
             <section style={sectionStyle}>
               <label style={labelStyle}>
@@ -630,9 +631,9 @@ function GuidedToolEditor({
             projectId={projectId}
             extraSecretNames={extraSecretNames}
           />
-          <p style={{ margin: 0, fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.45, gridColumn: '1 / -1' }}>
+          <Text as="p" size={11} tone="muted" leading={1.45} style={{ margin: 0, gridColumn: '1 / -1' }}>
             {uiText('workshop.cognitiveRuntimeTool.help.a1c052')}
-          </p>
+          </Text>
         </div>
       ) : null}
       {type === 'script' ? (

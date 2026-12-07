@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 
 const rootStyle: CSSProperties = {
@@ -41,13 +42,13 @@ export function SharedConversationPage() {
       <div style={headerStyle}>
         <Icon name="Chat" size="md" />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h1 style={{ fontSize: 14, fontWeight: 600, color: 'var(--lk-fg)', margin: 0 }}>{uiText('chat.shared.conversation.02b77e')}</h1>
-          <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>token {rawToken.slice(0, 8)}...</div>
+          <Text as="h1" size={14} weight={600} tone="default" style={{ margin: 0 }}>{uiText('chat.shared.conversation.02b77e')}</Text>
+          <Text as="div" tone="muted" style={{ fontSize: 10.5 }}>token {rawToken.slice(0, 8)}...</Text>
         </div>
       </div>
       <div style={{ flex: 1, overflowY: 'auto', padding: '32px 20px', display: 'flex', justifyContent: 'center' }}>
         <div style={{ width: '100%', maxWidth: 720, display: 'flex', flexDirection: 'column', gap: 22 }}>
-          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('chat.link.sharing.is.not.available.in.this.local.build.848173')}</div>
+          <Text as="div" size={12} tone="muted">{uiText('chat.link.sharing.is.not.available.in.this.local.build.848173')}</Text>
           <Button variant="default" size="sm" onClick={() => window.history.back()}>
             {uiText('components.back.6da1db')}
           </Button>
@@ -60,8 +61,8 @@ export function SharedConversationPage() {
 function Fallback({ title, message }: { title: string; message: string }) {
   return (
     <main style={{ ...rootStyle, alignItems: 'center', justifyContent: 'center', padding: 40, textAlign: 'center' }} aria-label={title}>
-      <h1 style={{ fontSize: 16, fontWeight: 600, color: 'var(--lk-fg)', margin: 0 }}>{title}</h1>
-      <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 6 }}>{message}</div>
+      <Text as="h1" size={16} weight={600} tone="default" style={{ margin: 0 }}>{title}</Text>
+      <Text as="div" size={12} tone="muted" style={{ marginTop: 6 }}>{message}</Text>
     </main>
   );
 }

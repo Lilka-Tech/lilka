@@ -8,6 +8,8 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { projectWorkspacePath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface AgencyHarnessUsageCardProps {
   agencyId: string;
@@ -45,11 +47,11 @@ export function AgencyHarnessUsageCard({ agencyId }: AgencyHarnessUsageCardProps
       {!isLoading && !hasError && !empty ? (
         <Stack gap={12}>
           <Stack gap={6}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{uiText('console.projects.harness.1b4830')}</div>
+            <Text as="div" size={11} weight={700} tone="secondary">{uiText('console.projects.harness.1b4830')}</Text>
             {linkedProjects.length === 0 ? (
-              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
+              <Text as="div" tone="muted" leading={1.45} style={{ fontSize: 11.5 }}>
                 {uiText('console.no.projects.have.linked.this.agency.its.global.record.450ae9')}
-              </div>
+              </Text>
             ) : (
               linkedProjects.map((project) => (
                 <Link
@@ -67,36 +69,33 @@ export function AgencyHarnessUsageCard({ agencyId }: AgencyHarnessUsageCardProps
                   }}
                 >
                   <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{project.name}</div>
-                  <div style={{ color: 'var(--lk-fg-3)', fontSize: 10.5, marginTop: 2 }}>{uiText('console.open.project.harness.0f591b')}</div>
+                  <Text as="div" tone="muted" style={{ fontSize: 10.5, marginTop: 2 }}>{uiText('console.open.project.harness.0f591b')}</Text>
                 </Link>
               ))
             )}
           </Stack>
 
           <Stack gap={6}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{uiText('components.recent.conversations.7e61e4')}</div>
+            <Text as="div" size={11} weight={700} tone="secondary">{uiText('components.recent.conversations.7e61e4')}</Text>
             {agencyConversations.length === 0 ? (
-              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
+              <Text as="div" tone="muted" leading={1.45} style={{ fontSize: 11.5 }}>
                 {uiText('console.no.agency.conversations.recorded.for.this.workflow.8356f4')}
-              </div>
+              </Text>
             ) : (
               agencyConversations.map((conversation) => (
-                <div
+                <Panel
                   key={conversation.id}
-                  style={{
+                  as="div" tone="muted" radius={6} style={{
                     padding: '6px 8px',
-                    background: 'var(--lk-bg-2)',
-                    border: '1px solid var(--lk-border)',
-                    borderRadius: 6,
                     fontSize: 11.5,
                     minWidth: 0,
                   }}
                 >
                   <div style={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{conversation.title}</div>
-                  <div style={{ color: 'var(--lk-fg-3)', fontSize: 10.5, marginTop: 2 }}>
+                  <Text as="div" tone="muted" style={{ fontSize: 10.5, marginTop: 2 }}>
                     {conversation.surface === 'code' || conversation.surface === 'cowork' ? 'Cowork' : 'Chat'}
-                  </div>
-                </div>
+                  </Text>
+                </Panel>
               ))
             )}
           </Stack>

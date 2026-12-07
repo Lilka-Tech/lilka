@@ -2,6 +2,7 @@ import { init } from 'pptx-preview';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { MarkdownRichEditor } from '../../components/MarkdownRichEditor';
 import { OfficeEditorToolbar } from '../../components/OfficeEditorToolbar';
@@ -112,15 +113,15 @@ export function PptxViewer({ ctx }: DocumentViewerProps) {
           {status === 'loading' && (
             <div style={overlayStyle} role="status">
               <Icon name="Refresh" size="lg" style={{ color: 'var(--lk-fg-3)' }} />
-              <span style={{ fontSize: 13, color: 'var(--lk-fg-2)' }}>{uiText('components.rendering.slides.981374')}</span>
+              <Text as="span" size={13} tone="secondary">{uiText('components.rendering.slides.981374')}</Text>
             </div>
           )}
           {(status === 'error' || status === 'unsupported') && (
             <div style={overlayStyle} role="status">
               <Icon name="Layers" size="lg" style={{ color: 'var(--lk-fg-3)' }} />
-              <span style={{ fontSize: 13, color: 'var(--lk-fg-2)', textAlign: 'center', maxWidth: 380 }}>
+              <Text as="span" size={13} tone="secondary" style={{ textAlign: 'center', maxWidth: 380 }}>
                 {uiText('code.could.not.preview.this.presentation.you.can.edit.or.271211')}
-              </span>
+              </Text>
             </div>
           )}
         </div>

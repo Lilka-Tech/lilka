@@ -4,6 +4,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { AGENCY_HARNESS_EXPLANATION, AGENCY_WORKFLOW_EXPLANATION } from '@/client/lilka/features/agencies/agencyPresentation';
 import { AgencyHarnessUsageCard } from '@/client/lilka/features/console/views/AgenciesView/AgencyHarnessUsageCard';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -136,24 +137,24 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
             <InlineStatus compact>{AGENCY_HARNESS_EXPLANATION}</InlineStatus>
           </>
         ) : (
-          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--lk-fg-3)' }}>
+          <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>
             {uiText('chat.project.agency.settings.run.the.workflow.in.work.and.e711be')}
-          </p>
+          </Text>
         )}
 
-        {agencyQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('chat.loading.agency.settings.8bbd2a')}</div>}
+        {agencyQuery.isLoading && <Text as="div" size={12} tone="muted">{uiText('chat.loading.agency.settings.8bbd2a')}</Text>}
         {agencyQuery.isError && (
-          <div style={{ border: '1px solid var(--lk-err)', borderRadius: 8, padding: 12, color: 'var(--lk-err)', fontSize: 12, lineHeight: 1.5 }}>
+          <Text as="div" size={12} tone="err" leading={1.5} style={{ border: '1px solid var(--lk-err)', borderRadius: 8, padding: 12 }}>
             {uiText('chat.could.not.load.settings.close.the.panel.and.try.4aa7f4')}
-          </div>
+          </Text>
         )}
 
         {agency && (
           <>
             <Stack as="label" gap={6}>
-              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>
+              <Text as="span" size={11} weight={600} tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
                 {uiText('chat.agency.name.0fde44')}
-              </span>
+              </Text>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -163,9 +164,9 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
             </Stack>
 
             <Stack as="label" gap={6}>
-              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>
+              <Text as="span" size={11} weight={600} tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
                 {uiText('chat.agency.description.e16283')}
-              </span>
+              </Text>
               <textarea
                 rows={4}
                 value={description}
@@ -175,8 +176,8 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
               />
             </Stack>
 
-            {errorMessage && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{errorMessage}</div>}
-            {savedMessage && <div style={{ color: 'var(--lk-ok)', fontSize: 12 }}>{savedMessage}</div>}
+            {errorMessage && <Text as="div" size={12} tone="err">{errorMessage}</Text>}
+            {savedMessage && <Text as="div" size={12} tone="ok">{savedMessage}</Text>}
 
             <AgencyHarnessUsageCard agencyId={agencyId} />
           </>

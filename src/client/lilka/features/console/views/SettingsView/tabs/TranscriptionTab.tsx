@@ -6,6 +6,8 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 import { queryTranscriptionHealth } from './transcription-health';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const whisperModels = ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3'] as const;
 
@@ -139,15 +141,8 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
   };
   return (
     <section style={{ maxWidth: 760, display: 'grid', gap: 12 }}>
-      <div
-        style={{
-          padding: 16,
-          border: '1px solid var(--lk-border)',
-          borderRadius: 10,
-          background: 'var(--lk-panel)',
-          display: 'grid',
-          gap: 14,
-        }}
+      <Panel
+        as="div" radius={10} padding={16} style={{ display: 'grid', gap: 14 }}
       >
         <label style={{ display: 'grid', gap: 5 }}>
           <strong>{uiText('voice.backend.label')}</strong>
@@ -247,9 +242,9 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
           <>
             <label style={{ display: 'grid', gap: 5 }}>
               <strong>{uiText('console.local.whisper.model.280c8f')}</strong>
-              <span style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
+              <Text as="span" size={12} tone="muted">
                 {uiText('console.used.for.voice.prompts.transcribe.audio.and.recording.transcription.ba8de7')}
-              </span>
+              </Text>
               <select
                 className="lk-select lk-control-compact"
                 aria-label={uiText('console.local.whisper.model.280c8f')}
@@ -303,7 +298,7 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
         )}
         <label style={{ display: 'grid', gap: 5 }}>
           <strong>{uiText('components.language.009433')}</strong>
-          <span style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('console.leave.blank.to.detect.automatically.examples.pt.en.d6d8fc')}</span>
+          <Text as="span" size={12} tone="muted">{uiText('console.leave.blank.to.detect.automatically.examples.pt.en.d6d8fc')}</Text>
           <input
             aria-label={uiText('console.default.transcription.language.fcdc95')}
             defaultValue={settings.data.transcriptionLanguage ?? ''}
@@ -320,7 +315,7 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
             style={inputStyle}
           />
         </label>
-      </div>
+      </Panel>
       {backend === 'whisper-local' ? (
         <>
           <InlineStatus tone={healthError || (health && (!health.ffmpeg || !health.whisper)) ? 'error' : undefined}>

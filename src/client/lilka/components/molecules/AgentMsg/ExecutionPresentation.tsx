@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext } from 'react';
 import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentMsgPart } from './AgentMsg.helpers';
 
@@ -121,9 +122,9 @@ export function ExecutionPresentation({
       }}
     >
       {error && (
-        <div role="alert" style={{ color: 'var(--lk-err)', overflowWrap: 'anywhere' }}>
+        <Text as="div" role="alert" tone="err" style={{ overflowWrap: 'anywhere' }}>
           {error}
-        </div>
+        </Text>
       )}
       {renderParts(parts, streaming)}
     </section>

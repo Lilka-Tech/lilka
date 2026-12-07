@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 
 /**
@@ -22,7 +23,7 @@ export const pageBreadcrumbStyle: CSSProperties = {
   overflow: 'hidden',
 };
 
-const breadcrumbCurrentStyle: CSSProperties = { color: 'var(--lk-fg-2)', fontWeight: 600 };
+const breadcrumbCurrentStyle: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
 export const pageHeaderStyle: CSSProperties = {
   display: 'flex',
@@ -52,10 +53,6 @@ export const pageTitleRowStyle: CSSProperties = {
 };
 
 export const pageTitleStyle: CSSProperties = {
-  fontSize: 14,
-  fontWeight: 600,
-  color: 'var(--lk-fg)',
-  lineHeight: 1.3,
   margin: 0,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -63,9 +60,6 @@ export const pageTitleStyle: CSSProperties = {
 };
 
 export const pageDescriptionStyle: CSSProperties = {
-  fontSize: 12,
-  color: 'var(--lk-fg-3)',
-  lineHeight: 1.4,
   margin: 0,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -87,13 +81,9 @@ export function PageBreadcrumbs({ segments, style }: { segments: ReactNode[]; st
         // biome-ignore lint/suspicious/noArrayIndexKey: position is the identity
         <span key={index} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
           {index > 0 ? <span style={{ opacity: 0.5 }}>›</span> : null}
-          <span
-            style={
-              index === segments.length - 1 ? { ...breadcrumbCurrentStyle, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } : undefined
-            }
-          >
+          <Text as="span" tone="secondary" weight={600} style={index === segments.length - 1 ? breadcrumbCurrentStyle : undefined}>
             {segment}
-          </span>
+          </Text>
         </span>
       ))}
     </nav>
@@ -120,9 +110,9 @@ export function PageHeader({ icon, title, description, actions, beforeTitle, chi
         {beforeTitle}
         <div style={pageTitleRowStyle}>
           {icon ? <Icon name={icon} size="md" style={{ flexShrink: 0, color: 'var(--lk-fg-2)' }} aria-hidden="true" /> : null}
-          <h1 style={pageTitleStyle}>{title}</h1>
+          <Text as="h1" size={14} weight={600} tone="default" leading={1.3} style={pageTitleStyle}>{title}</Text>
         </div>
-        {description ? <p style={pageDescriptionStyle}>{description}</p> : null}
+        {description ? <Text as="p" size={12} tone="muted" leading={1.4} style={pageDescriptionStyle}>{description}</Text> : null}
         {children}
       </div>
       {actions ? <div style={pageHeaderActionsStyle}>{actions}</div> : null}

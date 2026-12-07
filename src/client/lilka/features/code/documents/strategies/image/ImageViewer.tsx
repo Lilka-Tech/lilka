@@ -2,6 +2,7 @@ import { type CSSProperties, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerProps } from '../../types';
 import { buildWorkspaceAssetUrl } from '../../useWorkspaceAssetUrl';
@@ -51,9 +52,9 @@ export function ImageViewer({ ctx }: DocumentViewerProps) {
         >
           <Icon name="Minus" size="sm" />
         </Button>
-        <span style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)', minWidth: 44, textAlign: 'center' }}>
+        <Text as="span" tone="muted" style={{ fontSize: 11.5, fontFamily: 'var(--lk-ff-mono)', minWidth: 44, textAlign: 'center' }}>
           {Math.round(zoom * 100)}%
-        </span>
+        </Text>
         <Button
           type="button"
           variant="ghost"

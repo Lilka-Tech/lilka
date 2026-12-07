@@ -16,6 +16,7 @@ import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } fr
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { Grid, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type FormSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
@@ -350,9 +351,9 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
         </Inline>
 
         <Grid gap={6}>
-          <label htmlFor={`${fieldPrefix}-description`} style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>
+          <Text as="label" htmlFor={`${fieldPrefix}-description`} size={12} weight={600} tone="secondary">
             {uiText('components.description.469768')}
-          </label>
+          </Text>
           <textarea
             id={`${fieldPrefix}-description`}
             className={editorialStyles.textarea}
@@ -479,10 +480,10 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
 
           <Grid gap={10}>
             <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('harness.general.controlFolder.heading')}</div>
-            <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.5 }}>
+            <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>
               {uiText('harness.general.controlFolder.help.prefix')} <code>{uiText('paths.dotAgents')}</code>{' '}
               {uiText('harness.general.controlFolder.help.suffix')}
-            </p>
+            </Text>
 
             {folderCandidates.length > 0 ? (
               <FormSelect
@@ -575,14 +576,14 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                   <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('harness.general.subprojects.title')}</span>
                   <EditorialBadge mono>{uiText('harness.general.subprojects.count', { count: registeredSubprojects.length })}</EditorialBadge>
                 </div>
-                <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.5 }}>
+                <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>
                   {uiText('harness.general.subprojects.help.prefix')}
                   <code>{uiText('paths.agentsMd')}</code>, <code>{uiText('paths.domains')}</code>, <code>{uiText('paths.facts')}</code>,{' '}
                   <code>{uiText('paths.chronicles')}</code>, <code>{uiText('paths.work')}</code>
                   {uiText('harness.general.subprojects.help.andSkills')} <code>{uiText('paths.skills')}</code> {uiText('harness.general.subprojects.help.in')}{' '}
                   <code>{uiText('paths.subprojectAgents')}</code>
                   {uiText('harness.general.subprojects.help.trailing')}
-                </p>
+                </Text>
 
                 {registeredSubprojects.length > 0 ? (
                   <div className={editorialStyles.rowList} style={{ border: '1px solid var(--lk-border-soft)', borderRadius: 'var(--lk-r-md)' }}>
@@ -599,7 +600,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                     ))}
                   </div>
                 ) : (
-                  <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('harness.general.subprojects.empty')}</div>
+                  <Text as="div" size={12} tone="muted">{uiText('harness.general.subprojects.empty')}</Text>
                 )}
 
                 {discoveredUnregisteredSubprojects.length > 0 ? (
@@ -683,7 +684,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
             </Button>
           }
         >
-          <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('harness.general.danger.description')}</span>
+          <Text as="span" size={12} tone="muted">{uiText('harness.general.danger.description')}</Text>
         </EditorialPanel>
       ) : null}
 

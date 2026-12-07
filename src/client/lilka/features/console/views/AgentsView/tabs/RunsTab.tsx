@@ -12,6 +12,7 @@ import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto
 import type { GraphExecution } from '@/server/lilka/messages/domain/services/decision-graph-execution-inspection';
 import type { TaskResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface RunsTabProps {
   agent: AgentResponse;
@@ -236,20 +237,18 @@ function RunTable({
             }}
           >
             {headings.map((heading) => (
-              <th
+              <Text
                 key={heading}
-                style={{
+                as="th" weight={600} tone="muted" style={{
                   textAlign: 'left',
                   padding: '10px 14px',
                   fontSize: 10.5,
                   textTransform: 'uppercase',
                   letterSpacing: 0,
-                  color: 'var(--lk-fg-3)',
-                  fontWeight: 600,
                 }}
               >
                 {heading}
-              </th>
+              </Text>
             ))}
           </tr>
         </thead>

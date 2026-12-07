@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface ComposerAttachmentChipProps {
@@ -44,10 +45,6 @@ const titleStyle: CSSProperties = {
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  fontSize: 12,
-  fontWeight: 500,
-  color: 'var(--lk-fg)',
-  lineHeight: 1.35,
 };
 
 const subtitleStyle: CSSProperties = {
@@ -100,7 +97,7 @@ function AttachmentBody({ icon, title, subtitle, monoTitle }: Pick<ComposerAttac
         <Icon name={icon ?? 'File'} size="sm" />
       </span>
       <span style={{ minWidth: 0, flex: 1 }}>
-        <span style={{ ...titleStyle, fontFamily: monoTitle ? 'var(--lk-ff-mono)' : undefined }}>{title}</span>
+        <Text as="span" size={12} weight={500} tone="default" leading={1.35} style={{ ...titleStyle, fontFamily: monoTitle ? 'var(--lk-ff-mono)' : undefined }}>{title}</Text>
         {subtitle ? <span style={subtitleStyle}>{subtitle}</span> : null}
       </span>
     </>

@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/components/molecules/AcpUserPromptCard/acpUserPrompt.types';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface AcpUserPromptCardProps {
   prompt: AcpUserPromptState;
@@ -68,10 +69,10 @@ export function AcpUserPromptCard({ prompt, disabled = false, onSubmit }: AcpUse
           minWidth: 0,
         }}
       >
-        <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6, color: 'var(--lk-fg-3)' }}>
+        <Text as="span" size={10} weight={700} tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
           {uiText('components.agent.question.15dfdd')}
-        </span>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', lineHeight: 1.4, overflowWrap: 'anywhere', textWrap: 'pretty' }}>{title}</div>
+        </Text>
+        <Text as="div" size={13} weight={600} tone="default" leading={1.4} style={{ overflowWrap: 'anywhere', textWrap: 'pretty' }}>{title}</Text>
       </div>
       <Stack gap={16} padding={16} style={{ minWidth: 0 }}>
         {prompt.questions.map((question) => (

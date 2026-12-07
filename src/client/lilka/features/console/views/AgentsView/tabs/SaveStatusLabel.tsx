@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AgentSaveStatus } from '@/client/lilka/hooks';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface SaveStatusLabelProps {
   status: AgentSaveStatus;
@@ -30,23 +31,23 @@ export function SaveStatusLabel({ status, error, lastSavedAt }: SaveStatusLabelP
   }, [status, lastSavedAt]);
 
   if (status === 'dirty') {
-    return <span style={{ fontSize: 11, color: 'var(--lk-warn)' }}>{uiText('console.pending.changes.81e965')}</span>;
+    return <Text as="span" size={11} style={{ color: 'var(--lk-warn)' }}>{uiText('console.pending.changes.81e965')}</Text>;
   }
   if (status === 'saving') {
-    return <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('components.saving.42716f')}</span>;
+    return <Text as="span" size={11} tone="muted">{uiText('components.saving.42716f')}</Text>;
   }
   if (status === 'error') {
     return (
-      <span style={{ fontSize: 11, color: 'var(--lk-err)' }} title={error ?? ''}>
+      <Text as="span" size={11} tone="err" title={error ?? ''}>
         {uiText('console.save.failed.590eed')}
-      </span>
+      </Text>
     );
   }
   if (status === 'saved' && lastSavedAt != null) {
     return (
-      <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
+      <Text as="span" size={11} tone="muted">
         {uiText('components.saved.4c6326')} {formatRelative(lastSavedAt, now)}
-      </span>
+      </Text>
     );
   }
   return null;

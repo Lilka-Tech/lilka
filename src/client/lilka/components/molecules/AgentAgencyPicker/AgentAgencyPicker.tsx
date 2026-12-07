@@ -8,6 +8,8 @@ import { EntityIdentityBadge } from '../EntityIdentityBadge';
 import { inputStyle } from '../inputStyle';
 import { buildEntry, type PickerEntry, type PickerKind } from './AgentAgencyPicker.helpers';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export type { PickerKind } from './AgentAgencyPicker.helpers';
 
@@ -153,9 +155,9 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
             </Stack>
           </>
         ) : (
-          <span style={{ color: 'var(--lk-fg-3)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <Text as="span" tone="muted" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {isLoading ? uiText('components.loading.bca482') : uiText('components.choose.an.agent.or.agency.da064b')}
-          </span>
+          </Text>
         )}
         <Icon name="Chev" size="sm" style={{ color: 'var(--lk-fg-3)', marginLeft: 'auto' }} />
       </Button>
@@ -169,7 +171,8 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
               aria-label={uiText('components.close.picker.de9489')}
               style={{ position: 'fixed', inset: 0, zIndex: PICKER_BACKDROP_Z_INDEX, background: 'transparent', border: 0, padding: 0, cursor: 'default' }}
             />
-            <div
+            <Panel
+              as="div"
               role="listbox"
               aria-label={uiText('components.choose.an.agent.or.agency.da064b')}
               onKeyDown={(event) => {
@@ -179,14 +182,13 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
                   triggerRef.current?.focus();
                 }
               }}
+              tone="solid"
+              radius={10}
+              padding={6}
               style={{
                 ...floatingStyle,
                 visibility: floatingStyle ? 'visible' : 'hidden',
-                background: 'var(--lk-panel-solid)',
-                border: '1px solid var(--lk-border)',
-                borderRadius: 10,
                 boxShadow: 'var(--lk-sh-pop, var(--lk-sh-3))',
-                padding: 6,
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 4,
@@ -254,7 +256,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
                   );
                 })}
               </div>
-            </div>
+            </Panel>
           </>,
           document.body,
         )}

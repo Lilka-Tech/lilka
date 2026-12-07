@@ -4,6 +4,8 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { includeUserContextLimit?: boolean } = {}) {
   const utils = trpc.useUtils();
@@ -26,7 +28,7 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
 
   return (
     <section style={{ maxWidth: 760, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ padding: 16, border: '1px solid var(--lk-border)', borderRadius: 10, background: 'var(--lk-panel)' }}>
+      <Panel as="div" radius={10} padding={16}>
         <Inline className="lk-checkbox-label" as="label" align="start" gap={10}>
           <input
             className="lk-checkbox"
@@ -37,14 +39,14 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
           />
           <span>
             <strong style={{ display: 'block' }}>{uiText('console.automatically.resume.tasks.after.restart.e4de0a')}</strong>
-            <span style={{ display: 'block', marginTop: 5, color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>
+            <Text as="span" size={12} tone="muted" leading={1.5} style={{ display: 'block', marginTop: 5 }}>
               {uiText('console.resuming.may.invoke.models.and.tools.again.when.disabled.f85582')}
-            </span>
+            </Text>
           </span>
         </Inline>
-      </div>
+      </Panel>
       {includeUserContextLimit ? (
-        <div style={{ padding: 16, border: '1px solid var(--lk-border)', borderRadius: 10, background: 'var(--lk-panel)', display: 'grid', gap: 12 }}>
+        <Panel as="div" radius={10} padding={16} style={{ display: 'grid', gap: 12 }}>
           <Inline className="lk-checkbox-label" as="label" align="start" gap={10}>
             <input
               className="lk-checkbox"
@@ -60,9 +62,9 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
             />
             <span>
               <strong style={{ display: 'block' }}>{uiText('components.limit.context.window.globally.8c9467')}</strong>
-              <span style={{ display: 'block', marginTop: 5, color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>
+              <Text as="span" size={12} tone="muted" leading={1.5} style={{ display: 'block', marginTop: 5 }}>
                 {uiText('console.uses.the.lower.of.this.limit.and.the.context.bf12a1')}
-              </span>
+              </Text>
             </span>
           </Inline>
           <Inline align="center" gap={8} wrap>
@@ -102,9 +104,9 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
             >
               {uiText('components.use.150.000.ffdd21')}
             </Button>
-            <span style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>tokens</span>
+            <Text as="span" size={12} tone="muted">tokens</Text>
           </Inline>
-        </div>
+        </Panel>
       ) : null}
       <InlineStatus compact>{uiText('console.the.change.applies.to.new.generations.and.does.not.6080aa')}</InlineStatus>
       {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}

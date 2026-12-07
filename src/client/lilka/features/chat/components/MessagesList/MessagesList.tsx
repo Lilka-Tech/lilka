@@ -15,6 +15,7 @@ import { ConversationTransitionDivider } from '@/client/lilka/components/molecul
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { conversationTransitionAriaLabel, conversationTransitionLabel } from '@/client/lilka/features/chat/conversation-transition-label';
@@ -333,9 +334,9 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
               if (goalContinuation) {
                 messageNode = (
                   // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
-                  <div key={`u-${i}`} style={{ padding: '2px 16px', fontSize: 11, color: 'var(--lk-fg-3)' }}>
+                  <Text key={`u-${i}`} as="div" size={11} tone="muted" style={{ padding: '2px 16px' }}>
                     ↻ {uiText('goal.continuation')}
-                  </div>
+                  </Text>
                 );
               } else {
                 const correspondence = parseConversationMessage(msg.providerMetadata?.conversationMessage);
@@ -346,14 +347,14 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
                   // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
                   <Stack key={`u-${i}`} gap={6}>
                     {correspondence && (
-                      <div style={{ alignSelf: 'flex-end', fontSize: 12, color: 'var(--lk-fg-2)' }}>
+                      <Text as="div" size={12} tone="secondary" style={{ alignSelf: 'flex-end' }}>
                         <ConversationMessageLabel
                           direction="incoming"
                           conversationId={correspondence.sourceConversationId}
                           title={correspondence.sourceConversationTitle}
                           projectId={conversation.projectId}
                         />
-                      </div>
+                      </Text>
                     )}
                     {hasVisibleBody && (
                       <UserMsg

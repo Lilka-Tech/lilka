@@ -10,6 +10,8 @@ import { marketplaceTypeLabel as kindLabel, marketplaceTypeIcon } from './market
 import { ThemePalettePreview } from './ThemePalettePreview';
 import type { ListingSummary } from './types';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type MarketplacePreviewItem = ListingSummary & {
   sourceLabel?: string;
@@ -117,11 +119,9 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
       }
       footer={
         <>
-          <div
-            style={{
+          <Text
+            as="div" size={12} weight={600} style={{
               marginRight: 'auto',
-              fontSize: 12,
-              fontWeight: 600,
               minWidth: 0,
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -130,7 +130,7 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
             title={item.sourceLabel ?? kindLabel(item.type)}
           >
             {item.sourceLabel ?? kindLabel(item.type)}
-          </div>
+          </Text>
           <Button size="sm" onClick={onClose} disabled={isInstalling}>
             {uiText('console.close.preview.f47a75')}
           </Button>
@@ -152,7 +152,7 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
         >
           <Stack as="section" gap={8}>
             <div style={labelStyle}>{uiText('console.public.description.4c74e2')}</div>
-            <div style={{ fontSize: 13, color: 'var(--lk-fg-2)', lineHeight: 1.55, overflowWrap: 'anywhere' }}>{item.description}</div>
+            <Text as="div" size={13} tone="secondary" style={{ lineHeight: 1.55, overflowWrap: 'anywhere' }}>{item.description}</Text>
             <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 4, minWidth: 0 }}>
               {item.tags.length > 0 ? (
                 item.tags.map((tag) => (
@@ -167,9 +167,9 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
           </Stack>
 
           {item.type === 'agency' && (
-            <section style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 10, background: 'var(--lk-bg-2)' }}>
+            <Panel as="section" tone="muted" radius={8} padding={10}>
               <AgencyPublicPreviewPanel catalogId={item.marketplaceCatalogId} version={item.marketplaceCatalogVersion} />
-            </section>
+            </Panel>
           )}
         </div>
 
@@ -186,18 +186,11 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
 
         <Stack as="section" gap={8}>
           <div style={labelStyle}>{uiText('console.public.comments.e88446')}</div>
-          <div
-            style={{
-              border: '1px solid var(--lk-border)',
-              borderRadius: 8,
-              padding: 12,
-              color: 'var(--lk-fg-3)',
-              fontSize: 12,
-              background: 'var(--lk-bg-2)',
-            }}
+          <Panel
+            as="div" tone="muted" radius={8} padding={12} style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}
           >
             {uiText('console.no.public.comments.on.this.listing.d07459')}
-          </div>
+          </Panel>
         </Stack>
 
         {isInstalling && (
@@ -227,13 +220,20 @@ function Metric({ label, value, detail }: { label: string; value: ReactNode; det
   return (
     <div style={metricStyle}>
       <div style={labelStyle}>{label}</div>
-      <div
-        style={{ fontSize: 16, fontWeight: 650, marginTop: 5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}
+      <Text
+        as="div" size={16} style={{
+          fontWeight: 650,
+          marginTop: 5,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+          minWidth: 0,
+        }}
         title={String(value)}
       >
         {value}
-      </div>
-      <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1, overflowWrap: 'anywhere' }}>{detail}</div>
+      </Text>
+      <Text as="div" size={11} tone="muted" style={{ marginTop: 1, overflowWrap: 'anywhere' }}>{detail}</Text>
     </div>
   );
 }

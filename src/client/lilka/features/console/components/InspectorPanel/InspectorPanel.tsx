@@ -12,6 +12,8 @@ import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { pickAgentAvatar, pickAgentColor, SYNTHETIC_END_ID, SYNTHETIC_START_ID } from '../../utils/agency-ui.helpers';
 import { Stack, Grid, Inline } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type StepKind = 'agent' | 'parallel' | 'subagency';
 type BranchKind = 'agent' | 'subagency';
@@ -193,7 +195,13 @@ function AllowedNextStepCheckboxes({
         {options.map((candidate) => {
           const checked = selectedIds.includes(candidate.id);
           return (
-            <label key={candidate.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--lk-fg-2)', cursor: 'pointer' }}>
+            <Text key={candidate.id} as="label" tone="secondary" style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              fontSize: 12.5,
+              cursor: 'pointer',
+            }}>
               <input
                 type="checkbox"
                 checked={checked}
@@ -202,10 +210,10 @@ function AllowedNextStepCheckboxes({
                 }}
               />
               {candidate.name}
-            </label>
+            </Text>
           );
         })}
-        {options.length === 0 && <span style={{ fontSize: 11, color: 'var(--lk-fg-4)' }}>{uiText('console.no.steps.available.377279')}</span>}
+        {options.length === 0 && <Text as="span" size={11} tone="subtle">{uiText('console.no.steps.available.377279')}</Text>}
         {hint ? <div style={hintStyle}>{hint}</div> : null}
       </Stack>
     </Field>
@@ -603,15 +611,19 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
             {avatar}
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <Text as="div" size={15} weight={700} tone="default" style={{
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}>
               {step.name}
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', fontWeight: 500 }}>{stepKindLabel(stepKind)}</div>
+            </Text>
+            <Text as="div" size={12} weight={500} tone="muted">{stepKindLabel(stepKind)}</Text>
           </div>
         </div>
 
         {errorMessage && <div style={errorStyle}>{errorMessage}</div>}
-        {savedMessage && <div style={{ fontSize: 12, color: 'var(--lk-ok)', lineHeight: 1.5 }}>{savedMessage}</div>}
+        {savedMessage && <Text as="div" size={12} tone="ok" leading={1.5}>{savedMessage}</Text>}
 
         <div style={sectionStyle}>
           <div style={sectionLabel}>{uiText('chat.settings.cfe85a')}</div>
@@ -729,9 +741,9 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
 
           {stepKind === 'parallel' && (
             <Grid gap={16}>
-              <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.5 }}>
+              <Text as="div" size={12} tone="muted" leading={1.5}>
                 {uiText('console.these.members.will.execute.their.tasks.simultaneously.6c0032')}
-              </div>
+              </Text>
               {parallelChildren.length === 0 ? <div style={hintStyle}>{uiText('console.no.parallel.members.added.256392')}</div> : null}
               {parallelChildren.map((branch) => (
                 <ParallelBranchEditor
@@ -749,9 +761,9 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
               ))}
 
               <div style={{ padding: 12, background: 'var(--lk-bg-2)', borderRadius: 8, border: '1px dashed var(--lk-border)', display: 'grid', gap: 12 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--lk-fg-4)' }}>
+                <Text as="div" size={11} weight={700} tone="subtle" style={{ textTransform: 'uppercase' }}>
                   {uiText('console.new.parallel.member.446a72')}
-                </div>
+                </Text>
                 <Field label={uiText('console.type.6cc619')}>
                   <SelectWrap>
                     <select
@@ -836,10 +848,10 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
 
         <div style={sectionStyle}>
           <div style={sectionLabel}>{uiText('components.structure.c582a1')}</div>
-          <div style={{ padding: 12, background: 'var(--lk-bg-2)', borderRadius: 8, border: '1px solid var(--lk-border)', display: 'grid', gap: 12 }}>
+          <Panel as="div" tone="muted" radius={8} padding={12} style={{ display: 'grid', gap: 12 }}>
             <Inline align="center" gap={8}>
               <Icon name="Plus" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
-              <div style={{ fontSize: 13, fontWeight: 700 }}>{uiText('console.insert.next.step.03cd55')}</div>
+              <Text as="div" size={13} weight={700}>{uiText('console.insert.next.step.03cd55')}</Text>
             </Inline>
             <Field label={uiText('console.type.6cc619')}>
               <SelectWrap>
@@ -866,7 +878,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
             >
               {uiText('console.add.step.a16098')}
             </Button>
-          </div>
+          </Panel>
 
           <Button
             variant="ghost"
@@ -1156,26 +1168,25 @@ function PipelineEntryPanel({
       <div style={sectionLabel}>Pipeline</div>
       <Grid gap={8}>
         <Inline align="center" gap={10}>
-          <div
-            style={{
+          <Text
+            as="div" tone="accent" style={{
               width: 36,
               height: 36,
               borderRadius: 8,
               background: 'var(--lk-accent-soft)',
-              color: 'var(--lk-accent)',
               display: 'grid',
               placeItems: 'center',
               flexShrink: 0,
             }}
           >
             <Icon name="Branch" size="md" />
-          </div>
+          </Text>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>{title}</div>
-            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{uiText('console.input.steps.output.e96395')}</div>
+            <Text as="div" size={14} weight={700}>{title}</Text>
+            <Text as="div" tone="muted" style={{ fontSize: 11.5 }}>{uiText('console.input.steps.output.e96395')}</Text>
           </div>
         </Inline>
-        <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>{message}</div>
+        <Text as="div" size={12} tone="muted" leading={1.45}>{message}</Text>
       </Grid>
 
       {errorMessage ? <div style={errorStyle}>{errorMessage}</div> : null}

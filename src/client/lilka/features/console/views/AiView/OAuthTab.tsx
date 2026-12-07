@@ -8,6 +8,7 @@ import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export function OAuthTab() {
   const utils = trpc.useUtils();
@@ -162,10 +163,10 @@ export function OAuthTab() {
   return (
     <Stack gap={12}>
       <div>
-        <div style={{ fontSize: 13, fontWeight: 600 }}>{uiText('console.connect.with.subscription.858670')}</div>
-        <div style={{ fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)' }}>
+        <Text as="div" size={13} weight={600}>{uiText('console.connect.with.subscription.858670')}</Text>
+        <Text as="div" tone="muted" leading={1.45} style={{ fontSize: 11.5 }}>
           {uiText('console.use.the.models.included.in.your.subscription.connections.and.7d02c9')}
-        </div>
+        </Text>
       </div>
 
       <ConsoleCatalogGrid

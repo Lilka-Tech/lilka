@@ -1,6 +1,7 @@
 import { Toggle } from '@/client/lilka/components/molecules/Toggle/Toggle';
 import { useConversationPresentation } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export function ConversationPresentationSettings() {
   const presentation = useConversationPresentation();
@@ -17,7 +18,7 @@ export function ConversationPresentationSettings() {
         maxWidth: 620,
       }}
     >
-      <span style={{ fontSize: 13, color: 'var(--lk-fg)' }}>{metricsLabel}</span>
+      <Text as="span" size={13} tone="default">{metricsLabel}</Text>
       <Toggle on={presentation.showMetrics} ariaLabel={metricsLabel} onChange={(checked) => presentation.setShowMetrics(checked)} />
     </div>
   );

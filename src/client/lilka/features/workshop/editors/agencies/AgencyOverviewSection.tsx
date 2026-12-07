@@ -8,6 +8,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const rootStyle: CSSProperties = {
   padding: 24,
@@ -140,8 +141,12 @@ export function AgencyOverviewSection({ agency, onNavigate }: AgencyOverviewSect
               <Icon name="Agency" size="sm" /> {uiText('components.agency.0a20ba')}
             </span>
           </div>
-          {agency.description && <p style={{ fontSize: 12, color: 'var(--lk-fg-3)', margin: 0, lineHeight: 1.5 }}>{agency.description}</p>}
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--lk-fg-2)' }}>
+          {agency.description && <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>{agency.description}</Text>}
+          <Text as="label" size={12} tone="secondary" style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}>
             <input
               type="checkbox"
               checked={cloudEnabled}
@@ -149,21 +154,26 @@ export function AgencyOverviewSection({ agency, onNavigate }: AgencyOverviewSect
               onChange={(event) => updateAgency.mutate({ id: agency.id, cloudEnabled: event.target.checked })}
             />
             Run tasks in Lilka Cloud by default (use &quot;Run locally&quot; in Work to override)
-          </label>
+          </Text>
           {cloudEnabled ? (
             <Stack gap={8}>
               <Button size="sm" disabled={publishCloudArtifact.isPending} onClick={() => void publishToCloud()}>
                 {publishCloudArtifact.isPending ? uiText('components.publishing.ecbf57') : 'Publish harness bundle to Lilka Cloud'}
               </Button>
               {publishedDigest ? (
-                <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)', overflowWrap: 'anywhere' }}>
+                <Text as="p" tone="muted" style={{
+                  margin: 0,
+                  fontSize: 11.5,
+                  fontFamily: 'var(--lk-ff-mono)',
+                  overflowWrap: 'anywhere',
+                }}>
                   Approved artifact digest: {publishedDigest}
-                </p>
+                </Text>
               ) : null}
               {publishError ? (
-                <p role="alert" style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-err)' }}>
+                <Text role="alert" as="p" tone="err" style={{ margin: 0, fontSize: 11.5 }}>
                   {publishError}
-                </p>
+                </Text>
               ) : null}
             </Stack>
           ) : null}

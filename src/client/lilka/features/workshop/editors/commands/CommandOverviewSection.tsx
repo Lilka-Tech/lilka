@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const rootStyle: CSSProperties = {
   padding: 24,
@@ -71,10 +72,10 @@ export function CommandOverviewSection({ command, onNavigate }: CommandOverviewS
       <div style={cardStyle}>
         <div style={cardHeaderStyle}>{uiText('console.summary.ef8d51')}</div>
         <div style={cardBodyStyle}>
-          {command.description && <p style={{ fontSize: 12, color: 'var(--lk-fg-3)', margin: 0, lineHeight: 1.5 }}>{command.description}</p>}
+          {command.description && <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>{command.description}</Text>}
           {command.inputTemplate && (
             <div>
-              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontWeight: 600 }}>Input template:</span>
+              <Text as="span" size={11} weight={600} tone="muted">Input template:</Text>
               <pre
                 style={{
                   fontSize: 11,

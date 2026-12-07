@@ -2,6 +2,7 @@ import { type KeyboardEvent, type ReactNode, useId, useRef } from 'react';
 import { Chip, Icon, type IconName } from '@/client/lilka/components/atoms';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export type { IconName } from '@/client/lilka/components/atoms';
 
@@ -38,12 +39,12 @@ export function TopBarTitle({ icon, title, subtitle, after }: TopBarTitleProps) 
       <Icon name={icon} size="md" />
       <div style={{ flex: 1, minWidth: 0 }}>
         <Inline gap={8} align="center" wrap style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', overflowWrap: 'anywhere' }}>
+          <Text as="div" size={14} weight={600} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', overflowWrap: 'anywhere' }}>
             {title}
-          </div>
+          </Text>
           {after ? <div style={{ flex: '0 0 auto' }}>{after}</div> : null}
         </Inline>
-        {subtitle ? <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 1, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{subtitle}</div> : null}
+        {subtitle ? <Text as="div" size={12} tone="muted" leading={1.45} style={{ marginTop: 1, overflowWrap: 'anywhere' }}>{subtitle}</Text> : null}
       </div>
     </Inline>
   );

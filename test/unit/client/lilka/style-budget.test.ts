@@ -6,7 +6,8 @@ import path from 'node:path';
 // When a migration lowers them, update the constant in the same commit.
 // Anything that would raise them must use a token, a layout primitive
 // (components/ui/layout.tsx) or a CSS module instead.
-const INLINE_STYLE_BUDGET = 2329;
+const INLINE_STYLE_BUDGET = 2171;
+const INLINE_DECLARATION_BUDGET = 7006;
 const COLOR_LITERAL_BUDGET = 125;
 
 const CLIENT_ROOT = path.resolve(import.meta.dir, '../../../../src/client/lilka');
@@ -34,6 +35,15 @@ it(`keeps inline styles within the ratchet (${INLINE_STYLE_BUDGET})`, () => {
     .map((entry) => `${entry.relative}: ${entry.n}`)
     .join('\n');
   expect(total, `inline style budget exceeded (${total} > ${INLINE_STYLE_BUDGET}).\nTop offenders:\n${worst}`).toBeLessThanOrEqual(INLINE_STYLE_BUDGET);
+});
+
+it(`keeps inline declarations within the ratchet (${INLINE_DECLARATION_BUDGET})`, () => {
+  let declarations = 0;
+  for (const { file } of tsxFiles()) {
+    const text = readFileSync(file, 'utf8');
+    for (const block of text.matchAll(/style=\{\{([\s\S]*?)\}\}/g)) declarations += count(block[1], /[a-zA-Z]+:\s/g);
+  }
+  expect(declarations, `inline declaration budget exceeded (${declarations} > ${INLINE_DECLARATION_BUDGET})`).toBeLessThanOrEqual(INLINE_DECLARATION_BUDGET);
 });
 
 it(`keeps literal colors within the ratchet (${COLOR_LITERAL_BUDGET})`, () => {

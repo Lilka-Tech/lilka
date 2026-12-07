@@ -3,6 +3,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { t as uiText } from '@/client/lilka/i18n';
 import styles from './editorialShells.module.css';
+import { Text } from '@/client/lilka/components/ui/text';
 
 // --- Styles ---
 
@@ -42,17 +43,9 @@ const itemActiveStyle: CSSProperties = {
 };
 
 const itemLabelStyle: CSSProperties = {
-  fontSize: 10,
-  fontWeight: 600,
-  lineHeight: 1.2,
-  color: 'var(--lk-fg-3)',
   whiteSpace: 'normal',
   maxWidth: '100%',
   overflowWrap: 'normal',
-};
-
-const itemLabelActiveStyle: CSSProperties = {
-  color: 'var(--lk-accent)',
 };
 
 const countStyle: CSSProperties = {
@@ -140,9 +133,9 @@ export function ContextNav({
         title={item.label}
       >
         <Icon name={item.icon as IconName} size="sm" style={{ color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
-        <span style={{ ...itemLabelStyle, ...(isActive ? itemLabelActiveStyle : {}) }} data-label>
+        <Text as="span" size={10} weight={600} leading={1.2} tone={isActive ? 'accent' : 'muted'} style={itemLabelStyle} data-label>
           {item.label}
-        </span>
+        </Text>
         {item.count !== undefined && item.count > 0 && (
           <span style={countStyle} className={editorial ? styles.contextCount : undefined} data-count>
             {item.count}

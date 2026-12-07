@@ -8,6 +8,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { Stack, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 /**
  * Settings tab to manage the Computer Use per-app always-allow list. Backed by
@@ -69,10 +70,10 @@ export function ComputerUseTab() {
         </Button>
       </section>
       <div>
-        <div style={{ fontWeight: 600, fontSize: 13 }}>{uiText('components.allowed.apps.30baa2')}</div>
-        <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
+        <Text as="div" size={13} weight={600}>{uiText('components.allowed.apps.30baa2')}</Text>
+        <Text as="div" tone="muted" leading={1.45} style={{ fontSize: 11.5 }}>
           {uiText('console.control.which.apps.the.agent.can.operate.through.computer.8e77ff')}
-        </div>
+        </Text>
       </div>
 
       <Stack gap={8}>
@@ -139,7 +140,7 @@ export function ComputerUseTab() {
       <Stack gap={8}>
         <Inline gap={8} align="end" wrap>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 200 }}>
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('console.app.name.7f5082')}</span>
+            <Text as="span" size={11} weight={600} tone="secondary">{uiText('console.app.name.7f5082')}</Text>
             <input
               aria-label={uiText('console.name.of.the.app.to.allow.1670ac')}
               placeholder="Safari, Calculator, Notepad..."

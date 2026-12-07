@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import {
   displayTaskLabel,
   enrichStepRecordsWithMessages,
@@ -196,17 +197,13 @@ export function AgencyConversationExecutionPanel({
         <div style={panelHeaderStyle}>
           <Inline gap={10} align="start" wrap>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div
-                style={{
-                  fontSize: 13,
-                  fontWeight: 700,
-                  color: 'var(--lk-fg)',
-                  lineHeight: 1.35,
-                  overflowWrap: 'anywhere',
+              <Text
+                as="div" size={13} weight={700} tone="default" leading={1.35} style={{
+                  overflowWrap: 'anywhere'
                 }}
               >
                 {displayTaskLabel(hydratedTask, resolvedAgencyName, conversationTitle)}
-              </div>
+              </Text>
               <Inline gap={8} align="center" wrap style={{ marginTop: 4, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
                 <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(hydratedTask.id)}</span>
                 <span>{toStartedLabel(hydratedTask.createdAt)}</span>
@@ -271,33 +268,29 @@ export function AgencyConversationExecutionPanel({
         {(isCloudTask || hideHeader) && (
           <div style={{ display: 'grid', gap: 14 }}>
             <div>
-              <div
-                style={{
+              <Text
+                as="div" weight={600} tone="subtle" style={{
                   fontSize: 10.5,
                   textTransform: 'uppercase',
                   letterSpacing: 0,
-                  color: 'var(--lk-fg-4)',
-                  fontWeight: 600,
-                  marginBottom: 6,
+                  marginBottom: 6
                 }}
               >
                 Input
-              </div>
+              </Text>
               <div style={codeBlockStyle}>{hydratedTask.input || uiText('chat.no.input.recorded.for.this.step.d61a5e')}</div>
             </div>
             <div>
-              <div
-                style={{
+              <Text
+                as="div" weight={600} tone="subtle" style={{
                   fontSize: 10.5,
                   textTransform: 'uppercase',
                   letterSpacing: 0,
-                  color: 'var(--lk-fg-4)',
-                  fontWeight: 600,
-                  marginBottom: 6,
+                  marginBottom: 6
                 }}
               >
                 Output
-              </div>
+              </Text>
               <div style={codeBlockStyle}>{hydratedTask.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}</div>
             </div>
           </div>
@@ -390,17 +383,15 @@ const alertStyle: CSSProperties = {
 function ExecutionPlaceholder({ text, error = false, onRetry }: { text: string; error?: boolean; onRetry?: () => void }) {
   return (
     <Inline padding={24} align="center" justify="center" style={{ flex: 1 }}>
-      <div
-        style={{
+      <Text
+        as="div" tone="muted" leading={1.5} style={{
           border: '1px dashed var(--lk-border)',
           borderRadius: 8,
           padding: 16,
-          color: 'var(--lk-fg-3)',
           fontSize: 12.5,
-          lineHeight: 1.5,
           textAlign: 'center',
           overflowWrap: 'anywhere',
-          maxWidth: 420,
+          maxWidth: 420
         }}
       >
         <p role={error ? 'alert' : 'status'}>{text}</p>
@@ -409,7 +400,7 @@ function ExecutionPlaceholder({ text, error = false, onRetry }: { text: string; 
             {uiText('work.retryTaskDetails')}
           </Button>
         )}
-      </div>
+      </Text>
     </Inline>
   );
 }

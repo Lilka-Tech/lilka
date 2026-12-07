@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { collectPresentationSecrets, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
 
@@ -110,7 +111,7 @@ export function CognitiveOperationDetails({ event }: { event: CognitiveEvent }) 
     >
       {presentation.fields.map((field) => (
         <Fragment key={field.key}>
-          <dt style={{ color: 'var(--lk-fg-3)' }}>{field.label}</dt>
+          <Text as="dt" tone="muted">{field.label}</Text>
           <dd style={{ margin: 0, overflowWrap: 'anywhere', minWidth: 0 }}>{field.value}</dd>
         </Fragment>
       ))}

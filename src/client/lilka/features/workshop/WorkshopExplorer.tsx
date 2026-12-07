@@ -19,6 +19,7 @@ import { encodeDotAgentsPackId, encodeDotAgentsToolId, parseDotAgentsPackId, par
 import { WorkshopImportDialog } from './WorkshopImportDialog';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
 import { Grid } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const searchWrapStyle: CSSProperties = {
   padding: '0 14px 10px',
@@ -901,17 +902,11 @@ function ToolExplorerList({
 
           {grouped.standalone.length > 0 ? (
             <div>
-              <div
-                style={{
-                  padding: '6px 10px 2px',
-                  fontSize: 10,
-                  fontWeight: 700,
-                  letterSpacing: '0.04em',
-                  color: 'var(--lk-fg-3)',
-                }}
+              <Text
+                as="div" size={10} weight={700} tone="muted" style={{ padding: '6px 10px 2px', letterSpacing: '0.04em' }}
               >
                 {uiText('workshop.standaloneTools')}
-              </div>
+              </Text>
               {grouped.standalone.map((tool) => {
                 const def = tool.definition as Record<string, unknown>;
                 const toolId = encodeDotAgentsToolId(tool.scope, null, tool.slug);

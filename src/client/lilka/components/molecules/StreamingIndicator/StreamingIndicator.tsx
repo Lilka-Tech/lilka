@@ -1,4 +1,5 @@
 import { useContext, useMemo } from 'react';
+import { Text } from '@/client/lilka/components/ui/text';
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { useReducedDecorativeMotion } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { useDebouncedValue } from '@/client/lilka/hooks/useDebounce';
@@ -56,10 +57,10 @@ export function StreamingIndicator({ phase: fallbackPhase = 'generating', toolNa
   const visiblePhrase = factualLabel ?? (phrase || phrases[0] || '');
 
   return (
-    <div role="status" aria-live="polite" aria-atomic="true" style={{ padding: '8px 12px', fontSize: 12, overflowWrap: 'anywhere', minWidth: 0 }}>
+    <Text as="div" role="status" aria-live="polite" aria-atomic="true" size={12} style={{ padding: '8px 12px', overflowWrap: 'anywhere', minWidth: 0 }}>
       <span key={visiblePhrase} className="lk-streaming-phrase" data-motion={reducedMotion ? 'reduce' : 'full'}>
         {visiblePhrase}
       </span>
-    </div>
+    </Text>
   );
 }

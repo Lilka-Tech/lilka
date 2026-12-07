@@ -32,6 +32,7 @@ import { HarnessSubscriptionContent } from './sections/HarnessSubscriptionConten
 import { HarnessTasksContent } from './sections/HarnessTasksContent';
 import { HarnessToolsContent } from './sections/HarnessToolsContent';
 import { HarnessTriggersContent } from './sections/HarnessTriggersContent';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -489,6 +490,6 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
     case 'behaviors':
       return null;
     default:
-      return <div style={{ padding: 20, color: 'var(--lk-fg-3)' }}>{uiText('projects.section.not.found.92b147')}</div>;
+      return <Text as="div" tone="muted" style={{ padding: 20 }}>{uiText('projects.section.not.found.92b147')}</Text>;
   }
 }

@@ -382,7 +382,6 @@ body {
   .lk-electron-titlebar,
   .lk-work-side-panel,
   .lk-sidebar-slide[data-side='right'] .lk-sidebar-slide__inner,
-  .lk-work-sidebar-topbar__band,
   .lk-worktree-bar-band,
   .lk-terminal-view,
   .lk-work-side-panel .lk-code-editor-tabs {
@@ -425,8 +424,7 @@ body {
   .lk-chat-sidebar-footer,
   .lk-electron-titlebar,
   .lk-work-side-panel,
-  .lk-sidebar-slide[data-side='right'] .lk-sidebar-slide__inner,
-  .lk-work-sidebar-topbar__band {
+  .lk-sidebar-slide[data-side='right'] .lk-sidebar-slide__inner {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -565,15 +563,6 @@ body {
 }
 .lk-btn.lk-icon.lk-sm {
   min-width: 26px;
-}
-
-.lk-agent-node:hover {
-  border-color: var(--lk-border-strong) !important;
-  box-shadow: var(--lk-sh-3) !important;
-  transform: translateY(-1px);
-}
-.lk-agent-node[data-selected] {
-  transform: translateY(-1px);
 }
 
 .lk-kbd {
@@ -796,24 +785,6 @@ body {
   color: var(--lk-fg-2);
 }
 
-.lk-hr {
-  height: 1px;
-  background: var(--lk-divider);
-  margin: 8px 0;
-  border: 0;
-}
-.lk-vr {
-  width: 1px;
-  background: var(--lk-divider);
-  align-self: stretch;
-}
-.lk-muted {
-  color: var(--lk-fg-3);
-}
-.lk-dim {
-  color: var(--lk-fg-4);
-}
-
 .lk-sr-only {
   position: absolute;
   width: 1px;
@@ -831,10 +802,6 @@ body {
   height: 100vh;
   width: 100vw;
   background-color: transparent;
-}
-
-.lk-projects-overview {
-  padding: 24px 20px;
 }
 
 body[data-electron="true"] .lk-shell {
@@ -1098,13 +1065,6 @@ body[data-electron="true"] .lk-electron-titlebar__item:focus-visible {
   outline-offset: 1px;
 }
 
-body[data-electron="true"] .lk-electron-titlebar__icon-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 /*
  * Zed-style docked sidebar toggles that live in the fixed titlebar. They appear
  * only when the corresponding workspace panel is collapsed, tucked against the
@@ -1154,130 +1114,10 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
  * visually the project dropdown from the fixed titlebar sits over it) followed
  * by the workshop-style segmented control. The band reserves the titlebar height
  * so the sidebar content clears the drag region while the divider reaches y=0. */
-.lk-work-sidebar-topbar {
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-}
-
-.lk-work-sidebar-topbar__band {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  height: var(--lk-titlebar-h, 40px);
-  padding: 0 8px;
-  flex-shrink: 0;
-  border-bottom: 1px solid color-mix(in oklab, var(--lk-border) 82%, transparent);
-  background: var(--lk-bg-2);
-  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-  -webkit-app-region: no-drag;
-}
-
-.lk-work-sidebar-topbar__segmented {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
-  min-width: 0;
-  margin: 8px 8px 8px;
-  padding: 3px;
-  border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-md);
-  background: var(--lk-bg-2);
-}
-
-.lk-work-sidebar-topbar__seg {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--lk-r-sm);
-  background: transparent;
-  color: var(--lk-fg-3);
-  cursor: pointer;
-  transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
-}
-
-.lk-work-sidebar-topbar__seg:hover {
-  color: var(--lk-fg);
-}
-
-.lk-work-sidebar-topbar__seg[aria-current="page"] {
-  background: var(--lk-panel);
-  color: var(--lk-fg);
-  box-shadow: var(--lk-sh-1), inset 0 0 0 1px var(--lk-border);
-}
-
-.lk-work-sidebar-topbar__seg:focus-visible {
-  outline: 2px solid var(--lk-accent);
-  outline-offset: -2px;
-}
 
 /* Fase 6: central Work surface selector bar — visible across every surface. */
-.lk-work-surface-bar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: var(--lk-titlebar-h, 40px);
-  padding: 0 8px;
-  flex-shrink: 0;
-  border-bottom: 1px solid color-mix(in oklab, var(--lk-border) 82%, transparent);
-  background: var(--lk-bg-2);
-  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-  -webkit-app-region: no-drag;
-}
-
-.lk-work-surface-selector {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
 
 /* Override the legacy 2-column segmented grid for the 4-surface selector. */
-.lk-work-surface-selector .lk-work-sidebar-topbar__segmented {
-  grid-template-columns: repeat(4, minmax(0, auto));
-  margin: 0;
-}
-
-.lk-work-surface-selector .lk-work-sidebar-topbar__seg {
-  flex-direction: row;
-  gap: 6px;
-  padding: 0 10px;
-  font-family: var(--lk-ff);
-  font-size: 11.5px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.lk-work-surface-selector__label {
-  min-width: 0;
-}
-
-.lk-work-surface-selector__pin-badge {
-  color: var(--lk-accent);
-  opacity: 0.85;
-}
-
-.lk-work-surface-selector__pin[aria-pressed='true'],
-.lk-work-surface-selector__pin:disabled {
-  color: var(--lk-accent);
-  cursor: default;
-}
-
-.lk-work-surface-selector__pin:hover:not(:disabled) {
-  color: var(--lk-fg);
-  background: var(--lk-bg-3);
-}
-
-.lk-work-surface-selector__pin:focus-visible {
-  outline: 2px solid var(--lk-accent);
-  outline-offset: -2px;
-}
 
 /*
  * Sidebar slide (Codex-style): the wrapper glides a docked sidebar in/out. The
@@ -1350,9 +1190,6 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
  * titlebar centre. It reuses the centred `lk-electron-titlebar__center` slot and
  * lets the ported `lk-work-aux-nav` size naturally (no forced flex-fill width).
  */
-body[data-electron="true"] .lk-work-panel-toggle-host {
-  -webkit-app-region: no-drag;
-}
 
 body[data-electron="true"] .lk-work-panel-toggle-host .lk-work-aux-nav {
   width: auto;
@@ -1631,33 +1468,6 @@ body[data-electron="true"] .lk-work-panel-toggle-host .lk-work-aux-nav {
   -webkit-app-region: no-drag;
 }
 
-.lk-work-sidebar-topbar__toggle {
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--lk-fg-3);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  pointer-events: auto;
-  -webkit-app-region: no-drag;
-  transition: background 120ms ease, color 120ms ease;
-}
-
-.lk-work-sidebar-topbar__toggle:hover {
-  background: var(--lk-bg-2);
-  color: var(--lk-fg);
-}
-
-.lk-work-sidebar-topbar__toggle:focus-visible {
-  outline: 2px solid var(--lk-accent);
-  outline-offset: 1px;
-}
-
 .lk-auto-update-notice {
   position: fixed;
   top: 48px;
@@ -1697,185 +1507,6 @@ body[data-electron="true"] .lk-work-panel-toggle-host .lk-work-aux-nav {
 .lk-auto-update-notice button:disabled {
   cursor: wait;
   opacity: 0.7;
-}
-
-body[data-electron="true"] .lk-electron-bottombar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 34px;
-  z-index: 130;
-  pointer-events: none;
-  box-sizing: border-box;
-  border-top: 1px solid var(--lk-border);
-  background: color-mix(in oklab, var(--lk-bg-2) 94%, transparent);
-  backdrop-filter: blur(10px);
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__right {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  height: 34px;
-  padding: 0;
-  pointer-events: auto;
-  -webkit-app-region: no-drag;
-  min-width: 0;
-}
-body[data-electron="true"] .lk-electron-bottombar__side {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 34px;
-  padding: 0 10px;
-  pointer-events: auto;
-  -webkit-app-region: no-drag;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__side--left {
-  justify-content: flex-start;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__side--right {
-  justify-content: flex-end;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__center {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  width: min(520px, calc(100vw - 220px));
-  height: 34px;
-  pointer-events: auto;
-  -webkit-app-region: no-drag;
-  min-width: 0;
-}
-
-@media (max-width: 760px) {
-  body[data-electron="true"] .lk-electron-bottombar__center {
-    width: min(520px, calc(100vw - 150px));
-  }
-}
-
-body[data-electron="true"] .lk-electron-bottombar__item {
-  width: 26px;
-  height: 26px;
-  flex: 0 0 auto;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--lk-fg-3);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
-  font-family: inherit;
-  padding: 0;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__item:hover {
-  background: color-mix(in oklab, var(--lk-bg) 88%, transparent);
-  border-color: color-mix(in oklab, var(--lk-border) 80%, transparent);
-  color: var(--lk-fg);
-}
-
-body[data-electron="true"] .lk-electron-bottombar__item[aria-pressed="true"] {
-  background: var(--lk-accent-soft);
-  border-color: color-mix(in oklab, var(--lk-accent) 28%, var(--lk-border));
-  color: var(--lk-accent);
-}
-
-body[data-electron="true"] .lk-electron-bottombar__item:focus {
-  outline: none;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__item:focus-visible {
-  outline: 2px solid color-mix(in oklab, var(--lk-accent) 55%, transparent);
-  outline-offset: 1px;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__icon-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-body[data-electron="true"] .lk-electron-bottombar .lk-electron-bottombar__delayed-tip[data-tip]::after {
-  top: auto;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%) translateY(4px);
-  white-space: nowrap;
-}
-
-body[data-electron="true"] .lk-electron-bottombar .lk-electron-bottombar__delayed-tip[data-tip]:hover::after,
-body[data-electron="true"] .lk-electron-bottombar .lk-electron-bottombar__delayed-tip[data-tip]:focus-visible::after {
-  transform: translateX(-50%) translateY(0);
-  transition-delay: 650ms;
-}
-
-.lk-git-push-options-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 300;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: oklch(0.12 0.01 300 / 0.62);
-}
-
-.lk-git-push-options-dialog {
-  width: min(420px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-  overflow: auto;
-  border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-lg);
-  background: var(--lk-panel);
-  color: var(--lk-fg);
-  box-shadow: var(--lk-sh-pop);
-}
-
-.lk-git-push-options-dialog__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 18px 12px;
-  border-bottom: 1px solid var(--lk-divider);
-}
-
-.lk-git-push-options-dialog__title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 20px;
-}
-
-.lk-git-push-options-dialog__description {
-  margin: 0;
-  padding: 16px 18px;
-  color: var(--lk-fg-2);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.lk-git-push-options-dialog__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 12px 18px 16px;
-  border-top: 1px solid var(--lk-divider);
-  background: var(--lk-bg-2);
 }
 
 body[data-electron="true"] button,
@@ -2002,7 +1633,6 @@ body[data-electron="true"] [contenteditable="true"] {
    (.lk-bubble, [data-role="bubble"]) and the current chat message rows,
    so a user or assistant message cannot collapse into a 1-char column
    when the container is narrow. */
-.lk-bubble,
 [data-role="bubble"],
 [data-role="chat-message"] {
   word-break: normal;
@@ -2033,9 +1663,6 @@ body[data-electron="true"] [contenteditable="true"] {
 
 /* --- Mobile (<= 900px): visibility remains controlled by workspace toggles. */
 @media (max-width: 900px) {
-  .lk-projects-overview {
-    padding-top: 84px;
-  }
 
   .lk-sidebar-resize-handle {
     display: none !important;
@@ -2092,31 +1719,6 @@ body[data-electron="true"] [contenteditable="true"] {
   /* Lock body scroll while drawer is open so touch scroll targets the drawer. */
   body[data-drawer-open="true"] {
     overflow: hidden;
-  }
-
-  .lk-cowork-root {
-    flex-direction: column;
-  }
-
-  .lk-cowork-main {
-    min-height: 0;
-  }
-
-  .lk-cowork-body {
-    flex-direction: column;
-  }
-
-  .lk-cowork-grid {
-    padding: 16px 20px !important;
-    min-height: 260px;
-  }
-
-  .lk-cowork-chat-panel {
-    width: 100% !important;
-    max-height: 44vh;
-    min-height: 260px;
-    border-left: 0 !important;
-    border-top: 1px solid var(--lk-border);
   }
 
   .lk-code-root {
@@ -2370,16 +1972,6 @@ body[data-electron="true"] [contenteditable="true"] {
   width: 100%;
 }
 
-.lk-work-sidebar-topbar[data-rail='true'] {
-  width: 100%;
-  align-items: center;
-}
-
-.lk-work-sidebar-topbar[data-rail='true'] .lk-work-sidebar-topbar__band {
-  justify-content: center;
-  padding-inline: 0;
-}
-
 /* When the user drags the left work sidebar down to (or near) its minimum it
    collapses into a narrow rail: the section segment becomes a vertical toggle,
    conversation rows become dots, and the footer keeps only the round new button. */
@@ -2434,15 +2026,6 @@ body[data-electron="true"] [contenteditable="true"] {
 .lk-conv-item__rail-status .lk-conversation-status__dot { width: 5px; height: 5px; }
 
 /* Section segment (Conversations / Agencies) as a vertical toggle. */
-.lk-work-sidebar-topbar__segmented[data-rail='true'] {
-  grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: minmax(0, 1fr);
-  gap: 3px;
-  width: 40px;
-  margin: 8px auto;
-  box-sizing: border-box;
-}
-.lk-work-sidebar-topbar__segmented[data-rail='true'] .lk-work-sidebar-topbar__seg { min-height: 34px; }
 
 /* xterm defaults to an always-visible vertical scrollbar, which leaves an
    empty gutter before the shell has enough scrollback to need one. */

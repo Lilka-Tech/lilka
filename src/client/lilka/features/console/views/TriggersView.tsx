@@ -40,6 +40,7 @@ import { trpc } from '@/client/lilka/service';
 import type { TriggerResponse } from '@/server/lilka/triggers/inbound/dtos/trigger.dto';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { Inline, Grid } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type WatchMode = 'file-edit' | 'folder-add-edit';
 
@@ -496,18 +497,15 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
             ) : (
               triggerGroups.map((group) => (
                 <Grid key={group.type} gap={6}>
-                  <div
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 700,
+                  <Text
+                    as="div" size={10} weight={700} tone="muted" style={{
                       letterSpacing: '0.05em',
                       textTransform: 'uppercase',
-                      color: 'var(--lk-fg-3)',
                       padding: '4px 4px 2px',
                     }}
                   >
                     {triggerTypeSectionLabel(group.type)}
-                  </div>
+                  </Text>
                   {group.triggers.map((trigger) => {
                     const active = trigger.id === selectedId && !isCreating;
                     const incomplete = isTriggerIncomplete(trigger, triggerLookup);
@@ -560,11 +558,11 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                             {targetLabel}
                           </span>
                           {pauseReason ? (
-                            <span style={{ fontSize: 10, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>{pauseReason}</span>
+                            <Text as="span" size={10} tone="muted" leading={1.35}>{pauseReason}</Text>
                           ) : issues.some((issue) => issue.severity === 'error') ? (
-                            <span style={{ fontSize: 10, color: 'var(--lk-err)', lineHeight: 1.35 }}>
+                            <Text as="span" size={10} tone="err" leading={1.35}>
                               {issues.find((issue) => issue.severity === 'error')?.message}
-                            </span>
+                            </Text>
                           ) : null}
                         </span>
                       </button>
@@ -601,7 +599,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                         aria-invalid={!isCreating && !form.name.trim()}
                       />
                       {isCreating ? (
-                        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('console.if.left.blank.the.default.name.for.this.type.e2e583')}</span>
+                        <Text as="span" size={11} tone="muted">{uiText('console.if.left.blank.the.default.name.for.this.type.e2e583')}</Text>
                       ) : null}
                     </Field>
                     <Field label={uiText('console.type.6cc619')}>
@@ -624,7 +622,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                         <div style={{ ...triggerInputStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
                           <Chip tone="info">{triggerTypeLabel(form.type)}</Chip>
                           {isSystemEventTriggerType(form.type) ? (
-                            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('components.managed.by.system.55bfd9')}</span>
+                            <Text as="span" size={11} tone="muted">{uiText('components.managed.by.system.55bfd9')}</Text>
                           ) : null}
                         </div>
                       )}
@@ -741,7 +739,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                           ))}
                         </select>
                         {form.type !== TriggerType.FILE_WATCH && form.type !== TriggerType.RECORDING_COMPLETE ? (
-                          <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{requiredAgencyFieldHint(form.type)}</span>
+                          <Text as="span" tone="muted" style={{ fontSize: 10.5 }}>{requiredAgencyFieldHint(form.type)}</Text>
                         ) : null}
                       </Field>
                     )}
@@ -831,7 +829,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                         placeholder="30m"
                         aria-label={uiText('components.idle.time.3b6ec7')}
                       />
-                      <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{uiText('components.format.30m.minutes.2h.hours.1d.days.a6c1bc')}</span>
+                      <Text as="span" tone="muted" style={{ fontSize: 10.5 }}>{uiText('components.format.30m.minutes.2h.hours.1d.days.a6c1bc')}</Text>
                     </Field>
                   )}
 
@@ -853,9 +851,9 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                           </option>
                         ))}
                       </select>
-                      <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+                      <Text as="span" tone="muted" style={{ fontSize: 10.5 }}>
                         {uiText('console.the.trigger.fires.whenever.any.task.of.this.agency.d76a22')}
-                      </span>
+                      </Text>
                     </Field>
                   )}
 
@@ -866,7 +864,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                   ) : null}
 
                   {selected?.type === TriggerType.CRON && selected.scheduler && (
-                    <div role="status" style={{ display: 'grid', gap: 6, fontSize: 12 }}>
+                    <Text role="status" as="div" size={12} style={{ display: 'grid', gap: 6 }}>
                       <span>
                         {uiText('trigger.scheduler.next')}:{' '}
                         {!selected.isActive
@@ -902,7 +900,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                       )}
                       {selected.scheduler.lastErrorCode && <span>{selected.scheduler.lastErrorCode}</span>}
                       <small>{uiText('trigger.scheduler.coverage')}</small>
-                    </div>
+                    </Text>
                   )}
                   {selectedExecutionStatus ? (
                     <InlineStatus tone={selectedPauseReason || selectedIssues.some((issue) => issue.severity === 'error') ? 'warning' : 'success'} compact>
@@ -949,8 +947,8 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
               {!isCreating && selected && (
                 <div style={dangerZoneStyle}>
                   <Grid gap={2}>
-                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('console.delete.trigger.6ad03c')}</span>
-                    <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('console.this.action.cannot.be.undone.the.trigger.will.be.a585a2')}</span>
+                    <Text as="span" size={12} weight={600} tone="default">{uiText('console.delete.trigger.6ad03c')}</Text>
+                    <Text as="span" size={11} tone="muted">{uiText('console.this.action.cannot.be.undone.the.trigger.will.be.a585a2')}</Text>
                   </Grid>
                   <Button
                     size="sm"
@@ -1041,7 +1039,7 @@ function SummaryLine({ label, value }: { label: string; value: string }) {
   return (
     <div style={{ display: 'grid', gap: 3 }}>
       <span style={labelStyle}>{label}</span>
-      <span style={{ fontSize: 12.5, color: 'var(--lk-fg)', wordBreak: 'break-word' }}>{value}</span>
+      <Text as="span" tone="default" style={{ fontSize: 12.5, wordBreak: 'break-word' }}>{value}</Text>
     </div>
   );
 }

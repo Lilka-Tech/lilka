@@ -1,4 +1,5 @@
 import { t as uiText } from '@/client/lilka/i18n';
+import { Text } from '@/client/lilka/components/ui/text';
 import { type OperationalOutcomeV2, type OperationalResult, OperationalResultSchema, type OperationalResultV2 } from '@/server/shared/types/operational-result';
 
 export function parseOperationalResult(text: string): OperationalResult | null {
@@ -109,10 +110,10 @@ export function OperationalResultView({ result }: { result: OperationalResult })
     <section aria-label={uiText('processing.decisionResult')} style={{ display: 'grid', gap: 12, fontSize: 13 }}>
       <header>
         <strong>{uiText('processing.decisionResult')}</strong>
-        <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
+        <Text as="div" size={12} tone="muted">
           {result.engine.provider}
           {result.engine.model ? ` · ${result.engine.model}` : ''} · {result.durationMs} ms
-        </div>
+        </Text>
       </header>
       {result.outcomes.map((outcome) => (
         <LegacyOutcomeView key={outcome.id} outcome={outcome} />
@@ -330,10 +331,10 @@ function OperationalResultV2View({ result }: { result: OperationalResultV2 }) {
     <section aria-label={uiText('processing.decisionResult')} style={{ display: 'grid', gap: 12, fontSize: 13 }}>
       <header>
         <strong>{uiText('processing.decisionResult')}</strong>
-        <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
+        <Text as="div" size={12} tone="muted">
           {result.engine.provider === 'not_invoked' ? uiText('operational.engineNotInvoked') : result.engine.provider}
           {result.engine.model ? ` · ${result.engine.model}` : ''} · {result.durationMs} ms
-        </div>
+        </Text>
       </header>
       {result.outcomes.map((outcome) => (
         <OperationalOutcomeV2View key={outcome.id} outcome={outcome} latestOperation={latestOperation} hasCollection={hasCollection} />

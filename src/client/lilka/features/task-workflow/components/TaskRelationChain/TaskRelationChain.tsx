@@ -4,6 +4,7 @@ import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
 import { mapTaskStatus, type TaskLike, taskLabel, toShortId } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface TaskRelationChainProps {
   task: TaskLike;
@@ -46,7 +47,7 @@ function TaskChainRow({
   const content = (
     <>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.3, color: 'var(--lk-fg-3)', marginBottom: 4 }}>{label}</div>
+        <Text as="div" size={10} weight={700} tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.3, marginBottom: 4 }}>{label}</Text>
         <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)', overflowWrap: 'anywhere' }}>
           {taskLabel(relatedTask, agencyName ?? uiText('components.task.839905'))}
         </div>

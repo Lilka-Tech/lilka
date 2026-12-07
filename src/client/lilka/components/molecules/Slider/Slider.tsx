@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface SliderProps {
   label: string;
@@ -43,9 +44,9 @@ export function Slider({ label, value, min = 0, max = 1, step = 0.05, help, form
           marginBottom: 6,
         }}
       >
-        <span style={{ minWidth: 0, overflowWrap: 'anywhere', fontSize: 12, fontWeight: 500 }} title={labelText}>
+        <Text as="span" size={12} weight={500} style={{ minWidth: 0, overflowWrap: 'anywhere' }} title={labelText}>
           {labelText}
-        </span>
+        </Text>
         <span className="lk-mono" style={{ flexShrink: 0, fontSize: 11.5, color: 'var(--lk-fg-2)' }} title={String(fmt(boundedValue))}>
           {fmt(boundedValue)}
         </span>

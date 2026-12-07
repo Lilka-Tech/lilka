@@ -3,6 +3,7 @@ import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { t as uiText } from '@/client/lilka/i18n';
 import { isRouterModelEligible, type RouterConfig, type RouterEntry } from './router-model-options';
 import { Stack, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type Model = {
   id: string;
@@ -87,7 +88,7 @@ export function RouterModelEditor({
           </select>
         </label>
         {selected?.interactionKind === 'choice' ? (
-          <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('settings.router.system1OwnConnection')}</span>
+          <Text as="span" size={12} tone="muted">{uiText('settings.router.system1OwnConnection')}</Text>
         ) : (
           <label style={{ minWidth: 160 }}>
             {uiText('settings.router.connection')}
@@ -116,7 +117,7 @@ export function RouterModelEditor({
   };
   return (
     <Stack gap={12}>
-      <p style={{ margin: 0, color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('settings.router.parallel.help')}</p>
+      <Text as="p" size={12} tone="muted" style={{ margin: 0 }}>{uiText('settings.router.parallel.help')}</Text>
       <fieldset disabled={disabled} style={{ border: '1px solid var(--lk-border)', borderRadius: 'var(--lk-r-sm)', padding: 12 }}>
         <legend>{uiText('settings.router.parallel.title')}</legend>
         <Stack gap={10}>
@@ -145,7 +146,7 @@ export function RouterModelEditor({
         >
           {uiText('settings.router.parallel.add')}
         </Button>
-        <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 6 }}>{uiText('settings.router.parallel.limits')}</div>
+        <Text as="div" size={12} tone="muted" style={{ marginTop: 6 }}>{uiText('settings.router.parallel.limits')}</Text>
       </fieldset>
       {picker('Modelo decisor', config.decisionModel, 'decision', (entry) => onChange({ ...config, decisionModel: entry }))}
       <label>
@@ -167,7 +168,7 @@ export function RouterModelEditor({
           {picker('Modelo de síntese', config.synthesisModel ?? { type: 'model', id: '' }, 'synthesis', (entry) =>
             onChange({ ...config, synthesisModel: entry.id ? entry : undefined }),
           )}
-          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('settings.router.synthesis.help')}</div>
+          <Text as="div" size={12} tone="muted">{uiText('settings.router.synthesis.help')}</Text>
         </>
       ) : null}
       <label>
@@ -227,7 +228,7 @@ export function RouterModelEditor({
             />
           </label>
         </div>
-        <p style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('settings.router.budget.help')}</p>
+        <Text as="p" size={12} tone="muted">{uiText('settings.router.budget.help')}</Text>
       </details>
     </Stack>
   );

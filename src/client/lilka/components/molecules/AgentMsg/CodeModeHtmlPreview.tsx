@@ -2,6 +2,8 @@ import { type CSSProperties, memo, useState } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Button } from '../../atoms/Button';
 import { Icon } from '../../atoms/Icon';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 import { ToolPayloadInspector } from './ToolPayloadInspector';
 
 export interface CodeModeHtmlPreviewProps {
@@ -10,10 +12,7 @@ export interface CodeModeHtmlPreviewProps {
 }
 
 const rootStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
   overflow: 'hidden',
-  background: 'var(--lk-panel)',
 };
 
 const toolbarStyle: CSSProperties = {
@@ -28,9 +27,6 @@ const toolbarStyle: CSSProperties = {
 };
 
 const titleStyle: CSSProperties = {
-  fontSize: 11,
-  fontWeight: 600,
-  color: 'var(--lk-fg-3)',
   display: 'flex',
   alignItems: 'center',
   gap: 5,
@@ -52,12 +48,12 @@ export const CodeModeHtmlPreview = memo(function CodeModeHtmlPreview({ html, tit
   const [showSource, setShowSource] = useState(false);
 
   return (
-    <div style={rootStyle}>
+    <Panel as="div" radius={8} style={rootStyle}>
       <div style={toolbarStyle} role="toolbar" aria-label="HTML Preview">
-        <span style={titleStyle}>
+        <Text as="span" size={11} weight={600} tone="muted" style={titleStyle}>
           <Icon name="Web" size="sm" />
           {title}
-        </span>
+        </Text>
         <div style={{ flex: 1 }} />
         <Button
           type="button"
@@ -76,7 +72,7 @@ export const CodeModeHtmlPreview = memo(function CodeModeHtmlPreview({ html, tit
       ) : (
         <iframe title={title} srcDoc={html} sandbox="allow-scripts allow-forms" style={iframeStyle} aria-label={`HTML preview: ${title}`} />
       )}
-    </div>
+    </Panel>
   );
 });
 

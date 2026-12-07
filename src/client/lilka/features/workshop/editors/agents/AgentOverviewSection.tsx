@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const rootStyle: CSSProperties = {
   padding: 24,
@@ -99,9 +100,9 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
 
   return (
     <div style={rootStyle}>
-      <p role="note" style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
+      <Text role="note" as="p" size={12} tone="muted">
         {uiText('harness.implementation.ui.33')}
-      </p>
+      </Text>
       {/* Identity card */}
       <div style={cardStyle}>
         <div style={cardHeaderStyle}>
@@ -127,7 +128,7 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
             )}
             {agent.temperature != null && <span style={metricPillStyle}>Temp: {String(agent.temperature)}</span>}
           </div>
-          {agent.description && <p style={{ fontSize: 12, color: 'var(--lk-fg-3)', margin: 0, lineHeight: 1.5 }}>{agent.description}</p>}
+          {agent.description && <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>{agent.description}</Text>}
         </div>
       </div>
 
@@ -163,11 +164,11 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
           </Button>
         </div>
         <div style={cardBodyStyle}>
-          <p style={{ fontSize: 12, color: 'var(--lk-fg-3)', margin: 0, lineHeight: 1.5 }}>
+          <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>
             {agent.systemPrompt
               ? `${agent.systemPrompt.slice(0, 200)}${agent.systemPrompt.length > 200 ? '...' : ''}`
               : uiText('workshop.no.prompt.configured.d2c519')}
-          </p>
+          </Text>
         </div>
       </div>
 

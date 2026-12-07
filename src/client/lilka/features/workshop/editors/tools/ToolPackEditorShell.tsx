@@ -10,6 +10,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type DotAgentsScope, encodeDotAgentsToolId, parseDotAgentsPackId } from './dotagentsToolId';
 import { Inline, Grid } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export function ToolPackEditorShell({
   packRef,
@@ -176,7 +177,7 @@ function DotAgentsToolPackEditor({
       <header style={headerStyle}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
           <Inline align="center" gap={8} wrap>
-            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{String(draftDef.name ?? slug)}</h2>
+            <Text as="h2" size={16} weight={600} style={{ margin: 0 }}>{String(draftDef.name ?? slug)}</Text>
             <EditorialBadge tone={scope === 'project' ? 'ok' : 'accent'}>{scope === 'project' ? 'Projeto (.agents)' : 'Global (~/.agents)'}</EditorialBadge>
             <EditorialBadge mono>{uiText('workshop.toolPack.toolCount', { count: memberTools.length })}</EditorialBadge>
           </Inline>
@@ -235,7 +236,7 @@ function DotAgentsToolPackEditor({
 
       <section style={sectionStyle}>
         {mode === 'yaml' ? (
-          <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+          <Text as="label" size={13} style={{ display: 'grid', gap: 6 }}>
             {uiText('paths.packYaml')}
             <textarea
               aria-label={uiText('paths.packYaml')}
@@ -247,7 +248,7 @@ function DotAgentsToolPackEditor({
                 setYamlError(null);
               }}
             />
-          </label>
+          </Text>
         ) : (
           <Grid gap={12}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
@@ -292,7 +293,7 @@ function DotAgentsToolPackEditor({
         )}
 
         <div style={{ marginTop: 8 }}>
-          <h3 style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 600 }}>{uiText('workshop.toolPack.toolsInPack', { count: memberTools.length })}</h3>
+          <Text as="h3" size={13} weight={600} style={{ margin: '0 0 8px' }}>{uiText('workshop.toolPack.toolsInPack', { count: memberTools.length })}</Text>
           <Grid gap={8}>
             {memberTools.map((tool) => {
               const def = tool.definition as Record<string, unknown>;
@@ -429,7 +430,7 @@ function LegacyToolPackEditorShell({
             </Button>
           </article>
         ))}
-        <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+        <Text as="label" size={13} style={{ display: 'grid', gap: 6 }}>
           {uiText('components.pack.manifest.941d53')}
           <textarea
             aria-label={uiText('workshop.pack.json.definition.9f9f7d')}
@@ -438,7 +439,7 @@ function LegacyToolPackEditorShell({
             value={definition}
             onChange={(event) => setDefinition(event.target.value)}
           />
-        </label>
+        </Text>
       </section>
     </section>
   );

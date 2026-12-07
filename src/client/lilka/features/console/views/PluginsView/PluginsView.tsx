@@ -6,6 +6,7 @@ import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { Grid, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export function PluginsView() {
   const [sourcePath, setSourcePath] = useState('');
@@ -296,10 +297,10 @@ export function PluginsView() {
             {plugin.pendingVersionId ? <p>{uiText('console.an.imported.version.awaits.review.open.versions.to.inspect.96534b')}</p> : null}
             <div>
               {plugin.components.map((component) => (
-                <div key={component.id} style={{ fontSize: 13 }}>
+                <Text key={component.id} as="div" size={13}>
                   <code>{component.namespace}</code> · {component.kind} · {component.compatibility}
                   {component.requiredSecrets.length ? ` · secrets: ${component.requiredSecrets.join(', ')}` : ''}
-                </div>
+                </Text>
               ))}
             </div>
             {plugin.secrets.map((secret) => {

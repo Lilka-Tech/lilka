@@ -5,6 +5,7 @@ import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface ImportChatAgentOption {
@@ -151,9 +152,9 @@ export function ImportChatMarkdownDialog({
             background: isDragging ? 'var(--lk-bg-3)' : 'var(--lk-bg-2)',
           }}
         >
-          <span style={{ fontSize: 12, color: 'var(--lk-fg-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <Text as="span" size={12} tone="secondary" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {filename ? uiText('chat.importMarkdown.fileLoaded', { value0: filename }) : '.md / .markdown'}
-          </span>
+          </Text>
           <input ref={fileInputRef} type="file" accept=".md,.markdown,text/markdown,text/plain" onChange={handleFileChange} style={{ display: 'none' }} />
           <Button type="button" variant="default" size="sm" disabled={isPending} onClick={() => fileInputRef.current?.click()}>
             <Icon name="FolderImport" size="sm" aria-hidden="true" />

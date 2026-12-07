@@ -34,6 +34,7 @@ import {
 } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
 import { projectHarnessPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 // Task execution and history are intentionally deferred. This leaves the
 // project navigation responsive while the active agency is being resolved.
@@ -376,14 +377,14 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
                   ))}
                 </div>
               ) : filteredAgencies.length === 0 && !search.trim() ? (
-                <div style={{ padding: '18px 10px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5, textAlign: 'center' }}>
+                <Text as="div" size={12} tone="muted" leading={1.5} style={{ padding: '18px 10px', textAlign: 'center' }}>
                   {uiText('projects.no.agencies.linked.to.this.project.1a80c9')}
-                </div>
+                </Text>
               ) : filteredAgencies.length === 0 ? (
-                <div style={{ padding: '18px 10px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5, textAlign: 'center' }}>
+                <Text as="div" size={12} tone="muted" leading={1.5} style={{ padding: '18px 10px', textAlign: 'center' }}>
                   {uiText('projects.no.agencies.found.for.4b5c73')}
                   {search}".
-                </div>
+                </Text>
               ) : (
                 filteredAgencies.map((agency) =>
                   agenciesRail ? (

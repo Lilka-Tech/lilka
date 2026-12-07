@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle as sharedInputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useDebouncedCallback } from '@/client/lilka/hooks';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -266,11 +267,11 @@ export function CodeSearchPanel() {
               <Icon name="File" size="sm" />
               <span style={filePathStyle}>{filePath}</span>
               <span style={{ flex: 1, minWidth: 0 }} />
-              <span style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }}>{hits.length}</span>
+              <Text as="span" tone="muted" style={{ flexShrink: 0 }}>{hits.length}</Text>
             </div>
             {hits.slice(0, 20).map((h) => (
               <div key={`${filePath}:${h.line}`} style={hitRowStyle} title={`${filePath}:${h.line}`}>
-                <span style={{ width: 38, color: 'var(--lk-fg-4)', textAlign: 'right', flexShrink: 0 }}>{h.line}</span>
+                <Text as="span" tone="subtle" style={{ width: 38, textAlign: 'right', flexShrink: 0 }}>{h.line}</Text>
                 <span style={hitContentStyle}>{h.content || uiText('components.empty.line.5d99d0')}</span>
               </div>
             ))}

@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { bookTypeForExtension, buildWorkbookBytes, columnLetter, type EditableSheet, formatCell, parseWorkbook } from '../../spreadsheet';
 import type { DocumentViewerProps } from '../../types';
@@ -178,15 +179,15 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
   return (
     <div style={rootStyle}>
       <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.spreadsheet.tools.02b911')}>
-        <span style={{ display: 'inline-flex', color: 'var(--lk-accent)' }}>
+        <Text as="span" tone="accent" style={{ display: 'inline-flex' }}>
           <Icon name="Grid" size="sm" />
-        </span>
-        <span
-          style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 260 }}
+        </Text>
+        <Text
+          as="span" size={13} weight={600} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 260 }}
           title={ctx.descriptor.name}
         >
           {ctx.descriptor.name}
-        </span>
+        </Text>
         <div style={{ display: 'inline-flex', border: '1px solid var(--lk-border)', borderRadius: 6, overflow: 'hidden' }}>
           <Button
             type="button"
@@ -239,9 +240,9 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
       </div>
 
       {editing && (
-        <div role="note" style={{ padding: '8px 12px', fontSize: 12, color: 'var(--lk-fg-3)' }}>
+        <Text role="note" as="div" size={12} tone="muted" style={{ padding: '8px 12px' }}>
           {uiText('code.spreadsheet.formulaLimitations')}
-        </div>
+        </Text>
       )}
 
       {sheets && sheets.length > 0 && !error ? (

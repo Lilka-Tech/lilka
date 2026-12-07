@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ClosedExecutionDetails } from './ClosedExecutionDetails';
@@ -37,7 +38,7 @@ function ClosedInputField({
   const label = definition.title ?? field;
   return (
     <label htmlFor={id} style={{ display: 'grid', gap: 6, minWidth: 0 }}>
-      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg-2)', lineHeight: 1.4 }}>{label}</span>
+      <Text as="span" weight={600} tone="secondary" leading={1.4} style={{ fontSize: 12.5 }}>{label}</Text>
       <ClosedInputControl id={id} field={field} definition={definition} options={options} value={value} label={label} onChange={onChange} />
     </label>
   );
@@ -148,10 +149,10 @@ export function ClosedRunInput({ conversationId }: { conversationId: string }) {
         }}
       >
         <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--lk-divider)', display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-          <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6, color: 'var(--lk-fg-3)' }}>
+          <Text as="span" size={10} weight={700} tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
             {uiText('operational.operationalInput')}
-          </span>
-          <strong style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', lineHeight: 1.4 }}>{uiText('operational.inputToContinue')}</strong>
+          </Text>
+          <Text as="strong" size={13} weight={600} tone="default" leading={1.4}>{uiText('operational.inputToContinue')}</Text>
         </div>
         <div style={{ padding: 16, display: 'grid', gap: 14, minWidth: 0 }}>
           {waiting.fields.map((field) => (
@@ -165,9 +166,9 @@ export function ClosedRunInput({ conversationId }: { conversationId: string }) {
             />
           ))}
           {error ? (
-            <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.45, color: 'var(--lk-err)' }}>
+            <Text role="alert" as="p" size={12} tone="err" leading={1.45} style={{ margin: 0 }}>
               {error}
-            </p>
+            </Text>
           ) : null}
           <Inline justify="end" align="stretch">
             <Button type="submit" variant="primary" size="sm" disabled={resume.isPending}>

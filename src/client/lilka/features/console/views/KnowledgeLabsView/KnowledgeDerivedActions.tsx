@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog/ConfirmDialog';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 interface Props {
   kind: 'nota' | 'artefato';
@@ -112,9 +113,9 @@ export function KnowledgeDerivedActions({ kind, title, content, onUpdate, onDele
             onChange={(event) => setDraftContent(event.target.value)}
             style={fieldStyle}
           />
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)' }}>
+          <Text as="p" size={12} tone="muted" style={{ margin: 0 }}>
             {uiText('console.previously.incorporated.sources.are.independent.copies.and.remain.unchanged.49989d')}
-          </p>
+          </Text>
           {error ? <p role="alert">{error}</p> : null}
           <Inline gap={8} align="stretch">
             <Button type="submit" size="sm" disabled={pending || !draftTitle.trim() || !draftContent.trim()}>

@@ -8,6 +8,7 @@ import { ComposerAttachmentChip } from '@/client/lilka/components/molecules/Comp
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { resolveLocalApiUrl } from '@/client/lilka/config';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { AcpOptionsBar } from '@/client/lilka/features/chat/components/AcpOptionsBar';
@@ -143,22 +144,19 @@ function QueuedMessageRow({
           }}
         />
       ) : (
-        <div
-          style={{
-            fontSize: 12,
-            lineHeight: 1.4,
-            color: 'var(--lk-fg)',
+        <Text
+          as="div" size={12} tone="default" leading={1.4} style={{
             whiteSpace: 'pre-wrap',
-            overflowWrap: 'anywhere',
+            overflowWrap: 'anywhere'
           }}
         >
           {message.userPrompt || uiText('chat.attachment.s.8f6131', { value0: attachmentCount })}
-        </div>
+        </Text>
       )}
       {attachmentCount > 0 && (
-        <div style={{ marginTop: 3, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+        <Text as="div" tone="muted" style={{ marginTop: 3, fontSize: 10.5 }}>
           {attachmentCount} {uiText('components.attachments.5881c5')}
-        </div>
+        </Text>
       )}
       <Inline gap={4} justify="end" align="stretch" style={{ marginTop: 5 }}>
         {editing ? (
@@ -686,7 +684,7 @@ export function ChatComposer({
         }}
       >
         {executorUnavailable ? (
-          <div role="alert" style={{ padding: 10, color: 'var(--lk-fg)' }}>
+          <Text role="alert" as="div" tone="default" style={{ padding: 10 }}>
             <p>{uiText('qa.executor.unavailable')}</p>
             {inRouter ? (
               <>
@@ -701,7 +699,7 @@ export function ChatComposer({
                 <a href="/projects?view=console&section=acp">{uiText('integrations.acp.name')}</a>
               </>
             )}
-          </div>
+          </Text>
         ) : null}
         {submissionError && (
           <div
@@ -742,17 +740,15 @@ export function ChatComposer({
               gap={6}
               style={{ marginBottom: 10 }}
             >
-              <div
+              <Text
                 role="status"
                 aria-live="polite"
-                style={{
-                  fontSize: 11,
-                  fontWeight: 650,
-                  color: 'var(--lk-fg-2)',
+                as="div" size={11} tone="secondary" style={{
+                  fontWeight: 650
                 }}
               >
                 {uiText('chat.progress.queued', { count: queuedMessages.length })}
-              </div>
+              </Text>
               {queuedMessages.map((message, index) => (
                 <QueuedMessageRow
                   key={message.id}
@@ -906,35 +902,33 @@ export function ChatComposer({
               </Button>
             ) : null}
             {voiceState === 'requesting' && (
-              <span role="status" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
+              <Text role="status" as="span" size={11} tone="muted">
                 {uiText('components.requesting.microphone.265d27')}
-              </span>
+              </Text>
             )}
             {voiceState === 'processing' && (
-              <span role="status" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
+              <Text role="status" as="span" size={11} tone="muted">
                 {nativeAudioInput ? uiText('chat.preparing.audio.735f76') : uiText('components.transcribing.491522')}
-              </span>
+              </Text>
             )}
             {voiceState === 'error' && (
-              <span
+              <Text
                 role="alert"
                 title={voiceError ?? undefined}
-                style={{
+                as="span" size={11} tone="err" style={{
                   maxWidth: 240,
-                  fontSize: 11,
-                  color: 'var(--lk-err)',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
+                  whiteSpace: 'nowrap'
                 }}
               >
                 {voiceError}
-              </span>
+              </Text>
             )}
             {voiceModel && (
-              <span role="status" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
+              <Text role="status" as="span" size={11} tone="muted">
                 {uiText('chat.transcribed.with.whisper.0153f8')} {voiceModel}
-              </span>
+              </Text>
             )}
             {showAcpOptions && acpProvider && acpAgentId && (
               <AcpOptionsBar

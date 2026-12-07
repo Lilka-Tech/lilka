@@ -7,6 +7,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useSubscription } from '@/client/lilka/features/billing/useSubscription';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Grid, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const rootStyle: CSSProperties = {
   display: 'grid',
@@ -198,7 +199,7 @@ function CurrentPlan({ isPaid, isLoading, plan }: { isPaid: boolean; isLoading: 
     <Inline
       gap={10} align="center" wrap
     >
-      <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('subscription.current.plan.a1f231')}</span>
+      <Text as="span" size={13} weight={600} tone="default">{uiText('subscription.current.plan.a1f231')}</Text>
       <Chip tone={isPaid ? 'accent' : 'default'}>{planLabel}</Chip>
       {plan && !isNamedPlan ? <Chip tone="info">{plan}</Chip> : null}
     </Inline>
@@ -226,7 +227,7 @@ function FreePlanCard({ active }: { active: boolean }) {
   return (
     <article style={active ? planCardActiveStyle : planCardStyle} aria-label={uiText('subscription.plan.free.a1f233')}>
       <Inline gap={8} align="center" justify="between">
-        <strong style={{ fontSize: 14 }}>{uiText('subscription.plan.free.a1f233')}</strong>
+        <Text as="strong" size={14}>{uiText('subscription.plan.free.a1f233')}</Text>
         {active ? <Chip tone="ok">{uiText('subscription.current.badge.a1f234')}</Chip> : null}
       </Inline>
       <div>
@@ -258,11 +259,11 @@ function OrganizationPlanCard({
   return (
     <article style={active ? planCardActiveStyle : planCardStyle} aria-label={uiText('subscription.plan.organization')}>
       <Inline gap={8} align="center" justify="between">
-        <strong style={{ fontSize: 14 }}>{uiText('subscription.plan.organization')}</strong>
+        <Text as="strong" size={14}>{uiText('subscription.plan.organization')}</Text>
         {active ? <Chip tone="ok">{uiText('subscription.current.badge.a1f234')}</Chip> : <Chip tone="accent">{uiText('subscription.recommended.a1f236')}</Chip>}
       </Inline>
       <div>
-        <span style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.5, color: 'var(--lk-fg-3)' }}>{uiText('subscription.w12.pricing.pending')}</span>
+        <Text as="span" size={14} weight={500} leading={1.5} tone="muted">{uiText('subscription.w12.pricing.pending')}</Text>
       </div>
       <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{uiText('subscription.plan.organization.tagline')}</p>
       <ul style={benefitListStyle}>

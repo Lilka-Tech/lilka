@@ -13,6 +13,7 @@ import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessEntityGridStyle, harnessEntityItemStyle } from '../../harnessUiShared';
 import styles from '../HarnessEditorial.module.css';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 function formatDate(value: Date | string | undefined) {
   const date = value instanceof Date ? value : new Date(value ?? 0);
@@ -99,20 +100,21 @@ export function HarnessTasksContent() {
                 <Icon name="Check" size="sm" />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <Inline gap={8} align="center" style={{ minWidth: 0 }}>
-                    <div
+                    <Text
+                      as="div"
+                      size={13}
+                      weight={600}
+                      tone="default"
                       style={{
                         flex: 1,
                         minWidth: 0,
-                        fontSize: 13,
-                        fontWeight: 600,
-                        color: 'var(--lk-fg)',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
                       }}
                     >
                       {formatTaskTitle(task.input, task.type)}
-                    </div>
+                    </Text>
                     <StatusChip status={mapTaskStatus(task.status)} />
                   </Inline>
                   <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>

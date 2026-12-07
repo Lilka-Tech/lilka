@@ -22,6 +22,7 @@ import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface AgencyTaskWorkspaceProps {
   agencyId: string;
@@ -137,21 +138,22 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                 <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {uiText('components.task.workflow.1315b9')}
                 </span>
-                <span style={{ marginLeft: 'auto', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-4)', overflowWrap: 'anywhere' }}>
+                <Text as="span" tone="subtle" style={{ marginLeft: 'auto', fontFamily: 'var(--lk-ff-mono)', overflowWrap: 'anywhere' }}>
                   {toShortId(activeTask.id)}
-                </span>
+                </Text>
               </Inline>
               {activeTask.status === 'failed' && (
-                <div
+                <Text
+                  as="div"
                   role="alert"
+                  size={12}
+                  tone="err"
+                  leading={1.45}
                   style={{
                     border: '1px solid color-mix(in oklab, var(--lk-err) 35%, var(--lk-border))',
                     background: 'color-mix(in oklab, var(--lk-err) 10%, var(--lk-panel))',
                     borderRadius: 8,
                     padding: 10,
-                    fontSize: 12,
-                    lineHeight: 1.45,
-                    color: 'var(--lk-err)',
                     whiteSpace: 'pre-wrap',
                     overflowWrap: 'anywhere',
                   }}
@@ -159,7 +161,7 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                   {errorMessage ??
                     activeTask.stepExecutions?.find((record) => record.status === 'failed')?.output ??
                     uiText('console.the.task.failed.during.execution.6db32a')}
-                </div>
+                </Text>
               )}
               {isCloudTask && (
                 <Grid gap={10}>
@@ -326,20 +328,21 @@ function AgencyTaskTicketCard({
 
 function EmptyBlock({ text }: { text: string }) {
   return (
-    <div
+    <Text
+      as="div"
+      size={12}
+      tone="muted"
+      leading={1.45}
       style={{
         padding: 14,
         border: '1px dashed var(--lk-border)',
         borderRadius: 8,
-        color: 'var(--lk-fg-3)',
-        fontSize: 12,
-        lineHeight: 1.45,
         textAlign: 'center',
         overflowWrap: 'anywhere',
       }}
     >
       {text}
-    </div>
+    </Text>
   );
 }
 

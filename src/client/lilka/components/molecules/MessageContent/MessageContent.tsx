@@ -2,6 +2,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import type { ConversationMessageContentPart } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { Icon } from '../../atoms/Icon';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export type RenderableMessageContent = string | ConversationMessageContentPart[];
 
@@ -41,9 +42,9 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
   const visibleParts = parts.filter((part) => (part.type === 'text' ? part.text.trim().length > 0 : part.type === 'file' || part.type === 'image'));
   if (visibleParts.length === 0) {
     return (
-      <span style={{ color: 'var(--lk-fg-3)' }} role="note">
+      <Text as="span" tone="muted" role="note">
         {uiText('components.message.has.no.visible.content.fde112')}
-      </span>
+      </Text>
     );
   }
   return (
@@ -80,9 +81,12 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
         const type = mediaType(media);
         const sizeLabel = typeof media.size === 'number' ? ` · ${(media.size / 1024).toFixed(1)} KB` : '';
         return (
-          <span
+          <Text
+            as="span"
             key={key}
             title={`${mediaName(media)}${type ? ` · ${type}` : ''}${sizeLabel}`}
+            size={11}
+            tone="secondary"
             style={{
               display: 'inline-flex',
               width: 'fit-content',
@@ -94,14 +98,12 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
               background: 'var(--lk-bg-2)',
               border: '1px solid var(--lk-border)',
               borderRadius: 6,
-              fontSize: 11,
-              color: 'var(--lk-fg-2)',
               fontFamily: 'var(--lk-ff-mono)',
             }}
           >
             <Icon name="File" size="sm" />
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mediaName(media)}</span>
-          </span>
+          </Text>
         );
       })}
     </Stack>

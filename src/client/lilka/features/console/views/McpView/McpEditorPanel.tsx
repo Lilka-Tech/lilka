@@ -11,6 +11,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export type McpServer = {
   id: string;
@@ -323,13 +324,13 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
                   aria-describedby="mcp-command-policy"
                   style={inputStyle}
                 />
-                <span id="mcp-command-policy" style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
+                <Text id="mcp-command-policy" as="span" size={12} tone="muted">
                   {securityPolicy
                     ? uiText('mcp.policy.allowedCommands', {
                         commands: securityPolicy.allowedStdioCommands.join(', ') || '—',
                       })
                     : uiText('mcp.policy.loading')}
-                </span>
+                </Text>
                 {commandError && (
                   <span role="alert" style={{ color: 'var(--lk-danger)' }}>
                     {commandError}
@@ -460,15 +461,11 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 12.5, fontWeight: 600 }}>{tool.name}</div>
                   {tool.description && (
-                    <div
-                      style={{
-                        fontSize: 11,
-                        color: 'var(--lk-fg-3)',
-                        marginTop: 2,
-                      }}
+                    <Text
+                      as="div" size={11} tone="muted" style={{ marginTop: 2 }}
                     >
                       {tool.description}
-                    </div>
+                    </Text>
                   )}
                 </div>
               </div>

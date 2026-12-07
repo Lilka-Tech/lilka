@@ -4,6 +4,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { logger } from '@/client/lilka/lib/logger';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 interface Props {
   children: ReactNode;
@@ -71,12 +72,12 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
             >
               <Icon name="Flag" size="md" />
             </div>
-            <h1 id="global-error-title" style={{ margin: 0, color: 'var(--lk-fg)', fontSize: 16, lineHeight: 1.3, fontWeight: 700 }}>
+            <Text as="h1" id="global-error-title" size={16} leading={1.3} weight={700} tone="default" style={{ margin: 0 }}>
               {uiText('components.lilka.encountered.a.fatal.error.e683b0')}
-            </h1>
-            <p style={{ margin: 0, color: 'var(--lk-fg-2)', fontSize: 13, lineHeight: 1.5 }}>
+            </Text>
+            <Text as="p" size={13} leading={1.5} tone="secondary" style={{ margin: 0 }}>
               {uiText('components.reload.the.workspace.to.restore.the.interface.if.the.d00460')}
-            </p>
+            </Text>
             <pre
               style={{
                 width: '100%',

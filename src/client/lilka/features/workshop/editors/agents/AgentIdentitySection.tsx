@@ -5,6 +5,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { AgentRuntimeSection } from './AgentRuntimeSection';
 import './decision-graph.css';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -32,9 +33,9 @@ interface AgentIdentitySectionProps {
 export function AgentIdentitySection({ agent, projectId }: AgentIdentitySectionProps) {
   return (
     <div style={rootStyle}>
-      <p role="note" style={{ padding: '0 20px', fontSize: 12, color: 'var(--lk-fg-3)' }}>
+      <Text role="note" as="p" size={12} tone="muted" style={{ padding: '0 20px' }}>
         {uiText('harness.implementation.save.agent')}
-      </p>
+      </Text>
       {projectId ? (
         <div style={executionWrapStyle}>
           <CollapsibleCard defaultExpanded title={uiText('agentRuntime.selector.label')} subtitle={uiText('agentRuntime.selector.executionTypeHint')}>

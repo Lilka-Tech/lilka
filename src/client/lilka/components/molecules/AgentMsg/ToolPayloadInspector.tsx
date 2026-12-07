@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { formatProtectedToolPayload } from '@/shared/helpers/presentation-redaction.helper';
 
@@ -30,24 +31,25 @@ export function ToolPayloadInspector({
   if (floatingLabel) {
     return (
       <div style={{ position: 'relative', minWidth: 0 }}>
-        <span
+        <Text
+          as="span"
           data-message-selection-chrome
           aria-hidden="true"
+          size={10}
+          weight={500}
+          tone="muted"
           style={{
             position: 'absolute',
             top: 6,
             right: 8,
-            fontSize: 10,
-            fontWeight: 500,
             letterSpacing: '0.02em',
-            color: 'var(--lk-fg-3)',
             opacity: 0.45,
             pointerEvents: 'none',
             userSelect: 'none',
           }}
         >
           {label}
-        </span>
+        </Text>
         <pre
           dir="auto"
           style={{
@@ -76,13 +78,13 @@ export function ToolPayloadInspector({
 
   return (
     <div style={{ minWidth: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--lk-fg-3)', marginBottom: 3 }}>
+      <Text as="div" tone="muted" style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 3 }}>
         {icon ? (
           <Icon name={icon} size="sm" aria-label={label} style={{ width: 13, height: 13, opacity: 0.7 }} />
         ) : (
           <span style={{ fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{label}</span>
         )}
-      </div>
+      </Text>
       <pre
         dir="auto"
         style={{

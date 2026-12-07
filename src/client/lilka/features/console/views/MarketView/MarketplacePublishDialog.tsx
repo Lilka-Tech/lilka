@@ -12,6 +12,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { buildAgencyPublication, buildAgentPublication, buildSkillPublicationContent } from './marketplace-publication-artifacts';
 import { Inline, Grid } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface MarketplacePublishDialogProps {
   initialTheme?: { id: string; name: string; description: string; semver: string };
@@ -743,11 +744,15 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                     />
                     <span style={fieldHelpStyle}>{uiText('components.spdx.identifier.or.proprietary.6caa11')}</span>
                   </label>
-                  <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: 'var(--lk-fg-2)' }}>
+                  <Text as="label" size={12} tone="secondary" style={{
+                    display: 'flex',
+                    gap: 8,
+                    alignItems: 'flex-start',
+                  }}>
                     <input type="checkbox" checked={redistributionAttested} onChange={(event) => setRedistributionAttested(event.target.checked)} required />
 
                     {uiText('console.i.confirm.that.i.have.permission.to.redistribute.this.0e504c')}
-                  </label>
+                  </Text>
                 </Grid>
               ) : (
                 <EntityPicker

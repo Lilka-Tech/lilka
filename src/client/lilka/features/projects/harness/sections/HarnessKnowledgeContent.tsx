@@ -7,6 +7,7 @@ import { KnowledgeLabDetail } from '@/client/lilka/features/console/views/Knowle
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type LabSummary = {
   id: string;
@@ -131,13 +132,13 @@ export function HarnessKnowledgeContent() {
           {selectedLab ? (
             <div className={editorialStyles.paneBody} style={{ padding: 16 }}>
               <div style={{ marginBottom: 12 }}>
-                <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--lk-fg)' }}>{selectedLab.name}</h2>
+                <Text as="h2" size={15} weight={700} tone="default" style={{ margin: 0 }}>{selectedLab.name}</Text>
                 {selectedLab.description ? (
-                  <p style={{ margin: '6px 0 0', fontSize: 12, lineHeight: 1.45, color: 'var(--lk-fg-3)' }}>{selectedLab.description}</p>
+                  <Text as="p" size={12} tone="muted" leading={1.45} style={{ margin: '6px 0 0' }}>{selectedLab.description}</Text>
                 ) : (
-                  <p style={{ margin: '6px 0 0', fontSize: 12, lineHeight: 1.45, color: 'var(--lk-fg-3)' }}>
+                  <Text as="p" size={12} tone="muted" leading={1.45} style={{ margin: '6px 0 0' }}>
                     {uiText('components.manage.this.knowledge.lab.s.sources.notes.and.artifacts.1457ef')}
-                  </p>
+                  </Text>
                 )}
               </div>
               <KnowledgeLabDetail

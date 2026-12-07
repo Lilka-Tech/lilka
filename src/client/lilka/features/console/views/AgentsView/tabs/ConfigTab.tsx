@@ -18,6 +18,7 @@ import { AgentIoProfileSection } from './AgentIoProfileSection';
 import { KnowledgeLabBindings } from './KnowledgeLabBindings';
 import { SaveStatusLabel } from './SaveStatusLabel';
 import { Grid, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface ConfigTabProps {
   agent: AgentResponse;
@@ -182,8 +183,8 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                   opacity: disabled ? 0.55 : 1,
                 }}
               >
-                <span style={{ fontSize: 13, fontWeight: 700 }}>{option.label}</span>
-                <span style={{ fontSize: 11.5, color: 'var(--lk-fg-2)', lineHeight: 1.4 }}>{option.description}</span>
+                <Text as="span" size={13} weight={700}>{option.label}</Text>
+                <Text as="span" tone="secondary" leading={1.4} style={{ fontSize: 11.5 }}>{option.description}</Text>
               </button>
             );
           })}
@@ -262,9 +263,9 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
 
       {showGenerationParameters ? (
         <CollapsibleCard defaultExpanded={false} title={uiText('console.parameters.405e9a')} subtitle={uiText('console.generation.controls.d7dd53')}>
-          <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, marginBottom: 8 }}>
+          <Text as="div" size={11} tone="muted" leading={1.4} style={{ marginBottom: 8 }}>
             {uiText('console.applies.only.when.the.active.backend.is.an.llm.f97fbf')}
-          </div>
+          </Text>
           <Slider
             label={uiText('components.temperature.df1278')}
             value={temperature}

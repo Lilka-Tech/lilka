@@ -8,6 +8,7 @@ import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import styles from './HarnessEditorial.module.css';
 import { getSectionsForCategory, HARNESS_CATEGORIES, type HarnessCategory, type HarnessSectionDef } from './harness.types';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const explorerStyle: CSSProperties = {
   width: 280,
@@ -195,7 +196,7 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
           />
         ))}
         {sections.length === 0 && (
-          <div style={{ padding: 12, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center' }}>{uiText('projects.no.sections.found.410ac6')}</div>
+          <Text as="div" size={12} tone="muted" style={{ padding: 12, textAlign: 'center' }}>{uiText('projects.no.sections.found.410ac6')}</Text>
         )}
       </div>
     </aside>

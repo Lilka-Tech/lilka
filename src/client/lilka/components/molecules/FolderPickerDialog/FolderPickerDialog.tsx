@@ -2,6 +2,7 @@ import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useStat
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
@@ -83,8 +84,6 @@ const footerStyle: CSSProperties = {
 const selectedPathStyle: CSSProperties = {
   flex: 1,
   minWidth: 0,
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
@@ -184,9 +183,9 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
       width={560}
       footer={
         <div style={footerStyle}>
-          <span style={selectedPathStyle}>
+          <Text as="span" size={11} tone="muted" style={selectedPathStyle}>
             {uiText('components.selected.e2ecc2')} {currentPath}
-          </span>
+          </Text>
           <Button variant="ghost" size="sm" className="min-h-11 px-4" onClick={onCancel}>
             {uiText('components.cancel.c111e0')}
           </Button>
@@ -224,13 +223,13 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
       {/* biome-ignore lint/a11y/useSemanticElements: styled scroll container of button rows, not a semantic <ul>/<li> list */}
       <div style={listContainerStyle} role="list" aria-label={uiText('components.folders.7ee0f4')}>
         {isLoading ? (
-          <div style={{ padding: 24, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 13 }}>{uiText('components.loading.bca482')}</div>
+          <Text as="div" size={13} tone="muted" style={{ padding: 24, textAlign: 'center' }}>{uiText('components.loading.bca482')}</Text>
         ) : error ? (
-          <div style={{ padding: 24, textAlign: 'center', color: 'var(--lk-err)', fontSize: 13 }}>
+          <Text as="div" size={13} tone="err" style={{ padding: 24, textAlign: 'center' }}>
             {error?.message ?? uiText('components.could.not.list.the.folder.9b861e')}
-          </div>
+          </Text>
         ) : entries.length === 0 ? (
-          <div style={{ padding: 24, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 13 }}>{uiText('components.no.subfolders.found.542881')}</div>
+          <Text as="div" size={13} tone="muted" style={{ padding: 24, textAlign: 'center' }}>{uiText('components.no.subfolders.found.542881')}</Text>
         ) : (
           entries.map((entry) => (
             <button

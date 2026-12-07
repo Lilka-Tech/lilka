@@ -7,6 +7,7 @@ import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { AgencyConversationExecutionPanel } from '@/client/lilka/features/chat/components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface AgencyTaskHistoryModalProps {
   isOpen: boolean;
@@ -154,12 +155,16 @@ export function AgencyTaskHistoryModal({ isOpen, agencyId, agencyName, taskId, t
         <section style={inlineDialogStyle} role="dialog" aria-modal={true} aria-labelledby={titleId}>
           <div style={headerStyle}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div
+              <Text
+                as="div"
                 id={titleId}
-                style={{ fontSize: 15, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                size={15}
+                weight={700}
+                tone="default"
+                style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
               >
                 {title}
-              </div>
+              </Text>
               {agencyName && (
                 <div style={{ marginTop: 3, fontSize: 12.5, color: 'var(--lk-fg-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {agencyName}

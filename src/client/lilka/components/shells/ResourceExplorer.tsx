@@ -6,6 +6,7 @@ import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { t as uiText } from '@/client/lilka/i18n';
 import styles from './editorialShells.module.css';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 // --- Styles ---
 
@@ -31,18 +32,12 @@ const headerStyle: CSSProperties = {
 };
 
 const headerTitleStyle: CSSProperties = {
-  fontSize: 12,
-  fontWeight: 700,
-  color: 'var(--lk-fg-2)',
   display: 'flex',
   alignItems: 'center',
   gap: 6,
 };
 
 const countBadgeStyle: CSSProperties = {
-  fontSize: 10,
-  fontWeight: 600,
-  color: 'var(--lk-fg-3)',
   background: 'var(--lk-bg-2)',
   borderRadius: 4,
   padding: '1px 5px',
@@ -135,15 +130,15 @@ export function ResourceExplorer({
       data-resource-explorer
     >
       <div style={editorial ? { ...headerStyle, padding: undefined } : headerStyle} className={editorial ? styles.explorerHeader : undefined}>
-        <span style={headerTitleStyle} className={editorial ? styles.explorerTitle : undefined}>
+        <Text as="span" size={12} weight={700} tone="secondary" style={headerTitleStyle} className={editorial ? styles.explorerTitle : undefined}>
           {icon && <Icon name={icon as IconName} size="sm" />}
           {title}
           {count !== undefined && (
-            <span style={countBadgeStyle} className={editorial ? styles.explorerCount : undefined}>
+            <Text as="span" size={10} weight={600} tone="muted" style={countBadgeStyle} className={editorial ? styles.explorerCount : undefined}>
               {count}
-            </span>
+            </Text>
           )}
-        </span>
+        </Text>
         <Inline gap={4} align="center">
           {headerActions}
           {onCreateClick && (
@@ -218,18 +213,12 @@ const itemHoverStyle: CSSProperties = {
 };
 
 const itemNameStyle: CSSProperties = {
-  fontSize: 13,
-  fontWeight: 600,
-  lineHeight: 1.35,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
 };
 
 const itemMetaStyle: CSSProperties = {
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  lineHeight: 1.3,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
@@ -243,13 +232,10 @@ const itemBadgeRowStyle: CSSProperties = {
 };
 
 const badgeStyle: CSSProperties = {
-  fontSize: 10,
-  fontWeight: 600,
   padding: '1px 6px',
   borderRadius: 4,
   background: 'var(--lk-bg-2)',
   border: '1px solid var(--lk-border)',
-  color: 'var(--lk-fg-3)',
 };
 
 export interface ResourceListItemProps {
@@ -292,19 +278,19 @@ export function ResourceListItem({ id, name, description, isActive, onSelect, ba
         <span className={styles.resourceRow}>
           <span className={styles.resourceGlyph}>{icon ? <Icon name={icon as IconName} size="sm" /> : <Icon name="File" size="sm" />}</span>
           <span className={styles.resourceCopy}>
-            <span style={itemNameStyle} title={name || uiText('components.unnamed.54e5aa')}>
+            <Text as="span" size={13} weight={600} leading={1.35} style={itemNameStyle} title={name || uiText('components.unnamed.54e5aa')}>
               {name || uiText('components.unnamed.54e5aa')}
-            </span>
+            </Text>
             <span className={styles.resourceMetaRow}>
               {description && (
-                <span style={itemMetaStyle} className={styles.resourceMeta} title={description}>
+                <Text as="span" size={11} tone="muted" leading={1.3} style={itemMetaStyle} className={styles.resourceMeta} title={description}>
                   {description}
-                </span>
+                </Text>
               )}
               {priorityBadge && (
-                <span style={badgeStyle} className={styles.resourceBadge} title={priorityBadge}>
+                <Text as="span" size={10} weight={600} tone="muted" style={badgeStyle} className={styles.resourceBadge} title={priorityBadge}>
                   {priorityBadge}
-                </span>
+                </Text>
               )}
               {trailing}
             </span>
@@ -312,20 +298,20 @@ export function ResourceListItem({ id, name, description, isActive, onSelect, ba
         </span>
       ) : (
         <>
-          <span style={{ ...itemNameStyle, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <Text as="span" size={13} weight={600} leading={1.35} style={{ ...itemNameStyle, display: 'flex', alignItems: 'center', gap: 6 }}>
             {icon && <Icon name={icon as IconName} size="sm" style={{ flexShrink: 0, color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />}
 
             {name || uiText('components.unnamed.54e5aa')}
-          </span>
-          {description && <span style={itemMetaStyle}>{description}</span>}
+          </Text>
+          {description && <Text as="span" size={11} tone="muted" leading={1.3} style={itemMetaStyle}>{description}</Text>}
         </>
       )}
       {!editorial && (badges?.length || trailing) && (
         <span style={itemBadgeRowStyle}>
           {badges?.map((badge) => (
-            <span key={badge} style={badgeStyle}>
+            <Text as="span" key={badge} size={10} weight={600} tone="muted" style={badgeStyle}>
               {badge}
-            </span>
+            </Text>
           ))}
           {trailing}
         </span>

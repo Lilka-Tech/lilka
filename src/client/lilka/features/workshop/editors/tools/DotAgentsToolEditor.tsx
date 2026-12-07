@@ -10,6 +10,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type DotAgentsScope, encodeDotAgentsToolId } from './dotagentsToolId';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface ScopedDotAgentsToolItem {
   slug: string;
@@ -206,7 +207,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
       <header style={headerStyle}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
           <Inline align="center" gap={8} wrap>
-            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{displayName}</h2>
+            <Text as="h2" size={16} weight={600} style={{ margin: 0 }}>{displayName}</Text>
             <EditorialBadge tone={tool.scope === 'project' ? 'ok' : 'accent'}>
               {tool.scope === 'project' ? 'Projeto (.agents)' : 'Global (~/.agents)'}
             </EditorialBadge>
@@ -276,7 +277,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
             {uiText('workshop.tool.rawYaml')}
           </Button>
         </Inline>
-        {isDirty ? <span style={{ fontSize: 11, color: 'var(--lk-warning-fg, var(--lk-fg-3))' }}>{uiText('workshop.tool.unsavedChanges')}</span> : null}
+        {isDirty ? <Text as="span" size={11} style={{ color: 'var(--lk-warning-fg, var(--lk-fg-3))' }}>{uiText('workshop.tool.unsavedChanges')}</Text> : null}
       </div>
 
       {yamlError ? (
@@ -374,7 +375,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
 
           <label style={labelStyle}>
             <span>{uiText('workshop.tool.parameters')}</span>
-            {paramsError ? <span style={{ fontSize: 11, color: 'var(--lk-err)' }}>{paramsError}</span> : null}
+            {paramsError ? <Text as="span" size={11} tone="err">{paramsError}</Text> : null}
             <textarea
               aria-label={uiText('workshop.tool.parametersLabel')}
               spellCheck={false}

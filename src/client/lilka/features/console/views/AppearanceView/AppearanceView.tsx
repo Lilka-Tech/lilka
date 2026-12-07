@@ -18,6 +18,7 @@ import { createThemeDraft, sourceLabel, type ThemeDraft, themeDraftFromLocal, th
 import { useAppearanceIcons } from './useAppearanceIcons';
 import { useAppearanceThemes } from './useAppearanceThemes';
 import { Stack, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type AppearanceTabId = 'themes' | 'icons';
 
@@ -460,9 +461,9 @@ export function IconThemeRenameForm({
         <input autoFocus maxLength={120} value={name} disabled={busy} onChange={(event) => setName(event.target.value)} />
       </label>
       {errorMessage ? (
-        <p role="alert" style={{ margin: 0, color: 'var(--lk-err)', overflowWrap: 'anywhere' }}>
+        <Text role="alert" as="p" tone="err" style={{ margin: 0, overflowWrap: 'anywhere' }}>
           {errorMessage}
-        </p>
+        </Text>
       ) : null}
       <div style={actionRowStyle}>
         <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
@@ -682,11 +683,21 @@ function ThemeSurfacePreview({ draft, editorColors }: { draft: ThemeDraft; edito
               style={{ height: 24, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', borderBottom: `1px solid ${draft.border}`, minWidth: 0 }}
             >
               <span style={{ width: 8, height: 8, borderRadius: '50%', background: draft.accent }} />
-              <span style={{ fontSize: 11, color: draft.foreground, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>theme.ts</span>
+              <Text as="span" size={11} style={{
+                color: draft.foreground,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}>theme.ts</Text>
             </div>
-            <div
+            <Text
               className="lk-mono"
-              style={{ background: editorColors['editor.background'], color: editorColors['editor.foreground'], fontSize: 11, padding: 10, overflow: 'hidden' }}
+              as="div" size={11} style={{
+                background: editorColors['editor.background'],
+                color: editorColors['editor.foreground'],
+                padding: 10,
+                overflow: 'hidden',
+              }}
             >
               <CodeLine n="1" text="const theme = {" muted={draft.foreground} />
               <div style={{ display: 'grid', gridTemplateColumns: '22px 1fr', background: editorColors['editor.lineHighlightBackground'] }}>
@@ -708,7 +719,7 @@ function ThemeSurfacePreview({ draft, editorColors }: { draft: ThemeDraft; edito
                   match: <span style={{ background: editorColors['editor.findMatchBackground'], color: draft.background }}>texture</span>
                 </span>
               </div>
-            </div>
+            </Text>
           </div>
         </div>
       </div>
@@ -763,8 +774,8 @@ function colorMix(base: string, target: string, amount: number): string {
 
 function SmallMutedText({ children, role }: { children: ReactNode; role?: 'status' | 'note' }) {
   return (
-    <div role={role} style={{ fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+    <Text role={role} as="div" size={12} tone="muted" leading={1.45} style={{ overflowWrap: 'anywhere' }}>
       {children}
-    </div>
+    </Text>
   );
 }

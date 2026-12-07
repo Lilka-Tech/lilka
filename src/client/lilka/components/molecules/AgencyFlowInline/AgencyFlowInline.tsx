@@ -2,6 +2,8 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { Dot } from '../../atoms/Dot';
 import { Icon } from '../../atoms/Icon';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface AgencyFlowInlineProps {
   /** Agency display name (muted label on the left). */
@@ -21,9 +23,6 @@ export interface AgencyFlowInlineProps {
 const agencyFlowShellStyle = {
   margin: 0,
   padding: '10px 12px',
-  background: 'var(--lk-bg-2)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
   display: 'flex',
   alignItems: 'center',
   gap: 6,
@@ -33,8 +32,6 @@ const agencyFlowShellStyle = {
 } as const;
 
 const agencyNameStyle = {
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
   minWidth: 0,
   maxWidth: 'min(36ch, 100%)',
   overflow: 'hidden',
@@ -66,9 +63,6 @@ const emptyAgentStyle = {
   padding: '3px 8px',
   borderRadius: 999,
   background: 'var(--lk-bg-3)',
-  color: 'var(--lk-fg-3)',
-  fontSize: 11,
-  fontWeight: 600,
   minHeight: 24,
   display: 'inline-flex',
   alignItems: 'center',
@@ -77,8 +71,6 @@ const emptyAgentStyle = {
 } as const;
 
 const metricStyle = {
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
   fontFamily: 'var(--lk-ff-mono)',
   minWidth: 0,
   overflow: 'hidden',
@@ -104,7 +96,10 @@ export function AgencyFlowInline({ agencyName, agents, activeIdx, metrics }: Age
         : uiText('components.waiting.to.start.d22e50');
 
   return (
-    <fieldset
+    <Panel
+      as="fieldset"
+      tone="muted"
+      radius={8}
       aria-label={uiText('components.agency.workflow.faf8d3', {
         value0: normalizedAgencyName,
         value1: hasAgents ? agencyStatus : uiText('components.no.agents.configured.38d920'),
@@ -112,9 +107,9 @@ export function AgencyFlowInline({ agencyName, agents, activeIdx, metrics }: Age
       style={agencyFlowShellStyle}
     >
       <Icon name="Agency" size="sm" style={{ color: 'var(--lk-accent)', flex: '0 0 auto' }} />
-      <span style={agencyNameStyle} title={normalizedAgencyName}>
+      <Text as="span" size={11} tone="muted" style={agencyNameStyle} title={normalizedAgencyName}>
         {normalizedAgencyName}
-      </span>
+      </Text>
 
       {hasAgents ? (
         <ul style={agentListStyle}>
@@ -174,18 +169,18 @@ export function AgencyFlowInline({ agencyName, agents, activeIdx, metrics }: Age
         </ul>
       ) : (
         <div style={agentListStyle}>
-          <span style={emptyAgentStyle} title={uiText('components.no.agents.configured.59ca77')}>
+          <Text as="span" size={11} weight={600} tone="muted" style={emptyAgentStyle} title={uiText('components.no.agents.configured.59ca77')}>
             <Dot status="idle" />
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{uiText('components.no.agents.ed6351')}</span>
-          </span>
+          </Text>
         </div>
       )}
 
       {metrics && (
-        <div style={metricStyle} title={uiText('components.duration.5f4f58', { value0: metrics.duration })}>
+        <Text as="div" size={11} tone="muted" style={metricStyle} title={uiText('components.duration.5f4f58', { value0: metrics.duration })}>
           {metrics.duration}
-        </div>
+        </Text>
       )}
-    </fieldset>
+    </Panel>
   );
 }

@@ -2,6 +2,7 @@ import { type CSSProperties, useId, useMemo } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
@@ -87,8 +88,6 @@ const itemStyle: CSSProperties = {
 };
 
 const optionTextStyle: CSSProperties = {
-  fontSize: 12,
-  fontWeight: 600,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
@@ -309,9 +308,9 @@ export function PromptAssistPanel({
               <Icon name={iconForKind(option.kind)} size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
             )}
             <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
-              <span dir="auto" style={optionTextStyle}>
+              <Text as="span" dir="auto" size={12} weight={600} style={optionTextStyle}>
                 {option.label}
-              </span>
+              </Text>
               {option.description && (
                 <span
                   dir="auto"

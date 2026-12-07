@@ -10,6 +10,8 @@ import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { compareAgencySteps } from '@/server/shared/constants/step-kind.constants';
 import { getFlowVisibleSteps } from '../agency-flow-visibility';
 import { ExecutionCard, MONITOR_TASK_GAP, MONITOR_TASK_LIST_HEIGHT, type RunColumnData, type StepExecutionCardData } from '../RunColumn';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface AgencyDagViewProps {
   steps: StepResponse[];
@@ -605,12 +607,10 @@ function StepCard({
           fontFamily: 'var(--lk-ff)',
         }}
       >
-        <span
-          style={{
+        <Text
+          as="span" size={10} weight={700} style={{
             display: 'block',
             color: terminal ? 'var(--lk-fg-3)' : 'var(--lk-accent)',
-            fontSize: 10,
-            fontWeight: 700,
             textTransform: 'uppercase',
             letterSpacing: 0.4,
           }}
@@ -628,33 +628,29 @@ function StepCard({
                   : node.step.subAgencyId
                     ? uiText('console.subagency.d2f342')
                     : uiText('components.agent.354b2d')}
-        </span>
-        <strong
-          style={{
+        </Text>
+        <Text
+          as="strong" size={13} tone="default" style={{
             display: 'block',
             marginTop: 5,
-            color: 'var(--lk-fg)',
-            fontSize: 13,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
           }}
         >
           {node.step.name}
-        </strong>
-        <span
-          style={{
+        </Text>
+        <Text
+          as="span" size={11} tone="muted" style={{
             display: 'block',
             marginTop: 3,
-            color: 'var(--lk-fg-3)',
-            fontSize: 11,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
           }}
         >
           {node.step.description || uiText('console.no.instructions.9cdba3')}
-        </span>
+        </Text>
       </button>
       <span
         aria-hidden="true"
@@ -858,25 +854,16 @@ function StepEditModal({
               background: 'var(--lk-accent-soft)',
             }}
           >
-            <strong
-              style={{
-                display: 'block',
-                color: 'var(--lk-accent)',
-                fontSize: 11,
-              }}
+            <Text
+              as="strong" size={11} tone="accent" style={{ display: 'block' }}
             >
               {uiText('components.tasks.running.concurrently.9993f9')}
-            </strong>
-            <span
-              style={{
-                display: 'block',
-                marginTop: 3,
-                color: 'var(--lk-fg-2)',
-                fontSize: 10,
-              }}
+            </Text>
+            <Text
+              as="span" size={10} tone="secondary" style={{ display: 'block', marginTop: 3 }}
             >
               {uiText('console.each.assignee.receives.the.same.initial.context.but.carries.aa6c19')}
-            </span>
+            </Text>
             <div
               onWheel={(event) => event.stopPropagation()}
               style={{
@@ -891,14 +878,9 @@ function StepEditModal({
               }}
             >
               {parallelTasks.map((task, index) => (
-                <div
+                <Panel
                   key={task.id ?? `${index}-${task.agentId}`}
-                  style={{
-                    padding: 8,
-                    border: '1px solid var(--lk-border)',
-                    borderRadius: 6,
-                    background: 'var(--lk-panel-solid)',
-                  }}
+                  as="div" tone="solid" radius={6} padding={8}
                 >
                   <div
                     style={{
@@ -965,7 +947,7 @@ function StepEditModal({
                       {uiText('console.remove.task.521d32')}
                     </Button>
                   ) : null}
-                </div>
+                </Panel>
               ))}
             </div>
             <Button
@@ -1029,7 +1011,7 @@ function StepEditModal({
             <option value="summary">{uiText('console.summary.no.provider.access.e071d9')}</option>
             <option value="chronicle">{uiText('components.publish.chronicle.fc3776')}</option>
           </select>
-          <span style={{ fontSize: 11, color: 'var(--lk-fg-2)' }}>{uiText('console.restricts.tools.during.curation.runs.does.not.grant.agent.2e18e1')}</span>
+          <Text as="span" size={11} tone="secondary">{uiText('console.restricts.tools.during.curation.runs.does.not.grant.agent.2e18e1')}</Text>
         </label>
         <div
           style={{
@@ -1044,12 +1026,8 @@ function StepEditModal({
           </label>
           <div style={{ ...labelStyle, justifyContent: 'end' }}>
             <span>{uiText('console.next.steps.8fb164')}</span>
-            <span
-              style={{
-                fontSize: 12,
-                fontWeight: 500,
-                color: 'var(--lk-fg-2)',
-              }}
+            <Text
+              as="span" size={12} weight={500} tone="secondary"
             >
               {allowedNextCount
                 ? uiText('console.defined.by.arrows.e6d645', {
@@ -1057,7 +1035,7 @@ function StepEditModal({
                     value1: allowedNextCount === 1 ? '' : 's',
                   })
                 : uiText('components.drag.the.arrow.bc1261')}
-            </span>
+            </Text>
           </div>
         </div>
       </div>
@@ -1105,12 +1083,10 @@ function MonitorStepNode({
           flexShrink: 0,
         }}
       >
-        <span
-          style={{
+        <Text
+          as="span" size={10} weight={700} style={{
             display: 'block',
             color: failure ? 'var(--lk-err)' : terminal ? 'var(--lk-fg-3)' : 'var(--lk-accent)',
-            fontSize: 10,
-            fontWeight: 700,
             textTransform: 'uppercase',
             letterSpacing: 0.4,
           }}
@@ -1122,7 +1098,7 @@ function MonitorStepNode({
               : node.step.subAgencyId
                 ? uiText('console.subagency.d2f342')
                 : uiText('components.agent.354b2d')}
-        </span>
+        </Text>
         <div
           style={{
             display: 'flex',
@@ -1131,36 +1107,32 @@ function MonitorStepNode({
             marginTop: 5,
           }}
         >
-          <strong
-            style={{
+          <Text
+            as="strong" size={13} tone="default" style={{
               flex: 1,
               minWidth: 0,
-              color: 'var(--lk-fg)',
-              fontSize: 13,
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
             }}
           >
             {node.step.name}
-          </strong>
-          <span className="lk-mono" style={{ color: 'var(--lk-fg-4)', fontSize: 10 }}>
+          </Text>
+          <Text className="lk-mono" as="span" size={10} tone="subtle">
             {count}
-          </span>
+          </Text>
         </div>
-        <span
-          style={{
+        <Text
+          as="span" size={11} tone="muted" style={{
             display: 'block',
             marginTop: 3,
-            color: 'var(--lk-fg-3)',
-            fontSize: 11,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
           }}
         >
           {node.step.description || uiText('console.no.instructions.9cdba3')}
-        </span>
+        </Text>
       </div>
       <div
         onWheel={(event) => event.stopPropagation()}
@@ -1367,10 +1339,10 @@ export function AgencyDagView({
               whiteSpace: 'nowrap',
             }}
           >
-            <strong style={{ fontSize: 12, color: 'var(--lk-fg)' }}>{uiText('components.workflow.f7cf4e')}</strong>
-            <span style={{ marginLeft: 8, color: 'var(--lk-fg-3)', fontSize: 11 }}>
+            <Text as="strong" size={12} tone="default">{uiText('components.workflow.f7cf4e')}</Text>
+            <Text as="span" size={11} tone="muted" style={{ marginLeft: 8 }}>
               {uiText('console.drag.a.connector.from.any.step.to.create.an.b98879')} · {uiText('harness.implementation.ui.34')}
-            </span>
+            </Text>
           </div>
           <div
             style={{

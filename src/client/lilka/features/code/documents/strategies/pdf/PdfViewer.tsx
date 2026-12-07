@@ -5,6 +5,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerProps } from '../../types';
 
@@ -170,17 +171,15 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
           >
             <Icon name="Minus" size="sm" />
           </Button>
-          <span
-            style={{
+          <Text
+            as="span" size={12} tone="secondary" style={{
               minWidth: 48,
               textAlign: 'center',
-              fontSize: 12,
-              fontVariantNumeric: 'tabular-nums',
-              color: 'var(--lk-fg-2)',
+              fontVariantNumeric: 'tabular-nums'
             }}
           >
             {Math.round(scale * 100)}%
-          </span>
+          </Text>
           <Button
             type="button"
             variant="ghost"
@@ -196,9 +195,9 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
         </Inline>
 
         {numPages > 0 && (
-          <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
+          <Text as="span" size={12} tone="muted">
             {numPages} {numPages === 1 ? uiText('code.page.fe34fd') : uiText('code.pages.8f053a')}
-          </span>
+          </Text>
         )}
 
         <div style={{ flex: 1 }} />

@@ -25,6 +25,7 @@ import type { ConversationResponse } from '@/server/lilka/conversations/inbound/
 import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
 import { collectPresentationSecrets, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
 import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type TraceEvent = {
   id: string;
@@ -1690,9 +1691,9 @@ function TimelineRow({ item }: { item: TimelineItem }) {
         <Icon name={item.kind === 'tool' ? 'Console' : item.kind === 'message' ? 'Chat' : item.kind === 'error' ? 'Activity' : 'Play'} size="sm" />
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: 13 }}>{item.kind === 'tool' ? redactPresentationText(item.title, secrets) : item.title}</strong>
+            <Text as="strong" size={13}>{item.kind === 'tool' ? redactPresentationText(item.title, secrets) : item.title}</Text>
             {item.subtitle && <span>{item.subtitle}</span>}
-            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)' }}>{formatTimestamp(item.occurredAt)}</span>
+            <Text as="span" size={11} tone="muted" style={{ fontFamily: 'var(--lk-ff-mono)' }}>{formatTimestamp(item.occurredAt)}</Text>
           </span>
           {item.preview && <span style={previewStyle}>{redactPresentationText(item.preview, secrets)}</span>}
         </span>
