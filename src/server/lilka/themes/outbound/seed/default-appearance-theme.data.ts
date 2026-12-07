@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { AppearanceThemeEntity } from '../../domain/entities/appearance-theme.entity';
 
+/**
+ * The default Lilka theme: a serene, icy blue-gray light palette taken from the
+ * brand direction (soft sky surfaces, ink-navy text, steel-blue accent).
+ */
 @Injectable()
 export class DefaultAppearanceThemeData {
   readonly name = AppearanceThemeEntity.DEFAULT_NAME;
@@ -9,29 +13,29 @@ export class DefaultAppearanceThemeData {
     return {
       marketplaceId: null,
       name: this.name,
-      description: 'Default Lilka appearance theme — deep charcoal surfaces, crisp zinc borders, and a vivid blue accent.',
+      description: 'Lilka Default appearance theme — serene icy surfaces, ink-navy text and a steel-blue accent.',
       tokens: {
-        '--lk-bg': '#121214',
-        '--lk-bg-2': '#18181b',
-        '--lk-bg-3': '#222226',
-        '--lk-panel': '#18181b',
-        '--lk-border': '#333338',
-        '--lk-border-strong': '#4a4a50',
-        '--lk-fg': '#f4f4f5',
-        '--lk-fg-2': '#b4b4b8',
-        '--lk-fg-3': '#88888f',
-        '--lk-fg-4': '#5c5c62',
-        '--lk-accent': '#0070f3',
-        '--lk-accent-2': '#3b9eff',
-        '--lk-accent-soft': '#0a1f38',
-        '--lk-ok': '#22c55e',
-        '--lk-run': '#eab308',
-        '--lk-err': '#ef4444',
-        '--lk-info': '#38bdf8',
+        '--lk-bg': '#f2f6f9',
+        '--lk-bg-2': '#e9eff4',
+        '--lk-bg-3': '#dfe8ee',
+        '--lk-panel': '#ffffff',
+        '--lk-border': '#d9e3ea',
+        '--lk-border-strong': '#c3d1da',
+        '--lk-fg': '#17242f',
+        '--lk-fg-2': '#3f5361',
+        '--lk-fg-3': '#52657a',
+        '--lk-fg-4': '#5f7284',
+        '--lk-accent': '#1e3a4f',
+        '--lk-accent-2': '#2c5570',
+        '--lk-accent-soft': '#e3edf3',
+        '--lk-ok': '#2c724f',
+        '--lk-run': '#8a5e18',
+        '--lk-err': '#b3453e',
+        '--lk-info': '#2f6f8f',
       },
       background: {
         type: 'color',
-        value: '#121214',
+        value: '#f2f6f9',
         image: null,
         texture: null,
         opacity: 1,
@@ -41,22 +45,22 @@ export class DefaultAppearanceThemeData {
       },
       ui: {
         surface: {
-          app: '#121214',
-          panel: '#18181b',
-          sidebar: '#18181b',
-          popover: '#222226',
+          app: '#f2f6f9',
+          panel: '#ffffff',
+          sidebar: '#e9eff4',
+          popover: '#ffffff',
         },
         highlight: {
-          selection: '#1a3352',
-          focusRing: '#0070f3',
-          hover: '#1f1f23',
-          active: '#333338',
+          selection: '#d8e6ef',
+          focusRing: '#1e3a4f',
+          hover: '#e9eff4',
+          active: '#dfe8ee',
         },
         semantic: {
-          success: '#22c55e',
-          warning: '#eab308',
-          danger: '#ef4444',
-          info: '#38bdf8',
+          success: '#2c724f',
+          warning: '#8a5e18',
+          danger: '#b3453e',
+          info: '#2f6f8f',
         },
       },
       editor: {
@@ -66,27 +70,27 @@ export class DefaultAppearanceThemeData {
           openVsx: true,
         },
         colors: {
-          'editor.background': '#18181b',
-          'editor.foreground': '#e8e8ea',
-          'editor.selectionBackground': '#1e4976',
-          'editor.lineHighlightBackground': '#1f1f23',
-          'editorCursor.foreground': '#f4f4f5',
-          'editor.findMatchBackground': '#0070f3',
+          'editor.background': '#ffffff',
+          'editor.foreground': '#17242f',
+          'editor.selectionBackground': '#d8e6ef',
+          'editor.lineHighlightBackground': '#f7fafc',
+          'editorCursor.foreground': '#1e3a4f',
+          'editor.findMatchBackground': '#cfe2ee',
         },
         tokenColors: [],
         codeSpace: {
-          gutter: '#18181b',
-          activeLine: '#1f1f23',
-          changedLine: '#eab308',
-          addedLine: '#22c55e',
-          deletedLine: '#ef4444',
-          searchMatch: '#0070f3',
+          gutter: '#f7fafc',
+          activeLine: '#eef3f7',
+          changedLine: '#8a5e18',
+          addedLine: '#2c724f',
+          deletedLine: '#b3453e',
+          searchMatch: '#1e3a4f',
         },
       },
       preview: {
-        background: '#121214',
-        foreground: '#f4f4f5',
-        accent: '#0070f3',
+        background: '#f2f6f9',
+        foreground: '#17242f',
+        accent: '#1e3a4f',
       },
     };
   }

@@ -37,11 +37,11 @@ for (const surface of SURFACES) {
     expect(result.mislabelledDialogs).toEqual([]);
     // Visual regression of the same surface: chrome, spacing and type scale.
     const name = surface.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'projects';
-    await expect(page).toHaveScreenshot(`surface-${name}.png`, { animations: 'disabled', maxDiffPixelRatio: 0.02 });
+    await expect(page).toHaveScreenshot(`surface-${name}.png`, { animations: 'disabled', threshold: 0.02, maxDiffPixelRatio: 0.02 });
     // Theme matrix: the same surface must stay readable in dark mode.
     await page.evaluate(() => localStorage.setItem('lilka:theme', 'dark'));
     await page.reload();
     await page.waitForTimeout(2000);
-    await expect(page).toHaveScreenshot(`surface-${name}-dark.png`, { animations: 'disabled', maxDiffPixelRatio: 0.02 });
+    await expect(page).toHaveScreenshot(`surface-${name}-dark.png`, { animations: 'disabled', threshold: 0.02, maxDiffPixelRatio: 0.02 });
   });
 }
