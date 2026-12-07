@@ -1,0 +1,72 @@
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stdioGrid {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 10px;
+}
+
+.commandError {
+  color: var(--lk-danger);
+}
+
+.errorLogBox {
+  padding: 8px 10px;
+  border: 1px solid var(--lk-divider);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+}
+
+.errorLogToggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  color: var(--lk-err);
+  font-size: 11px;
+  font-family: inherit;
+}
+
+.errorLogPre {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 10.5px;
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff-mono);
+}
+
+.toolRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--lk-border);
+}
+
+.toolIcon {
+  margin-top: 2px;
+  flex-shrink: 0;
+  color: var(--lk-fg-3);
+}
+
+.toolBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.toolName {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.toolDescription {
+  margin-top: 2px;
+}

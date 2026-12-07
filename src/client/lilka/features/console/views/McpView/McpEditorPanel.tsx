@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -12,6 +12,7 @@ import { trpc } from '@/client/lilka/service';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './McpEditorPanel.module.css';
 
 export type McpServer = {
   id: string;
@@ -86,11 +87,6 @@ function draftFromServer(mcp: McpServer): McpDraft {
 }
 
 const sectionBodyStyle = consoleSectionBodyStyle;
-const labelStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 6,
-};
 const labelTextStyle = consoleLabelStyle;
 
 export interface McpEditorPanelProps {
@@ -276,11 +272,11 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
         right={server ? <ConnectionChip status={serverStatus} /> : undefined}
       >
         <div style={sectionBodyStyle}>
-          <label style={labelStyle}>
+          <label className={styles.label}>
             <span style={labelTextStyle}>{uiText('account.name.13030d')}</span>
             <input value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} placeholder="github" style={inputStyle} />
           </label>
-          <label style={labelStyle}>
+          <label className={styles.label}>
             <span style={labelTextStyle}>{uiText('mcp.transport.label')}</span>
             <select
               value={draft.transport}
@@ -296,7 +292,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
             </select>
           </label>
           {draft.transport === 'streamable-http' ? (
-            <label style={labelStyle}>
+            <label className={styles.label}>
               <span style={labelTextStyle}>{uiText('mcp.transport.remoteUrl')}</span>
               <input
                 type="url"
@@ -307,14 +303,8 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
               />
             </label>
           ) : (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1.5fr',
-                gap: 10,
-              }}
-            >
-              <label style={labelStyle}>
+            <div className={styles.stdioGrid}>
+              <label className={styles.label}>
                 <span style={labelTextStyle}>{uiText('components.command.b03980')}</span>
                 <input
                   value={draft.command}
@@ -332,12 +322,12 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
                     : uiText('mcp.policy.loading')}
                 </Text>
                 {commandError && (
-                  <span role="alert" style={{ color: 'var(--lk-danger)' }}>
+                  <span role="alert" className={styles.commandError}>
                     {commandError}
                   </span>
                 )}
               </label>
-              <label style={labelStyle}>
+              <label className={styles.label}>
                 <span style={labelTextStyle}>{uiText('components.arguments.ed343d')}</span>
                 <input
                   value={draft.args}
@@ -358,7 +348,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
           subtitle={uiText('console.credentials.and.configuration.passed.to.the.process.e4025b')}
         >
           <div style={sectionBodyStyle}>
-            <label style={labelStyle}>
+            <label className={styles.label}>
               <span style={labelTextStyle}>{uiText('console.environment.variables.a42a00')}</span>
               <textarea
                 value={draft.env}
@@ -375,30 +365,12 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
               />
             </label>
             {server && statuses[server.id]?.lastError && (
-              <div
-                style={{
-                  padding: '8px 10px',
-                  border: '1px solid var(--lk-divider)',
-                  borderRadius: 8,
-                  background: 'var(--lk-bg-2)',
-                }}
-              >
+              <div className={styles.errorLogBox}>
                 <button
                   type="button"
                   onClick={() => setExpanded((c) => (c === server.id ? null : server.id))}
                   aria-expanded={expanded === server?.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    border: 0,
-                    background: 'transparent',
-                    padding: 0,
-                    cursor: 'pointer',
-                    color: 'var(--lk-err)',
-                    fontSize: 11,
-                    fontFamily: 'inherit',
-                  }}
+                  className={styles.errorLogToggle}
                 >
                   <Icon
                     name="ChevR"
@@ -410,16 +382,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
                   {expanded === server.id ? uiText('components.hide.log.22820b') : uiText('console.connection.failed.view.log.adadc6')}
                 </button>
                 {expanded === server.id && (
-                  <pre
-                    style={{
-                      margin: '8px 0 0',
-                      whiteSpace: 'pre-wrap',
-                      wordBreak: 'break-word',
-                      fontSize: 10.5,
-                      color: 'var(--lk-fg-3)',
-                      fontFamily: 'var(--lk-ff-mono)',
-                    }}
-                  >
+                  <pre className={styles.errorLogPre}>
                     {statuses[server.id]?.lastError}
                   </pre>
                 )}
@@ -441,28 +404,18 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
             {server.tools.map((tool) => (
               <div
                 key={tool.id ?? tool.name}
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 8,
-                  padding: '6px 0',
-                  borderBottom: '1px solid var(--lk-border)',
-                }}
+                className={styles.toolRow}
               >
                 <Icon
                   name="Tool"
                   size="sm"
-                  style={{
-                    marginTop: 2,
-                    flexShrink: 0,
-                    color: 'var(--lk-fg-3)',
-                  }}
+                  className={styles.toolIcon}
                 />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 600 }}>{tool.name}</div>
+                <div className={styles.toolBody}>
+                  <div className={styles.toolName}>{tool.name}</div>
                   {tool.description && (
                     <Text
-                      as="div" size={11} tone="muted" style={{ marginTop: 2 }}
+                      as="div" size={11} tone="muted" className={styles.toolDescription}
                     >
                       {tool.description}
                     </Text>

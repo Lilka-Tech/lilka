@@ -1,8 +1,9 @@
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Reveal } from '@/client/lilka/components/motion';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
+import styles from './Card.module.css';
 
 export interface CardProps {
   title?: ReactNode;
@@ -11,15 +12,6 @@ export interface CardProps {
   pad?: boolean;
   children: ReactNode;
 }
-
-const cardShellStyle: CSSProperties = {
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 'var(--lk-r-lg)',
-  boxShadow: 'var(--lk-sh-1)',
-  minWidth: 0,
-  overflow: 'visible',
-};
 
 /**
  * Card — bordered panel with optional title/subtitle/right header slot.
@@ -31,30 +23,21 @@ const cardShellStyle: CSSProperties = {
  */
 export function Card({ title, subtitle, right, pad = true, children }: CardProps) {
   return (
-    <Reveal as="div" style={cardShellStyle}>
+    <Reveal as="div" className={styles.shell}>
       {title && (
-        <div
-          style={{
-            padding: '12px 16px',
-            borderBottom: '1px solid var(--lk-divider)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            minWidth: 0,
-          }}
-        >
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <Text as="div" size={13} weight={600} style={{ overflowWrap: 'anywhere', textWrap: 'pretty' }}>{title}</Text>
+        <div className={styles.header}>
+          <div className={styles.headerText}>
+            <Text as="div" size={13} weight={600} className={styles.titleText}>{title}</Text>
             {subtitle && (
-              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2, lineHeight: 1.45, overflowWrap: 'anywhere', textWrap: 'pretty' }}>
+              <div className={styles.subtitle}>
                 {subtitle}
               </div>
             )}
           </div>
-          {right && <div style={{ flexShrink: 0, minWidth: 0 }}>{right}</div>}
+          {right && <div className={styles.rightSlot}>{right}</div>}
         </div>
       )}
-      {children != null && children !== false ? <div style={{ padding: pad ? 16 : 0, minWidth: 0 }}>{children}</div> : null}
+      {children != null && children !== false ? <div className={pad ? styles.body : styles.bodyUnpadded}>{children}</div> : null}
     </Reveal>
   );
 }
@@ -63,32 +46,6 @@ export interface CollapsibleCardProps extends CardProps {
   /** When false, the card body stays hidden until the user expands it. */
   defaultExpanded?: boolean;
 }
-
-const chevronButtonStyle: CSSProperties = {
-  width: 28,
-  height: 28,
-  borderRadius: 6,
-  border: 0,
-  padding: 0,
-  background: 'transparent',
-  color: 'var(--lk-fg-3)',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  cursor: 'pointer',
-  flexShrink: 0,
-};
-
-const titleButtonStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  border: 0,
-  padding: 0,
-  background: 'transparent',
-  textAlign: 'left',
-  cursor: 'pointer',
-  color: 'inherit',
-};
 
 /**
  * CollapsibleCard — Card with a minimal chevron control to expand or collapse the section.
@@ -100,17 +57,8 @@ export function CollapsibleCard({ defaultExpanded = true, right, children, pad =
   const toggleExpanded = () => setExpanded((current) => !current);
 
   return (
-    <Reveal as="div" style={cardShellStyle}>
-      <div
-        style={{
-          padding: '12px 16px',
-          borderBottom: expanded ? '1px solid var(--lk-divider)' : 'none',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          minWidth: 0,
-        }}
-      >
+    <Reveal as="div" className={styles.shell}>
+      <div className={`${styles.header}${expanded ? '' : ` ${styles.headerCollapsed}`}`}>
         <button
           type="button"
           aria-expanded={expanded}
@@ -119,28 +67,28 @@ export function CollapsibleCard({ defaultExpanded = true, right, children, pad =
             value1: titleText,
           })}
           onClick={toggleExpanded}
-          style={chevronButtonStyle}
+          className={styles.chevronButton}
         >
           <Icon
             name="ChevR"
             size="sm"
+            className={styles.chevronIcon}
             style={{
               transform: expanded ? 'rotate(90deg)' : undefined,
-              transition: 'transform .15s ease',
             }}
           />
         </button>
-        <button type="button" onClick={toggleExpanded} style={titleButtonStyle}>
-          {title ? <Text as="div" size={13} weight={600} style={{ overflowWrap: 'anywhere', textWrap: 'pretty' }}>{title}</Text> : null}
+        <button type="button" onClick={toggleExpanded} className={styles.titleButton}>
+          {title ? <Text as="div" size={13} weight={600} className={styles.titleText}>{title}</Text> : null}
           {subtitle ? (
-            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: title ? 2 : 0, lineHeight: 1.45, overflowWrap: 'anywhere', textWrap: 'pretty' }}>
+            <div className={styles.subtitle} style={{ marginTop: title ? 2 : 0 }}>
               {subtitle}
             </div>
           ) : null}
         </button>
-        {right ? <div style={{ flexShrink: 0, minWidth: 0, marginLeft: 'auto' }}>{right}</div> : null}
+        {right ? <div className={styles.rightSlotAuto}>{right}</div> : null}
       </div>
-      {expanded && children != null && children !== false ? <div style={{ padding: pad ? 16 : 0, minWidth: 0 }}>{children}</div> : null}
+      {expanded && children != null && children !== false ? <div className={pad ? styles.body : styles.bodyUnpadded}>{children}</div> : null}
     </Reveal>
   );
 }

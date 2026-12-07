@@ -18,6 +18,7 @@ import {
   getAgentSidebarMeta,
   getAgentSidebarTypeLabel,
 } from '@/client/lilka/utils/agentPresentation';
+import styles from './AgentsSidebar.module.css';
 
 export interface AgentsSidebarProps {
   agents: AgentSidebarItem[];
@@ -43,13 +44,6 @@ const FILTER_OPTIONS: Array<{ id: AgentFilter; label: string }> = [
   { id: 'system', label: uiText('components.system.c00416') },
   { id: 'acp', label: 'ACP' },
 ];
-
-const filterRowStyle = {
-  display: 'flex',
-  flexWrap: 'wrap' as const,
-  gap: 6,
-  padding: '0 8px 6px',
-};
 
 export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading }: AgentsSidebarProps) {
   const [query, setQuery] = useState('');
@@ -96,10 +90,10 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
   const filteredCount = grouped.reduce((count, group) => count + group.agents.length, 0);
 
   return (
-    <Stack style={{ flex: 1, minHeight: 0 }}>
-      <div style={{ padding: '8px 8px 4px' }}>
-        <div style={{ position: 'relative' }}>
-          <Icon name="Search" size="sm" style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
+    <Stack className={styles.root}>
+      <div className={styles.searchSection}>
+        <div className={styles.searchWrap}>
+          <Icon name="Search" size="sm" className={styles.searchIcon} />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -110,7 +104,7 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
         </div>
       </div>
 
-      <fieldset style={{ ...filterRowStyle, border: 'none', margin: 0, padding: '0 8px 6px' }} aria-label={uiText('chat.filter.agents.e398a9')}>
+      <fieldset className={styles.filterRow} aria-label={uiText('chat.filter.agents.e398a9')}>
         {FILTER_OPTIONS.map((option) => {
           const active = groupFilter === option.id;
           return (
@@ -121,47 +115,32 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
         })}
       </fieldset>
 
-      <div style={{ padding: '0 6px 6px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 0 }}>
+      <div className={styles.list}>
         {grouped.map((group) => {
           const isCollapsed = groupFilter === 'all' && !query && collapsedGroups.has(group.id);
           const showGroupHeader = groupFilter === 'all';
           return (
-            <Stack key={group.id} gap={0} style={{ marginBottom: 4 }}>
+            <Stack key={group.id} gap={0} className={styles.group}>
               {showGroupHeader ? (
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.id)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 4,
-                    padding: '5px 8px',
-                    border: 'none',
-                    background: 'none',
-                    cursor: 'pointer',
-                    color: 'var(--lk-fg-3)',
-                    fontSize: 10,
-                    fontWeight: 650,
-                    letterSpacing: 0.2,
-                    borderRadius: 4,
-                    transition: 'background 100ms',
-                  }}
+                  className={styles.groupHeader}
                   onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--lk-accent-soft)')}
                   onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
                 >
                   <Icon
                     name="Chev"
                     size="sm"
+                    className={styles.groupChevron}
                     style={{
-                      color: 'var(--lk-fg-4)',
                       transform: isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
-                      transition: 'transform 120ms',
                     }}
                   />
-                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>
+                  <span className={styles.groupLabel}>
                     {groupMeta[group.id].label}
                   </span>
-                  <Chip style={{ height: 16, fontSize: 9.5, padding: '0 5px' }}>{group.agents.length}</Chip>
+                  <Chip className={styles.groupCount}>{group.agents.length}</Chip>
                 </button>
               ) : null}
               {!isCollapsed && (
@@ -185,7 +164,7 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
         })}
 
         {isLoading && filteredCount === 0 && (
-          <Text as="div" size={11} tone="muted" style={{ padding: 14, textAlign: 'center' }}>{uiText('components.loading.bca482')}</Text>
+          <Text as="div" size={11} tone="muted" className={styles.loadingText}>{uiText('components.loading.bca482')}</Text>
         )}
 
         {!isLoading && filteredCount === 0 && (

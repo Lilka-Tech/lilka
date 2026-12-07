@@ -10,6 +10,7 @@ import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { ProjectActionsMenu } from '@/client/lilka/features/projects/components/ProjectActionsMenu';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/dtos/project.dto';
+import styles from './ProjectsSidebar.module.css';
 
 export interface ProjectsSidebarProps {
   projects: ProjectListItemResponse[];
@@ -55,18 +56,18 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
   }, []);
 
   return (
-    <Stack style={{ flex: 1, minHeight: 0 }}>
+    <Stack className={styles.root}>
       {/* New project button */}
       <Inline padding={10} gap={6} align="center">
-        <Button variant="primary" size="sm" onClick={handleNewProject} style={{ width: '100%', justifyContent: 'center' }}>
+        <Button variant="primary" size="sm" onClick={handleNewProject} className={styles.newProjectButton}>
           <Icon name="Plus" size="sm" /> {uiText('chat.new.project.77aee6')}
         </Button>
       </Inline>
 
       {/* Search input */}
-      <div style={{ padding: '0 10px', marginBottom: 6 }}>
-        <div style={{ position: 'relative' }}>
-          <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
+      <div className={styles.searchSection}>
+        <div className={styles.searchWrap}>
+          <Icon name="Search" size="sm" className={styles.searchIcon} />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -79,26 +80,19 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
 
       {/* Project form overlay */}
       {showForm && (
-        <div style={{ padding: '0 10px', marginBottom: 8 }}>
-          <div
-            style={{
-              background: 'var(--lk-bg)',
-              border: '1px solid var(--lk-border)',
-              borderRadius: 8,
-              padding: 12,
-            }}
-          >
+        <div className={styles.formSection}>
+          <div className={styles.formCard}>
             <ProjectForm onSubmit={handleFormSubmit} onCancel={handleFormCancel} />
           </div>
         </div>
       )}
 
       {/* Project list */}
-      <div style={{ padding: '6px 8px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
+      <div className={styles.list}>
         <Stagger>
           {filtered.map((project) => (
-            <Inline key={project.id} align="center" style={{ position: 'relative', minWidth: 0 }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
+            <Inline key={project.id} align="center" className={styles.projectRow}>
+              <div className={styles.projectItem}>
                 <EntityListItem
                   fallbackIcon="FolderOpen"
                   showAvatar={false}
@@ -107,7 +101,7 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
                   onClick={() => onSelectProject(project.id)}
                 />
               </div>
-              <div style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)' }}>
+              <div className={styles.actionsWrap}>
                 <ProjectActionsMenu
                   project={{
                     id: project.id,

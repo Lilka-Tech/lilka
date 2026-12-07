@@ -39,3 +39,51 @@
   align-items: center;
   gap: 8px;
 }
+
+.iconBubble {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  border: 1px solid var(--lk-border);
+}
+
+.cardBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.searchBox {
+  position: relative;
+  flex: 1 1 240px;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--lk-fg-3);
+}
+
+.sectionToggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--lk-ff);
+}
+
+.sectionChevron {
+  color: var(--lk-fg-3);
+  flex-shrink: 0;
+  transition: transform 0.12s;
+}

@@ -60,7 +60,7 @@ describe('simple worktree UI contract', () => {
     expect(reviewToggle).not.toContain('filesSlotWrapStyle');
     expect(reviewToggle).toContain("'subagents'");
     expect(reviewToggle).toContain("'browser'");
-    expect(reviewToggle).toContain('icon="Web"');
+    expect(reviewToggle).toContain("icon: 'Web'");
     expect(read('src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx')).toContain('WorkBrowserPanel');
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('WorkBrowserPanel');
     expect(reviewToggle).toContain('expandToFill');

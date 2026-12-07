@@ -1,0 +1,119 @@
+.label {
+  font-size: 10.5px;
+  color: var(--lk-fg-4);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.metricGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+  gap: 10px;
+}
+
+.metric {
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--lk-bg-2);
+}
+
+.protectedNote {
+  border: 1px dashed var(--lk-border-strong);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--lk-bg-2);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--lk-fg-3);
+  font-size: 12px;
+  line-height: 1.45;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.modalBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dialogTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dialogDescription {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+:global(.lk-chip).chipMedium {
+  font-size: 10px;
+  height: 18px;
+}
+
+:global(.lk-chip).chipSmall {
+  font-size: 10px;
+}
+
+:global(.lk-chip).tagChip {
+  font-size: 10px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.footerSource {
+  margin-right: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.previewGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  align-items: stretch;
+}
+
+.descriptionText {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.tagsRow {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  min-width: 0;
+}
+
+.commentsPanel {
+  color: var(--lk-fg-3);
+  font-size: 12px;
+}
+
+.metricValue {
+  font-weight: 650;
+  margin-top: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.metricDetail {
+  margin-top: 1px;
+  overflow-wrap: anywhere;
+}
