@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { focusFirstMenuItem, rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 import { projectWorkspacePath, writeLastActiveProjectId } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { prefetchRouteChunk } from '@/client/lilka/lib/routePrefetch';
@@ -192,6 +193,10 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
     setOpen(false);
   };
 
+  useEffect(() => {
+    if (open) focusFirstMenuItem(menuRef.current);
+  }, [open]);
+
   return currentProjectId ? (
     <div ref={wrapperRef} style={wrapperStyle}>
       <button
@@ -216,6 +221,7 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
               role="menu"
               style={{ ...menuStyle, top: menuPos.top, left: menuPos.left }}
               aria-label={uiText('components.select.project.3d8174')}
+              onKeyDown={(event) => rovingFocusOnKeyDown(event)}
             >
               {projects.map((project) => (
                 <div key={project.id} style={rowStyle}>

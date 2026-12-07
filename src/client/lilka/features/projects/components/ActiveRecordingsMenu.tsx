@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
+import { focusFirstMenuItem, rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 import { projectWorkspacePath } from '@/client/lilka/lib/projectWorkspaceStorage';
@@ -323,6 +324,10 @@ export function RecordingsDropdown() {
 
   const activeCount = activeSnapshots.length;
 
+  useEffect(() => {
+    if (open) focusFirstMenuItem(menuRef.current);
+  }, [open]);
+
   return (
     <div ref={wrapperRef} style={{ position: 'relative', display: 'inline-flex' }}>
       <Tooltip label={uiText('components.recordings.af7ab8')}>
@@ -348,6 +353,7 @@ export function RecordingsDropdown() {
               role="menu"
               style={{ ...dropdownMenuStyle, top: menuPos.top, left: menuPos.left }}
               aria-label={uiText('components.recordings.af7ab8')}
+              onKeyDown={(event) => rovingFocusOnKeyDown(event)}
             >
               <RecordingsMenuSection onNavigate={() => setOpen(false)} />
             </div>,
