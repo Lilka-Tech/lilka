@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { useRef, useState } from 'react';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 interface KnowledgeLabCreateDialogProps {
   onClose: () => void;
@@ -100,7 +101,7 @@ export function KnowledgeLabCreateDialog({ onClose, onCreate, isPending, error }
         </div>
       }
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <Stack gap={16}>
         <div>
           <label htmlFor="knowledge-lab-create-name" style={labelStyle}>
             Name
@@ -132,7 +133,7 @@ export function KnowledgeLabCreateDialog({ onClose, onCreate, isPending, error }
             placeholder="What is this Knowledge Lab for?"
           />
         </div>
-      </div>
+      </Stack>
     </Dialog>
   );
 }

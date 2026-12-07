@@ -4,6 +4,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Stack } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface ImportChatAgentOption {
@@ -131,7 +132,7 @@ export function ImportChatMarkdownDialog({
         </>
       }
     >
-      <form id={formId} onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <Stack as="form" id={formId} onSubmit={handleSubmit} gap={12}>
         <div
           onDragOver={(event) => {
             event.preventDefault();
@@ -221,7 +222,7 @@ export function ImportChatMarkdownDialog({
             {displayedError}
           </InlineStatus>
         )}
-      </form>
+      </Stack>
     </Dialog>
   );
 }

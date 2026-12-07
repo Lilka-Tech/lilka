@@ -4,6 +4,7 @@ import { inputStyle as sharedInputStyle } from '@/client/lilka/components/molecu
 import { t as uiText } from '@/client/lilka/i18n';
 import { WorkBrowserFavoritesDropdown } from './WorkBrowserFavoritesDropdown';
 import { collectWorkBrowserBookmarkEntries, readWorkBrowserFavorites, type WorkBrowserFavoritesSnapshot } from './workBrowserFavoritesStorage';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 const compactIconButtonStyle: CSSProperties = {
   width: 26,
@@ -191,7 +192,7 @@ export function WorkBrowserToolbar({
             borderRadius: 8,
           }}
         >
-          <label style={{ display: 'flex', gap: 8 }}>
+          <Inline as="label" gap={8} align="stretch">
             <input
               type="checkbox"
               checked={webMcpStatus.requested}
@@ -201,7 +202,7 @@ export function WorkBrowserToolbar({
               }}
             />
             {uiText('browser.webmcp.enableExperimental')}
-          </label>
+          </Inline>
           <p role="status">
             {uiText(
               webMcpStatus.environmentOverride

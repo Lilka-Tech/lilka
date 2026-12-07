@@ -5,6 +5,7 @@ import { t } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { useOpenWorkPanel } from './workAuxiliaryNavigation';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 const buttonStyle: CSSProperties = {
   width: '100%',
@@ -76,13 +77,13 @@ function ThreadBranch({
   return (
     <>
       {label ? (
-        <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+        <Inline align="center" style={{ minWidth: 0 }}>
           <button type="button" style={{ ...buttonStyle, flex: 1, minWidth: 0 }} title={label} onClick={onSelectSelf}>
             <Icon name="Chat" size="sm" />
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
           </button>
           {toggle}
-        </div>
+        </Inline>
       ) : (
         toggle
       )}

@@ -17,6 +17,7 @@ import { trpc } from '@/client/lilka/service';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
 import { SkillEditorPanel } from './SkillEditorPanel';
 import { effectiveSkillGroup } from './skill-groups';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 function toGridItem(skill: SkillResponse): ConsoleCatalogGridItem {
   return {
@@ -176,7 +177,7 @@ export function SkillsLayout() {
             )}
           </form>
         )}
-        <div style={{ display: 'flex', gap: 8 }}>
+        <Inline gap={8} align="stretch">
           <Button variant="ghost" disabled={cursors.length === 1 || skillsQuery.isFetching} onClick={() => setCursors((values) => values.slice(0, -1))}>
             {uiText('performance.catalog.previous.page')}
           </Button>
@@ -190,7 +191,7 @@ export function SkillsLayout() {
           >
             {uiText('performance.catalog.next.page')}
           </Button>
-        </div>
+        </Inline>
         <ConsoleCatalogGrid
           sections={sections}
           isLoading={skillsQuery.isLoading}

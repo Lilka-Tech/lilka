@@ -33,6 +33,7 @@ import {
   WORK_SIDEBAR_MAX_WIDTH,
 } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
 import { projectHarnessPath } from '@/client/lilka/lib/projectWorkspaceStorage';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 // Task execution and history are intentionally deferred. This leaves the
 // project navigation responsive while the active agency is being resolved.
@@ -415,16 +416,8 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
               )}
             </div>
             {!agenciesRail && (
-              <div
-                style={{
-                  flexShrink: 0,
-                  borderTop: '1px solid var(--lk-border)',
-                  padding: 10,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                  background: 'var(--lk-bg-2)',
-                }}
+              <Stack
+                gap={8} padding={10} style={{ flexShrink: 0, borderTop: '1px solid var(--lk-border)', background: 'var(--lk-bg-2)' }}
               >
                 <div style={{ position: 'relative' }}>
                   <Icon
@@ -440,7 +433,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
                     style={{ ...inputStyle, paddingLeft: 32, width: '100%', boxSizing: 'border-box', fontSize: 12 }}
                   />
                 </div>
-              </div>
+              </Stack>
             )}
           </section>
         </SidebarSlide>
@@ -502,7 +495,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
                 density="fill"
                 role="status"
               >
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <Inline gap={8} align="stretch" justify="center" wrap>
                   <Button variant="primary" size="sm" leftIcon={<Icon name="FolderOpen" size="sm" />} onClick={() => navigate(projectHarnessPath(projectId))}>
                     {uiText('projects.open.harness.5aa775')}
                   </Button>
@@ -522,7 +515,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
                   >
                     {uiText('projects.open.workshop.ff20b8')}
                   </Button>
-                </div>
+                </Inline>
               </EmptyState>
             </div>
           ) : activeAgencyId ? (

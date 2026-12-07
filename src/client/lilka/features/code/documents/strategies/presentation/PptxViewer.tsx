@@ -1,6 +1,7 @@
 import { init } from 'pptx-preview';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Stack } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { MarkdownRichEditor } from '../../components/MarkdownRichEditor';
 import { OfficeEditorToolbar } from '../../components/OfficeEditorToolbar';
@@ -91,7 +92,7 @@ export function PptxViewer({ ctx }: DocumentViewerProps) {
   }, [ctx.data, editor.mode]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: 'var(--lk-bg)', color: 'var(--lk-fg)' }}>
+    <Stack style={{ height: '100%', minHeight: 0, background: 'var(--lk-bg)', color: 'var(--lk-fg)' }}>
       <OfficeEditorToolbar
         name={ctx.descriptor.name}
         icon="Layers"
@@ -128,7 +129,7 @@ export function PptxViewer({ ctx }: DocumentViewerProps) {
           {editor.loadingMarkdown ? (
             <div style={noticeStyle}>{uiText('code.preparing.presentation.for.editing.ab599a')}</div>
           ) : (
-            <div style={{ maxWidth: 820, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <Stack gap={12} style={{ maxWidth: 820, margin: '0 auto' }}>
               {editor.importWarning && <div style={{ ...noticeStyle, color: 'var(--lk-warn)' }}>{editor.importWarning}</div>}
               <div style={noticeStyle}>{uiText('code.use.level.1.headings.and.horizontal.rules.to.separate.53bb67')}</div>
               {editor.markdown !== null && (
@@ -140,11 +141,11 @@ export function PptxViewer({ ctx }: DocumentViewerProps) {
                   />
                 </div>
               )}
-            </div>
+            </Stack>
           )}
         </div>
       )}
-    </div>
+    </Stack>
   );
 }
 

@@ -17,6 +17,7 @@ import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identi
 import { AgentIoProfileSection } from './AgentIoProfileSection';
 import { KnowledgeLabBindings } from './KnowledgeLabBindings';
 import { SaveStatusLabel } from './SaveStatusLabel';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 
 export interface ConfigTabProps {
   agent: AgentResponse;
@@ -153,7 +154,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         {!compressionEnabled ? (
           <InlineStatus tone="warning">{uiText('console.compaction.unavailable.disabled.in.harness.this.agent.uses.a.fef75f')}</InlineStatus>
         ) : null}
-        <div style={{ display: 'grid', gap: 8 }}>
+        <Grid gap={8}>
           {contextStrategyOptions.map((option) => {
             const selected = contextStrategy === option.value;
             const disabled = option.value === AgentContextStrategy.COMPACTION && !compressionEnabled;
@@ -186,7 +187,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
               </button>
             );
           })}
-        </div>
+        </Grid>
       </CollapsibleCard>
 
       <CollapsibleCard
@@ -194,7 +195,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         title={uiText('console.context.injection.a1b2c3')}
         subtitle={uiText('console.control.what.this.agent.injects.into.its.context.d4e5f6')}
       >
-        <div style={{ display: 'grid', gap: 12 }}>
+        <Grid gap={12}>
           <Toggle
             on={injectSkillMarkdown}
             label={uiText('console.inject.skill.markdown.111aaa')}
@@ -213,7 +214,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
               updateField('injectKnowledgeContext', next as never);
             }}
           />
-        </div>
+        </Grid>
       </CollapsibleCard>
 
       <AgentIoProfileSection agent={agent} readOnly={nativeIdentity} onChange={(ioProfile) => updateField('ioProfile', ioProfile as never)} />
@@ -235,7 +236,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
 
       {actions && (
         <CollapsibleCard defaultExpanded title={uiText('console.actions.66c341')} subtitle={uiText('console.administrative.operations.for.this.agent.131f69')}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <Inline wrap gap={8} align="stretch">
             <Button
               variant="primary"
               size="sm"
@@ -255,7 +256,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
             >
               {actions.isDeleting ? uiText('console.deleting.agent.a735d2') : uiText('agents.delete.agent.f0f37d')}
             </Button>
-          </div>
+          </Inline>
         </CollapsibleCard>
       )}
 

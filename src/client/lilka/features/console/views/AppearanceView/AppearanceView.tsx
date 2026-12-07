@@ -17,6 +17,7 @@ import { MarketplacePublishDialog } from '../MarketView/MarketplacePublishDialog
 import { createThemeDraft, sourceLabel, type ThemeDraft, themeDraftFromLocal, themeDraftToArtifact } from './appearanceView.mappers';
 import { useAppearanceIcons } from './useAppearanceIcons';
 import { useAppearanceThemes } from './useAppearanceThemes';
+import { Stack, Inline } from '@/client/lilka/components/ui/layout';
 
 type AppearanceTabId = 'themes' | 'icons';
 
@@ -509,7 +510,7 @@ function ThemeSurfaceEditorBody({
   const canSave = Boolean(draft.name.trim() && draft.semver.trim()) && !busy;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <Stack gap={20}>
       <div style={helperTextStyle}>{uiText('console.edit.the.local.theme.to.save.for.code.and.c7af17')}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
         <label style={fieldLabelStyle}>
@@ -608,7 +609,7 @@ function ThemeSurfaceEditorBody({
 
       <ThemeSurfacePreview draft={draft} editorColors={editorColors} />
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+      <Inline justify="between" gap={10} align="center" wrap>
         {!draft.name.trim() || !draft.semver.trim() ? (
           <SmallMutedText>{uiText('console.enter.a.name.and.version.before.saving.e080d6')}</SmallMutedText>
         ) : (
@@ -617,8 +618,8 @@ function ThemeSurfaceEditorBody({
         <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={!canSave} onClick={onSave}>
           {saving ? uiText('components.saving.theme.9adc8a') : uiText('console.save.theme.08191e')}
         </Button>
-      </div>
-    </div>
+      </Inline>
+    </Stack>
   );
 }
 

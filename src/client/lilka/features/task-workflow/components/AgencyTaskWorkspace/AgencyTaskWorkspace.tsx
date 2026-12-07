@@ -21,6 +21,7 @@ import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 export interface AgencyTaskWorkspaceProps {
   agencyId: string;
@@ -93,7 +94,7 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
   return (
     <section style={rootStyle} aria-label={uiText('task-workflow.agency.tasks.4892f3')}>
       <div style={{ display: 'flex', flex: 1, minHeight: 0, minWidth: 0 }}>
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+        <Stack style={{ flex: 1, minWidth: 0 }}>
           <div style={formStyle}>
             <AgencyTaskCreateForm
               agencyId={agencyId}
@@ -129,18 +130,8 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
 
           {activeTask && (
             <div style={workflowStyle}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  flexWrap: 'wrap',
-                  fontSize: 11,
-                  color: 'var(--lk-fg-3)',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  minWidth: 0,
-                }}
+              <Inline
+                gap={8} align="center" wrap style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontWeight: 700, textTransform: 'uppercase', minWidth: 0 }}
               >
                 <Icon name="Git" size="sm" />
                 <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -149,7 +140,7 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                 <span style={{ marginLeft: 'auto', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-4)', overflowWrap: 'anywhere' }}>
                   {toShortId(activeTask.id)}
                 </span>
-              </div>
+              </Inline>
               {activeTask.status === 'failed' && (
                 <div
                   role="alert"
@@ -171,7 +162,7 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                 </div>
               )}
               {isCloudTask && (
-                <div style={{ display: 'grid', gap: 10 }}>
+                <Grid gap={10}>
                   <div>
                     <div style={{ fontSize: 10.5, textTransform: 'uppercase', color: 'var(--lk-fg-4)', fontWeight: 600, marginBottom: 6 }}>Output</div>
                     <div style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--lk-ff-mono)', fontSize: 11.5, lineHeight: 1.55, color: 'var(--lk-fg-2)' }}>
@@ -179,7 +170,7 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                     </div>
                   </div>
                   <TaskExecutionHistory records={[]} task={activeTask} agencyName={agencyName} relatedTasks={tasks} />
-                </div>
+                </Grid>
               )}
               {!isCloudTask &&
                 (activeTask.status === 'running' ||
@@ -230,7 +221,7 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                 ))}
             </div>
           )}
-        </div>
+        </Stack>
 
         {selectedStep && !isCloudTask && <StepInspectorPanel step={selectedStep} onClose={() => setSelectedStepId(null)} />}
       </div>
@@ -288,20 +279,20 @@ function AgencyTaskTicketCard({
           cursor: 'pointer',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+        <Inline gap={8} align="start">
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)', lineHeight: 1.35, overflowWrap: 'anywhere' }}>
               {taskLabel(task, agencyName || uiText('components.task.839905'))}
             </div>
-            <div style={{ marginTop: 5, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+            <Inline gap={6} align="center" wrap style={{ marginTop: 5, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
               <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(task.id)}</span>
               <span>{toStartedLabel(task.createdAt)}</span>
-            </div>
+            </Inline>
           </div>
           <span style={{ flexShrink: 0 }}>
             <StatusChip status={status} />
           </span>
-        </div>
+        </Inline>
       </button>
       {(canCancel || canRetry) && (
         <div style={{ display: 'flex', gap: 6, padding: '0 10px 10px', flexWrap: 'wrap' }}>

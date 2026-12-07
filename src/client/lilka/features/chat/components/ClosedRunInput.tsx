@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ClosedExecutionDetails } from './ClosedExecutionDetails';
@@ -168,11 +169,11 @@ export function ClosedRunInput({ conversationId }: { conversationId: string }) {
               {error}
             </p>
           ) : null}
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Inline justify="end" align="stretch">
             <Button type="submit" variant="primary" size="sm" disabled={resume.isPending}>
               {uiText('operational.resumeOperation')}
             </Button>
-          </div>
+          </Inline>
         </div>
       </form>
     </>

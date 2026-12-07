@@ -12,6 +12,7 @@ import type { TaskResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessEntityGridStyle, harnessEntityItemStyle } from '../../harnessUiShared';
 import styles from '../HarnessEditorial.module.css';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 function formatDate(value: Date | string | undefined) {
   const date = value instanceof Date ? value : new Date(value ?? 0);
@@ -97,7 +98,7 @@ export function HarnessTasksContent() {
               >
                 <Icon name="Check" size="sm" />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                  <Inline gap={8} align="center" style={{ minWidth: 0 }}>
                     <div
                       style={{
                         flex: 1,
@@ -113,7 +114,7 @@ export function HarnessTasksContent() {
                       {formatTaskTitle(task.input, task.type)}
                     </div>
                     <StatusChip status={mapTaskStatus(task.status)} />
-                  </div>
+                  </Inline>
                   <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
                     {agencyName ?? uiText('console.agency.not.found.e924a6')} · {formatDate(task.updatedAt ?? task.createdAt)}
                   </div>

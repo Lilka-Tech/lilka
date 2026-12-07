@@ -11,6 +11,7 @@ import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { pickAgentAvatar, pickAgentColor, SYNTHETIC_END_ID, SYNTHETIC_START_ID } from '../../utils/agency-ui.helpers';
+import { Stack, Grid, Inline } from '@/client/lilka/components/ui/layout';
 
 type StepKind = 'agent' | 'parallel' | 'subagency';
 type BranchKind = 'agent' | 'subagency';
@@ -188,7 +189,7 @@ function AllowedNextStepCheckboxes({
 }) {
   return (
     <Field label={uiText('components.allowed.paths.optional.e71c31')}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <Stack gap={6}>
         {options.map((candidate) => {
           const checked = selectedIds.includes(candidate.id);
           return (
@@ -206,7 +207,7 @@ function AllowedNextStepCheckboxes({
         })}
         {options.length === 0 && <span style={{ fontSize: 11, color: 'var(--lk-fg-4)' }}>{uiText('console.no.steps.available.377279')}</span>}
         {hint ? <div style={hintStyle}>{hint}</div> : null}
-      </div>
+      </Stack>
     </Field>
   );
 }
@@ -615,7 +616,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
         <div style={sectionStyle}>
           <div style={sectionLabel}>{uiText('chat.settings.cfe85a')}</div>
           <Field label={uiText('console.step.type.e36f0a')}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+            <Grid gap={8} columns={2}>
               {(['agent', 'parallel', 'subagency'] as StepKind[]).map((kind) => (
                 <button
                   key={kind}
@@ -631,7 +632,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                   {stepKindLabel(kind)}
                 </button>
               ))}
-            </div>
+            </Grid>
           </Field>
 
           <Field label={uiText('console.identity.name.7737ea')}>
@@ -727,7 +728,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
           )}
 
           {stepKind === 'parallel' && (
-            <div style={{ display: 'grid', gap: 16 }}>
+            <Grid gap={16}>
               <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.5 }}>
                 {uiText('console.these.members.will.execute.their.tasks.simultaneously.6c0032')}
               </div>
@@ -813,7 +814,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                   {uiText('console.add.to.parallel.75b9ad')}
                 </Button>
               </div>
-            </div>
+            </Grid>
           )}
 
           {stepKind !== 'parallel' ? (
@@ -836,10 +837,10 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
         <div style={sectionStyle}>
           <div style={sectionLabel}>{uiText('components.structure.c582a1')}</div>
           <div style={{ padding: 12, background: 'var(--lk-bg-2)', borderRadius: 8, border: '1px solid var(--lk-border)', display: 'grid', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Inline align="center" gap={8}>
               <Icon name="Plus" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
               <div style={{ fontSize: 13, fontWeight: 700 }}>{uiText('console.insert.next.step.03cd55')}</div>
-            </div>
+            </Inline>
             <Field label={uiText('console.type.6cc619')}>
               <SelectWrap>
                 <select
@@ -1072,7 +1073,7 @@ function ParallelBranchEditor({
 
   return (
     <div style={cardStyle}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <Inline align="center" gap={8}>
         <Icon name={branchKind === 'subagency' ? 'Layers' : 'Agents'} size="sm" style={{ color: 'var(--lk-fg-3)' }} />
         <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {label ?? branch.name}
@@ -1086,7 +1087,7 @@ function ParallelBranchEditor({
           onClick={onRemove}
           disabled={disabled}
         />
-      </div>
+      </Inline>
       <Field label="Executor">
         <SelectWrap>
           <select
@@ -1153,8 +1154,8 @@ function PipelineEntryPanel({
   return (
     <div style={panelStyle}>
       <div style={sectionLabel}>Pipeline</div>
-      <div style={{ display: 'grid', gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <Grid gap={8}>
+        <Inline align="center" gap={10}>
           <div
             style={{
               width: 36,
@@ -1173,17 +1174,17 @@ function PipelineEntryPanel({
             <div style={{ fontWeight: 700, fontSize: 14 }}>{title}</div>
             <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{uiText('console.input.steps.output.e96395')}</div>
           </div>
-        </div>
+        </Inline>
         <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>{message}</div>
-      </div>
+      </Grid>
 
       {errorMessage ? <div style={errorStyle}>{errorMessage}</div> : null}
 
       <div style={{ ...cardStyle, background: 'var(--lk-panel)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Inline align="center" gap={8}>
           <Icon name="Plus" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
           <div style={{ fontSize: 12.5, fontWeight: 700 }}>{actionLabel}</div>
-        </div>
+        </Inline>
         <Field label={uiText('console.step.type.866c69')}>
           <SelectWrap>
             <select

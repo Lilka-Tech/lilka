@@ -5,6 +5,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { memoryCardStyle, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 const previewStyle: CSSProperties = {
   marginTop: 10,
@@ -44,7 +45,7 @@ export function MemoryInjectionPreview({ projectId, title = uiText('memories.pre
 
   return (
     <div style={memoryCardStyle}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <Inline gap={8} align="center" wrap>
         <div style={{ flex: '1 1 180px', minWidth: 0 }}>
           <div style={memorySectionTitleStyle}>{title}</div>
           <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 4 }}>
@@ -54,7 +55,7 @@ export function MemoryInjectionPreview({ projectId, title = uiText('memories.pre
         <Button size="sm" variant="ghost" onClick={() => setExpanded((value) => !value)}>
           {expanded ? uiText('components.hide.4f5841') : uiText('memories.show.preview.b656f8')}
         </Button>
-      </div>
+      </Inline>
 
       {expanded && contextQuery.isLoading && <InlineStatus compact>{uiText('memories.building.memory.context.5eb07d')}</InlineStatus>}
       {expanded && contextQuery.isError && <InlineStatus tone="error">{uiText('memories.could.not.build.the.preview.1f2a30')}</InlineStatus>}

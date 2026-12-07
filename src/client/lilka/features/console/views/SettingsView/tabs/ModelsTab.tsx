@@ -21,6 +21,7 @@ import { LilkaFreeWizard } from '@/client/lilka/features/console/views/AiView/Li
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { CustomModelsSettings } from './CustomModelsSettings';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 type ModelGroup = {
   key: string;
@@ -242,7 +243,7 @@ export function ModelsTab() {
           if (!deleteModel.isPending) setPendingDelete(null);
         }}
       />
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <Inline align="center" gap={8}>
         <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 600, fontSize: 13 }}>{uiText('console.available.models.2751d3')}</div>
           <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
@@ -259,7 +260,7 @@ export function ModelsTab() {
         <Button variant="default" size="sm" onClick={() => syncAll.mutate()} disabled={syncAll.isPending} leftIcon={<Icon name="Refresh" size="sm" />}>
           {syncAll.isPending ? uiText('components.syncing.b2c304') : uiText('components.sync.e32f49')}
         </Button>
-      </div>
+      </Inline>
 
       {hasModelQueryError ? (
         <InlineStatus tone="error" compact>

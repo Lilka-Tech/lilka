@@ -8,6 +8,7 @@ import { trpc } from '@/client/lilka/service';
 import { isLilkaFreeConfigured } from '@/client/lilka/utils/lilka-free-setup.client';
 import { groupModelsForPicker } from '@/client/lilka/utils/model-picker-groups';
 import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 const fieldStyle: CSSProperties = {
   display: 'flex',
@@ -171,7 +172,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
         </>
       }
     >
-      <form id={formId} onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <Stack id={formId} onSubmit={handleSubmit} as="form" gap={12}>
         <label style={fieldStyle}>
           <span style={fieldLabelStyle}>{uiText('account.name.13030d')}</span>
           <input
@@ -307,7 +308,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
             {errorMessage}
           </div>
         )}
-      </form>
+      </Stack>
     </Dialog>
   );
 }

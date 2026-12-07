@@ -11,6 +11,7 @@ import { SkillEditorPanel } from '@/client/lilka/features/console/views/SkillsVi
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
+import { Grid } from '@/client/lilka/components/ui/layout';
 
 export function HarnessSkillsContent() {
   const { scope } = useActiveProject();
@@ -76,7 +77,7 @@ export function HarnessSkillsContent() {
           </Button>
         </div>
 
-        <div style={{ padding: 10, borderBottom: '1px solid var(--lk-border)', display: 'grid', gap: 8, background: 'var(--lk-bg)' }}>
+        <Grid gap={8} padding={10} style={{ borderBottom: '1px solid var(--lk-border)', background: 'var(--lk-bg)' }}>
           <FormField
             placeholder={uiText('harness.skills.searchPlaceholder')}
             aria-label={uiText('harness.skills.searchLabel')}
@@ -94,7 +95,7 @@ export function HarnessSkillsContent() {
               ))}
             </FormSelect>
           ) : null}
-        </div>
+        </Grid>
 
         <div className={editorialStyles.paneBody} style={{ padding: 6, gap: 2 }}>
           {skillsQuery.isLoading ? (

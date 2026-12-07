@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { t as uiText } from '@/client/lilka/i18n';
 import styles from './editorialShells.module.css';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 // --- Styles ---
 
@@ -143,14 +144,14 @@ export function ResourceExplorer({
             </span>
           )}
         </span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <Inline gap={4} align="center">
           {headerActions}
           {onCreateClick && (
             <Button variant="ghost" size="sm" iconOnly onClick={onCreateClick} aria-label={createLabel} style={{ height: 26, width: 26 }}>
               <Icon name="Plus" size="sm" />
             </Button>
           )}
-        </div>
+        </Inline>
       </div>
 
       {controls && <div className={editorial ? styles.explorerControls : undefined}>{controls}</div>}

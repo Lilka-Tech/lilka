@@ -2,6 +2,7 @@ import { type CSSProperties, type FormEvent, useEffect, useId, useRef, useState 
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Stack } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export const GOAL_MAX_OBJECTIVE_CHARS = 4_000;
@@ -71,7 +72,7 @@ export function GoalDialog({ isOpen, isPending = false, errorMessage = null, onC
         </>
       }
     >
-      <form id={formId} onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <Stack as="form" id={formId} onSubmit={handleSubmit} gap={12}>
         <textarea
           ref={textareaRef}
           value={value}
@@ -88,7 +89,7 @@ export function GoalDialog({ isOpen, isPending = false, errorMessage = null, onC
             {errorMessage}
           </InlineStatus>
         )}
-      </form>
+      </Stack>
     </Dialog>
   );
 }

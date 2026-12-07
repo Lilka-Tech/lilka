@@ -6,6 +6,7 @@ import { trpc } from '@/client/lilka/service';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { SYNTHETIC_END_ID, SYNTHETIC_START_ID } from '../../utils/agency-ui.helpers';
 import { TeamMemberRow } from './TeamMemberRow';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 export interface TeamRosterListProps {
   agencyId: string;
@@ -73,7 +74,7 @@ export function TeamRosterList({ agencyId, selectedStepId, onSelectStep, onAddSt
     const allowedNextStepNames = step.allowedNextStepIds?.map((id) => steps.find((s) => s.id === id)?.name).filter(Boolean) as string[] | undefined;
 
     return (
-      <div key={step.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <Stack key={step.id} gap={4}>
         <TeamMemberRow
           id={step.id}
           name={step.name}
@@ -86,7 +87,7 @@ export function TeamRosterList({ agencyId, selectedStepId, onSelectStep, onAddSt
           onClick={() => onSelectStep(step.id)}
         />
         {children.length > 0 && <div style={groupContainerStyle}>{children.map((child) => renderStep(child))}</div>}
-      </div>
+      </Stack>
     );
   };
 
@@ -111,12 +112,12 @@ export function TeamRosterList({ agencyId, selectedStepId, onSelectStep, onAddSt
         </div>
 
         {rootSteps.map((step) => (
-          <div key={step.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <Stack key={step.id} gap={4}>
             {renderStep(step)}
             <div style={{ padding: '8px 0', display: 'flex', justifyContent: 'center' }}>
               <div style={{ width: 1, height: 16, background: 'var(--lk-divider)' }} />
             </div>
-          </div>
+          </Stack>
         ))}
 
         <TeamMemberRow

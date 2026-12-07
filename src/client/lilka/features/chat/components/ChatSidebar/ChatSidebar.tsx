@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { Stack } from '@/client/lilka/components/ui/layout';
 import { Skeleton } from '@/client/lilka/components/ui/skeleton';
 import { ActionMenu, type ActionMenuItem } from '@/client/lilka/features/chat/components/ActionMenu';
 import type { ChatAction } from '@/client/lilka/features/chat/components/ChatActionsMenu';
@@ -112,11 +113,11 @@ const railFooterStyle: CSSProperties = {
 
 function ConversationListSkeleton({ rows = 8 }: { rows?: number }) {
   return (
-    <div role="status" aria-busy="true" aria-label={uiText('ui.loading.efa64f')} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Stack role="status" aria-busy="true" aria-label={uiText('ui.loading.efa64f')} gap={2}>
       {Array.from({ length: rows }, (_, index) => (
         <Skeleton key={index} height={34} radius="var(--lk-r-md)" width={index % 3 === 0 ? '88%' : '100%'} />
       ))}
-    </div>
+    </Stack>
   );
 }
 

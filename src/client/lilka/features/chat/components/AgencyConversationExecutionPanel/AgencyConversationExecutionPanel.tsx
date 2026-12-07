@@ -4,6 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import {
   displayTaskLabel,
   enrichStepRecordsWithMessages,
@@ -193,14 +194,7 @@ export function AgencyConversationExecutionPanel({
     <section style={panelRootStyle} aria-live="polite" aria-label={uiText('chat.agency.task.execution.0bfd31')}>
       {!hideHeader && (
         <div style={panelHeaderStyle}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: 10,
-              flexWrap: 'wrap',
-            }}
-          >
+          <Inline gap={10} align="start" wrap>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div
                 style={{
@@ -213,30 +207,13 @@ export function AgencyConversationExecutionPanel({
               >
                 {displayTaskLabel(hydratedTask, resolvedAgencyName, conversationTitle)}
               </div>
-              <div
-                style={{
-                  marginTop: 4,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  flexWrap: 'wrap',
-                  fontSize: 10.5,
-                  color: 'var(--lk-fg-3)',
-                }}
-              >
+              <Inline gap={8} align="center" wrap style={{ marginTop: 4, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
                 <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(hydratedTask.id)}</span>
                 <span>{toStartedLabel(hydratedTask.createdAt)}</span>
                 {taskStatus && <StatusChip status={taskStatus} />}
-              </div>
+              </Inline>
             </div>
-            <div
-              style={{
-                display: 'flex',
-                gap: 6,
-                flexWrap: 'wrap',
-                alignItems: 'center',
-              }}
-            >
+            <Inline gap={6} align="center" wrap>
               {projectId && !hideKanbanLink && (
                 <Button variant="ghost" size="sm" leftIcon={<Icon name="Grid" size="sm" />} onClick={() => navigate(projectAgenciesPath(projectId, agencyId))}>
                   {uiText('components.view.in.kanban.f5c5bc')}
@@ -255,8 +232,8 @@ export function AgencyConversationExecutionPanel({
               <Button variant="ghost" size="sm" disabled={isActionPending || canCancel} onClick={() => setDeleteConfirmOpen(true)}>
                 <Icon name="Trash" size="sm" /> {uiText('chat.delete.8e7c13')}
               </Button>
-            </div>
-          </div>
+            </Inline>
+          </Inline>
 
           {resolvedErrorMessage && (
             <div role="alert" style={alertStyle}>
@@ -275,20 +252,11 @@ export function AgencyConversationExecutionPanel({
           </details>
         )}
         {hideHeader && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              flexWrap: 'wrap',
-              fontSize: 11,
-              color: 'var(--lk-fg-3)',
-            }}
-          >
+          <Inline gap={10} align="center" wrap style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
             {taskStatus && <StatusChip status={taskStatus} />}
             <span>{toStartedLabel(hydratedTask.createdAt)}</span>
             <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(hydratedTask.id)}</span>
-          </div>
+          </Inline>
         )}
         {hideHeader && canCancel && (
           <Button variant="ghost" size="sm" disabled={isActionPending} onClick={() => cancelTask(hydratedTask.id)}>
@@ -421,15 +389,7 @@ const alertStyle: CSSProperties = {
 
 function ExecutionPlaceholder({ text, error = false, onRetry }: { text: string; error?: boolean; onRetry?: () => void }) {
   return (
-    <div
-      style={{
-        flex: 1,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 24,
-      }}
-    >
+    <Inline padding={24} align="center" justify="center" style={{ flex: 1 }}>
       <div
         style={{
           border: '1px dashed var(--lk-border)',
@@ -450,6 +410,6 @@ function ExecutionPlaceholder({ text, error = false, onRetry }: { text: string; 
           </Button>
         )}
       </div>
-    </div>
+    </Inline>
   );
 }

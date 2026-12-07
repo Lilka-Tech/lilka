@@ -14,6 +14,7 @@ import { trpc } from '@/client/lilka/service';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { providerDiagnosticCopy } from './provider-diagnostic-copy';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 type AuthFieldTarget = 'header' | 'query' | 'body';
 
@@ -217,13 +218,8 @@ function ProviderCardActions({
     ? hasPrimary
     : Boolean(provider.credentials?.some((credential) => credential.id === credentialId && credential.configured));
   return (
-    <div
-      style={{
-        display: 'flex',
-        gap: 6,
-        flexWrap: 'wrap',
-        justifyContent: 'flex-end',
-      }}
+    <Inline
+      gap={6} wrap justify="end" align="stretch"
     >
       <ProviderTestStatus result={state.testResult?.credentialId === (credentialId || undefined) ? state.testResult : undefined} />
       {provider.credentials?.length ? (
@@ -252,7 +248,7 @@ function ProviderCardActions({
         {hasAuth ? uiText('chat.edit.2b5f23') : uiText('console.add.api.key.5f9528')}
       </Button>
       <ProviderDeleteButton providerName={provider.name} hidden={systemProvider} pending={state.removePending} onRemove={actions.remove} />
-    </div>
+    </Inline>
   );
 }
 
@@ -457,7 +453,7 @@ export function ProvidersTab() {
         }}
       />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <Stack gap={8}>
         {providers.isError ? (
           <EmptyState
             icon="Flag"
@@ -484,7 +480,7 @@ export function ProvidersTab() {
             ariaLabel={uiText('components.configured.providers.51f717')}
           />
         ) : null}
-      </div>
+      </Stack>
 
       {editingProvider && editingDraft ? (
         <ProviderEditDialog
@@ -505,16 +501,16 @@ export function ProvidersTab() {
         />
       ) : null}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <Stack gap={8}>
         <ProviderForm draft={draft} onChange={setDraft} title={uiText('console.new.custom.provider.a1de2c')} />
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <Inline justify="end" align="stretch">
           <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => void saveNew()} leftIcon={<Icon name="Plus" size="sm" />}>
             {create.isPending ? uiText('components.creating.provider.da1354') : uiText('console.create.provider.e35f4b')}
           </Button>
-        </div>
+        </Inline>
         {create.isPending ? <InlineStatus compact>{uiText('components.creating.provider.and.updating.the.list.2b2f58')}</InlineStatus> : null}
         {create.isError ? <InlineStatus tone="error">{create.error?.message ?? uiText('console.could.not.create.the.provider.4aa221')}</InlineStatus> : null}
-      </div>
+      </Stack>
     </div>
   );
 }
@@ -721,15 +717,9 @@ function ProviderForm({
         </Button>
       </fieldset>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-            flexWrap: 'wrap',
-          }}
+      <Stack gap={6}>
+        <Inline
+          align="center" justify="between" gap={8} wrap
         >
           <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('console.authentication.fields.5f143d')}</div>
           <Button
@@ -740,7 +730,7 @@ function ProviderForm({
           >
             {uiText('console.add.field.756c84')}
           </Button>
-        </div>
+        </Inline>
         {draft.authFields.some((field) => field.configured) ? (
           <InlineStatus compact>{uiText('console.configured.fields.are.preserved.when.their.secret.value.is.710765')}</InlineStatus>
         ) : null}
@@ -821,7 +811,7 @@ function ProviderForm({
             </Button>
           </div>
         ))}
-      </div>
+      </Stack>
     </div>
   );
 }

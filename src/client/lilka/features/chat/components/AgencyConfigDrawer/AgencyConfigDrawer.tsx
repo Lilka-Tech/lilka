@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { AGENCY_HARNESS_EXPLANATION, AGENCY_WORKFLOW_EXPLANATION } from '@/client/lilka/features/agencies/agencyPresentation';
 import { AgencyHarnessUsageCard } from '@/client/lilka/features/console/views/AgenciesView/AgencyHarnessUsageCard';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -113,7 +114,7 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
   };
 
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+    <Stack style={{ flex: 1, minHeight: 0, minWidth: 0 }}>
       <div
         style={{
           flex: 1,
@@ -149,7 +150,7 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
 
         {agency && (
           <>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <Stack as="label" gap={6}>
               <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>
                 {uiText('chat.agency.name.0fde44')}
               </span>
@@ -159,9 +160,9 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
                 style={inputStyle}
                 aria-invalid={errorMessage === uiText('chat.name.is.required.689246')}
               />
-            </label>
+            </Stack>
 
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <Stack as="label" gap={6}>
               <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>
                 {uiText('chat.agency.description.e16283')}
               </span>
@@ -172,7 +173,7 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
                 aria-invalid={errorMessage === uiText('chat.description.is.required.48615f')}
                 style={{ ...inputStyle, padding: '10px 12px', minHeight: 110, height: 'auto', resize: 'vertical', fontSize: 12 }}
               />
-            </label>
+            </Stack>
 
             {errorMessage && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{errorMessage}</div>}
             {savedMessage && <div style={{ color: 'var(--lk-ok)', fontSize: 12 }}>{savedMessage}</div>}
@@ -197,15 +198,15 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
             {uiText('chat.delete.agency.c1e414')}
           </Button>
         ) : null}
-        <div style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>
+        <Inline gap={8} align="stretch" style={{ marginLeft: 'auto' }}>
           <Button size="sm" disabled={updateAgency.isPending || !agency} onClick={handleDiscard}>
             {uiText('chat.discard.changes.b86c89')}
           </Button>
           <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} onClick={handleSave} disabled={updateAgency.isPending || !agency}>
             {updateAgency.isPending ? uiText('common.saving') : uiText('chat.save.settings.7b62aa')}
           </Button>
-        </div>
+        </Inline>
       </div>
-    </div>
+    </Stack>
   );
 }

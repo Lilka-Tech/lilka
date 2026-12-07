@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Stack } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface RenameDialogProps {
@@ -76,7 +77,7 @@ export function RenameDialog({
         </>
       }
     >
-      <form id={formId} onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <Stack as="form" id={formId} onSubmit={handleSubmit} gap={12}>
         <input
           ref={inputRef}
           className={INPUT_CLASS}
@@ -93,7 +94,7 @@ export function RenameDialog({
             {errorMessage}
           </InlineStatus>
         ) : null}
-      </form>
+      </Stack>
     </Dialog>
   );
 }

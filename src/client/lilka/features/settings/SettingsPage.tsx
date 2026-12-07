@@ -28,6 +28,7 @@ import {
   type PersonalSettingsSection,
   personalSettingsPath,
 } from './settings-navigation';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 
 /** Legacy `/settings/:section` URLs redirect into the projects hub. */
 export function SettingsPage() {
@@ -169,7 +170,7 @@ function LocalUsernameField({ signedIn, accountName }: { signedIn: boolean; acco
   };
 
   return (
-    <div style={{ display: 'grid', gap: 10 }}>
+    <Grid gap={10}>
       <FormField
         label={uiText('settings.username.label')}
         helperText={uiText('settings.username.help')}
@@ -192,7 +193,7 @@ function LocalUsernameField({ signedIn, accountName }: { signedIn: boolean; acco
         ) : null}
       </div>
       {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
-    </div>
+    </Grid>
   );
 }
 
@@ -252,7 +253,7 @@ function AccountProfileHero({ name, email, badge, cloudAccount }: { name: string
   const label = name?.trim() || uiText('settings.lilka.profile.c3a837');
   return (
     <EditorialPanel>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+      <Inline align="center" gap={16}>
         <div
           aria-hidden
           style={{
@@ -278,7 +279,7 @@ function AccountProfileHero({ name, email, badge, cloudAccount }: { name: string
             <EditorialBadge tone={cloudAccount ? 'ok' : 'neutral'}>{badge}</EditorialBadge>
           </div>
         </div>
-      </div>
+      </Inline>
     </EditorialPanel>
   );
 }
@@ -388,11 +389,11 @@ function AccountSettings() {
         ) : null}
 
         <EditorialPanel eyebrow="Preferências Locais" title={uiText('settings.identity.title')}>
-          <div className="lk-settings-fields" style={{ display: 'grid', gap: 16 }}>
+          <Grid className="lk-settings-fields" gap={16}>
             <LocalUsernameField signedIn={cloudAccount} accountName={name} />
             <hr className={editorialStyles.divider} />
             <InterfaceLanguageField />
-          </div>
+          </Grid>
         </EditorialPanel>
       </div>
     </PersonalContent>

@@ -3,6 +3,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
 import { mapTaskStatus, type TaskLike, taskLabel, toShortId } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export interface TaskRelationChainProps {
   task: TaskLike;
@@ -49,9 +50,9 @@ function TaskChainRow({
         <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)', overflowWrap: 'anywhere' }}>
           {taskLabel(relatedTask, agencyName ?? uiText('components.task.839905'))}
         </div>
-        <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+        <Inline gap={6} align="center" wrap style={{ marginTop: 4, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
           <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(relatedTask.id)}</span>
-        </div>
+        </Inline>
       </div>
       <StatusChip status={mapTaskStatus(relatedTask.status)} />
     </>
@@ -95,23 +96,15 @@ export function TaskRelationChain({ task, relatedTasks, agencyName, onSelectTask
 
   return (
     <div style={panelStyle}>
-      <div
-        style={{
-          fontSize: 10,
-          fontWeight: 700,
-          textTransform: 'uppercase',
-          letterSpacing: 0.3,
-          color: 'var(--lk-fg-3)',
-          marginBottom: 8,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-        }}
+      <Inline
+        gap={6}
+        align="center"
+        style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.3, color: 'var(--lk-fg-3)', marginBottom: 8 }}
       >
         <Icon name="Agency" size="sm" />
 
         {uiText('components.task.chain.3e269a')}
-      </div>
+      </Inline>
 
       {spawnedBy && <TaskChainRow label={uiText('components.created.during.da0505')} relatedTask={spawnedBy} agencyName={agencyName} onSelect={onSelectTask} />}
       {parentDependency && parentDependency.id !== spawnedBy?.id && (

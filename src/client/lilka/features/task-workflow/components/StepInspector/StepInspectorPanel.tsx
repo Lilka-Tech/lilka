@@ -6,6 +6,7 @@ import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { ExecutionContextTab } from './ExecutionContextTab';
 import { RerunTab } from './RerunTab';
 import { StepTimeline } from './StepTimeline';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 export interface StepInspectorPanelProps {
   step: StepResponse | null;
@@ -18,17 +19,8 @@ export function StepInspectorPanel({ step, onClose }: StepInspectorPanelProps) {
   if (!step) return null;
 
   return (
-    <div
-      style={{
-        flex: 1,
-        display: 'flex',
-        flexDirection: 'column',
-        background: 'var(--lk-panel)',
-        borderLeft: '1px solid var(--lk-border)',
-        width: 400,
-        minWidth: 400,
-        overflow: 'hidden',
-      }}
+    <Stack
+      style={{ flex: 1, background: 'var(--lk-panel)', borderLeft: '1px solid var(--lk-border)', width: 400, minWidth: 400, overflow: 'hidden' }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid var(--lk-border)' }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -48,11 +40,11 @@ export function StepInspectorPanel({ step, onClose }: StepInspectorPanelProps) {
         <TabItem label="Rerun" active={activeTab === 'rerun'} onClick={() => setActiveTab('rerun')} />
         <TabItem label="Timeline" active={activeTab === 'timeline'} onClick={() => setActiveTab('timeline')} />
       </div>
-      <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+      <Stack style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         {activeTab === 'context' && <ExecutionContextTab step={step} />}
         {activeTab === 'rerun' && <RerunTab step={step} />}
         {activeTab === 'timeline' && <StepTimeline step={step} />}
-      </div>
-    </div>
+      </Stack>
+    </Stack>
   );
 }

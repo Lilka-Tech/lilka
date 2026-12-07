@@ -47,6 +47,18 @@ Rules:
   44px is a touch target, not a desktop default.
 - Rows are 24–30px; toolbars 28–40px; the titlebar is 40px.
 
+## Layout
+
+- Static layout goes through `components/ui/layout.tsx` (`Stack`, `Inline`,
+  `Grid`) or a feature CSS module. The allowed spacing values are the measured
+  scale: 0, 2, 4, 6, 8, 10, 12, 16, 20, 24.
+- Inline `style` is only for dynamic values (measured sizes, transforms,
+  runtime CSS variables) or properties the primitives do not cover. Never for a
+  static color, font, padding or border.
+- The ratchet in `test/unit/client/lilka/style-budget.test.ts` enforces that the
+  inline-style and literal-color counts only go down. A change that raises them
+  must use a token, a primitive or a CSS module instead.
+
 ## Shape and elevation
 
 - Radii: 4 (inputs/rows) / 6 (buttons, cards) / 8 (panels) / 12 (dialogs).

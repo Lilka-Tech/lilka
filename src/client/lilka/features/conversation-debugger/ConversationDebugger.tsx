@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CognitiveOperationDetails, cognitiveEventPresentation } from '@/client/lilka/components/molecules/CognitiveOperationDetails';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { HookExecutionInspection } from '@/client/lilka/features/hooks';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -250,10 +251,9 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
   };
 
   return (
-    <section
+    <Stack
+      as="section"
       style={{
-        display: 'flex',
-        flexDirection: 'column',
         minHeight: 0,
         height: '100%',
         border: '1px solid var(--lk-border)',
@@ -451,12 +451,12 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                     overflow: 'hidden',
                   }}
                 >
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}>
+                  <Inline gap={6} align="baseline">
                     <span style={{ ...mono, color: 'var(--lk-fg-4)' }}>#{event.sequence}</span>
                     <span style={{ ...mono, color: 'var(--lk-fg-3)' }}>{formatTime(event.occurredAt)}</span>
                     {delta !== null && <span style={{ ...mono, color: 'var(--lk-fg-4)' }}>+{delta}ms</span>}
                     <span style={{ marginLeft: 'auto', fontSize: 9, color: 'var(--lk-accent)' }}>{categoryFor(event.type)}</span>
-                  </div>
+                  </Inline>
                   <div style={{ fontSize: 11.5, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {cognitiveEventPresentation(event)?.title ?? event.type}
                   </div>
@@ -481,11 +481,11 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                   {uiText('conversation-debugger.back.to.events.444c97')}
                 </Button>
               )}
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <Inline gap={8} align="center" wrap>
                 <strong style={{ fontSize: 13 }}>{cognitiveEventPresentation(selected)?.title ?? selected.type}</strong>
                 <span style={{ ...mono, color: 'var(--lk-fg-3)' }}>#{selected.sequence}</span>
                 {selected.status && <span style={{ fontSize: 10, color: 'var(--lk-accent)' }}>{selected.status}</span>}
-              </div>
+              </Inline>
               <CognitiveOperationDetails event={selected} />
               <dl style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '5px 10px', margin: '12px 0', fontSize: 11 }}>
                 <dt>{uiText('components.occurred.d3918e')}</dt>
@@ -503,12 +503,12 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                 <dt>{uiText('components.parent.span.05200b')}</dt>
                 <dd style={{ margin: 0, ...mono }}>{selected.parentSpanId ?? '—'}</dd>
               </dl>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <Inline align="center" justify="between" style={{ marginBottom: 6 }}>
                 <strong style={{ fontSize: 11 }}>{uiText('components.redacted.raw.json.ea2bdb')}</strong>
                 <Button variant="ghost" size="sm" onClick={() => void navigator.clipboard.writeText(JSON.stringify(selected, null, 2))}>
                   {uiText('components.copy.885410')}
                 </Button>
-              </div>
+              </Inline>
               {detail.isLoading && (
                 <div role="status" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
                   {uiText('conversation-debugger.loading.body.and.causality.68c97e')}
@@ -602,6 +602,6 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
           )}
         </div>
       </div>
-    </section>
+    </Stack>
   );
 }

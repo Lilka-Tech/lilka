@@ -1,3 +1,4 @@
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
 export interface ToggleProps {
@@ -72,12 +73,12 @@ export function Toggle({ on, onChange, disabled, label, helpText, ariaLabel }: T
   if (!label && !helpText) return control;
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+    <Inline gap={6}>
       {control}
-      <span style={{ display: 'grid', gap: 2, minWidth: 0 }}>
+      <Stack gap={2} style={{ minWidth: 0 }}>
         {label ? <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)' }}>{label}</span> : null}
         {helpText ? <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>{helpText}</span> : null}
-      </span>
-    </div>
+      </Stack>
+    </Inline>
   );
 }

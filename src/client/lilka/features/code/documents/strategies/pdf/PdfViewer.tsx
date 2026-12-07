@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerProps } from '../../types';
 
@@ -135,10 +136,8 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
   }, [ctx]);
 
   return (
-    <div
+    <Stack
       style={{
-        display: 'flex',
-        flexDirection: 'column',
         height: '100%',
         minHeight: 0,
         background: 'var(--lk-bg)',
@@ -158,7 +157,7 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
           borderBottom: '1px solid var(--lk-border)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <Inline gap={4} align="center">
           <Button
             type="button"
             variant="ghost"
@@ -194,7 +193,7 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
           >
             <Icon name="Plus" size="sm" />
           </Button>
-        </div>
+        </Inline>
 
         {numPages > 0 && (
           <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
@@ -224,11 +223,10 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
         }}
       >
         {loading && (
-          <div
+          <Inline
+            align="center"
+            justify="center"
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
               height: '100%',
               minHeight: 160,
               color: 'var(--lk-fg-3)',
@@ -236,17 +234,15 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
             }}
           >
             {uiText('code.loading.pdf.30c0da')}
-          </div>
+          </Inline>
         )}
 
         {error && !loading && (
-          <div
+          <Stack
+            gap={12}
+            align="center"
+            justify="center"
             style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 12,
               height: '100%',
               minHeight: 160,
               color: 'var(--lk-err)',
@@ -261,18 +257,11 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
               <Icon name="Refresh" size="sm" />
               <span>{uiText('components.try.again.04fc24')}</span>
             </Button>
-          </div>
+          </Stack>
         )}
 
         {!loading && !error && (
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 16,
-            }}
-          >
+          <Stack gap={16} align="center">
             {pageNumbers.map((pageNumber) => (
               <canvas
                 key={pageNumber}
@@ -286,10 +275,10 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
                 }}
               />
             ))}
-          </div>
+          </Stack>
         )}
       </div>
-    </div>
+    </Stack>
   );
 }
 

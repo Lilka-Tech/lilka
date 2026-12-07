@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { WorktreeDescriptor } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 // ─── Repository / worktree shapes (subset consumed by the bar) ───────────────────
 
@@ -312,7 +313,7 @@ export function PopoverRadioItem({
 
 /** Row wrapper that lets a radio item share the line with a trailing icon action. */
 export function PopoverRow({ children }: { children: ReactNode }) {
-  return <div style={{ display: 'flex', alignItems: 'stretch', minWidth: 0 }}>{children}</div>;
+  return <Inline align="stretch" style={{ minWidth: 0 }}>{children}</Inline>;
 }
 
 /** Compact icon-only action placed at the end of a popover row (create/delete worktree). */

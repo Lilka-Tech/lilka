@@ -12,6 +12,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { SkillFileResponse, SkillGroupResponse, SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
 import { buildScriptSkillFiles, type ScriptSkillDraft } from './script-skill-draft';
+import { Stack, Grid, Inline } from '@/client/lilka/components/ui/layout';
 
 const labelStyle = consoleLabelStyle;
 const sectionBodyStyle = consoleSectionBodyStyle;
@@ -341,11 +342,11 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
         subtitle={uiText('console.name.and.description.84845c')}
       >
         <div style={sectionBodyStyle}>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <Stack as="label" gap={6}>
             <span style={labelStyle}>{uiText('account.name.13030d')}</span>
             <input aria-label={uiText('console.skill.name.21942a')} value={name} onChange={(event) => setName(event.target.value)} />
-          </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          </Stack>
+          <Stack as="label" gap={6}>
             <span style={labelStyle}>{uiText('components.description.469768')}</span>
             <textarea
               rows={5}
@@ -354,8 +355,8 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
               onChange={(event) => setDescription(event.target.value)}
               style={{ ...inputStyle, minHeight: 140, height: 'auto', resize: 'vertical', padding: '10px 12px', lineHeight: 1.5 }}
             />
-          </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          </Stack>
+          <Stack as="label" gap={6}>
             <span style={labelStyle}>{uiText('components.optional.group.46093d')}</span>
             <select className="lk-select lk-control-compact" value={groupId} onChange={(event) => setGroupId(event.target.value)}>
               <option value="">{uiText('console.no.group.576edc')}</option>
@@ -365,7 +366,7 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
                 </option>
               ))}
             </select>
-          </label>
+          </Stack>
           {formError && (
             <InlineStatus tone="error" compact>
               {formError}
@@ -382,7 +383,7 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
                 {uiText('skill.script.include')}
               </label>
               {scriptDraft.enabled && (
-                <div style={{ display: 'grid', gap: 8 }}>
+                <Grid gap={8}>
                   <label>
                     {uiText('skill.script.name')}
                     <input
@@ -422,11 +423,11 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
                       onChange={(event) => setScriptDraft((draft) => ({ ...draft, content: event.target.value }))}
                     />
                   </label>
-                </div>
+                </Grid>
               )}
             </CollapsibleCard>
           )}
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+          <Inline justify="between" gap={10} wrap align="stretch">
             {!isCreating && skill && (
               <Button
                 variant="ghost"
@@ -452,7 +453,7 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
             >
               {isCreating ? uiText('console.create.skill.e11dae') : uiText('console.save.skill.751770')}
             </Button>
-          </div>
+          </Inline>
         </div>
       </CollapsibleCard>
 
@@ -466,14 +467,14 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
               : 'Adapts skill scripts for search_tools / call_tool without altering SKILL.md'
           }
           right={
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <Inline gap={6} align="center">
               <Chip className="lk-mono">{skillToolQuery.data?.exists ? 'configured' : 'none'}</Chip>
               {skillEnvDriftQuery.data?.hasEnvExample && (
                 <Chip className="lk-mono">
                   {skillEnvDriftQuery.data.missingKeys.length > 0 ? `env drift (${skillEnvDriftQuery.data.missingKeys.length})` : 'env ok'}
                 </Chip>
               )}
-            </div>
+            </Inline>
           }
         >
           <div style={sectionBodyStyle}>
@@ -491,7 +492,7 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
               </InlineStatus>
             )}
 
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <Stack as="label" gap={6}>
               <span style={labelStyle}>{uiText('paths.toolYaml')}</span>
               <textarea
                 aria-label={uiText('skills.toolAdapter.manifestLabel')}
@@ -510,7 +511,7 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
                   lineHeight: 1.5,
                 }}
               />
-            </label>
+            </Stack>
 
             {toolYamlError && (
               <InlineStatus tone="error" compact>
@@ -523,8 +524,8 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
               </InlineStatus>
             )}
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', gap: 8 }}>
+            <Inline justify="between" gap={8} wrap align="stretch">
+              <Inline gap={8} align="stretch">
                 {!toolYamlDraft.trim() && (
                   <Button variant="ghost" size="sm" onClick={() => setToolYamlDraft(buildDefaultSkillToolYaml(skillToolQuery.data?.slug ?? skill.name))}>
                     {uiText('skills.toolAdapter.insertTemplate')}
@@ -541,7 +542,7 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
                     {uiText('skills.toolAdapter.remove')}
                   </Button>
                 )}
-              </div>
+              </Inline>
               <Button
                 variant="primary"
                 size="sm"
@@ -551,7 +552,7 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
               >
                 {uiText('skills.toolAdapter.save')}
               </Button>
-            </div>
+            </Inline>
           </div>
         </CollapsibleCard>
       )}
@@ -601,7 +602,7 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
                 })}
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <Stack gap={8}>
                 <span style={labelStyle}>{uiText('code.new.file.cf9b44')}</span>
                 <input
                   aria-label={uiText('console.new.skill.file.path.57d785')}
@@ -626,16 +627,16 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
                 >
                   {uiText('console.add.file.bffecf')}
                 </Button>
-              </div>
+              </Stack>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
               {activeFile ? (
                 <>
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <Stack as="label" gap={6}>
                     <span style={labelStyle}>{uiText('components.path.05bdb2')}</span>
                     <input value={filePath} onChange={(event) => setFilePath(event.target.value)} style={{ ...inputStyle, fontFamily: 'var(--lk-ff-mono)' }} />
-                  </label>
+                  </Stack>
                   <label htmlFor={contentFieldId} style={{ display: 'flex', flex: 1, flexDirection: 'column', gap: 6, minHeight: 0 }}>
                     <span style={labelStyle}>{uiText('components.content.bdc1d8')}</span>
                     <SecretReferenceTextarea
@@ -662,7 +663,7 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
                       {fileError}
                     </InlineStatus>
                   )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                  <Inline justify="between" gap={8} align="stretch">
                     <Button variant="ghost" size="sm" leftIcon={<Icon name="Trash" size="sm" />} onClick={() => setPendingDeleteFile(activeFile)}>
                       {uiText('console.remove.file.9d6e65')}
                     </Button>
@@ -675,7 +676,7 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
                     >
                       {uiText('console.save.file.592265')}
                     </Button>
-                  </div>
+                  </Inline>
                 </>
               ) : (
                 <div style={{ display: 'grid', placeItems: 'center', minHeight: 280, color: 'var(--lk-fg-3)', fontSize: 13 }}>

@@ -8,6 +8,7 @@ import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { ConversationProcessingPolicy, ConversationProcessingRun } from '@/server/shared/types/conversation-processing';
 import { ConversationProcessingPolicyEditor } from './ConversationProcessingPolicyEditor';
+import { Grid } from '@/client/lilka/components/ui/layout';
 
 const copy = (key: string) => uiText(`processing.${key}`);
 
@@ -98,7 +99,7 @@ export function ConversationProcessingPanel({ agency, policy }: { agency: Agency
     return participant.executionSequence.length > 0 ? [] : [{ id, name: participant.name, reason: copy('participantEngineMissing') }];
   });
   return (
-    <div style={{ display: 'grid', gap: 20 }}>
+    <Grid gap={20}>
       {readiness.map((item) => (
         <InlineStatus key={item.id} tone="warning">
           {item.name}: {String(item.reason)} <a href={projectHarnessWorkshopPath(projectId, 'agents', item.id, 'identity')}>{copy('configureParticipant')}</a>
@@ -114,7 +115,7 @@ export function ConversationProcessingPanel({ agency, policy }: { agency: Agency
       />
       {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
       {update.isSuccess ? <InlineStatus>{copy('saved')}</InlineStatus> : null}
-      <section style={{ display: 'grid', gap: 12 }}>
+      <Grid as="section" gap={12}>
         <strong>{copy('manual')}</strong>
         <p style={{ margin: 0, fontSize: 12 }}>{copy('manualHelp')}</p>
         <select aria-label={copy('conversation')} value={conversationId} style={inputStyle} onChange={(event) => setConversationId(event.target.value)}>
@@ -130,14 +131,14 @@ export function ConversationProcessingPanel({ agency, policy }: { agency: Agency
         </Button>
         {execute.isError ? <InlineStatus tone="error">{execute.error.message}</InlineStatus> : null}
         {execute.data ? <ProcessingRunDetails run={execute.data as ConversationProcessingRun} /> : null}
-      </section>
-      <section style={{ display: 'grid', gap: 12 }}>
+      </Grid>
+      <Grid as="section" gap={12}>
         <strong>{copy('history')}</strong>
         {runs.isError ? <InlineStatus tone="error">{runs.error.message}</InlineStatus> : null}
         {(runs.data ?? []).map((run) => (
           <ProcessingRunDetails key={run.id} run={run as ConversationProcessingRun} />
         ))}
-      </section>
-    </div>
+      </Grid>
+    </Grid>
   );
 }

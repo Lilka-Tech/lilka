@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { useActiveParentConversationId, useSideChatTargets } from '@/client/lilka/features/chat/sideChatTargets';
 import { t as uiText } from '@/client/lilka/i18n';
 import { DIFF_COMMENT_POPOVER_WIDTH } from './diffSelectionModel';
@@ -165,7 +166,7 @@ export function DiffSelectionCommentPopover({
         aria-label={uiText('chat.comment.on.a03f21', { value0: filePath, value1: line })}
         style={textareaStyle}
       />
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginTop: 8 }}>
+      <Inline gap={6} align="center" justify="between" style={{ marginTop: 8 }}>
         <div>
           {editing && onDelete ? (
             <button
@@ -179,7 +180,7 @@ export function DiffSelectionCommentPopover({
             </button>
           ) : null}
         </div>
-        <div style={{ display: 'flex', gap: 6 }}>
+        <Inline gap={6} align="stretch">
           <button
             type="button"
             onClick={onCancel}
@@ -206,8 +207,8 @@ export function DiffSelectionCommentPopover({
           >
             <Icon name="Check" size="sm" />
           </button>
-        </div>
-      </div>
+        </Inline>
+      </Inline>
     </div>
   );
 

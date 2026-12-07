@@ -4,6 +4,7 @@ import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { t as uiText } from '@/client/lilka/i18n';
 import styles from './editorialShells.module.css';
 import { PageBreadcrumbs, PageHeader } from './pageHeader';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 const ContentLandmarkContext = createContext(false);
 
@@ -214,7 +215,7 @@ export function ContentShell({
         )}
         {!hideHeader && editorial && (
           <header style={{ ...headerStyle, padding: undefined, background: undefined }} className={styles.contentHeader}>
-            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
+            <Stack style={{ minWidth: 0, flex: 1 }}>
               <nav className={styles.contentContext} aria-label="Breadcrumb">
                 {breadcrumbs.map((segment, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: breadcrumb segments may repeat, index keeps each occurrence addressable
@@ -235,7 +236,7 @@ export function ContentShell({
                   {description}
                 </p>
               )}
-            </div>
+            </Stack>
             {headerActions && <div style={headerRightStyle}>{headerActions}</div>}
           </header>
         )}

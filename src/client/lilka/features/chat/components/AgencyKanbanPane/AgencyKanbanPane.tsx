@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { getAgencyWorkflowMeta } from '@/client/lilka/features/agencies/agencyPresentation';
 import { AgencyConfigPanel } from '@/client/lilka/features/chat/components/AgencyConfigDrawer';
 import { EditorTab } from '@/client/lilka/features/console/views/AgenciesView/EditorTab';
@@ -508,7 +509,7 @@ function AgencySettingsPane({ agencyId, onClose }: { agencyId: string; onClose: 
   const [tab, setTab] = useState<AgencySettingsTab>('details');
 
   return (
-    <div style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+    <Stack style={{ height: '100%', minHeight: 0 }}>
       <div style={settingsTabBarStyle} role="tablist" aria-label={uiText('chat.agency.settings.82fd69')}>
         {AGENCY_SETTINGS_TABS.map((item) => {
           const active = tab === item.id;
@@ -532,12 +533,12 @@ function AgencySettingsPane({ agencyId, onClose }: { agencyId: string; onClose: 
           );
         })}
       </div>
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }} role="tabpanel">
+      <Stack style={{ flex: 1, minHeight: 0 }} role="tabpanel">
         {tab === 'details' && <AgencyConfigPanel agencyId={agencyId} onClose={onClose} />}
         {tab === 'versions' && <VersionsTab agencyId={agencyId} />}
         {tab === 'json' && <JsonPanel agencyId={agencyId} onClose={onClose} />}
-      </div>
-    </div>
+      </Stack>
+    </Stack>
   );
 }
 
@@ -550,9 +551,9 @@ interface MetricProps {
 
 function Metric({ label, value, dot, mono }: MetricProps) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 54 }}>
+    <Stack gap={2} style={{ minWidth: 54 }}>
       <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{label}</div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <Inline gap={6} align="center">
         {dot && <Dot status={dot} aria-hidden />}
         <span
           style={{
@@ -563,8 +564,8 @@ function Metric({ label, value, dot, mono }: MetricProps) {
         >
           {value}
         </span>
-      </div>
-    </div>
+      </Inline>
+    </Stack>
   );
 }
 
@@ -694,7 +695,7 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
           )}
         </div>
 
-        <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+        <Inline padding={12} gap={8} justify="end" wrap align="stretch" style={{ borderTop: '1px solid var(--lk-border)' }}>
           <Button
             size="sm"
             leftIcon={<Icon name="Copy" size="sm" />}
@@ -713,7 +714,7 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
               {uiText('chat.save.validation.e243ae')}
             </Button>
           )}
-        </div>
+        </Inline>
       </div>
     </div>
   );

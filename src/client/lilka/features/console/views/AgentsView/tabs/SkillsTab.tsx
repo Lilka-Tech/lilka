@@ -19,6 +19,7 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import { AcpDelegationReceiptsPanel } from './AcpDelegationReceiptsPanel';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 export interface SkillsTabProps {
   agent: AgentResponse;
@@ -631,14 +632,14 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
         defaultExpanded={false}
         title={uiText('console.tools.1edaef')}
         right={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Inline align="center" gap={8}>
             <Chip className="lk-mono">{selectedCatalogToolCount}</Chip>
             {onOpenMarketplace ? (
               <Button size="sm" variant="ghost" leftIcon={<Icon name="Market" size="sm" />} onClick={onOpenMarketplace}>
                 {uiText('common.marketplace')}
               </Button>
             ) : null}
-          </div>
+          </Inline>
         }
       >
         <div style={cardContentStyle}>
@@ -758,13 +759,8 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
         title="Skills"
         subtitle={uiText('console.behavior.packages.linked.to.this.agent.e6a32b')}
         right={
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              flexWrap: 'wrap',
-            }}
+          <Inline
+            align="center" gap={8} wrap
           >
             <Chip className="lk-mono">{selectedSkillIds.size}</Chip>
             <Toggle
@@ -783,7 +779,7 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
                 {uiText('ui.create.for.agent.1b8af2')}
               </Button>
             ) : null}
-          </div>
+          </Inline>
         }
       >
         <div style={cardContentStyle}>
@@ -898,13 +894,8 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
                   gap: 10,
                 }}
               >
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    flexWrap: 'wrap',
-                  }}
+                <Inline
+                  align="center" gap={8} wrap
                 >
                   <strong style={{ fontSize: 13 }}>{plugin.name}</strong>
                   <Chip className="lk-mono">{plugin.format}</Chip>
@@ -918,7 +909,7 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
                   >
                     {ready ? uiText('console.trusted.and.active.773469') : plugin.status}
                   </span>
-                </div>
+                </Inline>
                 <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
                   {plugin.namespace} · {plugin.digest.slice(0, 12)}
                 </div>
@@ -954,17 +945,12 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
                         ariaLabel={`${binding?.active ? uiText('console.disable.79db9f') : uiText('console.enable.dbb3d0')} ${component.namespace}`}
                       />
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          style={{
-                            display: 'flex',
-                            gap: 8,
-                            alignItems: 'center',
-                            flexWrap: 'wrap',
-                          }}
+                        <Inline
+                          gap={8} align="center" wrap
                         >
                           <code>{component.namespace}</code>
                           <Chip className="lk-mono">{component.kind}</Chip>
-                        </div>
+                        </Inline>
                         <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{component.description || component.ref}</div>
                         {binding?.degradedReason ? <div style={{ fontSize: 11, color: 'var(--lk-warn)' }}>{binding.degradedReason}</div> : null}
                       </div>
@@ -1126,7 +1112,7 @@ function SkillSection({
   projectId: string | null;
 }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <Stack gap={8}>
       <div style={sectionHeaderStyle}>
         <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
         <span
@@ -1186,7 +1172,7 @@ function SkillSection({
           ) : null}
         </div>
       ))}
-    </div>
+    </Stack>
   );
 }
 
@@ -1215,7 +1201,7 @@ export function ToolSection({
   const groupLabel = allSelected ? uiText('console.remove.group.4083e6') : uiText('components.allow.group.d5456b');
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <Stack gap={8}>
       <div style={{ ...sectionHeaderStyle, paddingRight: 0 }}>
         <button
           type="button"
@@ -1369,7 +1355,7 @@ export function ToolSection({
           })}
         </div>
       ) : null}
-    </div>
+    </Stack>
   );
 }
 

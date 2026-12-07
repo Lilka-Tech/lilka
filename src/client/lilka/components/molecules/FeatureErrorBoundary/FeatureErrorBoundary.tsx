@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { logger } from '@/client/lilka/lib/logger';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 interface Props {
   feature: string;
@@ -44,7 +45,7 @@ export class FeatureErrorBoundary extends React.Component<Props, State> {
           color: 'var(--lk-fg)',
         }}
       >
-        <div style={{ width: 'min(420px, 100%)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, textAlign: 'center' }}>
+        <Stack gap={12} align="center" style={{ width: 'min(420px, 100%)', textAlign: 'center' }}>
           <div
             style={{
               width: 36,
@@ -84,7 +85,7 @@ export class FeatureErrorBoundary extends React.Component<Props, State> {
           <Button variant="default" size="sm" leftIcon={<Icon name="Refresh" size="sm" />} onClick={this.reset}>
             {uiText('components.try.again.04fc24')}
           </Button>
-        </div>
+        </Stack>
       </div>
     );
   }

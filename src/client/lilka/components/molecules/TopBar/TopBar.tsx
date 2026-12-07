@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type ReactNode, useId, useRef } from 'react';
 import { Chip, Icon, type IconName } from '@/client/lilka/components/atoms';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 export type { IconName } from '@/client/lilka/components/atoms';
 
@@ -33,18 +34,18 @@ export interface TopBarTitleProps {
 
 export function TopBarTitle({ icon, title, subtitle, after }: TopBarTitleProps) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+    <Inline gap={10} align="center" style={{ minWidth: 0 }}>
       <Icon name={icon} size="md" />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
+        <Inline gap={8} align="center" wrap style={{ minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', overflowWrap: 'anywhere' }}>
             {title}
           </div>
           {after ? <div style={{ flex: '0 0 auto' }}>{after}</div> : null}
-        </div>
+        </Inline>
         {subtitle ? <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 1, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{subtitle}</div> : null}
       </div>
-    </div>
+    </Inline>
   );
 }
 
@@ -87,13 +88,11 @@ export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onT
   };
 
   return (
-    <section
+    <Stack as="section"
       className="lk-topbar"
       aria-label={ariaLabel}
       style={{
         flexShrink: 0,
-        display: 'flex',
-        flexDirection: 'column',
         minWidth: 0,
         background: 'var(--lk-bg)',
       }}
@@ -113,7 +112,7 @@ export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onT
         >
           {title ? <div style={{ flex: '1 1 260px', minWidth: 0 }}>{titleContent}</div> : <div style={{ flex: 1, minWidth: 0 }} />}
           {right ? (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, flex: '0 1 auto', flexWrap: 'wrap' }}>{right}</div>
+            <Inline gap={8} align="center" justify="end" wrap style={{ flex: '0 1 auto' }}>{right}</Inline>
           ) : null}
         </div>
       )}
@@ -182,6 +181,6 @@ export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onT
           })}
         </div>
       )}
-    </section>
+    </Stack>
   );
 }

@@ -1,6 +1,7 @@
 import { type RefObject, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export function ToolErrorControls({
   root,
@@ -27,8 +28,8 @@ export function ToolErrorControls({
     setPosition(next);
   };
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', fontSize: 12 }}>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+    <Inline gap={8} align="center" wrap style={{ fontSize: 12 }}>
+      <Inline as="label" gap={6} align="center">
         <input
           type="checkbox"
           checked={onlyErrors}
@@ -39,7 +40,7 @@ export function ToolErrorControls({
         />
 
         {uiText('components.only.failed.tools.221178')}
-      </label>
+      </Inline>
       <Button type="button" variant="ghost" size="sm" disabled={!count} onClick={() => navigate(-1)}>
         {uiText('components.previous.failure.f0713a')}
       </Button>
@@ -49,6 +50,6 @@ export function ToolErrorControls({
       <span>
         {count} {count === 1 ? uiText('components.failure.c3975d') : uiText('components.failures.c658a8')}
       </span>
-    </div>
+    </Inline>
   );
 }

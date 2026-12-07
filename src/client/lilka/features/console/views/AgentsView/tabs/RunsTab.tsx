@@ -11,6 +11,7 @@ import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { GraphExecution } from '@/server/lilka/messages/domain/services/decision-graph-execution-inspection';
 import type { TaskResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export interface RunsTabProps {
   agent: AgentResponse;
@@ -739,14 +740,14 @@ function ResumeRunForm({
       {waitingInput.fields.map((field) => (
         <ResumeRunField key={field} runId={run.runId} field={field} definition={properties[field] ?? {}} value={values[field]} onChange={updateValue} />
       ))}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      <Inline wrap gap={6} align="stretch">
         <Button type="submit" size="sm" disabled={isResuming}>
           {isResuming ? 'Resuming…' : 'Resume run'}
         </Button>
         <Button type="button" variant="ghost" size="sm" disabled={isCancelling} onClick={onCancel}>
           {uiText('operational.cancelRun')}
         </Button>
-      </div>
+      </Inline>
       {resumeError ? (
         <InlineStatus tone="error" compact>
           {resumeError.includes('stale') ? 'This form is stale. Reload the run and try again.' : resumeError}

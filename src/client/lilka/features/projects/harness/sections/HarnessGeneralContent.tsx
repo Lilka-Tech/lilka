@@ -15,6 +15,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 
 type FormSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
@@ -321,7 +322,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
           />
         </div>
 
-        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+        <Inline gap={8} align="end">
           <div style={{ flex: 1, minWidth: 0 }}>
             <FormField
               id={`${fieldPrefix}-localFolderPath`}
@@ -346,9 +347,9 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
           >
             <Icon name="FolderOpen" size="sm" />
           </Button>
-        </div>
+        </Inline>
 
-        <div style={{ display: 'grid', gap: 6 }}>
+        <Grid gap={6}>
           <label htmlFor={`${fieldPrefix}-description`} style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>
             {uiText('components.description.469768')}
           </label>
@@ -365,7 +366,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
             rows={3}
           />
           <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{uiText('projects.optional.up.to.500.characters.4a8b1e')}</p>
-        </div>
+        </Grid>
 
         {saveStatus === 'error' ? (
           <InlineStatus tone="error" compact role="alert">
@@ -476,7 +477,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
 
           <hr className={editorialStyles.divider} />
 
-          <div style={{ display: 'grid', gap: 10 }}>
+          <Grid gap={10}>
             <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('harness.general.controlFolder.heading')}</div>
             <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.5 }}>
               {uiText('harness.general.controlFolder.help.prefix')} <code>{uiText('paths.dotAgents')}</code>{' '}
@@ -501,7 +502,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
               </FormSelect>
             ) : null}
 
-            <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+            <Inline gap={8} align="end">
               <div style={{ flex: 1, minWidth: 0 }}>
                 <FormField
                   id={`${fieldPrefix}-harness-repo`}
@@ -514,7 +515,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
               <Button size="sm" variant="default" style={compactButtonStyle} onClick={() => setHarnessRepoPickerOpen(true)}>
                 {uiText('components.choose.dbbdb9')}
               </Button>
-            </div>
+            </Inline>
 
             {project.harnessSharingEnabled ? (
               <InlineStatus tone="info" compact>
@@ -564,12 +565,12 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                 {uiText('projects.the.dedicated.repository.does.not.yet.contain.a.harness.5c4e8e')}
               </InlineStatus>
             ) : null}
-          </div>
+          </Grid>
 
           {project.localFolderPath ? (
             <>
               <hr className={editorialStyles.divider} />
-              <div style={{ display: 'grid', gap: 10 }}>
+              <Grid gap={10}>
                 <div className={editorialStyles.panelTitleRow} style={{ justifyContent: 'space-between' }}>
                   <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('harness.general.subprojects.title')}</span>
                   <EditorialBadge mono>{uiText('harness.general.subprojects.count', { count: registeredSubprojects.length })}</EditorialBadge>
@@ -602,7 +603,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                 )}
 
                 {discoveredUnregisteredSubprojects.length > 0 ? (
-                  <div style={{ display: 'grid', gap: 6 }}>
+                  <Grid gap={6}>
                     <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('harness.general.subprojects.discovered')}</span>
                     <div className={editorialStyles.rowList} style={{ border: '1px solid var(--lk-border-soft)', borderRadius: 'var(--lk-r-md)' }}>
                       {discoveredUnregisteredSubprojects.map((candidate) => (
@@ -622,10 +623,10 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </Grid>
                 ) : null}
 
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                <Inline gap={8} align="end" wrap>
                   <div style={{ flex: '1 1 160px', minWidth: 0 }}>
                     <FormField
                       label={uiText('common.name')}
@@ -651,14 +652,14 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                   >
                     {uiText('harness.general.subprojects.add')}
                   </Button>
-                </div>
+                </Inline>
 
                 {subprojectError ? (
                   <InlineStatus tone="error" compact role="alert">
                     {subprojectError}
                   </InlineStatus>
                 ) : null}
-              </div>
+              </Grid>
             </>
           ) : null}
         </EditorialPanel>

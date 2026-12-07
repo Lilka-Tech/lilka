@@ -8,6 +8,7 @@ import {
   type RecordingTtlUnit,
   type RecordingTtlValue,
 } from '@/client/lilka/lib/recordingsTtl';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 export interface RecordingsTtlSelectProps {
   id: string;
@@ -82,7 +83,7 @@ export function RecordingsTtlSelect({ id, value, onChange, label, helperText, er
   const isError = Boolean(errorText);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%', minWidth: 0 }}>
+    <Stack gap={6} style={{ width: '100%', minWidth: 0 }}>
       {label ? (
         <label htmlFor={id} style={{ minWidth: 0 }}>
           <span style={labelStyle}>{label}</span>
@@ -121,6 +122,6 @@ export function RecordingsTtlSelect({ id, value, onChange, label, helperText, er
           {helperText}
         </p>
       ) : null}
-    </div>
+    </Stack>
   );
 }

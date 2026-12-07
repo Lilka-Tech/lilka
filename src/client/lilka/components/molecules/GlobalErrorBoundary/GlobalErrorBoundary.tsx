@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { logger } from '@/client/lilka/lib/logger';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 interface Props {
   children: ReactNode;
@@ -43,17 +44,15 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
             color: 'var(--lk-fg)',
           }}
         >
-          <section
+          <Stack as="section"
+            gap={12}
+            padding={24}
+            align="center"
             style={{
               width: 'min(100%, 520px)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 12,
               border: '1px solid color-mix(in oklab, var(--lk-err) 34%, var(--lk-border))',
               borderRadius: 'var(--lk-r-lg)',
               background: 'var(--lk-panel)',
-              padding: 24,
               textAlign: 'center',
               boxShadow: 'var(--lk-sh-1)',
             }}
@@ -103,7 +102,7 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
             <Button variant="primary" size="sm" leftIcon={<Icon name="Refresh" size="sm" />} onClick={() => window.location.reload()}>
               {uiText('components.reload.workspace.6ec9b3')}
             </Button>
-          </section>
+          </Stack>
         </main>
       );
     }

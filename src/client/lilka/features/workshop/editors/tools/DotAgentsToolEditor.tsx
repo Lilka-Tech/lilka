@@ -9,6 +9,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type DotAgentsScope, encodeDotAgentsToolId } from './dotagentsToolId';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export interface ScopedDotAgentsToolItem {
   slug: string;
@@ -204,7 +205,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
     <div style={embedded ? embeddedRootStyle : panelStyle}>
       <header style={headerStyle}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <Inline align="center" gap={8} wrap>
             <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{displayName}</h2>
             <EditorialBadge tone={tool.scope === 'project' ? 'ok' : 'accent'}>
               {tool.scope === 'project' ? 'Projeto (.agents)' : 'Global (~/.agents)'}
@@ -213,7 +214,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
             {tool.overridesGlobal ? <EditorialBadge tone="accent">{uiText('workshop.tool.overridesGlobal')}</EditorialBadge> : null}
             {tool.overriddenByProject ? <EditorialBadge tone="warn">{uiText('workshop.tool.overriddenByProject')}</EditorialBadge> : null}
             {!enabled ? <EditorialBadge tone="warn">{uiText('workshop.tool.disabled')}</EditorialBadge> : null}
-          </div>
+          </Inline>
           <div style={pathRowStyle} title={tool.absolutePath}>
             <Icon name="File" size="sm" />
             <span className="lk-mono" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -227,7 +228,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
           ) : null}
         </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <Inline gap={8} wrap align="center">
           {tool.scope === 'user' && projectId && !tool.overriddenByProject ? (
             <Button variant="ghost" size="sm" onClick={handleCreateProjectOverride} disabled={busy}>
               {overrideMutation.isPending ? 'Criando override...' : 'Criar override no projeto'}
@@ -257,7 +258,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
               <Icon name="Trash" size="sm" />
             </Button>
           )}
-        </div>
+        </Inline>
       </header>
 
       {tool.overriddenByProject ? (
@@ -267,14 +268,14 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
       ) : null}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8 }}>
-        <div style={{ display: 'flex', gap: 6 }}>
+        <Inline gap={6} align="stretch">
           <Button size="sm" variant={mode === 'guided' ? 'primary' : 'ghost'} onClick={() => handleModeSwitch('guided')}>
             {uiText('components.guided.editor.cc102d')}
           </Button>
           <Button size="sm" variant={mode === 'yaml' ? 'primary' : 'ghost'} onClick={() => handleModeSwitch('yaml')}>
             {uiText('workshop.tool.rawYaml')}
           </Button>
-        </div>
+        </Inline>
         {isDirty ? <span style={{ fontSize: 11, color: 'var(--lk-warning-fg, var(--lk-fg-3))' }}>{uiText('workshop.tool.unsavedChanges')}</span> : null}
       </div>
 

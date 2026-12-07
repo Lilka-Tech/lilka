@@ -13,6 +13,7 @@ import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 type StartMode = 'auto' | 'manual' | 'dependency';
 
@@ -282,7 +283,7 @@ function AgencyTaskCreateFormContent({
       aria-busy={createTask.isPending}
     >
       {!isInlineDock && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Inline gap={8} align="center">
           <div style={{ minWidth: 0, flex: 1 }}>
             <div
               style={{
@@ -315,7 +316,7 @@ function AgencyTaskCreateFormContent({
               <Metric label={uiText('connectors.error.8dba36')} value={errored} />
             </>
           )}
-        </div>
+        </Inline>
       )}
 
       <label
@@ -347,7 +348,7 @@ function AgencyTaskCreateFormContent({
           }}
         />
         {isInlineDock && !sidebarDock && (
-          <div style={{ display: 'flex', gap: 8, alignSelf: 'stretch', flexWrap: 'wrap' }}>
+          <Inline gap={8} align="stretch" wrap style={{ alignSelf: 'stretch' }}>
             {showLocalOverride && (
               <Button
                 variant="ghost"
@@ -370,7 +371,7 @@ function AgencyTaskCreateFormContent({
             >
               <Icon name="Play" size="sm" /> {createTask.isPending ? uiText('components.running.46c6dc') : uiText('task-workflow.run.task.7579ac')}
             </Button>
-          </div>
+          </Inline>
         )}
         {!isInlineDock && (
           <span id={inputHelpId} style={helpTextStyle}>
@@ -378,7 +379,7 @@ function AgencyTaskCreateFormContent({
           </span>
         )}
         {!isInlineDock && attachments.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+          <Inline gap={6} align="stretch" wrap style={{ marginTop: 4 }}>
             {attachments.map((a) => (
               <FileAttachmentChip
                 key={a.id}
@@ -387,7 +388,7 @@ function AgencyTaskCreateFormContent({
                 onRemove={() => setAttachments((atts) => atts.filter((x) => x.id !== a.id))}
               />
             ))}
-          </div>
+          </Inline>
         )}
         {!isInlineDock && (
           <div style={{ marginTop: 4 }}>
@@ -413,7 +414,7 @@ function AgencyTaskCreateFormContent({
             <Icon name="Settings" size="sm" /> {uiText('task-workflow.execution.and.attachments.2a72cd')}
           </div>
           {attachments.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <Inline gap={6} align="stretch" wrap>
               {attachments.map((attachment) => (
                 <FileAttachmentChip
                   key={attachment.id}
@@ -422,9 +423,9 @@ function AgencyTaskCreateFormContent({
                   onRemove={() => setAttachments((items) => items.filter((item) => item.id !== attachment.id))}
                 />
               ))}
-            </div>
+            </Inline>
           )}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <Inline gap={8} align="center" wrap>
             <AttachmentPicker filesOnly disabled={controlsDisabled} onAttachmentsSelected={(next) => setAttachments((current) => [...current, ...next])} />
             {worktrees?.repositories.length ? (
               <button
@@ -495,7 +496,7 @@ function AgencyTaskCreateFormContent({
                   </label>
                 ))
               : null}
-          </div>
+          </Inline>
           <div style={{ borderTop: '1px solid var(--lk-border)', paddingTop: 8, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
             <button
               type="button"
@@ -577,7 +578,7 @@ function AgencyTaskCreateFormContent({
             }}
           >
             {attachments.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <Inline gap={6} align="stretch" wrap>
                 {attachments.map((a) => (
                   <FileAttachmentChip
                     key={a.id}
@@ -586,7 +587,7 @@ function AgencyTaskCreateFormContent({
                     onRemove={() => setAttachments((atts) => atts.filter((x) => x.id !== a.id))}
                   />
                 ))}
-              </div>
+              </Inline>
             )}
             <AttachmentPicker filesOnly disabled={controlsDisabled} onAttachmentsSelected={(next) => setAttachments((prev) => [...prev, ...next])} />
             <AdvancedTaskOptions
@@ -719,7 +720,7 @@ function AgencyTaskCreateFormContent({
       ) : null}
 
       {sidebarDock && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <Stack gap={8}>
           {showLocalOverride && (
             <Button
               variant="ghost"
@@ -754,7 +755,7 @@ function AgencyTaskCreateFormContent({
               <Icon name="Plus" size="sm" /> {uiText('task-workflow.run.and.add.short')}
             </Button>
           </div>
-        </div>
+        </Stack>
       )}
 
       {showPreviewCard && (
@@ -767,7 +768,7 @@ function AgencyTaskCreateFormContent({
             padding: 10,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Inline gap={8} align="center">
             <Icon name={startMode === 'dependency' ? 'Git' : 'Clock'} size="sm" />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div
@@ -782,16 +783,8 @@ function AgencyTaskCreateFormContent({
               >
                 {input.trim() || uiText('task-workflow.task.without.explicit.input.3b22c2')}
               </div>
-              <div
-                style={{
-                  marginTop: 4,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  flexWrap: 'wrap',
-                  fontSize: 10.5,
-                  color: 'var(--lk-fg-3)',
-                }}
+              <Inline
+                gap={6} align="center" wrap style={{ marginTop: 4, fontSize: 10.5, color: 'var(--lk-fg-3)' }}
               >
                 <span>{startModeLabel(startMode)}</span>
                 {selectedDependency && (
@@ -809,12 +802,12 @@ function AgencyTaskCreateFormContent({
                     {uiText('components.column.b101ec')} {selectedInitialStep.name}
                   </span>
                 )}
-              </div>
+              </Inline>
             </div>
             <span style={{ flexShrink: 0 }}>
               <StatusChip status="queued" />
             </span>
-          </div>
+          </Inline>
         </div>
       )}
 
@@ -843,13 +836,8 @@ function AgencyTaskCreateFormContent({
             flexWrap: 'wrap',
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              gap: 8,
-              flexWrap: 'wrap',
-            }}
+          <Inline
+            gap={8} align="stretch" justify="end" wrap
           >
             {!isInlineDock && (
               <Button size="sm" disabled={disabled || !hasDraft || createTask.isPending} onClick={reset}>
@@ -877,7 +865,7 @@ function AgencyTaskCreateFormContent({
                 <Icon name="Play" size="sm" /> {createTask.isPending ? uiText('components.running.46c6dc') : uiText('task-workflow.run.task.7579ac')}
               </Button>
             )}
-          </div>
+          </Inline>
         </div>
       )}
     </div>
@@ -939,7 +927,7 @@ function AdvancedTaskOptions({
       </div>
       <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         <legend style={{ ...labelTextStyle, marginBottom: 6 }}>{uiText('components.when.to.start.44c781')}</legend>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <Inline gap={6} align="stretch" wrap>
           <ModeButton
             label={uiText('components.start.normally.550dd4')}
             active={startMode === 'manual'}
@@ -952,7 +940,7 @@ function AdvancedTaskOptions({
             disabled={controlsDisabled}
             onClick={() => setStartMode('dependency')}
           />
-        </div>
+        </Inline>
       </fieldset>
 
       <div style={fieldGridStyle}>
@@ -1038,7 +1026,7 @@ function AdvancedTaskOptions({
 
 function Field({ label, htmlFor, help, helpId, children }: { label: string; htmlFor: string; help: string; helpId: string; children: ReactNode }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+    <Stack gap={6} style={{ minWidth: 0 }}>
       <label htmlFor={htmlFor} style={labelTextStyle}>
         {label}
       </label>
@@ -1046,7 +1034,7 @@ function Field({ label, htmlFor, help, helpId, children }: { label: string; html
       <span id={helpId} style={helpTextStyle}>
         {help}
       </span>
-    </div>
+    </Stack>
   );
 }
 
@@ -1073,17 +1061,12 @@ function ModeButton({ label, active, disabled, onClick }: { label: string; activ
 
 function Metric({ label, value }: { label: string; value: number }) {
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'flex-end',
-        minWidth: 34,
-      }}
+    <Stack
+      align="end" style={{ minWidth: 34 }}
     >
       <span style={{ fontSize: 10, color: 'var(--lk-fg-4)' }}>{label}</span>
       <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--lk-fg)' }}>{value}</span>
-    </div>
+    </Stack>
   );
 }
 

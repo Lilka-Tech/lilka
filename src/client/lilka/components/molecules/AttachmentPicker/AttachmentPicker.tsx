@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 export interface AttachmentItem {
   id: string;
@@ -148,7 +149,7 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
       </Button>
 
       {menuOpen && (
-        <div
+        <Stack
           role="menu"
           aria-label={uiText('components.attach.a.file.recording.or.harness.item.78d0a8')}
           onKeyDown={(event) => {
@@ -158,6 +159,8 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
               triggerRef.current?.focus();
             }
           }}
+          gap={4}
+          padding={8}
           style={{
             position: 'absolute',
             bottom: '100%',
@@ -167,11 +170,7 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
             border: '1px solid var(--lk-border)',
             borderRadius: 8,
             boxShadow: 'var(--lk-sh-2)',
-            padding: 8,
             zIndex: 'var(--lk-z-dropdown)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 4,
             minWidth: 240,
             maxHeight: 300,
             overflowY: 'auto',
@@ -229,7 +228,7 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
             </Button>
           ))}
           {!agenciesQuery.isLoading && agenciesQuery.data?.length === 0 && <div style={hintStyle}>{uiText('components.no.agencies.0cc9ab')}</div>}
-        </div>
+        </Stack>
       )}
 
       <input ref={fileInputRef} type="file" multiple hidden onChange={handleFilesSelected} aria-hidden="true" tabIndex={-1} />

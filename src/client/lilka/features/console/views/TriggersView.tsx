@@ -39,6 +39,7 @@ import { projectAgencyTaskPath, projectWorkConversationPath } from '@/client/lil
 import { trpc } from '@/client/lilka/service';
 import type { TriggerResponse } from '@/server/lilka/triggers/inbound/dtos/trigger.dto';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { Inline, Grid } from '@/client/lilka/components/ui/layout';
 
 type WatchMode = 'file-edit' | 'folder-add-edit';
 
@@ -417,7 +418,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
 
   const headerActions = useMemo(
     () => (
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <Inline align="center" gap={8}>
         <Button size="sm" leftIcon={<Icon name="Refresh" size="sm" />} onClick={refreshTriggers}>
           {uiText('console.refresh.7ed81f')}
         </Button>
@@ -429,7 +430,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
             {isSaving ? uiText('common.saving') : uiText('chat.save.93bf2d')}
           </Button>
         )}
-      </div>
+      </Inline>
     ),
     [refreshTriggers, guardedStartCreate, isCreating, selected, isSaving, cronInvalid, handleSubmit],
   );
@@ -494,7 +495,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
               />
             ) : (
               triggerGroups.map((group) => (
-                <div key={group.type} style={{ display: 'grid', gap: 6 }}>
+                <Grid key={group.type} gap={6}>
                   <div
                     style={{
                       fontSize: 10,
@@ -569,7 +570,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                       </button>
                     );
                   })}
-                </div>
+                </Grid>
               ))
             )}
           </div>
@@ -947,10 +948,10 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
               {/* Danger zone: delete at bottom */}
               {!isCreating && selected && (
                 <div style={dangerZoneStyle}>
-                  <div style={{ display: 'grid', gap: 2 }}>
+                  <Grid gap={2}>
                     <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('console.delete.trigger.6ad03c')}</span>
                     <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('console.this.action.cannot.be.undone.the.trigger.will.be.a585a2')}</span>
-                  </div>
+                  </Grid>
                   <Button
                     size="sm"
                     leftIcon={<Icon name="Trash" size="sm" />}

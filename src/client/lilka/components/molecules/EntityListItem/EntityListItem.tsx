@@ -3,6 +3,7 @@ import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
 import { cn } from '@/client/lilka/lib/utils';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export interface EntityListItemProps {
   fallbackIcon?: IconName;
@@ -114,10 +115,10 @@ export function EntityListItem({ fallbackIcon, showAvatar = true, name, typeLabe
         </span>
       )}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0 }}>
+        <Inline gap={6} align="baseline" style={{ minWidth: 0 }}>
           <span style={{ ...nameStyle, flex: 1, minWidth: 0 }}>{safeName}</span>
           {safeTypeLabel && <span style={typeTagStyle}>{safeTypeLabel}</span>}
-        </div>
+        </Inline>
         {safeMeta && <div style={metaStyle}>{safeMeta}</div>}
       </div>
     </button>

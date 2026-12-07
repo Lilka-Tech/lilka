@@ -6,6 +6,7 @@ import {
   useConversationReadability,
 } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export function ConversationReadabilityManager() {
   const { preference, apply } = useConversationReadability();
@@ -16,7 +17,7 @@ export function ConversationReadabilityManager() {
   return (
     <div style={{ display: 'grid', gap: 16, minWidth: 0, color: 'var(--lk-fg)' }}>
       <p>{uiText('console.personal.reading.preferences.the.preview.applies.to.the.conversation.4aa6f0')}</p>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+      <Inline wrap gap={16} align="stretch">
         <label style={{ display: 'grid', gap: 6, minWidth: 0 }}>
           {uiText('components.chat.text.size.3b5426')}
           <select
@@ -56,8 +57,8 @@ export function ConversationReadabilityManager() {
             <option value="off">{uiText('console.disable.decorative.effects.564011')}</option>
           </select>
         </label>
-      </div>
-      <div className="lk-form-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      </Inline>
+      <Inline className="lk-form-actions" wrap gap={8} align="stretch">
         <Button
           type="button"
           variant="primary"
@@ -93,7 +94,7 @@ export function ConversationReadabilityManager() {
         >
           {uiText('console.discard.preview.ceb78f')}
         </Button>
-      </div>
+      </Inline>
       {feedback && <p role="status">{feedback}</p>}
     </div>
   );

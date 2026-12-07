@@ -7,6 +7,7 @@ import { type AttachmentItem, AttachmentPicker } from '@/client/lilka/components
 import { ComposerAttachmentChip } from '@/client/lilka/components/molecules/ComposerAttachmentChip';
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { resolveLocalApiUrl } from '@/client/lilka/config';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { AcpOptionsBar } from '@/client/lilka/features/chat/components/AcpOptionsBar';
@@ -159,14 +160,7 @@ function QueuedMessageRow({
           {attachmentCount} {uiText('components.attachments.5881c5')}
         </div>
       )}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          gap: 4,
-          marginTop: 5,
-        }}
-      >
+      <Inline gap={4} justify="end" align="stretch" style={{ marginTop: 5 }}>
         {editing ? (
           <>
             <Button
@@ -203,7 +197,7 @@ function QueuedMessageRow({
             )}
           </>
         )}
-      </div>
+      </Inline>
     </div>
   );
 }
@@ -742,15 +736,11 @@ export function ChatComposer({
           }}
         >
           {queuedMessages.length > 0 && (
-            <div
+            <Stack
               role="region"
               aria-label={uiText('chat.message.queue.edd63d')}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 6,
-                marginBottom: 10,
-              }}
+              gap={6}
+              style={{ marginBottom: 10 }}
             >
               <div
                 role="status"
@@ -774,17 +764,10 @@ export function ChatComposer({
                   onSteer={onSteerQueuedMessage}
                 />
               ))}
-            </div>
+            </Stack>
           )}
           {attachments.length > 0 && (
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 8,
-                marginBottom: 10,
-              }}
-            >
+            <Inline wrap gap={8} align="stretch" style={{ marginBottom: 10 }}>
               {attachments.map((attachment) =>
                 isReviewCommentAttachment(attachment) ? (
                   <ReviewCommentAttachmentCard key={attachment.id} attachment={attachment} onRemove={() => removeAttachment(attachment.id)} />
@@ -827,7 +810,7 @@ export function ChatComposer({
                   />
                 ),
               )}
-            </div>
+            </Inline>
           )}
           <textarea
             ref={textareaRef}
@@ -877,16 +860,7 @@ export function ChatComposer({
             aria-label={uiText('components.message.eaffb6')}
           />
           {workspaceControl && <div style={{ marginTop: 4, marginBottom: 6 }}>{workspaceControl}</div>}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              marginTop: 4,
-              position: 'relative',
-              flexWrap: 'wrap',
-            }}
-          >
+          <Inline gap={6} align="center" wrap style={{ marginTop: 4, position: 'relative' }}>
             <AttachmentPicker filesOnly disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} projectId={projectId} />
             {goalEnabled ? (
               <Button
@@ -978,14 +952,7 @@ export function ChatComposer({
             <div style={{ flex: 1 }} />
             {contextWindow && <ContextWindowControl {...contextWindow} projectId={projectId} disabled={disabled || generating} />}
             {showAgentPicker && (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  minWidth: 0,
-                }}
-              >
+              <Inline gap={6} align="center" style={{ minWidth: 0 }}>
                 <AgentPicker
                   agents={agents}
                   value={selectedAgentId}
@@ -993,7 +960,7 @@ export function ChatComposer({
                   disabled={agentSelectionDisabled}
                   compact
                 />
-              </div>
+              </Inline>
             )}
             {voiceState === 'recording' ? (
               <>
@@ -1060,7 +1027,7 @@ export function ChatComposer({
                 <Icon name="Send" size="sm" />
               </Button>
             )}
-          </div>
+          </Inline>
         </div>
       </div>
       <GoalDialog

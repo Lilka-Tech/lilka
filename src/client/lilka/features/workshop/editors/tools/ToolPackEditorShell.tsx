@@ -9,6 +9,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type DotAgentsScope, encodeDotAgentsToolId, parseDotAgentsPackId } from './dotagentsToolId';
+import { Inline, Grid } from '@/client/lilka/components/ui/layout';
 
 export function ToolPackEditorShell({
   packRef,
@@ -174,16 +175,16 @@ function DotAgentsToolPackEditor({
     <section style={panelStyle}>
       <header style={headerStyle}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <Inline align="center" gap={8} wrap>
             <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{String(draftDef.name ?? slug)}</h2>
             <EditorialBadge tone={scope === 'project' ? 'ok' : 'accent'}>{scope === 'project' ? 'Projeto (.agents)' : 'Global (~/.agents)'}</EditorialBadge>
             <EditorialBadge mono>{uiText('workshop.toolPack.toolCount', { count: memberTools.length })}</EditorialBadge>
-          </div>
+          </Inline>
           <span style={mutedStyle} className="lk-mono">
             {pack?.absolutePath ?? `.agents/tools/${slug}/pack.yaml`}
           </span>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <Inline gap={8} align="center" wrap>
           <Button variant="primary" size="sm" onClick={handleSave} disabled={busy || !isDirty}>
             {savePack.isPending ? 'Salvando...' : 'Salvar pack.yaml'}
           </Button>
@@ -214,7 +215,7 @@ function DotAgentsToolPackEditor({
               <Icon name="Trash" size="sm" />
             </Button>
           )}
-        </div>
+        </Inline>
       </header>
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
@@ -248,7 +249,7 @@ function DotAgentsToolPackEditor({
             />
           </label>
         ) : (
-          <div style={{ display: 'grid', gap: 12 }}>
+          <Grid gap={12}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
               <label style={labelStyle}>
                 {uiText('common.name')}
@@ -287,12 +288,12 @@ function DotAgentsToolPackEditor({
                 onChange={(e) => updateField({ description: e.target.value })}
               />
             </label>
-          </div>
+          </Grid>
         )}
 
         <div style={{ marginTop: 8 }}>
           <h3 style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 600 }}>{uiText('workshop.toolPack.toolsInPack', { count: memberTools.length })}</h3>
-          <div style={{ display: 'grid', gap: 8 }}>
+          <Grid gap={8}>
             {memberTools.map((tool) => {
               const def = tool.definition as Record<string, unknown>;
               const toolEnabled = def.enabled !== false;
@@ -300,13 +301,13 @@ function DotAgentsToolPackEditor({
               return (
                 <article key={`${tool.scope}:${tool.slug}`} style={cardStyle}>
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <Inline align="center" gap={6} wrap>
                       <strong className="lk-mono" style={{ fontSize: 12.5 }}>
                         {toolLabel}
                       </strong>
                       <EditorialBadge mono>{String(def.kind ?? 'builtin')}</EditorialBadge>
                       {!toolEnabled ? <EditorialBadge tone="warn">{uiText('common.off')}</EditorialBadge> : null}
-                    </div>
+                    </Inline>
                     <div style={mutedStyle}>{String(def.description ?? '')}</div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
@@ -336,7 +337,7 @@ function DotAgentsToolPackEditor({
                 </article>
               );
             })}
-          </div>
+          </Grid>
         </div>
       </section>
     </section>

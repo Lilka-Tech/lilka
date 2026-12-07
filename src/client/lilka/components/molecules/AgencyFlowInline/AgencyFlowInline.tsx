@@ -1,6 +1,7 @@
 import { t as uiText } from '@/client/lilka/i18n';
 import { Dot } from '../../atoms/Dot';
 import { Icon } from '../../atoms/Icon';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 export interface AgencyFlowInlineProps {
   /** Agency display name (muted label on the left). */
@@ -129,7 +130,7 @@ export function AgencyFlowInline({ agencyName, agents, activeIdx, metrics }: Age
                 : uiText('components.waiting.74ed7e');
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: agents list is stable per render
-              <li key={`${index}-${agentName}`} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+              <Inline as="li" key={`${index}-${agentName}`} gap={6} align="center" style={{ minWidth: 0 }}>
                 {index > 0 && (
                   <div
                     aria-hidden="true"
@@ -159,7 +160,7 @@ export function AgencyFlowInline({ agencyName, agents, activeIdx, metrics }: Age
                   {done ? <Icon name="Check" size="sm" /> : active ? <Dot status="run" /> : <Dot status="idle" />}
                   <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{agentName}</span>
                 </div>
-              </li>
+              </Inline>
             );
           })}
 

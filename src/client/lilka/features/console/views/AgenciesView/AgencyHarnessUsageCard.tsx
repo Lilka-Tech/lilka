@@ -7,6 +7,7 @@ import { findProjectsUsingAgency } from '@/client/lilka/features/agencies/agency
 import { t as uiText } from '@/client/lilka/i18n';
 import { projectWorkspacePath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
+import { Stack } from '@/client/lilka/components/ui/layout';
 
 export interface AgencyHarnessUsageCardProps {
   agencyId: string;
@@ -42,8 +43,8 @@ export function AgencyHarnessUsageCard({ agencyId }: AgencyHarnessUsageCardProps
       ) : null}
 
       {!isLoading && !hasError && !empty ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <Stack gap={12}>
+          <Stack gap={6}>
             <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{uiText('console.projects.harness.1b4830')}</div>
             {linkedProjects.length === 0 ? (
               <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
@@ -70,9 +71,9 @@ export function AgencyHarnessUsageCard({ agencyId }: AgencyHarnessUsageCardProps
                 </Link>
               ))
             )}
-          </div>
+          </Stack>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <Stack gap={6}>
             <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{uiText('components.recent.conversations.7e61e4')}</div>
             {agencyConversations.length === 0 ? (
               <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
@@ -98,8 +99,8 @@ export function AgencyHarnessUsageCard({ agencyId }: AgencyHarnessUsageCardProps
                 </div>
               ))
             )}
-          </div>
-        </div>
+          </Stack>
+        </Stack>
       ) : null}
 
       {empty ? (

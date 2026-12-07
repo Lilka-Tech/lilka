@@ -3,6 +3,7 @@ import type { GitTreeStatus } from '@client/lilka/features/code/hooks/useGitStat
 import { type CSSProperties, type DragEvent, type MouseEvent } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { WorkspaceGitStatusBadge } from '@/client/lilka/features/workspace-files';
 import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -142,7 +143,7 @@ export function CodeExplorerGridView({
             <Icon name="ChevL" size="sm" style={{ width: 12, height: 12 }} />
           </button>
         ) : null}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0, flex: 1, overflow: 'hidden' }}>
+        <Inline gap={2} align="center" style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
           {breadcrumbs.map((segment, index) => (
             <span key={segment.path} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
               {index > 0 ? <span aria-hidden="true">/</span> : null}
@@ -160,7 +161,7 @@ export function CodeExplorerGridView({
               </button>
             </span>
           ))}
-        </div>
+        </Inline>
       </div>
       <div style={gridBodyStyle} role="grid" aria-label={uiText('code.files.and.folders.1d130c')} onContextMenu={onRootContextMenu}>
         {isLoading && sortedItems.length === 0 ? <CodeExplorerGridSkeleton /> : null}

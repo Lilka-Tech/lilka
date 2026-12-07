@@ -8,6 +8,7 @@ import {
   type TaskLike,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 export interface TaskWorkflowStepDefinition {
   stepId: string;
@@ -48,7 +49,7 @@ export function TaskWorkflowSteps({ task, steps, activeStepId = null, currentSte
 
         const content = (
           <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Inline gap={8} align="center">
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div
                   style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
@@ -68,7 +69,7 @@ export function TaskWorkflowSteps({ task, steps, activeStepId = null, currentSte
               <span style={{ flexShrink: 0 }}>
                 <StatusChip status={status} />
               </span>
-            </div>
+            </Inline>
             {preview && (
               <div
                 style={{
@@ -89,8 +90,8 @@ export function TaskWorkflowSteps({ task, steps, activeStepId = null, currentSte
         );
 
         return (
-          <div key={step.stepId} style={{ display: 'flex', gap: 8, minWidth: 0 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 2, flexShrink: 0 }}>
+          <Inline key={step.stepId} gap={8} align="stretch" style={{ minWidth: 0 }}>
+            <Stack align="center" style={{ paddingTop: 2, flexShrink: 0 }}>
               <span
                 style={{
                   width: 10,
@@ -101,7 +102,7 @@ export function TaskWorkflowSteps({ task, steps, activeStepId = null, currentSte
                 }}
               />
               <span style={{ width: 1, flex: 1, minHeight: 34, background: 'var(--lk-border)' }} />
-            </div>
+            </Stack>
             {isInteractive ? (
               <button type="button" onClick={() => onSelectStep?.(step.stepId)} style={cardStyle}>
                 {content}
@@ -109,7 +110,7 @@ export function TaskWorkflowSteps({ task, steps, activeStepId = null, currentSte
             ) : (
               <div style={cardStyle}>{content}</div>
             )}
-          </div>
+          </Inline>
         );
       })}
     </div>

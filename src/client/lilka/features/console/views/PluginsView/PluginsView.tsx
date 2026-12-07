@@ -5,6 +5,7 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 
 export function PluginsView() {
   const [sourcePath, setSourcePath] = useState('');
@@ -107,7 +108,7 @@ export function PluginsView() {
       <section style={{ display: 'grid', gap: 16, maxWidth: 1040 }}>
         <article style={panelStyle}>
           <strong>{uiText('console.import.plugin.f99a11')}</strong>
-          <div style={{ display: 'grid', gap: 8 }}>
+          <Grid gap={8}>
             <label htmlFor="plugin-git-repo" style={labelStyle}>
               {uiText('console.github.repository.e1cf8f')}
             </label>
@@ -123,8 +124,8 @@ export function PluginsView() {
               placeholder="owner/repo ou owner/repo@tag"
               style={inputStyle}
             />
-          </div>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end' }}>
+          </Grid>
+          <Inline gap={12} wrap align="end">
             <label style={{ ...labelStyle, display: 'grid', gap: 6, flex: '1 1 320px' }}>
               <span>{uiText('console.folder.or.zip.archive.b02906')}</span>
               <input
@@ -162,12 +163,12 @@ export function PluginsView() {
             <Button type="button" onClick={inspectSource} disabled={(!sourcePath.trim() && !gitRepo.trim()) || inspect.isPending || inspectGit.isPending}>
               {uiText('components.inspect.2c1091')}
             </Button>
-          </div>
+          </Inline>
           {inspect.error || inspectGit.error || importPlugin.error || importGitPlugin.error ? (
             <p role="alert">{(inspect.error ?? inspectGit.error ?? importPlugin.error ?? importGitPlugin.error)?.message}</p>
           ) : null}
           {activeInspection ? (
-            <div style={{ display: 'grid', gap: 8 }}>
+            <Grid gap={8}>
               <div>
                 <strong>{activeInspection.name}</strong> · {activeInspection.format} · {activeInspection.version} ·{' '}
                 {activeInspection.license ?? uiText('console.no.license.declared.15c9ce')}
@@ -178,7 +179,7 @@ export function PluginsView() {
                 ) : null}
               </div>
               {gitInspection?.marketplace ? (
-                <div style={{ display: 'grid', gap: 6 }}>
+                <Grid gap={6}>
                   <span>{uiText('components.marketplace.detected.choose.the.plugin.9c3daf')}</span>
                   <select
                     className="lk-select lk-control-compact"
@@ -196,7 +197,7 @@ export function PluginsView() {
                       </option>
                     ))}
                   </select>
-                </div>
+                </Grid>
               ) : null}
               <div>
                 {activeInspection.components.map((component) => (
@@ -210,7 +211,7 @@ export function PluginsView() {
                   {diagnostic.severity}: {diagnostic.message}
                 </div>
               ))}
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Inline gap={8} wrap align="stretch">
                 <select
                   className="lk-select lk-control-compact"
                   aria-label={uiText('console.installation.scope.802827')}
@@ -248,22 +249,22 @@ export function PluginsView() {
                 >
                   {uiText('console.import.for.review.71a220')}
                 </Button>
-              </div>
-            </div>
+              </Inline>
+            </Grid>
           ) : null}
         </article>
         {plugins.isLoading ? <p>{uiText('console.loading.plugins.f84c13')}</p> : null}
         {plugins.data?.length === 0 ? <p>{uiText('console.no.imported.plugins.1035a5')}</p> : null}
         {plugins.data?.map((plugin) => (
           <article key={plugin.id} style={panelStyle}>
-            <header style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'start' }}>
+            <Inline as="header" justify="between" gap={12} align="start">
               <div>
                 <strong>{plugin.name}</strong>
                 <div style={mutedStyle}>
                   {plugin.format} · {plugin.version} · {plugin.digest.slice(0, 12)} · {plugin.scope} · {plugin.status}
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <Inline gap={6} wrap align="stretch">
                 <Button type="button" onClick={() => setExpandedPluginId(expandedPluginId === plugin.id ? null : plugin.id)}>
                   {expandedPluginId === plugin.id ? uiText('console.close.versions.9871a5') : uiText('chat.versions.0529ad')}
                 </Button>
@@ -287,8 +288,8 @@ export function PluginsView() {
                 >
                   {uiText('components.remove.plugin.460001')}
                 </Button>
-              </div>
-            </header>
+              </Inline>
+            </Inline>
             {isPluginPending(plugin.id) ? <p role="status">{uiText('console.applying.change.14899e')}</p> : null}
             {actionErrors[plugin.id] ? <p role="alert">{actionErrors[plugin.id]}</p> : null}
             {plugin.degradedReason ? <p role="alert">{plugin.degradedReason}</p> : null}
@@ -304,7 +305,7 @@ export function PluginsView() {
             {plugin.secrets.map((secret) => {
               const key = `${plugin.id}:${secret.name}`;
               return (
-                <div key={secret.name} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <Inline key={secret.name} gap={8} align="center">
                   <code>{secret.name}</code>
                   <span style={mutedStyle}>{secret.configured ? uiText('components.configured.c94bb0') : uiText('console.pending.76603d')}</span>
                   <input
@@ -327,14 +328,14 @@ export function PluginsView() {
                       {uiText('chat.remove.4bd4ea')}
                     </Button>
                   ) : null}
-                </div>
+                </Inline>
               );
             })}
             {expandedPluginId === plugin.id ? (
-              <div style={{ display: 'grid', gap: 6 }}>
+              <Grid gap={6}>
                 <strong>{uiText('chat.versions.0529ad')}</strong>
                 {versions.data?.map((version) => (
-                  <div key={version.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                  <Inline key={version.id} justify="between" gap={8} align="stretch">
                     <span>
                       {version.version} · {version.digest.slice(0, 12)} · {version.provenance}
                     </span>
@@ -349,9 +350,9 @@ export function PluginsView() {
                     ) : (
                       <span>{uiText('components.active.1b9e54')}</span>
                     )}
-                  </div>
+                  </Inline>
                 ))}
-              </div>
+              </Grid>
             ) : null}
             {plugin.diagnostics.map((diagnostic) => (
               <p key={`${diagnostic.code}-${diagnostic.message}`} role={diagnostic.severity === 'error' ? 'alert' : undefined}>

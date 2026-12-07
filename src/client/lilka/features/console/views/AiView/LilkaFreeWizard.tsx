@@ -8,6 +8,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { openExternalUrl } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
+import { Inline, Grid } from '@/client/lilka/components/ui/layout';
 
 const cardStyle: CSSProperties = {
   padding: 12,
@@ -228,7 +229,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
               <strong>{uiText('lilkaFree.acpAgents')}</strong>
               <p style={{ margin: 0, fontSize: 13 }}>{uiText('lilkaFree.acpHelp')}</p>
               {setup.data.acps.map((agent) => (
-                <div key={agent.registryId} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <Inline key={agent.registryId} align="center" gap={8} wrap>
                   <span style={{ flex: 1, minWidth: 120 }}>{agent.name}</span>
                   <Chip tone={agent.healthy ? 'ok' : 'default'}>
                     {uiText(agent.healthy ? 'components.connected.ef40db' : agent.installed ? 'lilkaFree.loginPending' : 'lilkaFree.notInstalled')}
@@ -238,20 +239,20 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
                       {uiText(installAcp.isPending ? 'lilkaFree.installing' : agent.installed ? 'lilkaFree.retry' : 'lilkaFree.installAgent')}
                     </Button>
                   )}
-                </div>
+                </Inline>
               ))}
               {installConfirm && (
-                <div style={{ display: 'grid', gap: 8 }}>
+                <Grid gap={8}>
                   <InlineStatus compact>{uiText('lilkaFree.installConsent', { name: installConfirm.name })}</InlineStatus>
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  <Inline justify="end" gap={8} align="stretch">
                     <Button variant="ghost" size="sm" disabled={installAcp.isPending} onClick={() => setInstallConfirm(null)}>
                       {uiText('lilkaFree.skip')}
                     </Button>
                     <Button variant="primary" size="sm" disabled={installAcp.isPending} onClick={() => void runConfirmedInstall()}>
                       {uiText(installAcp.isPending ? 'lilkaFree.installing' : 'lilkaFree.continue')}
                     </Button>
-                  </div>
-                </div>
+                  </Inline>
+                </Grid>
               )}
             </div>
             <Button variant="primary" disabled={busy} onClick={() => void startConnections()}>
@@ -261,13 +262,13 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
               <summary>{uiText('lilkaFree.manageKeys')}</summary>
               <div style={{ ...cardStyle, marginTop: 8 }}>
                 {setup.data.apiKeys.map((step) => (
-                  <div key={step.provider} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Inline key={step.provider} align="center" gap={8}>
                     <span style={{ flex: 1 }}>{step.displayName}</span>
                     {step.configured && <Chip tone="ok">{uiText('lilkaFree.configured')}</Chip>}
                     <Button size="sm" disabled={busy} onClick={() => startKeys([step], false)}>
                       {uiText('lilkaFree.enterKey')}
                     </Button>
-                  </div>
+                  </Inline>
                 ))}
               </div>
             </details>
@@ -281,13 +282,9 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
               <>
                 <div style={cardStyle}>
                   {report.acps.map((agent) => (
-                    <div key={agent.registryId} style={{ display: 'grid', gap: 4 }}>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
-                        }}
+                    <Grid key={agent.registryId} gap={4}>
+                      <Inline
+                        align="center" gap={8}
                       >
                         <span style={{ flex: 1 }}>{setup.data?.acps.find((step) => step.registryId === agent.registryId)?.name ?? agent.registryId}</span>
                         <Chip tone={agent.healthy ? 'ok' : 'default'}>
@@ -306,26 +303,26 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
                             {uiText(agent.installed ? 'lilkaFree.retry' : 'lilkaFree.installAgent')}
                           </Button>
                         )}
-                      </div>
+                      </Inline>
                       {(agent.installError || agent.loginError) && (
                         <InlineStatus tone="error" compact>
                           {agent.installError ?? agent.loginError}
                         </InlineStatus>
                       )}
-                    </div>
+                    </Grid>
                   ))}
                 </div>
                 {installConfirm && (
                   <div style={{ ...cardStyle, marginTop: 0 }}>
                     <InlineStatus compact>{uiText('lilkaFree.installConsent', { name: installConfirm.name })}</InlineStatus>
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                    <Inline justify="end" gap={8} align="stretch">
                       <Button variant="ghost" size="sm" disabled={installAcp.isPending} onClick={() => setInstallConfirm(null)}>
                         {uiText('lilkaFree.skip')}
                       </Button>
                       <Button variant="primary" size="sm" disabled={installAcp.isPending} onClick={() => void runConfirmedInstall()}>
                         {uiText(installAcp.isPending ? 'lilkaFree.installing' : 'lilkaFree.continue')}
                       </Button>
-                    </div>
+                    </Inline>
                   </div>
                 )}
                 <div style={cardStyle}>
@@ -430,14 +427,14 @@ function ApiKeyInput({
         value={apiKey}
         onChange={(event) => setApiKey(event.target.value)}
       />
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+      <Inline justify="end" gap={8} align="stretch">
         <Button variant="ghost" disabled={saving} onClick={onSkip}>
           {uiText('lilkaFree.skip')}
         </Button>
         <Button type="submit" variant="primary" disabled={saving || !apiKey.trim()}>
           {uiText(saving ? 'lilkaFree.savingKey' : 'lilkaFree.saveContinue')}
         </Button>
-      </div>
+      </Inline>
     </form>
   );
 }

@@ -1,4 +1,5 @@
 import { t as uiText } from '@/client/lilka/i18n';
+import { Grid } from '@/client/lilka/components/ui/layout';
 
 type RuntimeOperationPreviewInput = {
   operation: string;
@@ -21,7 +22,7 @@ export function AgentRuntimeOperationPreview({ operation }: { operation: Runtime
   return (
     <details style={{ gridColumn: '1 / -1', minWidth: 0 }}>
       <summary>{uiText('operational.inspectContract')}</summary>
-      <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+      <Grid gap={8} style={{ marginTop: 8 }}>
         {contract ? (
           <>
             <PreviewBlock title={uiText('operational.neutralRequest')} value={contract.providerNeutral} />
@@ -54,7 +55,7 @@ export function AgentRuntimeOperationPreview({ operation }: { operation: Runtime
             {operation.diagnostics.map(({ message }) => message).join('; ') || operation.status}
           </p>
         ) : null}
-      </div>
+      </Grid>
     </details>
   );
 }

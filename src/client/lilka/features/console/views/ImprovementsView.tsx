@@ -20,6 +20,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
+import { Inline } from '@/client/lilka/components/ui/layout';
 
 const embeddedPanelStyle: CSSProperties = {
   ...improvementPanelStyle,
@@ -448,12 +449,12 @@ function PreferenceRow({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="memory-feature" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20 }}>
+    <Inline className="memory-feature" align="center" justify="between" gap={20}>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>{label}</div>
         <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 4, lineHeight: 1.45 }}>{help}</div>
       </div>
       <Toggle on={checked} disabled={disabled} onChange={onChange} ariaLabel={label} />
-    </div>
+    </Inline>
   );
 }

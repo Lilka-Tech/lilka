@@ -7,6 +7,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { Stack, Inline } from '@/client/lilka/components/ui/layout';
 
 /**
  * Settings tab to manage the Computer Use per-app always-allow list. Backed by
@@ -74,7 +75,7 @@ export function ComputerUseTab() {
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <Stack gap={8}>
         {permissions.isLoading ? <InlineStatus compact>{uiText('console.loading.allowed.apps.ede3c6')}</InlineStatus> : null}
         {permissions.isError ? (
           <EmptyState
@@ -97,7 +98,7 @@ export function ComputerUseTab() {
         ) : null}
 
         {alwaysAllowed.length > 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <Stack gap={6}>
             {alwaysAllowed.map((app) => (
               <div
                 key={app}
@@ -129,14 +130,14 @@ export function ComputerUseTab() {
                 </Button>
               </div>
             ))}
-          </div>
+          </Stack>
         ) : null}
 
         {revoke.isError ? <InlineStatus tone="error">{revoke.error?.message ?? uiText('console.could.not.revoke.app.access.859d81')}</InlineStatus> : null}
-      </div>
+      </Stack>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+      <Stack gap={8}>
+        <Inline gap={8} align="end" wrap>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 200 }}>
             <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('console.app.name.7f5082')}</span>
             <input
@@ -153,10 +154,10 @@ export function ComputerUseTab() {
           <Button variant="primary" size="sm" disabled={!canAdd} onClick={() => void addApp()} leftIcon={<Icon name="Plus" size="sm" />}>
             {allow.isPending ? uiText('components.adding.6b6ddf') : uiText('components.always.allow.12eea6')}
           </Button>
-        </div>
+        </Inline>
         {blockedNotice ? <InlineStatus tone="error">{blockedNotice}</InlineStatus> : null}
         {allow.isError ? <InlineStatus tone="error">{allow.error?.message ?? uiText('console.could.not.add.the.app.96f971')}</InlineStatus> : null}
-      </div>
+      </Stack>
     </div>
   );
 }
