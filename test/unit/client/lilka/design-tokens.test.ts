@@ -53,6 +53,22 @@ function collectTailwindReferences() {
   return new Set([...config.matchAll(/var\(\s*(--[a-zA-Z0-9-]+)/g)].map((match) => match[1]));
 }
 
+/** `var(--…)` used from TS/TSX inline styles; template-composed names end in `-` and are skipped. */
+function collectComponentReferences() {
+  const referenced = new Map<string, string[]>();
+  for (const file of walk(CLIENT_ROOT, (name) => name.endsWith('.ts') || name.endsWith('.tsx'))) {
+    const source = readFileSync(file, 'utf8');
+    const relative = path.relative(CLIENT_ROOT, file);
+    for (const match of source.matchAll(/var\(\s*(--[a-zA-Z0-9-]+)/g)) {
+      if (match[1].endsWith('-')) continue;
+      const list = referenced.get(match[1]) ?? [];
+      list.push(relative);
+      referenced.set(match[1], list);
+    }
+  }
+  return referenced;
+}
+
 const isRuntime = (token: string) => RUNTIME_TOKEN_PREFIXES.some((prefix) => token.startsWith(prefix));
 
 it('every CSS custom property referenced in stylesheets is defined (or runtime-injected)', () => {
@@ -66,5 +82,13 @@ it('every CSS custom property referenced in stylesheets is defined (or runtime-i
 it('every token consumed by tailwind.config.ts is defined', () => {
   const { defined } = collectCssTokens();
   const missing = [...collectTailwindReferences()].filter((token) => !defined.has(token) && !isRuntime(token));
+  expect(missing).toEqual([]);
+});
+
+it('every CSS custom property referenced from components is defined (or runtime-injected)', () => {
+  const { defined } = collectCssTokens();
+  const missing = [...collectComponentReferences().entries()]
+    .filter(([token]) => !defined.has(token) && !isRuntime(token))
+    .map(([token, files]) => `${token} (used in ${[...new Set(files)].slice(0, 3).join(', ')})`);
   expect(missing).toEqual([]);
 });

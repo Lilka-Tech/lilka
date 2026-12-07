@@ -1,0 +1,203 @@
+/* Markdown renderers for AgentMsg / MarkdownViewer. Conditional variants are
+   classes; values computed from props (font scale, table max width, flow
+   diagram spacing) and margins already targeted by document-markdown.css stay
+   inline so the existing cascade is preserved. */
+
+.paragraph {
+  overflow-wrap: anywhere;
+}
+.paragraphChat {
+  line-height: 1.58;
+}
+.paragraphDocument {
+  line-height: 1.75;
+}
+
+.list {
+  overflow-wrap: anywhere;
+}
+.listChat {
+  margin: 4px 0 4px 18px;
+  padding: 0;
+  line-height: 1.55;
+}
+.listDocument {
+  margin: 0.4em 0 1.15em;
+  padding-left: 1.35em;
+  line-height: 1.7;
+}
+
+.listItem {
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  font-weight: 650;
+  line-height: 1.28;
+  color: var(--lk-fg);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.headingChat {
+  margin: 8px 0 3px;
+}
+.headingDocument {
+  margin: 1.35em 0 0.55em;
+}
+.headingDocumentTitle {
+  margin-top: 0.2em;
+}
+
+.codeInline {
+  font-family: var(--lk-ff-mono);
+  background: var(--lk-bg-3);
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.codeInlineChat {
+  padding: 1px 5px;
+}
+.codeInlineDocument {
+  padding: 2px 6px;
+}
+
+.codeBlock {
+  display: block;
+  font-family: var(--lk-ff-mono);
+  background: var(--lk-bg-2);
+  border: 1px solid var(--lk-border);
+  overflow-x: auto;
+  max-width: 100%;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.6;
+}
+.codeBlockChat {
+  padding: 10px;
+  border-radius: 6px;
+  margin: 6px 0;
+}
+.codeBlockDocument {
+  padding: 14px 16px;
+  border-radius: 8px;
+  margin: 1em 0 1.25em;
+}
+.codeBlockFlow {
+  padding: 0;
+  margin: 7px 0;
+  white-space: normal;
+  overflow-x: visible;
+}
+
+.tableScroll {
+  overflow-x: auto;
+  max-width: 100%;
+  margin: 8px 0 10px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+}
+.table {
+  width: 100%;
+  max-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  line-height: 1.45;
+  table-layout: fixed;
+}
+.tableHead {
+  background: var(--lk-bg-2);
+}
+.tableCell {
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--lk-border);
+  border-right: 1px solid var(--lk-border);
+  vertical-align: top;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.tableHeaderCell {
+  color: var(--lk-fg);
+  font-weight: 650;
+  text-align: left;
+  white-space: normal;
+}
+
+.strong {
+  font-weight: 600;
+}
+.emphasis {
+  font-style: italic;
+}
+.pre {
+  margin: 0;
+}
+.link {
+  color: color-mix(in srgb, var(--lk-accent) 70%, var(--lk-fg));
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+.blockquote {
+  border-left: 3px solid color-mix(in oklab, var(--lk-accent) 55%, var(--lk-border));
+  color: var(--lk-fg-2);
+}
+.blockquoteChat {
+  margin: 6px 0;
+  padding: 4px 10px;
+}
+.blockquoteDocument {
+  margin: 1.1em 0;
+  padding: 0.65em 1em;
+  background: color-mix(in oklab, var(--lk-bg-2) 70%, transparent);
+  border-radius: 0 8px 8px 0;
+}
+.rule {
+  border: 0;
+  border-top: 1px solid var(--lk-border);
+}
+.ruleChat {
+  margin: 10px 0;
+}
+.ruleDocument {
+  margin: 2em 0;
+}
+
+.flowFallback {
+  display: block;
+  padding: 10px;
+  white-space: pre-wrap;
+}
+.flowDiagram {
+  display: block;
+  padding: 0;
+  overflow-x: auto;
+  max-width: 100%;
+}
+.flowNodes {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+}
+.flowNodeRow {
+  display: contents;
+}
+.flowNode {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--lk-bg-2) 70%, transparent);
+  color: var(--lk-fg);
+  font-family: var(--lk-ff);
+  font-weight: 550;
+  line-height: 1.35;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.flowArrow {
+  display: block;
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff);
+  line-height: 1;
+}

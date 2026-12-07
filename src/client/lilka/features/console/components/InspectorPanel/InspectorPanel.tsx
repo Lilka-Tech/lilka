@@ -1,5 +1,5 @@
 import type React from 'react';
-import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Field } from '@/client/lilka/components/molecules/Field';
@@ -14,6 +14,7 @@ import { pickAgentAvatar, pickAgentColor, SYNTHETIC_END_ID, SYNTHETIC_START_ID }
 import { Stack, Grid, Inline } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './InspectorPanel.module.css';
 
 type StepKind = 'agent' | 'parallel' | 'subagency';
 type BranchKind = 'agent' | 'subagency';
@@ -43,96 +44,6 @@ export interface InspectorPanelProps {
   onStepDeleted?: () => void;
   onStepCreated?: (stepId: string) => void;
 }
-
-const sectionLabel: CSSProperties = {
-  fontSize: 11,
-  textTransform: 'uppercase',
-  letterSpacing: 0.8,
-  color: 'var(--lk-fg-4)',
-  fontWeight: 700,
-  marginBottom: 16,
-  marginTop: 8,
-};
-
-const panelStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  height: '100%',
-  overflow: 'hidden',
-};
-
-const scrollAreaStyle: CSSProperties = {
-  padding: '16px 20px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 20,
-  overflowY: 'auto',
-  flex: 1,
-};
-
-const sectionStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12,
-  paddingBottom: 20,
-  borderBottom: '1px solid var(--lk-divider)',
-};
-
-const textareaStyle: CSSProperties = {
-  ...inputStyle,
-  minHeight: 100,
-  height: 'auto',
-  padding: '10px 12px',
-  resize: 'vertical',
-  lineHeight: 1.5,
-  fontSize: 13,
-  background: 'var(--lk-bg-2)',
-  border: '1px solid var(--lk-border)',
-};
-
-const hintStyle: CSSProperties = {
-  fontSize: 11,
-  color: 'var(--lk-fg-4)',
-  marginTop: 4,
-  lineHeight: 1.4,
-};
-
-const errorStyle: CSSProperties = {
-  fontSize: 12,
-  color: 'var(--lk-err)',
-  background: 'var(--lk-err-soft)',
-  border: '1px solid var(--lk-err)',
-  borderRadius: 6,
-  padding: '8px 12px',
-  marginBottom: 16,
-};
-
-const cardStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12,
-  padding: 12,
-  borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-  border: '1px solid var(--lk-border)',
-};
-
-const typeButtonStyle: CSSProperties = {
-  height: 32,
-  borderRadius: 6,
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg-2)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: '0 12px',
-  fontSize: 11.5,
-  fontWeight: 600,
-  fontFamily: 'var(--lk-ff)',
-  cursor: 'pointer',
-  transition: 'all 0.12s',
-};
 
 function sortSteps(steps: StepResponse[]): StepResponse[] {
   return [...steps].sort((a, b) => a.id.localeCompare(b.id));
@@ -195,13 +106,7 @@ function AllowedNextStepCheckboxes({
         {options.map((candidate) => {
           const checked = selectedIds.includes(candidate.id);
           return (
-            <Text key={candidate.id} as="label" tone="secondary" style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              fontSize: 12.5,
-              cursor: 'pointer',
-            }}>
+            <Text key={candidate.id} as="label" tone="secondary" className={styles.checkOption}>
               <input
                 type="checkbox"
                 checked={checked}
@@ -214,7 +119,7 @@ function AllowedNextStepCheckboxes({
           );
         })}
         {options.length === 0 && <Text as="span" size={11} tone="subtle">{uiText('console.no.steps.available.377279')}</Text>}
-        {hint ? <div style={hintStyle}>{hint}</div> : null}
+        {hint ? <div className={styles.hint}>{hint}</div> : null}
       </Stack>
     </Field>
   );
@@ -222,9 +127,9 @@ function AllowedNextStepCheckboxes({
 
 function SelectWrap({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ position: 'relative' }}>
+    <div className={styles.selectWrap}>
       {children}
-      <Icon name="Chev" size="sm" style={{ position: 'absolute', top: 8, right: 8, color: 'var(--lk-fg-3)', pointerEvents: 'none' }} />
+      <Icon name="Chev" size="sm" className={styles.selectChevron} />
     </div>
   );
 }
@@ -590,43 +495,25 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
   };
 
   return (
-    <div style={panelStyle}>
-      <div style={scrollAreaStyle}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingBottom: 24, borderBottom: '1px solid var(--lk-divider)' }}>
-          <div
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 10,
-              background: color,
-              color: 'var(--lk-on-accent)',
-              display: 'grid',
-              placeItems: 'center',
-              fontSize: 24,
-              fontFamily: 'var(--lk-ff-mono)',
-              flexShrink: 0,
-              border: '1px solid color-mix(in oklab, var(--lk-fg) 5%, transparent)',
-            }}
-          >
+    <div className={styles.panel}>
+      <div className={styles.scrollArea}>
+        <div className={styles.header}>
+          <div className={styles.avatar} style={{ background: color }}>
             {avatar}
           </div>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <Text as="div" size={15} weight={700} tone="default" style={{
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}>
+          <div className={styles.headerIdentity}>
+            <Text as="div" size={15} weight={700} tone="default" className={styles.stepName}>
               {step.name}
             </Text>
             <Text as="div" size={12} weight={500} tone="muted">{stepKindLabel(stepKind)}</Text>
           </div>
         </div>
 
-        {errorMessage && <div style={errorStyle}>{errorMessage}</div>}
+        {errorMessage && <div className={styles.error}>{errorMessage}</div>}
         {savedMessage && <Text as="div" size={12} tone="ok" leading={1.5}>{savedMessage}</Text>}
 
-        <div style={sectionStyle}>
-          <div style={sectionLabel}>{uiText('chat.settings.cfe85a')}</div>
+        <div className={styles.section}>
+          <div className={styles.sectionLabel}>{uiText('chat.settings.cfe85a')}</div>
           <Field label={uiText('console.step.type.e36f0a')}>
             <Grid gap={8} columns={2}>
               {(['agent', 'parallel', 'subagency'] as StepKind[]).map((kind) => (
@@ -634,12 +521,8 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                   key={kind}
                   type="button"
                   onClick={() => changeKind(kind)}
-                  style={{
-                    ...typeButtonStyle,
-                    background: stepKind === kind ? 'var(--lk-accent-soft)' : typeButtonStyle.background,
-                    color: stepKind === kind ? 'var(--lk-accent)' : typeButtonStyle.color,
-                    borderColor: stepKind === kind ? 'var(--lk-accent)' : 'var(--lk-border)',
-                  }}
+                  className={styles.typeButton}
+                  data-active={stepKind === kind}
                 >
                   {stepKindLabel(kind)}
                 </button>
@@ -658,8 +541,8 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
           </Field>
         </div>
 
-        <div style={sectionStyle}>
-          <div style={sectionLabel}>{uiText('console.execution.52a6ac')}</div>
+        <div className={styles.section}>
+          <div className={styles.sectionLabel}>{uiText('console.execution.52a6ac')}</div>
           {stepKind === 'agent' && (
             <>
               <Field label={uiText('console.responsible.agent.06aeaf')}>
@@ -700,7 +583,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                   value={task}
                   onChange={(event) => setTask(event.target.value)}
                   onBlur={commitTextFields}
-                  style={textareaStyle}
+                  className={styles.textarea}
                   placeholder={uiText('console.describe.what.this.agent.should.do.in.this.step.526009')}
                 />
               </Field>
@@ -732,7 +615,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                   value={task}
                   onChange={(event) => setTask(event.target.value)}
                   onBlur={commitTextFields}
-                  style={textareaStyle}
+                  className={styles.textarea}
                   placeholder={uiText('console.describe.what.this.team.should.deliver.093800')}
                 />
               </Field>
@@ -744,7 +627,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
               <Text as="div" size={12} tone="muted" leading={1.5}>
                 {uiText('console.these.members.will.execute.their.tasks.simultaneously.6c0032')}
               </Text>
-              {parallelChildren.length === 0 ? <div style={hintStyle}>{uiText('console.no.parallel.members.added.256392')}</div> : null}
+              {parallelChildren.length === 0 ? <div className={styles.hint}>{uiText('console.no.parallel.members.added.256392')}</div> : null}
               {parallelChildren.map((branch) => (
                 <ParallelBranchEditor
                   key={branch.id}
@@ -760,8 +643,8 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                 />
               ))}
 
-              <div style={{ padding: 12, background: 'var(--lk-bg-2)', borderRadius: 8, border: '1px dashed var(--lk-border)', display: 'grid', gap: 12 }}>
-                <Text as="div" size={11} weight={700} tone="subtle" style={{ textTransform: 'uppercase' }}>
+              <div className={styles.branchCard}>
+                <Text as="div" size={11} weight={700} tone="subtle" className={styles.uppercaseLabel}>
                   {uiText('console.new.parallel.member.446a72')}
                 </Text>
                 <Field label={uiText('console.type.6cc619')}>
@@ -819,7 +702,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                     aria-label={uiText('console.branch.task.to.add.ecf863')}
                     value={branchDraft.task}
                     onChange={(event) => setBranchDraft((current) => ({ ...current, task: event.target.value }))}
-                    style={{ ...textareaStyle, minHeight: 60 }}
+                    className={`${styles.textarea} ${styles.textareaCompact}`}
                   />
                 </Field>
                 <Button size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => void addParallelBranch()} disabled={canCreate}>
@@ -846,11 +729,11 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
           )}
         </div>
 
-        <div style={sectionStyle}>
-          <div style={sectionLabel}>{uiText('components.structure.c582a1')}</div>
-          <Panel as="div" tone="muted" radius={8} padding={12} style={{ display: 'grid', gap: 12 }}>
+        <div className={styles.section}>
+          <div className={styles.sectionLabel}>{uiText('components.structure.c582a1')}</div>
+          <Panel as="div" tone="muted" radius={8} padding={12} className={styles.structurePanel}>
             <Inline align="center" gap={8}>
-              <Icon name="Plus" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
+              <Icon name="Plus" size="sm" className={styles.mutedIcon} />
               <Text as="div" size={13} weight={700}>{uiText('console.insert.next.step.03cd55')}</Text>
             </Inline>
             <Field label={uiText('console.type.6cc619')}>
@@ -874,7 +757,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
               leftIcon={<Icon name="Plus" size="sm" />}
               onClick={() => void addNextStep()}
               disabled={canCreate}
-              style={{ width: '100%' }}
+              className={styles.fullWidthButton}
             >
               {uiText('console.add.step.a16098')}
             </Button>
@@ -886,11 +769,11 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
             leftIcon={<Icon name="Trash" size="sm" />}
             disabled={deleteStep.isPending || !canDeleteStep}
             onClick={() => deleteStep.mutate(step.id)}
-            style={{ color: 'var(--lk-err)', justifyContent: 'center', marginTop: 8 }}
+            className={styles.deleteButton}
           >
             {uiText('console.remove.this.step.5508ca')}
           </Button>
-          {!canDeleteStep ? <div style={hintStyle}>{uiText('console.remove.the.internal.members.before.deleting.this.parallel.group.75003f')}</div> : null}
+          {!canDeleteStep ? <div className={styles.hint}>{uiText('console.remove.the.internal.members.before.deleting.this.parallel.group.75003f')}</div> : null}
         </div>
       </div>
     </div>
@@ -937,7 +820,7 @@ function AddStepFields({
             aria-label={uiText('console.new.step.task.4a8bb5')}
             value={draft.task}
             onChange={(event) => setDraft((current) => ({ ...current, task: event.target.value }))}
-            style={textareaStyle}
+            className={styles.textarea}
           />
         </Field>
         <AllowedNextStepCheckboxes
@@ -974,7 +857,7 @@ function AddStepFields({
             aria-label={uiText('console.new.step.task.4a8bb5')}
             value={draft.task}
             onChange={(event) => setDraft((current) => ({ ...current, task: event.target.value }))}
-            style={textareaStyle}
+            className={styles.textarea}
           />
         </Field>
         <AllowedNextStepCheckboxes
@@ -1043,7 +926,7 @@ function AddStepFields({
           aria-label={uiText('components.first.branch.task.ef5496')}
           value={draft.branchTask}
           onChange={(event) => setDraft((current) => ({ ...current, branchTask: event.target.value }))}
-          style={textareaStyle}
+          className={styles.textarea}
         />
       </Field>
       <AllowedNextStepCheckboxes
@@ -1084,10 +967,10 @@ function ParallelBranchEditor({
   const label = branchKind === 'subagency' ? agencyMap.get(branch.subAgencyId ?? '')?.name : agentMap.get(branch.agentId ?? '')?.name;
 
   return (
-    <div style={cardStyle}>
+    <div className={styles.card}>
       <Inline align="center" gap={8}>
-        <Icon name={branchKind === 'subagency' ? 'Layers' : 'Agents'} size="sm" style={{ color: 'var(--lk-fg-3)' }} />
-        <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <Icon name={branchKind === 'subagency' ? 'Layers' : 'Agents'} size="sm" className={styles.mutedIcon} />
+        <div className={styles.branchLabel}>
           {label ?? branch.name}
         </div>
         <Button
@@ -1131,7 +1014,7 @@ function ParallelBranchEditor({
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           onBlur={() => onTaskBlur(description)}
-          style={textareaStyle}
+          className={styles.textarea}
         />
       </Field>
     </div>
@@ -1164,37 +1047,27 @@ function PipelineEntryPanel({
   onSubmit: () => void;
 }) {
   return (
-    <div style={panelStyle}>
-      <div style={sectionLabel}>Pipeline</div>
+    <div className={styles.panel}>
+      <div className={styles.sectionLabel}>Pipeline</div>
       <Grid gap={8}>
         <Inline align="center" gap={10}>
-          <Text
-            as="div" tone="accent" style={{
-              width: 36,
-              height: 36,
-              borderRadius: 8,
-              background: 'var(--lk-accent-soft)',
-              display: 'grid',
-              placeItems: 'center',
-              flexShrink: 0,
-            }}
-          >
+          <Text as="div" tone="accent" className={styles.entryIcon}>
             <Icon name="Branch" size="md" />
           </Text>
-          <div style={{ minWidth: 0 }}>
+          <div className={styles.entryTitleColumn}>
             <Text as="div" size={14} weight={700}>{title}</Text>
-            <Text as="div" tone="muted" style={{ fontSize: 11.5 }}>{uiText('console.input.steps.output.e96395')}</Text>
+            <Text as="div" tone="muted" className={styles.entrySubtitle}>{uiText('console.input.steps.output.e96395')}</Text>
           </div>
         </Inline>
         <Text as="div" size={12} tone="muted" leading={1.45}>{message}</Text>
       </Grid>
 
-      {errorMessage ? <div style={errorStyle}>{errorMessage}</div> : null}
+      {errorMessage ? <div className={styles.error}>{errorMessage}</div> : null}
 
-      <div style={{ ...cardStyle, background: 'var(--lk-panel)' }}>
+      <div className={`${styles.card} ${styles.entryCard}`}>
         <Inline align="center" gap={8}>
-          <Icon name="Plus" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
-          <div style={{ fontSize: 12.5, fontWeight: 700 }}>{actionLabel}</div>
+          <Icon name="Plus" size="sm" className={styles.mutedIcon} />
+          <div className={styles.entryActionLabel}>{actionLabel}</div>
         </Inline>
         <Field label={uiText('console.step.type.866c69')}>
           <SelectWrap>

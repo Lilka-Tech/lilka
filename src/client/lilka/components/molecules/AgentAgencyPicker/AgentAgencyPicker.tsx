@@ -5,8 +5,8 @@ import { trpc } from '@/client/lilka/service';
 import { Button } from '../../atoms/Button';
 import { Icon } from '../../atoms/Icon';
 import { EntityIdentityBadge } from '../EntityIdentityBadge';
-import { inputStyle } from '../inputStyle';
 import { buildEntry, type PickerEntry, type PickerKind } from './AgentAgencyPicker.helpers';
+import styles from './AgentAgencyPicker.module.css';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
@@ -16,7 +16,6 @@ export type { PickerKind } from './AgentAgencyPicker.helpers';
 type PickerAgent = { id: string; name: string; description?: string | null };
 type PickerAgency = { id: string; name: string; steps?: unknown[] | null };
 
-const PICKER_BACKDROP_Z_INDEX = 'calc(var(--lk-z-dropdown) - 1)';
 const PICKER_PANEL_Z_INDEX = 'var(--lk-z-dropdown)';
 
 export interface AgentAgencyPickerValue {
@@ -124,7 +123,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
   }, [open, updateFloatingStyle]);
 
   return (
-    <div style={{ position: 'relative', width: fullWidth ? '100%' : undefined, minWidth: 0 }}>
+    <div className={styles.root} style={{ width: fullWidth ? '100%' : undefined }}>
       <Button
         ref={triggerRef}
         type="button"
@@ -147,30 +146,23 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
         {selected ? (
           <>
             <EntityIdentityBadge kind={selected.kind} name={selected.name} size="sm" style={{ width: 24, height: 24, fontSize: 10 }} />
-            <Stack align="start" style={{ minWidth: 0, flex: 1, lineHeight: 1.15 }}>
-              <span style={{ fontWeight: 650, minWidth: 0, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {selected.name}
-              </span>
-              <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{kindLabel(selected.kind)}</span>
+            <Stack align="start" className={styles.selectedStack}>
+              <span className={styles.entityName}>{selected.name}</span>
+              <span className={styles.entityKind}>{kindLabel(selected.kind)}</span>
             </Stack>
           </>
         ) : (
-          <Text as="span" tone="muted" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <Text as="span" tone="muted" className={styles.truncated}>
             {isLoading ? uiText('components.loading.bca482') : uiText('components.choose.an.agent.or.agency.da064b')}
           </Text>
         )}
-        <Icon name="Chev" size="sm" style={{ color: 'var(--lk-fg-3)', marginLeft: 'auto' }} />
+        <Icon name="Chev" size="sm" className={styles.triggerChevron} />
       </Button>
 
       {open &&
         createPortal(
           <>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label={uiText('components.close.picker.de9489')}
-              style={{ position: 'fixed', inset: 0, zIndex: PICKER_BACKDROP_Z_INDEX, background: 'transparent', border: 0, padding: 0, cursor: 'default' }}
-            />
+            <button type="button" onClick={() => setOpen(false)} aria-label={uiText('components.close.picker.de9489')} className={styles.backdrop} />
             <Panel
               as="div"
               role="listbox"
@@ -185,17 +177,12 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
               tone="solid"
               radius={10}
               padding={6}
-              style={{
-                ...floatingStyle,
-                visibility: floatingStyle ? 'visible' : 'hidden',
-                boxShadow: 'var(--lk-sh-pop, var(--lk-sh-3))',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 4,
-              }}
+              className={styles.pickerPanel}
+              data-hidden={!floatingStyle}
+              style={floatingStyle ?? undefined}
             >
-              <div style={{ position: 'relative', marginBottom: 2, flex: '0 0 auto' }}>
-                <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
+              <div className={styles.searchWrap}>
+                <Icon name="Search" size="sm" className={styles.searchIcon} />
                 <input
                   /* biome-ignore lint/a11y/noAutofocus: popover input deserves immediate focus on open */
                   autoFocus
@@ -203,16 +190,12 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={uiText('components.search.agents.or.agencies.cbcc86')}
                   aria-label={uiText('components.search.agents.or.agencies.cbcc86')}
-                  style={{ ...inputStyle, paddingLeft: 28, background: 'var(--lk-bg-2)', width: '100%' }}
+                  className={styles.searchInput}
                 />
               </div>
 
-              <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 1, minHeight: 0 }}>
-                {filtered.length === 0 && (
-                  <div style={{ padding: 12, fontSize: 11.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
-                    {isLoading ? uiText('components.loading.bca482') : uiText('components.no.results.0a46d4')}
-                  </div>
-                )}
+              <div className={styles.list}>
+                {filtered.length === 0 && <div className={styles.empty}>{isLoading ? uiText('components.loading.bca482') : uiText('components.no.results.0a46d4')}</div>}
                 {filtered.map((x) => {
                   const active = value?.id === x.id && value?.kind === x.kind;
                   return (
@@ -223,35 +206,17 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
                         onChange({ kind: x.kind, id: x.id });
                         setOpen(false);
                       }}
-                      style={pickerRowStyle(active)}
+                      className={styles.row}
+                      data-active={active}
                     >
                       <EntityIdentityBadge kind={x.kind} name={x.name} size="sm" />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          style={{
-                            fontWeight: 600,
-                            fontSize: 12.5,
-                            color: active ? 'var(--lk-accent)' : 'var(--lk-fg)',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {x.name}
-                        </div>
-                        <div
-                          style={{
-                            fontSize: 10.5,
-                            color: 'var(--lk-fg-3)',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
+                      <div className={styles.rowMain}>
+                        <div className={styles.rowName}>{x.name}</div>
+                        <div className={styles.rowRole}>
                           {kindLabel(x.kind)} · {x.role}
                         </div>
                       </div>
-                      {active && <Icon name="Check" size="sm" style={{ color: 'var(--lk-accent)' }} />}
+                      {active && <Icon name="Check" size="sm" className={styles.rowCheck} />}
                     </button>
                   );
                 })}
@@ -266,20 +231,4 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
 
 function kindLabel(kind: PickerKind): string {
   return kind === 'agency' ? uiText('components.agency.0a20ba') : uiText('components.agent.354b2d');
-}
-
-function pickerRowStyle(active: boolean): CSSProperties {
-  return {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 10,
-    padding: '8px 9px',
-    borderRadius: 7,
-    border: '1px solid transparent',
-    background: active ? 'var(--lk-accent-soft)' : 'transparent',
-    color: 'var(--lk-fg)',
-    cursor: 'pointer',
-    textAlign: 'left',
-    fontFamily: 'inherit',
-  };
 }

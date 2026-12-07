@@ -84,6 +84,29 @@ Rules:
 - Icons come from `components/atoms/Icon` (`iconMap`). Do not import icon sets
   directly in features (`test/unit/client/lilka/icon-imports.test.ts` enforces it).
 
+## Customization contract
+
+The app is themeable in three independent dimensions. Components must stay
+neutral so every dimension can change without touching them.
+
+- **Color themes** only set `--lk-*` tokens at runtime
+  (`applyThemeSurfaceTokens`). Surface tokens are split into a solid base
+  (`--lk-*-solid`) and a translucent glass paint. A component that hardcodes a
+  color opts out of theming; a component that reads a token adapts to any theme.
+  Missing tokens fall back to `:root` defaults, so themes may be partial.
+- **Backgrounds** render behind the interface (`BackgroundCanvas`). Chrome may be
+  translucent; reading and content surfaces use the solid tokens so text stays
+  legible over any wallpaper. Respect `prefers-reduced-transparency` and the
+  user's readability preferences.
+- **Icon themes** replace file and folder icons through
+  `resolveAppearanceFileIcon`. UI glyphs always come from the `Icon` registry;
+  never render an inline SVG in a feature.
+- **Readability preferences** (font size, density, motion) are injected as
+  `--lk-chat-*` variables. Text that must scale with them uses those variables
+  or `em`, never a fixed px size that ignores the preference.
+- Components must not assume a light or dark background, a specific accent, or
+  that a custom theme matches the default palette.
+
 ## Interaction
 
 - Every interactive element has: default, hover, focus-visible, active, disabled,

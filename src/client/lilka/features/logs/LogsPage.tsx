@@ -1,9 +1,8 @@
-import { type CSSProperties, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
 import { TopBar } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -11,6 +10,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { trpc } from '@/client/lilka/service';
+import styles from './LogsPage.module.css';
 
 type LogFilter = 'all' | 'running' | 'error' | 'done' | 'chat';
 
@@ -24,105 +24,6 @@ interface TimelineEvent {
   filter: LogFilter;
   source: 'task' | 'step' | 'conversation';
 }
-
-const rootStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  flexDirection: 'row',
-  height: '100%',
-  background: 'var(--lk-bg)',
-  overflow: 'hidden',
-};
-
-const mainStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
-  display: 'flex',
-  flexDirection: 'column',
-};
-
-const bodyStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  minWidth: 0,
-  overflow: 'auto',
-  padding: '16px 20px 20px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 14,
-};
-
-const statsGridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-  gap: 10,
-};
-
-const statStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-panel)',
-  borderRadius: 8,
-  padding: 12,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 4,
-};
-
-const timelineStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-panel)',
-  borderRadius: 8,
-  overflow: 'hidden',
-  minWidth: 0,
-};
-
-const timelineHeaderStyle: CSSProperties = {
-  minHeight: 52,
-  padding: '9px 14px',
-  borderBottom: '1px solid var(--lk-border)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 12,
-};
-
-const eventRowStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: '24px minmax(0, 1fr) minmax(92px, auto)',
-  gap: 10,
-  padding: '12px 14px',
-  borderBottom: '1px solid var(--lk-border)',
-  alignItems: 'start',
-  minWidth: 0,
-};
-
-const sidebarStyle: CSSProperties = {
-  padding: 12,
-  overflowY: 'auto',
-  flex: 1,
-  minHeight: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 14,
-};
-
-const filterButtonStyle: CSSProperties = {
-  width: '100%',
-  justifyContent: 'flex-start',
-  minHeight: 44,
-};
-
-const actionButtonStyle: CSSProperties = {
-  minHeight: 44,
-};
-
-const searchInputStyle: CSSProperties = {
-  ...inputStyle,
-  height: 44,
-  minHeight: 44,
-};
 
 const logsResponsiveCss = `
   @media (max-width: 760px) {
@@ -255,11 +156,11 @@ export function LogsPage() {
   };
 
   return (
-    <div style={rootStyle}>
+    <div className={styles.root}>
       <style>{logsResponsiveCss}</style>
       <WorkspaceSidebar title="Logs" icon="File" ariaLabel={uiText('logs.logs.navigation.c634bc')}>
-        <aside style={sidebarStyle} aria-label={uiText('components.log.filters.f77247')}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <aside className={styles.sidebar} aria-label={uiText('components.log.filters.f77247')}>
+          <div className={styles.filterList}>
             {filterOptions.map((option) => {
               const active = filter === option.id;
               return (
@@ -269,7 +170,7 @@ export function LogsPage() {
                   size="sm"
                   leftIcon={<Icon name={option.icon} size="sm" />}
                   onClick={() => setFilter(option.id)}
-                  style={filterButtonStyle}
+                  className={styles.filterButton}
                   aria-pressed={active}
                 >
                   {option.label}
@@ -280,7 +181,7 @@ export function LogsPage() {
         </aside>
       </WorkspaceSidebar>
 
-      <main className="lk-logs-main" style={mainStyle} aria-label={uiText('components.operational.logs.b1cde8')}>
+      <main className={`lk-logs-main ${styles.main}`} aria-label={uiText('components.operational.logs.b1cde8')}>
         <h1 className="lk-sr-only">{uiText('components.operational.logs.b1cde8')}</h1>
         <TopBar
           icon="File"
@@ -288,34 +189,34 @@ export function LogsPage() {
           subtitle={uiText('logs.recent.tasks.agency.steps.and.conversations.f6b048')}
           ariaLabel={uiText('logs.operational.logs.header.6f7f04')}
           right={
-            <div className="lk-logs-search" style={{ position: 'relative', minWidth: 220, width: 'min(360px, 34vw)' }}>
-              <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
+            <div className={`lk-logs-search ${styles.searchWrap}`}>
+              <Icon name="Search" size="sm" className={styles.searchIcon} />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={uiText('logs.search.tasks.agents.or.conversations.cf8426')}
                 aria-label={uiText('logs.search.logs.4afcbb')}
-                style={{ ...searchInputStyle, paddingLeft: 28 }}
+                className={styles.searchInput}
               />
             </div>
           }
         />
 
-        <div className="lk-logs-body" style={bodyStyle}>
-          <div style={statsGridStyle}>
+        <div className={`lk-logs-body ${styles.body}`}>
+          <div className={styles.statsGrid}>
             <LogStat label="Tasks" value={stats.tasks} />
             <LogStat label={uiText('components.active.5aa11a')} value={stats.running} />
             <LogStat label={uiText('components.errors.009530')} value={stats.errors} tone={stats.errors > 0 ? 'error' : undefined} />
             <LogStat label={uiText('components.conversations.86d0e6')} value={stats.conversations} />
           </div>
 
-          <section style={timelineStyle} aria-label={uiText('components.event.timeline.47ba3e')}>
-            <div className="lk-logs-timeline-header" style={timelineHeaderStyle}>
-              <h2 style={{ margin: 0, color: 'var(--lk-fg)', fontSize: 13, fontWeight: 650 }}>{uiText('components.recent.activity.0b7b17')}</h2>
+          <section className={styles.timeline} aria-label={uiText('components.event.timeline.47ba3e')}>
+            <div className={`lk-logs-timeline-header ${styles.timelineHeader}`}>
+              <h2 className={styles.timelineTitle}>{uiText('components.recent.activity.0b7b17')}</h2>
               <Button
                 variant="ghost"
                 size="sm"
-                style={actionButtonStyle}
+                className={styles.actionButton}
                 leftIcon={<Icon name="Refresh" size="sm" />}
                 disabled={isLoading}
                 onClick={refetchAll}
@@ -343,14 +244,14 @@ export function LogsPage() {
             )}
             {hasBlockingError && !isLoading && (
               <EmptyState icon="Flag" title={uiText('logs.could.not.load.activity.ad9b03')} description={recovery.blocking} tone="error" role="alert">
-                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
-                  <Button variant="default" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Refresh" size="sm" />} onClick={refetchAll}>
+                <div className={styles.emptyActions}>
+                  <Button variant="default" size="sm" className={styles.actionButton} leftIcon={<Icon name="Refresh" size="sm" />} onClick={refetchAll}>
                     {uiText('components.try.again.04fc24')}
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
-                    style={actionButtonStyle}
+                    className={styles.actionButton}
                     leftIcon={<Icon name="Settings" size="sm" />}
                     onClick={() => navigate('/console/intelligence/catalog')}
                   >
@@ -370,14 +271,14 @@ export function LogsPage() {
                 }
               >
                 {timeline.length === 0 ? (
-                  <Button variant="default" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Refresh" size="sm" />} onClick={refetchAll}>
+                  <Button variant="default" size="sm" className={styles.actionButton} leftIcon={<Icon name="Refresh" size="sm" />} onClick={refetchAll}>
                     {uiText('logs.refresh.timeline.1a9a52')}
                   </Button>
                 ) : (
                   <Button
                     variant="ghost"
                     size="sm"
-                    style={actionButtonStyle}
+                    className={styles.actionButton}
                     leftIcon={<Icon name="List" size="sm" />}
                     onClick={() => {
                       setFilter('all');
@@ -421,16 +322,16 @@ function RecoveryBanner({
   onShowErrors: () => void;
 }) {
   return (
-    <InlineStatus tone="error" icon="Flag" title={title} role="status" style={{ margin: '10px 14px', color: 'var(--lk-fg-2)' }}>
-      <span style={{ color: 'var(--lk-fg-2)' }}>{description}</span>
-      <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, paddingTop: 6 }}>
-        <Button variant="default" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Refresh" size="sm" />} onClick={onRetry}>
+    <InlineStatus tone="error" icon="Flag" title={title} role="status" className={styles.recoveryBanner} style={{ color: 'var(--lk-fg-2)' }}>
+      <span className={styles.recoveryDescription}>{description}</span>
+      <span className={styles.recoveryBannerActions}>
+        <Button variant="default" size="sm" className={styles.actionButton} leftIcon={<Icon name="Refresh" size="sm" />} onClick={onRetry}>
           {uiText('components.try.again.04fc24')}
         </Button>
-        <Button variant="ghost" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Flag" size="sm" />} onClick={onShowErrors}>
+        <Button variant="ghost" size="sm" className={styles.actionButton} leftIcon={<Icon name="Flag" size="sm" />} onClick={onShowErrors}>
           {uiText('components.view.errors.2e62eb')}
         </Button>
-        <Button variant="ghost" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Settings" size="sm" />} onClick={onOpenConfig}>
+        <Button variant="ghost" size="sm" className={styles.actionButton} leftIcon={<Icon name="Settings" size="sm" />} onClick={onOpenConfig}>
           {uiText('components.open.settings.a6fc79')}
         </Button>
       </span>
@@ -441,73 +342,38 @@ function RecoveryBanner({
 function TimelineRow({ event, last, onOpenConfig, onShowErrors }: { event: TimelineEvent; last: boolean; onOpenConfig: () => void; onShowErrors: () => void }) {
   const recovery = event.status === 'error' ? describeTimelineFailure(event) : null;
   return (
-    <div className="lk-logs-event-row" style={{ ...eventRowStyle, borderBottom: last ? 0 : eventRowStyle.borderBottom }}>
-      <div style={{ color: iconColor(event.status), paddingTop: 1 }}>
+    <div className={`lk-logs-event-row ${styles.eventRow}`} data-last={last}>
+      <div className={styles.eventIcon} style={{ color: iconColor(event.status) }}>
         <Icon name={event.source === 'conversation' ? 'Chat' : event.source === 'step' ? 'Branch' : 'File'} size="sm" />
       </div>
-      <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-          <div
-            style={{ color: 'var(--lk-fg)', fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-            title={event.title}
-          >
+      <div className={styles.eventContent}>
+        <div className={styles.eventTitleRow}>
+          <div className={styles.eventTitle} title={event.title}>
             {event.title}
           </div>
           {event.source === 'conversation' ? <Chip tone="info">chat</Chip> : <StatusChip status={event.status} />}
         </div>
-        <div className="lk-mono" style={{ color: 'var(--lk-fg-4)', fontSize: 10.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {event.subtitle}
-        </div>
-        <div
-          style={{
-            color: 'var(--lk-fg-3)',
-            fontSize: 11.5,
-            lineHeight: 1.45,
-            maxHeight: recovery ? 52 : 34,
-            overflow: 'hidden',
-            overflowWrap: 'anywhere',
-            wordBreak: 'break-word',
-          }}
-          title={event.detail}
-        >
+        <div className={`lk-mono ${styles.eventSubtitle}`}>{event.subtitle}</div>
+        <div className={styles.eventDetail} style={{ maxHeight: recovery ? 52 : 34 }} title={event.detail}>
           {event.detail}
         </div>
         {recovery && (
-          <div
-            style={{
-              marginTop: 4,
-              border: '1px solid color-mix(in oklab, var(--lk-err) 30%, var(--lk-border))',
-              background: 'var(--lk-err-soft)',
-              borderRadius: 6,
-              padding: 8,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 5,
-              color: 'var(--lk-fg-2)',
-              fontSize: 11.5,
-              lineHeight: 1.45,
-              overflowWrap: 'anywhere',
-            }}
-          >
-            <div style={{ color: 'var(--lk-fg)', fontWeight: 650 }}>{recovery.what}</div>
+          <div className={styles.recoveryBox}>
+            <div className={styles.recoveryWhat}>{recovery.what}</div>
             <div>{recovery.why}</div>
             <div>{recovery.next}</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, paddingTop: 2 }}>
-              <Button variant="default" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Flag" size="sm" />} onClick={onShowErrors}>
+            <div className={styles.recoveryActions}>
+              <Button variant="default" size="sm" className={styles.actionButton} leftIcon={<Icon name="Flag" size="sm" />} onClick={onShowErrors}>
                 {uiText('components.view.errors.2e62eb')}
               </Button>
-              <Button variant="ghost" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Settings" size="sm" />} onClick={onOpenConfig}>
+              <Button variant="ghost" size="sm" className={styles.actionButton} leftIcon={<Icon name="Settings" size="sm" />} onClick={onOpenConfig}>
                 {uiText('components.open.settings.a6fc79')}
               </Button>
             </div>
           </div>
         )}
       </div>
-      <time
-        className="lk-mono lk-logs-event-time"
-        dateTime={dateTimeAttribute(event.timestamp)}
-        style={{ color: 'var(--lk-fg-4)', fontSize: 10.5, whiteSpace: 'nowrap' }}
-      >
+      <time className={`lk-mono lk-logs-event-time ${styles.eventTime}`} dateTime={dateTimeAttribute(event.timestamp)}>
         {formatDate(event.timestamp)}
       </time>
     </div>
@@ -516,9 +382,9 @@ function TimelineRow({ event, last, onOpenConfig, onShowErrors }: { event: Timel
 
 function LogStat({ label, value, tone }: { label: string; value: number; tone?: 'error' }) {
   return (
-    <div style={{ ...statStyle, borderColor: tone === 'error' ? 'var(--lk-err)' : 'var(--lk-border)' }}>
-      <div style={{ color: 'var(--lk-fg-4)', fontSize: 11, fontWeight: 700 }}>{label}</div>
-      <div style={{ color: tone === 'error' ? 'var(--lk-err)' : 'var(--lk-fg)', fontSize: 22, fontWeight: 700, fontFamily: 'var(--lk-ff-mono)' }}>{value}</div>
+    <div className={styles.stat} data-tone={tone}>
+      <div className={styles.statLabel}>{label}</div>
+      <div className={styles.statValue}>{value}</div>
     </div>
   );
 }

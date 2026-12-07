@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -16,6 +16,7 @@ import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { providerDiagnosticCopy } from './provider-diagnostic-copy';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './ProvidersTab.module.css';
 
 type AuthFieldTarget = 'header' | 'query' | 'body';
 
@@ -427,10 +428,10 @@ export function ProvidersTab() {
   const editingProvider = editingId ? providerList.find((p) => p.id === editingId) : null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div className={styles.tabRoot}>
       <div>
         <Text as="div" size={13} weight={600}>Providers</Text>
-        <Text as="div" tone="muted" leading={1.45} style={{ fontSize: 11.5 }}>
+        <Text as="div" tone="muted" leading={1.45} className={styles.tabHint}>
           {uiText('console.configure.endpoints.keys.and.authentication.fields.for.built.in.c677f8')}
         </Text>
       </div>
@@ -542,8 +543,8 @@ function ProviderEditDialog({
       pending={isPending}
       width={640}
       title={
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-          <Icon name="Tool" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} aria-hidden />
+        <span className={styles.dialogTitle}>
+          <Icon name="Tool" size="sm" className={styles.dialogTitleIcon} aria-hidden />
           {title}
         </span>
       }
@@ -582,50 +583,31 @@ function ProviderForm({
     setField('authFields', next);
   };
 
-  const shellStyle: CSSProperties = embedded
-    ? { display: 'flex', flexDirection: 'column', gap: 8 }
-    : {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 8,
-        padding: 10,
-        border: '1px solid var(--lk-border)',
-        borderRadius: 'var(--lk-r-sm)',
-      };
-
   return (
-    <div style={shellStyle}>
+    <div className={embedded ? styles.formShell : `${styles.formShell} ${styles.formShellBoxed}`}>
       {title ? <Text as="div" size={12} weight={600}>{title}</Text> : null}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
-          gap: 8,
-        }}
-      >
+      <div className={styles.formGrid}>
         <Field
           label={uiText('console.provider.name.c734ce')}
           hint={nameReadOnly ? uiText('console.the.name.identifies.this.system.integration.and.cannot.be.ad8148') : undefined}
         >
           <input
-            className={INPUT_CLASS}
+            className={`${INPUT_CLASS} ${styles.controlFull}`}
             aria-label={uiText('console.provider.name.c734ce')}
             placeholder={uiText('components.my.api.17d6db')}
             readOnly={nameReadOnly}
             aria-required="true"
             value={draft.name}
             onChange={(e) => setField('name', e.target.value)}
-            style={{ width: '100%', minWidth: 0 }}
           />
         </Field>
         <Field label="Base URL">
           <input
-            className={INPUT_CLASS}
+            className={`${INPUT_CLASS} ${styles.controlFull}`}
             aria-label={uiText('components.provider.base.url.00da8b')}
             placeholder="https://host/v1"
             value={draft.baseUrl}
             onChange={(e) => setField('baseUrl', e.target.value)}
-            style={{ width: '100%', minWidth: 0 }}
           />
         </Field>
         <Field label={uiText('console.token.based.billing.052836')}>
@@ -644,35 +626,20 @@ function ProviderForm({
       </div>
       <Field label={uiText('console.default.api.key.438fd6')} hint={uiText('components.optional.use.when.the.provider.accepts.authorization.bearer.c91e95')}>
         <input
-          className={INPUT_CLASS}
+          className={`${INPUT_CLASS} ${styles.controlFull}`}
           type="password"
           aria-label={uiText('console.default.api.key.438fd6')}
           placeholder={uiText('components.paste.the.key.or.leave.blank.ec436a')}
           value={draft.apiKey}
           onChange={(e) => setField('apiKey', e.target.value)}
-          style={{ width: '100%', minWidth: 0 }}
         />
       </Field>
 
-      <fieldset
-        style={{
-          border: '1px solid var(--lk-border)',
-          borderRadius: 8,
-          padding: 12,
-        }}
-      >
+      <fieldset className={styles.authFieldset}>
         <legend>{uiText('settings.providers.additionalKeys.title')}</legend>
         <Text as="p" size={12}>{uiText('settings.providers.additionalKeys.help')}</Text>
         {draft.credentials.map((credential) => (
-          <div
-            key={credential.id}
-            style={{
-              display: 'flex',
-              gap: 8,
-              marginBottom: 8,
-              flexWrap: 'wrap',
-            }}
-          >
+          <div key={credential.id} className={styles.credentialRow}>
             <input
               className={INPUT_CLASS}
               aria-label={uiText('settings.providers.additionalKeys.nameLabel')}
@@ -722,7 +689,7 @@ function ProviderForm({
         <Inline
           align="center" justify="between" gap={8} wrap
         >
-          <Text as="div" weight={600} tone="secondary" style={{ fontSize: 11.5 }}>{uiText('console.authentication.fields.5f143d')}</Text>
+          <Text as="div" weight={600} tone="secondary" className={styles.fieldGroupTitle}>{uiText('console.authentication.fields.5f143d')}</Text>
           <Button
             variant="ghost"
             size="sm"
@@ -736,16 +703,7 @@ function ProviderForm({
           <InlineStatus compact>{uiText('console.configured.fields.are.preserved.when.their.secret.value.is.710765')}</InlineStatus>
         ) : null}
         {draft.authFields.map((field, index) => (
-          <div
-            key={field.id}
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 132px), 1fr)) auto',
-              gap: 6,
-              alignItems: 'end',
-              minWidth: 0,
-            }}
-          >
+          <div key={field.id} className={styles.authFieldRow}>
             <Field label={uiText('components.destination.bd2fd9')}>
               <select
                 className="lk-select lk-control-compact"
@@ -765,27 +723,25 @@ function ProviderForm({
             </Field>
             <Field label={uiText('console.field.name.7a6dd3')}>
               <input
-                className={INPUT_CLASS}
+                className={`${INPUT_CLASS} ${styles.controlFull}`}
                 aria-label={uiText('console.authentication.field.name.dc0ce4')}
                 placeholder="Authorization"
                 value={field.name}
                 onChange={(e) => updateAuthField(index, { name: e.target.value })}
-                style={{ width: '100%', minWidth: 0 }}
               />
             </Field>
             <Field label={uiText('components.prefix.5be254')}>
               <input
-                className={INPUT_CLASS}
+                className={`${INPUT_CLASS} ${styles.controlFull}`}
                 aria-label={uiText('console.authentication.field.prefix.c8b048')}
                 placeholder="Bearer "
                 value={field.prefix}
                 onChange={(e) => updateAuthField(index, { prefix: e.target.value })}
-                style={{ width: '100%', minWidth: 0 }}
               />
             </Field>
             <Field label={uiText('components.secret.value.d37ff1')}>
               <input
-                className={INPUT_CLASS}
+                className={`${INPUT_CLASS} ${styles.controlFull}`}
                 type="password"
                 aria-label={uiText('console.authentication.field.secret.value.4877f8')}
                 placeholder={
@@ -793,7 +749,6 @@ function ProviderForm({
                 }
                 value={field.value}
                 onChange={(e) => updateAuthField(index, { value: e.target.value })}
-                style={{ width: '100%', minWidth: 0 }}
               />
             </Field>
             <Button
@@ -819,12 +774,12 @@ function ProviderForm({
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+    <div className={styles.fieldRoot}>
       <Text as="span" size={11} weight={600} tone="secondary">{label}</Text>
       {children}
       {hint ? (
         <Text
-          as="span" tone="muted" leading={1.35} style={{ fontSize: 10.5, overflowWrap: 'anywhere' }}
+          as="span" tone="muted" leading={1.35} className={styles.fieldHint}
         >
           {hint}
         </Text>

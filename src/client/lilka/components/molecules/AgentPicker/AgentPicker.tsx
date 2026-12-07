@@ -7,6 +7,7 @@ import { Icon } from '../../atoms/Icon';
 import { buildEntry, type PickerEntry } from '../AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { EntityIdentityBadge } from '../EntityIdentityBadge';
 import { inputStyle } from '../inputStyle';
+import styles from './AgentPicker.module.css';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
@@ -29,7 +30,6 @@ export interface AgentPickerProps {
   compact?: boolean;
 }
 
-const PICKER_BACKDROP_Z_INDEX = 'calc(var(--lk-z-dropdown) - 1)';
 const PICKER_PANEL_Z_INDEX = 'var(--lk-z-dropdown)';
 
 export function AgentPicker({ value, onChange, agents, disabled = false, compact = true }: AgentPickerProps) {
@@ -103,7 +103,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
 
   if (compact) {
     return (
-      <Inline align="center" style={{ position: 'relative', minWidth: 0 }}>
+      <Inline align="center" className={styles.compactRoot}>
         <select
           className="lk-select lk-control-compact"
           value={value ?? ''}
@@ -156,7 +156,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
   }
 
   return (
-    <div style={{ position: 'relative', minWidth: 0 }}>
+    <div className={styles.root}>
       <Button
         ref={triggerRef}
         type="button"
@@ -214,12 +214,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
       {open &&
         createPortal(
           <>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label={uiText('components.close.agent.picker.37aff8')}
-              style={{ position: 'fixed', inset: 0, zIndex: PICKER_BACKDROP_Z_INDEX, background: 'transparent', border: 0, padding: 0, cursor: 'default' }}
-            />
+            <button type="button" onClick={() => setOpen(false)} aria-label={uiText('components.close.agent.picker.37aff8')} className={styles.backdrop} />
             <Panel
               as="div"
               role="listbox"
@@ -234,17 +229,12 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
               tone="solid"
               radius={10}
               padding={6}
-              style={{
-                ...floatingStyle,
-                visibility: floatingStyle ? 'visible' : 'hidden',
-                boxShadow: 'var(--lk-sh-pop, var(--lk-sh-3))',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 4,
-              }}
+              className={styles.pickerPanel}
+              data-hidden={!floatingStyle}
+              style={floatingStyle ?? undefined}
             >
-              <div style={{ position: 'relative', marginBottom: 2, flex: '0 0 auto' }}>
-                <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
+              <div className={styles.searchWrap}>
+                <Icon name="Search" size="sm" className={styles.searchIcon} />
                 <input
                   /* biome-ignore lint/a11y/noAutofocus: popover input deserves immediate focus on open */
                   autoFocus
@@ -252,14 +242,12 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder={uiText('components.search.agents.f7e4b0')}
                   aria-label={uiText('components.search.agents.f7e4b0')}
-                  style={{ ...inputStyle, paddingLeft: 28, background: 'var(--lk-bg-2)', width: '100%' }}
+                  className={styles.searchInput}
                 />
               </div>
 
-              <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 1, minHeight: 0 }}>
-                {filtered.length === 0 && (
-                  <div style={{ padding: 12, fontSize: 11.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>{uiText('components.no.agents.found.56460b')}</div>
-                )}
+              <div className={styles.list}>
+                {filtered.length === 0 && <div className={styles.empty}>{uiText('components.no.agents.found.56460b')}</div>}
                 {filtered.map((entry) => {
                   const active = value === entry.id;
                   return (
@@ -270,27 +258,15 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
                         onChange(entry.id);
                         setOpen(false);
                       }}
-                      style={pickerRowStyle(active)}
+                      className={styles.row}
+                      data-active={active}
                     >
                       <EntityIdentityBadge kind="agent" name={entry.name} size="sm" />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          style={{
-                            fontWeight: 600,
-                            fontSize: 12.5,
-                            color: active ? 'var(--lk-accent)' : 'var(--lk-fg)',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {entry.name}
-                        </div>
-                        <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {entry.role}
-                        </div>
+                      <div className={styles.rowMain}>
+                        <div className={styles.rowName}>{entry.name}</div>
+                        <div className={styles.rowRole}>{entry.role}</div>
                       </div>
-                      {active && <Icon name="Check" size="sm" style={{ color: 'var(--lk-accent)' }} />}
+                      {active && <Icon name="Check" size="sm" className={styles.rowCheck} />}
                     </button>
                   );
                 })}
@@ -301,20 +277,4 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
         )}
     </div>
   );
-}
-
-function pickerRowStyle(active: boolean): CSSProperties {
-  return {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 10,
-    padding: '8px 9px',
-    borderRadius: 7,
-    border: '1px solid transparent',
-    background: active ? 'var(--lk-accent-soft)' : 'transparent',
-    color: 'var(--lk-fg)',
-    cursor: 'pointer',
-    textAlign: 'left',
-    fontFamily: 'inherit',
-  };
 }

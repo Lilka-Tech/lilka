@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { t as uiText } from '@/client/lilka/i18n';
 import {
@@ -9,6 +9,7 @@ import {
   stringifyProgressPayload,
 } from './LiveProgress.helpers';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './LiveProgress.module.css';
 
 interface LiveProgressProps {
   lines: LiveProgressLine[];
@@ -19,9 +20,9 @@ interface LiveProgressProps {
 export function LiveProgress({ lines, records, status = 'running' }: LiveProgressProps) {
   if (lines.length === 0) {
     return (
-      <div style={consoleShellStyle}>
+      <div className={styles.consoleShell}>
         <ConsoleStatus status={status} />
-        <div style={consoleEmptyStyle}>
+        <div className={styles.consoleEmpty}>
           <EmptyState
             icon={status === 'completed' ? 'Check' : status === 'failed' ? 'Activity' : 'Clock'}
             title={
@@ -49,12 +50,12 @@ export function LiveProgress({ lines, records, status = 'running' }: LiveProgres
   const { mainLane, parallelLanes } = buildLiveProgressLanes(lines, records);
 
   return (
-    <div style={consoleShellStyle}>
+    <div className={styles.consoleShell}>
       <ConsoleStatus status={status} />
-      <div style={{ display: 'flex', flex: 1, minHeight: 0, flexDirection: 'column', gap: 10, padding: 10 }}>
+      <div className={styles.contentColumn}>
         <LiveProgressPane lane={mainLane} fill />
         {parallelLanes.length > 0 && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+          <div className={styles.parallelGrid}>
             {parallelLanes.map((lane) => (
               <LiveProgressPane key={lane.key} lane={lane} compact />
             ))}
@@ -78,8 +79,8 @@ function ConsoleStatus({ status }: { status: NonNullable<LiveProgressProps['stat
             ? uiText('console.waiting.to.run.5348f4')
             : uiText('components.running.live.82a0e5');
   return (
-    <div style={consoleStatusStyle}>
-      <span style={{ ...consoleDotStyle, background: status === 'failed' ? 'var(--lk-err)' : terminal ? 'var(--lk-ok)' : 'var(--lk-run)' }} />
+    <div className={styles.consoleStatus}>
+      <span className={styles.consoleDot} style={{ background: status === 'failed' ? 'var(--lk-err)' : terminal ? 'var(--lk-ok)' : 'var(--lk-run)' }} />
       {label}
     </div>
   );
@@ -97,63 +98,29 @@ function LiveProgressPane({ lane, compact = false, fill = false }: { lane: LiveP
   }, [progressSignature]);
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flex: fill ? 1 : undefined,
-        minHeight: fill ? 0 : undefined,
-        flexDirection: 'column',
-        border: '1px solid color-mix(in oklab, var(--lk-fg) 15%, transparent)',
-        background: 'var(--lk-bg-solid)',
-        borderRadius: 8,
-        overflow: 'hidden',
-        minWidth: 0,
-      }}
-    >
-      <Text
-        as="div" tone="default" style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          minWidth: 0,
-          padding: compact ? '7px 9px' : '8px 10px',
-          borderBottom: '1px solid var(--lk-border)',
-          background: 'var(--lk-bg-2-solid)',
-        }}
-      >
+    <div className={styles.pane} style={{ flex: fill ? 1 : undefined, minHeight: fill ? 0 : undefined }}>
+      <Text as="div" tone="default" className={styles.paneHeader} style={{ padding: compact ? '7px 9px' : '8px 10px' }}>
         <span
-          style={{
-            width: 7,
-            height: 7,
-            borderRadius: 999,
-            background: lane.lines.some((line) => line.kind === 'error') ? 'var(--lk-err)' : 'var(--lk-run)',
-          }}
+          className={styles.laneDot}
+          style={{ background: lane.lines.some((line) => line.kind === 'error') ? 'var(--lk-err)' : 'var(--lk-run)' }}
         />
-        <span
-          style={{ minWidth: 0, fontSize: compact ? 11 : 12, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-          title={lane.title}
-        >
+        <span className={styles.laneTitle} style={{ fontSize: compact ? 11 : 12 }} title={lane.title}>
           {lane.title}
         </span>
         {lane.subtitle && (
-          <Text as="span" tone="subtle" style={{ flexShrink: 0, fontSize: 10.5 }} title={lane.subtitle}>
+          <Text as="span" tone="subtle" className={styles.laneSubtitle} title={lane.subtitle}>
             {lane.subtitle}
           </Text>
         )}
       </Text>
       <Text
         ref={scrollRef}
-        as="div" tone="default" style={{
+        as="div" tone="default" className={styles.paneBody} style={{
           flex: fill ? 1 : undefined,
           minHeight: compact ? 150 : fill ? 300 : 190,
           maxHeight: compact ? 220 : fill ? 'none' : 280,
-          overflowY: 'auto',
           padding: compact ? 9 : 10,
-          whiteSpace: 'pre-wrap',
-          overflowWrap: 'anywhere',
-          fontFamily: 'var(--lk-ff-mono)',
           fontSize: compact ? 11 : 11.5,
-          lineHeight: 1.65,
         }}
       >
         {lane.lines.length === 0 ? (
@@ -170,23 +137,19 @@ function LiveProgressSegment({ line }: { line: LiveProgressLine }) {
   const label = line.stepName ? `${line.stepName}${line.attempt ? uiText('console.attempt.2863a4', { value0: line.attempt }) : ''}` : undefined;
   if (line.kind === 'reasoning') {
     return (
-      <Text as="div" tone="muted" style={{ fontStyle: 'italic', overflowWrap: 'anywhere' }}>
-        <span style={progressSegmentLabelStyle}>Think</span>
+      <Text as="div" tone="muted" className={styles.reasoningText}>
+        <span className={styles.segmentLabel}>Think</span>
         {line.text || '...'}
       </Text>
     );
   }
   if (line.kind === 'text-delta') {
-    return <Text as="div" size={12} tone="default" style={{
-      fontFamily: 'var(--lk-ff)',
-      marginBottom: 4,
-      overflowWrap: 'anywhere',
-    }}>{line.text ?? ''}</Text>;
+    return <Text as="div" size={12} tone="default" className={styles.deltaText}>{line.text ?? ''}</Text>;
   }
   if (line.kind === 'tool-call') {
     return (
-      <Text as="div" tone="info" style={{ overflowWrap: 'anywhere' }}>
-        <span style={progressSegmentLabelStyle}>Tool call</span>
+      <Text as="div" tone="info" className={styles.wrapAnywhere}>
+        <span className={styles.segmentLabel}>Tool call</span>
         {line.toolName ?? 'tool'}
         {line.payload !== undefined && <Text as="span" tone="muted"> {stringifyProgressPayload(line.payload)}</Text>}
       </Text>
@@ -194,86 +157,50 @@ function LiveProgressSegment({ line }: { line: LiveProgressLine }) {
   }
   if (line.kind === 'tool-result') {
     return (
-      <Text as="div" tone="secondary" style={{ overflowWrap: 'anywhere' }}>
-        <span style={progressSegmentLabelStyle}>Tool output</span>
+      <Text as="div" tone="secondary" className={styles.wrapAnywhere}>
+        <span className={styles.segmentLabel}>Tool output</span>
         {stringifyProgressPayload(line.payload ?? line.text ?? '')}
       </Text>
     );
   }
   if (line.kind === 'tool-error') {
     return (
-      <Text as="div" tone="err" style={{ overflowWrap: 'anywhere' }}>
-        <span style={progressSegmentLabelStyle}>Tool error</span>
+      <Text as="div" tone="err" className={styles.wrapAnywhere}>
+        <span className={styles.segmentLabel}>Tool error</span>
         {line.toolName ?? 'tool'} {stringifyProgressPayload(line.payload ?? line.text ?? '')}
       </Text>
     );
   }
   if (line.kind === 'step-start') {
     return (
-      <Text as="div" tone="muted" style={{ overflowWrap: 'anywhere' }}>
-        <span style={progressSegmentLabelStyle}>Step</span>
+      <Text as="div" tone="muted" className={styles.wrapAnywhere}>
+        <span className={styles.segmentLabel}>Step</span>
         {label ? uiText('console.started.31a4dc', { value0: label }) : uiText('components.started.d0519f')}
       </Text>
     );
   }
   if (line.kind === 'step-done') {
     return (
-      <Text as="div" tone="ok" style={{ overflowWrap: 'anywhere' }}>
-        <span style={progressSegmentLabelStyle}>Step</span>
+      <Text as="div" tone="ok" className={styles.wrapAnywhere}>
+        <span className={styles.segmentLabel}>Step</span>
         {label ? uiText('console.completed.96eab9', { value0: label }) : uiText('console.completed.dbeb4d')}
       </Text>
     );
   }
   if (line.kind === 'quality-gate-result') {
     return (
-      <div style={{ color: line.passed ? 'var(--lk-ok)' : 'var(--lk-err)', overflowWrap: 'anywhere' }}>
-        <span style={progressSegmentLabelStyle}>{uiText('components.validator.4a4c1a')}</span>
+      <div className={styles.wrapAnywhere} style={{ color: line.passed ? 'var(--lk-ok)' : 'var(--lk-err)' }}>
+        <span className={styles.segmentLabel}>{uiText('components.validator.4a4c1a')}</span>
         {label ? `${label} ` : ''}
         {line.passed ? uiText('components.approved.23e9e7') : uiText('components.changes.requested.c87a42')}
       </div>
     );
   }
   return (
-    <Text as="div" tone="err" style={{ overflowWrap: 'anywhere' }}>
-      <span style={progressSegmentLabelStyle}>{uiText('connectors.error.8dba36')}</span>
+    <Text as="div" tone="err" className={styles.wrapAnywhere}>
+      <span className={styles.segmentLabel}>{uiText('connectors.error.8dba36')}</span>
       {line.text ?? uiText('console.run.error.d1f9c6')}
     </Text>
   );
 }
 
-const progressSegmentLabelStyle: CSSProperties = {
-  display: 'inline-block',
-  minWidth: 72,
-  marginRight: 8,
-  color: 'var(--lk-fg-4)',
-  fontSize: 10,
-  textTransform: 'uppercase',
-  letterSpacing: 0.6,
-  fontWeight: 700,
-};
-
-const consoleShellStyle: CSSProperties = {
-  display: 'flex',
-  flex: 1,
-  minHeight: 420,
-  width: '100%',
-  flexDirection: 'column',
-  overflow: 'hidden',
-  borderRadius: 9,
-  background: 'var(--lk-bg-solid)',
-  color: 'var(--lk-fg)',
-};
-const consoleStatusStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  minHeight: 36,
-  padding: '0 12px',
-  borderBottom: '1px solid color-mix(in oklab, var(--lk-fg) 14%, transparent)',
-  background: 'var(--lk-bg-2-solid)',
-  fontFamily: 'var(--lk-ff-mono)',
-  fontSize: 11.5,
-  fontWeight: 600,
-};
-const consoleDotStyle: CSSProperties = { width: 8, height: 8, borderRadius: 999, flexShrink: 0 };
-const consoleEmptyStyle: CSSProperties = { display: 'grid', flex: 1, minHeight: 0, placeItems: 'center', padding: 24 };
