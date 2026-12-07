@@ -10,16 +10,16 @@ import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 import { resolveLocalApiUrl } from '@/client/lilka/config';
-import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { AcpOptionsBar } from '@/client/lilka/features/chat/components/AcpOptionsBar';
 import type { AcpWarmSessionStatus } from '@/client/lilka/hooks/useAcpWarmSession';
-import { TEXTAREA_MIN_HEIGHT_PX, useAutoResizeTextarea } from '@/client/lilka/hooks/useAutoResizeTextarea';
+import { useAutoResizeTextarea } from '@/client/lilka/hooks/useAutoResizeTextarea';
 import type { QueuedConversationMessage } from '@/client/lilka/hooks/useConversationStream';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AcpDiscoveryResultResponse } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
 import { ContextWindowControl } from '../ContextWindowControl';
 import { GoalDialog } from '../GoalDialog';
+import styles from './ChatComposer.module.css';
 
 export interface FileComposerAttachment {
   kind?: 'file';
@@ -118,47 +118,28 @@ function QueuedMessageRow({
   };
 
   return (
-    <div
-      style={{
-        border: '1px solid var(--lk-border)',
-        borderRadius: 8,
-        padding: '7px 8px',
-        background: 'var(--lk-bg)',
-      }}
-    >
+    <div className={styles.queuedMessageRow}>
       {editing ? (
         <textarea
           aria-label={uiText('chat.edit.queued.message.bbe96b', { value0: index + 1 })}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           rows={2}
-          style={{
-            width: '100%',
-            resize: 'vertical',
-            border: '1px solid var(--lk-border)',
-            borderRadius: 6,
-            background: 'var(--lk-panel)',
-            color: 'var(--lk-fg)',
-            padding: 6,
-            font: 'inherit',
-          }}
+          className={styles.queuedMessageEditor}
         />
       ) : (
         <Text
-          as="div" size={12} tone="default" leading={1.4} style={{
-            whiteSpace: 'pre-wrap',
-            overflowWrap: 'anywhere'
-          }}
+          as="div" size={12} tone="default" leading={1.4} className={styles.queuedMessageText}
         >
           {message.userPrompt || uiText('chat.attachment.s.8f6131', { value0: attachmentCount })}
         </Text>
       )}
       {attachmentCount > 0 && (
-        <Text as="div" tone="muted" style={{ marginTop: 3, fontSize: 10.5 }}>
+        <Text as="div" tone="muted" className={styles.queuedMessageAttachments}>
           {attachmentCount} {uiText('components.attachments.5881c5')}
         </Text>
       )}
-      <Inline gap={4} justify="end" align="stretch" style={{ marginTop: 5 }}>
+      <Inline gap={4} justify="end" align="stretch" className={styles.queuedMessageActions}>
         {editing ? (
           <>
             <Button
@@ -657,34 +638,11 @@ export function ChatComposer({
   const showAgentPicker = Boolean(onAgentChange) && agents.length > 0;
   const showAgentSetupActions = Boolean(onAgentChange) && agents.length === 0 && (onCreateAgent || onImportAgent);
 
-  const borderedIconButtonStyle = {
-    height: 28,
-    width: 28,
-    minHeight: 28,
-    minWidth: 28,
-    border: '1px solid var(--lk-border)',
-    borderRadius: 6,
-    justifyContent: 'center',
-  } as const;
-
   return (
-    <div
-      style={{
-        width: '100%',
-        padding: '12px 20px 20px',
-        display: 'flex',
-        justifyContent: 'center',
-      }}
-    >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: CHAT_CONTENT_MAX_WIDTH,
-          position: 'relative',
-        }}
-      >
+    <div className={styles.composerOuter}>
+      <div className={styles.composerInner}>
         {executorUnavailable ? (
-          <Text role="alert" as="div" tone="default" style={{ padding: 10 }}>
+          <Text role="alert" as="div" tone="default" className={styles.executorAlert}>
             <p>{uiText('qa.executor.unavailable')}</p>
             {inRouter ? (
               <>
@@ -704,16 +662,12 @@ export function ChatComposer({
         {submissionError && (
           <div
             role="alert"
-            style={{
-              marginBottom: 8,
-              color: 'var(--lk-danger)',
-              overflowWrap: 'anywhere',
-            }}
+            className={styles.submissionError}
           >
             {uiText('chat.send.failed.4dabed')} {submissionError.message}
             <details>
               <summary>{uiText('chat.message.not.sent.4cce61')}</summary>
-              <pre style={{ whiteSpace: 'pre-wrap' }}>{submissionError.text}</pre>
+              <pre className={styles.submissionErrorText}>{submissionError.text}</pre>
               {submissionError.attachmentNames.length > 0 && (
                 <p>
                   {uiText('components.attachments.3234f6')} {submissionError.attachmentNames.join(', ')}
@@ -724,28 +678,20 @@ export function ChatComposer({
         )}
         {assistOpen && <PromptAssistPanel options={assist.options} activeIndex={assistIndex} onSelect={selectAssistOption} />}
         <div
-          className="lk-chat-composer"
-          style={{
-            border: '1px solid color-mix(in oklab, var(--lk-border-strong) 72%, transparent)',
-            borderRadius: 12,
-            boxShadow: 'none',
-            padding: 10,
-            opacity: disabled ? 0.6 : 1,
-          }}
+          className={`lk-chat-composer ${styles.composerShell}`}
+          style={{ opacity: disabled ? 0.6 : 1 }}
         >
           {queuedMessages.length > 0 && (
             <Stack
               role="region"
               aria-label={uiText('chat.message.queue.edd63d')}
               gap={6}
-              style={{ marginBottom: 10 }}
+              className={styles.queuedSection}
             >
               <Text
                 role="status"
                 aria-live="polite"
-                as="div" size={11} tone="secondary" style={{
-                  fontWeight: 650
-                }}
+                as="div" size={11} tone="secondary" className={styles.queuedLabel}
               >
                 {uiText('chat.progress.queued', { count: queuedMessages.length })}
               </Text>
@@ -763,28 +709,21 @@ export function ChatComposer({
             </Stack>
           )}
           {attachments.length > 0 && (
-            <Inline wrap gap={8} align="stretch" style={{ marginBottom: 10 }}>
+            <Inline wrap gap={8} align="stretch" className={styles.attachmentsRow}>
               {attachments.map((attachment) =>
                 isReviewCommentAttachment(attachment) ? (
                   <ReviewCommentAttachmentCard key={attachment.id} attachment={attachment} onRemove={() => removeAttachment(attachment.id)} />
                 ) : attachment.mimeType?.startsWith('audio/') && attachment.previewUrl ? (
                   <div
                     key={attachment.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      padding: '4px 6px',
-                      border: '1px solid var(--lk-border)',
-                      borderRadius: 6,
-                    }}
+                    className={styles.audioAttachment}
                   >
                     {/* biome-ignore lint/a11y/useMediaCaption: this is the user's unsubmitted raw prompt; a transcript does not exist on the native-audio path. */}
                     <audio
                       controls
                       preload="metadata"
                       src={attachment.previewUrl}
-                      style={{ height: 28, maxWidth: 260 }}
+                      className={styles.audioPreview}
                       aria-label={uiText('chat.play.8063b3', { value0: attachment.name })}
                     />
                     <Button
@@ -840,23 +779,11 @@ export function ChatComposer({
               requiresAgentSelection && (!selectedAgentId || agents.length === 0) ? uiText('chat.choose.an.agent.to.get.started.a3a41e') : placeholder
             }
             disabled={disabled || (requiresAgentSelection && (!selectedAgentId || agents.length === 0))}
-            style={{
-              width: '100%',
-              padding: '4px 6px',
-              border: 0,
-              background: 'transparent',
-              resize: 'none',
-              minHeight: TEXTAREA_MIN_HEIGHT_PX,
-              overflowY: 'hidden',
-              fontSize: 13.5,
-              lineHeight: 1.5,
-              color: 'var(--lk-fg)',
-              fontFamily: 'inherit',
-            }}
+            className={styles.composerTextarea}
             aria-label={uiText('components.message.eaffb6')}
           />
-          {workspaceControl && <div style={{ marginTop: 4, marginBottom: 6 }}>{workspaceControl}</div>}
-          <Inline gap={6} align="center" wrap style={{ marginTop: 4, position: 'relative' }}>
+          {workspaceControl && <div className={styles.workspaceControl}>{workspaceControl}</div>}
+          <Inline gap={6} align="center" wrap className={styles.composerToolbar}>
             <AttachmentPicker filesOnly disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} projectId={projectId} />
             {goalEnabled ? (
               <Button
@@ -870,7 +797,7 @@ export function ChatComposer({
                 }}
                 aria-label={uiText('goal.action.start')}
                 title={uiText('goal.action.start')}
-                style={borderedIconButtonStyle}
+                className={styles.borderedIconButton}
               >
                 <Icon name="Flag" size="sm" />
               </Button>
@@ -883,7 +810,7 @@ export function ChatComposer({
                 onClick={onImportAgent}
                 aria-label={uiText('chat.import.agent.c10db7')}
                 title={uiText('chat.import.agent.c10db7')}
-                style={borderedIconButtonStyle}
+                className={styles.borderedIconButton}
               >
                 <Icon name="FolderImport" size="sm" />
               </Button>
@@ -896,7 +823,7 @@ export function ChatComposer({
                 onClick={onCreateAgent}
                 aria-label={uiText('agents.create.agent.ba3b25')}
                 title={uiText('agents.create.agent.ba3b25')}
-                style={borderedIconButtonStyle}
+                className={styles.borderedIconButton}
               >
                 <Icon name="Plus" size="sm" />
               </Button>
@@ -915,12 +842,7 @@ export function ChatComposer({
               <Text
                 role="alert"
                 title={voiceError ?? undefined}
-                as="span" size={11} tone="err" style={{
-                  maxWidth: 240,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
-                }}
+                as="span" size={11} tone="err" className={styles.voiceError}
               >
                 {voiceError}
               </Text>
@@ -943,10 +865,10 @@ export function ChatComposer({
                 onDiscoveryUpdate={onAcpDiscoveryUpdate}
               />
             )}
-            <div style={{ flex: 1 }} />
+            <div className={styles.toolbarSpacer} />
             {contextWindow && <ContextWindowControl {...contextWindow} projectId={projectId} disabled={disabled || generating} />}
             {showAgentPicker && (
-              <Inline gap={6} align="center" style={{ minWidth: 0 }}>
+              <Inline gap={6} align="center" className={styles.agentPickerSlot}>
                 <AgentPicker
                   agents={agents}
                   value={selectedAgentId}
@@ -965,7 +887,7 @@ export function ChatComposer({
                   onClick={cancelVoiceRecording}
                   aria-label={uiText('chat.cancel.recording.d2b396')}
                   title={uiText('chat.cancel.recording.d2b396')}
-                  style={borderedIconButtonStyle}
+                  className={styles.borderedIconButton}
                 >
                   <Icon name="X" size="sm" />
                 </Button>
@@ -976,7 +898,7 @@ export function ChatComposer({
                   onClick={stopVoiceRecording}
                   aria-label={uiText('chat.stop.recording.422858')}
                   title={uiText('chat.stop.recording.422858')}
-                  style={{ ...borderedIconButtonStyle, color: 'var(--lk-err)' }}
+                  className={styles.borderedIconButton} style={{ color: 'var(--lk-err)' }}
                 >
                   <Icon name="Stop" size="sm" />
                 </Button>
@@ -990,7 +912,7 @@ export function ChatComposer({
                 onClick={() => (voiceState === 'error' && retryBlobRef.current ? void processVoiceBlob(retryBlobRef.current) : void startVoiceRecording())}
                 aria-label={voiceState === 'error' ? uiText('chat.retry.processing.the.recording.501bcb') : uiText('components.record.voice.prompt.dae815')}
                 title={nativeAudioInput ? uiText('chat.record.audio.to.send.to.the.model.fd1dc6') : uiText('chat.record.and.transcribe.with.whisper.5ab3a6')}
-                style={borderedIconButtonStyle}
+                className={styles.borderedIconButton}
               >
                 <Icon name="Mic" size="sm" />
               </Button>
@@ -1003,7 +925,7 @@ export function ChatComposer({
                 onClick={() => void onStop()}
                 aria-label={uiText('chat.stop.generation.8390f7')}
                 title={uiText('chat.stop.generation.8390f7')}
-                style={{ ...borderedIconButtonStyle, color: 'var(--lk-err)' }}
+                className={styles.borderedIconButton} style={{ color: 'var(--lk-err)' }}
               >
                 <Icon name="Stop" size="sm" />
               </Button>
@@ -1016,7 +938,7 @@ export function ChatComposer({
                 disabled={!canSend}
                 aria-label={uiText('chat.send.a91a95')}
                 title={uiText('chat.send.a91a95')}
-                style={borderedIconButtonStyle}
+                className={styles.borderedIconButton}
               >
                 <Icon name="Send" size="sm" />
               </Button>

@@ -1,0 +1,37 @@
+.paragraphReset {
+  margin: 0;
+}
+.paragraphSpaced {
+  margin: 4px 0;
+}
+.criteria {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.decisionGrid {
+  display: grid;
+  gap: 6px;
+}
+.definitionList {
+  margin: 0;
+}
+.definitionListTight {
+  margin: 4px 0 0;
+}
+.preWrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.resultRoot {
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+}
+.evidenceQuote {
+  margin: 8px 0;
+  white-space: pre-wrap;
+}
+.tableScroll {
+  max-width: 100%;
+  overflow-x: auto;
+}

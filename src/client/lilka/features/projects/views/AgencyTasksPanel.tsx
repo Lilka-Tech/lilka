@@ -15,6 +15,7 @@ import { projectAgenciesPath, projectWorkspacePath } from '@/client/lilka/lib/pr
 import { trpc } from '@/client/lilka/service';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './AgencyTasksPanel.module.css';
 
 const TaskHistory = lazy(() =>
   import('../components/AgencyTaskHistoryModal/AgencyTaskHistoryModal.js').then((module) => ({ default: module.AgencyTaskHistoryModal })),
@@ -49,11 +50,11 @@ export function AgencyTasksPanel() {
     <Stack
       data-work-surface="agency"
       aria-label={t('work.agencyTasks')}
-      as="section" style={{ position: 'relative', overflow: 'hidden', flex: 1, minHeight: 0, minWidth: 0 }}
+      as="section" className={styles.workSurface}
     >
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+      <div className={styles.listScroll}>
         {query && agencies.length > 0 && agencies.every((agency) => matches[agency.id] === false) ? (
-          <p role="status" style={{ padding: 16 }}>
+          <p role="status" className={styles.statusText}>
             {t('work.noMatchingTasks')}
           </p>
         ) : null}
@@ -70,26 +71,19 @@ export function AgencyTasksPanel() {
           />
         ))}
         {!agencies.length ? (
-          <p role="status" style={{ padding: 16 }}>
+          <p role="status" className={styles.statusText}>
             {t('work.noAgencies')}
           </p>
         ) : null}
       </div>
       <Inline
-        gap={4} padding={8} align="center" style={{ flexShrink: 0, borderTop: '1px solid var(--lk-border)' }}
+        gap={4} padding={8} align="center" className={styles.footer}
       >
-        <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+        <div className={styles.searchWrap}>
           <Icon
             name="Search"
             size="sm"
-            style={{
-              position: 'absolute',
-              left: 7,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--lk-fg-4)',
-              pointerEvents: 'none',
-            }}
+            className={styles.searchIcon}
           />
           <input
             type="search"
@@ -183,66 +177,24 @@ function AgencyTasksList({
   return (
     <AgencyKanbanProvider value={kanban}>
       <div
-        style={{
-          margin: '8px 8px 0',
-          border: '1px solid var(--lk-border-strong, var(--lk-border))',
-          borderRadius: 10,
-          background: 'var(--lk-panel)',
-          overflow: 'hidden',
-        }}
+        className={styles.agencyCard}
         hidden={!!query && !hasMatches && !creating && !tasksQuery.isLoading && !tasksQuery.error}
       >
-        <div
-          style={{
-            padding: '10px 10px 6px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-          }}
-        >
+        <div className={styles.agencyHeader}>
           <button
             type="button"
             aria-label={agencyName}
             aria-expanded={showExpanded}
             aria-controls={`agency-tasks-${agencyId}`}
             onClick={() => setExpanded((value) => !value)}
-            style={{
-              flex: 1,
-              minWidth: 0,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              border: 0,
-              background: 'transparent',
-              color: 'var(--lk-fg)',
-              padding: 4,
-              textAlign: 'left',
-              cursor: 'pointer',
-            }}
+            className={styles.agencyToggle}
           >
             <Icon name={showExpanded ? 'Chev' : 'ChevR'} size="sm" />
-            <Icon name="Agency" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
-            <Text
-              as="strong"
-              size={12}
-              style={{
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
+            <Icon name="Agency" size="sm" className={styles.agencyIcon} />
+            <Text as="strong" size={12} className={styles.agencyName}>
               {agencyName}
             </Text>
-            <Text
-              as="span"
-              size={10}
-              tone="muted"
-              style={{
-                borderRadius: 5,
-                background: 'var(--lk-bg-3)',
-                padding: '1px 5px',
-              }}
-            >
+            <Text as="span" size={10} tone="muted" className={styles.taskCount}>
               {visibleTasks.length}
             </Text>
           </button>
@@ -282,7 +234,7 @@ function AgencyTasksList({
             <Icon name={isViewingThisAgency ? 'EyeOff' : 'Eye'} size="sm" />
           </Button>
         </div>
-        <div id={`agency-tasks-${agencyId}`} hidden={!showExpanded} style={{ padding: '0 8px 8px' }}>
+        <div id={`agency-tasks-${agencyId}`} hidden={!showExpanded} className={styles.agencyBody}>
           {tasksQuery.error ? <p role="alert">{tasksQuery.error.message}</p> : null}
           {creating ? (
             <AgencyTaskCreateForm agencyId={agencyId} projectId={projectId} compact sidebarDock onCreated={handleCreated} />
@@ -290,71 +242,29 @@ function AgencyTasksList({
             <>
               {tasksQuery.isLoading ? <p role="status">{t('ui.loading.efa64f')}</p> : null}
               <Stack
-                as="ul" gap={6} padding={0} style={{ listStyle: 'none', margin: 0 }}
+                as="ul" gap={6} padding={0} className={styles.taskList}
               >
                 {visibleTasks.map((task) => (
                   <li key={task.id}>
                     <button
                       type="button"
-                      className="lk-agency-task-row"
+                      className={`lk-agency-task-row ${styles.taskRow}`}
                       data-task-id={task.id}
+                      data-selected={selectedId === task.id}
                       aria-label={taskLabel(task, agencyName)}
                       aria-current={selectedId === task.id ? 'true' : undefined}
                       title={task.input?.trim() || agencyName}
                       onClick={() => selectTask(task.id)}
-                      style={{
-                        width: '100%',
-                        display: 'flex',
-                        gap: 8,
-                        flexDirection: 'column',
-                        alignItems: 'stretch',
-                        padding: '9px 10px',
-                        textAlign: 'left',
-                        background: selectedId === task.id ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
-                        color: 'var(--lk-fg)',
-                        border: selectedId === task.id ? '1px solid var(--lk-accent)' : '1px solid var(--lk-border)',
-                        borderRadius: 8,
-                        cursor: 'pointer',
-                      }}
                     >
-                      <span
-                        style={{
-                          flex: 1,
-                          minWidth: 0,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
+                      <span className={styles.taskLabel}>
                         {taskLabel(task, agencyName)}
                       </span>
-                      <span
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
-                          color: 'var(--lk-fg-3)',
-                          fontSize: 10.5,
-                        }}
-                      >
+                      <span className={styles.taskMeta}>
                         <StatusChip status={mapTaskStatus(task.status)} />
-                        <span
-                          style={{
-                            flex: 1,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
+                        <span className={styles.taskStarted}>
                           {toStartedLabel(task.createdAt)}
                         </span>
-                        <Text
-                          as="span"
-                          size={10}
-                          style={{
-                            fontFamily: 'var(--lk-ff-mono)',
-                          }}
-                        >
+                        <Text as="span" size={10} className={styles.taskId}>
                           {toShortId(task.id)}
                         </Text>
                       </span>

@@ -5,7 +5,6 @@ export { type CodeWorkspaceChange, EXPLORER_TAB_KEY } from './editor-surface-con
 import { isCodeEditorShortcutTargetBlocked, resolveEditorShortcutAction, useEditorTabs } from '@client/lilka/features/code/hooks/useEditorTabs';
 import { useMonacoEditor } from '@client/lilka/features/code/hooks/useMonacoEditor';
 import {
-  type CSSProperties,
   type MouseEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -52,15 +51,7 @@ import { htmlBrowserStrategy } from '../../../documents/strategies/html/html-bro
 import { buildWorkspaceAssetUrl } from '../../../documents/useWorkspaceAssetUrl';
 import { DocumentViewerHost } from '../DocumentViewerHost/DocumentViewerHost';
 import { TerminalView } from '../TerminalView/TerminalView';
-
-const containerStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  minWidth: 0,
-  minHeight: 0,
-  background: 'var(--lk-bg)',
-};
+import styles from './CodeEditorArea.module.css';
 
 const MAX_AUTOMATIC_TEXT_BYTES = 10 * 1024 * 1024;
 
@@ -688,7 +679,7 @@ export function CodeEditorArea({
             marginBottom: showExplorer ? -1 : 0,
           }}
         >
-          <Icon name="Folder" size="sm" style={{ width: 13, height: 13, flexShrink: 0, color: showExplorer ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
+          <Icon name="Folder" size="sm" className={styles.explorerTabIcon} style={{ color: showExplorer ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
         </div>
       ) : null}
       <div className="lk-code-editor-tabs__scroll" style={editorTabsScrollStyleFor(tabsDocked)}>
@@ -725,27 +716,15 @@ export function CodeEditorArea({
                 }}
                 style={editorTabStyle(tabActive, true, tabsDocked)}
               >
-                <Icon name="Terminal" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: tabActive ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
-                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tab.label}</span>
+                <Icon name="Terminal" size="sm" className={styles.tabIcon} style={{ color: tabActive ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
+                <span className={styles.tabLabel}>{tab.label}</span>
                 <button
                   type="button"
                   aria-label={`Close ${tab.label}`}
                   onClick={(e) => handleCloseTerminal(e, tab.id, tab.sessionId)}
-                  style={{
-                    marginLeft: 2,
-                    display: 'grid',
-                    placeItems: 'center',
-                    width: 14,
-                    height: 14,
-                    border: 0,
-                    background: 'transparent',
-                    color: 'var(--lk-fg-4)',
-                    cursor: 'pointer',
-                    borderRadius: 3,
-                    flexShrink: 0,
-                  }}
+                  className={styles.terminalCloseButton}
                 >
-                  <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
+                  <Icon name="X" size="sm" className={styles.smallIcon} />
                 </button>
               </div>
             );
@@ -776,51 +755,27 @@ export function CodeEditorArea({
                 isDirectory={false}
                 color={ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)'}
               />
-              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tabDisplayName(tab.path)}</span>
-              {tab.isDirty && <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--lk-fg-3)', flexShrink: 0 }} />}
+              <span className={styles.tabLabel}>{tabDisplayName(tab.path)}</span>
+              {tab.isDirty && <span className={styles.dirtyDot} />}
               {tab.changedOnDisk && !isScratchDocumentPath(tab.path) && (
                 <button
                   type="button"
                   aria-label={`Reload ${tabDisplayName(tab.path)} from disk`}
                   title={uiText('components.reload.from.disk.753dc0')}
                   onClick={(e) => handleReloadFromDisk(e, tab.path, tab.language)}
-                  style={{
-                    display: 'grid',
-                    placeItems: 'center',
-                    width: 14,
-                    height: 14,
-                    border: 0,
-                    background: 'transparent',
-                    color: 'var(--lk-run)',
-                    cursor: 'pointer',
-                    borderRadius: 3,
-                    flexShrink: 0,
-                  }}
+                  className={styles.reloadButton}
                 >
-                  <Icon name="Refresh" size="sm" style={{ width: 10, height: 10 }} />
+                  <Icon name="Refresh" size="sm" className={styles.smallIcon} />
                 </button>
               )}
-              {ai && <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 10, height: 10, flexShrink: 0 }} />}
+              {ai && <Icon name="Sparkles" size="sm" className={styles.aiBadge} />}
               <button
                 type="button"
-                className="lk-browser-tab__close"
+                className={`lk-browser-tab__close ${styles.fileTabCloseButton}`}
                 aria-label={`Close ${tabDisplayName(tab.path)}`}
                 onClick={(e) => handleCloseTab(e, tab.path)}
-                style={{
-                  marginLeft: 2,
-                  display: 'grid',
-                  placeItems: 'center',
-                  width: 16,
-                  height: 16,
-                  border: 0,
-                  background: 'transparent',
-                  color: 'var(--lk-fg-4)',
-                  cursor: 'pointer',
-                  borderRadius: 4,
-                  flexShrink: 0,
-                }}
               >
-                <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
+                <Icon name="X" size="sm" className={styles.smallIcon} />
               </button>
             </div>
           );
@@ -834,25 +789,24 @@ export function CodeEditorArea({
           onClick={() => openScratchDocument(uiText('chat.untitled.224273'), '', 'plaintext')}
           style={editorTabAddButtonStyleFor(tabsDocked)}
         >
-          <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
+          <Icon name="Plus" size="sm" className={styles.addTabIcon} />
         </button>
       </div>
     </div>
   ) : null;
 
   return (
-    <div className="lk-code-editor-area" style={containerStyle} data-work-surface={auxiliaryActive ? undefined : 'files'}>
+    <div className={`lk-code-editor-area ${styles.container}`} style={{ background: 'var(--lk-bg)' }} data-work-surface={auxiliaryActive ? undefined : 'files'}>
       {tabsBar && !tabsDocked ? tabsBar : null}
       {tabsBar && tabsDocked && tabsPortalTarget ? createPortal(tabsBar, tabsPortalTarget) : null}
-      <div style={{ flex: 1, display: auxiliaryActive ? 'none' : 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
+      <div className={styles.editorBody} style={{ display: auxiliaryActive ? 'none' : 'flex' }}>
         {explorerContent ? (
-          <div style={{ position: 'absolute', inset: 0, display: showExplorer ? 'flex' : 'none', minHeight: 0 }}>{explorerContent}</div>
+          <div className={styles.explorerLayer} style={{ display: showExplorer ? 'flex' : 'none' }}>{explorerContent}</div>
         ) : null}
         <div
           ref={containerRef}
+          className={styles.monacoContainer}
           style={{
-            flex: 1,
-            minHeight: 0,
             display: activeIsTerminal || showExplorer || !activeFilePath || !activeIsMonaco || showChangeDiff ? 'none' : undefined,
           }}
         />
@@ -879,17 +833,11 @@ export function CodeEditorArea({
             padding={24}
             align="center"
             justify="center"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              textAlign: 'center',
-              background: 'var(--lk-bg)',
-              color: 'var(--lk-fg-2)',
-            }}
+            className={styles.largeFileNotice}
           >
-            <Icon name="HardDrive" size="lg" style={{ color: 'var(--lk-run)' }} />
+            <Icon name="HardDrive" size="lg" className={styles.largeFileIcon} />
             <Text as="strong" tone="default">{uiText('code.file.too.large.for.the.editor.f7bbf3')}</Text>
-            <span style={{ maxWidth: 420, fontSize: 12.5, lineHeight: 1.45 }}>
+            <span className={styles.largeFileMeta}>
               {basename(largeTextFile.path)} {uiText('components.has.8ac2bd')} {(largeTextFile.sizeBytes / (1024 * 1024)).toFixed(1)}{' '}
               {uiText('code.mb.the.content.was.not.read.to.avoid.freezing.8c0262')}
             </span>
@@ -914,17 +862,11 @@ export function CodeEditorArea({
             padding={24}
             align="center"
             justify="center"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              textAlign: 'center',
-              fontSize: 12.5,
-              color: 'var(--lk-fg-3)',
-            }}
+            className={styles.emptyState}
           >
-            <Icon name="CodeM" size="lg" style={{ color: 'var(--lk-accent)' }} />
+            <Icon name="CodeM" size="lg" className={styles.emptyStateIcon} />
             <Text as="span" size={15} weight={600} tone="default">{uiText('code.no.file.open.9e9ccf')}</Text>
-            <span style={{ maxWidth: 360, lineHeight: 1.5 }}>
+            <span className={styles.emptyStateHint}>
               {isProjectScoped
                 ? uiText('code.select.a.file.in.the.explorer.on.the.left.481515')
                 : uiText('code.open.a.file.in.the.code.panel.use.search.57f7cf')}
@@ -995,7 +937,7 @@ export function CodeEditorArea({
           if (paths) closeEditorFiles(paths);
         }}
       />
-      {auxiliaryActive ? <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex' }}>{auxiliaryContent}</div> : null}
+      {auxiliaryActive ? <div className={styles.auxiliaryContent}>{auxiliaryContent}</div> : null}
     </div>
   );
 }

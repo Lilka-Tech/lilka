@@ -1,6 +1,7 @@
 import { t as uiText } from '@/client/lilka/i18n';
 import { Text } from '@/client/lilka/components/ui/text';
 import { type OperationalOutcomeV2, type OperationalResult, OperationalResultSchema, type OperationalResultV2 } from '@/server/shared/types/operational-result';
+import styles from './OperationalResultView.module.css';
 
 export function parseOperationalResult(text: string): OperationalResult | null {
   if (text.length > 1_000_000 || !text.trimStart().startsWith('{')) return null;
@@ -18,19 +19,19 @@ type LegacyOutcome = Extract<OperationalResult, { version?: 1 }>['outcomes'][num
 function LegacyOutcomeView({ outcome }: { outcome: LegacyOutcome }) {
   if (outcome.kind === 'conclusion')
     return (
-      <p style={{ margin: 0 }}>
+      <p className={styles.paragraphReset}>
         <strong>{uiText(`processing.${outcome.status}`)}</strong>
         {outcome.reason ? `: ${outcome.reason}` : ''}
       </p>
     );
   if (outcome.kind === 'decision')
     return (
-      <div style={{ display: 'grid', gap: 6 }}>
+      <div className={styles.decisionGrid}>
         <strong>
           {outcome.evaluation}:{' '}
           {outcome.candidates.find((candidate) => candidate.id === outcome.selectedCandidateId)?.description ?? outcome.selectedCandidateId}
         </strong>
-        <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{outcome.criteria}</p>
+        <p className={styles.criteria}>{outcome.criteria}</p>
         <DecisionMeasures outcome={outcome} />
         <details>
           <summary>{uiText('processing.candidates')}</summary>
@@ -68,14 +69,14 @@ function LegacyOutcomeView({ outcome }: { outcome: LegacyOutcome }) {
   return (
     <details>
       <summary>{uiText('processing.observation')}</summary>
-      <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{valueText(outcome.interpretation)}</pre>
+      <pre className={styles.preWrap}>{valueText(outcome.interpretation)}</pre>
     </details>
   );
 }
 
 function DecisionMeasures({ outcome }: { outcome: Extract<LegacyOutcome, { kind: 'decision' }> }) {
   return (
-    <dl style={{ margin: 0 }}>
+    <dl className={styles.definitionList}>
       {outcome.measures.probability ? (
         <>
           <dt>{uiText('processing.exclusiveProbability')}</dt>
@@ -107,7 +108,7 @@ export function OperationalResultView({ result }: { result: OperationalResult })
     ...new Map(result.outcomes.flatMap((outcome) => ('evidence' in outcome ? outcome.evidence : [])).map((item) => [JSON.stringify(item), item])).values(),
   ];
   return (
-    <section aria-label={uiText('processing.decisionResult')} style={{ display: 'grid', gap: 12, fontSize: 13 }}>
+    <section aria-label={uiText('processing.decisionResult')} className={styles.resultRoot}>
       <header>
         <strong>{uiText('processing.decisionResult')}</strong>
         <Text as="div" size={12} tone="muted">
@@ -122,7 +123,7 @@ export function OperationalResultView({ result }: { result: OperationalResult })
         <details>
           <summary>{uiText('processing.evidence')}</summary>
           {evidence.map((item) => (
-            <blockquote key={JSON.stringify(item)} style={{ margin: '8px 0', whiteSpace: 'pre-wrap' }}>
+            <blockquote key={JSON.stringify(item)} className={styles.evidenceQuote}>
               {item.excerpt}
               <footer>{item.messageId ?? item.sourceId}</footer>
             </blockquote>
@@ -131,7 +132,7 @@ export function OperationalResultView({ result }: { result: OperationalResult })
       ) : null}
       <details>
         <summary>{uiText('processing.inspectResult')}</summary>
-        <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify(result, null, 2)}</pre>
+        <pre className={styles.preWrap}>{JSON.stringify(result, null, 2)}</pre>
       </details>
     </section>
   );
@@ -151,7 +152,7 @@ function TypedDecisionView({ outcome }: { outcome: Extract<OperationalOutcomeV2,
       <strong>
         {outcome.questionKind}: {decisionValue(outcome)}
       </strong>
-      <dl style={{ margin: '4px 0 0' }}>
+      <dl className={styles.definitionListTight}>
         <dt>{uiText('operational.disposition')}</dt>
         <dd>{outcome.disposition}</dd>
         <dt>{uiText('operational.authorityThreshold')}</dt>
@@ -202,14 +203,14 @@ function CompletionView({
       <strong>
         {outcome.status}: {outcome.stopReason}
       </strong>
-      <p style={{ margin: '4px 0' }}>
+      <p className={styles.paragraphSpaced}>
         {uiText('operational.operationLabel')} {operation}
         <OptionalDetail value={capability} />
       </p>
-      {noAuthorizedCapabilities ? <p style={{ margin: '4px 0' }}>{uiText('operational.noAuthorizedCapabilities')}</p> : null}
+      {noAuthorizedCapabilities ? <p className={styles.paragraphSpaced}>{uiText('operational.noAuthorizedCapabilities')}</p> : null}
       <PartialResult value={outcome.partialResult} />
       <FinalResult value={outcome.result} hidden={hasCollection} />
-      <p style={{ margin: 0 }}>
+      <p className={styles.paragraphReset}>
         {uiText('operational.recoveryLabel')} {outcome.recoverableAction.kind}
         <OptionalDetail value={outcome.recoverableAction.detail} />
       </p>
@@ -233,7 +234,7 @@ function PartialResult({ value }: { value: unknown }) {
 
 function FinalResult({ value, hidden }: { value: unknown; hidden: boolean }) {
   if (emptyResult(value) || hidden) return null;
-  return <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{valueText(value)}</pre>;
+  return <pre className={styles.preWrap}>{valueText(value)}</pre>;
 }
 
 function emptyResult(value: unknown): boolean {
@@ -261,7 +262,7 @@ function DecisionActionOutcome({ outcome }: { outcome: Extract<OperationalOutcom
         <strong>
           {uiText('processing.proposed')}: {outcome.operation}
         </strong>
-        <p style={{ margin: '4px 0' }}>
+        <p className={styles.paragraphSpaced}>
           {outcome.capability.kind}:{outcome.capability.id} · {outcome.effect}
         </p>
         <ArgumentProvenance arguments={outcome.arguments} />
@@ -295,7 +296,7 @@ function ObservedOutcome({
             {outcome.error.code}: {outcome.error.message} · {outcome.error.recoverable ? 'recoverable' : 'terminal'}
           </p>
         ) : null}
-        {outcome.result !== undefined ? <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{valueText(outcome.result)}</pre> : null}
+        {outcome.result !== undefined ? <pre className={styles.preWrap}>{valueText(outcome.result)}</pre> : null}
       </details>
     );
   if (outcome.kind === 'input_request')
@@ -328,7 +329,7 @@ function OperationalResultV2View({ result }: { result: OperationalResultV2 }) {
     | undefined;
   const hasCollection = result.outcomes.some((outcome) => outcome.kind === 'collection');
   return (
-    <section aria-label={uiText('processing.decisionResult')} style={{ display: 'grid', gap: 12, fontSize: 13 }}>
+    <section aria-label={uiText('processing.decisionResult')} className={styles.resultRoot}>
       <header>
         <strong>{uiText('processing.decisionResult')}</strong>
         <Text as="div" size={12} tone="muted">
@@ -341,7 +342,7 @@ function OperationalResultV2View({ result }: { result: OperationalResultV2 }) {
       ))}
       <details>
         <summary>{uiText('processing.inspectResult')}</summary>
-        <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify(inspectableResult(result), null, 2)}</pre>
+        <pre className={styles.preWrap}>{JSON.stringify(inspectableResult(result), null, 2)}</pre>
       </details>
     </section>
   );
@@ -349,7 +350,7 @@ function OperationalResultV2View({ result }: { result: OperationalResultV2 }) {
 
 function ArgumentProvenance({ arguments: values }: { arguments: Record<string, { value: unknown; source: string; sourceId: string }> }) {
   return (
-    <dl style={{ margin: 0 }}>
+    <dl className={styles.definitionList}>
       {Object.entries(values).map(([name, argument]) => (
         <div key={name}>
           <dt>{name}</dt>
@@ -367,14 +368,14 @@ function OperationalCollection({ outcome }: { outcome: Extract<OperationalOutcom
     return (
       <details>
         <summary>{uiText('operational.rawCollection')}</summary>
-        <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{valueText(outcome.raw)}</pre>
+        <pre className={styles.preWrap}>{valueText(outcome.raw)}</pre>
       </details>
     );
   const fields = outcome.presentation.kind === 'table' ? outcome.presentation.columns.map((column) => column.key) : outcome.presentation.fields;
   const labels = outcome.presentation.kind === 'table' ? Object.fromEntries(outcome.presentation.columns.map((column) => [column.key, column.label])) : {};
   if (outcome.presentation.kind === 'table')
     return (
-      <div style={{ maxWidth: '100%', overflowX: 'auto' }}>
+      <div className={styles.tableScroll}>
         <table>
           <thead>
             <tr>

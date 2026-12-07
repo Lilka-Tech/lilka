@@ -1,0 +1,139 @@
+.workSurface {
+  position: relative;
+  overflow: hidden;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.listScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.statusText {
+  padding: 16px;
+}
+
+.footer {
+  flex-shrink: 0;
+  border-top: 1px solid var(--lk-border);
+}
+
+.searchWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--lk-fg-4);
+  pointer-events: none;
+}
+
+.agencyCard {
+  margin: 8px 8px 0;
+  border: 1px solid var(--lk-border-strong, var(--lk-border));
+  border-radius: 10px;
+  background: var(--lk-panel);
+  overflow: hidden;
+}
+
+.agencyHeader {
+  padding: 10px 10px 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agencyToggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--lk-fg);
+  padding: 4px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agencyName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskCount {
+  border-radius: 5px;
+  background: var(--lk-bg-3);
+  padding: 1px 5px;
+}
+
+.agencyBody {
+  padding: 0 8px 8px;
+}
+
+.taskList {
+  list-style: none;
+  margin: 0;
+}
+
+.taskRow {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 9px 10px;
+  text-align: left;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.taskRow[data-selected="true"] {
+  background: var(--lk-accent-soft);
+  border: 1px solid var(--lk-accent);
+}
+
+.taskLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--lk-fg-3);
+  font-size: 10.5px;
+}
+
+.taskStarted {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskId {
+  font-family: var(--lk-ff-mono);
+}
+
+.agencyIcon {
+  color: var(--lk-accent);
+  flex-shrink: 0;
+}

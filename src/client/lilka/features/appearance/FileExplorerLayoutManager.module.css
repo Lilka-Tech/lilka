@@ -1,0 +1,122 @@
+.sections {
+  display: grid;
+  gap: 16px;
+}
+
+.optionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+}
+.densityGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+}
+
+.optionButton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+}
+.optionButton[data-selected="true"] {
+  border-color: var(--lk-accent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--lk-accent) 35%, transparent);
+  background: color-mix(in oklab, var(--lk-accent-soft) 55%, var(--lk-bg));
+}
+.densityOptionButton {
+  gap: 8px;
+}
+
+.previewShell {
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  min-height: 88px;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.densityPreviewShell {
+  min-height: 72px;
+  padding: 8px;
+}
+
+.optionText {
+  display: grid;
+  gap: 4px;
+}
+.densityOptionText {
+  gap: 2px;
+}
+.optionLabel {
+  font-size: 12px;
+  color: var(--lk-fg);
+}
+.optionDescription {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--lk-fg-3);
+}
+
+.densitySection {
+  display: grid;
+  gap: 8px;
+}
+.densityHeader {
+  display: grid;
+  gap: 2px;
+}
+
+.treePreview {
+  width: 100%;
+  display: grid;
+  gap: 4px;
+}
+.treeRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.treeSkeleton {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--lk-fg-4);
+  opacity: 0.45;
+  flex: 1;
+}
+
+.gridPreview {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+.gridCell {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.gridIconBox {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-3);
+  display: grid;
+  place-items: center;
+}
+.gridSkeleton {
+  width: 24px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--lk-fg-4);
+  opacity: 0.35;
+}

@@ -1,0 +1,140 @@
+.queuedMessageRow {
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  padding: 7px 8px;
+  background: var(--lk-bg);
+}
+
+.queuedMessageEditor {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: var(--lk-panel);
+  color: var(--lk-fg);
+  padding: 6px;
+  font: inherit;
+}
+
+.queuedMessageText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.queuedMessageAttachments {
+  margin-top: 3px;
+  font-size: 10.5px;
+}
+
+.queuedMessageActions {
+  margin-top: 5px;
+}
+
+.borderedIconButton {
+  height: 28px;
+  width: 28px;
+  min-height: 28px;
+  min-width: 28px;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  justify-content: center;
+}
+
+.composerOuter {
+  width: 100%;
+  padding: 12px 20px 20px;
+  display: flex;
+  justify-content: center;
+}
+
+.composerInner {
+  width: 100%;
+  max-width: 900px;
+  position: relative;
+}
+
+.executorAlert {
+  padding: 10px;
+}
+
+.submissionError {
+  margin-bottom: 8px;
+  color: var(--lk-danger);
+  overflow-wrap: anywhere;
+}
+
+.submissionErrorText {
+  white-space: pre-wrap;
+}
+
+.composerShell {
+  border: 1px solid color-mix(in oklab, var(--lk-border-strong) 72%, transparent);
+  border-radius: 12px;
+  box-shadow: none;
+  padding: 10px;
+}
+
+.queuedSection {
+  margin-bottom: 10px;
+}
+
+.queuedLabel {
+  font-weight: 650;
+}
+
+.attachmentsRow {
+  margin-bottom: 10px;
+}
+
+.audioAttachment {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+}
+
+.audioPreview {
+  height: 28px;
+  max-width: 260px;
+}
+
+.composerTextarea {
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  resize: none;
+  min-height: 44px;
+  overflow-y: hidden;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--lk-fg);
+  font-family: inherit;
+}
+
+.workspaceControl {
+  margin-top: 4px;
+  margin-bottom: 6px;
+}
+
+.composerToolbar {
+  margin-top: 4px;
+  position: relative;
+}
+
+.toolbarSpacer {
+  flex: 1;
+}
+
+.agentPickerSlot {
+  min-width: 0;
+}
+
+.voiceError {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

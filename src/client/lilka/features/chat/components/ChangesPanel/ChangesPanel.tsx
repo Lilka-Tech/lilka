@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -25,6 +25,7 @@ import {
   selectionText,
 } from './diffSelectionModel';
 import type { DiffSyntaxToken } from './diffSyntaxHighlight';
+import styles from './ChangesPanel.module.css';
 import syntaxStyles from './diffSyntaxHighlight.module.css';
 import { diffContentSignature, requestDiffSyntaxHighlight } from './requestDiffSyntaxHighlight';
 
@@ -47,217 +48,6 @@ export interface ChangesPanelProps {
   onOpenFile?: (entry: FileChangeEntry) => void;
 }
 
-// ─── Styles ────────────────────────────────────────────────────────────────────
-
-const panelRootStyle: CSSProperties = {
-  display: 'flex',
-  flex: 1,
-  flexDirection: 'column',
-  width: '100%',
-  height: '100%',
-  minHeight: 0,
-  minWidth: 0,
-  background: 'var(--lk-bg-2)',
-};
-
-const panelHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '10px 14px',
-  borderBottom: '1px solid var(--lk-border)',
-  flexShrink: 0,
-  minWidth: 0,
-};
-
-const panelTitleStyle: CSSProperties = {
-  fontSize: 12,
-  fontWeight: 600,
-  color: 'var(--lk-fg)',
-  whiteSpace: 'nowrap',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-};
-
-const badgeStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  minWidth: 18,
-  height: 18,
-  padding: '0 5px',
-  borderRadius: 999,
-  fontSize: 10,
-  fontWeight: 600,
-  background: 'var(--lk-accent-soft)',
-  color: 'var(--lk-accent)',
-};
-
-const scrollerStyle: CSSProperties = {
-  flex: 1,
-  overflowY: 'auto',
-  padding: '12px 0',
-  minHeight: 0,
-};
-
-const fileCardStyle: CSSProperties = {
-  marginBottom: 2,
-  minWidth: 0,
-};
-
-const fileHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '8px 14px',
-  cursor: 'pointer',
-  userSelect: 'none',
-  minWidth: 0,
-  width: '100%',
-  border: 0,
-  background: 'transparent',
-  color: 'inherit',
-  font: 'inherit',
-  textAlign: 'left',
-};
-
-const filePathStyle: CSSProperties = {
-  fontSize: 11.5,
-  fontFamily: 'var(--lk-ff-mono)',
-  color: 'var(--lk-fg)',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  minWidth: 0,
-  flex: 1,
-};
-
-// Single outer container that wraps every hunk of a file, like GitHub's diff:
-// one bordered box per file, with hunks separated only by their `@@` header.
-const diffContainerStyle: CSSProperties = {
-  margin: '0 8px 8px',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 6,
-  overflow: 'hidden',
-  fontSize: 11,
-  fontFamily: 'var(--lk-ff-mono)',
-  lineHeight: 1.5,
-};
-
-const hunkHeaderStyle: CSSProperties = {
-  padding: '3px 10px',
-  background: 'color-mix(in oklab, var(--lk-info) 8%, var(--lk-bg-2))',
-  borderBottom: '1px solid var(--lk-border)',
-  color: 'var(--lk-fg-3)',
-  fontSize: 10,
-};
-
-// Separator applied to every hunk header except the first, so consecutive hunks
-// inside the same container are divided by a top border (the "space" between them).
-const hunkHeaderSeparatorStyle: CSSProperties = {
-  ...hunkHeaderStyle,
-  borderTop: '1px solid var(--lk-border)',
-};
-
-const lineStyle: CSSProperties = {
-  display: 'flex',
-  minHeight: 20,
-  alignItems: 'stretch',
-  position: 'relative',
-};
-
-const lineAddedStyle: CSSProperties = {
-  ...lineStyle,
-  background: 'color-mix(in oklab, var(--lk-ok) 8%, transparent)',
-};
-
-const lineRemovedStyle: CSSProperties = {
-  ...lineStyle,
-  background: 'color-mix(in oklab, var(--lk-err) 8%, transparent)',
-};
-
-const lineContextStyle: CSSProperties = {
-  ...lineStyle,
-  background: 'transparent',
-};
-
-const lineNumberStyle: CSSProperties = {
-  width: 36,
-  flexShrink: 0,
-  textAlign: 'right',
-  padding: '0 6px 0 4px',
-  color: 'var(--lk-fg-4)',
-  userSelect: 'none',
-  fontSize: 10,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'flex-end',
-};
-
-const lineContentStyle: CSSProperties = {
-  flex: 1,
-  padding: '0 8px',
-  whiteSpace: 'pre-wrap',
-  wordBreak: 'break-all',
-  minWidth: 0,
-  display: 'flex',
-  alignItems: 'center',
-};
-
-const emptyWrapStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 24,
-};
-
-const cleanStateStyle: CSSProperties = {
-  width: 'min(100%, 360px)',
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  textAlign: 'center',
-  padding: '0 24px',
-};
-
-const cleanStateIconStyle: CSSProperties = {
-  width: 36,
-  height: 36,
-  display: 'grid',
-  placeItems: 'center',
-  borderRadius: 9,
-  background: 'var(--lk-bg-3)',
-  color: 'var(--lk-fg-3)',
-  marginBottom: 14,
-};
-
-const cleanStateTitleStyle: CSSProperties = {
-  margin: 0,
-  color: 'var(--lk-fg)',
-  fontSize: 13,
-  fontWeight: 650,
-  lineHeight: 1.4,
-};
-
-const cleanStateDescriptionStyle: CSSProperties = {
-  margin: '6px 0 0',
-  maxWidth: 300,
-  color: 'var(--lk-fg-3)',
-  fontSize: 11.5,
-  lineHeight: 1.55,
-};
-
-const loadingStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 24,
-  color: 'var(--lk-fg-3)',
-  fontSize: 12,
-};
-
 // ─── Diff Line Component ───────────────────────────────────────────────────────
 
 function DiffLineRow({
@@ -278,7 +68,7 @@ function DiffLineRow({
   tokens: DiffSyntaxToken[];
 }) {
   const lineNum = line.type === '-' ? line.oldLineNumber : line.newLineNumber;
-  const rowStyle = line.type === '+' ? lineAddedStyle : line.type === '-' ? lineRemovedStyle : lineContextStyle;
+  const rowVariantClass = line.type === '+' ? styles.lineAdded : line.type === '-' ? styles.lineRemoved : styles.lineContext;
   const isSelected = selection !== null && lineIndex >= selection.start.line && lineIndex <= selection.end.line;
   const start = isSelected && lineIndex === selection.start.line ? selection.start.offset : 0;
   const end = isSelected && lineIndex === selection.end.line ? selection.end.offset : line.content.length;
@@ -308,7 +98,7 @@ function DiffLineRow({
     return (
       <>
         {renderContent(0, segmentStart)}
-        <span style={pinnedExcerptStyle}>{renderContent(segmentStart, segmentEnd)}</span>
+        <span className={styles.pinnedExcerpt}>{renderContent(segmentStart, segmentEnd)}</span>
         {endingPinned ? (
           <PinnedCommentMarker id={endingPinned.pinned.id} comment={endingPinned.pinned.comment} onClick={() => onPinnedClick(endingPinned.pinned.id)} />
         ) : null}
@@ -320,31 +110,23 @@ function DiffLineRow({
   return (
     <div
       data-selection-row={lineIndex}
-      style={{
-        ...rowStyle,
-        width: '100%',
-        padding: 0,
-        color: 'inherit',
-        textAlign: 'left',
-        cursor: 'text',
-        zIndex: isSelected ? 2 : pinnedHighlight ? 1 : undefined,
-      }}
-      className="lk-diff-line-row"
+      style={{ zIndex: isSelected ? 2 : pinnedHighlight ? 1 : undefined }}
+      className={`lk-diff-line-row ${styles.line} ${rowVariantClass}`}
       title={uiText('chat.select.a.passage.to.comment.f12803')}
     >
-      <div style={lineNumberStyle}>
+      <div className={styles.lineNumber}>
         <span>{lineNum ?? ''}</span>
       </div>
-      <div style={{ ...lineContentStyle, overflow: 'visible' }}>
+      <div className={styles.lineContent}>
         <span style={{ color: line.type === '+' ? 'var(--lk-ok)' : line.type === '-' ? 'var(--lk-err)' : 'inherit' }}>
           {line.type !== ' ' ? line.type : '\u00A0'}
         </span>
-        <span data-selection-line={lineIndex} className={syntaxStyles.syntax} style={{ marginLeft: 4, position: 'relative' }}>
+        <span data-selection-line={lineIndex} className={`${syntaxStyles.syntax} ${styles.selectionLine}`}>
           {isSelected ? (
             <>
               {renderContent(0, start)}
               {lineIndex === selection.start.line ? <SelectionStick edge="start" onDrag={() => onDrag('start')} /> : null}
-              <span style={selectedExcerptStyle}>{renderContent(start, end)}</span>
+              <span className={styles.selectedExcerpt}>{renderContent(start, end)}</span>
               {lineIndex === selection.end.line ? <SelectionStick edge="end" onDrag={() => onDrag('end')} anchor="end" /> : null}
               {renderContent(end)}
             </>
@@ -735,13 +517,6 @@ function HunkDiff({
   );
 }
 
-const selectedExcerptStyle: CSSProperties = {
-  background: 'color-mix(in oklab, var(--lk-accent) 22%, transparent)',
-  color: 'var(--lk-fg)',
-  borderRadius: 2,
-  boxDecorationBreak: 'clone',
-};
-
 function AddCommentButton({ top, left, onClick }: { top: number; left: number; onClick: () => void }) {
   return createPortal(
     <button
@@ -759,36 +534,14 @@ function AddCommentButton({ top, left, onClick }: { top: number; left: number; o
         event.stopPropagation();
         onClick();
       }}
-      style={{
-        position: 'fixed',
-        top,
-        left,
-        zIndex: 'var(--lk-z-tooltip)',
-        display: 'inline-grid',
-        placeItems: 'center',
-        width: 24,
-        height: 24,
-        padding: 0,
-        border: '1px solid color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border))',
-        borderRadius: 999,
-        background: 'var(--lk-accent)',
-        color: 'var(--lk-on-accent, white)',
-        boxShadow: 'var(--lk-sh-2)',
-        cursor: 'pointer',
-      }}
+      className={styles.addCommentButton}
+      style={{ top, left }}
     >
-      <Icon name="Plus" size="sm" style={{ width: 13, height: 13 }} />
+      <Icon name="Plus" size="sm" className={styles.addCommentIcon} />
     </button>,
     document.body,
   );
 }
-
-const pinnedExcerptStyle: CSSProperties = {
-  background: 'color-mix(in oklab, var(--lk-accent) 12%, transparent)',
-  color: 'var(--lk-fg)',
-  borderRadius: 2,
-  boxDecorationBreak: 'clone',
-};
 
 function PinnedCommentMarker({ id, comment, onClick }: { id: string; comment: string; onClick: () => void }) {
   return (
@@ -802,25 +555,9 @@ function PinnedCommentMarker({ id, comment, onClick }: { id: string; comment: st
         event.stopPropagation();
         onClick();
       }}
-      style={{
-        position: 'relative',
-        zIndex: 3,
-        display: 'inline-grid',
-        placeItems: 'center',
-        width: 18,
-        height: 18,
-        marginLeft: 4,
-        padding: 0,
-        border: '1px solid color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border))',
-        borderRadius: 999,
-        background: 'var(--lk-accent)',
-        color: 'var(--lk-on-accent, white)',
-        boxShadow: 'var(--lk-sh-2)',
-        cursor: 'pointer',
-        verticalAlign: 'text-bottom',
-      }}
+      className={styles.pinnedCommentMarker}
     >
-      <Icon name="Chat" size="sm" style={{ width: 10, height: 10 }} />
+      <Icon name="Chat" size="sm" className={styles.pinnedCommentIcon} />
     </button>
   );
 }
@@ -836,38 +573,16 @@ function SelectionStick({ edge, onDrag, anchor }: { edge: 'start' | 'end'; onDra
         event.stopPropagation();
         onDrag();
       }}
-      style={{
-        position: 'relative',
-        display: 'inline-block',
-        width: 0,
-        height: '1em',
-        verticalAlign: 'text-bottom',
-        cursor: 'ew-resize',
-        zIndex: 3,
-      }}
+      className={styles.selectionStick}
     >
       <span
-        style={{
-          position: 'absolute',
-          left: -1,
-          top: -2,
-          width: 2,
-          height: 'calc(1em + 4px)',
-          borderRadius: 999,
-          background: 'var(--lk-accent)',
-          boxShadow: '0 0 0 1px var(--lk-bg-2)',
-        }}
+        className={styles.selectionStickBar}
       />
       <span
+        className={styles.selectionStickHandle}
         style={{
-          position: 'absolute',
-          left: -3,
           top: edge === 'start' ? -5 : 'auto',
           bottom: edge === 'end' ? -5 : 'auto',
-          width: 6,
-          height: 6,
-          borderRadius: 999,
-          background: 'var(--lk-accent)',
         }}
       />
     </span>
@@ -942,13 +657,14 @@ function FileChangeCard({
   return (
     <div
       ref={cardRef}
-      style={{ ...fileCardStyle, contentVisibility: visited ? 'auto' : undefined, containIntrinsicSize: visited ? 'auto 300px' : undefined }}
+      className={styles.fileCard}
+      style={{ contentVisibility: visited ? 'auto' : undefined, containIntrinsicSize: visited ? 'auto 300px' : undefined }}
       data-change-path={entry.path}
     >
-      <Inline align="center" style={{ minWidth: 0 }}>
-        <button type="button" style={fileHeaderStyle} onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}>
-          <Icon name={collapsed ? 'ChevR' : 'Chev'} size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: 'var(--lk-fg-3)' }} />
-          <span style={filePathStyle} title={displayPath}>
+      <Inline align="center" className={styles.fileHeaderRow}>
+        <button type="button" className={styles.fileHeader} onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}>
+          <Icon name={collapsed ? 'ChevR' : 'Chev'} size="sm" className={styles.fileHeaderChevron} />
+          <span className={styles.filePath} title={displayPath}>
             {displayPath}
           </span>
         </button>
@@ -967,7 +683,8 @@ function FileChangeCard({
             disabled={entry.status === 'deleted'}
             onPointerUp={(event) => event.currentTarget.blur()}
             onClick={() => onOpenFile(entry)}
-            style={{ width: 30, height: 30, marginRight: 8, flexShrink: 0, color: 'var(--lk-fg)', opacity: 1 }}
+            className={styles.openFileButton}
+            style={{ opacity: 1 }}
           >
             <Icon name="InspectFile" size="sm" style={{ color: 'var(--lk-fg)' }} />
           </Button>
@@ -978,11 +695,11 @@ function FileChangeCard({
         <div aria-hidden="true" data-diff-placeholder style={{ height: visibleLineCount * 20 + visibleHunks.length * 24 }} />
       ) : null}
       {!collapsed && visited && visibleHunks.length > 0 && (
-        <div style={diffContainerStyle}>
+        <div className={styles.diffContainer}>
           {visibleHunks.map((hunk, hunkIdx) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: hunks are stable per entry
             <div key={hunkIdx}>
-              <div style={hunkIdx === 0 ? hunkHeaderStyle : hunkHeaderSeparatorStyle}>
+              <div className={hunkIdx === 0 ? styles.hunkHeader : `${styles.hunkHeader} ${styles.hunkHeaderSeparator}`}>
                 @@ -{hunk.oldStart},{hunk.oldCount} +{hunk.newStart},{hunk.newCount} @@
               </div>
               <HunkDiff lines={hunk.lines} filePath={entry.path} parentConversationId={parentConversationId} onSendLineComment={onSendLineComment} />
@@ -991,7 +708,7 @@ function FileChangeCard({
         </div>
       )}
       {!collapsed && visibleLineCount < totalLineCount ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '2px 10px 12px' }}>
+        <div className={styles.loadMoreFooter}>
           <Button
             type="button"
             variant="ghost"
@@ -1098,19 +815,20 @@ export function ChangesPanel({
 
   if (isLoading) {
     return (
-      <div style={panelRootStyle} aria-busy="true">
+      <div className={styles.panelRoot} aria-busy="true">
         {showHeader && (
-          <div style={panelHeaderStyle}>
-            <span style={panelTitleStyle}>{uiText('chat.changes.bf529a')}</span>
+          <div className={styles.panelHeader}>
+            <span className={styles.panelTitle}>{uiText('chat.changes.bf529a')}</span>
           </div>
         )}
-        <div style={{ ...loadingStyle, display: 'grid', gap: 9 }}>
+        <div className={styles.loadingState}>
           <span>{uiText('chat.loading.changes.66533d')}</span>
           {[0, 1, 2].map((item) => (
             <span
               key={item}
               aria-hidden="true"
-              style={{ display: 'block', height: item === 0 ? 34 : 62, borderRadius: 7, background: 'color-mix(in oklab, var(--lk-fg) 7%, var(--lk-panel))' }}
+              className={styles.skeletonLine}
+              style={{ height: item === 0 ? 34 : 62 }}
             />
           ))}
         </div>
@@ -1121,13 +839,13 @@ export function ChangesPanel({
   if (error) {
     const isGitError = /not a git repository|não (?:é|possui) um repositório git/i.test(error.message ?? '');
     return (
-      <div style={panelRootStyle}>
+      <div className={styles.panelRoot}>
         {showHeader && (
-          <div style={panelHeaderStyle}>
-            <span style={panelTitleStyle}>{uiText('chat.changes.bf529a')}</span>
+          <div className={styles.panelHeader}>
+            <span className={styles.panelTitle}>{uiText('chat.changes.bf529a')}</span>
           </div>
         )}
-        <div style={emptyWrapStyle}>
+        <div className={styles.emptyWrap}>
           <EmptyState
             icon="Git"
             title={isGitError ? uiText('chat.git.repository.unavailable.fc9940') : uiText('chat.could.not.load.changes.7107f0')}
@@ -1141,16 +859,16 @@ export function ChangesPanel({
   }
 
   return (
-    <div style={panelRootStyle}>
+    <div className={styles.panelRoot}>
       {showHeader && (
-        <div style={panelHeaderStyle}>
-          <span style={panelTitleStyle}>{uiText('chat.changes.bf529a')}</span>
-          {changes.length > 0 && <span style={badgeStyle}>{changes.length}</span>}
+        <div className={styles.panelHeader}>
+          <span className={styles.panelTitle}>{uiText('chat.changes.bf529a')}</span>
+          {changes.length > 0 && <span className={styles.badge}>{changes.length}</span>}
         </div>
       )}
 
       {repositoryIssues.length > 0 && (
-        <div role="alert" style={repositoryWarningStyle}>
+        <div role="alert" className={styles.repositoryWarning}>
           {repositoryIssues.map((repository) => (
             <div key={`${repository.repositoryRelativePath}:${repository.freshness}`}>
               <strong>{repository.repositoryRelativePath || uiText('chat.repository.074421')}:</strong>{' '}
@@ -1163,19 +881,19 @@ export function ChangesPanel({
       )}
 
       {changes.length === 0 ? (
-        <div style={emptyWrapStyle}>
-          <Reveal as="div" style={cleanStateStyle} role="status">
-            <div style={cleanStateIconStyle} aria-hidden="true">
+        <div className={styles.emptyWrap}>
+          <Reveal as="div" className={styles.cleanState} role="status">
+            <div className={styles.cleanStateIcon} aria-hidden="true">
               <Icon name="Git" size="sm" />
             </div>
-            <h3 style={cleanStateTitleStyle}>
+            <h3 className={styles.cleanStateTitle}>
               {freshness === 'reconciling'
                 ? uiText('chat.refreshing.changes.7d227c')
                 : freshness === 'stale'
                   ? uiText('chat.changes.are.out.of.date.5d32b0')
                   : emptyTitle}
             </h3>
-            <p style={cleanStateDescriptionStyle}>
+            <p className={styles.cleanStateDescription}>
               {freshness === 'reconciling'
                 ? uiText('chat.the.workspace.changed.and.a.new.snapshot.is.being.33464a')
                 : freshness === 'stale'
@@ -1185,15 +903,15 @@ export function ChangesPanel({
           </Reveal>
         </div>
       ) : (
-        <section ref={containerRef} style={scrollerStyle} aria-label={uiText('chat.changes.list.8e6ed9')}>
+        <section ref={containerRef} className={styles.scroller} aria-label={uiText('chat.changes.list.8e6ed9')}>
           {limitedGroups.map((group) =>
             group.changes.length === 0 ? null : (
               <div key={group.id}>
                 {showRepositoryGroups && (
-                  <div style={repositoryHeaderStyle}>
+                  <div className={styles.repositoryHeader}>
                     <Icon name="Git" size="sm" />
                     <span title={group.label}>{group.label || '.'}</span>
-                    <span style={badgeStyle}>{group.changes.length}</span>
+                    <span className={styles.badge}>{group.changes.length}</span>
                   </div>
                 )}
                 {group.changes.map((entry) => (
@@ -1209,8 +927,8 @@ export function ChangesPanel({
             ),
           )}
           {hasMoreFiles ? (
-            <div ref={loadMoreSentinelRef} style={filePaginationFooterStyle} aria-hidden="true">
-              <span style={filePaginationHintStyle} role="status">
+            <div ref={loadMoreSentinelRef} className={styles.filePaginationFooter} aria-hidden="true">
+              <span className={styles.filePaginationHint} role="status">
                 {uiText('chat.changes.hiddenFiles', { count: totalFileCount - visibleFileCount })}
               </span>
             </div>
@@ -1221,41 +939,3 @@ export function ChangesPanel({
   );
 }
 
-const repositoryHeaderStyle: CSSProperties = {
-  position: 'sticky',
-  top: 0,
-  zIndex: 'var(--lk-z-sticky)',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 7,
-  minHeight: 32,
-  padding: '6px 14px',
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg-2)',
-  fontSize: 11.5,
-  fontWeight: 600,
-};
-const repositoryWarningStyle: CSSProperties = {
-  flexShrink: 0,
-  display: 'grid',
-  gap: 3,
-  padding: '8px 12px',
-  borderBottom: '1px solid color-mix(in oklab, var(--lk-warning) 35%, var(--lk-border))',
-  background: 'color-mix(in oklab, var(--lk-warning) 9%, var(--lk-bg-2))',
-  color: 'var(--lk-fg-2)',
-  fontSize: 11,
-};
-
-const filePaginationFooterStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: 6,
-  padding: '12px 10px 20px',
-};
-
-const filePaginationHintStyle: CSSProperties = {
-  color: 'var(--lk-fg-3)',
-  fontSize: 11,
-};

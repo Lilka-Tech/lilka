@@ -1,0 +1,235 @@
+.root {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: row;
+  height: 100%;
+  background: var(--lk-bg);
+  overflow: hidden;
+}
+.main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  padding: 16px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.stat {
+  border: 1px solid var(--lk-border);
+  background: var(--lk-panel);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stat[data-tone="error"] {
+  border-color: var(--lk-err);
+}
+.statLabel {
+  color: var(--lk-fg-4);
+  font-size: 11px;
+  font-weight: 700;
+}
+.statValue {
+  color: var(--lk-fg);
+  font-size: 22px;
+  font-weight: 700;
+  font-family: var(--lk-ff-mono);
+}
+.stat[data-tone="error"] .statValue {
+  color: var(--lk-err);
+}
+
+.timeline {
+  border: 1px solid var(--lk-border);
+  background: var(--lk-panel);
+  border-radius: 8px;
+  overflow: hidden;
+  min-width: 0;
+}
+.timelineHeader {
+  min-height: 52px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--lk-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.timelineTitle {
+  margin: 0;
+  color: var(--lk-fg);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.sidebar {
+  padding: 12px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.filterList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.filterButton {
+  width: 100%;
+  justify-content: flex-start;
+  /* Overrides the .lk-btn.lk-sm atom, like the former inline style did. */
+  min-height: 44px !important;
+}
+.actionButton {
+  /* Overrides the .lk-btn.lk-sm atom, like the former inline style did. */
+  min-height: 44px !important;
+}
+
+.searchWrap {
+  position: relative;
+  min-width: 220px;
+  width: min(360px, 34vw);
+}
+.searchIcon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--lk-fg-3);
+}
+.searchInput {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 44px;
+  min-height: 44px;
+  padding-block: 0;
+  padding-inline: 10px;
+  padding-left: 28px;
+  background: var(--lk-bg-2);
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--lk-fg);
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.eventRow {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) minmax(92px, auto);
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--lk-border);
+  align-items: start;
+  min-width: 0;
+}
+.eventRow[data-last="true"] {
+  border-bottom: 0;
+}
+.eventIcon {
+  padding-top: 1px;
+}
+.eventContent {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.eventTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.eventTitle {
+  color: var(--lk-fg);
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eventSubtitle {
+  color: var(--lk-fg-4);
+  font-size: 10.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eventDetail {
+  color: var(--lk-fg-3);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.recoveryBox {
+  margin-top: 4px;
+  border: 1px solid color-mix(in oklab, var(--lk-err) 30%, var(--lk-border));
+  background: var(--lk-err-soft);
+  border-radius: 6px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--lk-fg-2);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.recoveryWhat {
+  color: var(--lk-fg);
+  font-weight: 650;
+}
+.recoveryActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+.eventTime {
+  color: var(--lk-fg-4);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.recoveryBanner {
+  margin: 10px 14px;
+}
+.recoveryDescription {
+  color: var(--lk-fg-2);
+}
+.recoveryBannerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+}

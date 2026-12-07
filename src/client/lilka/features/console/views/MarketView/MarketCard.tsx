@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -7,6 +6,7 @@ import { marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel } fr
 import type { ListingSummary } from './types';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './MarketCard.module.css';
 
 type MarketCardItem = ListingSummary & {
   sourceLabel?: string;
@@ -25,31 +25,6 @@ export interface MarketCardProps {
   onOpen?: (item: MarketCardItem) => void;
   onInstall?: (item: MarketCardItem) => void;
 }
-
-const cardStyle: CSSProperties = {
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 10,
-  padding: 12,
-  boxShadow: 'var(--lk-sh-1)',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 9,
-  transition: 'box-shadow .15s, transform .12s',
-  textAlign: 'left',
-  width: '100%',
-  minWidth: 0,
-  overflow: 'clip',
-  color: 'inherit',
-};
-
-const actionRowStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  flexWrap: 'wrap',
-  marginTop: 'auto',
-};
 
 function sellerLabel(sellerName: string | null): string {
   const normalized = sellerName?.trim();
@@ -82,53 +57,42 @@ export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps
   const installActionLabel = `${installLabel} ${item.title}`;
 
   return (
-    <article style={cardStyle} aria-label={uiText('console.marketplace.item.12f59d', { value0: item.title })}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minWidth: 0 }}>
+    <article className={styles.card} aria-label={uiText('console.marketplace.item.12f59d', { value0: item.title })}>
+      <div className={styles.header}>
         <Chip
           tone={item.type === 'agency' ? 'accent' : 'default'}
           leftIcon={<Icon name={kindIcon(item.type)} size="sm" />}
-          style={{ fontSize: 10, minHeight: 20 }}
+          className={styles.typeChip}
         >
           {kindLabel(item.type)}
         </Chip>
-        <div style={{ flex: 1, minWidth: 8 }} />
-        {item.sourceLabel && <Chip style={{ fontSize: 10 }}>{item.sourceLabel}</Chip>}
+        <div className={styles.spacer} />
+        {item.sourceLabel && <Chip className={styles.chip10}>{item.sourceLabel}</Chip>}
       </div>
-      <div style={{ minWidth: 0 }}>
-        <h3 style={{ fontSize: 13.5, fontWeight: 650, lineHeight: 1.35, overflowWrap: 'anywhere', margin: 0 }}>{item.title}</h3>
-        <Text as="div" size={11} tone="muted" style={{ marginTop: 1 }}>
+      <div className={styles.minWidth}>
+        <h3 className={styles.title}>{item.title}</h3>
+        <Text as="div" size={11} tone="muted" className={styles.byline}>
           {uiText('components.by.0e4434')} {seller}
         </Text>
       </div>
       <div
+        className={styles.description}
         style={{
-          fontSize: 12,
-          color: 'var(--lk-fg-2)',
-          lineHeight: 1.5,
-          display: '-webkit-box',
           // biome-ignore lint/style/useNamingConvention: React CSS vendor-prefix property.
           WebkitLineClamp: compact ? 2 : 3,
-          // biome-ignore lint/style/useNamingConvention: React CSS vendor-prefix property.
-          WebkitBoxOrient: 'vertical',
-          overflow: 'hidden',
-          overflowWrap: 'anywhere',
         }}
         title={item.description}
       >
         {item.description}
       </div>
       {!compact && item.type === 'agency' && (
-        <Panel as="div" tone="muted" radius={6} style={{ padding: '8px 10px' }}>
+        <Panel as="div" tone="muted" radius={6} className={styles.panelNote}>
           <Text as="span" size={11} tone="muted">{uiText('console.open.the.preview.to.inspect.the.steps.declared.by.66b110')}</Text>
         </Panel>
       )}
       {!compact && (item.type === 'theme' || item.type === 'iconTheme') && (
-        <Panel as="div" tone="muted" radius={6} style={{
-          padding: '8px 10px',
-          display: 'flex',
-          gap: 6,
-        }}>
-          <Icon name={kindIcon(item.type)} size="sm" style={{ color: 'var(--lk-accent)' }} />
+        <Panel as="div" tone="muted" radius={6} className={`${styles.panelNote} ${styles.panelRow}`}>
+          <Icon name={kindIcon(item.type)} size="sm" className={styles.accentIcon} />
           <Text as="span" size={11} tone="muted">
             {item.type === 'theme'
               ? item.themePreviewTokens
@@ -138,38 +102,30 @@ export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps
           </Text>
         </Panel>
       )}
-      <Text as="div" size={11} tone="secondary" style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-      }}>
-        <Text as="span" tone="muted" style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 3,
-        }}>
+      <Text as="div" size={11} tone="secondary" className={styles.statsRow}>
+        <Text as="span" tone="muted" className={styles.statItem}>
           <Icon name="Download" size="sm" /> {item.downloadCount}
         </Text>
-        <div style={{ flex: 1 }} />
-        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0 }}>
+        <div className={styles.spacerFlex} />
+        <div className={styles.tagRow}>
           {item.active && (
-            <Chip tone="ok" style={{ fontSize: 10 }}>
+            <Chip tone="ok" className={styles.chip10}>
               {uiText('components.active.8263fd')}
             </Chip>
           )}
           {!item.active && item.installed && (
-            <Chip tone="ok" style={{ fontSize: 10 }}>
+            <Chip tone="ok" className={styles.chip10}>
               {uiText('components.installed.256806')}
             </Chip>
           )}
           {item.tags.slice(0, compact ? 1 : 2).map((t) => (
-            <Chip key={`${item.id}-${t}`} style={{ fontSize: 10 }}>
+            <Chip key={`${item.id}-${t}`} className={styles.chip10}>
               {t}
             </Chip>
           ))}
         </div>
       </Text>
-      <div style={actionRowStyle}>
+      <div className={styles.actionRow}>
         <Button size="sm" leftIcon={<Icon name="Eye" size="sm" />} onClick={() => onOpen?.(item)} aria-label={previewLabel}>
           Preview
         </Button>

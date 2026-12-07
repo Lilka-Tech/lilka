@@ -1,10 +1,10 @@
-import type { CSSProperties } from 'react';
 import type { Components } from 'react-markdown';
 import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { Text } from '@/client/lilka/components/ui/text';
 import type { ActionSurfaceActivity } from '@/client/lilka/utils/action-surface-activity';
 import type { CognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import { serializeToolPayload } from '@/client/lilka/utils/tool-payload';
+import styles from './AgentMsg.helpers.module.css';
 
 export interface AgentMsgToolCall {
   awaitingConfirmation?: boolean;
@@ -106,126 +106,89 @@ export function buildMarkdownComponents(compact: boolean, surface: MarkdownRende
   const isDocument = surface === 'document';
   const baseFont = compact ? 12 : isDocument ? 15 : 13;
   const scaled = (size: number) => (isDocument ? `${size}px` : `calc(${size}px * var(--lk-chat-font-scale, 1))`);
-  const paragraph: CSSProperties = isDocument
-    ? { margin: '0 0 1.15em', fontSize: scaled(baseFont), lineHeight: 1.75, overflowWrap: 'anywhere' }
-    : { margin: 0, fontSize: scaled(baseFont), lineHeight: 1.58, overflowWrap: 'anywhere' };
-  const list: CSSProperties = isDocument
-    ? { margin: '0.4em 0 1.15em', paddingLeft: '1.35em', fontSize: scaled(baseFont), lineHeight: 1.7, overflowWrap: 'anywhere' }
-    : { margin: '4px 0 4px 18px', padding: 0, fontSize: scaled(baseFont), lineHeight: 1.55, overflowWrap: 'anywhere' };
-  const headingBase: CSSProperties = {
-    fontWeight: 650,
-    lineHeight: 1.28,
-    color: 'var(--lk-fg)',
-    overflowWrap: 'anywhere',
-    textWrap: 'pretty',
-  };
-  const heading: CSSProperties = isDocument ? { ...headingBase, margin: '1.35em 0 0.55em' } : { ...headingBase, margin: '8px 0 3px' };
-  const codeInline: CSSProperties = {
-    fontFamily: 'var(--lk-ff-mono)',
-    fontSize: scaled(baseFont - 1),
-    background: 'var(--lk-bg-3)',
-    padding: isDocument ? '2px 6px' : '1px 5px',
-    borderRadius: 4,
-    overflowWrap: 'anywhere',
-  };
-  const codeBlock: CSSProperties = {
-    display: 'block',
-    fontFamily: 'var(--lk-ff-mono)',
-    fontSize: scaled(baseFont - 1),
-    background: 'var(--lk-bg-2)',
-    border: '1px solid var(--lk-border)',
-    padding: isDocument ? '14px 16px' : 10,
-    borderRadius: isDocument ? 8 : 6,
-    overflowX: 'auto',
-    margin: isDocument ? '1em 0 1.25em' : '6px 0',
-    maxWidth: '100%',
-    whiteSpace: 'pre-wrap',
-    wordBreak: 'break-word',
-    lineHeight: 1.6,
-  };
-  const tableCell: CSSProperties = {
-    padding: '7px 9px',
-    borderBottom: '1px solid var(--lk-border)',
-    borderRight: '1px solid var(--lk-border)',
-    verticalAlign: 'top',
-    minWidth: 0,
-    maxWidth: compact ? 220 : isDocument ? 480 : 320,
-    overflowWrap: 'anywhere',
-    wordBreak: 'break-word',
-  };
+  const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
+  const paragraphClass = cx(styles.paragraph, isDocument ? styles.paragraphDocument : styles.paragraphChat);
+  const listClass = cx(styles.list, isDocument ? styles.listDocument : styles.listChat);
+  const headingClass = cx(styles.heading, isDocument ? styles.headingDocument : styles.headingChat);
+  const codeInlineClass = cx(styles.codeInline, isDocument ? styles.codeInlineDocument : styles.codeInlineChat);
+  const codeBlockClass = cx(styles.codeBlock, isDocument ? styles.codeBlockDocument : styles.codeBlockChat);
+  const tableCellMaxWidth = compact ? 220 : isDocument ? 480 : 320;
 
   return {
     p: ({ children }) => (
-      <p style={paragraph} dir="auto">
+      <p className={paragraphClass} style={{ fontSize: scaled(baseFont), margin: isDocument ? '0 0 1.15em' : 0 }} dir="auto">
         {children}
       </p>
     ),
-    ul: ({ children }) => <ul style={{ ...list, listStyleType: 'disc' }}>{children}</ul>,
+    ul: ({ children }) => (
+      <ul className={listClass} style={{ fontSize: scaled(baseFont), listStyleType: 'disc' }}>
+        {children}
+      </ul>
+    ),
     ol: ({ children, start }) => (
-      <ol start={start} style={{ ...list, listStyleType: 'decimal' }}>
+      <ol start={start} className={listClass} style={{ fontSize: scaled(baseFont), listStyleType: 'decimal' }}>
         {children}
       </ol>
     ),
     li: ({ children }) => (
-      <li style={{ marginBottom: isDocument ? 6 : 2, overflowWrap: 'anywhere' }} dir="auto">
+      <li className={styles.listItem} style={{ marginBottom: isDocument ? 6 : 2 }} dir="auto">
         {children}
       </li>
     ),
     h1: ({ children }) =>
       isDocument ? (
-        <h1 style={{ ...heading, fontSize: scaled(26), marginTop: '0.2em' }}>{children}</h1>
+        <h1 className={cx(headingClass, styles.headingDocumentTitle)} style={{ fontSize: scaled(26) }}>
+          {children}
+        </h1>
       ) : (
-        <div style={{ ...heading, fontSize: scaled(15) }}>{children}</div>
+        <div className={headingClass} style={{ fontSize: scaled(15) }}>
+          {children}
+        </div>
       ),
     h2: ({ children }) =>
-      isDocument ? <h2 style={{ ...heading, fontSize: scaled(20) }}>{children}</h2> : <div style={{ ...heading, fontSize: scaled(13.5) }}>{children}</div>,
+      isDocument ? (
+        <h2 className={headingClass} style={{ fontSize: scaled(20) }}>
+          {children}
+        </h2>
+      ) : (
+        <div className={headingClass} style={{ fontSize: scaled(13.5) }}>
+          {children}
+        </div>
+      ),
     h3: ({ children }) =>
-      isDocument ? <h3 style={{ ...heading, fontSize: scaled(17) }}>{children}</h3> : <div style={{ ...heading, fontSize: scaled(12.5) }}>{children}</div>,
+      isDocument ? (
+        <h3 className={headingClass} style={{ fontSize: scaled(17) }}>
+          {children}
+        </h3>
+      ) : (
+        <div className={headingClass} style={{ fontSize: scaled(12.5) }}>
+          {children}
+        </div>
+      ),
     blockquote: ({ children }) => (
-      <blockquote
-        style={{
-          margin: isDocument ? '1.1em 0' : '6px 0',
-          padding: isDocument ? '0.65em 1em' : '4px 10px',
-          borderLeft: `3px solid color-mix(in oklab, var(--lk-accent) 55%, var(--lk-border))`,
-          color: 'var(--lk-fg-2)',
-          background: isDocument ? 'color-mix(in oklab, var(--lk-bg-2) 70%, transparent)' : undefined,
-          borderRadius: isDocument ? '0 8px 8px 0' : undefined,
-        }}
-      >
-        {children}
-      </blockquote>
+      <blockquote className={cx(styles.blockquote, isDocument ? styles.blockquoteDocument : styles.blockquoteChat)}>{children}</blockquote>
     ),
-    hr: () => (
-      <hr
-        style={{
-          border: 0,
-          borderTop: '1px solid var(--lk-border)',
-          margin: isDocument ? '2em 0' : '10px 0',
-        }}
-      />
-    ),
-    strong: ({ children }) => <strong style={{ fontWeight: 600 }}>{children}</strong>,
-    em: ({ children }) => <em style={{ fontStyle: 'italic' }}>{children}</em>,
+    hr: () => <hr className={cx(styles.rule, isDocument ? styles.ruleDocument : styles.ruleChat)} />,
+    strong: ({ children }) => <strong className={styles.strong}>{children}</strong>,
+    em: ({ children }) => <em className={styles.emphasis}>{children}</em>,
     table: ({ children }) => (
-      <div style={{ overflowX: 'auto', maxWidth: '100%', margin: '8px 0 10px', border: '1px solid var(--lk-border)', borderRadius: 8 }}>
-        <table
-          style={{
-            width: '100%',
-            maxWidth: '100%',
-            borderCollapse: 'separate',
-            borderSpacing: 0,
-            fontSize: scaled(baseFont - 0.5),
-            lineHeight: 1.45,
-            tableLayout: 'fixed',
-          }}
-        >
+      <div className={styles.tableScroll}>
+        <table className={styles.table} style={{ fontSize: scaled(baseFont - 0.5) }}>
           {children}
         </table>
       </div>
     ),
-    thead: ({ children }) => <thead style={{ background: 'var(--lk-bg-2)' }}>{children}</thead>,
-    th: ({ children }) => <th style={{ ...tableCell, color: 'var(--lk-fg)', fontWeight: 650, textAlign: 'left', whiteSpace: 'normal' }}>{children}</th>,
-    td: ({ children }) => <Text as="td" tone="secondary" style={tableCell}>{children}</Text>,
+    thead: ({ children }) => <thead className={styles.tableHead}>{children}</thead>,
+    th: ({ children }) => (
+      <th className={cx(styles.tableCell, styles.tableHeaderCell)} style={{ maxWidth: tableCellMaxWidth }}>
+        {children}
+      </th>
+    ),
+    td: ({ children }) => (
+      <Text as="td" tone="secondary" className={styles.tableCell} style={{ maxWidth: tableCellMaxWidth }}>
+        {children}
+      </Text>
+    ),
     tr: ({ children }) => <tr>{children}</tr>,
     code: ({ children, className }) => {
       const language = extractCodeLanguage(className);
@@ -233,22 +196,20 @@ export function buildMarkdownComponents(compact: boolean, surface: MarkdownRende
       const isBlock = Boolean(language);
       if (isBlock && isFlowDiagramText(text, language)) {
         return (
-          <code style={{ ...codeBlock, padding: 0, margin: '7px 0', border: 0, background: 'transparent', whiteSpace: 'normal', overflowX: 'visible' }}>
+          <code className={cx(codeBlockClass, styles.codeBlockFlow)} style={{ border: 0, background: 'transparent', fontSize: scaled(baseFont - 1) }}>
             <FlowDiagram source={text} compact={compact} />
           </code>
         );
       }
-      return <code style={isBlock ? codeBlock : codeInline}>{children}</code>;
+      return (
+        <code className={isBlock ? codeBlockClass : codeInlineClass} style={{ fontSize: scaled(baseFont - 1) }}>
+          {children}
+        </code>
+      );
     },
-    pre: ({ children }) => <pre style={{ margin: 0 }}>{children}</pre>,
+    pre: ({ children }) => <pre className={styles.pre}>{children}</pre>,
     a: ({ children, href }) => (
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        style={{ color: 'color-mix(in srgb, var(--lk-accent) 70%, var(--lk-fg))', textDecoration: 'underline', overflowWrap: 'anywhere' }}
-        dir="auto"
-      >
+      <a href={href} target="_blank" rel="noopener noreferrer" className={styles.link} dir="auto">
         {children}
       </a>
     ),
@@ -284,64 +245,25 @@ function isFlowDiagramText(source: string, language: string | null): boolean {
 function FlowDiagram({ source, compact }: { source: string; compact: boolean }) {
   const nodes = parseFlowNodes(source);
   if (nodes.length < 2) {
-    return <span style={{ display: 'block', padding: 10, whiteSpace: 'pre-wrap' }}>{source}</span>;
+    return <span className={styles.flowFallback}>{source}</span>;
   }
 
   return (
-    <span
-      data-flow-diagram=""
-      style={{
-        display: 'block',
-        padding: 0,
-        overflowX: 'auto',
-        maxWidth: '100%',
-      }}
-    >
-      <span
-        style={{
-          display: 'grid',
-          justifyItems: 'center',
-          gap: compact ? 3 : 4,
-          minWidth: 0,
-        }}
-      >
+    <span data-flow-diagram="" className={styles.flowDiagram}>
+      <span className={styles.flowNodes} style={{ gap: compact ? 3 : 4 }}>
         {nodes.map((node, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: parsed diagram nodes are static within a rendered markdown block
-          <span key={`${node}-${index}`} style={{ display: 'contents' }}>
+          <span key={`${node}-${index}`} className={styles.flowNodeRow}>
             <span
               data-flow-node=""
-              style={{
-                display: 'block',
-                width: '100%',
-                maxWidth: 440,
-                padding: compact ? '5px 9px' : '6px 10px',
-                border: '1px solid var(--lk-border)',
-                borderRadius: 6,
-                background: 'color-mix(in srgb, var(--lk-bg-2) 70%, transparent)',
-                color: 'var(--lk-fg)',
-                fontFamily: 'var(--lk-ff)',
-                fontSize: compact ? 11.5 : 12,
-                fontWeight: 550,
-                lineHeight: 1.35,
-                textAlign: 'center',
-                whiteSpace: 'normal',
-                overflowWrap: 'anywhere',
-              }}
+              className={styles.flowNode}
+              style={{ maxWidth: 440, padding: compact ? '5px 9px' : '6px 10px', fontSize: compact ? 11.5 : 12 }}
               title={node}
             >
               {node}
             </span>
             {index < nodes.length - 1 && (
-              <span
-                aria-hidden="true"
-                style={{
-                  display: 'block',
-                  color: 'var(--lk-fg-3)',
-                  fontFamily: 'var(--lk-ff)',
-                  fontSize: compact ? 13 : 14,
-                  lineHeight: 1,
-                }}
-              >
+              <span aria-hidden="true" className={styles.flowArrow} style={{ fontSize: compact ? 13 : 14 }}>
                 ↓
               </span>
             )}

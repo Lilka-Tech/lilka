@@ -1,10 +1,10 @@
-import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { resolveCodeExplorerTreeMetrics } from '@/client/lilka/features/code/utils/codeExplorerTreeMetrics';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { CodeExplorerTreeDensity } from '@/server/shared/schemas/appearance-schemas';
+import styles from './FileExplorerLayoutManager.module.css';
 
 type CodeExplorerViewMode = 'tree' | 'grid';
 
@@ -27,48 +27,17 @@ const DENSITY_OPTIONS: { id: CodeExplorerTreeDensity; label: string; description
   { id: 'comfortable', label: uiText('appearance.comfortable.6dd2cd'), description: uiText('appearance.larger.text.and.icons.for.extended.reading.20a382') },
 ];
 
-const optionGridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
-  gap: 10,
-};
-
-const optionButtonStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 10,
-  alignItems: 'stretch',
-  padding: 12,
-  borderRadius: 10,
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-  cursor: 'pointer',
-  textAlign: 'left',
-  minWidth: 0,
-};
-
-const previewShellStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-  minHeight: 88,
-  padding: 10,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-};
-
 function TreePreview({ density }: { density: CodeExplorerTreeDensity }) {
   const metrics = resolveCodeExplorerTreeMetrics(density);
   return (
-    <div style={{ width: '100%', display: 'grid', gap: 4, fontSize: metrics.fontSize }}>
+    <div className={styles.treePreview} style={{ fontSize: metrics.fontSize }}>
       {[
         { indent: 0, folder: true },
         { indent: 12, folder: false },
         { indent: 12, folder: false },
         { indent: 0, folder: true },
       ].map((row, index) => (
-        <div key={index} style={{ display: 'flex', alignItems: 'center', gap: 4, paddingLeft: row.indent, minHeight: metrics.rowMinHeight }}>
+        <div key={index} className={styles.treeRow} style={{ paddingLeft: row.indent, minHeight: metrics.rowMinHeight }}>
           {row.folder ? (
             <Icon name="ChevR" size="sm" style={{ width: metrics.chevronSize, height: metrics.chevronSize, color: 'var(--lk-fg-4)' }} />
           ) : (
@@ -79,7 +48,7 @@ function TreePreview({ density }: { density: CodeExplorerTreeDensity }) {
             size="sm"
             style={{ width: metrics.iconSize, height: metrics.iconSize, color: row.folder ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
           />
-          <span style={{ height: 4, borderRadius: 999, background: 'var(--lk-fg-4)', opacity: 0.45, flex: 1, maxWidth: row.folder ? 52 : 68 }} />
+          <span className={styles.treeSkeleton} style={{ maxWidth: row.folder ? 52 : 68 }} />
         </div>
       ))}
     </div>
@@ -88,27 +57,17 @@ function TreePreview({ density }: { density: CodeExplorerTreeDensity }) {
 
 function GridPreview() {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, width: '100%' }}>
+    <div className={styles.gridPreview}>
       {['Folder', 'Folder', 'File', 'File', 'File', 'Folder'].map((icon, index) => (
-        <div key={index} style={{ display: 'grid', justifyItems: 'center', gap: 4 }}>
-          <div
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 6,
-              border: '1px solid var(--lk-border)',
-              background: 'var(--lk-bg-3)',
-              display: 'grid',
-              placeItems: 'center',
-            }}
-          >
+        <div key={index} className={styles.gridCell}>
+          <div className={styles.gridIconBox}>
             <Icon
               name={icon as 'Folder' | 'File'}
               size="sm"
               style={{ width: 12, height: 12, color: icon === 'Folder' ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
             />
           </div>
-          <span style={{ width: 24, height: 3, borderRadius: 999, background: 'var(--lk-fg-4)', opacity: 0.35 }} />
+          <span className={styles.gridSkeleton} />
         </div>
       ))}
     </div>
@@ -126,8 +85,8 @@ export function FileExplorerLayoutManager() {
       title={uiText('appearance.file.explorer.566e36')}
       subtitle={uiText('appearance.choose.how.project.files.appear.in.work.and.code.831f2b')}
     >
-      <div style={{ display: 'grid', gap: 16 }}>
-        <div style={optionGridStyle}>
+      <div className={styles.sections}>
+        <div className={styles.optionGrid}>
           {VIEW_OPTIONS.map((option) => {
             const selected = activeMode === option.id;
             return (
@@ -136,31 +95,25 @@ export function FileExplorerLayoutManager() {
                 type="button"
                 aria-pressed={selected}
                 onClick={() => updatePreferences({ codeExplorerViewMode: option.id })}
-                style={{
-                  ...optionButtonStyle,
-                  borderColor: selected ? 'var(--lk-accent)' : 'var(--lk-border)',
-                  boxShadow: selected ? '0 0 0 1px color-mix(in oklab, var(--lk-accent) 35%, transparent)' : undefined,
-                  background: selected ? 'color-mix(in oklab, var(--lk-accent-soft) 55%, var(--lk-bg))' : 'var(--lk-bg)',
-                }}
+                className={styles.optionButton}
+                data-selected={selected}
               >
-                <div style={previewShellStyle}>{option.id === 'tree' ? <TreePreview density={activeDensity} /> : <GridPreview />}</div>
-                <div style={{ display: 'grid', gap: 4 }}>
-                  <strong style={{ fontSize: 12, color: 'var(--lk-fg)' }}>{option.label}</strong>
-                  <span style={{ fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)' }}>{option.description}</span>
+                <div className={styles.previewShell}>{option.id === 'tree' ? <TreePreview density={activeDensity} /> : <GridPreview />}</div>
+                <div className={styles.optionText}>
+                  <strong className={styles.optionLabel}>{option.label}</strong>
+                  <span className={styles.optionDescription}>{option.description}</span>
                 </div>
               </button>
             );
           })}
         </div>
 
-        <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ display: 'grid', gap: 2 }}>
-            <strong style={{ fontSize: 12, color: 'var(--lk-fg)' }}>{uiText('appearance.tree.size.2c3db5')}</strong>
-            <span style={{ fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)' }}>
-              {uiText('appearance.adjusts.font.icons.and.row.height.in.the.tree.111738')}
-            </span>
+        <div className={styles.densitySection}>
+          <div className={styles.densityHeader}>
+            <strong className={styles.optionLabel}>{uiText('appearance.tree.size.2c3db5')}</strong>
+            <span className={styles.optionDescription}>{uiText('appearance.adjusts.font.icons.and.row.height.in.the.tree.111738')}</span>
           </div>
-          <div style={{ ...optionGridStyle, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))' }}>
+          <div className={`${styles.optionGrid} ${styles.densityGrid}`}>
             {DENSITY_OPTIONS.map((option) => {
               const selected = activeDensity === option.id;
               return (
@@ -169,20 +122,15 @@ export function FileExplorerLayoutManager() {
                   type="button"
                   aria-pressed={selected}
                   onClick={() => updatePreferences({ codeExplorerTreeDensity: option.id })}
-                  style={{
-                    ...optionButtonStyle,
-                    gap: 8,
-                    borderColor: selected ? 'var(--lk-accent)' : 'var(--lk-border)',
-                    boxShadow: selected ? '0 0 0 1px color-mix(in oklab, var(--lk-accent) 35%, transparent)' : undefined,
-                    background: selected ? 'color-mix(in oklab, var(--lk-accent-soft) 55%, var(--lk-bg))' : 'var(--lk-bg)',
-                  }}
+                  className={`${styles.optionButton} ${styles.densityOptionButton}`}
+                  data-selected={selected}
                 >
-                  <div style={{ ...previewShellStyle, minHeight: 72, padding: 8 }}>
+                  <div className={`${styles.previewShell} ${styles.densityPreviewShell}`}>
                     <TreePreview density={option.id} />
                   </div>
-                  <div style={{ display: 'grid', gap: 2 }}>
-                    <strong style={{ fontSize: 12, color: 'var(--lk-fg)' }}>{option.label}</strong>
-                    <span style={{ fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)' }}>{option.description}</span>
+                  <div className={`${styles.optionText} ${styles.densityOptionText}`}>
+                    <strong className={styles.optionLabel}>{option.label}</strong>
+                    <span className={styles.optionDescription}>{option.description}</span>
                   </div>
                 </button>
               );

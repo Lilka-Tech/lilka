@@ -1,0 +1,126 @@
+.consoleShell {
+  display: flex;
+  flex: 1;
+  min-height: 420px;
+  width: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--lk-bg-solid);
+  color: var(--lk-fg);
+}
+
+.consoleStatus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid color-mix(in oklab, var(--lk-fg) 14%, transparent);
+  background: var(--lk-bg-2-solid);
+  font-family: var(--lk-ff-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.consoleDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.consoleEmpty {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  place-items: center;
+  padding: 24px;
+}
+
+.contentColumn {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+}
+
+.parallelGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid color-mix(in oklab, var(--lk-fg) 15%, transparent);
+  background: var(--lk-bg-solid);
+  border-radius: 8px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.paneHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg-2-solid);
+}
+
+.laneDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+}
+
+.laneTitle {
+  min-width: 0;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.laneSubtitle {
+  flex-shrink: 0;
+  font-size: 10.5px;
+}
+
+.paneBody {
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--lk-ff-mono);
+  line-height: 1.65;
+}
+
+.segmentLabel {
+  display: inline-block;
+  min-width: 72px;
+  margin-right: 8px;
+  color: var(--lk-fg-4);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  font-weight: 700;
+}
+
+.wrapAnywhere {
+  overflow-wrap: anywhere;
+}
+
+.reasoningText {
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.deltaText {
+  font-family: var(--lk-ff);
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}

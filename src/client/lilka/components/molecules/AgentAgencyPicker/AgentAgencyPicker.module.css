@@ -1,0 +1,138 @@
+.root {
+  position: relative;
+  min-width: 0;
+}
+
+.selectedStack {
+  min-width: 0;
+  flex: 1;
+  line-height: 1.15;
+}
+.entityName {
+  font-weight: 650;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.entityKind {
+  font-size: 10.5px;
+  color: var(--lk-fg-3);
+}
+.truncated {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.triggerChevron {
+  color: var(--lk-fg-3);
+  margin-left: auto;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--lk-z-dropdown) - 1);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: default;
+}
+
+.pickerPanel {
+  box-shadow: var(--lk-sh-pop, var(--lk-sh-3));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  visibility: visible;
+}
+.pickerPanel[data-hidden="true"] {
+  visibility: hidden;
+}
+
+.searchWrap {
+  position: relative;
+  margin-bottom: 2px;
+  flex: 0 0 auto;
+}
+.searchIcon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--lk-fg-3);
+}
+.searchInput {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 36px;
+  min-height: 36px;
+  padding-block: 0;
+  padding-inline: 10px;
+  padding-left: 28px;
+  background: var(--lk-bg-2);
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--lk-fg);
+}
+
+.list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+}
+.empty {
+  padding: 12px;
+  font-size: 11.5px;
+  color: var(--lk-fg-3);
+  text-align: center;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--lk-fg);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+.row[data-active="true"] {
+  background: var(--lk-accent-soft);
+}
+.rowMain {
+  flex: 1;
+  min-width: 0;
+}
+.rowName {
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--lk-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row[data-active="true"] .rowName {
+  color: var(--lk-accent);
+}
+.rowRole {
+  font-size: 10.5px;
+  color: var(--lk-fg-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rowCheck {
+  color: var(--lk-accent);
+}
