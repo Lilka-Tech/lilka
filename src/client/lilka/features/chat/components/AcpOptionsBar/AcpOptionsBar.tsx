@@ -8,6 +8,7 @@ import type { AcpWarmSessionStatus } from '@/client/lilka/hooks/useAcpWarmSessio
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
 import type { AcpDiscoveryResultResponse } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
+import styles from './AcpOptionsBar.module.css';
 
 export interface AcpOptionsBarProps {
   agentId: string;
@@ -334,7 +335,7 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
           aria-label={uiText('chat.reconnect.session.a57347')}
           title={uiText('chat.reconnect.session.a57347')}
           onClick={onRefresh}
-          style={{ height: 28, width: 28, minHeight: 28, minWidth: 28 }}
+          className={styles.iconButtonSize}
         />
       )}
     </div>

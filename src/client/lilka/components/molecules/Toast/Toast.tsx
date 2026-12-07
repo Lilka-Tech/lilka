@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
+import styles from './Toast.module.css';
 
 export interface ToastProps {
   message: string;
@@ -15,6 +17,7 @@ export interface ToastProps {
 
 export const Toast: React.FC<ToastProps> = ({ message, type = 'info', duration = 5000, onClose, inline = false }) => {
   const [isVisible, setIsVisible] = useState(true);
+  const reducedMotion = useReducedMotion();
   const autoCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -33,8 +36,8 @@ export const Toast: React.FC<ToastProps> = ({ message, type = 'info', duration =
   const dismiss = useCallback(() => {
     clearTimers();
     setIsVisible(false);
-    closeTimerRef.current = setTimeout(onClose, 180);
-  }, [clearTimers, onClose]);
+    closeTimerRef.current = setTimeout(onClose, reducedMotion ? 0 : 180);
+  }, [clearTimers, onClose, reducedMotion]);
 
   useEffect(() => {
     if (duration <= 0) return clearTimers;
@@ -57,52 +60,23 @@ export const Toast: React.FC<ToastProps> = ({ message, type = 'info', duration =
 
   return (
     <div
+      className={`${styles.toast} ${inline ? styles.toastInline : styles.toastFixed}`}
       style={{
-        position: inline ? 'relative' : 'fixed',
-        right: inline ? undefined : 16,
-        bottom: inline ? undefined : 16,
-        zIndex: inline ? undefined : 'var(--lk-z-toast)',
-        boxSizing: 'border-box',
-        minWidth: inline ? undefined : 'min(260px, calc(100vw - 32px))',
-        maxWidth: inline ? '100%' : 'min(420px, calc(100vw - 32px))',
-        padding: '10px 12px',
         border: `1px solid color-mix(in oklab, ${currentTone.border} 42%, var(--lk-border))`,
-        borderRadius: 'var(--lk-r-md)',
         background: currentTone.bg,
         color: currentTone.fg,
-        boxShadow: 'var(--lk-sh-pop)',
         opacity: isVisible ? 1 : 0,
         transform: isVisible ? 'translateY(0)' : 'translateY(6px)',
-        transition: 'opacity 180ms ease, transform 180ms ease',
-        overflow: 'hidden',
       }}
       role={role}
       aria-live={ariaLive}
     >
-      <Inline gap={8} align="start" style={{ minWidth: 0 }}>
-        <span style={{ display: 'grid', minWidth: 18, height: 24, placeItems: 'center' }} aria-hidden="true">
+      <Inline gap={8} align="start" className={styles.content}>
+        <span className={styles.iconWrap} aria-hidden="true">
           <Icon name={currentTone.icon} size="sm" />
         </span>
-        <span style={{ minWidth: 0, paddingBlock: 4, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{message}</span>
-        <button
-          type="button"
-          onClick={dismiss}
-          aria-label={closeLabel}
-          style={{
-            marginLeft: 'auto',
-            minWidth: 24,
-            width: 24,
-            height: 24,
-            border: 0,
-            borderRadius: 'var(--lk-r-sm)',
-            background: 'transparent',
-            color: 'inherit',
-            display: 'grid',
-            placeItems: 'center',
-            cursor: 'pointer',
-            flexShrink: 0,
-          }}
-        >
+        <span className={styles.message}>{message}</span>
+        <button type="button" onClick={dismiss} aria-label={closeLabel} className={styles.closeButton}>
           <Icon name="X" size="sm" aria-hidden="true" />
         </button>
       </Inline>

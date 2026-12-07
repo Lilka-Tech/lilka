@@ -4,6 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { t } from '@/client/lilka/i18n';
 import { apiTrpc } from '@/client/lilka/service';
+import styles from './RemoteSessionControls.module.css';
 
 export function RemoteSessionControls() {
   const auth = useAuth();
@@ -35,17 +36,17 @@ export function RemoteSessionControls() {
     }
   };
   return (
-    <section aria-label={t('remote.admin.session.control')} style={{ display: 'grid', gap: 8, minWidth: 0 }}>
+    <section aria-label={t('remote.admin.session.control')} className={styles.root}>
       <p role="status">{t(`remote.admin.session.${auth.remoteSessionStatus ?? 'disconnected'}`)}</p>
       {error || tenants.error ? <p role="alert">{t('remote.admin.session.error')}</p> : null}
-      <label style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+      <label className={styles.label}>
         {t('remote.admin.tenant')}
         <select
           aria-label={t('remote.admin.tenant')}
           value={selected}
           disabled={busy || !auth.isAuthenticated || auth.isMockAuth}
           onChange={(event) => setSelected(event.target.value)}
-          style={{ maxWidth: '100%' }}
+          className={styles.controlMax}
         >
           <option value="">{t('remote.admin.chooseTenant')}</option>
           {(tenants.data ?? []).map((tenant) => (
@@ -55,13 +56,13 @@ export function RemoteSessionControls() {
           ))}
         </select>
       </label>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      <div className={styles.actions}>
         <Button disabled={busy || !selected || !auth.isAuthenticated || auth.isMockAuth} onClick={() => void connect()}>
           {t('remote.admin.connect')}
         </Button>
         <Button onClick={() => void tenants.refetch()}>{t('history.controls.retry')}</Button>
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      <div className={styles.actions}>
         {(apps.data ?? []).map((app) => (
           <Button
             key={app.key}
@@ -77,15 +78,15 @@ export function RemoteSessionControls() {
           </Button>
         ))}
       </div>
-      <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
-        <label style={{ display: 'grid', gap: 6 }}>
+      <div className={styles.organization}>
+        <label className={styles.labelTight}>
           {t('remote.admin.createOrganization')}
           <input
             value={organizationName}
             disabled={busy || !auth.isAuthenticated || auth.isMockAuth}
             onChange={(event) => setOrganizationName(event.target.value)}
             placeholder={t('remote.admin.organizationName')}
-            style={{ maxWidth: '100%' }}
+            className={styles.controlMax}
           />
         </label>
         <Button

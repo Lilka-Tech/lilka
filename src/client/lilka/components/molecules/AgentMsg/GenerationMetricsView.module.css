@@ -81,7 +81,7 @@
 .note {
   margin: 12px 0 0;
   color: var(--lk-fg-3);
-  font-size: 10.5px;
+  font-size: 10px;
   line-height: 1.5;
   max-width: 75ch;
 }

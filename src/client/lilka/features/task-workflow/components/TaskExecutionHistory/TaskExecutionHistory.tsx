@@ -13,6 +13,7 @@ import {
 } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { extractSendTaskHandoffs, type SendTaskHandoffItem } from '@/client/lilka/features/task-workflow/utils/taskSendTaskHandoffs';
 import { useConversationHistoryWindow } from '@/client/lilka/hooks/useConversationHistoryWindow';
+import { rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { codingAgentsTrpc, trpc } from '@/client/lilka/service';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -340,7 +341,12 @@ export function TaskExecutionHistory({
         />
       )}
       {task && (
-        <div role="tablist" aria-label={uiText('task-workflow.task.details.f8bc13')} className={styles.tabList}>
+        <div
+          role="tablist"
+          aria-label={uiText('task-workflow.task.details.f8bc13')}
+          className={styles.tabList}
+          onKeyDown={(event) => rovingFocusOnKeyDown(event, { horizontal: true })}
+        >
           {tabs.map((tab) => (
             <button
               key={tab}

@@ -1,0 +1,46 @@
+.wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  flex-shrink: 0;
+}
+
+.zoomLabel {
+  font-size: 11px;
+  font-family: var(--lk-ff-mono);
+  min-width: 44px;
+  text-align: center;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.canvas {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--lk-bg-3);
+}
+
+.image {
+  object-fit: contain;
+  image-rendering: auto;
+  background: repeating-conic-gradient(var(--lk-bg-2) 0% 25%, transparent 0% 50%) 50% / 20px 20px;
+  box-shadow: var(--lk-shadow-panel, 0 1px 3px rgba(0, 0, 0, 0.12));
+}

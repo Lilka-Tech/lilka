@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
+import styles from './EntityIdentityBadge.module.css';
 
 export type EntityIdentityKind = 'agent' | 'agency';
 export type EntityIdentityBadgeSize = 'xs' | 'sm' | 'md' | 'lg';
@@ -76,6 +77,7 @@ export function EntityIdentityBadge({ kind, name, size = 'sm', title, style }: E
       role="img"
       aria-label={accessibleLabel}
       title={title ?? displayName}
+      className={styles.badge}
       style={{
         width: dimensions.box,
         height: dimensions.box,
@@ -85,16 +87,7 @@ export function EntityIdentityBadge({ kind, name, size = 'sm', title, style }: E
         background: color.background,
         color: color.foreground,
         border: `1px solid ${color.border}`,
-        display: 'inline-grid',
-        placeItems: 'center',
-        flexShrink: 0,
-        overflow: 'hidden',
         fontSize: dimensions.font,
-        fontWeight: 800,
-        lineHeight: 1,
-        fontFamily: 'var(--lk-ff-mono)',
-        textTransform: 'uppercase',
-        userSelect: 'none',
         ...style,
       }}
     >

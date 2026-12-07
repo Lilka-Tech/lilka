@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { Toast } from './Toast';
+import styles from './Toast.module.css';
 
 export type ToastType = 'error' | 'success' | 'info';
 
@@ -19,18 +20,6 @@ export interface ToastApi {
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
-
-const viewportStyle = {
-  position: 'fixed',
-  right: 16,
-  bottom: 16,
-  zIndex: 'var(--lk-z-toast)',
-  display: 'flex',
-  flexDirection: 'column-reverse',
-  gap: 8,
-  width: 'min(420px, calc(100vw - 32px))',
-  pointerEvents: 'none',
-} as const;
 
 /**
  * App-wide toast host. Mount once; notifications survive navigation and stack
@@ -63,9 +52,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div style={viewportStyle} aria-live="polite" aria-relevant="additions">
+      <div className={styles.viewport} aria-live="polite" aria-relevant="additions">
         {toasts.map((toast) => (
-          <div key={toast.id} style={{ pointerEvents: 'auto' }}>
+          <div key={toast.id} className={styles.toastSlot}>
             <Toast inline message={toast.message} type={toast.type} duration={toast.duration} onClose={() => dismiss(toast.id)} />
           </div>
         ))}

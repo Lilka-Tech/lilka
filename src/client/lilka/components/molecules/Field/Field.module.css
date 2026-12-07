@@ -1,0 +1,33 @@
+.root {
+  min-width: 0;
+}
+
+.header {
+  margin-bottom: 6px;
+  min-width: 0;
+}
+
+.label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--lk-fg-3);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.right {
+  flex-shrink: 0;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.hint {
+  margin-top: -2px;
+  margin-bottom: 6px;
+  color: var(--lk-fg-4);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}

@@ -3,6 +3,7 @@ import { useResidentPayloadLease } from '@/client/lilka/hooks/useResidentPayload
 import { t } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { RevealOriginalDocument } from './MessageDurableDetails';
+import styles from './MessagesList.module.css';
 
 function Range({ id, checkpointId }: { id: string; checkpointId: string }) {
   const admitted = useResidentPayloadLease(id, 64 * 1024);
@@ -28,7 +29,7 @@ function Range({ id, checkpointId }: { id: string; checkpointId: string }) {
       </select>
       {query.error && <p role="alert">{query.error.message}</p>}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable transcript must be keyboard-focusable so it can be scrolled with the keyboard */}
-      <pre tabIndex={0} style={{ whiteSpace: 'pre-wrap', maxHeight: 300, overflowY: 'auto', overflowWrap: 'anywhere' }}>
+      <pre tabIndex={0} className={styles.preHistory}>
         {query.data?.text}
       </pre>
       <p role="status">

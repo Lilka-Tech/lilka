@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
 import { cn } from '@/client/lilka/lib/utils';
 import { Icon } from '../Icon';
+import styles from './ConversationKindBadge.module.css';
 
 export type ConversationKind = 'agent' | 'agency';
 
@@ -47,26 +48,15 @@ export function ConversationKindBadge({ kind, className, style }: ConversationKi
       role="img"
       aria-label={label}
       title={config.label}
-      className={cn('lk-conv-kind-badge', className)}
+      className={cn('lk-conv-kind-badge', styles.badge, className)}
       style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: 18,
-        height: 18,
-        minWidth: 18,
-        minHeight: 18,
-        borderRadius: 4,
         background: config.bg,
         color: config.fg,
         border: `1px solid ${config.border}`,
-        flexShrink: 0,
-        overflow: 'hidden',
-        userSelect: 'none',
         ...style,
       }}
     >
-      <Icon aria-hidden="true" name={config.icon} size="sm" style={{ width: 12, height: 12 }} />
+      <Icon aria-hidden="true" name={config.icon} size="sm" className={styles.icon} />
     </span>
   );
 }

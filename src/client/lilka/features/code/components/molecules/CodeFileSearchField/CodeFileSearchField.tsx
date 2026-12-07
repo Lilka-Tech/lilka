@@ -1,11 +1,12 @@
 import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
-import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle as sharedInputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Text } from '@/client/lilka/components/ui/text';
 import { useDebouncedCallback } from '@/client/lilka/hooks';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import styles from './CodeFileSearchField.module.css';
 
 type SearchHit = {
   filePath: string;
@@ -18,52 +19,14 @@ export interface CodeFileSearchFieldProps {
   compact?: boolean;
 }
 
-const fieldWrapStyle: CSSProperties = {
-  position: 'relative',
-  flex: 1,
-  minWidth: 0,
-};
-
-const inputStyle: CSSProperties = {
+const inputStyle = {
   ...sharedInputStyle,
   height: 28,
   minHeight: 28,
   padding: '0 8px 0 24px',
-  fontSize: 11.5,
-  fontFamily: 'var(--lk-ff-mono)',
-  borderRadius: 6,
-};
-
-const dropdownStyle: CSSProperties = {
-  position: 'absolute',
-  left: 0,
-  right: 0,
-  bottom: 'calc(100% + 4px)',
-  maxHeight: 220,
-  overflowY: 'auto',
-  background: 'var(--lk-panel-solid)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  boxShadow: 'var(--lk-sh-pop, var(--lk-sh-3))',
-  zIndex: 'var(--lk-z-dropdown)',
-  padding: 4,
-};
-
-const resultButtonStyle: CSSProperties = {
-  width: '100%',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  padding: '6px 8px',
-  border: 0,
-  borderRadius: 6,
-  background: 'transparent',
-  color: 'var(--lk-fg-2)',
-  fontFamily: 'var(--lk-ff-mono)',
   fontSize: 11,
-  textAlign: 'left',
-  cursor: 'pointer',
-  minWidth: 0,
+  fontFamily: 'var(--lk-ff-mono)',
+  borderRadius: 6,
 };
 
 function basename(path: string): string {
@@ -139,18 +102,11 @@ export function CodeFileSearchField({ onOpenFile, compact = false }: CodeFileSea
   );
 
   return (
-    <div ref={wrapRef} style={fieldWrapStyle}>
+    <div ref={wrapRef} className={styles.fieldWrap}>
       <Icon
         name="Search"
         size="sm"
-        style={{
-          position: 'absolute',
-          left: compact ? 7 : 7,
-          top: '50%',
-          transform: 'translateY(-50%)',
-          color: 'var(--lk-fg-4)',
-          pointerEvents: 'none',
-        }}
+        className={styles.searchIcon}
       />
       <input
         value={query}
@@ -165,7 +121,7 @@ export function CodeFileSearchField({ onOpenFile, compact = false }: CodeFileSea
           height: compact ? 26 : 28,
           minHeight: compact ? 26 : 28,
           padding: compact ? '0 8px 0 23px' : '0 8px 0 24px',
-          fontSize: compact ? 11 : 11.5,
+          fontSize: compact ? 11 : 11,
           borderRadius: compact ? 5 : 6,
           lineHeight: compact ? '26px' : undefined,
           border: compact ? 'none' : inputStyle.border,
@@ -174,16 +130,16 @@ export function CodeFileSearchField({ onOpenFile, compact = false }: CodeFileSea
         spellCheck={false}
       />
       {showDropdown && (
-        <div role="listbox" aria-label={uiText('code.files.found.946db2')} style={dropdownStyle}>
-          {searchQuery.isLoading && <Text as="div" size={11} tone="muted" style={{ padding: '8px 10px' }}>{uiText('components.searching.cc798c')}</Text>}
+        <div role="listbox" aria-label={uiText('code.files.found.946db2')} className={styles.dropdown}>
+          {searchQuery.isLoading && <Text as="div" size={11} tone="muted" className={styles.listMessage}>{uiText('components.searching.cc798c')}</Text>}
           {!searchQuery.isLoading && fileResults.length === 0 && (
-            <Text as="div" size={11} tone="muted" style={{ padding: '8px 10px' }}>{uiText('code.no.files.found.1a3dd6')}</Text>
+            <Text as="div" size={11} tone="muted" className={styles.listMessage}>{uiText('code.no.files.found.1a3dd6')}</Text>
           )}
           {fileResults.map(({ filePath, hits }) => (
-            <button key={filePath} type="button" role="option" onClick={() => selectFile(filePath)} style={resultButtonStyle} title={filePath}>
-              <Icon name="File" size="sm" style={{ flexShrink: 0, color: 'var(--lk-fg-4)' }} />
-              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{basename(filePath)}</span>
-              <Text as="span" size={10} tone="subtle" style={{ flexShrink: 0 }}>{hits}</Text>
+            <button key={filePath} type="button" role="option" onClick={() => selectFile(filePath)} className={styles.resultButton} title={filePath}>
+              <Icon name="File" size="sm" className={styles.resultIcon} />
+              <span className={styles.resultName}>{basename(filePath)}</span>
+              <Text as="span" size={10} tone="subtle" className={styles.resultHits}>{hits}</Text>
             </button>
           ))}
         </div>

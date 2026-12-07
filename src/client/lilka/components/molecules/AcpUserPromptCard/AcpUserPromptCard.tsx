@@ -4,6 +4,7 @@ import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } fr
 import { t as uiText } from '@/client/lilka/i18n';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './AcpUserPromptCard.module.css';
 
 export interface AcpUserPromptCardProps {
   prompt: AcpUserPromptState;
@@ -49,35 +50,20 @@ export function AcpUserPromptCard({ prompt, disabled = false, onSubmit }: AcpUse
   return (
     <form
       aria-label={prompt.title ?? uiText('components.agent.question.15dfdd')}
-      style={{
-        marginTop: 10,
-        borderRadius: 'var(--lk-r-lg)',
-        border: '1px solid var(--lk-border-strong)',
-        background: 'var(--lk-panel)',
-        boxShadow: 'var(--lk-sh-2)',
-        overflow: 'hidden',
-        minWidth: 0,
-      }}
+      className={styles.card}
     >
       <div
-        style={{
-          padding: '12px 16px',
-          borderBottom: '1px solid var(--lk-divider)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 2,
-          minWidth: 0,
-        }}
+        className={styles.header}
       >
-        <Text as="span" size={10} weight={700} tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
+        <Text as="span" size={10} weight={700} tone="muted" className={styles.eyebrow}>
           {uiText('components.agent.question.15dfdd')}
         </Text>
-        <Text as="div" size={13} weight={600} tone="default" leading={1.4} style={{ overflowWrap: 'anywhere', textWrap: 'pretty' }}>{title}</Text>
+        <Text as="div" size={13} weight={600} tone="default" leading={1.4} className={styles.title}>{title}</Text>
       </div>
-      <Stack gap={16} padding={16} style={{ minWidth: 0 }}>
+      <Stack gap={16} padding={16} className={styles.content}>
         {prompt.questions.map((question) => (
-          <fieldset key={question.id} style={{ border: 0, margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-            <legend style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg-2)', padding: 0, lineHeight: 1.45 }}>{question.prompt}</legend>
+          <fieldset key={question.id} className={styles.question}>
+            <legend className={styles.legend}>{question.prompt}</legend>
             <Stack gap={6}>
               {question.options.map((option) => {
                 const selected = (selections[question.id] ?? []).includes(option.id);
@@ -85,17 +71,7 @@ export function AcpUserPromptCard({ prompt, disabled = false, onSubmit }: AcpUse
                 return (
                   <label
                     key={option.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: 10,
-                      padding: '10px 12px',
-                      borderRadius: 'var(--lk-r-md)',
-                      border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-                      background: selected ? 'color-mix(in oklab, var(--lk-accent) 12%, var(--lk-bg-2))' : 'var(--lk-bg-2)',
-                      cursor: disabled ? 'not-allowed' : 'pointer',
-                      transition: 'border-color 0.12s ease, background-color 0.12s ease',
-                    }}
+                    className={styles.option} style={{ border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`, background: selected ? 'color-mix(in oklab, var(--lk-accent) 12%, var(--lk-bg-2))' : 'var(--lk-bg-2)', cursor: disabled ? 'not-allowed' : 'pointer' }}
                   >
                     <input
                       type={inputType}
@@ -103,9 +79,9 @@ export function AcpUserPromptCard({ prompt, disabled = false, onSubmit }: AcpUse
                       checked={selected}
                       disabled={disabled}
                       onChange={() => toggleOption(question.id, option.id, question.allowMultiple)}
-                      style={{ marginTop: 1, accentColor: 'var(--lk-accent)' }}
+                      className={styles.optionInput}
                     />
-                    <span style={{ fontSize: 12.5, lineHeight: 1.45, color: 'var(--lk-fg)', overflowWrap: 'anywhere' }}>{option.label}</span>
+                    <span className={styles.optionLabel}>{option.label}</span>
                   </label>
                 );
               })}

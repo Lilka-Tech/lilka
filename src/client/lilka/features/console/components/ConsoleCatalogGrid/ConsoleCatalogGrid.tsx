@@ -123,7 +123,7 @@ function CatalogCard({
         </div>
       </div>
       {item.description ? <p style={consoleCatalogCardDescStyle}>{item.description}</p> : null}
-      {item.footer ? <div style={{ ...consoleCatalogCardFooterStyle, justifyContent: 'flex-end' }}>{item.footer}</div> : null}
+      {item.footer ? <div style={consoleCatalogCardFooterStyle} className={styles.cardFooterEnd}>{item.footer}</div> : null}
     </>
   );
 
@@ -185,7 +185,6 @@ export function ConsoleCatalogGrid({
 
   const totalCount = filteredSections.reduce((count, section) => count + section.items.length, 0);
   const staggerChildStyle: CSSProperties = { display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 };
-
   const renderSectionItems = (sectionItems: ConsoleCatalogGridItem[]) => {
     const cards = sectionItems.map((item) => (
       <CatalogCard key={item.id} item={item} interactive={interactive} selected={selectedId === item.id} onItemClick={onItemClick} />
@@ -209,7 +208,8 @@ export function ConsoleCatalogGrid({
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 disabled={isLoading}
-                style={{ ...inputStyle, paddingLeft: 28, width: '100%', opacity: isLoading ? 0.6 : 1 }}
+                style={{ ...inputStyle, opacity: isLoading ? 0.6 : 1 }}
+                className={styles.searchInput}
               />
             </div>
           ) : null}
@@ -256,7 +256,7 @@ export function ConsoleCatalogGrid({
                       className={styles.sectionChevron}
                       style={{ transform: collapsed ? 'none' : 'rotate(90deg)' }}
                     />
-                    <h3 style={{ ...consoleCatalogSectionTitleStyle, margin: 0 }}>{section.title}</h3>
+                    <h3 className={styles.sectionTitle} style={consoleCatalogSectionTitleStyle}>{section.title}</h3>
                   </button>
                 ) : (
                   <h3 style={consoleCatalogSectionTitleStyle}>{section.title}</h3>

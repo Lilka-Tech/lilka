@@ -468,11 +468,10 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                 ) : null}
                 <div className={layoutStyles.sourceFields}>
                   <select
-                    className="lk-select lk-control-compact"
                     aria-label={uiText('console.source.type.d448f7')}
                     value={sourceType}
                     onChange={(event) => setSourceType(event.target.value as typeof sourceType)}
-                    style={{ padding: 8, border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-bg)', color: 'var(--lk-fg)' }}
+                    className={`lk-select lk-control-compact ${styles.sourceSelect}`}
                   >
                     <option value="text">{uiText('components.text.6eeba6')}</option>
                     <option value="code">{uiText('components.code.c35510')}</option>

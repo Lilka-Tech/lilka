@@ -1,0 +1,24 @@
+.section {
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.entryList {
+  padding-left: 18px;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.entry {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.openedFile {
+  min-width: 0;
+}

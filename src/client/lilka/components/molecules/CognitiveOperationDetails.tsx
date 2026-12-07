@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { collectPresentationSecrets, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
+import styles from './CognitiveOperationDetails.module.css';
 
 const COGNITIVE_OPERATIONS = [
   'loop',
@@ -100,19 +101,12 @@ export function CognitiveOperationDetails({ event }: { event: CognitiveEvent }) 
   return (
     <dl
       aria-label={copy('details')}
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'minmax(100px, auto) 1fr',
-        gap: '5px 12px',
-        margin: 0,
-        fontSize: 12,
-        lineHeight: 1.5,
-      }}
+      className={styles.details}
     >
       {presentation.fields.map((field) => (
         <Fragment key={field.key}>
           <Text as="dt" tone="muted">{field.label}</Text>
-          <dd style={{ margin: 0, overflowWrap: 'anywhere', minWidth: 0 }}>{field.value}</dd>
+          <dd className={styles.value}>{field.value}</dd>
         </Fragment>
       ))}
     </dl>

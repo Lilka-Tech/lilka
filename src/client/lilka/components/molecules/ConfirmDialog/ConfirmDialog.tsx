@@ -4,6 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { t as uiText } from '@/client/lilka/i18n';
+import styles from './ConfirmDialog.module.css';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -47,19 +48,11 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       size="sm"
       describedById={errorId ? `${descriptionId} ${errorId}` : descriptionId}
       title={
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+        <span className={styles.titleRow}>
           <span
             aria-hidden="true"
-            style={{
-              display: 'grid',
-              placeItems: 'center',
-              width: 24,
-              height: 24,
-              flexShrink: 0,
-              borderRadius: 'var(--lk-r-sm)',
-              background: iconBackground,
-              color: iconColor,
-            }}
+            className={styles.iconBadge}
+            style={{ background: iconBackground, color: iconColor }}
           >
             <Icon name={iconName} size="sm" />
           </span>
@@ -76,31 +69,21 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             size="sm"
             onClick={onConfirm}
             disabled={isPending}
-            style={variant === 'danger' ? { color: '#fff', background: 'var(--lk-err)', borderColor: 'var(--lk-err)' } : undefined}
+            className={variant === 'danger' ? styles.dangerButton : undefined}
           >
             {isPending ? pendingLabel : confirmLabel}
           </Button>
         </>
       }
     >
-      <p id={descriptionId} style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+      <p id={descriptionId} className={styles.message}>
         {message}
       </p>
       {errorMessage ? (
         <p
           id={errorId}
           role="alert"
-          style={{
-            margin: '12px 0 0',
-            padding: 10,
-            borderRadius: 'var(--lk-r-sm)',
-            background: 'var(--lk-err-soft)',
-            color: 'var(--lk-err)',
-            fontSize: 12,
-            lineHeight: '18px',
-            whiteSpace: 'pre-wrap',
-            overflowWrap: 'anywhere',
-          }}
+          className={styles.error}
         >
           {errorMessage}
         </p>

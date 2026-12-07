@@ -898,7 +898,7 @@ export function ChatComposer({
                   onClick={stopVoiceRecording}
                   aria-label={uiText('chat.stop.recording.422858')}
                   title={uiText('chat.stop.recording.422858')}
-                  className={styles.borderedIconButton} style={{ color: 'var(--lk-err)' }}
+                  className={`${styles.borderedIconButton} ${styles.dangerText}`}
                 >
                   <Icon name="Stop" size="sm" />
                 </Button>
@@ -925,7 +925,7 @@ export function ChatComposer({
                 onClick={() => void onStop()}
                 aria-label={uiText('chat.stop.generation.8390f7')}
                 title={uiText('chat.stop.generation.8390f7')}
-                className={styles.borderedIconButton} style={{ color: 'var(--lk-err)' }}
+                className={`${styles.borderedIconButton} ${styles.dangerText}`}
               >
                 <Icon name="Stop" size="sm" />
               </Button>

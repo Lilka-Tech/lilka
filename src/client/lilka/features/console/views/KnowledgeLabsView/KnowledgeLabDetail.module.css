@@ -84,14 +84,14 @@
 }
 
 .itemMeta {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--lk-fg-3);
 }
 
 .badge {
   padding: 2px 8px;
   border-radius: 4px;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
   background: var(--lk-bg-2);
@@ -159,7 +159,7 @@
 }
 
 .ingestPending {
-  font-size: 11.5px;
+  font-size: 11px;
   margin-top: 2px;
 }
 
@@ -259,7 +259,7 @@
   border: 1px solid var(--lk-border);
   border-radius: 8px;
   background: var(--lk-bg);
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -273,9 +273,17 @@
 
 .citationMeta {
   margin-top: 6px;
-  font-size: 10.5px;
+  font-size: 10px;
 }
 
 .noResults {
   padding: 8px;
+}
+
+.sourceSelect {
+  padding: 8px;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: var(--lk-bg);
+  color: var(--lk-fg);
 }

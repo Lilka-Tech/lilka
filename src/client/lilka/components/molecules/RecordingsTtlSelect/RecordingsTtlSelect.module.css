@@ -1,0 +1,36 @@
+.root {
+  width: 100%;
+  min-width: 0;
+}
+
+.labelWrap {
+  min-width: 0;
+}
+
+.label {
+  display: block;
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--lk-fg-2);
+  overflow-wrap: anywhere;
+}
+
+.helper {
+  margin: 0;
+  max-width: 65ch;
+  font-size: 11px;
+  line-height: 20px;
+  color: var(--lk-fg-3);
+  overflow-wrap: anywhere;
+}
+
+.error {
+  margin: 0;
+  max-width: 65ch;
+  font-size: 11px;
+  line-height: 20px;
+  color: var(--lk-err);
+  overflow-wrap: anywhere;
+}

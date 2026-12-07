@@ -9,6 +9,7 @@ import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import styles from './A2uiPartHost.module.css';
 
 type A2uiPartHostProps = {
   messages: Record<string, unknown>[];
@@ -58,14 +59,8 @@ export function A2uiPartHost({ messages, conversationId, agentId, onUserMessage 
   return (
     <Stack
       as="section"
-      className="a2ui-lilka-host"
+      className={`a2ui-lilka-host ${styles.host}`}
       gap={12}
-      style={{
-        marginTop: 8,
-        marginBottom: 8,
-        minWidth: 0,
-        maxWidth: '100%',
-      }}
       aria-label={uiText('chat.a2ui.surfaceRegion')}
     >
       {surfaces.length === 0 ? (

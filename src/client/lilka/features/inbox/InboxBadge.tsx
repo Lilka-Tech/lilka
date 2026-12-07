@@ -10,7 +10,7 @@ const badgeStyle: CSSProperties = {
   borderRadius: '50%',
   background: 'var(--lk-danger, #ef4444)',
   color: 'white',
-  fontSize: 9,
+  fontSize: 10,
   fontWeight: 700,
   display: 'flex',
   alignItems: 'center',

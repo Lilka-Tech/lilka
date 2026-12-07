@@ -41,10 +41,12 @@ describe('work right-panel navigation', () => {
     const toolbar = container.querySelector('.lk-work-aux-nav');
     expect(toolbar?.getAttribute('aria-orientation')).toBe('vertical');
     expect(container.querySelector('.lk-work-aux-nav__expand')).toBeNull();
-    const buttons = [...container.querySelectorAll<HTMLButtonElement>('button')];
-    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Files', 'Changes', 'Terminal', 'Agency tasks', 'Browser']);
-    const tasks = buttons.find((button) => button.getAttribute('aria-label') === 'Agency tasks');
-    await act(async () => tasks?.click());
+    const buttons = [...container.querySelectorAll<HTMLButtonElement>('.lk-work-aux-nav button')];
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Files', 'Changes', 'Terminal', 'More views']);
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="More views"]')?.click());
+    const menuItems = [...container.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]')];
+    expect(menuItems.map((item) => item.textContent?.trim())).toEqual(['Agency tasks', 'Browser']);
+    await act(async () => menuItems[0]?.click());
     expect(selected).toEqual(['tasks']);
     expect(auxiliaryViewSupportsDockedTabs('tasks')).toBe(false);
   });
@@ -79,9 +81,9 @@ describe('work right-panel navigation', () => {
   it('prepends a conversations segment (first) that selects the conversations view', async () => {
     const selected: ReviewAuxiliaryView[] = [];
     await act(async () => root.render(<ReviewPanelViewToggle view="conversations" showConversationsOption onViewChange={(view) => selected.push(view)} />));
-    const buttons = [...container.querySelectorAll<HTMLButtonElement>('button')];
+    const buttons = [...container.querySelectorAll<HTMLButtonElement>('.lk-work-aux-nav button')];
     // Conversations is the FIRST segment, before Files.
-    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Threads', 'Files', 'Changes', 'Terminal', 'Agency tasks', 'Browser']);
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Threads', 'Files', 'Changes', 'Terminal', 'More views']);
     const conversations = container.querySelector<HTMLButtonElement>('[aria-label="Threads"]');
     expect(conversations?.getAttribute('aria-pressed')).toBe('true');
     // Already active: clicking is a no-op (no redundant view change).

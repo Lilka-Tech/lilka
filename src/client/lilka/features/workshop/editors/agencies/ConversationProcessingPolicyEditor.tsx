@@ -6,9 +6,9 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { type ConversationProcessingPolicy, ConversationProcessingPolicySchema } from '@/server/shared/types/conversation-processing';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './ConversationProcessingPolicyEditor.module.css';
 
 const copy = (key: string) => uiText(`processing.${key}`);
-const grid = { display: 'grid', gap: 12 } as const;
 const textArea = { ...inputStyle, height: 'auto' };
 type Resource = { id: string; name: string };
 
@@ -32,7 +32,7 @@ export function ConversationProcessingPolicyEditor({
   }, [policy]);
   const nextId = (prefix: string) => `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
   const picker = (label: string, value: string | null, resources: Resource[], change: (id: string | null) => void) => (
-    <label style={grid}>
+    <label className={styles.grid}>
       {label}
       <select aria-label={label} style={inputStyle} value={value ?? ''} onChange={(event) => change(event.target.value || null)}>
         <option value="">{copy('unconfigured')}</option>
@@ -50,20 +50,20 @@ export function ConversationProcessingPolicyEditor({
     </label>
   );
   return (
-    <fieldset disabled={busy} style={{ ...grid, padding: 0, border: 0, minWidth: 0, fontSize: 12 }}>
-      <p style={{ margin: 0 }}>{copy('policyHelp')}</p>
+    <fieldset disabled={busy} className={styles.fieldset}>
+      <p className={styles.marginless}>{copy('policyHelp')}</p>
       {draft.seed ? (
-        <Text as="p" tone="muted" style={{ margin: 0 }}>
+        <Text as="p" tone="muted" className={styles.marginless}>
           Seed: {draft.seed.id} · v{draft.seed.version}
         </Text>
       ) : null}
       <Toggle label={copy('enabled')} on={draft.enabled} onChange={(enabled) => setDraft({ ...draft, enabled })} />
-      <Text as="p" tone="muted" style={{ margin: 0 }}>{copy('triggerHelp')}</Text>
+      <Text as="p" tone="muted" className={styles.marginless}>{copy('triggerHelp')}</Text>
       {picker(copy('decisionAgent'), draft.decisionAgentId, agents, (decisionAgentId) => setDraft({ ...draft, decisionAgentId }))}
       {picker(copy('draftingAgent'), draft.draftingAgentId, agents, (draftingAgentId) => setDraft({ ...draft, draftingAgentId }))}
       {!draft.decisionAgentId ? <InlineStatus tone="warning">{copy('missingDecision')}</InlineStatus> : null}
       {!draft.draftingAgentId ? <InlineStatus>{copy('missingDrafting')}</InlineStatus> : null}
-      <label style={grid}>
+      <label className={styles.grid}>
         {copy('instructions')}
         <textarea
           aria-label={copy('instructions')}
@@ -75,10 +75,10 @@ export function ConversationProcessingPolicyEditor({
       </label>
       <details>
         <summary>{copy('subjects')}</summary>
-        <div style={{ ...grid, marginTop: 12 }}>
+        <div className={styles.gridSpaced}>
           <p>{copy('subjectsHelp')}</p>
           {draft.subjects.map((subject, index) => (
-            <fieldset key={subject.id} style={grid}>
+            <fieldset key={subject.id} className={styles.grid}>
               <legend>{subject.id}</legend>
               <label>
                 {copy('label')}
@@ -121,10 +121,10 @@ export function ConversationProcessingPolicyEditor({
       </details>
       <details>
         <summary>{copy('evaluations')}</summary>
-        <div style={{ ...grid, marginTop: 12 }}>
+        <div className={styles.gridSpaced}>
           <p>{copy('evaluationsHelp')}</p>
           {draft.evaluations.map((evaluation, index) => (
-            <fieldset key={evaluation.id} style={grid}>
+            <fieldset key={evaluation.id} className={styles.grid}>
               <legend>
                 {evaluation.label} · {evaluation.id}
               </legend>
@@ -213,19 +213,19 @@ export function ConversationProcessingPolicyEditor({
           </Button>
         </div>
       </details>
-      <section style={grid}>
+      <section className={styles.grid}>
         <strong>{copy('routes')}</strong>
         <p>{copy('routesHelp')}</p>
         {draft.routes.map((route, index) => {
           const update = (patch: Partial<typeof route>) =>
             setDraft({ ...draft, routes: draft.routes.map((item, i) => (i === index ? { ...item, ...patch } : item)) });
           return (
-            <details key={route.id} style={{ border: '1px solid var(--lk-border)', padding: 12, borderRadius: 8 }}>
+            <details key={route.id} className={styles.routeCard}>
               <summary>
                 {route.label} · {copy(route.policy)}
                 {!route.enabled ? ` · ${copy('disabled')}` : ''}
               </summary>
-              <div style={{ ...grid, marginTop: 12 }}>
+              <div className={styles.gridSpaced}>
                 <Toggle
                   label={copy('routeEnabled')}
                   ariaLabel={`${route.id}: ${copy('routeEnabled')}`}
@@ -299,7 +299,7 @@ export function ConversationProcessingPolicyEditor({
                     onInput={(event) => update({ noveltyInstruction: event.currentTarget.value })}
                   />
                 </label>
-                <fieldset style={grid}>
+                <fieldset className={styles.grid}>
                   <legend>{copy('routeSubjects')}</legend>
                   <p>{copy('routeSubjectsHelp')}</p>
                   {draft.subjects.map((subject) => (
@@ -315,7 +315,7 @@ export function ConversationProcessingPolicyEditor({
                   ))}
                 </fieldset>
                 {(['requireAll', 'requireAny'] as const).map((kind) => (
-                  <fieldset key={kind} style={grid}>
+                  <fieldset key={kind} className={styles.grid}>
                     <legend>{copy(kind)}</legend>
                     {draft.evaluations.map((evaluation) => (
                       <Toggle
@@ -366,7 +366,7 @@ export function ConversationProcessingPolicyEditor({
       </section>
       <details>
         <summary>{copy('limits')}</summary>
-        <div style={{ ...grid, marginTop: 12 }}>
+        <div className={styles.gridSpaced}>
           {(['maxMessages', 'maxEvents', 'maxContextChars', 'timeoutMs'] as const).map((key) => (
             <label key={key}>
               {copy(key)}

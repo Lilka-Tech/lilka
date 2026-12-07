@@ -7,6 +7,7 @@ import type { AutoUpdatePreferences, AutoUpdateState } from '@/client/lilka/type
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './UpdatesTab.module.css';
 
 export function UpdatesTab() {
   const [state, setState] = useState<AutoUpdateState>({ status: 'unavailable' });
@@ -51,13 +52,13 @@ export function UpdatesTab() {
           : uiText('console.updates.are.available.only.in.the.installed.app.655610');
 
   return (
-    <section style={{ maxWidth: 760, display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <section className={styles.root}>
       <Panel as="div" radius={10} padding={16}>
         <strong>{uiText('console.desktop.updates.322448')}</strong>
-        <Text as="div" size={12} tone="muted" style={{ marginTop: 8 }}>
+        <Text as="div" size={12} tone="muted" className={styles.versionText}>
           {uiText('console.current.version.78784b')} {api?.appVersion ?? uiText('console.unavailable.e451e5')} {uiText('console.stable.channel.cd4b38')}
         </Text>
-        <div style={{ marginTop: 12, display: 'grid', gap: 6 }}>
+        <div className={styles.statusBlock}>
           <InlineStatus compact tone={state.status === 'error' ? 'error' : state.status === 'ready' ? 'success' : undefined}>
             {uiText('components.status.d25c1e')} {state.status}
             {state.version ? ` · ${state.version}` : ''}
@@ -78,7 +79,7 @@ export function UpdatesTab() {
       </Panel>
 
       {preferences ? (
-        <div style={{ padding: 16, border: '1px solid var(--lk-border)', borderRadius: 10, display: 'grid', gap: 12 }}>
+        <div className={styles.preferences}>
           <label className="lk-checkbox-label">
             <input
               className="lk-checkbox"

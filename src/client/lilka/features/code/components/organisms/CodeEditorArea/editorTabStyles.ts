@@ -102,7 +102,7 @@ export function editorTabStyle(selected: boolean, monospace = false, _docked = f
     position: 'relative',
     zIndex: selected ? 2 : 0,
     color: selected ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: selected ? 500 : 400,
     fontFamily: monospace ? 'var(--lk-ff-mono)' : undefined,
     cursor: 'pointer',

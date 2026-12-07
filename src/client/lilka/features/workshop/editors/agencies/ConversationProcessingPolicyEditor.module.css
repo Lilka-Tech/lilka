@@ -1,0 +1,29 @@
+.grid {
+  display: grid;
+  gap: 12px;
+}
+
+.fieldset {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.gridSpaced {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.marginless {
+  margin: 0;
+}
+
+.routeCard {
+  border: 1px solid var(--lk-border);
+  padding: 12px;
+  border-radius: 8px;
+}

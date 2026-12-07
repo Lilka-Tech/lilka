@@ -1,0 +1,94 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.labelWrap {
+  min-width: 0;
+}
+
+.label {
+  display: block;
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--lk-fg-2);
+  overflow-wrap: anywhere;
+}
+
+.errorHelper {
+  margin: 0;
+  max-width: 65ch;
+  font-size: 11px;
+  line-height: 20px;
+  color: var(--lk-err);
+  overflow-wrap: anywhere;
+}
+
+.helper {
+  margin: 0;
+  max-width: 65ch;
+  font-size: 11px;
+  line-height: 20px;
+  color: var(--lk-fg-3);
+  overflow-wrap: anywhere;
+}
+
+.input {
+  min-height: 0;
+  min-width: 0;
+  border-radius: var(--lk-r-sm);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  padding: 0 10px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--lk-fg);
+  height: 34px;
+  flex: 1;
+  box-sizing: border-box;
+}
+
+.folderRow {
+  min-width: 0;
+}
+
+.compactButton {
+  min-height: 32px;
+  height: 32px;
+  width: 34px;
+}
+
+.actionsRow {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--lk-divider);
+}
+
+.textarea {
+  height: auto;
+  min-height: 86px;
+  width: 100%;
+  resize: none;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+
+.smallButton {
+  min-height: 32px;
+  height: 32px;
+}

@@ -160,7 +160,7 @@ export function ProjectWorkPage() {
               // the chat layout and shared sidebar width are never disturbed.
               <Suspense
                 fallback={
-                  <div style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'var(--lk-fg-3)', fontSize: 12.5 }} role="status">
+                  <div style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }} role="status">
                     {uiText('projects.loading.agency.workflow.015530')}
                   </div>
                 }

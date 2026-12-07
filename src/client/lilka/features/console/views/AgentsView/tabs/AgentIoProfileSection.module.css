@@ -1,0 +1,25 @@
+.intro {
+  margin: 0;
+}
+
+.jsonLabel {
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 36px;
+  min-height: 140px;
+  padding: 0 10px;
+  background: var(--lk-bg-2);
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  color: var(--lk-fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  resize: vertical;
+}

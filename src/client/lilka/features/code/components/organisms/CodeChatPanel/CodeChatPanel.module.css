@@ -1,0 +1,84 @@
+.aside {
+  flex-shrink: 0;
+  background: var(--lk-bg-2);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--lk-border);
+  flex-shrink: 0;
+}
+
+.headerButtonStart {
+  margin-left: 0;
+}
+
+.headerButtonEnd {
+  margin-left: auto;
+}
+
+.centeredHint {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  min-height: 0;
+}
+
+.hint {
+  max-width: 280px;
+  text-align: center;
+}
+
+.logo {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  box-shadow: var(--lk-sh-2);
+  opacity: 0.9;
+}
+
+.streamingRow {
+  display: flex;
+  gap: 6px;
+  margin: 0 14px 10px;
+  padding: 8px;
+  background: var(--lk-bg-2);
+  border-radius: 8px;
+  border: 1px solid var(--lk-border);
+  align-items: center;
+  min-width: 0;
+}
+
+.streamingBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--lk-run-soft);
+}
+
+.streamingDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--lk-run);
+  animation: lk-pulse 1s ease-in-out infinite;
+}
+
+.streamingLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

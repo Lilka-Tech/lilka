@@ -1,0 +1,70 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.statusBadge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--lk-border);
+}
+
+.statusActive {
+  background: var(--lk-ok-soft);
+  color: var(--lk-ok);
+}
+
+.statusPaused {
+  background: var(--lk-run-soft);
+  color: var(--lk-run);
+}
+
+.statusBlocked {
+  background: var(--lk-err-soft);
+  color: var(--lk-err);
+}
+
+.statusCompleted {
+  background: var(--lk-ok-soft);
+  color: var(--lk-ok);
+}
+
+.statusStopped {
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-3);
+}
+
+.objective {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--lk-fg-2);
+}
+
+.meta {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  white-space: nowrap;
+}
+
+.errorMeta {
+  color: var(--lk-err);
+}
+
+.actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}

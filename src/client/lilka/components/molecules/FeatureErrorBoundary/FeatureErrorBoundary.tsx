@@ -5,6 +5,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { logger } from '@/client/lilka/lib/logger';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './FeatureErrorBoundary.module.css';
 
 interface Props {
   feature: string;
@@ -36,50 +37,19 @@ export class FeatureErrorBoundary extends React.Component<Props, State> {
       <div
         role="alert"
         aria-label={uiText('components.error.in.f74d01', { value0: this.props.feature })}
-        style={{
-          flex: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 32,
-          background: 'var(--lk-bg)',
-          color: 'var(--lk-fg)',
-        }}
+        className={styles.container}
       >
-        <Stack gap={12} align="center" style={{ width: 'min(420px, 100%)', textAlign: 'center' }}>
+        <Stack gap={12} align="center" className={styles.stack}>
           <div
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 'var(--lk-r-md)',
-              display: 'grid',
-              placeItems: 'center',
-              background: 'var(--lk-err-soft)',
-              color: 'var(--lk-err)',
-            }}
+            className={styles.iconBadge}
           >
             <Icon name="Flag" size="sm" />
           </div>
-          <Text as="p" size={13} weight={600} style={{ margin: 0 }}>
+          <Text as="p" size={13} weight={600} className={styles.message}>
             {this.props.feature} {uiText('components.encountered.an.error.27d249')}
           </Text>
           <pre
-            style={{
-              width: '100%',
-              maxHeight: 100,
-              overflow: 'auto',
-              margin: 0,
-              padding: 10,
-              borderRadius: 'var(--lk-r-md)',
-              border: '1px solid var(--lk-border)',
-              background: 'var(--lk-bg-2)',
-              color: 'var(--lk-fg-2)',
-              textAlign: 'left',
-              fontSize: 11,
-              fontFamily: 'var(--lk-ff-mono)',
-              whiteSpace: 'pre-wrap',
-              overflowWrap: 'anywhere',
-            }}
+            className={styles.detail}
           >
             {this.state.error?.message}
           </pre>

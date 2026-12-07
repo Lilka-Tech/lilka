@@ -1,5 +1,5 @@
 .label {
-  font-size: 10.5px;
+  font-size: 10px;
   color: var(--lk-fg-4);
   text-transform: uppercase;
   letter-spacing: 0.6px;
@@ -105,7 +105,7 @@
 }
 
 .metricValue {
-  font-weight: 650;
+  font-weight: 600;
   margin-top: 5px;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -2,6 +2,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { ActionMenu, type ActionMenuItem } from '../ActionMenu';
+import styles from './ChatActionsMenu.module.css';
 
 export type ChatAction = 'share' | 'manage-agent' | 'rename' | 'delete' | 'export-json' | 'export-md' | 'inspect';
 
@@ -43,7 +44,7 @@ export function ChatActionsMenu({ onAction, canManageAgent = false, canInspect =
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={toggle}
-          style={{ minWidth: 44, minHeight: 44 }}
+          className={styles.iconButton}
         >
           <Icon name="Dots" size="sm" />
         </Button>

@@ -1,10 +1,11 @@
-import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useState } from 'react';
+import { type KeyboardEvent, useCallback, useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import styles from './FolderPickerDialog.module.css';
 
 export interface FolderPickerDialogProps {
   isOpen: boolean;
@@ -20,74 +21,6 @@ interface DirectoryEntry {
 }
 
 const INITIAL_HOME = '~';
-
-const breadcrumbBarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 4,
-  padding: '0 0 8px',
-  minWidth: 0,
-  overflow: 'hidden',
-};
-
-const breadcrumbSegmentStyle: CSSProperties = {
-  background: 'none',
-  border: 'none',
-  padding: '2px 4px',
-  borderRadius: 4,
-  cursor: 'pointer',
-  fontSize: 12,
-  lineHeight: 1.3,
-  color: 'var(--lk-fg-3)',
-  whiteSpace: 'nowrap',
-};
-
-const listContainerStyle: CSSProperties = {
-  maxHeight: 'min(50vh, 420px)',
-  overflowY: 'auto',
-  padding: '0 8px',
-};
-
-const entryRowStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '6px 10px',
-  borderRadius: 6,
-  cursor: 'pointer',
-  background: 'transparent',
-  border: 'none',
-  width: '100%',
-  textAlign: 'left',
-  fontSize: 13,
-  lineHeight: 1.45,
-  color: 'var(--lk-fg)',
-};
-
-const pathInputBarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  padding: '8px 0 0',
-  borderTop: '1px solid var(--lk-border)',
-  marginTop: 8,
-};
-
-const footerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 12,
-  width: '100%',
-  minWidth: 0,
-};
-
-const selectedPathStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
 
 function buildBreadcrumbs(path: string): { label: string; path: string }[] {
   if (path === '~' || path === '/') return [{ label: path, path }];
@@ -182,8 +115,8 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
       size="custom"
       width={560}
       footer={
-        <div style={footerStyle}>
-          <Text as="span" size={11} tone="muted" style={selectedPathStyle}>
+        <div className={styles.footer}>
+          <Text as="span" size={11} tone="muted" className={styles.selectedPath}>
             {uiText('components.selected.e2ecc2')} {currentPath}
           </Text>
           <Button variant="ghost" size="sm" className="min-h-11 px-4" onClick={onCancel}>
@@ -196,22 +129,22 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
       }
     >
       {/* Breadcrumb */}
-      <div style={breadcrumbBarStyle}>
+      <div className={styles.breadcrumbBar}>
         <button
           type="button"
           onClick={handleGoUp}
-          style={{ ...breadcrumbSegmentStyle, display: 'inline-flex', alignItems: 'center', gap: 2 }}
+          className={`${styles.breadcrumbSegment} ${styles.breadcrumbNav}`}
           aria-label={uiText('components.back.6da1db')}
         >
           <Icon name="ChevL" size="sm" />
         </button>
         {breadcrumbs.map((crumb, i) => (
-          <span key={crumb.path} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
-            {i > 0 && <Icon name="ChevR" size="sm" style={{ color: 'var(--lk-fg-3)', opacity: 0.5, flexShrink: 0 }} />}
+          <span key={crumb.path} className={styles.breadcrumbCrumb}>
+            {i > 0 && <Icon name="ChevR" size="sm" className={styles.breadcrumbChevron} />}
             <button
               type="button"
               onClick={() => navigateTo(crumb.path)}
-              style={{ ...breadcrumbSegmentStyle, fontWeight: i === breadcrumbs.length - 1 ? 600 : 400 }}
+              className={styles.breadcrumbSegment} style={{ fontWeight: i === breadcrumbs.length - 1 ? 600 : 400 }}
             >
               {crumb.label}
             </button>
@@ -221,21 +154,21 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
 
       {/* Entries */}
       {/* biome-ignore lint/a11y/useSemanticElements: styled scroll container of button rows, not a semantic <ul>/<li> list */}
-      <div style={listContainerStyle} role="list" aria-label={uiText('components.folders.7ee0f4')}>
+      <div className={styles.listContainer} role="list" aria-label={uiText('components.folders.7ee0f4')}>
         {isLoading ? (
-          <Text as="div" size={13} tone="muted" style={{ padding: 24, textAlign: 'center' }}>{uiText('components.loading.bca482')}</Text>
+          <Text as="div" size={13} tone="muted" className={styles.listMessage}>{uiText('components.loading.bca482')}</Text>
         ) : error ? (
-          <Text as="div" size={13} tone="err" style={{ padding: 24, textAlign: 'center' }}>
+          <Text as="div" size={13} tone="err" className={styles.listMessage}>
             {error?.message ?? uiText('components.could.not.list.the.folder.9b861e')}
           </Text>
         ) : entries.length === 0 ? (
-          <Text as="div" size={13} tone="muted" style={{ padding: 24, textAlign: 'center' }}>{uiText('components.no.subfolders.found.542881')}</Text>
+          <Text as="div" size={13} tone="muted" className={styles.listMessage}>{uiText('components.no.subfolders.found.542881')}</Text>
         ) : (
           entries.map((entry) => (
             <button
               key={entry.path}
               type="button"
-              style={entryRowStyle}
+              className={styles.entryRow}
               onClick={() => navigateTo(entry.path)}
               onDoubleClick={() => onSelect(entry.path)}
               onFocus={(e) => {
@@ -251,15 +184,15 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
                 (e.currentTarget as HTMLElement).style.background = 'transparent';
               }}
             >
-              <Icon name="Folder" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.name}</span>
+              <Icon name="Folder" size="sm" className={styles.entryIcon} />
+              <span className={styles.entryName}>{entry.name}</span>
             </button>
           ))
         )}
       </div>
 
       {/* Manual path input toggle */}
-      <div style={pathInputBarStyle}>
+      <div className={styles.pathInputBar}>
         {showInput ? (
           <>
             <input
@@ -267,16 +200,7 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
               onChange={(e) => setManualInput(e.target.value)}
               onKeyDown={handleManualKeyDown}
               placeholder={uiText('components.projects.my.app.or.absolute.path.a9ae7e')}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                fontSize: 13,
-                padding: '6px 8px',
-                borderRadius: 6,
-                border: '1px solid var(--lk-border)',
-                background: 'var(--lk-bg)',
-                color: 'var(--lk-fg)',
-              }}
+              className={styles.manualInput}
               aria-label={uiText('components.manual.path.a00be2')}
             />
             <Button variant="ghost" size="sm" className="min-h-9 shrink-0" onClick={handleManualGo}>
@@ -293,17 +217,7 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
               setManualInput(currentPath);
               setShowInput(true);
             }}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              fontSize: 12,
-              color: 'var(--lk-fg-3)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-              padding: '4px 0',
-            }}
+            className={styles.manualToggle}
           >
             <Icon name="Pencil" size="sm" />
 

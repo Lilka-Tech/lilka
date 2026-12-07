@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { focusFirstMenuItem, rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { WorkspaceSelection, WorkspaceSelectionMember, WorktreeDescriptor } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
@@ -82,7 +83,7 @@ const itemStyle: CSSProperties = {
   border: 'none',
   background: 'transparent',
   color: 'var(--lk-fg)',
-  fontSize: 12.5,
+  fontSize: 12,
   fontWeight: 500,
   cursor: 'pointer',
   textAlign: 'left',
@@ -95,7 +96,7 @@ const itemStyle: CSSProperties = {
 const activeItemStyle: CSSProperties = {
   ...itemStyle,
   color: 'var(--lk-accent)',
-  fontWeight: 650,
+  fontWeight: 600,
 };
 
 const sectionLabelStyle: CSSProperties = {
@@ -208,6 +209,7 @@ export function ProjectWorktreeSwitcher({ projectId, projectName }: ProjectWorkt
 
   useEffect(() => {
     if (!open) return;
+    focusFirstMenuItem(menuRef.current);
     const handleDown = (event: MouseEvent) => {
       const target = event.target as Node;
       if (wrapperRef.current?.contains(target)) return;
@@ -339,7 +341,13 @@ export function ProjectWorktreeSwitcher({ projectId, projectName }: ProjectWorkt
 
       {open && menuPos
         ? createPortal(
-            <div ref={menuRef} role="menu" style={{ ...menuStyle, top: menuPos.top, left: menuPos.left }} aria-label={menuAriaLabel}>
+            <div
+              ref={menuRef}
+              role="menu"
+              style={{ ...menuStyle, top: menuPos.top, left: menuPos.left }}
+              aria-label={menuAriaLabel}
+              onKeyDown={(event) => rovingFocusOnKeyDown(event)}
+            >
               {setWorkspace.error ? (
                 <Text as="p" role="alert" size={12} tone="err" style={{ padding: '4px 12px' }}>
                   {setWorkspace.error.message}

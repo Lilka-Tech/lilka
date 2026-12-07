@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { ZodError } from 'zod';
-import { EditorialBadge } from '@/client/lilka/components/ui/EditorialSurface';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ActionFailurePolicySchema, HookActionConfigSchema, HookConditionSchema, type HookEventName } from '@/server/shared/hooks';
@@ -382,11 +382,11 @@ function ScopedHookConfiguration({
           <header className="lk-scoped-hooks__event-header">
             <div className="lk-scoped-hooks__event-header-top">
               <span className="lk-scoped-hooks__eyebrow">{uiText(`hooks.family.${descriptor.family}`)}</span>
-              <EditorialBadge mono tone={eventDefinitions.length > 0 ? 'accent' : 'neutral'}>
+              <Chip className="lk-mono" tone={eventDefinitions.length > 0 ? 'accent' : 'default'}>
                 {descriptor.event}
-              </EditorialBadge>
+              </Chip>
               {eventDefinitions.length > 0 ? (
-                <EditorialBadge tone="ok">{uiText('hooks.event.count', { count: eventDefinitions.length })}</EditorialBadge>
+                <Chip tone="ok">{uiText('hooks.event.count', { count: eventDefinitions.length })}</Chip>
               ) : null}
             </div>
             <h4>{uiText(descriptor.labelKey)}</h4>
@@ -595,11 +595,11 @@ function HookRuleFields({
         <div className="lk-scoped-hooks__rule-badges">
           {saved ? (
             <>
-              <EditorialBadge tone={saved.enabled ? 'ok' : 'warn'}>{saved.enabled ? 'Ativa' : 'Desativada'}</EditorialBadge>
-              <EditorialBadge mono>{uiText('hooks.scoped.revision', { revision: saved.revision })}</EditorialBadge>
+              <Chip tone={saved.enabled ? 'ok' : 'run'}>{saved.enabled ? 'Ativa' : 'Desativada'}</Chip>
+              <Chip className="lk-mono">{uiText('hooks.scoped.revision', { revision: saved.revision })}</Chip>
             </>
           ) : (
-            <EditorialBadge tone="neutral">{uiText('hooks.scoped.draft')}</EditorialBadge>
+            <Chip tone="default">{uiText('hooks.scoped.draft')}</Chip>
           )}
         </div>
       </div>
@@ -637,8 +637,8 @@ function ScopeHeader({ owner, inheritedScopes, ownedCount }: { owner: HookOwner;
             })}
           </h3>
           <div className="lk-scoped-hooks__scope-badges">
-            <EditorialBadge tone="accent">{owner.type}</EditorialBadge>
-            {ownedCount ? <EditorialBadge tone="ok">{uiText('hooks.scope.ownedCount', { count: ownedCount })}</EditorialBadge> : null}
+            <Chip tone="accent">{owner.type}</Chip>
+            {ownedCount ? <Chip tone="ok">{uiText('hooks.scope.ownedCount', { count: ownedCount })}</Chip> : null}
           </div>
         </div>
         <p>{scopeContext(owner.type)}</p>

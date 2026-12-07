@@ -1,9 +1,10 @@
-import { type CSSProperties, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { RenameDialog } from '@/client/lilka/features/chat/components/RenameDialog';
 import type { TaskExecutionMessageLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { AgentActivityTimeline, mergeTraceDetails } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskActivityTimeline';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import styles from './ConversationActivity.module.css';
 
 export interface ConversationActivityProps {
   projectId: string;
@@ -70,7 +71,7 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
   return (
     <section
       ref={panelRef}
-      style={{ ...rootStyle, ...(overlay ? overlayRootStyle : {}) }}
+      className={overlay ? `${styles.root} ${styles.overlayRoot}` : styles.root}
       aria-label={uiText('conversation-debugger.conversation.activity.a5bdad')}
       onKeyDown={(event) => {
         if (overlay && onClose && event.key === 'Escape' && !event.defaultPrevented) {
@@ -80,20 +81,20 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
         }
       }}
     >
-      <div style={bodyStyle}>
-        {isLoading && <div style={stateStyle}>{uiText('conversation-debugger.loading.agent.activity.d573b2')}</div>}
+      <div className={styles.body}>
+        {isLoading && <div className={styles.state}>{uiText('conversation-debugger.loading.agent.activity.d573b2')}</div>}
         {runsQuery.isError && (
-          <div style={errorStyle}>
+          <div className={`${styles.state} ${styles.error}`}>
             {uiText('conversation-debugger.could.not.load.runs.51aafb')} {runsQuery.error.message}
           </div>
         )}
         {traceError && (
-          <div style={errorStyle}>
+          <div className={`${styles.state} ${styles.error}`}>
             {uiText('conversation-debugger.could.not.load.activity.706ca2')} {traceError.message}
           </div>
         )}
         {!isLoading && runs.length === 0 && (
-          <div style={stateStyle}>
+          <div className={styles.state}>
             {live
               ? uiText('conversation-debugger.waiting.for.the.first.execution.events.148ae7')
               : uiText('conversation-debugger.no.detailed.activity.was.recorded.in.this.conversation.151b69')}
@@ -118,26 +119,6 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
   );
 }
 
-const rootStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  minHeight: 0,
-  height: '100%',
-  overflow: 'hidden',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 9,
-  background: 'var(--lk-bg)',
-};
-const overlayRootStyle: CSSProperties = { border: 0, borderRadius: 0 };
-const bodyStyle: CSSProperties = {
-  minHeight: 0,
-  flex: 1,
-  overflow: 'auto',
-  padding: '16px clamp(12px, 3vw, 28px)',
-};
-const stateStyle: CSSProperties = { padding: 0, color: 'var(--lk-fg-2)', fontSize: 13 };
-const errorStyle: CSSProperties = { ...stateStyle, color: 'var(--lk-err)' };
-
 export function isAuxiliaryTitleFailure(event: { type?: string; payload?: unknown }): boolean {
   if (event.type !== 'hook.action.failed' || !event.payload || typeof event.payload !== 'object') return false;
   const metadata = (event.payload as { metadata?: { auxiliaryKind?: string } }).metadata;
@@ -156,7 +137,7 @@ export function AuxiliaryTitleRecovery({ conversationId }: { conversationId: str
     },
   });
   return (
-    <div role="status" style={stateStyle}>
+    <div role="status" className={styles.state}>
       <p>{uiText(saved ? 'hooks.title.recovered' : 'hooks.title.auxiliaryFailure')}</p>
       <button type="button" onClick={() => setEditing(true)}>
         {uiText('hooks.title.edit')}

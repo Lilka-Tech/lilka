@@ -1,0 +1,103 @@
+.searchWrap {
+  padding-bottom: 10px;
+}
+
+.searchInput {
+  width: 100%;
+  height: 32px;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  padding: 0 10px;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.item {
+  width: 100%;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--lk-ff);
+  color: var(--lk-fg);
+}
+
+.itemName {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemMeta {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.titleRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.skillDeps {
+  padding: 0 12px 12px;
+  display: grid;
+  gap: 7px;
+}
+
+.skillHint {
+  font-size: 10px;
+}
+
+.skillLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.loading {
+  padding: 16px;
+  text-align: center;
+}
+
+.errorText {
+  padding: 16px;
+  color: var(--lk-error);
+  text-align: center;
+}
+
+.emptyText {
+  padding: 16px;
+  text-align: center;
+}
+
+.itemContent {
+  flex: 1;
+  min-width: 0;
+}
+
+.errorWrap {
+  padding: 0 12px 8px;
+}

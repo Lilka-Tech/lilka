@@ -8,6 +8,7 @@ import { trpc } from '@/client/lilka/service';
 import { queryTranscriptionHealth } from './transcription-health';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './TranscriptionTab.module.css';
 
 const whisperModels = ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3'] as const;
 
@@ -131,20 +132,10 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
     (!credentialId && !primaryNeedsSelection) ||
     Boolean(credentialId && selectedProvider?.credentials?.some((credential) => credential.id === credentialId && credential.configured));
   const canSaveRemote = Boolean(selectedProvider && remoteModel.trim() && selectedCredentialAvailable && !update.isPending);
-  const inputStyle = {
-    minHeight: 36,
-    border: '1px solid var(--lk-border)',
-    borderRadius: 6,
-    background: 'var(--lk-bg-2)',
-    color: 'var(--lk-fg)',
-    padding: '0 10px',
-  };
   return (
-    <section style={{ maxWidth: 760, display: 'grid', gap: 12 }}>
-      <Panel
-        as="div" radius={10} padding={16} style={{ display: 'grid', gap: 14 }}
-      >
-        <label style={{ display: 'grid', gap: 5 }}>
+    <section className={styles.root}>
+      <Panel as="div" radius={10} padding={16} className={styles.panelBody}>
+        <label className={styles.field}>
           <strong>{uiText('voice.backend.label')}</strong>
           <select
             aria-label={uiText('voice.backend.label')}
@@ -155,7 +146,7 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
               setBackend(next);
               if (next === 'whisper-local') update.mutate({ id: settings.data.id, transcriptionBackend: next });
             }}
-            style={inputStyle}
+            className={styles.input}
           >
             <option value="whisper-local">{uiText('voice.backend.local')}</option>
             <option value="openai-compatible">{uiText('voice.backend.provider')}</option>
@@ -164,7 +155,7 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
         {backend === 'openai-compatible' ? (
           <>
             <p>{uiText('voice.backend.providerHelp')}</p>
-            <label style={{ display: 'grid', gap: 5 }}>
+            <label className={styles.field}>
               <strong>{uiText('voice.backend.providerLabel')}</strong>
               <select
                 aria-label={uiText('voice.backend.providerLabel')}
@@ -174,7 +165,7 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
                   setProviderId(event.target.value);
                   setCredentialId('');
                 }}
-                style={inputStyle}
+                className={styles.input}
               >
                 <option value="">{uiText('voice.backend.selectProvider')}</option>
                 {providerId && !selectedProvider ? <option value={providerId}>{uiText('voice.backend.providerMissing')}</option> : null}
@@ -185,7 +176,7 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
                 ))}
               </select>
             </label>
-            <label style={{ display: 'grid', gap: 5 }}>
+            <label className={styles.field}>
               <strong>{uiText('voice.backend.model')}</strong>
               <input
                 aria-label={uiText('voice.backend.model')}
@@ -194,17 +185,17 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
                 disabled={update.isPending}
                 placeholder={uiText('voice.backend.modelPlaceholder')}
                 onChange={(event) => setRemoteModel(event.target.value)}
-                style={inputStyle}
+                className={styles.input}
               />
             </label>
-            <label style={{ display: 'grid', gap: 5 }}>
+            <label className={styles.field}>
               <strong>{uiText('agentRuntime.singleModel.credential')}</strong>
               <select
                 aria-label={uiText('agentRuntime.singleModel.credential')}
                 value={credentialId}
                 disabled={update.isPending || !selectedProvider}
                 onChange={(event) => setCredentialId(event.target.value)}
-                style={inputStyle}
+                className={styles.input}
               >
                 <option value="" disabled={primaryNeedsSelection}>
                   {uiText('agentRuntime.singleModel.primaryCredential')}
@@ -240,13 +231,13 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
           </>
         ) : (
           <>
-            <label style={{ display: 'grid', gap: 5 }}>
+            <label className={styles.field}>
               <strong>{uiText('console.local.whisper.model.280c8f')}</strong>
               <Text as="span" size={12} tone="muted">
                 {uiText('console.used.for.voice.prompts.transcribe.audio.and.recording.transcription.ba8de7')}
               </Text>
               <select
-                className="lk-select lk-control-compact"
+                className={`lk-select lk-control-compact ${styles.input}`}
                 aria-label={uiText('console.local.whisper.model.280c8f')}
                 value={settings.data.transcriptionWhisperModel}
                 disabled={update.isPending}
@@ -256,7 +247,6 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
                     transcriptionWhisperModel: event.target.value as (typeof whisperModels)[number],
                   })
                 }
-                style={inputStyle}
               >
                 {whisperModels.map((model) => (
                   <option key={model} value={model}>
@@ -296,7 +286,7 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
             </div>
           </>
         )}
-        <label style={{ display: 'grid', gap: 5 }}>
+        <label className={styles.field}>
           <strong>{uiText('components.language.009433')}</strong>
           <Text as="span" size={12} tone="muted">{uiText('console.leave.blank.to.detect.automatically.examples.pt.en.d6d8fc')}</Text>
           <input
@@ -312,7 +302,7 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
                   transcriptionLanguage: next,
                 });
             }}
-            style={inputStyle}
+            className={styles.input}
           />
         </label>
       </Panel>

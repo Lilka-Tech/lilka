@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
@@ -10,96 +10,7 @@ import { useMediaDevices } from '../hooks/useMediaDevices';
 import { globalRecordingSessionManager } from '../state/globalRecordingSessionManager';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
-
-const bodyStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 20,
-};
-
-const sectionLabelStyle: CSSProperties = {
-  fontSize: 11.5,
-  fontWeight: 700,
-  textTransform: 'uppercase',
-  letterSpacing: 0.6,
-  color: 'var(--lk-fg-3)',
-  marginBottom: 8,
-};
-
-const gridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
-  gap: 10,
-};
-
-const sourceCardStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 6,
-  padding: 8,
-  borderRadius: 10,
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  cursor: 'pointer',
-  transition: 'border-color 120ms ease, background 120ms ease, transform 80ms ease',
-};
-
-const sourceCardSelectedStyle: CSSProperties = {
-  ...sourceCardStyle,
-  border: '1px solid var(--lk-accent)',
-  background: 'color-mix(in oklab, var(--lk-accent-soft) 60%, var(--lk-bg-2))',
-  transform: 'scale(1.01)',
-};
-
-const thumbStyle: CSSProperties = {
-  width: '100%',
-  height: 90,
-  objectFit: 'cover',
-  borderRadius: 6,
-  background: 'var(--lk-bg-3)',
-};
-
-const sourceNameStyle: CSSProperties = {
-  fontSize: 11.5,
-  fontWeight: 600,
-  color: 'var(--lk-fg)',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const micRowStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  padding: '8px 12px',
-  borderRadius: 8,
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  cursor: 'pointer',
-  transition: 'border-color 120ms ease, background 120ms ease',
-};
-
-const micRowSelectedStyle: CSSProperties = {
-  ...micRowStyle,
-  border: '1px solid var(--lk-accent)',
-  background: 'color-mix(in oklab, var(--lk-accent-soft) 40%, var(--lk-bg-2))',
-};
-
-const recordButtonStyle: CSSProperties = {
-  background: '#ef4444',
-  color: '#fff',
-  border: 'none',
-  borderRadius: 8,
-  padding: '8px 20px',
-  fontSize: 13,
-  fontWeight: 700,
-  cursor: 'pointer',
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 8,
-  transition: 'background 120ms ease, transform 80ms ease',
-};
+import styles from './RecordingSetupModal.module.css';
 
 interface RecordingSetupModalProps {
   projectId?: string;
@@ -165,8 +76,8 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
       onClose={onClose}
       size="lg"
       title={
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#ef4444' }} />
+        <span className={styles.titleRow}>
+          <span className={styles.recDot} />
           {uiText('projects.new.recording.8ae8cd')}
         </span>
       }
@@ -177,21 +88,22 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
           </Button>
           <button
             type="button"
-            style={{ ...recordButtonStyle, opacity: canStart ? 1 : 0.5, cursor: canStart ? 'pointer' : 'not-allowed' }}
+            className={styles.recordButton}
+            style={{ opacity: canStart ? 1 : 0.5, cursor: canStart ? 'pointer' : 'not-allowed' }}
             disabled={!canStart}
             onClick={handleStart}
           >
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#fff' }} />
+            <span className={styles.whiteDot} />
 
             {uiText('projects.start.recording.550bef')}
           </button>
         </>
       }
     >
-      <div style={bodyStyle}>
+      <div className={styles.body}>
         {/* Project selector */}
         <section>
-          <div style={sectionLabelStyle}>{uiText('console.project.a29580')}</div>
+          <div className={styles.sectionLabel}>{uiText('console.project.a29580')}</div>
           <select
             className="lk-select lk-control-compact"
             value={selectedProjectId}
@@ -210,11 +122,11 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
         {/* Desktop Sources */}
         {electron ? (
           <section>
-            <div style={sectionLabelStyle}>{uiText('components.screens.and.windows.4a343a')}</div>
+            <div className={styles.sectionLabel}>{uiText('components.screens.and.windows.4a343a')}</div>
             {sources.loading ? (
-              <Text as="div" size={12} tone="muted" style={{ padding: 8 }}>{uiText('projects.loading.available.sources.fc0b6f')}</Text>
+              <Text as="div" size={12} tone="muted" className={styles.padded}>{uiText('projects.loading.available.sources.fc0b6f')}</Text>
             ) : desktopSources.error || !desktopSources.hasAccess || sources.sources.length === 0 ? (
-              <Text as="div" role={desktopSources.error ? 'alert' : 'status'} size={12} tone="muted" style={{ padding: 8 }}>
+              <Text as="div" role={desktopSources.error ? 'alert' : 'status'} size={12} tone="muted" className={styles.padded}>
                 <p>
                   {uiText(
                     desktopSources.error ? 'recording.sources.error' : !desktopSources.hasAccess ? 'recording.sources.denied' : 'recording.sources.empty',
@@ -225,19 +137,24 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
                 </Button>
               </Text>
             ) : (
-              <div style={gridStyle}>
+              <div className={styles.grid}>
                 {sources.sources.map((source) => {
                   const selected = selectedSourceIds.has(source.id);
                   return (
-                    <button key={source.id} type="button" onClick={() => toggleSource(source.id)} style={selected ? sourceCardSelectedStyle : sourceCardStyle}>
+                    <button
+                      key={source.id}
+                      type="button"
+                      onClick={() => toggleSource(source.id)}
+                      className={selected ? styles.sourceCardSelected : styles.sourceCard}
+                    >
                       {source.thumbnail ? (
-                        <img src={source.thumbnail} alt={source.name} style={thumbStyle} />
+                        <img src={source.thumbnail} alt={source.name} className={styles.thumb} />
                       ) : (
-                        <div style={{ ...thumbStyle, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <div className={styles.thumbPlaceholder}>
                           <Icon name={source.isScreen ? 'Film' : 'Box'} size="lg" />
                         </div>
                       )}
-                      <span style={sourceNameStyle}>{source.name}</span>
+                      <span className={styles.sourceName}>{source.name}</span>
                     </button>
                   );
                 })}
@@ -246,8 +163,8 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
           </section>
         ) : (
           <section>
-            <div style={sectionLabelStyle}>{uiText('components.screen.dd2f48')}</div>
-            <Text as="div" size={12} tone="secondary" style={{ padding: '8px 0' }}>
+            <div className={styles.sectionLabel}>{uiText('components.screen.dd2f48')}</div>
+            <Text as="div" size={12} tone="secondary" className={styles.paddedY}>
               {uiText('projects.the.browser.will.ask.you.to.select.a.screen.f62f92')}
             </Text>
           </section>
@@ -255,21 +172,26 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
 
         {/* Microphones */}
         <section>
-          <div style={sectionLabelStyle}>{uiText('components.microphones.2096c4')}</div>
+          <div className={styles.sectionLabel}>{uiText('components.microphones.2096c4')}</div>
           {permission !== 'granted' ? (
             <Button variant="default" size="sm" onClick={() => void requestPermission()}>
               <Icon name="Music" size="sm" /> {uiText('components.allow.microphone.access.09a134')}
             </Button>
           ) : audioDevices.length === 0 ? (
-            <Text as="div" size={12} tone="muted" style={{ padding: 8 }}>{uiText('projects.no.microphone.found.dd8734')}</Text>
+            <Text as="div" size={12} tone="muted" className={styles.padded}>{uiText('projects.no.microphone.found.dd8734')}</Text>
           ) : (
             <Stack gap={6}>
               {audioDevices.map((device) => {
                 const selected = selectedMicIds.has(device.deviceId);
                 return (
-                  <button key={device.deviceId} type="button" onClick={() => toggleMic(device.deviceId)} style={selected ? micRowSelectedStyle : micRowStyle}>
+                  <button
+                    key={device.deviceId}
+                    type="button"
+                    onClick={() => toggleMic(device.deviceId)}
+                    className={selected ? styles.micRowSelected : styles.micRow}
+                  >
                     <Icon name="Music" size="sm" style={{ color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
-                    <span style={{ flex: 1, fontSize: 12.5, fontWeight: 500, color: 'var(--lk-fg)', textAlign: 'left' }}>
+                    <span className={styles.micLabel}>
                       {device.label || uiText('projects.microphone.147eac', { value0: device.deviceId.slice(0, 6) })}
                     </span>
                     {selected ? <Icon name="Check" size="sm" style={{ color: 'var(--lk-accent)' }} /> : null}

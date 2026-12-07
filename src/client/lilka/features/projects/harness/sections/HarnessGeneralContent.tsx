@@ -3,13 +3,14 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog/ConfirmDialog';
 import { FolderPickerDialog } from '@/client/lilka/components/molecules/FolderPickerDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { FormSelect } from '@/client/lilka/components/molecules/FormField/FormSelect';
 import { RecordingsTtlSelect } from '@/client/lilka/components/molecules/RecordingsTtlSelect/RecordingsTtlSelect';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
-import { EditorialBadge, EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
+import { EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
@@ -292,9 +293,9 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
         title={uiText('harness.general.identity.title')}
         description={uiText('harness.general.identity.description')}
         badge={
-          <EditorialBadge tone={isHomeProject ? 'accent' : 'neutral'}>
+          <Chip tone={isHomeProject ? 'accent' : 'default'}>
             {isHomeProject ? 'Home (~/.agents)' : project.workspaceKind === 'repository_container' ? 'Multi-repo' : 'Workspace local'}
-          </EditorialBadge>
+          </Chip>
         }
       >
         <div className={editorialStyles.grid2}>
@@ -404,9 +405,9 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
           title={uiText('harness.general.controlFolder.title')}
           description={uiText('harness.general.controlFolder.description')}
           badge={
-            <EditorialBadge tone={project.harnessRepositoryPath ? 'ok' : 'neutral'}>
+            <Chip tone={project.harnessRepositoryPath ? 'ok' : 'default'}>
               {project.harnessRepositoryPath ? 'Pasta dedicada' : 'Padrão (.agents)'}
-            </EditorialBadge>
+            </Chip>
           }
         >
           <Toggle
@@ -571,7 +572,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
               <Grid gap={10}>
                 <div className={`${editorialStyles.panelTitleRow} ${styles.panelTitleRow}`}>
                   <span className={styles.sectionHeading}>{uiText('harness.general.subprojects.title')}</span>
-                  <EditorialBadge mono>{uiText('harness.general.subprojects.count', { count: registeredSubprojects.length })}</EditorialBadge>
+                  <Chip className="lk-mono">{uiText('harness.general.subprojects.count', { count: registeredSubprojects.length })}</Chip>
                 </div>
                 <Text as="p" size={12} tone="muted" leading={1.5} className={styles.marginless}>
                   {uiText('harness.general.subprojects.help.prefix')}

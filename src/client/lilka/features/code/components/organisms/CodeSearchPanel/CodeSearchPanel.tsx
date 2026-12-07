@@ -1,5 +1,5 @@
 import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
-import { type CSSProperties, type KeyboardEvent, useCallback, useMemo, useState } from 'react';
+import { type KeyboardEvent, useCallback, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle as sharedInputStyle } from '@/client/lilka/components/molecules/inputStyle';
@@ -9,119 +9,12 @@ import { Text } from '@/client/lilka/components/ui/text';
 import { useDebouncedCallback } from '@/client/lilka/hooks';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import styles from './CodeSearchPanel.module.css';
 
 type SearchHit = {
   filePath: string;
   line: number;
   content: string;
-};
-
-const asideStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  minWidth: 0,
-  minHeight: 0,
-  overflow: 'hidden',
-};
-
-const headerStyle: CSSProperties = {
-  padding: '10px 12px',
-  borderBottom: '1px solid var(--lk-border)',
-  fontSize: 13,
-  fontWeight: 600,
-  color: 'var(--lk-fg)',
-};
-
-const searchInputStyle: CSSProperties = {
-  ...sharedInputStyle,
-  fontFamily: 'var(--lk-ff-mono)',
-};
-
-const searchControlsStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 8,
-  padding: 10,
-  borderBottom: '1px solid var(--lk-border)',
-  minWidth: 0,
-};
-
-const resultsContainerStyle: CSSProperties = {
-  flex: 1,
-  overflowY: 'auto',
-  minWidth: 0,
-};
-
-const stateShellStyle: CSSProperties = {
-  padding: 12,
-  minWidth: 0,
-};
-
-const fileHeaderStyle: CSSProperties = {
-  padding: '6px 12px',
-  fontSize: 11,
-  fontFamily: 'var(--lk-ff-mono)',
-  background: 'var(--lk-bg-3)',
-  color: 'var(--lk-fg-2)',
-  display: 'flex',
-  gap: 6,
-  alignItems: 'center',
-  minWidth: 0,
-};
-
-const filePathStyle: CSSProperties = {
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const hitRowStyle: CSSProperties = {
-  display: 'flex',
-  gap: 8,
-  padding: '3px 12px',
-  fontSize: 11.5,
-  fontFamily: 'var(--lk-ff-mono)',
-  minWidth: 0,
-};
-
-const hitContentStyle: CSSProperties = {
-  minWidth: 0,
-  color: 'var(--lk-fg)',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const searchButtonStyle: CSSProperties = {
-  width: '100%',
-  minHeight: 44,
-  minWidth: 0,
-  justifyContent: 'center',
-  overflow: 'hidden',
-};
-
-const searchButtonTextStyle: CSSProperties = {
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const summaryStyle: CSSProperties = {
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  minWidth: 0,
-  overflowWrap: 'anywhere',
-};
-
-const hiddenHitsStyle: CSSProperties = {
-  padding: '2px 12px 6px',
-  fontSize: 10.5,
-  color: 'var(--lk-fg-4)',
-  minWidth: 0,
-  overflowWrap: 'anywhere',
 };
 
 /**
@@ -182,16 +75,17 @@ export function CodeSearchPanel() {
   }, [query]);
 
   return (
-    <aside style={asideStyle} aria-label={uiText('code.search.project.63df15')}>
-      <div style={headerStyle}>{uiText('components.search.670e4a')}</div>
-      <div style={searchControlsStyle}>
+    <aside className={styles.aside} aria-label={uiText('code.search.project.63df15')}>
+      <div className={styles.header}>{uiText('components.search.670e4a')}</div>
+      <div className={styles.controls}>
         <input
           value={query}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
           placeholder={uiText('code.search.text.symbols.or.paths.9fd4cb')}
           aria-label={uiText('code.search.project.63df15')}
-          style={searchInputStyle}
+          className={styles.searchInput}
+          style={sharedInputStyle}
           spellCheck={false}
         />
         <Button
@@ -200,12 +94,12 @@ export function CodeSearchPanel() {
           leftIcon={<Icon name="Search" size="sm" />}
           onClick={submitSearch}
           disabled={!canSearchNow}
-          style={searchButtonStyle}
+          className={styles.searchButton}
         >
-          <span style={searchButtonTextStyle}>{uiText('code.search.project.63df15')}</span>
+          <span className={styles.searchButtonText}>{uiText('code.search.project.63df15')}</span>
         </Button>
         {showingSummary && (
-          <div style={summaryStyle}>
+          <div className={styles.summary}>
             {total === 0
               ? uiText('code.no.results.44deb7')
               : uiText('code.match.in.file.204c33', { value0: total, value2: grouped.length, value3: grouped.length === 1 ? '' : 's', count: total })}
@@ -213,9 +107,9 @@ export function CodeSearchPanel() {
         )}
       </div>
 
-      <div style={resultsContainerStyle}>
+      <div className={styles.results}>
         {!projectRoot && (
-          <div style={stateShellStyle}>
+          <div className={styles.stateShell}>
             <EmptyState
               icon="FolderOpen"
               title={uiText('code.open.a.project.to.search.68b7db')}
@@ -226,21 +120,21 @@ export function CodeSearchPanel() {
           </div>
         )}
         {searchQuery.isLoading && activeQuery.length >= 2 && (
-          <div style={stateShellStyle}>
+          <div className={styles.stateShell}>
             <InlineStatus compact icon="Search">
               {uiText('code.searching.the.current.project.2153fb')}
             </InlineStatus>
           </div>
         )}
         {searchQuery.error && (
-          <div style={stateShellStyle}>
+          <div className={styles.stateShell}>
             <InlineStatus tone="error" title={uiText('code.could.not.search.e9f966')} compact>
               {searchQuery.error.message}
             </InlineStatus>
           </div>
         )}
         {projectRoot && activeQuery.length < 2 && !searchQuery.isLoading && (
-          <div style={stateShellStyle}>
+          <div className={styles.stateShell}>
             <EmptyState
               icon="Search"
               title={uiText('components.enter.at.least.2.characters.6f143a')}
@@ -251,7 +145,7 @@ export function CodeSearchPanel() {
           </div>
         )}
         {projectRoot && activeQuery.length >= 2 && !searchQuery.isLoading && !searchQuery.error && total === 0 && (
-          <div style={stateShellStyle}>
+          <div className={styles.stateShell}>
             <EmptyState
               icon="Search"
               title={uiText('code.no.matches.found.76c749')}
@@ -262,21 +156,21 @@ export function CodeSearchPanel() {
           </div>
         )}
         {grouped.map(([filePath, hits]) => (
-          <div key={filePath} style={{ borderBottom: '1px solid var(--lk-divider)' }}>
-            <div style={fileHeaderStyle} title={filePath}>
+          <div key={filePath} className={styles.fileGroup}>
+            <div className={styles.fileHeader} title={filePath}>
               <Icon name="File" size="sm" />
-              <span style={filePathStyle}>{filePath}</span>
-              <span style={{ flex: 1, minWidth: 0 }} />
-              <Text as="span" tone="muted" style={{ flexShrink: 0 }}>{hits.length}</Text>
+              <span className={styles.filePath}>{filePath}</span>
+              <span className={styles.fileHeaderSpacer} />
+              <Text as="span" tone="muted" className={styles.hitCount}>{hits.length}</Text>
             </div>
             {hits.slice(0, 20).map((h) => (
-              <div key={`${filePath}:${h.line}`} style={hitRowStyle} title={`${filePath}:${h.line}`}>
-                <Text as="span" tone="subtle" style={{ width: 38, textAlign: 'right', flexShrink: 0 }}>{h.line}</Text>
-                <span style={hitContentStyle}>{h.content || uiText('components.empty.line.5d99d0')}</span>
+              <div key={`${filePath}:${h.line}`} className={styles.hitRow} title={`${filePath}:${h.line}`}>
+                <Text as="span" tone="subtle" className={styles.hitLine}>{h.line}</Text>
+                <span className={styles.hitContent}>{h.content || uiText('components.empty.line.5d99d0')}</span>
               </div>
             ))}
             {hits.length > 20 && (
-              <div style={hiddenHitsStyle}>
+              <div className={styles.hiddenHits}>
                 {hits.length - 20} {uiText('code.hidden.matches.4d220e')}
               </div>
             )}

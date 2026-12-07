@@ -1,4 +1,4 @@
-import { type ChangeEvent, type CSSProperties, type DragEvent, type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { type ChangeEvent, type DragEvent, type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
@@ -7,6 +7,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
+import styles from './ImportChatMarkdownDialog.module.css';
 
 export interface ImportChatAgentOption {
   id: string;
@@ -30,14 +31,6 @@ export interface ImportChatMarkdownDialogProps {
   onCancel: () => void;
   onConfirm: (payload: ImportChatMarkdownPayload) => void;
 }
-
-const labelStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 4,
-  fontSize: 12,
-  color: 'var(--lk-fg-2)',
-};
 
 export function ImportChatMarkdownDialog({
   isOpen,
@@ -141,49 +134,42 @@ export function ImportChatMarkdownDialog({
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
+          className={styles.dropZone}
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 10,
-            padding: '10px 12px',
-            borderRadius: 8,
             border: `1px dashed ${isDragging ? 'var(--lk-accent)' : 'var(--lk-border-strong)'}`,
             background: isDragging ? 'var(--lk-bg-3)' : 'var(--lk-bg-2)',
           }}
         >
-          <Text as="span" size={12} tone="secondary" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <Text as="span" size={12} tone="secondary" className={styles.fileName}>
             {filename ? uiText('chat.importMarkdown.fileLoaded', { value0: filename }) : '.md / .markdown'}
           </Text>
-          <input ref={fileInputRef} type="file" accept=".md,.markdown,text/markdown,text/plain" onChange={handleFileChange} style={{ display: 'none' }} />
+          <input ref={fileInputRef} type="file" accept=".md,.markdown,text/markdown,text/plain" onChange={handleFileChange} className={styles.hiddenInput} />
           <Button type="button" variant="default" size="sm" disabled={isPending} onClick={() => fileInputRef.current?.click()}>
             <Icon name="FolderImport" size="sm" aria-hidden="true" />
             {uiText('chat.importMarkdown.chooseFile')}
           </Button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: agents.length > 0 ? '1fr 1fr' : '1fr', gap: 10 }}>
-          <label style={labelStyle}>
+        <div className={styles.fields} style={{ gridTemplateColumns: agents.length > 0 ? '1fr 1fr' : '1fr' }}>
+          <label className={styles.label}>
             <span>{uiText('chat.importMarkdown.titleLabel')}</span>
             <input
-              className={INPUT_CLASS}
+              className={`${INPUT_CLASS} ${styles.fieldInput}`}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               disabled={isPending}
               placeholder={uiText('chat.importMarkdown.titlePlaceholder')}
               maxLength={200}
-              style={{ width: '100%', fontSize: 12.5, height: 36 }}
             />
           </label>
           {agents.length > 0 && (
-            <label style={labelStyle}>
+            <label className={styles.label}>
               <span>{uiText('chat.importMarkdown.agentLabel')}</span>
               <select
-                className={INPUT_CLASS}
+                className={`${INPUT_CLASS} ${styles.fieldInput}`}
                 value={selectedAgentId}
                 onChange={(event) => setSelectedAgentId(event.target.value)}
                 disabled={isPending}
-                style={{ width: '100%', fontSize: 12.5, height: 36 }}
               >
                 {agents.map((agent) => (
                   <option key={agent.id} value={agent.id}>
@@ -195,10 +181,10 @@ export function ImportChatMarkdownDialog({
           )}
         </div>
 
-        <label style={labelStyle}>
+        <label className={styles.label}>
           <span>{uiText('chat.importMarkdown.contentLabel')}</span>
           <textarea
-            className={INPUT_CLASS}
+            className={`${INPUT_CLASS} ${styles.textarea}`}
             value={markdown}
             onChange={(event) => {
               setMarkdown(event.target.value);
@@ -207,14 +193,6 @@ export function ImportChatMarkdownDialog({
             disabled={isPending}
             placeholder={uiText('chat.importMarkdown.contentPlaceholder')}
             rows={8}
-            style={{
-              width: '100%',
-              fontSize: 12,
-              fontFamily: 'var(--lk-font-mono, monospace)',
-              lineHeight: 1.45,
-              resize: 'vertical',
-              minHeight: 140,
-            }}
           />
         </label>
 

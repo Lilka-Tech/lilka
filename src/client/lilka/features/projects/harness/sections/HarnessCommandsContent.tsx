@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
-import { EditorialBadge, EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
+import { EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -124,7 +125,7 @@ export function HarnessCommandsContent() {
         <EditorialPanel
           eyebrow="Atalhos Registrados"
           title={uiText('harness.commands.title')}
-          badge={<EditorialBadge mono>{commands.length}</EditorialBadge>}
+          badge={<Chip className="lk-mono">{commands.length}</Chip>}
           flush
         >
           <div className={editorialStyles.rowList}>

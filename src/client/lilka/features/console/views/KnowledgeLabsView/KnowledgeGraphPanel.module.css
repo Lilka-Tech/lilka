@@ -1,0 +1,13 @@
+.empty {
+  padding: 20px;
+  font-size: 12px;
+  color: var(--lk-fg-3);
+}
+
+.graphScroll {
+  overflow: auto;
+}
+
+.graphSvg {
+  max-width: 100%;
+}

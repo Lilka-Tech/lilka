@@ -1,0 +1,66 @@
+.panel {
+  padding: 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--lk-border);
+}
+
+.rowButton {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 0;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--lk-border);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--lk-ff);
+  color: inherit;
+}
+
+.rowContent {
+  flex: 1;
+  min-width: 0;
+}
+
+.label {
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin-bottom: 4px;
+}
+
+.taskName {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lk-fg);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--lk-fg-3);
+}
+
+.mono {
+  font-family: var(--lk-ff-mono);
+}
+
+.chainTitle {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: var(--lk-fg-3);
+  margin-bottom: 8px;
+}

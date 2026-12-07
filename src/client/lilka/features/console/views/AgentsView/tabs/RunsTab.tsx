@@ -13,6 +13,7 @@ import type { GraphExecution } from '@/server/lilka/messages/domain/services/dec
 import type { TaskResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './RunsTab.module.css';
 
 export interface RunsTabProps {
   agent: AgentResponse;
@@ -88,28 +89,9 @@ type RunRow =
       run: ConversationRun;
     };
 
-const rootStyle: CSSProperties = {
-  padding: 20,
-  minWidth: 0,
-};
 
-const tableShellStyle: CSSProperties = {
-  width: '100%',
-  overflowX: 'auto',
-};
 
-const cardBodyStyle: CSSProperties = {
-  padding: 12,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 10,
-};
 
-const cellStyle: CSSProperties = {
-  padding: '10px 14px',
-  minWidth: 0,
-  overflowWrap: 'anywhere',
-};
 
 const runTableResponsiveCss = `
 @media (max-width: 560px) {
@@ -219,33 +201,16 @@ function RunTable({
     uiText('console.duration.92fabe'),
   ];
   return (
-    <div style={tableShellStyle}>
+    <div className={styles.tableShell}>
       <table
-        className="lk-agent-runs-table"
-        style={{
-          width: '100%',
-          minWidth: 660,
-          borderCollapse: 'collapse',
-          fontSize: 12,
-        }}
+        className={`lk-agent-runs-table ${styles.table}`}
       >
         <thead>
-          <tr
-            style={{
-              background: 'var(--lk-bg-2)',
-              borderBottom: '1px solid var(--lk-border)',
-            }}
-          >
+          <tr className={styles.tableHead}>
             {headings.map((heading) => (
               <Text
                 key={heading}
-                as="th" weight={600} tone="muted" style={{
-                  textAlign: 'left',
-                  padding: '10px 14px',
-                  fontSize: 10.5,
-                  textTransform: 'uppercase',
-                  letterSpacing: 0,
-                }}
+                as="th" weight={600} tone="muted" className={styles.th}
               >
                 {heading}
               </Text>
@@ -275,36 +240,28 @@ function RunTableRow({
 }) {
   const tokensTotal = run.source === 'task' ? (run.tokensIn ?? 0) + (run.tokensOut ?? 0) : 0;
   return (
-    <tr style={{ borderBottom: '1px solid var(--lk-divider)' }}>
+    <tr className={styles.row}>
       <td
         data-label="ID"
-        style={{
-          ...cellStyle,
-          fontFamily: 'var(--lk-ff-mono)',
-          fontSize: 11.5,
-        }}
+        className={`${styles.cell} ${styles.idCell}`}
       >
         {run.id.slice(0, 8)}
       </td>
-      <td data-label={uiText('components.when.9cd63d')} style={{ ...cellStyle, color: 'var(--lk-fg-3)' }}>
+      <td data-label={uiText('components.when.9cd63d')} className={`${styles.cell} ${styles.mutedCell}`}>
         {toRelative(run.createdAt)}
       </td>
-      <td data-label={uiText('components.source.d8ecad')} style={cellStyle}>
+      <td data-label={uiText('components.source.d8ecad')} className={styles.cell}>
         {runSourceText(run, agencyMap)}
       </td>
-      <td data-label="Status" style={cellStyle}>
+      <td data-label="Status" className={styles.cell}>
         <StatusChip status={mapRunStatus(run.status)} />
       </td>
-      <td data-label={uiText('common.details')} style={{ ...cellStyle, color: 'var(--lk-fg-2)' }}>
+      <td data-label={uiText('common.details')} className={`${styles.cell} ${styles.secondaryCell}`}>
         <RunDetails run={run} projectId={projectId} tokensTotal={tokensTotal} onConversationChanged={onConversationChanged} />
       </td>
       <td
         data-label={uiText('common.duration')}
-        style={{
-          ...cellStyle,
-          fontFamily: 'var(--lk-ff-mono)',
-          color: 'var(--lk-fg-2)',
-        }}
+        className={`${styles.cell} ${styles.durationCell}`}
       >
         {formatDuration(run.durationMs)}
       </td>
@@ -409,7 +366,7 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
         : null;
 
   return (
-    <div style={rootStyle}>
+    <div className={styles.root}>
       <style>{runTableResponsiveCss}</style>
       <Card pad={false}>
         <RunsContent
@@ -452,13 +409,13 @@ function RunsContent({
 }) {
   if (isLoading)
     return (
-      <div style={cardBodyStyle}>
+      <div className={styles.cardBody}>
         <InlineStatus compact>{uiText('console.loading.this.agent.s.runs.including.tasks.linked.to.44741f')}</InlineStatus>
       </div>
     );
   if (error)
     return (
-      <div style={cardBodyStyle}>
+      <div className={styles.cardBody}>
         <InlineStatus tone="error" compact>
           {error}
         </InlineStatus>
@@ -477,7 +434,7 @@ function RunsContent({
       />
     );
   return (
-    <div style={cardBodyStyle}>
+    <div className={styles.cardBody}>
       {agencyWarning ? (
         <InlineStatus tone="warning" compact>
           {uiText('console.the.agency.list.did.not.load.runs.are.still.b9a9bf')}
@@ -509,7 +466,7 @@ export function ConversationRunDetails({
   const waitingInput = run.waitingInput;
   const closedTrace = [...(run.closedTrace ?? [])].sort((left, right) => left.sequence - right.sequence);
   return (
-    <div style={{ minWidth: 0, display: 'grid', gap: 6 }}>
+    <div className={styles.detailBlock}>
       {href ? <Link to={href}>{title}</Link> : <span>{title}</span>}
       {run.executorKind === 'closed' ? <ClosedRunActivity run={run} closedTrace={closedTrace} /> : null}
       {run.graphExecution ? <GraphRunActivity execution={run.graphExecution} /> : null}
@@ -545,7 +502,7 @@ function ClosedRunActivity({ run, closedTrace }: { run: ConversationRun; closedT
   return (
     <details>
       <summary>{uiText('operational.closedActivity')}</summary>
-      <dl style={{ margin: '6px 0', overflowWrap: 'anywhere' }}>
+      <dl className={styles.detailsList}>
         <dt>{uiText('operational.policyHash')}</dt>
         <dd>{run.effectivePolicyHash ?? '—'}</dd>
         <dt>{uiText('operational.capabilityHash')}</dt>
@@ -734,7 +691,7 @@ function ResumeRunForm({
         event.preventDefault();
         onResume(waitingInput.version, values);
       }}
-      style={{ minWidth: 0, display: 'grid', gap: 6 }}
+      className={styles.detailBlock}
     >
       {waitingInput.fields.map((field) => (
         <ResumeRunField key={field} runId={run.runId} field={field} definition={properties[field] ?? {}} value={values[field]} onChange={updateValue} />

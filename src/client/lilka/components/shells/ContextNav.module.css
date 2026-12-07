@@ -1,0 +1,81 @@
+.navBase {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border-right: 1px solid var(--lk-border);
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+.nav {
+  width: 56px;
+  min-width: 56px;
+  padding: 8px 4px;
+  background: var(--lk-bg);
+}
+
+.itemBase {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+  border: none;
+  width: 100%;
+  text-align: center;
+  font-family: var(--lk-ff);
+  transition:
+    background 0.1s,
+    box-shadow 0.1s;
+}
+
+.item {
+  background: transparent;
+}
+
+.itemActive {
+  background: var(--lk-accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--lk-accent) 42%, transparent);
+}
+
+.count {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--lk-fg-3);
+  opacity: 0.7;
+}
+
+.group {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.footer {
+  margin-top: auto;
+  width: 100%;
+}
+
+.running {
+  display: inline-flex;
+  color: var(--lk-run);
+}
+
+.spinIcon {
+  width: 11px;
+  height: 11px;
+  animation: lk-context-nav-spin 0.9s linear infinite;
+}
+
+.unread {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lk-info);
+  flex-shrink: 0;
+}

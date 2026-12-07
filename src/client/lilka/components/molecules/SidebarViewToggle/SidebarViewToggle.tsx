@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
+import styles from './SidebarViewToggle.module.css';
 
 export type SidebarView = 'conversations' | 'projects' | 'agencies' | 'agents';
 
@@ -67,16 +68,7 @@ export function SidebarViewToggle({ view, onChange, counts }: SidebarViewToggleP
       role="tablist"
       aria-label={uiText('components.toggle.sidebar.view.dc2108')}
       aria-orientation="vertical"
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: 1,
-        padding: '4px',
-        borderRadius: 8,
-        background: 'color-mix(in srgb, var(--lk-panel) 84%, var(--lk-bg-2))',
-        border: '1px solid var(--lk-border)',
-      }}
+      className={styles.tabList}
     >
       {TABS.map((tab, index) => {
         const active = view === tab.id;
@@ -93,49 +85,24 @@ export function SidebarViewToggle({ view, onChange, counts }: SidebarViewToggleP
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(tab.id)}
             onKeyDown={(event) => handleKeyDown(event, index)}
+            className={styles.tab}
             style={{
-              width: '100%',
-              minHeight: 44,
-              padding: '0 10px',
               background: active ? 'var(--lk-bg)' : 'transparent',
-              border: 0,
-              borderRadius: 6,
               color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-              fontSize: 12.5,
               fontWeight: active ? 600 : 500,
-              fontFamily: 'var(--lk-ff)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              minWidth: 0,
-              transition: 'background .12s, color .12s',
               boxShadow: active ? 'var(--lk-sh-1)' : 'none',
             }}
           >
             <Icon aria-hidden="true" name={tab.icon} size="sm" />
-            <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{tab.label}</span>
+            <span className={styles.tabLabel}>{tab.label}</span>
             {count !== null && compactCountLabel !== null && (
               <span
                 aria-hidden="true"
                 title={uiText('components.items.d61d2b', { value0: countLabel ?? '' })}
+                className={styles.tabCount}
                 style={{
-                  minWidth: 24,
-                  maxWidth: 48,
-                  minHeight: 20,
-                  padding: '0 6px',
-                  borderRadius: 999,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 10.5,
-                  fontVariantNumeric: 'tabular-nums',
                   color: active ? 'var(--lk-accent)' : 'var(--lk-fg-4)',
                   background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
-                  flexShrink: 0,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
                 }}
               >
                 {compactCountLabel}

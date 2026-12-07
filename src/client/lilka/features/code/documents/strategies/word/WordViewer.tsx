@@ -1,35 +1,13 @@
 import { renderAsync } from 'docx-preview';
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
 import { MarkdownRichEditor } from '../../components/MarkdownRichEditor';
 import { OfficeEditorToolbar } from '../../components/OfficeEditorToolbar';
 import type { DocumentViewerProps } from '../../types';
 import { useOfficeDocumentEditor } from '../../useOfficeDocumentEditor';
+import styles from './WordViewer.module.css';
 
 type RenderStatus = 'loading' | 'ready' | 'error';
-
-const rootStyle: CSSProperties = { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: 'var(--lk-bg)', color: 'var(--lk-fg)' };
-const scrollAreaStyle: CSSProperties = { position: 'relative', flex: 1, minHeight: 0, overflow: 'auto', padding: '24px 16px', background: 'var(--lk-bg)' };
-const pageStyle: CSSProperties = {
-  maxWidth: 820,
-  margin: '0 auto',
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 6,
-  padding: '48px 56px',
-  boxShadow: '0 1px 3px rgba(0, 0, 0, 0.08)',
-  color: 'var(--lk-fg)',
-};
-const noticeStyle: CSSProperties = {
-  maxWidth: 640,
-  margin: '0 auto',
-  padding: '16px 20px',
-  borderRadius: 6,
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-panel)',
-  fontSize: 13,
-  lineHeight: 1.5,
-};
 
 export function WordViewer({ ctx }: DocumentViewerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -71,7 +49,7 @@ export function WordViewer({ ctx }: DocumentViewerProps) {
   }, [ctx.data, ctx.descriptor.extension, editor.mode]);
 
   return (
-    <div style={rootStyle}>
+    <div className={styles.root}>
       <OfficeEditorToolbar
         name={ctx.descriptor.name}
         icon="File"
@@ -85,22 +63,22 @@ export function WordViewer({ ctx }: DocumentViewerProps) {
         downloadUrl={downloadUrl}
       />
 
-      <div style={scrollAreaStyle}>
+      <div className={styles.scrollArea}>
         {editor.mode === 'read' ? (
           isArrayBuffer ? (
             <>
-              <div ref={containerRef} style={{ ...pageStyle, display: status === 'error' ? 'none' : 'block' }} />
-              {status === 'error' && <div style={{ ...noticeStyle, color: 'var(--lk-err)' }}>{errorMessage}</div>}
+              <div ref={containerRef} className={styles.page} style={{ display: status === 'error' ? 'none' : 'block' }} />
+              {status === 'error' && <div className={`${styles.notice} ${styles.error}`}>{errorMessage}</div>}
             </>
           ) : (
-            <div style={noticeStyle}>{uiText('code.no.content.to.preview.use.download.b93a48')}</div>
+            <div className={styles.notice}>{uiText('code.no.content.to.preview.use.download.b93a48')}</div>
           )
         ) : editor.loadingMarkdown ? (
-          <div style={noticeStyle}>{uiText('code.preparing.document.for.editing.f18256')}</div>
+          <div className={styles.notice}>{uiText('code.preparing.document.for.editing.f18256')}</div>
         ) : editor.markdownError ? (
-          <div style={{ ...noticeStyle, color: 'var(--lk-err)' }}>{editor.markdownError}</div>
+          <div className={`${styles.notice} ${styles.error}`}>{editor.markdownError}</div>
         ) : editor.markdown !== null ? (
-          <div style={pageStyle}>
+          <div className={styles.page}>
             <MarkdownRichEditor initialMarkdown={editor.markdown} placeholder={uiText('components.edit.the.document.15ab2d')} onChange={editor.onDraftChange} />
           </div>
         ) : null}

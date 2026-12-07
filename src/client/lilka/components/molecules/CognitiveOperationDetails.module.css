@@ -1,0 +1,14 @@
+.details {
+  display: grid;
+  grid-template-columns: minmax(100px, auto) 1fr;
+  gap: 5px 12px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.value {
+  margin: 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}

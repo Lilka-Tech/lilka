@@ -1,0 +1,107 @@
+.panel {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--lk-border);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--lk-bg-2) 90%, transparent), var(--lk-panel));
+}
+
+.sectionLabel {
+  display: block;
+  margin-bottom: 8px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.presetGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.weekdayGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.timeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+}
+
+.timeInput {
+  min-width: 0;
+  box-sizing: border-box;
+  height: 36px;
+  min-height: 36px;
+  padding-block: 0;
+  padding-inline: 10px;
+  background: var(--lk-bg-2);
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  line-height: 1.4;
+  color: var(--lk-fg);
+  width: 56px;
+  text-align: center;
+  font-family: var(--lk-ff-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.timeSeparator {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--lk-fg-3);
+  line-height: 1;
+}
+
+.timezoneRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  min-height: 34px;
+}
+
+.timezoneInput {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  color: var(--lk-fg);
+  font-family: var(--lk-ff-mono);
+}
+
+.segmentButton {
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-family: var(--lk-ff);
+  font-size: 12px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.weekdayButton {
+  min-height: 36px;
+  padding: 6px 0;
+  border-radius: 8px;
+  font-family: var(--lk-ff);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+
+.fieldIcon {
+  color: var(--lk-fg-3);
+  flex-shrink: 0;
+}

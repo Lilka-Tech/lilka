@@ -61,7 +61,7 @@
   color: var(--lk-fg);
 }
 .optionDescription {
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.45;
   color: var(--lk-fg-3);
 }
@@ -119,4 +119,9 @@
   border-radius: 999px;
   background: var(--lk-fg-4);
   opacity: 0.35;
+}
+
+.icon12 {
+  width: 12px;
+  height: 12px;
 }

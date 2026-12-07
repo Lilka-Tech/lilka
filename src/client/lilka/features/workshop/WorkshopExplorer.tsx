@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
-import { EditorialBadge } from '@/client/lilka/components/ui/EditorialSurface';
+import { focusFirstMenuItem, rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
@@ -1096,9 +1097,9 @@ function ResourceListItem({ id, name, description, isActive, onSelect, badges, o
         {badges.length > 0 && (
           <span className={styles.itemBadgeRow}>
             {badges.map((badge) => (
-              <EditorialBadge key={badge.label} tone={badge.tone ?? 'neutral'}>
+              <Chip key={badge.label} tone={badge.tone === 'warn' ? 'run' : badge.tone === 'neutral' || !badge.tone ? 'default' : badge.tone}>
                 {badge.label}
-              </EditorialBadge>
+              </Chip>
             ))}
           </span>
         )}
@@ -1134,6 +1135,7 @@ function ExplorerContextMenu({
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    focusFirstMenuItem(menuRef.current);
     const handleClickOutside = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         onClose();
@@ -1151,7 +1153,14 @@ function ExplorerContextMenu({
   }, [onClose]);
 
   return (
-    <div ref={menuRef} role="menu" aria-label={uiText('components.delete.ee4f5a')} className={styles.contextMenu} style={{ left: x, top: y }}>
+    <div
+      ref={menuRef}
+      role="menu"
+      aria-label={uiText('components.delete.ee4f5a')}
+      className={styles.contextMenu}
+      style={{ left: x, top: y }}
+      onKeyDown={(event) => rovingFocusOnKeyDown(event)}
+    >
       <button
         type="button"
         role="menuitem"

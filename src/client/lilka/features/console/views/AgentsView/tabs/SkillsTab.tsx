@@ -205,7 +205,7 @@ const skillsTabCss = `
   background: var(--lk-panel, var(--lk-bg-1));
   color: var(--lk-fg-2);
   box-shadow: var(--lk-sh-3);
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.45;
   text-align: left;
   white-space: normal;
@@ -1127,14 +1127,11 @@ export function ToolSection({
                 ) : (
                   <Icon name="Tool" size="sm" className={styles.mutedIcon} />
                 )}
-                <div
-                  className={styles.toolItemBody}
-                  style={{ flexDirection: 'column' }}
-                >
+                <div className={styles.toolItemBody} style={{ flexDirection: 'column' }}>
                   <Text
-                    className="lk-mono"
                     title={tool.name}
-                    as="div" size={12} weight={600} leading={1.4} style={{ width: '100%', overflowWrap: 'anywhere' }}
+                    as="div" size={12} weight={600} leading={1.4} className={`lk-mono ${styles.toolNameWidth}`}
+                    style={{ overflowWrap: 'anywhere' }}
                   >
                     {tool.name}
                   </Text>

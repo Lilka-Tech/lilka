@@ -1,0 +1,158 @@
+.explorerBase {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--lk-border);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.explorer {
+  width: 240px;
+  min-width: 200px;
+  max-width: 320px;
+  background: var(--lk-bg);
+}
+
+.headerBase {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.header {
+  padding: 12px 14px 8px;
+}
+
+.headerTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.countBadge {
+  background: var(--lk-bg-2);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.searchWrapBase {
+  flex-shrink: 0;
+}
+
+.searchWrap {
+  padding: 0 14px 10px;
+}
+
+.searchField {
+  position: relative;
+}
+
+.searchInputBase {
+  width: 100%;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  color: var(--lk-fg);
+  padding: 0 10px 0 30px;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+
+.searchInput {
+  height: 30px;
+  background: var(--lk-bg-2);
+}
+
+.searchIcon {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--lk-fg-3);
+}
+
+.listBase {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.list {
+  padding: 0 8px 12px;
+}
+
+.createButton {
+  height: 26px;
+  width: 26px;
+}
+
+.itemBase {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--lk-ff);
+  color: var(--lk-fg);
+  background: transparent;
+  transition:
+    background 0.1s,
+    border-color 0.1s;
+}
+
+.itemActive {
+  background: var(--lk-panel);
+  border: 1px solid var(--lk-accent);
+  box-shadow: var(--lk-sh-1);
+}
+
+.itemHover {
+  background: var(--lk-bg-2);
+}
+
+.itemName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemNameButton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.itemMeta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemBadgeRow {
+  display: flex;
+  gap: 4px;
+  margin-top: 2px;
+  flex-wrap: wrap;
+}
+
+.badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--lk-bg-2);
+  border: 1px solid var(--lk-border);
+}
+
+.itemIcon {
+  flex-shrink: 0;
+}

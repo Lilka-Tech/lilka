@@ -83,7 +83,7 @@ export function ProjectSyncConflictDialog({ isOpen, conflicts, isPending = false
       <Stack gap={10}>
         {conflicts.map((conflict) => (
           <div key={conflict.key} style={conflictRowStyle}>
-            <div style={{ fontSize: 13, fontWeight: 650 }}>{conflict.label}</div>
+            <div style={{ fontSize: 13, fontWeight: 600 }}>{conflict.label}</div>
             <label style={choiceStyle}>
               <span>
                 <input

@@ -87,3 +87,20 @@
   flex-shrink: 0;
   transition: transform 0.12s;
 }
+
+.skeletonSearch {
+  flex: 1 1 240px;
+}
+
+.cardFooterEnd {
+  justify-content: flex-end;
+}
+
+.sectionTitle {
+  margin: 0;
+}
+
+.searchInput {
+  padding-left: 28px;
+  width: 100%;
+}

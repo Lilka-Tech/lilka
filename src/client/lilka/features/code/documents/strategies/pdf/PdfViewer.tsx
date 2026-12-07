@@ -8,6 +8,7 @@ import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerProps } from '../../types';
+import styles from './PdfViewer.module.css';
 
 // Configure the pdf.js worker exactly once, at module scope. The worker file
 // is resolved through Vite's asset pipeline so everything stays offline — no CDN.
@@ -137,27 +138,8 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
   }, [ctx]);
 
   return (
-    <Stack
-      style={{
-        height: '100%',
-        minHeight: 0,
-        background: 'var(--lk-bg)',
-        color: 'var(--lk-fg)',
-      }}
-    >
-      <div
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 'var(--lk-z-sticky)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '8px 12px',
-          background: 'var(--lk-panel)',
-          borderBottom: '1px solid var(--lk-border)',
-        }}
-      >
+    <Stack className={styles.root}>
+      <div className={styles.toolbar}>
         <Inline gap={4} align="center">
           <Button
             type="button"
@@ -172,11 +154,7 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
             <Icon name="Minus" size="sm" />
           </Button>
           <Text
-            as="span" size={12} tone="secondary" style={{
-              minWidth: 48,
-              textAlign: 'center',
-              fontVariantNumeric: 'tabular-nums'
-            }}
+            as="span" size={12} tone="secondary" className={styles.zoomLabel}
           >
             {Math.round(scale * 100)}%
           </Text>
@@ -200,7 +178,7 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
           </Text>
         )}
 
-        <div style={{ flex: 1 }} />
+        <div className={styles.spacer} />
 
         <Button type="button" variant="ghost" size="sm" onClick={askAi} title={uiText('code.ask.ai.about.this.pdf.e8963b')}>
           <Icon name="Sparkles" size="sm" />
@@ -213,24 +191,12 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
         </LinkButton>
       </div>
 
-      <div
-        style={{
-          flex: 1,
-          minHeight: 0,
-          overflow: 'auto',
-          padding: 16,
-        }}
-      >
+      <div className={styles.content}>
         {loading && (
           <Inline
             align="center"
             justify="center"
-            style={{
-              height: '100%',
-              minHeight: 160,
-              color: 'var(--lk-fg-3)',
-              fontSize: 13,
-            }}
+            className={styles.loadingState}
           >
             {uiText('code.loading.pdf.30c0da')}
           </Inline>
@@ -241,13 +207,7 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
             gap={12}
             align="center"
             justify="center"
-            style={{
-              height: '100%',
-              minHeight: 160,
-              color: 'var(--lk-err)',
-              fontSize: 13,
-              textAlign: 'center',
-            }}
+            className={styles.errorState}
           >
             <span>
               {uiText('code.error.loading.pdf.7d5b12')} {error}
@@ -265,13 +225,7 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
               <canvas
                 key={pageNumber}
                 ref={(el) => registerCanvas(pageNumber, el)}
-                style={{
-                  display: 'block',
-                  maxWidth: '100%',
-                  background: '#ffffff',
-                  border: '1px solid var(--lk-border)',
-                  boxShadow: '0 1px 4px rgba(0, 0, 0, 0.15)',
-                }}
+                className={styles.pageCanvas}
               />
             ))}
           </Stack>

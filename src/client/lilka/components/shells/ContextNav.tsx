@@ -1,60 +1,9 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { t as uiText } from '@/client/lilka/i18n';
-import styles from './editorialShells.module.css';
-
-// --- Styles ---
-
-const navStyle: CSSProperties = {
-  width: 56,
-  minWidth: 56,
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: 4,
-  padding: '8px 4px',
-  borderRight: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-  overflowY: 'auto',
-  flexShrink: 0,
-};
-
-const itemStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: 2,
-  padding: '6px 4px',
-  borderRadius: 8,
-  cursor: 'pointer',
-  border: 'none',
-  background: 'transparent',
-  width: '100%',
-  textAlign: 'center',
-  fontFamily: 'var(--lk-ff)',
-  transition: 'background 0.1s, box-shadow 0.1s',
-};
-
-const itemActiveStyle: CSSProperties = {
-  background: 'var(--lk-accent-soft)',
-  boxShadow: 'inset 0 0 0 1px color-mix(in oklab, var(--lk-accent) 42%, transparent)',
-};
-
-const countStyle: CSSProperties = {
-  fontSize: 9,
-  fontWeight: 600,
-  color: 'var(--lk-fg-3)',
-  opacity: 0.7,
-};
-
-const groupStyle: CSSProperties = {
-  width: '100%',
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: 4,
-};
+import shellStyles from './editorialShells.module.css';
+import styles from './ContextNav.module.css';
 
 // --- Types ---
 
@@ -106,17 +55,14 @@ export function ContextNav({
         key={item.id}
         type="button"
         onClick={() => onSelect(item.id)}
-        style={
-          editorial ? { ...itemStyle, background: undefined, border: undefined, boxShadow: undefined } : { ...itemStyle, ...(isActive ? itemActiveStyle : {}) }
-        }
-        className={editorial ? `${styles.contextItem} ${isActive ? styles.contextItemActive : ''}` : undefined}
+        className={editorial ? `${styles.itemBase} ${shellStyles.contextItem} ${isActive ? shellStyles.contextItemActive : ''}` : `${styles.itemBase} ${styles.item} ${isActive ? styles.itemActive : ''}`}
         aria-current={isActive ? 'page' : undefined}
         aria-label={item.label}
         title={item.label}
       >
         <Icon name={item.icon as IconName} size="sm" style={{ color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
         {item.count !== undefined && item.count > 0 && (
-          <span style={countStyle} className={editorial ? styles.contextCount : undefined} data-count>
+          <span className={editorial ? `${styles.count} ${shellStyles.contextCount}` : styles.count} data-count>
             {item.count}
           </span>
         )}
@@ -125,9 +71,9 @@ export function ContextNav({
             role="img"
             aria-label={uiText('components.in.progress.5ca373')}
             title={uiText('components.in.progress.5ca373')}
-            style={{ display: 'inline-flex', color: 'var(--lk-run)' }}
+            className={styles.running}
           >
-            <Icon name="Refresh" size="sm" style={{ width: 11, height: 11, animation: 'lk-context-nav-spin 0.9s linear infinite' }} />
+            <Icon name="Refresh" size="sm" className={styles.spinIcon} />
           </span>
         )}
         {item.status === 'unread' && (
@@ -135,7 +81,7 @@ export function ContextNav({
             role="img"
             aria-label={uiText('components.unseen.update.d89fdc')}
             title={uiText('components.unseen.update.d89fdc')}
-            style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--lk-info)', flexShrink: 0 }}
+            className={styles.unread}
           />
         )}
       </button>
@@ -144,20 +90,19 @@ export function ContextNav({
 
   return (
     <nav
-      style={editorial ? { ...navStyle, width: undefined, minWidth: undefined, padding: undefined, background: undefined } : navStyle}
-      className={editorial ? styles.contextNav : undefined}
+      className={editorial ? `${styles.navBase} ${shellStyles.contextNav}` : `${styles.navBase} ${styles.nav}`}
       aria-label={ariaLabel}
       data-context-nav
     >
       {groups
         ? groups.map((group) => (
-            <div key={group.id} style={groupStyle}>
+            <div key={group.id} className={styles.group}>
               {group.items.map(renderItem)}
             </div>
           ))
         : items.map(renderItem)}
-      {footerItems.length > 0 && <div style={{ marginTop: 'auto', width: '100%' }}>{footerItems.map(renderItem)}</div>}
-      {footer && <div style={{ marginTop: 'auto', width: '100%' }}>{footer}</div>}
+      {footerItems.length > 0 && <div className={styles.footer}>{footerItems.map(renderItem)}</div>}
+      {footer && <div className={styles.footer}>{footer}</div>}
     </nav>
   );
 }

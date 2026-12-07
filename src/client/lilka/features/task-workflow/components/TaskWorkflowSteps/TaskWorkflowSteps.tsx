@@ -9,6 +9,7 @@ import {
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import styles from './TaskWorkflowSteps.module.css';
 
 export interface TaskWorkflowStepDefinition {
   stepId: string;
@@ -26,7 +27,7 @@ export interface TaskWorkflowStepsProps {
 
 export function TaskWorkflowSteps({ task, steps, activeStepId = null, currentStepId = null, onSelectStep }: TaskWorkflowStepsProps) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0 }}>
+    <div className={styles.root}>
       {steps.map((step) => {
         const record = latestRecordForStep(task, step.stepId);
         const status = resolveStepOverviewStatus(task, step.stepId, record, currentStepId);
@@ -36,53 +37,31 @@ export function TaskWorkflowSteps({ task, steps, activeStepId = null, currentSte
         const preview = record?.output ?? record?.input ?? null;
 
         const cardStyle: CSSProperties = {
-          flex: 1,
-          minWidth: 0,
           border: `1px solid ${isSelected ? 'var(--lk-accent)' : isCurrent ? 'color-mix(in oklab, var(--lk-run) 40%, var(--lk-border))' : 'var(--lk-border)'}`,
-          borderRadius: 8,
           background: isSelected ? 'var(--lk-accent-soft)' : isCurrent ? 'color-mix(in oklab, var(--lk-run) 6%, var(--lk-panel))' : 'var(--lk-panel)',
           boxShadow: isSelected ? '0 0 0 2px var(--lk-accent-ring)' : undefined,
-          padding: 9,
-          textAlign: 'left',
           cursor: isInteractive ? 'pointer' : 'default',
         };
 
         const content = (
           <>
             <Inline gap={8} align="center">
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div
-                  style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                  title={step.stepName}
-                >
+              <div className={styles.stepText}>
+                <div className={styles.stepName} title={step.stepName}>
                   {step.stepName}
                   {isCurrent && status !== 'done' ? uiText('components.stopped.here.e42dd9') : ''}
                 </div>
-                <div
-                  style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                  title={step.agentName ?? uiText('chat.no.agent.8262a9')}
-                >
+                <div className={styles.stepAgent} title={step.agentName ?? uiText('chat.no.agent.8262a9')}>
                   {step.agentName ?? uiText('chat.no.agent.8262a9')}
                   {record?.attempt && record.attempt > 1 ? uiText('task-workflow.attempt.2863a4', { value0: record.attempt }) : ''}
                 </div>
               </div>
-              <span style={{ flexShrink: 0 }}>
+              <span className={styles.statusWrap}>
                 <StatusChip status={status} />
               </span>
             </Inline>
             {preview && (
-              <div
-                style={{
-                  marginTop: 7,
-                  fontSize: 11.5,
-                  lineHeight: 1.45,
-                  color: status === 'error' ? 'var(--lk-err)' : 'var(--lk-fg-2)',
-                  whiteSpace: 'pre-wrap',
-                  overflowWrap: 'anywhere',
-                  maxHeight: 120,
-                  overflow: 'auto',
-                }}
-              >
+              <div className={styles.preview} style={{ color: status === 'error' ? 'var(--lk-err)' : 'var(--lk-fg-2)' }}>
                 {preview}
               </div>
             )}
@@ -90,25 +69,23 @@ export function TaskWorkflowSteps({ task, steps, activeStepId = null, currentSte
         );
 
         return (
-          <Inline key={step.stepId} gap={8} align="stretch" style={{ minWidth: 0 }}>
-            <Stack align="center" style={{ paddingTop: 2, flexShrink: 0 }}>
+          <Inline key={step.stepId} gap={8} align="stretch" className={styles.stepRow}>
+            <Stack align="center" className={styles.rail}>
               <span
+                className={styles.dot}
                 style={{
-                  width: 10,
-                  height: 10,
-                  borderRadius: 999,
                   background: statusColor(status),
                   boxShadow: status === 'running' || isCurrent ? '0 0 0 4px var(--lk-run-soft)' : undefined,
                 }}
               />
-              <span style={{ width: 1, flex: 1, minHeight: 34, background: 'var(--lk-border)' }} />
+              <span className={styles.connector} />
             </Stack>
             {isInteractive ? (
-              <button type="button" onClick={() => onSelectStep?.(step.stepId)} style={cardStyle}>
+              <button type="button" onClick={() => onSelectStep?.(step.stepId)} className={styles.card} style={cardStyle}>
                 {content}
               </button>
             ) : (
-              <div style={cardStyle}>{content}</div>
+              <div className={styles.card} style={cardStyle}>{content}</div>
             )}
           </Inline>
         );

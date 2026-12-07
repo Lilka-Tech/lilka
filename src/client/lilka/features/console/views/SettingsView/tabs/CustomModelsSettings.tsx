@@ -12,6 +12,7 @@ import { isRouterDraftValid, RouterModelEditor } from './RouterModelEditor';
 import { createRouterConfig, type RouterConfig } from './router-model-options';
 import { Stack, Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './CustomModelsSettings.module.css';
 
 type Step = { type: 'model' | 'acp'; id: string; credentialId?: string };
 type CustomModel = {
@@ -129,7 +130,7 @@ export function CustomModelsSettings() {
   return (
     <Stack as="section" gap={10} aria-label={uiText('settings.customModels.title')}>
       <Inline align="center" gap={8}>
-        <div style={{ flex: 1 }}>
+        <div className={styles.flexOne}>
           <strong>{uiText('settings.customModels.title')}</strong>
           <Text as="div" size={12} tone="muted">{uiText('settings.customModels.description')}</Text>
         </div>
@@ -156,16 +157,9 @@ export function CustomModelsSettings() {
         customList.map((model) => (
           <div
             key={model.id}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: 10,
-              border: '1px solid var(--lk-border)',
-              borderRadius: 'var(--lk-r-sm)',
-            }}
+            className={styles.modelRow}
           >
-            <div style={{ flex: 1 }}>
+            <div className={styles.flexOne}>
               <strong>{model.name}</strong>
               <Text as="div" size={12} tone="muted">
                 {isLilkaFreeModel(model) && !model.executionSequence?.length
@@ -235,15 +229,7 @@ export function CustomModelsSettings() {
       {error && !draft ? <InlineStatus tone="error">{error}</InlineStatus> : null}
       {draft ? (
         <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 10,
-            padding: 12,
-            background: 'var(--lk-bg-2)',
-            border: '1px solid var(--lk-border)',
-            borderRadius: 'var(--lk-r-sm)',
-          }}
+          className={styles.editor}
         >
           <label>
             {uiText('settings.customModels.nameLabel')}
@@ -291,8 +277,7 @@ export function CustomModelsSettings() {
                 >
                   <Text as="span" size={12}>{index === 0 ? '1. Principal' : `${index + 1}. Alternativa`}</Text>
                   <select
-                    className={INPUT_CLASS}
-                    style={{ width: 'auto' }}
+                    className={`${INPUT_CLASS} ${styles.autoWidth}`}
                     aria-label={`Tipo da etapa ${index + 1}`}
                     value={step.type}
                     disabled={busy}
@@ -307,8 +292,7 @@ export function CustomModelsSettings() {
                     <option value="acp">{uiText('settings.customModels.step.acp')}</option>
                   </select>
                   <select
-                    className={INPUT_CLASS}
-                    style={{ flex: 1, minWidth: 180 }}
+                    className={`${INPUT_CLASS} ${styles.growField}`}
                     aria-label={`Destino da etapa ${index + 1}`}
                     value={step.id}
                     disabled={busy}
@@ -337,8 +321,7 @@ export function CustomModelsSettings() {
                   </select>
                   {step.type === 'model' ? (
                     <select
-                      className={INPUT_CLASS}
-                      style={{ width: 'auto' }}
+                      className={`${INPUT_CLASS} ${styles.autoWidth}`}
                       aria-label={`Chave da etapa ${index + 1}`}
                       value={step.credentialId ?? ''}
                       disabled={busy || !step.id}

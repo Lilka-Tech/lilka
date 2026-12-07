@@ -1,0 +1,63 @@
+.entryBox {
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  padding: 10px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.entryLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--lk-fg-3);
+}
+
+.entryValue {
+  font-family: var(--lk-ff-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--lk-fg-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  flex: 1;
+  color: var(--lk-text-muted);
+  font-size: 12px;
+}
+
+.scrollArea {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 12px 4px;
+}
+
+.contentStack {
+  min-width: 0;
+}
+
+.agentText {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--lk-fg-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.toolIcon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.contextValue {
+  color: var(--lk-fg-4);
+}

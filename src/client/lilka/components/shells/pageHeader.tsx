@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
+import styles from './pageHeader.module.css';
 
 /**
  * Shared page chrome for ContentShell, HarnessContentShell and
@@ -79,8 +80,8 @@ export function PageBreadcrumbs({ segments, style }: { segments: ReactNode[]; st
       {segments.map((segment, index) => (
         // Breadcrumb segments may repeat; the position is the identity.
         // biome-ignore lint/suspicious/noArrayIndexKey: position is the identity
-        <span key={index} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
-          {index > 0 ? <span style={{ opacity: 0.5 }}>›</span> : null}
+        <span key={index} className={styles.breadcrumbSegment}>
+          {index > 0 ? <span className={styles.breadcrumbSep}>›</span> : null}
           <Text as="span" tone="secondary" weight={600} style={index === segments.length - 1 ? breadcrumbCurrentStyle : undefined}>
             {segment}
           </Text>
@@ -109,7 +110,7 @@ export function PageHeader({ icon, title, description, actions, beforeTitle, chi
       <div style={pageHeaderLeftStyle}>
         {beforeTitle}
         <div style={pageTitleRowStyle}>
-          {icon ? <Icon name={icon} size="md" style={{ flexShrink: 0, color: 'var(--lk-fg-2)' }} aria-hidden="true" /> : null}
+          {icon ? <Icon name={icon} size="md" className={styles.headerIcon} aria-hidden="true" /> : null}
           <Text as="h1" size={14} weight={600} tone="default" leading={1.3} style={pageTitleStyle}>{title}</Text>
         </div>
         {description ? <Text as="p" size={12} tone="muted" leading={1.4} style={pageDescriptionStyle}>{description}</Text> : null}

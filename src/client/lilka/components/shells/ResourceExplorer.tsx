@@ -1,83 +1,13 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { t as uiText } from '@/client/lilka/i18n';
-import styles from './editorialShells.module.css';
+import shellStyles from './editorialShells.module.css';
+import styles from './ResourceExplorer.module.css';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
-
-// --- Styles ---
-
-const explorerStyle: CSSProperties = {
-  width: 240,
-  minWidth: 200,
-  maxWidth: 320,
-  display: 'flex',
-  flexDirection: 'column',
-  borderRight: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-  overflow: 'hidden',
-  flexShrink: 0,
-};
-
-const headerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  padding: '12px 14px 8px',
-  gap: 8,
-  flexShrink: 0,
-};
-
-const headerTitleStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-};
-
-const countBadgeStyle: CSSProperties = {
-  background: 'var(--lk-bg-2)',
-  borderRadius: 4,
-  padding: '1px 5px',
-};
-
-const searchWrapStyle: CSSProperties = {
-  padding: '0 14px 10px',
-  flexShrink: 0,
-};
-
-const searchInputStyle: CSSProperties = {
-  width: '100%',
-  height: 30,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 6,
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg)',
-  padding: '0 10px 0 30px',
-  fontSize: 12,
-  boxSizing: 'border-box',
-};
-
-const searchIconStyle: CSSProperties = {
-  position: 'absolute',
-  left: 8,
-  top: '50%',
-  transform: 'translateY(-50%)',
-  pointerEvents: 'none',
-  color: 'var(--lk-fg-3)',
-};
-
-const listStyle: CSSProperties = {
-  flex: 1,
-  overflowY: 'auto',
-  overflowX: 'hidden',
-  padding: '0 8px 12px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 2,
-};
 
 // --- Types ---
 
@@ -124,17 +54,16 @@ export function ResourceExplorer({
 
   return (
     <aside
-      style={editorial ? { ...explorerStyle, width: undefined, minWidth: undefined, maxWidth: undefined, background: undefined } : explorerStyle}
-      className={editorial ? styles.explorer : undefined}
+      className={editorial ? `${styles.explorerBase} ${shellStyles.explorer}` : `${styles.explorerBase} ${styles.explorer}`}
       aria-label={ariaLabel ?? `Explorer: ${title}`}
       data-resource-explorer
     >
-      <div style={editorial ? { ...headerStyle, padding: undefined } : headerStyle} className={editorial ? styles.explorerHeader : undefined}>
-        <Text as="span" size={12} weight={700} tone="secondary" style={headerTitleStyle} className={editorial ? styles.explorerTitle : undefined}>
+      <div className={editorial ? `${styles.headerBase} ${shellStyles.explorerHeader}` : `${styles.headerBase} ${styles.header}`}>
+        <Text as="span" size={12} weight={700} tone="secondary" className={editorial ? `${styles.headerTitle} ${shellStyles.explorerTitle}` : styles.headerTitle}>
           {icon && <Icon name={icon as IconName} size="sm" />}
           {title}
           {count !== undefined && (
-            <Text as="span" size={10} weight={600} tone="muted" style={countBadgeStyle} className={editorial ? styles.explorerCount : undefined}>
+            <Text as="span" size={10} weight={600} tone="muted" className={editorial ? `${styles.countBadge} ${shellStyles.explorerCount}` : styles.countBadge}>
               {count}
             </Text>
           )}
@@ -142,19 +71,19 @@ export function ResourceExplorer({
         <Inline gap={4} align="center">
           {headerActions}
           {onCreateClick && (
-            <Button variant="ghost" size="sm" iconOnly onClick={onCreateClick} aria-label={createLabel} style={{ height: 26, width: 26 }}>
+            <Button variant="ghost" size="sm" iconOnly onClick={onCreateClick} aria-label={createLabel} className={styles.createButton}>
               <Icon name="Plus" size="sm" />
             </Button>
           )}
         </Inline>
       </div>
 
-      {controls && <div className={editorial ? styles.explorerControls : undefined}>{controls}</div>}
+      {controls && <div className={editorial ? shellStyles.explorerControls : undefined}>{controls}</div>}
 
       {showSearch && (
-        <div style={editorial ? { ...searchWrapStyle, padding: undefined } : searchWrapStyle} className={editorial ? styles.searchWrap : undefined}>
-          <div style={{ position: 'relative' }}>
-            <span style={searchIconStyle}>
+        <div className={editorial ? `${styles.searchWrapBase} ${shellStyles.searchWrap}` : `${styles.searchWrapBase} ${styles.searchWrap}`}>
+          <div className={styles.searchField}>
+            <span className={styles.searchIcon}>
               <Icon name="Search" size="sm" />
             </span>
             <input
@@ -162,8 +91,7 @@ export function ResourceExplorer({
               placeholder={searchPlaceholder}
               value={search}
               onChange={(e) => handleSearchChange(e.target.value)}
-              style={editorial ? { ...searchInputStyle, height: undefined, background: undefined } : searchInputStyle}
-              className={editorial ? styles.searchInput : undefined}
+              className={editorial ? `${styles.searchInputBase} ${shellStyles.searchInput}` : `${styles.searchInputBase} ${styles.searchInput}`}
               aria-label={searchPlaceholder}
             />
           </div>
@@ -171,8 +99,7 @@ export function ResourceExplorer({
       )}
 
       <div
-        style={editorial ? { ...listStyle, padding: undefined } : listStyle}
-        className={editorial ? styles.explorerList : undefined}
+        className={editorial ? `${styles.listBase} ${shellStyles.explorerList}` : `${styles.listBase} ${styles.list}`}
         role="group"
         aria-label={uiText('components.list.90850f', { value0: title })}
       >
@@ -183,60 +110,6 @@ export function ResourceExplorer({
 }
 
 // --- Resource List Item ---
-
-const itemStyle: CSSProperties = {
-  width: '100%',
-  minWidth: 0,
-  boxSizing: 'border-box',
-  border: '1px solid transparent',
-  borderRadius: 8,
-  padding: '10px 12px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 3,
-  cursor: 'pointer',
-  textAlign: 'left',
-  fontFamily: 'var(--lk-ff)',
-  color: 'var(--lk-fg)',
-  background: 'transparent',
-  transition: 'background 0.1s, border-color 0.1s',
-};
-
-const itemActiveStyle: CSSProperties = {
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-accent)',
-  boxShadow: 'var(--lk-sh-1)',
-};
-
-const itemHoverStyle: CSSProperties = {
-  background: 'var(--lk-bg-2)',
-};
-
-const itemNameStyle: CSSProperties = {
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const itemMetaStyle: CSSProperties = {
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const itemBadgeRowStyle: CSSProperties = {
-  display: 'flex',
-  gap: 4,
-  marginTop: 2,
-  flexWrap: 'wrap',
-};
-
-const badgeStyle: CSSProperties = {
-  padding: '1px 6px',
-  borderRadius: 4,
-  background: 'var(--lk-bg-2)',
-  border: '1px solid var(--lk-border)',
-};
 
 export interface ResourceListItemProps {
   id: string;
@@ -264,31 +137,23 @@ export function ResourceListItem({ id, name, description, isActive, onSelect, ba
       onClick={() => onSelect(id)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      style={
-        editorial
-          ? { ...itemStyle, padding: undefined, border: undefined, background: undefined, boxShadow: undefined }
-          : {
-              ...itemStyle,
-              ...(isActive ? itemActiveStyle : hovered ? itemHoverStyle : {}),
-            }
-      }
-      className={editorial ? `${styles.resourceItem} ${isActive ? styles.resourceItemActive : ''}` : undefined}
+      className={`${styles.itemBase} ${editorial ? `${shellStyles.resourceItem} ${isActive ? shellStyles.resourceItemActive : ''}` : isActive ? styles.itemActive : hovered ? styles.itemHover : ''}`}
     >
       {editorial ? (
-        <span className={styles.resourceRow}>
-          <span className={styles.resourceGlyph}>{icon ? <Icon name={icon as IconName} size="sm" /> : <Icon name="File" size="sm" />}</span>
-          <span className={styles.resourceCopy}>
-            <Text as="span" size={13} weight={600} leading={1.35} style={itemNameStyle} title={name || uiText('components.unnamed.54e5aa')}>
+        <span className={shellStyles.resourceRow}>
+          <span className={shellStyles.resourceGlyph}>{icon ? <Icon name={icon as IconName} size="sm" /> : <Icon name="File" size="sm" />}</span>
+          <span className={shellStyles.resourceCopy}>
+            <Text as="span" size={13} weight={600} leading={1.35} className={styles.itemName} title={name || uiText('components.unnamed.54e5aa')}>
               {name || uiText('components.unnamed.54e5aa')}
             </Text>
-            <span className={styles.resourceMetaRow}>
+            <span className={shellStyles.resourceMetaRow}>
               {description && (
-                <Text as="span" size={11} tone="muted" leading={1.3} style={itemMetaStyle} className={styles.resourceMeta} title={description}>
+                <Text as="span" size={11} tone="muted" leading={1.3} className={`${styles.itemMeta} ${shellStyles.resourceMeta}`} title={description}>
                   {description}
                 </Text>
               )}
               {priorityBadge && (
-                <Text as="span" size={10} weight={600} tone="muted" style={badgeStyle} className={styles.resourceBadge} title={priorityBadge}>
+                <Text as="span" size={10} weight={600} tone="muted" className={`${styles.badge} ${shellStyles.resourceBadge}`} title={priorityBadge}>
                   {priorityBadge}
                 </Text>
               )}
@@ -298,18 +163,18 @@ export function ResourceListItem({ id, name, description, isActive, onSelect, ba
         </span>
       ) : (
         <>
-          <Text as="span" size={13} weight={600} leading={1.35} style={{ ...itemNameStyle, display: 'flex', alignItems: 'center', gap: 6 }}>
-            {icon && <Icon name={icon as IconName} size="sm" style={{ flexShrink: 0, color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />}
+          <Text as="span" size={13} weight={600} leading={1.35} className={`${styles.itemName} ${styles.itemNameButton}`}>
+            {icon && <Icon name={icon as IconName} size="sm" className={styles.itemIcon} style={{ color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />}
 
             {name || uiText('components.unnamed.54e5aa')}
           </Text>
-          {description && <Text as="span" size={11} tone="muted" leading={1.3} style={itemMetaStyle}>{description}</Text>}
+          {description && <Text as="span" size={11} tone="muted" leading={1.3} className={styles.itemMeta}>{description}</Text>}
         </>
       )}
       {!editorial && (badges?.length || trailing) && (
-        <span style={itemBadgeRowStyle}>
+        <span className={styles.itemBadgeRow}>
           {badges?.map((badge) => (
-            <Text as="span" key={badge} size={10} weight={600} tone="muted" style={badgeStyle}>
+            <Text as="span" key={badge} size={10} weight={600} tone="muted" className={styles.badge}>
               {badge}
             </Text>
           ))}

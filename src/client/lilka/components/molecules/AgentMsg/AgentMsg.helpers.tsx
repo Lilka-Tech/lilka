@@ -121,12 +121,12 @@ export function buildMarkdownComponents(compact: boolean, surface: MarkdownRende
       </p>
     ),
     ul: ({ children }) => (
-      <ul className={cx(listClass, styles.listDisc)} style={{ fontSize: scaled(baseFont) }}>
+      <ul className={cx(listClass, styles.listDisc)} style={{ fontSize: scaled(baseFont), listStyleType: 'disc' }}>
         {children}
       </ul>
     ),
     ol: ({ children, start }) => (
-      <ol start={start} className={cx(listClass, styles.listDecimal)} style={{ fontSize: scaled(baseFont) }}>
+      <ol start={start} className={cx(listClass, styles.listDecimal)} style={{ fontSize: scaled(baseFont), listStyleType: 'decimal' }}>
         {children}
       </ol>
     ),
@@ -147,11 +147,11 @@ export function buildMarkdownComponents(compact: boolean, surface: MarkdownRende
       ),
     h2: ({ children }) =>
       isDocument ? (
-        <h2 className={headingClass} style={{ fontSize: scaled(20) }}>
+        <h2 className={headingClass} style={{ fontSize: scaled(18) }}>
           {children}
         </h2>
       ) : (
-        <div className={headingClass} style={{ fontSize: scaled(13.5) }}>
+        <div className={headingClass} style={{ fontSize: scaled(13) }}>
           {children}
         </div>
       ),
@@ -161,7 +161,7 @@ export function buildMarkdownComponents(compact: boolean, surface: MarkdownRende
           {children}
         </h3>
       ) : (
-        <div className={headingClass} style={{ fontSize: scaled(12.5) }}>
+        <div className={headingClass} style={{ fontSize: scaled(12) }}>
           {children}
         </div>
       ),
@@ -196,7 +196,7 @@ export function buildMarkdownComponents(compact: boolean, surface: MarkdownRende
       const isBlock = Boolean(language);
       if (isBlock && isFlowDiagramText(text, language)) {
         return (
-          <code className={cx(codeBlockClass, styles.codeBlockFlow)} style={{ fontSize: scaled(baseFont - 1) }}>
+          <code className={cx(codeBlockClass, styles.codeBlockFlow)} style={{ fontSize: scaled(baseFont - 1), border: 0, background: 'transparent' }}>
             <FlowDiagram source={text} compact={compact} />
           </code>
         );
@@ -257,6 +257,7 @@ function FlowDiagram({ source, compact }: { source: string; compact: boolean }) 
             <span
               data-flow-node=""
               className={`${styles.flowNode}${compact ? ` ${styles.flowNodeCompact}` : ''}`}
+              style={{ maxWidth: 440 }}
               title={node}
             >
               {node}

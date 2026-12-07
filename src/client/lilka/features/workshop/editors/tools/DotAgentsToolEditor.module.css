@@ -1,0 +1,133 @@
+.panel {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 24px;
+  background: var(--lk-bg);
+}
+
+.embeddedRoot {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--lk-border);
+}
+
+.headerText {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+}
+
+.pathRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  max-width: 100%;
+}
+
+.pathText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.toggleRow {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+}
+
+.label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.muted {
+  color: var(--lk-fg-3);
+  font-size: 12px;
+}
+
+.editor {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 160px;
+  resize: vertical;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  padding: 12px;
+  font-family: var(--lk-ff-mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.editorManifest {
+  min-height: 460px;
+}
+
+.editorDescription {
+  min-height: 110px;
+  font-family: var(--lk-ff);
+}
+
+.editorParameters {
+  min-height: 220px;
+}
+
+.modeRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  gap: 8px;
+}
+
+.unsaved {
+  color: var(--lk-warning-fg, var(--lk-fg-3));
+}
+
+.statusSpacing {
+  margin-bottom: 12px;
+}
+
+.danger {
+  color: var(--lk-err);
+}

@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -7,8 +6,8 @@ import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { AgencyDagView } from './DagView';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './EditorTab.module.css';
 
-const rootStyle: CSSProperties = { flex: 1, height: '100%', display: 'flex', minHeight: 0, minWidth: 0, width: '100%', background: 'var(--lk-bg)' };
 
 /** Graph editor. Layout follows the routes configured between steps. */
 export function EditorTab({ agencyId }: { agencyId: string }) {
@@ -57,21 +56,11 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
   );
 
   return (
-    <div style={{ ...rootStyle, position: 'relative' }}>
+    <div className={styles.root}>
       {connectionError ? (
         <Text
           role="alert"
-          as="div" tone="err" style={{
-            position: 'absolute',
-            top: 12,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            padding: '8px 12px',
-            borderRadius: 7,
-            border: '1px solid var(--lk-err)',
-            background: 'var(--lk-panel)',
-            fontSize: 12.5,
-          }}
+          as="div" tone="err" className={styles.connectionError}
         >
           {connectionError}
         </Text>

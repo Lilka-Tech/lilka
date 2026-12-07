@@ -1,0 +1,15 @@
+.breadcrumbSegment {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.breadcrumbSep {
+  opacity: 0.5;
+}
+
+.headerIcon {
+  flex-shrink: 0;
+  color: var(--lk-fg-2);
+}

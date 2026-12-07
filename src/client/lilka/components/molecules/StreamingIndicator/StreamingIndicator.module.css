@@ -1,0 +1,5 @@
+.status {
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}

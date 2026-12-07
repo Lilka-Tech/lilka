@@ -1,0 +1,7 @@
+.section {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+}

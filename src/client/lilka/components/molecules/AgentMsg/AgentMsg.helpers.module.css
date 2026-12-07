@@ -38,7 +38,7 @@
 }
 
 .heading {
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.28;
   color: var(--lk-fg);
   overflow-wrap: anywhere;
@@ -126,7 +126,7 @@
 }
 .tableHeaderCell {
   color: var(--lk-fg);
-  font-weight: 650;
+  font-weight: 600;
   text-align: left;
   white-space: normal;
 }
@@ -201,7 +201,7 @@
   background: color-mix(in srgb, var(--lk-bg-2) 70%, transparent);
   color: var(--lk-fg);
   font-family: var(--lk-ff);
-  font-weight: 550;
+  font-weight: 600;
   line-height: 1.35;
   text-align: center;
   white-space: normal;
@@ -212,7 +212,7 @@
 }
 .flowNodeCompact {
   padding: 5px 9px;
-  font-size: 11.5px;
+  font-size: 11px;
 }
 .flowArrow {
   display: block;

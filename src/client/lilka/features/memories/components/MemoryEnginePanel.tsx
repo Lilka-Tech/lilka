@@ -11,10 +11,10 @@ import type { NativeMemoryTargetInput } from '@/server/lilka/memories/inbound/dt
 import { LearningSignalsPanel } from './LearningSignalsPanel';
 import { MemorySection } from './MemorySection';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import styles from './MemoryEnginePanel.module.css';
 
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
 const editorId = 'memory-engine-draft-editor';
-const codeStyle = { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 11, maxHeight: 300, overflow: 'auto', margin: 0 } as const;
 export function MemoryEnginePanel({ target, editable = true }: { target: NativeMemoryTargetInput; editable?: boolean }) {
   const settings = trpc.userSettingsRouter.queryUserSettings.useQuery();
   const principal = settings.data?.activeAccountId ?? settings.data?.id;
@@ -209,7 +209,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
             </p>
             <details>
               <summary>{t('memory.engine.config')}</summary>
-              <pre style={codeStyle}>
+              <pre className={styles.code}>
                 {pretty({
                   scope: active.data.binding.scope,
                   bindingRevision: active.data.binding.revision,
@@ -219,7 +219,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
                 })}
               </pre>
             </details>
-            <Inline as="label" gap={8} align="stretch" style={{ marginBlock: 10 }}>
+            <Inline as="label" gap={8} align="stretch" className={styles.inlineSpacing}>
               <input
                 type="checkbox"
                 aria-label={t('memory.engine.enable')}
@@ -237,7 +237,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
             </Inline>
             <details>
               <summary>{t('memory.engine.resources')}</summary>
-              <pre style={codeStyle}>
+              <pre className={styles.code}>
                 {pretty(
                   active.data.revision.document.stages.map((stage) => ({
                     stage: stage.kind,
@@ -252,16 +252,16 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
           </>
         )}
         {migration.data ? (
-          <section style={{ marginBlock: 12 }} aria-label={t('memory.engine.migration')}>
+          <section className={styles.sectionSpacing} aria-label={t('memory.engine.migration')}>
             <strong>{t('memory.engine.migration')}</strong>
             <p>{t('memory.engine.history')}</p>
             {migration.data.pending ? <InlineStatus tone="warning">{t('memory.engine.migrationPending')}</InlineStatus> : null}
             <details>
               <summary>{t('memory.engine.config')}</summary>
-              <pre style={codeStyle}>{pretty(migration.data)}</pre>
+              <pre className={styles.code}>{pretty(migration.data)}</pre>
             </details>
             {(!migration.data.checkpoint || migration.data.pending) && editable ? (
-              <Inline gap={8} align="stretch" wrap style={{ marginTop: 8 }}>
+              <Inline gap={8} align="stretch" wrap className={styles.inlineTop}>
                 {migration.data.agencies.length > 1 ? (
                   <select
                     className="lk-select"
@@ -300,7 +300,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
             ) : null}
           </section>
         ) : null}
-        <section style={{ marginBlock: 12 }} aria-label={t('memory.engine.rollback')}>
+        <section className={styles.sectionSpacing} aria-label={t('memory.engine.rollback')}>
           <label>
             {t('memory.engine.rollback')}{' '}
             <select
@@ -326,7 +326,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
           ) : null}
           <p>{t('memory.engine.approval')}</p>
         </section>
-        <section style={{ marginBlock: 12 }} aria-label={t('memory.engine.draft')}>
+        <section className={styles.sectionSpacing} aria-label={t('memory.engine.draft')}>
           <Inline gap={8} align="center" wrap>
             <select
               className="lk-select"
@@ -367,8 +367,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
               <textarea
                 id={editorId}
                 aria-label={t('memory.engine.draft')}
-                className="lk-input"
-                style={{ width: '100%', minHeight: 260, fontFamily: 'monospace', marginBlock: 8 }}
+                className={`lk-input ${styles.editorTextarea}`}
                 value={documentText}
                 readOnly={!editable || busy || selected.state !== 'draft'}
                 onChange={(event) => {
@@ -379,13 +378,13 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
               />
               <details>
                 <summary>{t('memory.engine.comparison')}</summary>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,220px),1fr))', gap: 12 }}>
-                  <pre style={codeStyle}>{pretty(active.data?.revision.document)}</pre>
-                  <pre style={codeStyle}>{documentText}</pre>
+                <div className={styles.comparisonGrid}>
+                  <pre className={styles.code}>{pretty(active.data?.revision.document)}</pre>
+                  <pre className={styles.code}>{documentText}</pre>
                 </div>
               </details>
               {editable ? (
-                <Inline gap={8} align="stretch" wrap style={{ marginBlock: 10 }}>
+                <Inline gap={8} align="stretch" wrap className={styles.inlineSpacing}>
                   <Button size="sm" disabled={busy || !dirty || selected.state !== 'draft'} onClick={save}>
                     {t('memory.engine.save')}
                   </Button>
@@ -407,7 +406,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
                     {t('memory.engine.evaluation')} · {evaluation.passed ? '✓' : '✗'} · {evaluation.fixtureVersion}
                     {evaluation.draftDigest !== selected.digest ? ' · stale' : ''}
                   </summary>
-                  <pre style={codeStyle}>{pretty(evaluation)}</pre>
+                  <pre className={styles.code}>{pretty(evaluation)}</pre>
                 </details>
               ))}
               {proposalId ? (
@@ -448,7 +447,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
                 <summary>
                   {candidate.input?.title ?? candidate.id} · {candidate.input?.kind ?? ''} · {candidate.state}
                 </summary>
-                <pre style={codeStyle}>{pretty(candidate)}</pre>
+                <pre className={styles.code}>{pretty(candidate)}</pre>
                 {candidate.state === 'awaiting-resolution' && editable ? (
                   <Inline gap={8} align="stretch">
                     <Button size="sm" disabled={resolveCandidate.isPending} onClick={() => reviewCandidate(candidate, 'retry')}>
@@ -477,14 +476,14 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
           </Inline>
         </section>
         {target.scopeType === 'project' ? (
-          <section style={{ marginBlock: 12 }} aria-label={t('memory.engine.domains')}>
+          <section className={styles.sectionSpacing} aria-label={t('memory.engine.domains')}>
             <strong>{t('memory.engine.domains')}</strong>
             {domains.data?.map((item) => (
               <details key={item.id}>
                 <summary>
                   {item.name} · r{item.revision}
                 </summary>
-                <pre style={codeStyle}>{pretty(item)}</pre>
+                <pre className={styles.code}>{pretty(item)}</pre>
               </details>
             ))}
             {editable ? (
@@ -498,7 +497,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
                 {skills.data
                   ?.filter((skill) => skill.originProjectId === target.projectId)
                   .map((skill) => (
-                    <label key={skill.id} style={{ display: 'block' }}>
+                    <label key={skill.id} className={styles.checkboxLabel}>
                       <input
                         type="checkbox"
                         checked={domainSkills.includes(skill.id)}
@@ -518,11 +517,11 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
             ) : null}
           </section>
         ) : null}
-        <section style={{ marginTop: 12 }}>
+        <section className={styles.sectionTop}>
           <strong>{t('memory.engine.sync')}</strong>
           <details>
             <summary>{t('memory.engine.config')}</summary>
-            <pre style={codeStyle}>{pretty(sharing.data)}</pre>
+            <pre className={styles.code}>{pretty(sharing.data)}</pre>
           </details>
           {sharing.data?.requiresReview && sharing.data.draftId ? (
             <Button
@@ -543,9 +542,9 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
           ) : null}
           {sharing.data?.conflict ? (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 8 }}>
-                <pre style={codeStyle}>{sharing.data.conflict.database}</pre>
-                <pre style={codeStyle}>{sharing.data.conflict.file}</pre>
+              <div className={styles.conflictGrid}>
+                <pre className={styles.code}>{sharing.data.conflict.database}</pre>
+                <pre className={styles.code}>{sharing.data.conflict.file}</pre>
               </div>
               {editable && active.data ? (
                 <Inline gap={8} align="stretch">

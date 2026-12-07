@@ -6,6 +6,7 @@ import { t } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { collectPresentationSecrets, redactPresentationText, redactPresentationValue } from '@/shared/helpers/presentation-redaction.helper';
+import styles from './MessagesList.module.css';
 
 type Field = 'content' | 'input' | 'output' | 'streamParts' | 'providerMetadata';
 type OwnerKind = 'conversation' | 'task' | 'task-row';
@@ -46,7 +47,7 @@ function ContentPage({ conversationId, messageId, kind }: { conversationId: UUID
       </select>
       <p role="status">{query.error?.message ?? (query.isLoading ? t('chat.history.loading') : `${offset} / ${query.data?.totalCharacters ?? 0}`)}</p>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable transcript must be keyboard-focusable so it can be scrolled with the keyboard */}
-      <pre tabIndex={0} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 400, overflowY: 'auto' }}>
+      <pre tabIndex={0} className={styles.pre}>
         {query.data?.text}
       </pre>
       <button type="button" disabled={offsets.length < 2 || query.isFetching} onClick={() => setOffsets((value) => value.slice(0, -1))}>
@@ -117,7 +118,7 @@ function ProtectedSmallDetail({ conversationId, messageId, kind }: { conversatio
       {presentation && (
         <>
           <AgentMsg agentName={t('components.assistant.4bd9b3')} agentColor="var(--lk-accent)" agentAvatar="◇" body={presentation.body} compact />
-          <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 400, overflowY: 'auto' }}>{presentation.document}</pre>
+          <pre className={styles.pre}>{presentation.document}</pre>
         </>
       )}
     </div>

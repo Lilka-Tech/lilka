@@ -1,0 +1,53 @@
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.error {
+  background: var(--lk-err-soft);
+  border: 1px solid color-mix(in oklab, var(--lk-err) 35%, transparent);
+  border-radius: 8px;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fieldLabel {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.control {
+  overflow-wrap: anywhere;
+}
+
+.textarea {
+  padding: 8px 10px;
+  min-height: 60px;
+  height: auto;
+  resize: vertical;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.systemPrompt {
+  min-height: 120px;
+}
+
+.dialogButton {
+  min-height: 32px;
+  min-width: 80px;
+  max-width: 100%;
+}

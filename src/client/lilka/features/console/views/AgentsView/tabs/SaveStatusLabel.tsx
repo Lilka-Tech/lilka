@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AgentSaveStatus } from '@/client/lilka/hooks';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './SaveStatusLabel.module.css';
 
 export interface SaveStatusLabelProps {
   status: AgentSaveStatus;
@@ -31,7 +32,7 @@ export function SaveStatusLabel({ status, error, lastSavedAt }: SaveStatusLabelP
   }, [status, lastSavedAt]);
 
   if (status === 'dirty') {
-    return <Text as="span" size={11} style={{ color: 'var(--lk-warn)' }}>{uiText('console.pending.changes.81e965')}</Text>;
+    return <Text as="span" size={11} className={styles.warn}>{uiText('console.pending.changes.81e965')}</Text>;
   }
   if (status === 'saving') {
     return <Text as="span" size={11} tone="muted">{uiText('components.saving.42716f')}</Text>;

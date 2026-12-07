@@ -1,0 +1,24 @@
+.root {
+  max-width: 760px;
+  display: grid;
+  gap: 12px;
+}
+
+.panelBody {
+  display: grid;
+  gap: 14px;
+}
+
+.field {
+  display: grid;
+  gap: 5px;
+}
+
+.input {
+  min-height: 36px;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  padding: 0 10px;
+}

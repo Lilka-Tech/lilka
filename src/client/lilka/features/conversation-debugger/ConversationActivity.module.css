@@ -1,0 +1,32 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--lk-border);
+  border-radius: 9px;
+  background: var(--lk-bg);
+}
+
+.overlayRoot {
+  border: 0;
+  border-radius: 0;
+}
+
+.body {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 16px clamp(12px, 3vw, 28px);
+}
+
+.state {
+  padding: 0;
+  color: var(--lk-fg-2);
+  font-size: 13px;
+}
+
+.error {
+  color: var(--lk-err);
+}

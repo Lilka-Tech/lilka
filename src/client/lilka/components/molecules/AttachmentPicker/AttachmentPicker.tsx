@@ -1,10 +1,12 @@
-import { type ChangeEvent, type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { focusFirstMenuItem, rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
+import styles from './AttachmentPicker.module.css';
 
 export interface AttachmentItem {
   id: string;
@@ -25,15 +27,10 @@ export interface AttachmentPickerProps {
   projectId?: string | null;
 }
 
-const sectionHeaderStyle: CSSProperties = { padding: '4px 8px' };
-const dividerStyle: CSSProperties = { height: 1, background: 'var(--lk-border)', margin: '4px 0' };
-const hintStyle: CSSProperties = { padding: '4px 8px' };
-const itemStyle: CSSProperties = { justifyContent: 'flex-start', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
-const labelStyle: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
-
 export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = false, projectId: projectIdProp }: AttachmentPickerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuListRef = useRef<HTMLElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const projectId = projectIdProp ?? undefined;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -60,6 +57,10 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (menuOpen) focusFirstMenuItem(menuListRef.current);
   }, [menuOpen]);
 
   const handleFilesSelected = (e: ChangeEvent<HTMLInputElement>) => {
@@ -133,7 +134,7 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
   };
 
   return (
-    <div style={{ position: 'relative' }} ref={menuRef}>
+    <div className={styles.root} ref={menuRef}>
       <Button
         ref={triggerRef}
         variant="ghost"
@@ -144,13 +145,14 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
         aria-label={filesOnly ? uiText('components.attach.files.24b833') : uiText('components.attach.a.file.recording.or.harness.item.78d0a8')}
         aria-haspopup={filesOnly ? undefined : 'menu'}
         aria-expanded={filesOnly ? undefined : menuOpen}
-        style={{ minHeight: 28, height: 28, minWidth: 28, width: 28, border: '1px solid var(--lk-border)', borderRadius: 6 }}
+        className={styles.trigger}
       >
         <Icon name="Paperclip" size="sm" />
       </Button>
 
       {menuOpen && (
         <Stack
+          ref={menuListRef}
           role="menu"
           aria-label={uiText('components.attach.a.file.recording.or.harness.item.78d0a8')}
           onKeyDown={(event) => {
@@ -158,77 +160,66 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
               event.stopPropagation();
               setMenuOpen(false);
               triggerRef.current?.focus();
+              return;
             }
+            rovingFocusOnKeyDown(event);
           }}
           gap={4}
           padding={8}
-          style={{
-            position: 'absolute',
-            bottom: '100%',
-            left: 0,
-            marginBottom: 8,
-            background: 'var(--lk-bg)',
-            border: '1px solid var(--lk-border)',
-            borderRadius: 8,
-            boxShadow: 'var(--lk-sh-2)',
-            zIndex: 'var(--lk-z-dropdown)',
-            minWidth: 240,
-            maxHeight: 300,
-            overflowY: 'auto',
-          }}
+          className={styles.menu}
         >
-          <Text as="div" size={11} weight={600} tone="muted" style={sectionHeaderStyle}>{uiText('components.files.be74c5')}</Text>
-          <Button variant="ghost" size="sm" onClick={() => void selectLocalFiles()} style={{ justifyContent: 'flex-start' }}>
+          <Text as="div" size={11} weight={600} tone="muted" className={styles.sectionHeader}>{uiText('components.files.be74c5')}</Text>
+          <Button variant="ghost" size="sm" onClick={() => void selectLocalFiles()} className={styles.alignStart}>
             <Icon name="Plus" size="sm" /> {uiText('components.choose.local.file.04d28d')}
           </Button>
 
           {projectId && (
             <>
-              <div style={dividerStyle} />
-              <Text as="div" size={11} weight={600} tone="muted" style={sectionHeaderStyle}>{uiText('components.recordings.af7ab8')}</Text>
-              {recordingsQuery.isLoading && <Text as="div" size={12} tone="muted" style={hintStyle}>{uiText('components.loading.9e0a40')}</Text>}
+              <div className={styles.divider} />
+              <Text as="div" size={11} weight={600} tone="muted" className={styles.sectionHeader}>{uiText('components.recordings.af7ab8')}</Text>
+              {recordingsQuery.isLoading && <Text as="div" size={12} tone="muted" className={styles.hint}>{uiText('components.loading.9e0a40')}</Text>}
               {recordingsQuery.data?.map((rec) => (
-                <Button key={rec.id} variant="ghost" size="sm" onClick={() => handleSelectRecording(rec)} style={itemStyle}>
-                  <Icon name="PlayO" size="sm" style={{ flexShrink: 0 }} />
-                  <span style={labelStyle}>{rec.name}</span>
+                <Button key={rec.id} variant="ghost" size="sm" onClick={() => handleSelectRecording(rec)} className={styles.item}>
+                  <Icon name="PlayO" size="sm" className={styles.icon} />
+                  <span className={styles.label}>{rec.name}</span>
                 </Button>
               ))}
-              {recordingsQuery.data?.length === 0 && <Text as="div" size={12} tone="muted" style={hintStyle}>{uiText('components.no.recordings.found.4eb6b0')}</Text>}
+              {recordingsQuery.data?.length === 0 && <Text as="div" size={12} tone="muted" className={styles.hint}>{uiText('components.no.recordings.found.4eb6b0')}</Text>}
             </>
           )}
 
-          <div style={dividerStyle} />
-          <Text as="div" size={11} weight={600} tone="muted" style={sectionHeaderStyle}>{uiText('components.agents.9930c6')}</Text>
-          {!projectId && <Text as="div" size={12} tone="muted" style={hintStyle}>{uiText('components.select.a.project.to.attach.harness.resources.e2513b')}</Text>}
+          <div className={styles.divider} />
+          <Text as="div" size={11} weight={600} tone="muted" className={styles.sectionHeader}>{uiText('components.agents.9930c6')}</Text>
+          {!projectId && <Text as="div" size={12} tone="muted" className={styles.hint}>{uiText('components.select.a.project.to.attach.harness.resources.e2513b')}</Text>}
           {agentsQuery.isError && (
             <Button variant="ghost" size="sm" onClick={() => void agentsQuery.refetch()}>
               {uiText('components.try.loading.agents.again.24fbb6')}
             </Button>
           )}
-          {agentsQuery.isLoading && <Text as="div" size={12} tone="muted" style={hintStyle}>{uiText('components.loading.9e0a40')}</Text>}
+          {agentsQuery.isLoading && <Text as="div" size={12} tone="muted" className={styles.hint}>{uiText('components.loading.9e0a40')}</Text>}
           {agentsQuery.data?.map((agent) => (
-            <Button key={agent.id} variant="ghost" size="sm" onClick={() => handleSelectHarnessItem('agent', agent)} style={itemStyle}>
-              <Icon name="Agents" size="sm" style={{ flexShrink: 0 }} />
-              <span style={labelStyle}>{agent.displayName ?? agent.name}</span>
+            <Button key={agent.id} variant="ghost" size="sm" onClick={() => handleSelectHarnessItem('agent', agent)} className={styles.item}>
+              <Icon name="Agents" size="sm" className={styles.icon} />
+              <span className={styles.label}>{agent.displayName ?? agent.name}</span>
             </Button>
           ))}
-          {!agentsQuery.isLoading && agentsQuery.data?.length === 0 && <Text as="div" size={12} tone="muted" style={hintStyle}>{uiText('components.no.agents.437fc6')}</Text>}
+          {!agentsQuery.isLoading && agentsQuery.data?.length === 0 && <Text as="div" size={12} tone="muted" className={styles.hint}>{uiText('components.no.agents.437fc6')}</Text>}
 
-          <div style={dividerStyle} />
-          <Text as="div" size={11} weight={600} tone="muted" style={sectionHeaderStyle}>{uiText('components.agencies.24a882')}</Text>
+          <div className={styles.divider} />
+          <Text as="div" size={11} weight={600} tone="muted" className={styles.sectionHeader}>{uiText('components.agencies.24a882')}</Text>
           {agenciesQuery.isError && (
             <Button variant="ghost" size="sm" onClick={() => void agenciesQuery.refetch()}>
               {uiText('components.try.loading.agencies.again.1eefd1')}
             </Button>
           )}
-          {agenciesQuery.isLoading && <Text as="div" size={12} tone="muted" style={hintStyle}>{uiText('components.loading.9e0a40')}</Text>}
+          {agenciesQuery.isLoading && <Text as="div" size={12} tone="muted" className={styles.hint}>{uiText('components.loading.9e0a40')}</Text>}
           {agenciesQuery.data?.map((agency) => (
-            <Button key={agency.id} variant="ghost" size="sm" onClick={() => handleSelectHarnessItem('agency', agency)} style={itemStyle}>
-              <Icon name="Agency" size="sm" style={{ flexShrink: 0 }} />
-              <span style={labelStyle}>{agency.name}</span>
+            <Button key={agency.id} variant="ghost" size="sm" onClick={() => handleSelectHarnessItem('agency', agency)} className={styles.item}>
+              <Icon name="Agency" size="sm" className={styles.icon} />
+              <span className={styles.label}>{agency.name}</span>
             </Button>
           ))}
-          {!agenciesQuery.isLoading && agenciesQuery.data?.length === 0 && <Text as="div" size={12} tone="muted" style={hintStyle}>{uiText('components.no.agencies.0cc9ab')}</Text>}
+          {!agenciesQuery.isLoading && agenciesQuery.data?.length === 0 && <Text as="div" size={12} tone="muted" className={styles.hint}>{uiText('components.no.agencies.0cc9ab')}</Text>}
         </Stack>
       )}
 

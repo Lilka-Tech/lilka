@@ -103,7 +103,7 @@ const _itemHoverStyle: CSSProperties = {
 };
 
 const itemNameStyle: CSSProperties = {
-  fontSize: 13.5,
+  fontSize: 13,
   fontWeight: 600,
   lineHeight: 1.35,
   overflow: 'hidden',

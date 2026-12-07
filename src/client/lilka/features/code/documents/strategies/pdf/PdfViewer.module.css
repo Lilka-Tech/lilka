@@ -1,0 +1,58 @@
+.root {
+  height: 100%;
+  min-height: 0;
+  background: var(--lk-bg);
+  color: var(--lk-fg);
+}
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--lk-z-sticky);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--lk-panel);
+  border-bottom: 1px solid var(--lk-border);
+}
+
+.zoomLabel {
+  min-width: 48px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+}
+
+.loadingState {
+  height: 100%;
+  min-height: 160px;
+  color: var(--lk-fg-3);
+  font-size: 13px;
+}
+
+.errorState {
+  height: 100%;
+  min-height: 160px;
+  color: var(--lk-err);
+  font-size: 13px;
+  text-align: center;
+}
+
+.pageCanvas {
+  display: block;
+  max-width: 100%;
+  background: #ffffff;
+  border: 1px solid var(--lk-border);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}

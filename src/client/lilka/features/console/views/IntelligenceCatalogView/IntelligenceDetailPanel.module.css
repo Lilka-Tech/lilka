@@ -1,0 +1,98 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card {
+  background: var(--lk-panel);
+  border: 1px solid var(--lk-border);
+  border-radius: 10px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--lk-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.description {
+  font-size: 13px;
+  color: var(--lk-fg-3);
+  line-height: 1.5;
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--lk-fg-3);
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.actionsRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.typeIcon {
+  color: var(--lk-fg-2);
+}
+
+.metaIcon {
+  color: var(--lk-fg-3);
+}
+
+.typeChip {
+  font-size: 10px;
+  height: 20px;
+}
+
+.installSuccessCard {
+  background: color-mix(in oklab, var(--lk-accent) 8%, var(--lk-panel));
+  border: 1px solid color-mix(in oklab, var(--lk-accent) 30%, var(--lk-border));
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--lk-fg-2);
+}
+
+.installSuccessIcon {
+  color: var(--lk-accent);
+  flex-shrink: 0;
+}
+
+.installSuccessText {
+  flex: 1;
+}
+
+.installSuccessAction {
+  flex-shrink: 0;
+}

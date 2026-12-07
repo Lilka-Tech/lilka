@@ -11,6 +11,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import { DrawerShell } from '../DrawerShell';
+import styles from './AgencyConfigDrawer.module.css';
 
 /* ------------------------------------------------------------------ */
 /*  Props                                                              */
@@ -115,20 +116,14 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
   };
 
   return (
-    <Stack style={{ flex: 1, minHeight: 0, minWidth: 0 }}>
+    <Stack className={styles.root}>
       <div
+        className={styles.formBody}
         style={{
-          flex: 1,
-          minHeight: 0,
-          overflow: 'auto',
           padding: embedded ? '20px clamp(16px, 4vw, 28px)' : 16,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 12,
           maxWidth: embedded ? 760 : undefined,
           margin: embedded ? '0 auto' : undefined,
           width: embedded ? '100%' : undefined,
-          boxSizing: 'border-box',
         }}
       >
         {!embedded ? (
@@ -137,14 +132,14 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
             <InlineStatus compact>{AGENCY_HARNESS_EXPLANATION}</InlineStatus>
           </>
         ) : (
-          <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>
+          <Text as="p" size={12} tone="muted" leading={1.5} className={styles.descriptionText}>
             {uiText('chat.project.agency.settings.run.the.workflow.in.work.and.e711be')}
           </Text>
         )}
 
         {agencyQuery.isLoading && <Text as="div" size={12} tone="muted">{uiText('chat.loading.agency.settings.8bbd2a')}</Text>}
         {agencyQuery.isError && (
-          <Text as="div" size={12} tone="err" leading={1.5} style={{ border: '1px solid var(--lk-err)', borderRadius: 8, padding: 12 }}>
+          <Text as="div" size={12} tone="err" leading={1.5} className={styles.loadError}>
             {uiText('chat.could.not.load.settings.close.the.panel.and.try.4aa7f4')}
           </Text>
         )}
@@ -152,7 +147,7 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
         {agency && (
           <>
             <Stack as="label" gap={6}>
-              <Text as="span" size={11} weight={600} tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
+              <Text as="span" size={11} weight={600} tone="muted" className={styles.fieldLabel}>
                 {uiText('chat.agency.name.0fde44')}
               </Text>
               <input
@@ -164,7 +159,7 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
             </Stack>
 
             <Stack as="label" gap={6}>
-              <Text as="span" size={11} weight={600} tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
+              <Text as="span" size={11} weight={600} tone="muted" className={styles.fieldLabel}>
                 {uiText('chat.agency.description.e16283')}
               </Text>
               <textarea
@@ -185,13 +180,9 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
       </div>
 
       <div
+        className={styles.footer}
         style={{
-          padding: 12,
-          borderTop: '1px solid var(--lk-border)',
-          display: 'flex',
-          gap: 8,
           justifyContent: embedded && onRequestDelete ? 'space-between' : 'flex-end',
-          flexWrap: 'wrap',
         }}
       >
         {embedded && onRequestDelete ? (
@@ -199,7 +190,7 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
             {uiText('chat.delete.agency.c1e414')}
           </Button>
         ) : null}
-        <Inline gap={8} align="stretch" style={{ marginLeft: 'auto' }}>
+        <Inline gap={8} align="stretch" className={styles.footerActions}>
           <Button size="sm" disabled={updateAgency.isPending || !agency} onClick={handleDiscard}>
             {uiText('chat.discard.changes.b86c89')}
           </Button>

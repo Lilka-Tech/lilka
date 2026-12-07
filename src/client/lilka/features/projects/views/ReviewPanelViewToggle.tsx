@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { focusFirstMenuItem, rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ReviewAuxiliaryView } from './workPanelTabsHostContext';
 
@@ -59,8 +60,10 @@ export function ReviewPanelViewToggle({
   const activeSecondary = secondary.find((item) => item.key === view);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!moreOpen) return;
+    focusFirstMenuItem(moreMenuRef.current);
     const onPointerDown = (event: MouseEvent) => {
       if (!moreRef.current?.contains(event.target as Node)) setMoreOpen(false);
     };
@@ -119,14 +122,20 @@ export function ReviewPanelViewToggle({
           className="lk-work-aux-segment__trigger"
           aria-haspopup="menu"
           aria-expanded={moreOpen}
-          aria-label={uiText('components.more.views.4d2f1a')}
-          title={uiText('components.more.views.4d2f1a')}
+          aria-label={uiText('components.more.views')}
+          title={uiText('components.more.views')}
           onClick={() => setMoreOpen((current) => !current)}
         >
           <Icon name="Dots" size="sm" />
         </button>
         {moreOpen ? (
-          <div role="menu" aria-label={uiText('components.more.views.4d2f1a')} className="lk-work-aux-more__menu">
+          <div
+            ref={moreMenuRef}
+            role="menu"
+            aria-label={uiText('components.more.views')}
+            className="lk-work-aux-more__menu"
+            onKeyDown={(event) => rovingFocusOnKeyDown(event)}
+          >
             {secondary
               .filter((item) => item.key !== view)
               .map((item) => (

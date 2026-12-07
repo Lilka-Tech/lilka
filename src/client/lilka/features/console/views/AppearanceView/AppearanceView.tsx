@@ -32,7 +32,7 @@ export function AppearanceView() {
   const [tab, setTab] = useState<AppearanceTabId>('themes');
 
   return (
-    <section style={consoleViewRootStyle} aria-label="Appearance">
+    <section style={consoleViewRootStyle} aria-label={uiText('aria.appearance')}>
       <TopBar ariaLabel="Appearance sections" tabs={TABS} activeTab={tab} onTabChange={(id) => setTab(id as AppearanceTabId)} />
 
       <div id={`appearance-panel-${tab}`} role="tabpanel" aria-labelledby={`appearance-tab-${tab}`} style={consolePanelStyle}>

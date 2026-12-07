@@ -243,7 +243,7 @@ export const harnessRelationSelectStyle: CSSProperties = {
   background: 'var(--lk-panel)',
   color: 'var(--lk-fg)',
   padding: '0 8px',
-  fontSize: 12.5,
+  fontSize: 12,
 };
 
 export const harnessRecordingCardStyle: CSSProperties = {

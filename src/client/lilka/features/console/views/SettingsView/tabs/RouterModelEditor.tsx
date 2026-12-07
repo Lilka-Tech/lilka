@@ -4,6 +4,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { isRouterModelEligible, type RouterConfig, type RouterEntry } from './router-model-options';
 import { Stack, Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './RouterModelEditor.module.css';
 
 type Model = {
   id: string;
@@ -63,8 +64,8 @@ export function RouterModelEditor({
     const selected = options.find((model) => model.id === entry.id);
     const credentials = providers.find((provider) => provider.id === selected?.provider?.id)?.credentials ?? [];
     return (
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'end', gap: 8, flex: 1 }}>
-        <label style={{ flex: 1, minWidth: 180 }}>
+      <div className={styles.pickerRow}>
+        <label className={styles.pickerField}>
           {label}
           <select
             className={INPUT_CLASS}
@@ -90,7 +91,7 @@ export function RouterModelEditor({
         {selected?.interactionKind === 'choice' ? (
           <Text as="span" size={12} tone="muted">{uiText('settings.router.system1OwnConnection')}</Text>
         ) : (
-          <label style={{ minWidth: 160 }}>
+          <label className={styles.connectionField}>
             {uiText('settings.router.connection')}
             <select
               className={INPUT_CLASS}
@@ -117,8 +118,8 @@ export function RouterModelEditor({
   };
   return (
     <Stack gap={12}>
-      <Text as="p" size={12} tone="muted" style={{ margin: 0 }}>{uiText('settings.router.parallel.help')}</Text>
-      <fieldset disabled={disabled} style={{ border: '1px solid var(--lk-border)', borderRadius: 'var(--lk-r-sm)', padding: 12 }}>
+      <Text as="p" size={12} tone="muted" className={styles.helpText}>{uiText('settings.router.parallel.help')}</Text>
+      <fieldset disabled={disabled} className={styles.fieldset}>
         <legend>{uiText('settings.router.parallel.title')}</legend>
         <Stack gap={10}>
           {config.candidates.map((entry, index) => (
@@ -146,7 +147,7 @@ export function RouterModelEditor({
         >
           {uiText('settings.router.parallel.add')}
         </Button>
-        <Text as="div" size={12} tone="muted" style={{ marginTop: 6 }}>{uiText('settings.router.parallel.limits')}</Text>
+        <Text as="div" size={12} tone="muted" className={styles.limits}>{uiText('settings.router.parallel.limits')}</Text>
       </fieldset>
       {picker('Modelo decisor', config.decisionModel, 'decision', (entry) => onChange({ ...config, decisionModel: entry }))}
       <label>
@@ -185,7 +186,7 @@ export function RouterModelEditor({
       </label>
       <details>
         <summary>{uiText('settings.router.budget.title')}</summary>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
+        <div className={styles.budgetRow}>
           <label>
             {uiText('settings.router.budget.candidateTimeout')}
             <input

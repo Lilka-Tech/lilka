@@ -10,6 +10,7 @@ import { uploadAttachments } from '../../uploadAttachments';
 import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from '../ChatComposer';
 import { MessagesList } from '../MessagesList';
 import { SubagentTopBar } from './SubagentTopBar';
+import styles from './SubagentPane.module.css';
 
 export interface SubagentPaneProps {
   conversation: ConversationResponse;
@@ -174,7 +175,7 @@ export function SubagentPane({
   });
 
   return (
-    <div style={{ display: active ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 }}>
+    <div className={styles.root} style={{ display: active ? 'flex' : 'none' }}>
       <SubagentTopBar
         title={conversation.title}
         shared={historyShared}
@@ -189,7 +190,7 @@ export function SubagentPane({
         onCreateSibling={onCreateSibling}
         creatingSibling={creatingSibling}
       />
-      <Stack style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+      <Stack className={styles.body}>
         <MessagesList
           historyNavigation={historyNavigation}
           conversation={{ ...conversation, messages } as unknown as ConversationResponse}
@@ -241,7 +242,7 @@ export function SubagentPaneLoading() {
       gap={8}
       align="center"
       justify="center"
-      style={{ flex: 1, color: 'var(--lk-text-muted)', fontSize: 12 }}
+      className={styles.loading}
     >
       <span>{uiText('subagents.pane.loading')}</span>
     </Inline>

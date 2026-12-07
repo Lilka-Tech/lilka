@@ -6,6 +6,7 @@ import { trpc } from '@/client/lilka/service';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './ExecutionRecoveryTab.module.css';
 
 export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { includeUserContextLimit?: boolean } = {}) {
   const utils = trpc.useUtils();
@@ -27,7 +28,7 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
     );
 
   return (
-    <section style={{ maxWidth: 760, display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <section className={styles.root}>
       <Panel as="div" radius={10} padding={16}>
         <Inline className="lk-checkbox-label" as="label" align="start" gap={10}>
           <input
@@ -38,15 +39,15 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
             onChange={(event) => update.mutate({ id: settings.data.id, resumeInterruptedTasks: event.target.checked })}
           />
           <span>
-            <strong style={{ display: 'block' }}>{uiText('console.automatically.resume.tasks.after.restart.e4de0a')}</strong>
-            <Text as="span" size={12} tone="muted" leading={1.5} style={{ display: 'block', marginTop: 5 }}>
+            <strong className={styles.blockLabel}>{uiText('console.automatically.resume.tasks.after.restart.e4de0a')}</strong>
+            <Text as="span" size={12} tone="muted" leading={1.5} className={styles.help}>
               {uiText('console.resuming.may.invoke.models.and.tools.again.when.disabled.f85582')}
             </Text>
           </span>
         </Inline>
       </Panel>
       {includeUserContextLimit ? (
-        <Panel as="div" radius={10} padding={16} style={{ display: 'grid', gap: 12 }}>
+        <Panel as="div" radius={10} padding={16} className={styles.limitPanel}>
           <Inline className="lk-checkbox-label" as="label" align="start" gap={10}>
             <input
               className="lk-checkbox"
@@ -61,8 +62,8 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
               }
             />
             <span>
-              <strong style={{ display: 'block' }}>{uiText('components.limit.context.window.globally.8c9467')}</strong>
-              <Text as="span" size={12} tone="muted" leading={1.5} style={{ display: 'block', marginTop: 5 }}>
+              <strong className={styles.blockLabel}>{uiText('components.limit.context.window.globally.8c9467')}</strong>
+              <Text as="span" size={12} tone="muted" leading={1.5} className={styles.help}>
                 {uiText('console.uses.the.lower.of.this.limit.and.the.context.bf12a1')}
               </Text>
             </span>
@@ -82,15 +83,7 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
                   update.mutate({ id: settings.data.id, contextWindowCapTokens: value });
                 }
               }}
-              style={{
-                width: 180,
-                minHeight: 36,
-                border: '1px solid var(--lk-border)',
-                borderRadius: 6,
-                background: 'var(--lk-bg-2)',
-                color: 'var(--lk-fg)',
-                padding: '0 10px',
-              }}
+              className={styles.tokenInput}
             />
             <Button
               type="button"

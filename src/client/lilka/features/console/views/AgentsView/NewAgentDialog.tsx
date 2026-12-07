@@ -1,7 +1,7 @@
-import { type CSSProperties, type FormEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { INPUT_CLASS, inputStyle, TEXTAREA_CLASS } from '@/client/lilka/components/molecules/inputStyle';
+import { INPUT_CLASS, TEXTAREA_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -10,48 +10,13 @@ import { groupModelsForPicker } from '@/client/lilka/utils/model-picker-groups';
 import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './NewAgentDialog.module.css';
 
-const fieldStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 6,
-  minWidth: 0,
-};
 
-const fieldLabelStyle: CSSProperties = {
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  textTransform: 'uppercase',
-  letterSpacing: 0.6,
-  fontWeight: 600,
-  overflowWrap: 'anywhere',
-};
 
-const controlStyle: CSSProperties = {
-  ...inputStyle,
-  overflowWrap: 'anywhere',
-};
 
-const textAreaStyle: CSSProperties = {
-  ...controlStyle,
-  padding: '8px 10px',
-  minHeight: 60,
-  height: 'auto',
-  resize: 'vertical',
-  fontSize: 12,
-  lineHeight: 1.5,
-};
 
-const systemPromptStyle: CSSProperties = {
-  ...textAreaStyle,
-  minHeight: 120,
-};
 
-const dialogButtonStyle: CSSProperties = {
-  minHeight: 32,
-  minWidth: 80,
-  maxWidth: '100%',
-};
 
 export interface NewAgentDialogProps {
   onClose: () => void;
@@ -154,7 +119,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
       pending={busy}
       size="xl"
       title={
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+        <span className={styles.title}>
           <Icon name="Agents" size="sm" aria-hidden="true" />
           {uiText('agents.new.agent.768362')}
         </span>
@@ -164,63 +129,60 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
       initialFocusRef={nameInputRef}
       footer={
         <>
-          <Button size="sm" onClick={onClose} disabled={busy} type="button" style={dialogButtonStyle}>
+          <Button size="sm" onClick={onClose} disabled={busy} type="button" className={styles.dialogButton}>
             {uiText('components.cancel.c111e0')}
           </Button>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} type="submit" form={formId} disabled={busy} style={dialogButtonStyle}>
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} type="submit" form={formId} disabled={busy} className={styles.dialogButton}>
             {busy ? uiText('console.creating.agent.257286') : uiText('agents.create.agent.ba3b25')}
           </Button>
         </>
       }
     >
       <Stack id={formId} onSubmit={handleSubmit} as="form" gap={12}>
-        <label style={fieldStyle}>
-          <span style={fieldLabelStyle}>{uiText('account.name.13030d')}</span>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>{uiText('account.name.13030d')}</span>
           <input
             ref={nameInputRef}
-            className={INPUT_CLASS}
+            className={`${INPUT_CLASS} ${styles.control}`}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={uiText('console.e.g.technical.writer.a02865')}
             disabled={busy}
             aria-invalid={errorMessage && !name.trim() ? true : undefined}
-            style={controlStyle}
             maxLength={160}
           />
         </label>
-        <label style={fieldStyle}>
-          <span style={fieldLabelStyle}>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>
             {uiText('components.description.469768')} {uiText('components.optional.qualifier')}
           </span>
           <textarea
-            className={TEXTAREA_CLASS}
+            className={`${TEXTAREA_CLASS} ${styles.textarea}`}
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder={uiText('console.e.g.reviews.prs.writes.documentation.and.suggests.tests.6da4ed')}
             disabled={busy}
-            style={textAreaStyle}
             maxLength={1200}
           />
         </label>
 
-        <label style={fieldStyle}>
-          <span style={fieldLabelStyle}>{uiText('components.system.prompt.optional.36b1d7')}</span>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>{uiText('components.system.prompt.optional.36b1d7')}</span>
           <textarea
-            className={TEXTAREA_CLASS}
+            className={`${TEXTAREA_CLASS} ${styles.textarea} ${styles.systemPrompt}`}
             rows={6}
             value={systemPrompt}
             onChange={(e) => setSystemPrompt(e.target.value)}
             disabled={busy}
             placeholder={uiText('console.initial.instructions.that.guide.the.agent.s.behavior.you.4f7786')}
-            style={systemPromptStyle}
           />
         </label>
 
-        <div style={fieldStyle}>
-          <span style={fieldLabelStyle}>{uiText('components.initial.backend.optional.e163b4')}</span>
+        <div className={styles.field}>
+          <span className={styles.fieldLabel}>{uiText('components.initial.backend.optional.e163b4')}</span>
           <select
-            className="lk-select lk-control-compact"
+            className={`lk-select lk-control-compact ${styles.control}`}
             value={backendKind}
             onChange={(event) => {
               const value = event.target.value;
@@ -231,7 +193,6 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
               }
             }}
             disabled={busy}
-            style={controlStyle}
             aria-label={uiText('components.initial.backend.optional.e163b4')}
           >
             <option value="none">{uiText('console.none.configure.later.00abff')}</option>
@@ -240,12 +201,11 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
           </select>
           {backendKind === 'model' ? (
             <select
-              className="lk-select lk-control-compact"
+              className={`lk-select lk-control-compact ${styles.control}`}
               value={selectedModelId}
               onChange={(event) => setSelectedModelId(event.target.value)}
               disabled={busy}
-              style={controlStyle}
-              aria-label={uiText('projects.select.a.model.a1b2c4')}
+                aria-label={uiText('projects.select.a.model.a1b2c4')}
             >
               <option value="">{uiText('projects.select.a.model.a1b2c4')}</option>
               {modelGroups.map((group) => (
@@ -261,12 +221,11 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
           ) : null}
           {backendKind === 'acp' ? (
             <select
-              className="lk-select lk-control-compact"
+              className={`lk-select lk-control-compact ${styles.control}`}
               value={selectedAcpProviderId}
               onChange={(event) => setSelectedAcpProviderId(event.target.value)}
               disabled={busy}
-              style={controlStyle}
-              aria-label={uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}
+                aria-label={uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}
             >
               <option value="">{uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}</option>
               {acpProviders.map((provider) => (
@@ -291,13 +250,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
           <Text
             id="new-agent-dialog-error"
             role="alert"
-            as="div" size={12} tone="err" leading={1.45} style={{
-              background: 'var(--lk-err-soft)',
-              border: '1px solid color-mix(in oklab, var(--lk-err) 35%, transparent)',
-              borderRadius: 8,
-              padding: 10,
-              overflowWrap: 'anywhere',
-            }}
+            as="div" size={12} tone="err" leading={1.45} className={styles.error}
           >
             {errorMessage}
           </Text>

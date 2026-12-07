@@ -17,6 +17,7 @@ import {
   type SelectionRange,
   selectionTextFromRanges,
 } from './messageSelectionSegments';
+import styles from './MessageSelectionLayer.module.css';
 
 /**
  * Synthetic file path used to reuse the existing `review-comment` attachment for a
@@ -66,7 +67,7 @@ export function MessageSelectableSegment({ segmentKey, source, children }: { seg
   }, [key, register, source]);
   if (!source.trim()) return children;
   return (
-    <div data-message-selection-segment={key} style={{ minWidth: 0, maxWidth: '100%' }}>
+    <div data-message-selection-segment={key} className={styles.segment}>
       {children}
     </div>
   );
@@ -461,7 +462,7 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
 
   return (
     <SegmentRegistrationContext.Provider value={registerSegment}>
-      <div ref={rootRef} data-message-selection-root style={{ position: 'relative', minWidth: 0, maxWidth: '100%', userSelect: 'text' }}>
+      <div ref={rootRef} data-message-selection-root className={styles.root}>
         {children}
         {showAddButton && addButtonPosition
           ? createPortal(
@@ -485,25 +486,13 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
                     );
                   }
                 }}
+                className={styles.addButton}
                 style={{
-                  position: 'fixed',
                   top: addButtonPosition.top,
                   left: addButtonPosition.left,
-                  zIndex: 'var(--lk-z-tooltip)',
-                  display: 'inline-grid',
-                  placeItems: 'center',
-                  width: 24,
-                  height: 24,
-                  padding: 0,
-                  border: '1px solid color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border))',
-                  borderRadius: 999,
-                  background: 'var(--lk-accent)',
-                  color: 'var(--lk-on-accent, white)',
-                  boxShadow: 'var(--lk-sh-2)',
-                  cursor: 'pointer',
                 }}
               >
-                <Icon name="Plus" size="sm" style={{ width: 13, height: 13 }} />
+                <Icon name="Plus" size="sm" className={styles.addButtonIcon} />
               </button>,
               document.body,
             )

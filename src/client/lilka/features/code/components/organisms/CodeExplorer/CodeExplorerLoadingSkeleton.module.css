@@ -1,0 +1,14 @@
+.tree {
+  padding: 2px 0;
+}
+
+.skeletonRow {
+  margin-bottom: 3px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+  padding: 4px 2px;
+}

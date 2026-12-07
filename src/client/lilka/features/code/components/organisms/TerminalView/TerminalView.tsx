@@ -1,11 +1,12 @@
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
-import { type CSSProperties, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import '@xterm/xterm/css/xterm.css';
 import { useTheme } from '@/client/lilka/contexts/ThemeContext';
 import { cssColorToHex } from '@/client/lilka/features/appearance/backgrounds/resolveBackgroundColor';
 import { trpcClient } from '@/client/lilka/service';
 import { createTerminalInputQueue } from './terminal-input-queue';
+import styles from './TerminalView.module.css';
 
 export interface TerminalViewProps {
   sessionId: string;
@@ -14,14 +15,6 @@ export interface TerminalViewProps {
   /** Callback when the terminal process exits (subscription ends). */
   onExited?: () => void;
 }
-
-const containerStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  minWidth: 0,
-  overflow: 'hidden',
-  background: 'var(--lk-bg)',
-};
 
 function readTokenColor(varName: string, fallback: string): string {
   if (typeof document === 'undefined') return fallback;
@@ -188,9 +181,8 @@ export function TerminalView({ sessionId, active, onExited }: TerminalViewProps)
   return (
     <div
       ref={containerRef}
-      className="lk-terminal-view lk-glass-surface"
+      className={`lk-terminal-view lk-glass-surface ${styles.container}`}
       style={{
-        ...containerStyle,
         display: 'flex',
         visibility: active ? 'visible' : 'hidden',
         position: active ? 'relative' : 'absolute',

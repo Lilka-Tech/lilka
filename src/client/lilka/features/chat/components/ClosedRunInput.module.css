@@ -1,0 +1,44 @@
+.fieldLabelRow {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.controlInput {
+  min-width: 0;
+}
+
+.form {
+  min-width: 0;
+  margin: 10px 16px 16px;
+  border-radius: var(--lk-r-lg);
+  border: 1px solid var(--lk-border-strong);
+  background: var(--lk-panel);
+  box-shadow: var(--lk-sh-2);
+  overflow: hidden;
+}
+
+.formHeader {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--lk-divider);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.formEyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.formBody {
+  padding: 16px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.errorText {
+  margin: 0;
+}

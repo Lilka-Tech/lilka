@@ -30,7 +30,7 @@ const micItemStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap
 const chipsStyle: CSSProperties = { display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 12, color: 'var(--lk-fg-2)' };
 const chipStyle: CSSProperties = { padding: '2px 8px', background: 'var(--lk-bg-3)', borderRadius: 999, display: 'flex', alignItems: 'center', gap: 4 };
 const errorStyle: CSSProperties = { fontSize: 12, color: 'var(--lk-err, #ef4444)' };
-const hintStyle: CSSProperties = { fontSize: 11.5, color: 'var(--lk-fg-3)' };
+const hintStyle: CSSProperties = { fontSize: 11, color: 'var(--lk-fg-3)' };
 
 function formatDuration(ms: number) {
   const s = Math.floor(ms / 1000);

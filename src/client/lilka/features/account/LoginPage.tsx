@@ -62,7 +62,7 @@ export function LoginPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <Icon name="User" size="md" style={{ width: 20, height: 20, color: 'var(--lk-accent)' }} />
           <div>
-            <h1 id="login-title" style={{ margin: 0, fontSize: 18, fontWeight: 650, color: 'var(--lk-fg)' }}>
+            <h1 id="login-title" style={{ margin: 0, fontSize: 18, fontWeight: 600, color: 'var(--lk-fg)' }}>
               {uiText('components.sign.in.to.lilka.375b93')}
             </h1>
             <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--lk-fg-3)' }}>

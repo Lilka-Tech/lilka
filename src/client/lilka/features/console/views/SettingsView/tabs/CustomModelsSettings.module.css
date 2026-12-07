@@ -1,0 +1,31 @@
+.flexOne {
+  flex: 1;
+}
+
+.modelRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--lk-bg-2);
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+}
+
+.autoWidth {
+  width: auto;
+}
+
+.growField {
+  flex: 1;
+  min-width: 180px;
+}

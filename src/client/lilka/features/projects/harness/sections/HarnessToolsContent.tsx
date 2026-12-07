@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { FormSelect } from '@/client/lilka/components/molecules/FormField/FormSelect';
-import { EditorialBadge, EditorialListItem, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
+import { EditorialListItem, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { DotAgentsToolEditor } from '@/client/lilka/features/workshop/editors/tools/DotAgentsToolEditor';
@@ -110,7 +111,7 @@ export function HarnessToolsContent({ toast }: HarnessToolsContentProps) {
         <div className={editorialStyles.paneHeader}>
           <div className={editorialStyles.panelTitleRow}>
             <span className={editorialStyles.paneTitle}>{uiText('console.tools.1edaef')}</span>
-            <EditorialBadge mono>{filteredTools.length}</EditorialBadge>
+            <Chip className="lk-mono">{filteredTools.length}</Chip>
           </div>
           <Inline gap={6} align="stretch">
             <Button
@@ -189,14 +190,14 @@ export function HarnessToolsContent({ toast }: HarnessToolsContentProps) {
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   padding: '6px 8px 2px',
-                  fontSize: 10.5,
+                  fontSize: 10,
                   fontWeight: 700,
                   letterSpacing: '0.03em',
                   color: 'var(--lk-fg-3)',
                 }}
               >
                 <span>{bucket.title}</span>
-                <EditorialBadge tone={bucket.scope === 'project' ? 'ok' : 'neutral'}>{bucket.scope === 'project' ? 'Projeto' : '~/.agents'}</EditorialBadge>
+                <Chip tone={bucket.scope === 'project' ? 'ok' : 'run'}>{bucket.scope === 'project' ? 'Projeto' : '~/.agents'}</Chip>
               </div>
               {bucket.tools.map((tool) => {
                 const def = tool.definition as Record<string, unknown>;
@@ -216,9 +217,9 @@ export function HarnessToolsContent({ toast }: HarnessToolsContentProps) {
                     meta={metaParts.join(' · ')}
                     right={
                       !enabled ? (
-                        <EditorialBadge tone="warn">{uiText('common.off')}</EditorialBadge>
+                        <Chip tone="run">{uiText('common.off')}</Chip>
                       ) : tool.overridesGlobal ? (
-                        <EditorialBadge tone="accent">{uiText('common.override')}</EditorialBadge>
+                        <Chip tone="accent">{uiText('common.override')}</Chip>
                       ) : undefined
                     }
                     onClick={() => selectTool(id)}

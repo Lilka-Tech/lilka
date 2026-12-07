@@ -33,6 +33,7 @@ import {
 } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
 import { isFileTab, isTerminalTab, tabKey } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
+import { rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { resolveTerminalWorktreePath } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
 import {
   getScratchDocument,
@@ -650,7 +651,8 @@ export function CodeEditorArea({
       className={`lk-code-editor-tabs${tabsDocked ? ' lk-code-editor-tabs--docked' : ''}`}
       style={tabsBarSurfaceStyle}
       role="tablist"
-      aria-label="Open files"
+      aria-label={uiText('aria.openFiles')}
+      onKeyDown={(event) => rovingFocusOnKeyDown(event, { horizontal: true })}
     >
       {auxiliaryTabs}
       {permanentExplorerTab && !hideExplorerTab ? (
@@ -659,7 +661,7 @@ export function CodeEditorArea({
           aria-selected={showExplorer}
           tabIndex={0}
           title={uiText('components.files.be74c5')}
-          className="lk-browser-tab lk-browser-tab--pinned"
+          className={`lk-browser-tab lk-browser-tab--pinned`}
           onClick={handleExplorerTabActivate}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -796,7 +798,7 @@ export function CodeEditorArea({
   ) : null;
 
   return (
-    <div className={`lk-code-editor-area ${styles.container}`} style={{ background: 'var(--lk-bg)' }} data-work-surface={auxiliaryActive ? undefined : 'files'}>
+    <div className={`lk-code-editor-area ${styles.container}`} data-work-surface={auxiliaryActive ? undefined : 'files'}>
       {tabsBar && !tabsDocked ? tabsBar : null}
       {tabsBar && tabsDocked && tabsPortalTarget ? createPortal(tabsBar, tabsPortalTarget) : null}
       <div className={styles.editorBody} style={{ display: auxiliaryActive ? 'none' : 'flex' }}>

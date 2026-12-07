@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import styles from './PluginsView.module.css';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -106,16 +107,16 @@ export function PluginsView() {
       description={uiText('console.import.native.codex.and.claude.packages.from.a.folder.d08b6e')}
       icon="Box"
     >
-      <section style={{ display: 'grid', gap: 16, maxWidth: 'var(--lk-content-max)' }}>
-        <article style={panelStyle}>
+      <section className={styles.root}>
+        <article className={styles.panel}>
           <strong>{uiText('console.import.plugin.f99a11')}</strong>
           <Grid gap={8}>
-            <label htmlFor="plugin-git-repo" style={labelStyle}>
+            <label htmlFor="plugin-git-repo" className={styles.label}>
               {uiText('console.github.repository.e1cf8f')}
             </label>
             <input
               id="plugin-git-repo"
-              aria-label="Git repository"
+              aria-label={uiText('aria.gitRepository')}
               value={gitRepo}
               onChange={(event) => {
                 setGitRepo(event.target.value);
@@ -127,10 +128,10 @@ export function PluginsView() {
             />
           </Grid>
           <Inline gap={12} wrap align="end">
-            <label style={{ ...labelStyle, display: 'grid', gap: 6, flex: '1 1 320px' }}>
+            <label className={styles.pathField}>
               <span>{uiText('console.folder.or.zip.archive.b02906')}</span>
               <input
-                aria-label="Plugin path"
+                aria-label={uiText('aria.pluginPath')}
                 value={sourcePath}
                 onChange={(event) => {
                   setSourcePath(event.target.value);
@@ -144,11 +145,11 @@ export function PluginsView() {
             <Button type="button" onClick={chooseSource} disabled={!window.electronAPI?.selectPluginSource}>
               {uiText('components.select.0f0431')}
             </Button>
-            <label style={{ ...labelStyle, display: 'grid', gap: 6, minWidth: 160 }}>
+            <label className={styles.formatField}>
               <span>{uiText('components.plugin.format.801543')}</span>
               <select
                 className="lk-select lk-control-compact"
-                aria-label="Plugin format"
+                aria-label={uiText('aria.pluginFormat')}
                 value={format}
                 onChange={(event) => {
                   setFormat(event.target.value as typeof format);
@@ -174,7 +175,7 @@ export function PluginsView() {
                 <strong>{activeInspection.name}</strong> · {activeInspection.format} · {activeInspection.version} ·{' '}
                 {activeInspection.license ?? uiText('console.no.license.declared.15c9ce')}
                 {'repository' in (gitInspection ?? {}) && gitInspection ? (
-                  <div style={mutedStyle}>
+                  <div className={styles.muted}>
                     {gitInspection.repository}@{gitInspection.resolvedRef}
                   </div>
                 ) : null}
@@ -184,7 +185,7 @@ export function PluginsView() {
                   <span>{uiText('components.marketplace.detected.choose.the.plugin.9c3daf')}</span>
                   <select
                     className="lk-select lk-control-compact"
-                    aria-label="Marketplace plugin"
+                    aria-label={uiText('aria.marketplacePlugin')}
                     value={selectedMarketplacePlugin}
                     onChange={(event) => {
                       setSelectedMarketplacePlugin(event.target.value);
@@ -225,7 +226,7 @@ export function PluginsView() {
                 {scope === 'project' ? (
                   <select
                     className="lk-select lk-control-compact"
-                    aria-label="Project"
+                    aria-label={uiText('aria.project')}
                     value={projectId}
                     onChange={(event) => setProjectId(event.target.value)}
                   >
@@ -257,11 +258,11 @@ export function PluginsView() {
         {plugins.isLoading ? <p>{uiText('console.loading.plugins.f84c13')}</p> : null}
         {plugins.data?.length === 0 ? <p>{uiText('console.no.imported.plugins.1035a5')}</p> : null}
         {plugins.data?.map((plugin) => (
-          <article key={plugin.id} style={panelStyle}>
+          <article key={plugin.id} className={styles.panel}>
             <Inline as="header" justify="between" gap={12} align="start">
               <div>
                 <strong>{plugin.name}</strong>
-                <div style={mutedStyle}>
+                <div className={styles.muted}>
                   {plugin.format} · {plugin.version} · {plugin.digest.slice(0, 12)} · {plugin.scope} · {plugin.status}
                 </div>
               </div>
@@ -308,7 +309,7 @@ export function PluginsView() {
               return (
                 <Inline key={secret.name} gap={8} align="center">
                   <code>{secret.name}</code>
-                  <span style={mutedStyle}>{secret.configured ? uiText('components.configured.c94bb0') : uiText('console.pending.76603d')}</span>
+                  <span className={styles.muted}>{secret.configured ? uiText('components.configured.c94bb0') : uiText('console.pending.76603d')}</span>
                   <input
                     style={inputStyle}
                     type="password"
@@ -384,7 +385,4 @@ export function PluginsView() {
     </ContentShell>
   );
 }
-
-const panelStyle = { border: '1px solid var(--lk-border)', borderRadius: 8, padding: 14, display: 'grid', gap: 12 } as const;
 const mutedStyle = { color: 'var(--lk-fg-2)', fontSize: 12 } as const;
-const labelStyle = { fontSize: 12, color: 'var(--lk-fg-2)' } as const;

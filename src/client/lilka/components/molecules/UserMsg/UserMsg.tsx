@@ -5,6 +5,7 @@ import { conversationReadabilityStyle, useConversationReadability } from '@/clie
 import { formatDate, t as uiText } from '@/client/lilka/i18n';
 import { MessageContent, type RenderableMessageContent } from '../MessageContent';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import styles from './UserMsg.module.css';
 
 export interface UserMsgProps {
   /** Message body. Plain text — no markdown rendering for user messages. */
@@ -25,19 +26,6 @@ function formatSentAt(value: string | Date | undefined): string {
   if (Number.isNaN(date.getTime())) return '';
   return formatDate(date, { dateStyle: 'medium', timeStyle: 'short' });
 }
-
-const actionButtonStyle: React.CSSProperties = {
-  display: 'inline-grid',
-  placeItems: 'center',
-  width: 24,
-  height: 24,
-  padding: 0,
-  border: 0,
-  borderRadius: 6,
-  background: 'transparent',
-  color: 'var(--lk-fg-3)',
-  cursor: 'pointer',
-};
 
 /**
  * UserMsg — right-aligned user message with a contrasting background and border.
@@ -90,11 +78,11 @@ export const UserMsg = memo(function UserMsg({ text, authorName, createdAt, edit
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
-      style={{ ...readability, display: 'flex', gap: 12, alignSelf: 'flex-end', maxWidth: 'min(85%, 72ch)', minWidth: 0 }}
+      className={styles.message} style={readability}
     >
-      <Stack gap={4} align="end" style={{ flex: 1, minWidth: 0 }}>
+      <Stack gap={4} align="end" className={styles.body}>
         {editing ? (
-          <Stack gap={6} style={{ width: '100%' }}>
+          <Stack gap={6} className={styles.editor}>
             <textarea
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
@@ -110,19 +98,7 @@ export const UserMsg = memo(function UserMsg({ text, authorName, createdAt, edit
               }}
               rows={Math.min(10, Math.max(2, draft.split('\n').length))}
               aria-label={uiText('chat.edit.2b5f23')}
-              style={{
-                width: '100%',
-                boxSizing: 'border-box',
-                resize: 'vertical',
-                padding: '8px 12px',
-                borderRadius: 10,
-                border: '1px solid var(--lk-accent)',
-                background: 'var(--lk-bg-2)',
-                color: 'var(--lk-fg)',
-                fontFamily: 'inherit',
-                fontSize: 'var(--lk-chat-font-size, 13.5px)',
-                lineHeight: 1.6,
-              }}
+              className={styles.editorInput}
             />
             <Inline gap={6} align="stretch" justify="end">
               <Button type="button" variant="ghost" size="sm" onClick={cancelEdit} disabled={saving}>
@@ -135,21 +111,7 @@ export const UserMsg = memo(function UserMsg({ text, authorName, createdAt, edit
           </Stack>
         ) : (
           <div
-            style={{
-              fontSize: 'var(--lk-chat-font-size, 13.5px)',
-              lineHeight: 1.6,
-              padding: 'var(--lk-chat-user-padding, 8px 14px)',
-              whiteSpace: 'pre-wrap',
-              overflowWrap: 'anywhere',
-              wordBreak: 'break-word',
-              textAlign: 'left',
-              alignSelf: 'flex-end',
-              maxWidth: '100%',
-              background: 'var(--lk-chat-user-bg)',
-              border: '1px solid var(--lk-chat-user-border)',
-              borderRadius: 14,
-              color: 'var(--lk-fg)',
-            }}
+            className={styles.bubble}
             dir="auto"
           >
             <MessageContent content={text} />
@@ -160,26 +122,21 @@ export const UserMsg = memo(function UserMsg({ text, authorName, createdAt, edit
           <Inline
             gap={6}
             align="center"
-            style={{
-              height: 20,
-              opacity: hovered ? 1 : 0,
-              transition: 'opacity 0.12s',
-              pointerEvents: hovered ? 'auto' : 'none',
-            }}
+            className={styles.actions} style={{ opacity: hovered ? 1 : 0, pointerEvents: hovered ? 'auto' : 'none' }}
           >
-            {sentAt && <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{sentAt}</span>}
+            {sentAt && <span className={styles.sentAt}>{sentAt}</span>}
             <button
               type="button"
-              style={actionButtonStyle}
+              className={styles.actionButton}
               onClick={copy}
               aria-label={uiText('components.copy.885410')}
               title={uiText('components.copy.885410')}
             >
-              <Icon name="Copy" size="sm" style={{ width: 13, height: 13 }} />
+              <Icon name="Copy" size="sm" className={styles.actionIcon} />
             </button>
             {onEdit && (
-              <button type="button" style={actionButtonStyle} onClick={startEdit} aria-label={uiText('chat.edit.2b5f23')} title={uiText('chat.edit.2b5f23')}>
-                <Icon name="Pencil" size="sm" style={{ width: 13, height: 13 }} />
+              <button type="button" className={styles.actionButton} onClick={startEdit} aria-label={uiText('chat.edit.2b5f23')} title={uiText('chat.edit.2b5f23')}>
+                <Icon name="Pencil" size="sm" className={styles.actionIcon} />
               </button>
             )}
           </Inline>

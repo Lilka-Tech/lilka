@@ -7,6 +7,7 @@ import { DrawerShell } from '@/client/lilka/features/chat/components/DrawerShell
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './JsonDrawer.module.css';
 
 export interface JsonDrawerProps {
   agencyId: string;
@@ -65,25 +66,15 @@ export function JsonPanel({ agencyId }: JsonDrawerProps) {
 
   return (
     <>
-      <div
-        style={{
-          padding: 12,
-          borderBottom: '1px solid var(--lk-border)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 10,
-          flexWrap: 'wrap',
-        }}
-      >
-        <Text as="span" size={12} tone="muted" leading={1.45} style={{ minWidth: 0 }}>
+      <div className={styles.header}>
+        <Text as="span" size={12} tone="muted" leading={1.45} className={styles.intro}>
           {uiText('console.read.only.snapshot.of.the.current.agency.and.its.490b46')}
         </Text>
         <Button size="sm" leftIcon={<Icon name="Copy" size="sm" />} onClick={handleCopy} disabled={!json || agencyQuery.isLoading || stepsQuery.isLoading}>
           {copied ? uiText('components.snapshot.copied.ecda94') : uiText('console.copy.snapshot.1316c6')}
         </Button>
       </div>
-      <div style={{ flex: 1, overflow: 'auto', padding: 16, background: 'var(--lk-bg-2)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className={styles.body}>
         {copyError && (
           <InlineStatus tone="warning" icon="Flag" compact>
             {uiText('console.the.browser.blocked.automatic.copying.select.the.json.in.94b7ed')}
@@ -105,19 +96,7 @@ export function JsonPanel({ agencyId }: JsonDrawerProps) {
           />
         )}
         {json && (
-          <pre
-            style={{
-              margin: 0,
-              fontFamily: 'var(--lk-ff-mono)',
-              fontSize: 12,
-              lineHeight: 1.55,
-              color: 'var(--lk-fg)',
-              whiteSpace: 'pre-wrap',
-              overflowWrap: 'anywhere',
-              overflow: 'auto',
-              minWidth: 0,
-            }}
-          >
+          <pre className={styles.code}>
             {json}
           </pre>
         )}

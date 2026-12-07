@@ -6,6 +6,7 @@ import { redactPresentationText, redactPresentationValue } from '@/shared/helper
 import type { AgentMsgPart } from './AgentMsg.helpers';
 import { ToolPayloadInspector } from './ToolPayloadInspector';
 import { ToolPresentationSecretsContext } from './tool-presentation-secrets-context';
+import styles from './ExecutionDeliverables.module.css';
 
 export function ExecutionDeliverables({
   parts,
@@ -52,7 +53,7 @@ export function ExecutionDeliverables({
   return (
     <section
       aria-label={uiText('ui.entregaveis.desta.execucao.15d4b4')}
-      style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 10, display: 'grid', gap: 8, minWidth: 0 }}
+      className={styles.section}
     >
       <strong>{uiText('ui.entregaveis.desta.execucao.532b3a')}</strong>
       <span>
@@ -61,9 +62,9 @@ export function ExecutionDeliverables({
           ? 'Validação não registrada; objetivo ainda não validado.'
           : 'Os resultados abaixo não atestam, por si só, o objetivo completo.'}
       </span>
-      <ul style={{ paddingLeft: 18, margin: 0, display: 'grid', gap: 8 }}>
+      <ul className={styles.entryList}>
         {entries.map((entry) => (
-          <li key={entry.call.id ?? `${entry.kind}:${entry.label}`} style={{ overflowWrap: 'anywhere', minWidth: 0 }}>
+          <li key={entry.call.id ?? `:`} className={styles.entry}>
             <span title={protect(entry.label)}>
               {entry.kind === 'pending' ? 'Pendente: ' : entry.kind === 'validation' ? (entry.passed ? 'Validação passou: ' : 'Validação não passou: ') : ''}
               {protect(entry.path ? entry.label.replace(entry.path, entry.path.split('/').filter(Boolean).at(-1) ?? entry.path) : entry.label)}
@@ -133,7 +134,7 @@ export function ExecutionDeliverables({
       {loading && <span role="status">{uiText('ui.abrindo.arquivo.fca374')}</span>}
       {feedback && <span role="status">{feedback}</span>}
       {openedFile && (
-        <section aria-label={uiText('ui.arquivo.do.entregavel.015bfe')} style={{ minWidth: 0 }}>
+        <section aria-label={uiText('ui.arquivo.do.entregavel.015bfe')} className={styles.openedFile}>
           <strong>{protect(openedFile.path)}</strong>
           <p>{uiText('ui.conteudo.atual.do.arquivo.pode.ter.mudado..a2f043')}</p>
           <Button type="button" variant="ghost" size="sm" onClick={() => setOpenedFile(undefined)}>

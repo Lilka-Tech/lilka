@@ -1,6 +1,7 @@
 import { type CSSProperties, useMemo } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import styles from './KnowledgeGraphPanel.module.css';
 
 interface KnowledgeGraphPanelProps {
   labId: string;
@@ -56,12 +57,12 @@ export function KnowledgeGraphPanel({ labId, projectId }: KnowledgeGraphPanelPro
 
   const byId = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
 
-  if (graphQuery.isLoading) return <div style={emptyStyle}>{uiText('console.loading.available.models.7421ed')}</div>;
-  if (nodes.length === 0) return <div style={emptyStyle}>{uiText('console.no.graph.yet.process.sources.to.build.entity.links.gg1122')}</div>;
+  if (graphQuery.isLoading) return <div className={styles.empty}>{uiText('console.loading.available.models.7421ed')}</div>;
+  if (nodes.length === 0) return <div className={styles.empty}>{uiText('console.no.graph.yet.process.sources.to.build.entity.links.gg1122')}</div>;
 
   return (
-    <div style={{ overflow: 'auto' }}>
-      <svg width={WIDTH} height={HEIGHT} role="img" aria-label={uiText('console.entity.relationship.graph.gg3344')} style={{ maxWidth: '100%' }}>
+    <div className={styles.graphScroll}>
+      <svg width={WIDTH} height={HEIGHT} role="img" aria-label={uiText('console.entity.relationship.graph.gg3344')} className={styles.graphSvg}>
         <title>{uiText('console.entity.relationship.graph.gg3344')}</title>
         {edges.map((edge) => {
           const source = byId.get(edge.source);
@@ -93,4 +94,3 @@ export function KnowledgeGraphPanel({ labId, projectId }: KnowledgeGraphPanelPro
   );
 }
 
-const emptyStyle: CSSProperties = { padding: 20, fontSize: 12, color: 'var(--lk-fg-3)' };

@@ -1,0 +1,94 @@
+.scroller {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-height: 0;
+  min-width: 0;
+  padding: 32px clamp(16px, 4vw, 48px);
+  display: flex;
+  justify-content: center;
+}
+
+.list {
+  width: 100%;
+  max-width: 900px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--lk-chat-message-gap, 22px);
+  min-width: 0;
+}
+
+.noticeText {
+  padding: 2px 16px;
+}
+
+.alignEnd {
+  align-self: flex-end;
+}
+
+.pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.preHistory {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.checkpoint {
+  width: min(100%, 900px);
+  margin: 8px auto;
+  color: var(--lk-fg-2);
+  font-size: 12px;
+}
+
+.checkpointRule {
+  height: 1px;
+  background: var(--lk-border);
+  margin-bottom: 8px;
+}
+
+.checkpointDetails {
+  width: 100%;
+}
+
+.checkpointSummary {
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+}
+
+.checkpointMeta {
+  font-weight: 400;
+  color: var(--lk-fg-3);
+  text-align: right;
+}
+
+.checkpointBody {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-left: 2px solid color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border));
+  background: color-mix(in oklab, var(--lk-bg-2) 82%, transparent);
+}
+
+.checkpointText {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.5;
+  color: var(--lk-fg);
+}
+
+.checkpointWarning {
+  margin: 8px 0 0;
+  color: var(--lk-warning);
+  line-height: 1.4;
+}

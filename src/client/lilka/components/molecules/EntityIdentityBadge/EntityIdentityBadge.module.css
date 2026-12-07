@@ -1,0 +1,11 @@
+.badge {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  font-weight: 700;
+  line-height: 1;
+  font-family: var(--lk-ff-mono);
+  text-transform: uppercase;
+  user-select: none;
+}

@@ -112,7 +112,7 @@ function CommandPalette({ commands }: { commands: PaletteCommand[] }) {
   let lastGroup: string | null = null;
 
   return (
-    <Dialog open={isOpen} onClose={close} ariaLabel="Command palette" hideClose width={560} bodyClassName={styles.body} initialFocusRef={inputRef}>
+    <Dialog open={isOpen} onClose={close} ariaLabel={uiText('commandPalette.title')} hideClose width={560} bodyClassName={styles.body} initialFocusRef={inputRef}>
       <div className={styles.searchRow}>
         <Icon name="Search" size="sm" aria-hidden="true" />
         <input
@@ -208,22 +208,22 @@ export function DefaultCommandPaletteCommands() {
       navigate(path);
     };
     return [
-      { id: 'nav.projects', label: 'Go to Projects', group: 'Navigate', icon: 'FolderOpen', run: go('/projects', 'projects') },
-      { id: 'nav.console', label: 'Go to Console', group: 'Navigate', icon: 'Box', run: go(appModePath('console'), 'console') },
-      { id: 'nav.settings', label: 'Go to Settings', group: 'Navigate', icon: 'Settings', run: go(appModePath('settings'), 'settings') },
-      { id: 'nav.inbox', label: 'Go to Inbox', group: 'Navigate', icon: 'Bell', run: go(projectsHubPath('notifications'), 'inbox') },
-      { id: 'nav.marketplace', label: 'Go to Marketplace', group: 'Navigate', icon: 'Market', run: go(appModePath('marketplace'), 'marketplace') },
-      { id: 'nav.logs', label: 'Go to Logs', group: 'Navigate', icon: 'List', run: go('/logs') },
+      { id: 'nav.projects', label: uiText('commandPalette.nav.projects'), group: uiText('commandPalette.group.navigate'), icon: 'FolderOpen', run: go('/projects', 'projects') },
+      { id: 'nav.console', label: uiText('commandPalette.nav.console'), group: uiText('commandPalette.group.navigate'), icon: 'Box', run: go(appModePath('console'), 'console') },
+      { id: 'nav.settings', label: uiText('commandPalette.nav.settings'), group: uiText('commandPalette.group.navigate'), icon: 'Settings', run: go(appModePath('settings'), 'settings') },
+      { id: 'nav.inbox', label: uiText('commandPalette.nav.inbox'), group: uiText('commandPalette.group.navigate'), icon: 'Bell', run: go(projectsHubPath('notifications'), 'inbox') },
+      { id: 'nav.marketplace', label: uiText('commandPalette.nav.marketplace'), group: uiText('commandPalette.group.navigate'), icon: 'Market', run: go(appModePath('marketplace'), 'marketplace') },
+      { id: 'nav.logs', label: uiText('commandPalette.nav.logs'), group: uiText('commandPalette.group.navigate'), icon: 'List', run: go('/logs') },
       {
         id: 'appearance.toggle',
-        label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
-        group: 'Appearance',
+        label: theme === 'dark' ? uiText('commandPalette.appearance.toggleLight') : uiText('commandPalette.appearance.toggleDark'),
+        group: uiText('commandPalette.group.appearance'),
         icon: theme === 'dark' ? 'Sun' : 'Moon',
         run: toggleTheme,
       },
-      { id: 'appearance.open', label: 'Appearance settings', group: 'Appearance', icon: 'Palette', run: go(personalSettingsPath('appearance'), 'settings') },
-      { id: 'settings.account', label: 'Account settings', group: 'Appearance', icon: 'User', run: go(personalSettingsPath('account'), 'settings') },
-      { id: 'settings.memory', label: 'Memory settings', group: 'Appearance', icon: 'Brain', run: go(personalSettingsPath('memory'), 'settings') },
+      { id: 'appearance.open', label: uiText('commandPalette.appearance.open'), group: uiText('commandPalette.group.appearance'), icon: 'Palette', run: go(personalSettingsPath('appearance'), 'settings') },
+      { id: 'settings.account', label: uiText('commandPalette.settings.account'), group: uiText('commandPalette.group.appearance'), icon: 'User', run: go(personalSettingsPath('account'), 'settings') },
+      { id: 'settings.memory', label: uiText('commandPalette.settings.memory'), group: uiText('commandPalette.group.appearance'), icon: 'Brain', run: go(personalSettingsPath('memory'), 'settings') },
     ];
   }, [navigate, setMode, theme, toggleTheme]);
 

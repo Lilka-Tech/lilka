@@ -2,15 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import YAML from 'yaml';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
-import { EditorialBadge } from '@/client/lilka/components/ui/EditorialSurface';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type DotAgentsScope, encodeDotAgentsToolId } from './dotagentsToolId';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './DotAgentsToolEditor.module.css';
 
 export interface ScopedDotAgentsToolItem {
   slug: string;
@@ -203,27 +204,27 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
   const busy = saveMutation.isPending || overrideMutation.isPending || deleteMutation.isPending;
 
   return (
-    <div style={embedded ? embeddedRootStyle : panelStyle}>
-      <header style={headerStyle}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+    <div className={embedded ? styles.embeddedRoot : styles.panel}>
+      <header className={styles.header}>
+        <div className={styles.headerText}>
           <Inline align="center" gap={8} wrap>
-            <Text as="h2" size={16} weight={600} style={{ margin: 0 }}>{displayName}</Text>
-            <EditorialBadge tone={tool.scope === 'project' ? 'ok' : 'accent'}>
+            <Text as="h2" size={16} weight={600} className={styles.title}>{displayName}</Text>
+            <Chip tone={tool.scope === 'project' ? 'ok' : 'accent'}>
               {tool.scope === 'project' ? 'Projeto (.agents)' : 'Global (~/.agents)'}
-            </EditorialBadge>
-            <EditorialBadge mono>{kind}</EditorialBadge>
-            {tool.overridesGlobal ? <EditorialBadge tone="accent">{uiText('workshop.tool.overridesGlobal')}</EditorialBadge> : null}
-            {tool.overriddenByProject ? <EditorialBadge tone="warn">{uiText('workshop.tool.overriddenByProject')}</EditorialBadge> : null}
-            {!enabled ? <EditorialBadge tone="warn">{uiText('workshop.tool.disabled')}</EditorialBadge> : null}
+            </Chip>
+            <Chip className="lk-mono">{kind}</Chip>
+            {tool.overridesGlobal ? <Chip tone="accent">{uiText('workshop.tool.overridesGlobal')}</Chip> : null}
+            {tool.overriddenByProject ? <Chip tone="run">{uiText('workshop.tool.overriddenByProject')}</Chip> : null}
+            {!enabled ? <Chip tone="run">{uiText('workshop.tool.disabled')}</Chip> : null}
           </Inline>
-          <div style={pathRowStyle} title={tool.absolutePath}>
+          <div className={styles.pathRow} title={tool.absolutePath}>
             <Icon name="File" size="sm" />
-            <span className="lk-mono" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span className={`lk-mono ${styles.pathText}`}>
               {tool.absolutePath || tool.relativePath}
             </span>
           </div>
           {handler ? (
-            <div style={mutedStyle}>
+            <div className={styles.muted}>
               {uiText('workshop.tool.nativeHandler')} <code className="lk-mono">{handler}</code>
             </div>
           ) : null}
@@ -243,7 +244,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
               <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)} disabled={busy}>
                 {uiText('common.cancel')}
               </Button>
-              <Button variant="ghost" size="sm" onClick={handleDelete} disabled={busy} style={{ color: 'var(--lk-err)' }}>
+              <Button variant="ghost" size="sm" onClick={handleDelete} disabled={busy} className={styles.danger}>
                 {deleteMutation.isPending ? 'Removendo...' : 'Confirmar remoção'}
               </Button>
             </>
@@ -254,7 +255,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
               aria-label={uiText('chat.delete.8e7c13')}
               onClick={() => setConfirmDelete(true)}
               disabled={busy}
-              style={{ color: 'var(--lk-err)' }}
+              className={styles.danger}
             >
               <Icon name="Trash" size="sm" />
             </Button>
@@ -263,12 +264,12 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
       </header>
 
       {tool.overriddenByProject ? (
-        <InlineStatus tone="warning" style={{ marginBottom: 12 }}>
+        <InlineStatus tone="warning" className={styles.statusSpacing}>
           {uiText('workshop.tool.localOverride.prefix')} <code>{uiText('paths.dotAgentsTools')}</code> {uiText('workshop.tool.localOverride.suffix')}
         </InlineStatus>
       ) : null}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8 }}>
+      <div className={styles.modeRow}>
         <Inline gap={6} align="stretch">
           <Button size="sm" variant={mode === 'guided' ? 'primary' : 'ghost'} onClick={() => handleModeSwitch('guided')}>
             {uiText('components.guided.editor.cc102d')}
@@ -277,22 +278,22 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
             {uiText('workshop.tool.rawYaml')}
           </Button>
         </Inline>
-        {isDirty ? <Text as="span" size={11} style={{ color: 'var(--lk-warning-fg, var(--lk-fg-3))' }}>{uiText('workshop.tool.unsavedChanges')}</Text> : null}
+        {isDirty ? <Text as="span" size={11} className={styles.unsaved}>{uiText('workshop.tool.unsavedChanges')}</Text> : null}
       </div>
 
       {yamlError ? (
-        <InlineStatus tone="error" style={{ marginBottom: 12 }}>
+        <InlineStatus tone="error" className={styles.statusSpacing}>
           {yamlError}
         </InlineStatus>
       ) : null}
 
       {mode === 'yaml' ? (
-        <label style={labelStyle}>
+        <label className={styles.label}>
           <span>{uiText('workshop.tool.manifestTitle')}</span>
           <textarea
             aria-label={uiText('workshop.tool.manifestLabel')}
             spellCheck={false}
-            style={{ ...editorStyle, minHeight: 460 }}
+            className={`${styles.editor} ${styles.editorManifest}`}
             value={rawYaml}
             onChange={(event) => {
               setRawYaml(event.target.value);
@@ -301,9 +302,9 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
           />
         </label>
       ) : (
-        <div style={sectionStyle}>
-          <div style={gridStyle}>
-            <label style={labelStyle}>
+        <div className={styles.section}>
+          <div className={styles.grid}>
+            <label className={styles.label}>
               {uiText('workshop.tool.displayName')}
               <input
                 style={inputStyle}
@@ -312,7 +313,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
                 onChange={(event) => updateField({ display_name: event.target.value || undefined })}
               />
             </label>
-            <label style={labelStyle}>
+            <label className={styles.label}>
               {uiText('workshop.tool.identifier')}
               <input
                 style={inputStyle}
@@ -321,7 +322,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
                 onChange={(event) => updateField({ name: event.target.value })}
               />
             </label>
-            <label style={labelStyle}>
+            <label className={styles.label}>
               {uiText('workshop.tool.pack')}
               <input
                 style={inputStyle}
@@ -330,7 +331,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
                 onChange={(event) => updateField({ pack: event.target.value.trim() || undefined })}
               />
             </label>
-            <label style={labelStyle}>
+            <label className={styles.label}>
               {uiText('workshop.tool.tags')}
               <input
                 style={inputStyle}
@@ -348,7 +349,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
             </label>
           </div>
 
-          <div style={toggleRowStyle}>
+          <div className={styles.toggleRow}>
             <Toggle on={enabled} onChange={(next) => updateField({ enabled: next })} label={uiText('workshop.tool.enabled')} ariaLabel="Habilitar tool" />
             <Toggle
               on={requiresApproval}
@@ -364,22 +365,22 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
             />
           </div>
 
-          <label style={labelStyle}>
+          <label className={styles.label}>
             {uiText('workshop.tool.description')}
             <textarea
-              style={{ ...editorStyle, minHeight: 110, fontFamily: 'var(--lk-ff)' }}
+              className={`${styles.editor} ${styles.editorDescription}`}
               value={String(draftDef.description ?? '')}
               onChange={(event) => updateField({ description: event.target.value })}
             />
           </label>
 
-          <label style={labelStyle}>
+          <label className={styles.label}>
             <span>{uiText('workshop.tool.parameters')}</span>
             {paramsError ? <Text as="span" size={11} tone="err">{paramsError}</Text> : null}
             <textarea
               aria-label={uiText('workshop.tool.parametersLabel')}
               spellCheck={false}
-              style={{ ...editorStyle, minHeight: 220 }}
+              className={`${styles.editor} ${styles.editorParameters}`}
               value={paramsText}
               onChange={(event) => {
                 const raw = event.target.value;
@@ -403,74 +404,3 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
     </div>
   );
 }
-
-const panelStyle: React.CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  overflow: 'auto',
-  padding: 24,
-  background: 'var(--lk-bg)',
-};
-const embeddedRootStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  minWidth: 0,
-};
-const headerStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'flex-start',
-  justifyContent: 'space-between',
-  gap: 16,
-  flexWrap: 'wrap',
-  marginBottom: 16,
-  paddingBottom: 14,
-  borderBottom: '1px solid var(--lk-border)',
-};
-const pathRowStyle: React.CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 6,
-  fontSize: 11.5,
-  color: 'var(--lk-fg-3)',
-  maxWidth: '100%',
-};
-const sectionStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14 };
-const gridStyle: React.CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-  gap: 12,
-};
-const toggleRowStyle: React.CSSProperties = {
-  display: 'flex',
-  gap: 18,
-  flexWrap: 'wrap',
-  padding: '10px 12px',
-  borderRadius: 8,
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-};
-const labelStyle: React.CSSProperties = {
-  display: 'grid',
-  gap: 6,
-  fontSize: 12.5,
-  fontWeight: 500,
-};
-const mutedStyle: React.CSSProperties = {
-  color: 'var(--lk-fg-3)',
-  fontSize: 12,
-};
-const editorStyle: React.CSSProperties = {
-  width: '100%',
-  minWidth: 0,
-  boxSizing: 'border-box',
-  minHeight: 160,
-  resize: 'vertical',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg)',
-  padding: 12,
-  fontFamily: 'var(--lk-ff-mono)',
-  fontSize: 12,
-  lineHeight: 1.5,
-};

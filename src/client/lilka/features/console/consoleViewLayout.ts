@@ -113,7 +113,7 @@ export const consoleMetricPillStyle: CSSProperties = {
   borderRadius: 8,
   background: 'var(--lk-bg-2)',
   padding: '4px 10px',
-  fontSize: 11.5,
+  fontSize: 11,
   fontWeight: 600,
   display: 'flex',
   gap: 4,
@@ -179,7 +179,7 @@ export const consoleSidebarItemNameStyle: CSSProperties = {
 
 /** Item description text in sidebar. */
 export const consoleSidebarItemDescStyle: CSSProperties = {
-  fontSize: 11.5,
+  fontSize: 11,
   lineHeight: 1.35,
   color: 'var(--lk-fg-3)',
   marginTop: 2,

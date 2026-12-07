@@ -29,19 +29,14 @@
 @tailwind utilities;
 
 /* =========================================================================
-   lilka — design tokens (warm-lilac, OKLCH hue 300)
-   Source of truth: mock at ~/Downloads/lilka design/styles/tokens.css.
-   Single codebase
+   lilka — design tokens
 
-   shadcn compatibility:
-     shadcn components consume HSL triplets via hsl(var(--name)). We keep the
-     canonical shadcn token names (--background, --foreground, --primary, ...)
-     and repoint their HSL values onto the warm-lilac palette so shadcn
-     components (dialog, popover, command) render in the same visual system.
+   Single source of truth for the visual system: :root is the light theme and
+   .dark the dark one. Appearance themes override these tokens at runtime;
+   components, CSS modules and the Tailwind bridge only consume them.
 
    Atomic utilities (.lk-btn, .lk-chip, .lk-dot, .lk-kbd, .lk-i) are declared
-   globally below, with `lk-` prefix to avoid collision with Tailwind and
-   shadcn-generated classnames.
+   globally below, with the `lk-` prefix to avoid collisions.
    ========================================================================= */
 
 @layer base {
@@ -237,38 +232,6 @@
     --lk-chat-message-padding: 11px 12px;
     --lk-chat-user-padding: 10px 14px;
 
-    /* -----------------------------------------------------------------
-       shadcn compat — HSL triplets repointed onto slate/monochrome.
-       hue = 240, extremely low saturation.
-       ----------------------------------------------------------------- */
-    --background: 206 37% 96% / 0.72;
-    --foreground: 208 34% 14%;
-
-    --card: 0 0% 100% / 0.7;
-    --card-foreground: 208 34% 14%;
-    --popover: 0 0% 100% / 0.7;
-    --popover-foreground: 208 34% 14%;
-
-    --primary: 206 45% 21%;
-    --primary-foreground: 210 39% 9%;
-
-    --secondary: 207 30% 93% / 0.74;
-    --secondary-foreground: 208 34% 14%;
-
-    --muted: 207 30% 93% / 0.74;
-    --muted-foreground: 208 18% 40%;
-
-    --accent: 207 30% 93% / 0.74;
-    --accent-foreground: 208 34% 14%;
-
-    --destructive: 4 50% 47%;
-    --destructive-foreground: 210 39% 9%;
-
-    --border: 205 29% 88%;
-    --input: 205 29% 88%;
-    --ring: 206 45% 21%;
-
-    --radius: 8px;
   }
 
   .dark {
@@ -311,26 +274,6 @@
     --lk-sh-3: 0 4px 14px oklch(0.04 0.002 240 / 0.5), 0 1px 3px oklch(0.04 0.002 240 / 0.35);
     --lk-sh-pop: 0 12px 32px oklch(0.04 0.002 240 / 0.6), 0 2px 6px oklch(0.04 0.002 240 / 0.35);
 
-    /* shadcn dark */
-    --background: 210 39% 9% / 0.76;
-    --foreground: 206 39% 93%;
-    --card: 209 38% 12% / 0.74;
-    --card-foreground: 206 39% 93%;
-    --popover: 209 38% 12% / 0.74;
-    --popover-foreground: 206 39% 93%;
-    --primary: 205 46% 61%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 208 31% 15% / 0.78;
-    --secondary-foreground: 206 39% 93%;
-    --muted: 208 31% 15% / 0.78;
-    --muted-foreground: 205 16% 62%;
-    --accent: 208 31% 15% / 0.78;
-    --accent-foreground: 206 39% 93%;
-    --destructive: 4 66% 63%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 208 29% 20%;
-    --input: 208 29% 20%;
-    --ring: 205 46% 61%;
   }
 
   * {
@@ -403,12 +346,6 @@ body {
     --lk-bg-2: var(--lk-bg-2-solid);
     --lk-bg-3: var(--lk-bg-3-solid);
     --lk-panel: var(--lk-panel-solid);
-    --background: 206 37% 96%;
-    --card: 0 0% 100%;
-    --popover: 0 0% 100%;
-    --secondary: 207 30% 93%;
-    --muted: 207 30% 93%;
-    --accent: 207 30% 93%;
   }
 
   .dark {
@@ -416,12 +353,6 @@ body {
     --lk-bg-2: var(--lk-bg-2-solid);
     --lk-bg-3: var(--lk-bg-3-solid);
     --lk-panel: var(--lk-panel-solid);
-    --background: 210 39% 9%;
-    --card: 209 38% 12%;
-    --popover: 209 38% 12%;
-    --secondary: 208 31% 15%;
-    --muted: 208 31% 15%;
-    --accent: 208 31% 15%;
   }
 
   .lk-glass-surface,

@@ -51,24 +51,24 @@
   display: grid;
   gap: 4px;
   min-width: 0;
-  font-size: 10.5px;
+  font-size: 10px;
 }
 
 .pickerSelect {
-  font-size: 11.5px;
+  font-size: 11px;
 }
 
 /* The shared .lk-select.lk-control-compact rule is more specific than one class;
    nesting under the label keeps the original inline font-size. */
 .pickerLabel select.pickerSelect {
-  font-size: 11.5px;
+  font-size: 11px;
 }
 
 .branchInput {
   width: 100%;
   height: 30px;
   padding: 2px 8px;
-  font-size: 11.5px;
+  font-size: 11px;
   box-sizing: border-box;
 }
 
@@ -78,7 +78,7 @@
   width: 100%;
   height: 30px;
   padding: 2px 8px;
-  font-size: 11.5px;
+  font-size: 11px;
   box-sizing: border-box;
 }
 

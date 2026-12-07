@@ -1,0 +1,47 @@
+.code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  max-height: 300px;
+  overflow: auto;
+  margin: 0;
+}
+
+.sectionSpacing {
+  margin-block: 12px;
+}
+
+.sectionTop {
+  margin-top: 12px;
+}
+
+.inlineSpacing {
+  margin-block: 10px;
+}
+
+.inlineTop {
+  margin-top: 8px;
+}
+
+.editorTextarea {
+  width: 100%;
+  min-height: 260px;
+  font-family: monospace;
+  margin-block: 8px;
+}
+
+.comparisonGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+
+.conflictGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+}
+
+.checkboxLabel {
+  display: block;
+}

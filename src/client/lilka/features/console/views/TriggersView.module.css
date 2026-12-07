@@ -69,7 +69,7 @@
 }
 
 .triggerName {
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.35;
   font-weight: 600;
   overflow: hidden;
@@ -84,7 +84,7 @@
 }
 
 .triggerTarget {
-  font-size: 10.5px;
+  font-size: 10px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -184,7 +184,7 @@
 }
 
 .summaryValue {
-  font-size: 12.5px;
+  font-size: 12px;
   word-break: break-word;
 }
 
@@ -194,7 +194,7 @@
 }
 
 .hintText {
-  font-size: 10.5px;
+  font-size: 10px;
 }
 
 .emptyPane {

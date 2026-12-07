@@ -80,7 +80,7 @@
 .heroAuthor {
   margin-top: 8px;
   color: var(--lk-fg-3);
-  font-size: 11.5px;
+  font-size: 11px;
 }
 
 .section {
@@ -119,7 +119,7 @@
   margin-top: 4px;
   color: var(--lk-fg);
   font-size: 17px;
-  font-weight: 680;
+  font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -128,7 +128,7 @@
 .metricDetail {
   margin-top: 1px;
   color: var(--lk-fg-3);
-  font-size: 10.5px;
+  font-size: 10px;
 }
 
 .protectedNote {
@@ -140,7 +140,7 @@
   border-radius: var(--lk-r-md);
   background: var(--lk-info-soft);
   color: var(--lk-fg-3);
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
@@ -305,12 +305,12 @@
 }
 
 .toolBadge {
-  font-size: 9.5px;
+  font-size: 10px;
   min-height: 16px;
 }
 
 .toolDescription {
-  font-size: 11.5px;
+  font-size: 11px;
 }
 
 .versionText {
@@ -357,4 +357,17 @@
 
 .appearanceIcon {
   color: var(--lk-accent);
+}
+
+.catalogNoticeRow {
+  padding: 6px 10px;
+}
+
+.catalogLoading {
+  padding: 20px;
+  text-align: center;
+}
+
+.dangerText {
+  color: var(--lk-err);
 }

@@ -6,6 +6,7 @@ import { logicalPayloadUpperBytes } from '@/client/lilka/utils/stream-presentati
 import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
 import type { JournalTranscriptReferencePart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import styles from './MessagesList.module.css';
 
 type Cursor = { afterSequence: number; afterPartIndex: number };
 type JournalPage = {
@@ -113,7 +114,7 @@ function JournalPageView({
             {t('chat.history.journal.page')} {page.parts.length}
           </p>
           {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable transcript must be keyboard-focusable so it can be scrolled with the keyboard */}
-          <pre tabIndex={0} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 400, overflowY: 'auto' }}>
+          <pre tabIndex={0} className={styles.pre}>
             {JSON.stringify(page.parts, null, 2)}
           </pre>
         </>

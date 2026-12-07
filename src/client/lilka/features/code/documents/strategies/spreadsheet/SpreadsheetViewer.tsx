@@ -1,75 +1,18 @@
-import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
+import { rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { bookTypeForExtension, buildWorkbookBytes, columnLetter, type EditableSheet, formatCell, parseWorkbook } from '../../spreadsheet';
 import type { DocumentViewerProps } from '../../types';
 import { buildWorkspaceAssetUrl } from '../../useWorkspaceAssetUrl';
+import styles from './SpreadsheetViewer.module.css';
 
 const INITIAL_ROW_LIMIT = 500;
 const ROW_LIMIT_STEP = 500;
-
-const rootStyle: CSSProperties = { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: 'var(--lk-bg)', color: 'var(--lk-fg)' };
-const toolbarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '6px 10px',
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  flexWrap: 'wrap',
-};
-const tabsBarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'stretch',
-  gap: 2,
-  padding: '0 8px',
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  overflowX: 'auto',
-  minHeight: 32,
-};
-const tableWrapStyle: CSSProperties = { flex: 1, minHeight: 0, overflow: 'auto', background: 'var(--lk-bg)' };
-const tableStyle: CSSProperties = { borderCollapse: 'collapse', fontFamily: 'var(--lk-ff-mono)', fontSize: 12, width: 'max-content', minWidth: '100%' };
-const headCellStyle: CSSProperties = {
-  position: 'sticky',
-  top: 0,
-  zIndex: 'var(--lk-z-sticky)',
-  background: 'var(--lk-bg-3)',
-  color: 'var(--lk-fg-3)',
-  border: '1px solid var(--lk-border)',
-  padding: '3px 8px',
-  fontWeight: 600,
-  textAlign: 'center',
-  minWidth: 48,
-};
-const rowHeadStyle: CSSProperties = {
-  background: 'var(--lk-bg-3)',
-  color: 'var(--lk-fg-3)',
-  border: '1px solid var(--lk-border)',
-  padding: '3px 8px',
-  textAlign: 'right',
-  fontWeight: 600,
-  position: 'sticky',
-  left: 0,
-  zIndex: 'var(--lk-z-sticky)',
-};
-const cellStyle: CSSProperties = { border: '1px solid var(--lk-border)', padding: 0, minWidth: 80, maxWidth: 360 };
-const cellTextStyle: CSSProperties = { padding: '3px 8px', whiteSpace: 'pre', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--lk-fg-2)' };
-const inputStyle: CSSProperties = {
-  width: '100%',
-  minWidth: 80,
-  border: 0,
-  background: 'transparent',
-  color: 'var(--lk-fg)',
-  fontFamily: 'var(--lk-ff-mono)',
-  fontSize: 12,
-  padding: '3px 8px',
-};
-const messageStyle: CSSProperties = { margin: 'auto', maxWidth: 420, textAlign: 'center', padding: 24, fontSize: 13, color: 'var(--lk-fg-3)' };
 
 export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
   const [sheets, setSheets] = useState<EditableSheet[] | null>(null);
@@ -177,22 +120,23 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
   }, [editing, handleSave]);
 
   return (
-    <div style={rootStyle}>
-      <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.spreadsheet.tools.02b911')}>
-        <Text as="span" tone="accent" style={{ display: 'inline-flex' }}>
+    <div className={styles.root}>
+      <div className={styles.toolbar} role="toolbar" aria-label={uiText('code.spreadsheet.tools.02b911')}>
+        <Text as="span" tone="accent" className={styles.titleIcon}>
           <Icon name="Grid" size="sm" />
         </Text>
         <Text
-          as="span" size={13} weight={600} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 260 }}
+          as="span" size={13} weight={600} className={styles.title}
           title={ctx.descriptor.name}
         >
           {ctx.descriptor.name}
         </Text>
-        <div style={{ display: 'inline-flex', border: '1px solid var(--lk-border)', borderRadius: 6, overflow: 'hidden' }}>
+        <div className={styles.modeToggle}>
           <Button
             type="button"
             variant="ghost"
             size="sm"
+            className={styles.modeButton}
             style={{ borderRadius: 0, background: !editing ? 'var(--lk-accent-soft)' : 'transparent', color: !editing ? 'var(--lk-accent)' : 'var(--lk-fg-2)' }}
             onClick={() => setEditing(false)}
             aria-pressed={!editing}
@@ -204,6 +148,7 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
               type="button"
               variant="ghost"
               size="sm"
+              className={styles.modeButton}
               style={{ borderRadius: 0, background: editing ? 'var(--lk-accent-soft)' : 'transparent', color: editing ? 'var(--lk-accent)' : 'var(--lk-fg-2)' }}
               onClick={() => setEditing(true)}
               aria-pressed={editing}
@@ -225,7 +170,7 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
             </Button>
           </>
         )}
-        <div style={{ flex: 1 }} />
+        <div className={styles.spacer} />
         <Button
           type="button"
           variant="ghost"
@@ -240,13 +185,18 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
       </div>
 
       {editing && (
-        <Text role="note" as="div" size={12} tone="muted" style={{ padding: '8px 12px' }}>
+        <Text role="note" as="div" size={12} tone="muted" className={styles.note}>
           {uiText('code.spreadsheet.formulaLimitations')}
         </Text>
       )}
 
       {sheets && sheets.length > 0 && !error ? (
-        <div style={tabsBarStyle} role="tablist" aria-label={uiText('components.spreadsheets.20bd38')}>
+        <div
+          className={styles.tabsBar}
+          role="tablist"
+          aria-label={uiText('components.spreadsheets.20bd38')}
+          onKeyDown={(event) => rovingFocusOnKeyDown(event, { horizontal: true })}
+        >
           {sheets.map((sheet, index) => {
             const active = index === activeSheet;
             return (
@@ -257,19 +207,12 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
                 aria-selected={active}
                 onClick={() => setActiveSheet(index)}
                 title={sheet.name}
+                className={styles.tabButton}
                 style={{
-                  border: 0,
                   borderTop: active ? '2px solid var(--lk-accent)' : '2px solid transparent',
                   background: active ? 'var(--lk-bg)' : 'transparent',
                   color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                  padding: '0 14px',
-                  cursor: 'pointer',
-                  fontSize: 12,
                   fontWeight: active ? 600 : 400,
-                  maxWidth: 220,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
                 }}
               >
                 {sheet.name || uiText('code.sheet.1e8665', { value0: index + 1 })}
@@ -280,21 +223,21 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
       ) : null}
 
       {loading ? (
-        <div style={messageStyle}>{uiText('code.loading.spreadsheet.1cd2a5')}</div>
+        <div className={styles.message}>{uiText('code.loading.spreadsheet.1cd2a5')}</div>
       ) : error ? (
-        <div style={{ ...messageStyle, color: 'var(--lk-err)' }}>{error}</div>
+        <div className={styles.message} style={{ color: 'var(--lk-err)' }}>{error}</div>
       ) : !sheets || sheets.length === 0 ? (
-        <div style={messageStyle}>{uiText('code.this.spreadsheet.is.empty.58bbb8')}</div>
+        <div className={styles.message}>{uiText('code.this.spreadsheet.is.empty.58bbb8')}</div>
       ) : (
-        <div style={tableWrapStyle}>
-          <table style={tableStyle}>
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
             <thead>
               <tr>
-                <th style={{ ...headCellStyle, left: 0, zIndex: 'calc(var(--lk-z-sticky) + 1)', minWidth: 44 }} scope="col">
+                <th className={`${styles.headCell} ${styles.cornerCell}`} scope="col">
                   #
                 </th>
                 {columns.map((col) => (
-                  <th key={`h-${col}`} style={headCellStyle} scope="col">
+                  <th key={`h-${col}`} className={styles.headCell} scope="col">
                     {columnLetter(col)}
                   </th>
                 ))}
@@ -306,20 +249,20 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
                 return (
                   // biome-ignore lint/suspicious/noArrayIndexKey: spreadsheet rows are positional; the grid remounts per sheet
                   <tr key={`r-${rowIndex}`} style={{ background: zebra ? 'var(--lk-bg-2)' : 'transparent' }}>
-                    <th scope="row" style={rowHeadStyle}>
+                    <th scope="row" className={styles.rowHead}>
                       {rowIndex + 1}
                     </th>
                     {columns.map((col) => (
-                      <td key={`c-${col}`} style={cellStyle}>
+                      <td key={`c-${col}`} className={styles.cell}>
                         {editing ? (
                           <input
-                            style={inputStyle}
+                            className={styles.cellInput}
                             value={formatCell(row[col] ?? '')}
                             onChange={(event) => updateCell(rowIndex, col, event.target.value)}
                             aria-label={uiText('code.cell.7565cb', { value0: columnLetter(col), value1: rowIndex + 1 })}
                           />
                         ) : (
-                          <div style={cellTextStyle}>{formatCell(row[col] ?? '')}</div>
+                          <div className={styles.cellText}>{formatCell(row[col] ?? '')}</div>
                         )}
                       </td>
                     ))}

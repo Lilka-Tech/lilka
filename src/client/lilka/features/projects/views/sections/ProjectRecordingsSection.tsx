@@ -1,10 +1,11 @@
 import { type CSSProperties, useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
-import { EditorialBadge, EditorialPanel, EditorialScopeBar, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
+import { EditorialPanel, EditorialScopeBar, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
@@ -28,7 +29,7 @@ import { globalRecordingSessionManager } from '../../state/globalRecordingSessio
 import { Inline } from '@/client/lilka/components/ui/layout';
 
 const cardTitleStyle: CSSProperties = {
-  fontSize: 13.5,
+  fontSize: 13,
   fontWeight: 600,
   color: 'var(--lk-fg)',
   lineHeight: 1.35,
@@ -94,7 +95,7 @@ function RecordingTranscriptDrawer({ recordingId, projectId, onSaved }: { record
   return (
     <EditorialPanel
       title={<span className={editorialStyles.mono}>{uiText('paths.transcriptMd')}</span>}
-      badge={<EditorialBadge tone={dirty ? 'warn' : 'ok'}>{dirty ? 'Alterado' : 'Salvo'}</EditorialBadge>}
+      badge={<Chip tone={dirty ? 'run' : 'ok'}>{dirty ? 'Alterado' : 'Salvo'}</Chip>}
       actions={
         <Button
           size="sm"
@@ -278,8 +279,8 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
                       {rec.name}
                     </div>
                     <div style={{ ...harnessScopeChipsStyle, marginTop: 6 }}>
-                      <EditorialBadge tone="neutral">{project?.name ?? uiText('console.this.project.1bdb3a')}</EditorialBadge>
-                      <EditorialBadge tone={rec.hasTranscript ? 'ok' : 'neutral'}>{rec.hasTranscript ? 'transcript.md ✓' : 'Sem transcrição'}</EditorialBadge>
+                      <Chip tone="default">{project?.name ?? uiText('console.this.project.1bdb3a')}</Chip>
+                      <Chip tone={rec.hasTranscript ? 'ok' : 'default'}>{rec.hasTranscript ? 'transcript.md ✓' : 'Sem transcrição'}</Chip>
                     </div>
                   </div>
                   <button

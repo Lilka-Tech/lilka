@@ -1,71 +1,14 @@
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { useActiveParentConversationId, useSideChatTargets } from '@/client/lilka/features/chat/sideChatTargets';
 import { t as uiText } from '@/client/lilka/i18n';
 import { DIFF_COMMENT_POPOVER_WIDTH } from './diffSelectionModel';
+import styles from './DiffSelectionCommentPopover.module.css';
 
 /** Where a selection comment should be delivered. */
 export type CommentTarget = { kind: 'main' } | { kind: 'side'; conversationId: string } | { kind: 'side-new' };
-
-const selectStyle: CSSProperties = {
-  width: '100%',
-  height: 30,
-  boxSizing: 'border-box',
-  padding: '0 8px',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg)',
-  fontFamily: 'var(--lk-ff-sans)',
-  fontSize: 12,
-  marginBottom: 8,
-};
-
-const popoverStyle: CSSProperties = {
-  position: 'fixed',
-  zIndex: 'var(--lk-z-tooltip)',
-  width: DIFF_COMMENT_POPOVER_WIDTH,
-  maxWidth: 'calc(100vw - 24px)',
-  boxSizing: 'border-box',
-  padding: 10,
-  border: '1px solid color-mix(in oklab, var(--lk-accent) 28%, var(--lk-border))',
-  borderRadius: 10,
-  background: 'var(--lk-panel)',
-  boxShadow: 'var(--lk-sh-pop)',
-  pointerEvents: 'auto',
-};
-
-const textareaStyle: CSSProperties = {
-  width: '100%',
-  minHeight: 76,
-  maxHeight: 180,
-  resize: 'vertical',
-  boxSizing: 'border-box',
-  padding: '9px 11px',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg)',
-  fontFamily: 'var(--lk-ff-sans)',
-  fontSize: 12,
-  lineHeight: 1.5,
-  outline: 'none',
-};
-
-const iconButtonBaseStyle: CSSProperties = {
-  display: 'inline-grid',
-  placeItems: 'center',
-  width: 30,
-  height: 30,
-  padding: 0,
-  borderRadius: 8,
-  cursor: 'pointer',
-  border: '1px solid var(--lk-border)',
-  background: 'transparent',
-  color: 'var(--lk-fg-2)',
-};
 
 export function DiffSelectionCommentPopover({
   top,
@@ -126,14 +69,15 @@ export function DiffSelectionCommentPopover({
         event.preventDefault();
         onCancel();
       }}
-      style={{ ...popoverStyle, top, left }}
+      style={{ position: 'fixed', top, left, width: DIFF_COMMENT_POPOVER_WIDTH }}
+      className={styles.popover}
     >
       {showTargetPicker ? (
         <select
           aria-label={uiText('sideChats.send.target.aria')}
           value={targetValue}
           onChange={(event) => setTargetValue(event.target.value)}
-          style={selectStyle}
+          className={styles.select}
         >
           <option value="main">{uiText('sideChats.send.to.main')}</option>
           {sideChats.map((target) => (
@@ -164,9 +108,9 @@ export function DiffSelectionCommentPopover({
         }}
         placeholder={uiText('components.comment.on.the.selected.text.23c41e')}
         aria-label={uiText('chat.comment.on.a03f21', { value0: filePath, value1: line })}
-        style={textareaStyle}
+        className={styles.textarea}
       />
-      <Inline gap={6} align="center" justify="between" style={{ marginTop: 8 }}>
+      <Inline gap={6} align="center" justify="between" className={styles.footer}>
         <div>
           {editing && onDelete ? (
             <button
@@ -174,7 +118,7 @@ export function DiffSelectionCommentPopover({
               onClick={onDelete}
               aria-label={uiText('chat.delete.8e7c13')}
               title={uiText('chat.delete.8e7c13')}
-              style={{ ...iconButtonBaseStyle, borderColor: 'color-mix(in oklab, var(--lk-err) 35%, var(--lk-border))', color: 'var(--lk-err)' }}
+              className={`${styles.iconButton} ${styles.deleteButton}`}
             >
               <Icon name="Trash" size="sm" />
             </button>
@@ -186,7 +130,7 @@ export function DiffSelectionCommentPopover({
             onClick={onCancel}
             aria-label={uiText('components.cancel.c111e0')}
             title={uiText('components.cancel.c111e0')}
-            style={iconButtonBaseStyle}
+            className={styles.iconButton}
           >
             <Icon name="X" size="sm" />
           </button>
@@ -196,11 +140,9 @@ export function DiffSelectionCommentPopover({
             onClick={() => onSubmit(resolveTarget())}
             aria-label={editing ? uiText('chat.save.93bf2d') : uiText('chat.add.to.chat.a253ae')}
             title={editing ? uiText('chat.save.93bf2d') : uiText('chat.add.to.chat.a253ae')}
+            className={`${styles.iconButton} ${styles.submitButton}`}
             style={{
-              ...iconButtonBaseStyle,
-              border: '1px solid transparent',
               background: canSubmit ? 'var(--lk-accent)' : 'color-mix(in oklab, var(--lk-accent) 30%, var(--lk-bg-3))',
-              color: 'var(--lk-on-accent, white)',
               cursor: canSubmit ? 'pointer' : 'not-allowed',
               opacity: canSubmit ? 1 : 0.6,
             }}

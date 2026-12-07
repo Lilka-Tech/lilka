@@ -14,7 +14,7 @@ const previewStyle: CSSProperties = {
   borderRadius: 8,
   border: '1px solid var(--lk-divider)',
   background: 'var(--lk-bg)',
-  fontSize: 11.5,
+  fontSize: 11,
   fontFamily: 'var(--lk-ff-mono)',
   color: 'var(--lk-fg-2)',
   whiteSpace: 'pre-wrap',

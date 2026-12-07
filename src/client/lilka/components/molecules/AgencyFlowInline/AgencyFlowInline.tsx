@@ -4,6 +4,7 @@ import { Icon } from '../../atoms/Icon';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './AgencyFlowInline.module.css';
 
 export interface AgencyFlowInlineProps {
   /** Agency display name (muted label on the left). */
@@ -19,65 +20,6 @@ export interface AgencyFlowInlineProps {
   /** Optional aggregate duration rendered on the right (mono). */
   metrics?: { duration: string };
 }
-
-const agencyFlowShellStyle = {
-  margin: 0,
-  padding: '10px 12px',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  flexWrap: 'wrap',
-  minWidth: 0,
-  minInlineSize: 0,
-} as const;
-
-const agencyNameStyle = {
-  minWidth: 0,
-  maxWidth: 'min(36ch, 100%)',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-} as const;
-
-const agentListStyle = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'flex-end',
-  gap: 6,
-  flexWrap: 'wrap',
-  minWidth: 0,
-  flex: '1 1 220px',
-  listStyle: 'none',
-  margin: 0,
-  padding: 0,
-} as const;
-
-const connectorStyle = {
-  width: 20,
-  minWidth: 12,
-  height: 1,
-  flex: '0 0 auto',
-} as const;
-
-const emptyAgentStyle = {
-  padding: '3px 8px',
-  borderRadius: 999,
-  background: 'var(--lk-bg-3)',
-  minHeight: 24,
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 5,
-  maxWidth: '100%',
-} as const;
-
-const metricStyle = {
-  fontFamily: 'var(--lk-ff-mono)',
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  maxWidth: '24ch',
-} as const;
 
 /**
  * AgencyFlowInline - horizontal agency progress strip with chip-per-agent
@@ -104,15 +46,15 @@ export function AgencyFlowInline({ agencyName, agents, activeIdx, metrics }: Age
         value0: normalizedAgencyName,
         value1: hasAgents ? agencyStatus : uiText('components.no.agents.configured.38d920'),
       })}
-      style={agencyFlowShellStyle}
+      className={styles.shell}
     >
-      <Icon name="Agency" size="sm" style={{ color: 'var(--lk-accent)', flex: '0 0 auto' }} />
-      <Text as="span" size={11} tone="muted" style={agencyNameStyle} title={normalizedAgencyName}>
+      <Icon name="Agency" size="sm" className={styles.agencyIcon} />
+      <Text as="span" size={11} tone="muted" className={styles.agencyName} title={normalizedAgencyName}>
         {normalizedAgencyName}
       </Text>
 
       {hasAgents ? (
-        <ul style={agentListStyle}>
+        <ul className={styles.agentList}>
           {normalizedAgents.map((agentName, index) => {
             const done = index < boundedActiveIdx;
             const active = index === boundedActiveIdx;
@@ -125,35 +67,19 @@ export function AgencyFlowInline({ agencyName, agents, activeIdx, metrics }: Age
                 : uiText('components.waiting.74ed7e');
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: agents list is stable per render
-              <Inline as="li" key={`${index}-${agentName}`} gap={6} align="center" style={{ minWidth: 0 }}>
+              <Inline as="li" key={`${index}-${agentName}`} gap={6} align="center" className={styles.agentItem}>
                 {index > 0 && (
                   <div
                     aria-hidden="true"
-                    style={{
-                      ...connectorStyle,
-                      background: index <= boundedActiveIdx ? 'var(--lk-ok)' : 'var(--lk-border-strong)',
-                    }}
+                    className={styles.connector} style={{ background: index <= boundedActiveIdx ? 'var(--lk-ok)' : 'var(--lk-border-strong)' }}
                   />
                 )}
                 <div
                   title={`${agentName}: ${statusLabel}`}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    padding: '3px 8px',
-                    borderRadius: 999,
-                    background: chipBg,
-                    color: chipFg,
-                    fontSize: 11,
-                    fontWeight: 600,
-                    minHeight: 24,
-                    minWidth: 0,
-                    maxWidth: 'min(28ch, 100%)',
-                  }}
+                  className={styles.chip} style={{ background: chipBg, color: chipFg }}
                 >
                   {done ? <Icon name="Check" size="sm" /> : active ? <Dot status="run" /> : <Dot status="idle" />}
-                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{agentName}</span>
+                  <span className={styles.agentName}>{agentName}</span>
                 </div>
               </Inline>
             );
@@ -161,23 +87,20 @@ export function AgencyFlowInline({ agencyName, agents, activeIdx, metrics }: Age
 
           <li
             aria-hidden="true"
-            style={{
-              ...connectorStyle,
-              background: boundedActiveIdx >= normalizedAgents.length ? 'var(--lk-ok)' : 'var(--lk-border-strong)',
-            }}
+            className={styles.connector} style={{ background: boundedActiveIdx >= normalizedAgents.length ? 'var(--lk-ok)' : 'var(--lk-border-strong)' }}
           />
         </ul>
       ) : (
-        <div style={agentListStyle}>
-          <Text as="span" size={11} weight={600} tone="muted" style={emptyAgentStyle} title={uiText('components.no.agents.configured.59ca77')}>
+        <div className={styles.agentList}>
+          <Text as="span" size={11} weight={600} tone="muted" className={styles.emptyAgent} title={uiText('components.no.agents.configured.59ca77')}>
             <Dot status="idle" />
-            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{uiText('components.no.agents.ed6351')}</span>
+            <span className={styles.agentName}>{uiText('components.no.agents.ed6351')}</span>
           </Text>
         </div>
       )}
 
       {metrics && (
-        <Text as="div" size={11} tone="muted" style={metricStyle} title={uiText('components.duration.5f4f58', { value0: metrics.duration })}>
+        <Text as="div" size={11} tone="muted" className={styles.metric} title={uiText('components.duration.5f4f58', { value0: metrics.duration })}>
           {metrics.duration}
         </Text>
       )}

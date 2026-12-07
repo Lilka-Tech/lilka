@@ -65,7 +65,7 @@ const menuItemStyle: CSSProperties = {
   border: 0,
   background: 'transparent',
   color: 'var(--lk-fg)',
-  fontSize: 12.5,
+  fontSize: 12,
   fontWeight: 600,
   cursor: 'pointer',
   textAlign: 'left',

@@ -125,8 +125,8 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
             border: '1px solid var(--lk-border)',
             borderRadius: 6,
             background: 'transparent',
-            fontSize: 11.5,
-            fontWeight: 550,
+            fontSize: 11,
+            fontWeight: 600,
             cursor: 'pointer',
             textOverflow: 'ellipsis',
           }}
@@ -149,7 +149,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
         <Icon
           name="Chev"
           size="sm"
-          style={{ position: 'absolute', right: 7, width: 10, height: 10, color: 'var(--lk-fg-3)', opacity: 0.6, pointerEvents: 'none' }}
+          className={styles.compactChevron}
         />
       </Inline>
     );

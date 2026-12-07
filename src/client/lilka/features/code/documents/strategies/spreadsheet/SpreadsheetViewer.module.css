@@ -1,0 +1,147 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--lk-bg);
+  color: var(--lk-fg);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  flex-wrap: wrap;
+}
+
+.titleIcon {
+  display: inline-flex;
+}
+
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 260px;
+}
+
+.modeToggle {
+  display: inline-flex;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.note {
+  padding: 8px 12px;
+}
+
+.tabsBar {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  overflow-x: auto;
+  min-height: 32px;
+}
+
+.tabButton {
+  border: 0;
+  padding: 0 14px;
+  cursor: pointer;
+  font-size: 12px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tableWrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--lk-bg);
+}
+
+.table {
+  border-collapse: collapse;
+  font-family: var(--lk-ff-mono);
+  font-size: 12px;
+  width: max-content;
+  min-width: 100%;
+}
+
+.headCell {
+  position: sticky;
+  top: 0;
+  z-index: var(--lk-z-sticky);
+  background: var(--lk-bg-3);
+  color: var(--lk-fg-3);
+  border: 1px solid var(--lk-border);
+  padding: 3px 8px;
+  font-weight: 600;
+  text-align: center;
+  min-width: 48px;
+}
+
+.cornerCell {
+  left: 0;
+  z-index: calc(var(--lk-z-sticky) + 1);
+  min-width: 44px;
+}
+
+.rowHead {
+  background: var(--lk-bg-3);
+  color: var(--lk-fg-3);
+  border: 1px solid var(--lk-border);
+  padding: 3px 8px;
+  text-align: right;
+  font-weight: 600;
+  position: sticky;
+  left: 0;
+  z-index: var(--lk-z-sticky);
+}
+
+.cell {
+  border: 1px solid var(--lk-border);
+  padding: 0;
+  min-width: 80px;
+  max-width: 360px;
+}
+
+.cellText {
+  padding: 3px 8px;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--lk-fg-2);
+}
+
+.cellInput {
+  width: 100%;
+  min-width: 80px;
+  border: 0;
+  background: transparent;
+  color: var(--lk-fg);
+  font-family: var(--lk-ff-mono);
+  font-size: 12px;
+  padding: 3px 8px;
+}
+
+.message {
+  margin: auto;
+  max-width: 420px;
+  text-align: center;
+  padding: 24px;
+  font-size: 13px;
+  color: var(--lk-fg-3);
+}
