@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, type RefObject, useEffect, useId, useMemo, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useId, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { type AttachmentItem, AttachmentPicker } from '@/client/lilka/components/molecules/AttachmentPicker';
@@ -13,6 +13,7 @@ import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
+import styles from './AgencyTaskCreateForm.module.css';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
@@ -49,55 +50,6 @@ export interface AgencyTaskCreateFormProps {
   onCreated?: (task: TaskLike, options?: { stayOnForm?: boolean; openNewConversation?: boolean }) => void;
   onError?: (message: string) => void;
 }
-
-const shellStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-panel-solid)',
-  boxShadow: 'var(--lk-sh-1)',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12,
-};
-
-const fieldGridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
-  gap: 10,
-};
-
-const labelTextStyle: CSSProperties = {
-  fontSize: 10.5,
-  color: 'var(--lk-fg-3)',
-  fontWeight: 700,
-  textTransform: 'uppercase',
-  lineHeight: 1.35,
-};
-
-const helpTextStyle: CSSProperties = {
-  fontSize: 11.5,
-  lineHeight: 1.45,
-  color: 'var(--lk-fg-3)',
-  overflowWrap: 'anywhere',
-};
-
-const modeButtonStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 'min(100%, 96px)',
-  minHeight: 44,
-  padding: '7px 10px',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-bg)',
-  color: 'var(--lk-fg-3)',
-  cursor: 'pointer',
-  fontSize: 12,
-  fontWeight: 650,
-  fontFamily: 'var(--lk-ff)',
-  lineHeight: 1.25,
-  textAlign: 'center',
-  overflowWrap: 'anywhere',
-};
 
 export function AgencyTaskCreateForm({ ...props }: AgencyTaskCreateFormProps) {
   const sharedKanban = useOptionalAgencyKanban();
@@ -273,41 +225,22 @@ function AgencyTaskCreateFormContent({
 
   return (
     <div
+      className={styles.shell}
       style={{
-        ...shellStyle,
         minWidth: 0,
         padding: isInlineDock ? 0 : 14,
-        border: isInlineDock ? 'none' : shellStyle.border,
-        background: isInlineDock ? 'transparent' : shellStyle.background,
-        boxShadow: isInlineDock ? 'none' : shellStyle.boxShadow,
+        border: isInlineDock ? 'none' : undefined,
+        background: isInlineDock ? 'transparent' : undefined,
+        boxShadow: isInlineDock ? 'none' : undefined,
         opacity: disabled ? 0.65 : 1,
       }}
       aria-busy={createTask.isPending}
     >
       {!isInlineDock && (
         <Inline gap={8} align="center">
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div
-              style={{
-                fontSize: 12.5,
-                fontWeight: 750,
-                color: 'var(--lk-fg)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {agencyName || uiText('components.agency.0a20ba')}
-            </div>
-            <div
-              style={{
-                fontSize: 10.5,
-                color: 'var(--lk-fg-3)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
+          <div className={styles.headerText}>
+            <div className={styles.title}>{agencyName || uiText('components.agency.0a20ba')}</div>
+            <div className={styles.subtitle}>
               {uiText('components.workflow.6f4b60')} {currentVersionLabel}
             </div>
           </div>
@@ -329,7 +262,7 @@ function AgencyTaskCreateFormContent({
           alignItems: isInlineDock ? 'stretch' : undefined,
         }}
       >
-        {!isInlineDock && <span style={labelTextStyle}>{uiText('task-workflow.main.input.ae011a')}</span>}
+        {!isInlineDock && <span className={styles.labelText}>{uiText('task-workflow.main.input.ae011a')}</span>}
         <textarea
           ref={textareaRef}
           value={input}
@@ -350,7 +283,7 @@ function AgencyTaskCreateFormContent({
           }}
         />
         {isInlineDock && !sidebarDock && (
-          <Inline gap={8} align="stretch" wrap style={{ alignSelf: 'stretch' }}>
+          <Inline gap={8} align="stretch" wrap className={styles.stretchSelf}>
             {showLocalOverride && (
               <Button
                 variant="ghost"
@@ -358,7 +291,7 @@ function AgencyTaskCreateFormContent({
                 disabled={!canAutoStart}
                 onClick={() => submit(true, { executionVenue: 'local' })}
                 aria-describedby={localError ? errorId : undefined}
-                style={{ flex: 1, minWidth: 120 }}
+                className={styles.runLocalButton}
               >
                 {uiText('task-workflow.run.locally.short')}
               </Button>
@@ -369,19 +302,19 @@ function AgencyTaskCreateFormContent({
               disabled={!canAutoStart}
               onClick={() => submit(true)}
               aria-describedby={localError ? errorId : undefined}
-              style={{ flex: 1, minWidth: 132 }}
+              className={styles.runButton}
             >
               <Icon name="Play" size="sm" /> {createTask.isPending ? uiText('components.running.46c6dc') : uiText('task-workflow.run.task.7579ac')}
             </Button>
           </Inline>
         )}
         {!isInlineDock && (
-          <span id={inputHelpId} style={helpTextStyle}>
+          <span id={inputHelpId} className={styles.helpText}>
             {uiText('task-workflow.can.be.left.empty.the.task.will.start.with.925d29')}
           </span>
         )}
         {!isInlineDock && attachments.length > 0 && (
-          <Inline gap={6} align="stretch" wrap style={{ marginTop: 4 }}>
+          <Inline gap={6} align="stretch" wrap className={styles.attachmentsRow}>
             {attachments.map((a) => (
               <FileAttachmentChip
                 key={a.id}
@@ -393,7 +326,7 @@ function AgencyTaskCreateFormContent({
           </Inline>
         )}
         {!isInlineDock && (
-          <div style={{ marginTop: 4 }}>
+          <div className={styles.attachmentPickerRow}>
             <AttachmentPicker filesOnly disabled={controlsDisabled} onAttachmentsSelected={(next) => setAttachments((prev) => [...prev, ...next])} />
           </div>
         )}
@@ -405,9 +338,9 @@ function AgencyTaskCreateFormContent({
           aria-label={uiText('task-workflow.configure.execution.and.attachments.a0b790')}
           radius={10}
           tone="solid"
-          style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 14 }}
+          className={styles.sidebarPanel}
         >
-          <Text as="div" size={13} weight={700} tone="default" style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+          <Text as="div" size={13} weight={700} tone="default" className={styles.sidebarPanelTitle}>
             <Icon name="Settings" size="sm" /> {uiText('task-workflow.execution.and.attachments.2a72cd')}
           </Text>
           {attachments.length > 0 && (
@@ -431,37 +364,14 @@ function AgencyTaskCreateFormContent({
                 aria-checked={isolatedWorkspace}
                 disabled={controlsDisabled}
                 onClick={() => setIsolatedWorkspace((value) => !value)}
-                style={{
-                  height: 28,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 7,
-                  padding: '0 8px',
-                  border: `1px solid ${isolatedWorkspace ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-                  borderRadius: 6,
-                  background: isolatedWorkspace ? 'var(--lk-accent-soft)' : 'transparent',
-                  color: isolatedWorkspace ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                  cursor: controlsDisabled ? 'not-allowed' : 'pointer',
-                  fontSize: 11,
-                  fontWeight: 650,
-                }}
+                className={styles.worktreeSwitch}
+                data-checked={isolatedWorkspace}
+                data-disabled={controlsDisabled}
               >
-                <Icon name="Git" size="sm" style={{ width: 13, height: 13 }} />
+                <Icon name="Git" size="sm" className={styles.icon13} />
                 <span>{uiText('components.separate.worktree.25fb9a')}</span>
-                <span
-                  aria-hidden
-                  style={{
-                    width: 24,
-                    height: 14,
-                    padding: 2,
-                    borderRadius: 999,
-                    boxSizing: 'border-box',
-                    background: isolatedWorkspace ? 'var(--lk-accent)' : 'var(--lk-bg-4)',
-                    display: 'flex',
-                    justifyContent: isolatedWorkspace ? 'flex-end' : 'flex-start',
-                  }}
-                >
-                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'white' }} />
+                <span aria-hidden className={styles.switchTrack} data-checked={isolatedWorkspace}>
+                  <span className={styles.switchKnob} />
                 </span>
               </button>
             ) : null}
@@ -470,19 +380,18 @@ function AgencyTaskCreateFormContent({
                   <label
                     key={repository.repositoryPath}
                     title={repository.repositoryRelativePath}
-                    style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0, maxWidth: 220 }}
+                    className={styles.branchLabel}
                   >
                     {worktrees.repositories.length > 1 ? (
-                      <Text as="span" size={10} tone="muted" style={{ maxWidth: 70, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <Text as="span" size={10} tone="muted" className={styles.branchName}>
                         {repository.repositoryRelativePath}
                       </Text>
                     ) : null}
                     <select
-                      className="lk-select lk-control-compact"
+                      className={`lk-select lk-control-compact ${styles.branchSelect}`}
                       aria-label={`${uiText('chat.worktreeBaseTitle')} · ${repository.repositoryRelativePath}`}
                       value={(workspacePaths[repository.repositoryPath] ?? '').replace(/^__new__:/, '')}
                       onChange={(event) => setWorkspacePaths((current) => ({ ...current, [repository.repositoryPath]: `__new__:${event.target.value}` }))}
-                      style={{ height: 28, minHeight: 28, minWidth: 110, maxWidth: 150, paddingBlock: 0, fontSize: 11 }}
                     >
                       {repository.branches.map((branch) => (
                         <option key={branch} value={branch}>
@@ -494,35 +403,23 @@ function AgencyTaskCreateFormContent({
                 ))
               : null}
           </Inline>
-          <div style={{ borderTop: '1px solid var(--lk-border)', paddingTop: 8, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+          <div className={styles.advancedSection}>
             <button
               type="button"
               aria-expanded={taskAdvancedOpen}
               onClick={() => setTaskAdvancedOpen((value) => !value)}
-              style={{
-                width: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '2px 0',
-                border: 0,
-                background: 'transparent',
-                color: 'var(--lk-fg-2)',
-                cursor: 'pointer',
-                font: 'inherit',
-                fontWeight: 650,
-                textAlign: 'left',
-              }}
+              className={styles.advancedToggle}
             >
               <Icon
                 name="Chev"
                 size="sm"
-                style={{ width: 14, height: 14, transform: taskAdvancedOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 140ms ease' }}
+                className={styles.advancedChevron}
+                style={{ transform: taskAdvancedOpen ? 'rotate(0deg)' : 'rotate(-90deg)' }}
               />
               <span>{uiText('task-workflow.advanced.options.short')}</span>
             </button>
             {taskAdvancedOpen ? (
-              <div style={{ paddingTop: 9 }}>
+              <div className={styles.advancedBody}>
                 <AdvancedTaskOptions
                   formId={formId}
                   startMode={startMode}
@@ -547,33 +444,11 @@ function AgencyTaskCreateFormContent({
           </div>
         </Panel>
       ) : isInlineDock ? (
-        <details
-          style={{
-            fontSize: 12,
-            color: 'var(--lk-fg-3)',
-            border: '1px solid var(--lk-border)',
-            borderRadius: 8,
-            background: 'var(--lk-bg)',
-          }}
-        >
-          <summary
-            style={{
-              cursor: 'pointer',
-              fontWeight: 650,
-              color: 'var(--lk-fg-2)',
-              padding: '9px 11px',
-            }}
-          >
+        <details className={styles.dockDetails}>
+          <summary className={styles.dockSummary}>
             {uiText('task-workflow.configure.execution.and.attachments.a0b790')}
           </summary>
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-              padding: '2px 11px 11px',
-            }}
-          >
+          <div className={styles.dockBody}>
             {attachments.length > 0 && (
               <Inline gap={6} align="stretch" wrap>
                 {attachments.map((a) => (
@@ -629,60 +504,27 @@ function AgencyTaskCreateFormContent({
       )}
 
       {!sidebarDock && worktrees?.repositories.length ? (
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-            padding: 10,
-            border: '1px solid var(--lk-border)',
-            borderRadius: 10,
-            background: isolatedWorkspace ? 'color-mix(in oklab, var(--lk-accent) 7%, var(--lk-bg-2))' : 'var(--lk-bg-2)',
-          }}
-        >
+        <div className={styles.worktreeCard} data-checked={isolatedWorkspace}>
           <button
             type="button"
             role="switch"
             aria-checked={isolatedWorkspace}
             disabled={controlsDisabled}
             onClick={() => setIsolatedWorkspace((value) => !value)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              width: '100%',
-              padding: 0,
-              border: 0,
-              background: 'transparent',
-              color: 'inherit',
-              textAlign: 'left',
-              cursor: controlsDisabled ? 'not-allowed' : 'pointer',
-            }}
+            className={styles.worktreeToggle}
+            data-disabled={controlsDisabled}
           >
-            <Icon name="Git" size="sm" style={{ color: isolatedWorkspace ? 'var(--lk-accent)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <strong style={{ display: 'block', fontSize: 11.5, color: 'var(--lk-fg)' }}>{uiText('components.separate.worktree.25fb9a')}</strong>
-              <span style={{ display: 'block', marginTop: 2, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+            <Icon name="Git" size="sm" className={styles.worktreeIcon} data-checked={isolatedWorkspace} />
+            <span className={styles.worktreeLabel}>
+              <strong className={styles.worktreeLabelTitle}>{uiText('components.separate.worktree.25fb9a')}</strong>
+              <span className={styles.worktreeLabelHint}>
                 {isolatedWorkspace
                   ? uiText('task-workflow.creates.isolated.worktree.short')
                   : uiText('task-workflow.uses.the.project.s.current.workspace.b4f684')}
               </span>
             </span>
-            <span
-              aria-hidden
-              style={{
-                width: 30,
-                height: 18,
-                padding: 2,
-                borderRadius: 999,
-                boxSizing: 'border-box',
-                background: isolatedWorkspace ? 'var(--lk-accent)' : 'var(--lk-bg-4)',
-                display: 'flex',
-                justifyContent: isolatedWorkspace ? 'flex-end' : 'flex-start',
-                flexShrink: 0,
-              }}
-            >
-              <span style={{ width: 14, height: 14, borderRadius: '50%', background: 'white', boxShadow: '0 1px 2px rgba(0,0,0,.35)' }} />
+            <span aria-hidden className={styles.worktreeTrack} data-checked={isolatedWorkspace}>
+              <span className={styles.worktreeKnob} />
             </span>
           </button>
           {isolatedWorkspace ? (
@@ -696,7 +538,7 @@ function AgencyTaskCreateFormContent({
                       as="label"
                       key={repository.repositoryPath}
                       size={11}
-                      style={{ display: 'grid', gridTemplateColumns: 'minmax(70px, 1fr) minmax(150px, 2fr)', gap: 6, alignItems: 'center' }}
+                      className={styles.workspaceRow}
                     >
                       <span>{repository.repositoryRelativePath}</span>
                       <select
@@ -727,19 +569,19 @@ function AgencyTaskCreateFormContent({
               disabled={!canAutoStart}
               onClick={() => submit(true, { executionVenue: 'local' })}
               aria-describedby={localError ? errorId : undefined}
-              style={{ flex: 1, justifyContent: 'center' }}
+              className={styles.sidebarAction}
             >
               {uiText('task-workflow.run.locally.short')}
             </Button>
           )}
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 8 }}>
+          <div className={styles.sidebarActionGrid}>
             <Button
               variant="primary"
               size="sm"
               disabled={!canAutoStart}
               onClick={() => submit(true)}
               aria-describedby={localError ? errorId : undefined}
-              style={{ justifyContent: 'center' }}
+              className={styles.centerButton}
             >
               <Icon name="Play" size="sm" /> {createTask.isPending ? uiText('components.running.46c6dc') : uiText('task-workflow.run.short')}
             </Button>
@@ -749,7 +591,7 @@ function AgencyTaskCreateFormContent({
               disabled={!canAutoStart}
               onClick={() => submit(true, { stayOnForm: true })}
               aria-describedby={localError ? errorId : undefined}
-              style={{ justifyContent: 'center' }}
+              className={styles.centerButton}
             >
               <Icon name="Plus" size="sm" /> {uiText('task-workflow.run.and.add.short')}
             </Button>
@@ -758,33 +600,14 @@ function AgencyTaskCreateFormContent({
       )}
 
       {showPreviewCard && (
-        <div
-          style={{
-            border: '1px solid var(--lk-border)',
-            borderRadius: 8,
-            background: 'var(--lk-bg)',
-            boxShadow: 'inset 0 0 0 1px color-mix(in oklab, var(--lk-accent) 18%, transparent)',
-            padding: 10,
-          }}
-        >
+        <div className={styles.previewCard}>
           <Inline gap={8} align="center">
             <Icon name={startMode === 'dependency' ? 'Git' : 'Clock'} size="sm" />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div
-                style={{
-                  fontSize: 12.5,
-                  fontWeight: 750,
-                  color: 'var(--lk-fg)',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
+            <div className={styles.previewText}>
+              <div className={styles.title}>
                 {input.trim() || uiText('task-workflow.task.without.explicit.input.3b22c2')}
               </div>
-              <Inline
-                gap={6} align="center" wrap style={{ marginTop: 4, fontSize: 10.5, color: 'var(--lk-fg-3)' }}
-              >
+              <Inline gap={6} align="center" wrap className={styles.previewMeta}>
                 <span>{startModeLabel(startMode)}</span>
                 {selectedDependency && (
                   <span>
@@ -803,7 +626,7 @@ function AgencyTaskCreateFormContent({
                 )}
               </Inline>
             </div>
-            <span style={{ flexShrink: 0 }}>
+            <span className={styles.previewStatus}>
               <StatusChip status="queued" />
             </span>
           </Inline>
@@ -814,12 +637,8 @@ function AgencyTaskCreateFormContent({
         <div
           id={errorId}
           role="alert"
-          style={{
-            color: localError ? 'var(--lk-err)' : 'var(--lk-fg-2)',
-            fontSize: 12,
-            lineHeight: 1.45,
-            overflowWrap: 'anywhere',
-          }}
+          className={styles.formError}
+          style={{ color: localError ? 'var(--lk-err)' : 'var(--lk-fg-2)' }}
         >
           {localError ?? uiText('task-workflow.there.are.no.previous.tasks.to.wait.for.create.575fa4')}
         </div>
@@ -827,13 +646,8 @@ function AgencyTaskCreateFormContent({
 
       {!inline && (
         <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: isInlineDock ? 'flex-end' : 'space-between',
-            gap: 8,
-            flexWrap: 'wrap',
-          }}
+          className={styles.footerActions}
+          style={{ justifyContent: isInlineDock ? 'flex-end' : 'space-between' }}
         >
           <Inline
             gap={8} align="stretch" justify="end" wrap
@@ -913,14 +727,15 @@ function AdvancedTaskOptions({
       as="section"
       radius={8}
       tone="muted"
-      style={{ padding: compact ? 9 : 11, display: 'flex', flexDirection: 'column', gap: compact ? 9 : 12 }}
+      className={styles.advancedPanel}
+      data-compact={compact}
     >
       <div>
-        <div style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--lk-fg)' }}>{uiText('task-workflow.execution.settings.2f903f')}</div>
-        <div style={{ ...helpTextStyle, marginTop: 2 }}>{uiText('task-workflow.set.when.the.task.starts.and.which.workflow.column.f3e990')}</div>
+        <div className={styles.title}>{uiText('task-workflow.execution.settings.2f903f')}</div>
+        <div className={`${styles.helpText} ${styles.helpTextSpaced}`}>{uiText('task-workflow.set.when.the.task.starts.and.which.workflow.column.f3e990')}</div>
       </div>
-      <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        <legend style={{ ...labelTextStyle, marginBottom: 6 }}>{uiText('components.when.to.start.44c781')}</legend>
+      <fieldset className={styles.fieldset}>
+        <legend className={`${styles.labelText} ${styles.legend}`}>{uiText('components.when.to.start.44c781')}</legend>
         <Inline gap={6} align="stretch" wrap>
           <ModeButton
             label={uiText('components.start.normally.550dd4')}
@@ -937,7 +752,7 @@ function AdvancedTaskOptions({
         </Inline>
       </fieldset>
 
-      <div style={fieldGridStyle}>
+      <div className={styles.fieldGrid}>
         {startMode === 'dependency' && (
           <>
             <Field
@@ -1020,12 +835,12 @@ function AdvancedTaskOptions({
 
 function Field({ label, htmlFor, help, helpId, children }: { label: string; htmlFor: string; help: string; helpId: string; children: ReactNode }) {
   return (
-    <Stack gap={6} style={{ minWidth: 0 }}>
-      <label htmlFor={htmlFor} style={labelTextStyle}>
+    <Stack gap={6} className={styles.field}>
+      <label htmlFor={htmlFor} className={styles.labelText}>
         {label}
       </label>
       {children}
-      <span id={helpId} style={helpTextStyle}>
+      <span id={helpId} className={styles.helpText}>
         {help}
       </span>
     </Stack>
@@ -1039,14 +854,9 @@ function ModeButton({ label, active, disabled, onClick }: { label: string; activ
       onClick={onClick}
       disabled={disabled}
       aria-pressed={active}
-      style={{
-        ...modeButtonStyle,
-        borderColor: active ? 'var(--lk-accent)' : 'var(--lk-border)',
-        background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg)',
-        color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        opacity: disabled ? 0.72 : 1,
-      }}
+      className={styles.modeButton}
+      data-active={active}
+      data-disabled={disabled}
     >
       {label}
     </button>
@@ -1055,11 +865,9 @@ function ModeButton({ label, active, disabled, onClick }: { label: string; activ
 
 function Metric({ label, value }: { label: string; value: number }) {
   return (
-    <Stack
-      align="end" style={{ minWidth: 34 }}
-    >
+    <Stack align="end" className={styles.metric}>
       <Text as="span" size={10} tone="subtle">{label}</Text>
-      <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--lk-fg)' }}>{value}</span>
+      <span className={styles.metricValue}>{value}</span>
     </Stack>
   );
 }

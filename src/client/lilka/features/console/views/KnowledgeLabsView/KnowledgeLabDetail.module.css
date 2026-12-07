@@ -1,0 +1,281 @@
+.root {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.tabBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  border-bottom: 1px solid var(--lk-border);
+  padding: 0 16px;
+  background: var(--lk-bg);
+}
+
+.tab {
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lk-fg-3);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  font-family: var(--lk-ff);
+}
+
+.tab[data-active='true'] {
+  color: var(--lk-fg);
+  border-bottom-color: var(--lk-accent);
+}
+
+.header {
+  padding: 16px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  overflow-wrap: anywhere;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+}
+
+.headerTitle {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--lk-fg);
+}
+
+.deleteButton {
+  border: 1px solid var(--lk-border-danger, var(--lk-border));
+  border-radius: 6px;
+  background: transparent;
+  padding: 5px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--lk-fg-danger, #e55);
+  cursor: pointer;
+  font-family: var(--lk-ff);
+}
+
+.accentButton {
+  color: var(--lk-accent);
+  border-color: var(--lk-accent);
+}
+
+.itemRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--lk-border);
+  gap: 12px;
+}
+
+.itemName {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lk-fg);
+}
+
+.itemMeta {
+  font-size: 11.5px;
+  color: var(--lk-fg-3);
+}
+
+.badge {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-3);
+}
+
+.badge[data-status='indexed'] {
+  background: var(--lk-bg-success, #e8f5e9);
+  color: var(--lk-fg-success, #2e7d32);
+}
+
+.badge[data-status='failed'] {
+  background: var(--lk-bg-danger, #fbe9e7);
+  color: var(--lk-fg-danger, #c62828);
+}
+
+.emptyState {
+  padding: 20px;
+}
+
+.editGrid {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+}
+
+.errorText {
+  color: var(--lk-fg-danger);
+}
+
+.errorTextSpaced {
+  color: var(--lk-fg-danger);
+  margin-top: 6px;
+}
+
+.description {
+  margin-top: 2px;
+}
+
+.deleteConfirm {
+  padding: 16px;
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg-danger, var(--lk-bg-2));
+}
+
+.confirmActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.metrics {
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--lk-border);
+}
+
+.ingestSection {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+}
+
+.ingestIntro {
+  min-width: 0;
+}
+
+.ingestPending {
+  font-size: 11.5px;
+  margin-top: 2px;
+}
+
+.autoIngestLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ingestResult {
+  margin-top: 6px;
+}
+
+.uploadLabel {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.uploadAttemptRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.jobsList {
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fieldControl {
+  padding: 8px;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: var(--lk-bg);
+  color: var(--lk-fg);
+}
+
+.fieldTextarea {
+  grid-column: 1 / -1;
+  min-height: 76px;
+  padding: 8px;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: var(--lk-bg);
+  color: var(--lk-fg);
+  resize: vertical;
+}
+
+.addSourceButton {
+  grid-column: 2;
+  justify-self: end;
+}
+
+.fieldError {
+  grid-column: 1 / -1;
+  color: var(--lk-fg-danger);
+}
+
+.itemBody {
+  min-width: 0;
+  flex: 1;
+}
+
+.sourceErrorDetails {
+  color: var(--lk-fg-danger);
+  font-size: 11px;
+  max-width: 280px;
+  overflow-wrap: anywhere;
+}
+
+.searchInput {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg);
+  color: var(--lk-fg);
+  font-size: 13px;
+  font-family: var(--lk-ff);
+}
+
+.searchResults {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.citationCard {
+  padding: 12px 14px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.citationTitle {
+  margin-bottom: 4px;
+}
+
+.preWrap {
+  white-space: pre-wrap;
+}
+
+.citationMeta {
+  margin-top: 6px;
+  font-size: 10.5px;
+}
+
+.noResults {
+  padding: 8px;
+}

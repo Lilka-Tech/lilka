@@ -1,0 +1,431 @@
+.shell {
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-panel-solid);
+  box-shadow: var(--lk-sh-1);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fieldGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+}
+
+.labelText {
+  font-size: 10.5px;
+  color: var(--lk-fg-3);
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 1.35;
+}
+
+.helpText {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--lk-fg-3);
+  overflow-wrap: anywhere;
+}
+
+.helpTextSpaced {
+  margin-top: 2px;
+}
+
+.modeButton {
+  flex: 1;
+  min-width: min(100%, 96px);
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg);
+  color: var(--lk-fg-3);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+  font-family: var(--lk-ff);
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.modeButton[data-active='true'] {
+  border-color: var(--lk-accent);
+  background: var(--lk-accent-soft);
+  color: var(--lk-fg);
+}
+
+.modeButton[data-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.headerText {
+  min-width: 0;
+  flex: 1;
+}
+
+.title {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--lk-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subtitle {
+  font-size: 10.5px;
+  color: var(--lk-fg-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runLocalButton {
+  flex: 1;
+  min-width: 120px;
+}
+
+.runButton {
+  flex: 1;
+  min-width: 132px;
+}
+
+.stretchSelf {
+  align-self: stretch;
+}
+
+.attachmentsRow {
+  margin-top: 4px;
+}
+
+.attachmentPickerRow {
+  margin-top: 4px;
+}
+
+.sidebarPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+}
+
+.sidebarPanelTitle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.worktreeSwitch {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lk-fg-3);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.worktreeSwitch[data-checked='true'] {
+  border-color: var(--lk-accent);
+  background: var(--lk-accent-soft);
+  color: var(--lk-fg);
+}
+
+.worktreeSwitch[data-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.icon13 {
+  width: 13px;
+  height: 13px;
+}
+
+.switchTrack {
+  width: 24px;
+  height: 14px;
+  padding: 2px;
+  border-radius: 999px;
+  box-sizing: border-box;
+  background: var(--lk-bg-4);
+  display: flex;
+  justify-content: flex-start;
+}
+
+.switchTrack[data-checked='true'] {
+  background: var(--lk-accent);
+  justify-content: flex-end;
+}
+
+.switchKnob {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: white;
+}
+
+.branchLabel {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 220px;
+}
+
+.branchName {
+  max-width: 70px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The select also carries the shared .lk-select classes; the element + two
+   classes keep these overrides ahead of the shared control rules. */
+.branchLabel select.branchSelect {
+  height: 28px;
+  min-height: 28px;
+  min-width: 110px;
+  max-width: 150px;
+  padding-block: 0;
+  font-size: 11px;
+}
+
+.advancedSection {
+  border-top: 1px solid var(--lk-border);
+  padding-top: 8px;
+  font-size: 11.5px;
+  color: var(--lk-fg-3);
+}
+
+.advancedToggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--lk-fg-2);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+}
+
+.advancedChevron {
+  width: 14px;
+  height: 14px;
+  transition: transform 140ms ease;
+}
+
+.advancedBody {
+  padding-top: 9px;
+}
+
+.dockDetails {
+  font-size: 12px;
+  color: var(--lk-fg-3);
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg);
+}
+
+.dockSummary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--lk-fg-2);
+  padding: 9px 11px;
+}
+
+.dockBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 11px 11px;
+}
+
+.worktreeCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--lk-border);
+  border-radius: 10px;
+  background: var(--lk-bg-2);
+}
+
+.worktreeCard[data-checked='true'] {
+  background: color-mix(in oklab, var(--lk-accent) 7%, var(--lk-bg-2));
+}
+
+.worktreeToggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.worktreeToggle[data-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.worktreeIcon {
+  color: var(--lk-fg-3);
+  flex-shrink: 0;
+}
+
+.worktreeIcon[data-checked='true'] {
+  color: var(--lk-accent);
+}
+
+.worktreeLabel {
+  flex: 1;
+  min-width: 0;
+}
+
+.worktreeLabelTitle {
+  display: block;
+  font-size: 11.5px;
+  color: var(--lk-fg);
+}
+
+.worktreeLabelHint {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--lk-fg-3);
+}
+
+.worktreeTrack {
+  width: 30px;
+  height: 18px;
+  padding: 2px;
+  border-radius: 999px;
+  box-sizing: border-box;
+  background: var(--lk-bg-4);
+  display: flex;
+  justify-content: flex-start;
+  flex-shrink: 0;
+}
+
+.worktreeTrack[data-checked='true'] {
+  background: var(--lk-accent);
+  justify-content: flex-end;
+}
+
+.worktreeKnob {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.workspaceRow {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) minmax(150px, 2fr);
+  gap: 6px;
+  align-items: center;
+}
+
+.sidebarAction {
+  flex: 1;
+  justify-content: center;
+}
+
+.sidebarActionGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.centerButton {
+  justify-content: center;
+}
+
+.previewCard {
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--lk-accent) 18%, transparent);
+  padding: 10px;
+}
+
+.previewText {
+  flex: 1;
+  min-width: 0;
+}
+
+.previewMeta {
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: var(--lk-fg-3);
+}
+
+.previewStatus {
+  flex-shrink: 0;
+}
+
+.formError {
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.footerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.advancedPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 11px;
+}
+
+.advancedPanel[data-compact='true'] {
+  gap: 9px;
+  padding: 9px;
+}
+
+.fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.legend {
+  margin-bottom: 6px;
+}
+
+.field {
+  min-width: 0;
+}
+
+.metric {
+  min-width: 34px;
+}
+
+.metricValue {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--lk-fg);
+}

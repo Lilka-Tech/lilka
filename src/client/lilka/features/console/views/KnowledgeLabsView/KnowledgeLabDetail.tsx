@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { config } from '@/client/lilka/config';
@@ -18,7 +17,8 @@ import {
 } from '../../consoleViewLayout';
 import { KnowledgeDerivedActions } from './KnowledgeDerivedActions';
 import { KnowledgeGraphPanel } from './KnowledgeGraphPanel';
-import styles from './KnowledgeLayout.module.css';
+import layoutStyles from './KnowledgeLayout.module.css';
+import styles from './KnowledgeLabDetail.module.css';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 
@@ -28,88 +28,6 @@ interface KnowledgeLabDetailProps {
   onDelete: () => void;
   onUpdated: () => void;
 }
-
-const tabBarStyle: CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 0,
-  borderBottom: '1px solid var(--lk-border)',
-  padding: '0 16px',
-  background: 'var(--lk-bg)',
-};
-
-const tabStyle = (active: boolean): CSSProperties => ({
-  padding: '10px 16px',
-  fontSize: 12,
-  fontWeight: 600,
-  color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-  background: 'transparent',
-  border: 'none',
-  borderBottom: active ? '2px solid var(--lk-accent)' : '2px solid transparent',
-  cursor: 'pointer',
-  fontFamily: 'var(--lk-ff)',
-});
-
-const headerStyle: CSSProperties = {
-  padding: '16px 20px',
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 12,
-  overflowWrap: 'anywhere',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-};
-
-const headerTitleStyle: CSSProperties = {
-  fontSize: 16,
-  fontWeight: 700,
-  color: 'var(--lk-fg)',
-};
-
-const deleteBtnStyle: CSSProperties = {
-  border: '1px solid var(--lk-border-danger, var(--lk-border))',
-  borderRadius: 6,
-  background: 'transparent',
-  padding: '5px 12px',
-  fontSize: 11,
-  fontWeight: 600,
-  color: 'var(--lk-fg-danger, #e55)',
-  cursor: 'pointer',
-  fontFamily: 'var(--lk-ff)',
-};
-
-const itemRowStyle: CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  padding: '10px 0',
-  borderBottom: '1px solid var(--lk-border)',
-  gap: 12,
-};
-
-const itemNameStyle: CSSProperties = {
-  fontSize: 13,
-  fontWeight: 600,
-  color: 'var(--lk-fg)',
-};
-
-const itemMetaStyle: CSSProperties = {
-  fontSize: 11.5,
-  color: 'var(--lk-fg-3)',
-};
-
-const badgeStyle = (status: string): CSSProperties => ({
-  padding: '2px 8px',
-  borderRadius: 4,
-  fontSize: 10.5,
-  fontWeight: 600,
-  textTransform: 'uppercase',
-  background: status === 'indexed' ? 'var(--lk-bg-success, #e8f5e9)' : status === 'failed' ? 'var(--lk-bg-danger, #fbe9e7)' : 'var(--lk-bg-2)',
-  color: status === 'indexed' ? 'var(--lk-fg-success, #2e7d32)' : status === 'failed' ? 'var(--lk-fg-danger, #c62828)' : 'var(--lk-fg-3)',
-});
 
 type Tab = 'sources' | 'notes' | 'artifacts' | 'search' | 'graph';
 
@@ -237,7 +155,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
   const lab = labQuery.data;
 
   if (!lab) {
-    return <Text as="div" size={13} tone="muted" style={{ padding: 20 }}>{labQuery.isLoading ? 'Loading...' : 'Lab not found'}</Text>;
+    return <Text as="div" size={13} tone="muted" className={styles.emptyState}>{labQuery.isLoading ? 'Loading...' : 'Lab not found'}</Text>;
   }
 
   const syncableSources = lab.sources.filter((source) => source.status !== 'disabled' && source.status !== 'extracting' && source.status !== 'indexing');
@@ -259,11 +177,11 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
   };
 
   return (
-    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+    <div className={styles.root}>
       {/* Header */}
-      <div style={headerStyle}>
+      <div className={styles.header}>
         {editing ? (
-          <div style={{ display: 'grid', gap: 8, flex: 1 }}>
+          <div className={styles.editGrid}>
             <input aria-label={uiText('console.knowledge.lab.name.5bdf1b')} value={editName} onChange={(event) => setEditName(event.target.value)} />
             <textarea
               aria-label={uiText('console.knowledge.lab.description.0debef')}
@@ -286,7 +204,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
               <option value="archived">{uiText('components.archived.8d036b')}</option>
             </select>
             {updateMutation.error ? (
-              <Text role="alert" as="div" size={12} style={{ color: 'var(--lk-fg-danger)' }}>
+              <Text role="alert" as="div" size={12} className={styles.errorText}>
                 {updateMutation.error.message}
               </Text>
             ) : null}
@@ -325,8 +243,8 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
         ) : (
           <>
             <div>
-              <div style={headerTitleStyle}>{lab.name}</div>
-              {lab.description && <Text as="div" size={12} tone="muted" style={{ marginTop: 2 }}>{lab.description}</Text>}
+              <div className={styles.headerTitle}>{lab.name}</div>
+              {lab.description && <Text as="div" size={12} tone="muted" className={styles.description}>{lab.description}</Text>}
             </div>
             <Inline gap={8} align="stretch">
               <button
@@ -344,7 +262,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
               </button>
               <button
                 type="button"
-                style={deleteBtnStyle}
+                className={styles.deleteButton}
                 onClick={() => {
                   deleteMutation.reset();
                   setDeleteConfirmation('');
@@ -366,7 +284,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
           onKeyDown={(event) => {
             if (event.key === 'Escape' && !deleteMutation.isPending) setConfirmingDelete(false);
           }}
-          style={{ padding: 16, borderBottom: '1px solid var(--lk-border)', background: 'var(--lk-bg-danger, var(--lk-bg-2))' }}
+          className={styles.deleteConfirm}
         >
           <strong>
             {uiText('console.delete.4d81d6')}
@@ -379,17 +297,17 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
             onChange={(event) => setDeleteConfirmation(event.target.value)}
           />
           {deleteMutation.error ? (
-            <Text role="alert" as="div" size={12} style={{ color: 'var(--lk-fg-danger)' }}>
+            <Text role="alert" as="div" size={12} className={styles.errorText}>
               {deleteMutation.error.message}
             </Text>
           ) : null}
-          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+          <div className={styles.confirmActions}>
             <button type="button" disabled={deleteMutation.isPending} onClick={() => setConfirmingDelete(false)}>
               {uiText('components.cancel.c111e0')}
             </button>
             <button
               type="button"
-              style={deleteBtnStyle}
+              className={styles.deleteButton}
               disabled={deleteMutation.isPending || deleteConfirmation !== lab.name}
               onClick={() => deleteMutation.mutate({ id: labId as never, projectId: projectId as never })}
             >
@@ -400,7 +318,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
       ) : null}
 
       {/* Metrics */}
-      <div style={{ padding: '10px 20px', borderBottom: '1px solid var(--lk-border)' }}>
+      <div className={styles.metrics}>
         <div style={consoleMetricRowStyle}>
           <span style={consoleMetricPillStyle}>{lab.sourceCount} sources</span>
           <span style={consoleMetricPillStyle}>{lab.artifactCount} artifacts</span>
@@ -410,11 +328,11 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
       </div>
 
       {lab.isDefault ? (
-        <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--lk-border)', background: 'var(--lk-bg-2)' }}>
+        <div className={styles.ingestSection}>
           <Inline wrap align="center" justify="between" gap={12}>
-            <div style={{ minWidth: 0 }}>
+            <div className={styles.ingestIntro}>
               <Text as="div" size={13} weight={700} tone="default">{uiText('console.project.memory.ingestion.aa11bb')}</Text>
-              <Text as="div" tone="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
+              <Text as="div" tone="muted" className={styles.ingestPending}>
                 {uiText('console.pending.conversations.chronicles.memories.cc22dd', {
                   value0: pendingIngestionQuery.data?.conversation ?? 0,
                   value1: pendingIngestionQuery.data?.chronicle ?? 0,
@@ -423,11 +341,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
               </Text>
             </div>
             <Inline align="center" gap={12}>
-              <Text as="label" size={12} tone="secondary" style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-              }}>
+              <Text as="label" size={12} tone="secondary" className={styles.autoIngestLabel}>
                 <input
                   type="checkbox"
                   checked={lab.autoIngestConversations}
@@ -440,7 +354,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
               </Text>
               <button
                 type="button"
-                style={{ ...deleteBtnStyle, color: 'var(--lk-accent)', borderColor: 'var(--lk-accent)' }}
+                className={`${styles.deleteButton} ${styles.accentButton}`}
                 disabled={ingestHistoryMutation.isPending}
                 onClick={() => ingestHistoryMutation.mutate({ projectId: projectId as never })}
               >
@@ -449,7 +363,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
             </Inline>
           </Inline>
           {ingestHistoryMutation.data ? (
-            <Text as="div" size={11} tone="muted" style={{ marginTop: 6 }}>
+            <Text as="div" size={11} tone="muted" className={styles.ingestResult}>
               {uiText('console.ingestion.result.created.updated.skipped.ff5500', {
                 value0: ingestHistoryMutation.data.created,
                 value1: ingestHistoryMutation.data.updated,
@@ -458,7 +372,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
             </Text>
           ) : null}
           {ingestHistoryMutation.error ? (
-            <Text role="alert" as="div" size={11} style={{ color: 'var(--lk-fg-danger)', marginTop: 6 }}>
+            <Text role="alert" as="div" size={11} className={styles.errorTextSpaced}>
               {ingestHistoryMutation.error.message}
             </Text>
           ) : null}
@@ -466,20 +380,20 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
       ) : null}
 
       {/* Tab bar */}
-      <div style={tabBarStyle}>
-        <button type="button" style={tabStyle(tab === 'sources')} onClick={() => setTab('sources')}>
+      <div className={styles.tabBar}>
+        <button type="button" className={styles.tab} data-active={tab === 'sources'} onClick={() => setTab('sources')}>
           Sources
         </button>
-        <button type="button" style={tabStyle(tab === 'notes')} onClick={() => setTab('notes')}>
+        <button type="button" className={styles.tab} data-active={tab === 'notes'} onClick={() => setTab('notes')}>
           Notes
         </button>
-        <button type="button" style={tabStyle(tab === 'artifacts')} onClick={() => setTab('artifacts')}>
+        <button type="button" className={styles.tab} data-active={tab === 'artifacts'} onClick={() => setTab('artifacts')}>
           Artifacts
         </button>
-        <button type="button" style={tabStyle(tab === 'search')} onClick={() => setTab('search')}>
+        <button type="button" className={styles.tab} data-active={tab === 'search'} onClick={() => setTab('search')}>
           Search
         </button>
-        <button type="button" style={tabStyle(tab === 'graph')} onClick={() => setTab('graph')}>
+        <button type="button" className={styles.tab} data-active={tab === 'graph'} onClick={() => setTab('graph')}>
           Graph
         </button>
       </div>
@@ -494,7 +408,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                 <p style={consoleSectionDescStyle}>{uiText('console.synchronization.is.always.manual.sources.never.access.the.network.600ba4')}</p>
                 <button
                   type="button"
-                  style={deleteBtnStyle}
+                  className={styles.deleteButton}
                   disabled={!syncableSources.length || processMutation.isPending}
                   onClick={() => setPendingSyncAll(true)}
                 >
@@ -502,12 +416,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                 </button>
               </div>
               <div style={consoleSectionBodyStyle}>
-                <Text as="label" size={12} style={{
-                  display: 'flex',
-                  gap: 8,
-                  alignItems: 'center',
-                  marginBottom: 12,
-                }}>
+                <Text as="label" size={12} className={styles.uploadLabel}>
                   <span>{uiText('components.managed.upload.63a9be')}</span>
                   <input
                     type="file"
@@ -522,13 +431,13 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                   />
                   {uploading ? <span role="status">{uiText('components.uploading.5e91dc')}</span> : null}
                   {uploadError ? (
-                    <span role="alert" style={{ color: 'var(--lk-fg-danger)' }}>
+                    <span role="alert" className={styles.errorText}>
                       {uploadError}
                     </span>
                   ) : null}
                 </Text>
                 {uploadAttempt && !uploading ? (
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+                  <div className={styles.uploadAttemptRow}>
                     <span>{uploadAttempt.file.name}</span>
                     <button type="button" onClick={() => void uploadFile(uploadAttempt)}>
                       {uiText('knowledge.upload.retry')}
@@ -548,7 +457,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                   {uiText('console.text.code.html.pdf.docx.pptx.csv.tsv.xls.29ae5c')}
                 </p>
                 {(jobsQuery.data?.items ?? []).some((job) => job.status === 'running' || job.status === 'pending' || job.status === 'failed') ? (
-                  <div style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div className={styles.jobsList}>
                     {(jobsQuery.data?.items ?? [])
                       .filter((job) => job.status === 'running' || job.status === 'pending' || job.status === 'failed')
                       .slice(0, 5)
@@ -557,7 +466,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                       ))}
                   </div>
                 ) : null}
-                <div className={styles.sourceFields}>
+                <div className={layoutStyles.sourceFields}>
                   <select
                     className="lk-select lk-control-compact"
                     aria-label={uiText('console.source.type.d448f7')}
@@ -576,7 +485,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                     value={sourceName}
                     onChange={(event) => setSourceName(event.target.value)}
                     placeholder={uiText('console.source.name.ee13a1')}
-                    style={{ padding: 8, border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-bg)', color: 'var(--lk-fg)' }}
+                    className={styles.fieldControl}
                   />
                   <textarea
                     aria-label={
@@ -595,16 +504,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                           ? 'https://...'
                           : uiText('console.relative.path.within.the.project.a1fa6a')
                     }
-                    style={{
-                      gridColumn: '1 / -1',
-                      minHeight: 76,
-                      padding: 8,
-                      border: '1px solid var(--lk-border)',
-                      borderRadius: 6,
-                      background: 'var(--lk-bg)',
-                      color: 'var(--lk-fg)',
-                      resize: 'vertical',
-                    }}
+                    className={styles.fieldTextarea}
                   />
                   <button
                     type="button"
@@ -618,37 +518,33 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                         ...(sourceType === 'text' || sourceType === 'code' ? { content: sourceValue } : { uri: sourceValue.trim() }),
                       } as never)
                     }
-                    style={{ ...deleteBtnStyle, gridColumn: '2', justifySelf: 'end', color: 'var(--lk-accent)', borderColor: 'var(--lk-accent)' }}
+                    className={`${styles.deleteButton} ${styles.accentButton} ${styles.addSourceButton}`}
                   >
                     {uiText('console.add.source.b52622')}
                   </button>
                   {addSourceMutation.error ? (
-                    <Text as="div" size={11} style={{ gridColumn: '1 / -1', color: 'var(--lk-fg-danger)' }}>{addSourceMutation.error.message}</Text>
+                    <Text as="div" size={11} className={styles.fieldError}>{addSourceMutation.error.message}</Text>
                   ) : null}
                 </div>
                 {lab.sources.length === 0 ? (
                   <Text as="div" size={12} tone="muted">{uiText('console.no.sources.yet.use.the.upload.or.the.form.d40581')}</Text>
                 ) : (
                   lab.sources.map((source) => (
-                    <div key={source.id} style={itemRowStyle}>
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={itemNameStyle}>{source.name}</div>
-                        <div style={itemMetaStyle}>
+                    <div key={source.id} className={styles.itemRow}>
+                      <div className={styles.itemBody}>
+                        <div className={styles.itemName}>{source.name}</div>
+                        <div className={styles.itemMeta}>
                           {source.sourceType} · {source.chunkCount} chunks
                           {source.uri && ` · ${source.uri}`}
                         </div>
                       </div>
                       <Inline gap={8} align="center">
-                        <span style={badgeStyle(source.status)}>{source.status}</span>
+                        <span className={styles.badge} data-status={source.status}>{source.status}</span>
                         {(source.status === 'pending' || source.status === 'stale' || source.status === 'failed' || source.status === 'ready') && (
                           <button
                             type="button"
                             disabled={processMutation.isPending}
-                            style={{
-                              ...deleteBtnStyle,
-                              color: 'var(--lk-accent)',
-                              borderColor: 'var(--lk-accent)',
-                            }}
+                            className={`${styles.deleteButton} ${styles.accentButton}`}
                             onClick={() => processMutation.mutate({ id: source.id as unknown as string, projectId: projectId as never })}
                           >
                             {processMutation.isPending && processMutation.variables?.id === source.id
@@ -663,7 +559,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                         {source.status !== 'disabled' ? (
                           <button
                             type="button"
-                            style={deleteBtnStyle}
+                            className={styles.deleteButton}
                             disabled={removeSourceMutation.isPending}
                             onClick={() => {
                               setPendingRemoveSource({ id: source.id, name: source.name });
@@ -673,7 +569,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                           </button>
                         ) : null}
                         {source.errorMessage ? (
-                          <details style={{ color: 'var(--lk-fg-danger)', fontSize: 11, maxWidth: 280, overflowWrap: 'anywhere' }}>
+                          <details className={styles.sourceErrorDetails}>
                             <summary>{uiText('console.view.error.3b5c1f')}</summary>
                             {source.errorMessage}
                           </details>
@@ -683,13 +579,13 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                   ))
                 )}
                 {processMutation.error ? (
-                  <Text role="alert" as="div" size={11} style={{ color: 'var(--lk-fg-danger)' }}>
+                  <Text role="alert" as="div" size={11} className={styles.errorText}>
                     {uiText('console.could.not.process.the.source.6d490b')} {processMutation.error.message}
                     {uiText('console.try.again.from.the.source.action.40f60c')}
                   </Text>
                 ) : null}
                 {removeSourceMutation.error ? (
-                  <Text role="alert" as="div" size={11} style={{ color: 'var(--lk-fg-danger)' }}>
+                  <Text role="alert" as="div" size={11} className={styles.errorText}>
                     {removeSourceMutation.error.message}
                   </Text>
                 ) : null}
@@ -708,14 +604,14 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                   <Text as="div" size={12} tone="muted">No notes yet. Agents can propose notes using the propose_knowledge_note tool.</Text>
                 ) : (
                   (notesQuery.data ?? []).map((note) => (
-                    <div key={note.id} style={itemRowStyle}>
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={itemNameStyle}>{note.title}</div>
-                        <div style={itemMetaStyle}>
+                    <div key={note.id} className={styles.itemRow}>
+                      <div className={styles.itemBody}>
+                        <div className={styles.itemName}>{note.title}</div>
+                        <div className={styles.itemMeta}>
                           {note.proposedBy ?? 'user'} · {note.tags.join(', ') || 'no tags'}
                         </div>
                       </div>
-                      <span style={badgeStyle(note.status === 'accepted' ? 'indexed' : note.status === 'rejected' ? 'failed' : 'pending')}>{note.status}</span>
+                      <span className={styles.badge} data-status={note.status === 'accepted' ? 'indexed' : note.status === 'rejected' ? 'failed' : 'pending'}>{note.status}</span>
                       <KnowledgeDerivedActions
                         key={note.id}
                         kind="nota"
@@ -728,14 +624,14 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                         <>
                           <button
                             type="button"
-                            style={deleteBtnStyle}
+                            className={styles.deleteButton}
                             onClick={() => updateNoteMutation.mutate({ id: note.id, projectId: projectId as never, status: 'accepted' })}
                           >
                             {uiText('components.accept.bb569b')}
                           </button>
                           <button
                             type="button"
-                            style={deleteBtnStyle}
+                            className={styles.deleteButton}
                             onClick={() => updateNoteMutation.mutate({ id: note.id, projectId: projectId as never, status: 'rejected' })}
                           >
                             {uiText('components.reject.eedfd1')}
@@ -744,7 +640,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                       ) : null}
                       <button
                         type="button"
-                        style={deleteBtnStyle}
+                        className={styles.deleteButton}
                         onClick={() => incorporateMutation.mutate({ id: note.id, projectId: projectId as never, kind: 'note' })}
                       >
                         {uiText('components.incorporate.224cc6')}
@@ -769,14 +665,14 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                   </Text>
                 ) : (
                   lab.artifacts.map((artifact) => (
-                    <div key={artifact.id} style={itemRowStyle}>
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={itemNameStyle}>{artifact.title}</div>
-                        <div style={itemMetaStyle}>
+                    <div key={artifact.id} className={styles.itemRow}>
+                      <div className={styles.itemBody}>
+                        <div className={styles.itemName}>{artifact.title}</div>
+                        <div className={styles.itemMeta}>
                           {artifact.artifactType} · {artifact.citations.length} citations · {artifact.createdBy ?? 'unknown'}
                         </div>
                       </div>
-                      <span style={badgeStyle(artifact.status === 'published' ? 'indexed' : 'pending')}>{artifact.status}</span>
+                      <span className={styles.badge} data-status={artifact.status === 'published' ? 'indexed' : 'pending'}>{artifact.status}</span>
                       <KnowledgeDerivedActions
                         key={artifact.id}
                         kind="artefato"
@@ -788,7 +684,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                       {artifact.status === 'draft' ? (
                         <button
                           type="button"
-                          style={deleteBtnStyle}
+                          className={styles.deleteButton}
                           onClick={() => updateArtifactMutation.mutate({ id: artifact.id, projectId: projectId as never, status: 'published' })}
                         >
                           {uiText('components.publish.9df643')}
@@ -796,7 +692,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                       ) : null}
                       <button
                         type="button"
-                        style={deleteBtnStyle}
+                        className={styles.deleteButton}
                         onClick={() => incorporateMutation.mutate({ id: artifact.id, projectId: projectId as never, kind: 'artifact' })}
                       >
                         {uiText('components.incorporate.224cc6')}
@@ -821,34 +717,15 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search knowledge..."
-                  style={{
-                    width: '100%',
-                    padding: '10px 14px',
-                    border: '1px solid var(--lk-border)',
-                    borderRadius: 8,
-                    background: 'var(--lk-bg)',
-                    color: 'var(--lk-fg)',
-                    fontSize: 13,
-                    fontFamily: 'var(--lk-ff)',
-                  }}
+                  className={styles.searchInput}
                 />
                 {searchMutation.data && searchMutation.data.citations.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+                  <div className={styles.searchResults}>
                     {searchMutation.data.citations.map((chunk) => (
-                      <div
-                        key={chunk.chunkId}
-                        style={{
-                          padding: '12px 14px',
-                          border: '1px solid var(--lk-border)',
-                          borderRadius: 8,
-                          background: 'var(--lk-bg)',
-                          fontSize: 12.5,
-                          lineHeight: 1.5,
-                        }}
-                      >
-                        <Text as="div" size={11} weight={700} tone="secondary" style={{ marginBottom: 4 }}>{chunk.sourceTitle}</Text>
-                        <Text as="div" tone="default" style={{ whiteSpace: 'pre-wrap' }}>{chunk.content.slice(0, 400)}</Text>
-                        <Text as="div" tone="muted" style={{ marginTop: 6, fontSize: 10.5 }}>
+                      <div key={chunk.chunkId} className={styles.citationCard}>
+                        <Text as="div" size={11} weight={700} tone="secondary" className={styles.citationTitle}>{chunk.sourceTitle}</Text>
+                        <Text as="div" tone="default" className={styles.preWrap}>{chunk.content.slice(0, 400)}</Text>
+                        <Text as="div" tone="muted" className={styles.citationMeta}>
                           {searchMutation.data.degradedMode} · score {chunk.score.toFixed(4)} · {chunk.sourceId}:{chunk.sourceVersionId ?? 'legacy'}:
                           {chunk.chunkId}
                         </Text>
@@ -857,7 +734,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                   </div>
                 )}
                 {searchMutation.data?.citations.length === 0 && searchQuery.length > 1 && (
-                  <Text as="div" size={12} tone="muted" style={{ padding: 8 }}>No results found.</Text>
+                  <Text as="div" size={12} tone="muted" className={styles.noResults}>No results found.</Text>
                 )}
               </div>
             </div>

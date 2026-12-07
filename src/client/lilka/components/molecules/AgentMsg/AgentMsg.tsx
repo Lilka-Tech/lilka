@@ -53,6 +53,7 @@ import { OperationalResultView, parseOperationalResult } from './OperationalResu
 import { streamingMarkdownBlocks } from './streaming-markdown-blocks';
 import { ToolPayloadInspector } from './ToolPayloadInspector';
 import { ToolInputPresentationCache } from './tool-input-presentation-cache';
+import styles from './AgentMsg.module.css';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
@@ -269,10 +270,7 @@ export const AgentMsg = memo(function AgentMsg({
   const content = (
     <>
       {sentMessages.map((message) => (
-        <div
-          key={message.key}
-          style={{ marginBottom: 8, padding: '8px 12px', border: '1px solid var(--lk-border)', borderRadius: 8, overflowWrap: 'anywhere' }}
-        >
+        <div key={message.key} className={styles.sentMessage}>
           <Text as="div" size={12} tone="secondary">
             <ConversationMessageLabel
               direction="outgoing"
@@ -281,22 +279,22 @@ export const AgentMsg = memo(function AgentMsg({
               projectId={projectId}
             />
           </Text>
-          <div style={{ whiteSpace: 'pre-wrap' }}>{message.message}</div>
+          <div className={styles.preWrap}>{message.message}</div>
           {message.deliveryReceipt && (
             <Text
               as="div"
               size={12}
               tone="secondary"
-              style={{ marginTop: 6 }}
+              className={styles.receipt}
               data-testid="subagent-delivery-receipt"
               data-execution-status={message.deliveryReceipt.executionStatus}
             >
               <div>
                 {uiText('chat.delivery.received')} · {uiText(`chat.delivery.${message.deliveryReceipt.executionStatus}`)}
               </div>
-              {message.deliveryReceipt.text && <div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{message.deliveryReceipt.text}</div>}
+              {message.deliveryReceipt.text && <div className={styles.receiptText}>{message.deliveryReceipt.text}</div>}
               {message.deliveryReceipt.error && (
-                <Text as="div" role="status" tone="err" style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>
+                <Text as="div" role="status" tone="err" className={styles.receiptError}>
                   {message.deliveryReceipt.error}
                 </Text>
               )}
@@ -318,24 +316,9 @@ export const AgentMsg = memo(function AgentMsg({
       </ConversationProgressContext.Provider>
 
       {handoff && (
-        <Text
-          as="div"
-          size={11}
-          tone="accent"
-          style={{
-            marginTop: 8,
-            maxWidth: '100%',
-            padding: '4px 8px',
-            background: 'var(--lk-accent-soft)',
-            borderRadius: 5,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 5,
-            overflowWrap: 'anywhere',
-          }}
-        >
+        <Text as="div" size={11} tone="accent" className={styles.handoff}>
           <Icon name="Split" size="sm" />
-          <span style={{ minWidth: 0 }} dir="auto">
+          <span className={styles.handoffText} dir="auto">
             {handoff}
           </span>
         </Text>
@@ -343,24 +326,13 @@ export const AgentMsg = memo(function AgentMsg({
 
       <GenerationMetricsView outputText={displayBody} telemetry={generationMetrics} usage={usage} duration={duration} streaming={isStreaming} />
       {responseText.trim() && (
-        <Inline gap={8} align="center" style={{ marginTop: 8 }}>
+        <Inline gap={8} align="center" className={styles.copyRow}>
           <button
-            className="lk-agent-response-copy"
+            className={`lk-agent-response-copy ${styles.copyButton}`}
             type="button"
             aria-label={copiedText === responseText ? uiText('chat.response.copied') : uiText('chat.copy.response')}
             title={copiedText === responseText ? uiText('chat.response.copied') : uiText('chat.copy.response')}
             onClick={() => void copyResponse()}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 4,
-              borderRadius: 6,
-              border: 0,
-              background: 'none',
-              color: 'var(--lk-fg-2)',
-              cursor: 'pointer',
-            }}
           >
             <Icon name="Copy" size="sm" />
           </button>
@@ -377,72 +349,33 @@ export const AgentMsg = memo(function AgentMsg({
   if (hideIdentity) {
     return (
       <article
-        className="lk-agent-response"
+        className={`lk-agent-response ${styles.responseHiddenIdentity}`}
         aria-label={uiText('components.assistant.response.bb6c47')}
-        style={{ ...readability, minWidth: 0, maxWidth: '100%' }}
+        style={readability}
       >
-        <div style={{ minWidth: 0, maxWidth: '100%' }}>{content}</div>
+        <div className={styles.responseContent}>{content}</div>
       </article>
     );
   }
 
   return (
     <article
-      className="lk-agent-response"
+      className={`lk-agent-response ${styles.responseRoot}`}
       aria-label={uiText('components.response.from.ba1989', {
         value0: displayAgentName,
       })}
-      style={{
-        ...readability,
-        display: 'flex',
-        gap: 12,
-        minWidth: 0,
-        maxWidth: '100%',
-      }}
+      style={readability}
     >
-      <div
-        style={{
-          width: 26,
-          height: 26,
-          borderRadius: 5,
-          background: agentColor,
-          color: '#fff',
-          display: 'grid',
-          placeItems: 'center',
-          fontSize: 14,
-          fontFamily: 'var(--lk-ff-mono)',
-          flexShrink: 0,
-        }}
-        aria-hidden="true"
-        title={displayAgentName}
-      >
+      <div className={styles.avatar} style={{ background: agentColor }} aria-hidden="true" title={displayAgentName}>
         {agentAvatar}
       </div>
 
-      <div style={{ flex: 1, minWidth: 0, maxWidth: '100%' }}>
-        <Inline
-          gap={6}
-          align="center"
-          style={{
-            marginBottom: 4,
-            minWidth: 0,
-          }}
-        >
-          <span
-            style={{
-              minWidth: 0,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              fontWeight: 600,
-              fontSize: 12.5,
-            }}
-            title={displayAgentName}
-            dir="auto"
-          >
+      <div className={styles.body}>
+        <Inline gap={6} align="center" className={styles.identityRow}>
+          <span className={styles.agentName} title={displayAgentName} dir="auto">
             {displayAgentName}
           </span>
-          <Chip style={{ fontSize: 10, height: 16, flexShrink: 0 }}>{uiText('components.agent.168fed')}</Chip>
+          <Chip className={styles.agentChip}>{uiText('components.agent.168fed')}</Chip>
         </Inline>
         {content}
       </div>
@@ -513,14 +446,7 @@ function OrderedParts({
   let activitySegmentIndex = 0;
   const { phase, toolName } = deriveStreamingPhase(disclosureKeys ? [...disclosureKeys.keys()] : parts, tools ?? [], awaitingUserPrompt);
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 'var(--lk-chat-activity-gap, 8px)',
-        minWidth: 0,
-      }}
-    >
+    <div className={styles.partsColumn}>
       {segments.map((segment) => {
         if (segment.kind === 'activity') {
           const summaryIndex = activitySegmentIndex;
@@ -587,21 +513,14 @@ function AgentPartGroups({
   const { phase, toolName } = deriveStreamingPhase(parts, tools ?? [], awaitingUserPrompt);
   return (
     <div
+      className={styles.groupsScroller}
       style={{
         overflowX: groups.length > 1 ? 'auto' : 'visible',
         paddingBottom: groups.length > 1 ? 4 : 0,
-        maxWidth: '100%',
         touchAction: groups.length > 1 ? 'pan-x' : undefined,
       }}
     >
-      <Inline
-        gap={10}
-        align="stretch"
-        style={{
-          width: 'max-content',
-          maxWidth: groups.length === 1 ? '100%' : undefined,
-        }}
-      >
+      <Inline gap={10} align="stretch" className={styles.groupsRow} style={{ maxWidth: groups.length === 1 ? '100%' : undefined }}>
         {groups.map((group) => (
           <Panel
             as="div"
@@ -620,12 +539,7 @@ function AgentPartGroups({
               size={11}
               weight={600}
               tone="secondary"
-              style={{
-                marginBottom: 8,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
+              className={styles.groupTitle}
               title={group.name}
               dir="auto"
             >
@@ -685,7 +599,7 @@ function ExecutionActivityDropdown({
   const fallbackSummary = !isStreaming || cognitiveOnly ? uiText('components.activity.c1076f') : configuredSummary;
   const phrase = ((useGeneratedSummary ? persistedSummary?.trim() : '') || fallbackSummary) ?? uiText('components.activity.c1076f');
   return (
-    <div style={{ minWidth: 0 }}>
+    <div className={styles.activityRoot}>
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -693,52 +607,16 @@ function ExecutionActivityDropdown({
         onMouseLeave={() => setHovered(false)}
         onFocus={() => setHovered(true)}
         onBlur={() => setHovered(false)}
-        style={{
-          // Plain, box-less trigger that reads like a caption in the text flow —
-          // no background or border. Only the text color lifts slightly on hover.
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 5,
-          maxWidth: '100%',
-          border: 0,
-          background: 'transparent',
-          color: hovered || open ? 'var(--lk-fg-2)' : 'var(--lk-fg-3)',
-          padding: 0,
-          textAlign: 'left',
-          cursor: 'pointer',
-          fontFamily: 'var(--lk-ff)',
-          fontSize: 12,
-          fontWeight: 500,
-          transition: 'color 0.12s',
-        }}
+        className={styles.activityTrigger}
+        style={{ color: hovered || open ? 'var(--lk-fg-2)' : 'var(--lk-fg-3)' }}
         aria-expanded={open}
         aria-controls={detailsId}
         aria-label={uiText('components.execution.activity.dropdown.a7e2c1', {
           value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
         })}
       >
-        <span
-          style={{
-            flex: '0 1 auto',
-            minWidth: 0,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {phrase}
-        </span>
-        <Icon
-          name="Chev"
-          size="sm"
-          style={{
-            ...toolCallChevronStyle(open),
-            flexShrink: 0,
-            pointerEvents: 'none',
-          }}
-        />
+        <span className={styles.activitySummary}>{phrase}</span>
+        <Icon name="Chev" size="sm" className={styles.chevron} style={toolCallChevronStyle(open)} />
       </button>
       {open && (
         // biome-ignore lint/a11y/noStaticElementInteractions: panel only stops bubbling to the message selection layer
@@ -746,14 +624,7 @@ function ExecutionActivityDropdown({
         <div
           id={detailsId}
           data-activity-dropdown-content=""
-          style={{
-            marginTop: 7,
-            paddingLeft: 2,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 'var(--lk-chat-activity-gap, 8px)',
-            minWidth: 0,
-          }}
+          className={styles.activityContent}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => event.stopPropagation()}
         >
@@ -815,15 +686,7 @@ function PartView({
         declined: uiText('components.declined.1ffbc6'),
       };
       return (
-        <section
-          aria-label={uiText('components.response.to.request.6672d8')}
-          style={{
-            border: '1px solid var(--lk-border)',
-            borderRadius: 8,
-            padding: 10,
-            fontSize: 12,
-          }}
-        >
+        <section aria-label={uiText('components.response.to.request.6672d8')} className={styles.acpResolved}>
           <strong>
             {part.prompt.title ?? uiText('components.user.input.requested.1d4d9c')} · {labels[part.resolved.outcome]}
           </strong>
@@ -869,50 +732,24 @@ function ActivityPart({ activity, segmentKey }: { activity: Extract<AgentMsgPart
         ? uiText('components.the.context.has.been.reduced.and.execution.will.continue.78d8c6')
         : activity.error || uiText('components.compaction.did.not.produce.usable.context.d406a2');
   return (
-    <Panel as="div" tone="muted" radius={8} style={{ padding: '9px 10px', fontSize: 12 }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 7,
-          fontWeight: 650,
-        }}
-      >
+    <Panel as="div" tone="muted" radius={8} className={styles.compactionPanel}>
+      <div className={styles.compactionHeader}>
         <Icon name="Minimize" size="sm" />
         <span>{uiText('components.context.compression.22aec2')}</span>
-        <span
-          style={{
-            color: activity.status === 'error' ? 'var(--lk-err)' : 'var(--lk-fg-3)',
-            fontWeight: 400,
-          }}
-        >
+        <span className={styles.compactionStatus} style={{ color: activity.status === 'error' ? 'var(--lk-err)' : 'var(--lk-fg-3)' }}>
           · {statusLabel}
         </span>
       </div>
       <CommentSelectableContent source={detail} segmentKey={`${segmentKey}:detail`}>
-        <Text as="div" tone="muted" leading={1.45} style={{ marginTop: 4 }}>{detail}</Text>
+        <Text as="div" tone="muted" leading={1.45} className={styles.compactionDetail}>{detail}</Text>
       </CommentSelectableContent>
       {activity.status === 'done' && activity.summary && (
-        <details style={{ marginTop: 8 }}>
-          <summary
-            style={{
-              cursor: 'pointer',
-              color: 'var(--lk-fg-2)',
-              fontWeight: 600,
-            }}
-          >
+        <details className={styles.compactionSummaryDetails}>
+          <summary className={styles.compactionSummary}>
             {activity.fallbackUsed ? uiText('components.fallback.context.used.174808') : uiText('components.context.summarized.by.the.model.88a33c')}
           </summary>
           <CommentSelectableContent source={activity.summary} segmentKey={`${segmentKey}:summary`}>
-            <pre
-              style={{
-                margin: '8px 0 0',
-                whiteSpace: 'pre-wrap',
-                overflowWrap: 'anywhere',
-                color: 'var(--lk-fg-2)',
-                font: 'inherit',
-              }}
-            >
+            <pre className={styles.compactionSummaryText}>
               {activity.summary}
             </pre>
           </CommentSelectableContent>
@@ -928,17 +765,15 @@ function CognitiveActivityPart({ activity }: { activity: CognitiveOperationActiv
   const presentation = cognitiveEventPresentation(event);
   if (!presentation) return null;
   return (
-    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} style={{ fontSize: 12, color: 'var(--lk-fg-2)', lineHeight: 1.5 }}>
+    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className={styles.cognitiveDetails}>
       <summary
-        style={{
-          cursor: 'pointer',
-          color: presentation.attention ? 'var(--lk-err)' : 'var(--lk-fg-2)',
-        }}
+        className={styles.cognitiveSummary}
+        style={{ color: presentation.attention ? 'var(--lk-err)' : 'var(--lk-fg-2)' }}
       >
         {presentation.title}
         <Text as="span" tone="muted"> · {presentation.summary}</Text>
       </summary>
-      <div style={{ padding: '8px 0' }}>
+      <div className={styles.cognitiveBody}>
         <CognitiveOperationDetails event={event} />
       </div>
     </details>
@@ -975,14 +810,8 @@ function ResponsePart({
   }
   const body = (
     <div
-      style={{
-        fontSize: `calc(${compact ? 12 : 13}px * var(--lk-chat-font-scale, 1))`,
-        lineHeight: 1.58,
-        color: 'var(--lk-fg)',
-        minWidth: 0,
-        maxWidth: '100%',
-        overflowWrap: 'anywhere',
-      }}
+      className={styles.responseBody}
+      style={{ fontSize: `calc(${compact ? 12 : 13}px * var(--lk-chat-font-scale, 1))` }}
       dir="auto"
     >
       {isStreaming ? (
@@ -992,7 +821,7 @@ function ResponsePart({
           ))}
           {blocks?.active &&
             (blocks.active.length > 16_384 ? (
-              <div style={{ whiteSpace: 'pre-wrap' }} data-markdown-pending="large-active-region">
+              <div className={styles.preWrap} data-markdown-pending="large-active-region">
                 {blocks.active}
               </div>
             ) : (
@@ -1040,20 +869,8 @@ function toolCallCaption(toolCall: AgentMsgToolCall, failure: ToolFailure | null
   return base;
 }
 
-const toolCallHeaderLabelStyle: CSSProperties = {
-  whiteSpace: 'nowrap',
-  flexShrink: 0,
-  paddingRight: 2,
-};
-
 function toolCallChevronStyle(open: boolean): CSSProperties {
-  return {
-    flexShrink: 0,
-    marginLeft: 1,
-    opacity: 0.55,
-    transform: open ? 'rotate(180deg)' : 'none',
-    transition: 'transform 0.12s',
-  };
+  return { transform: open ? 'rotate(180deg)' : 'none' };
 }
 
 function friendlyToolName(toolCall: AgentMsgToolCall): string {
@@ -1080,17 +897,7 @@ function friendlyToolName(toolCall: AgentMsgToolCall): string {
 
 function ToolCallDetailRail() {
   return (
-    <div
-      aria-hidden="true"
-      style={{
-        width: 1,
-        marginLeft: 7,
-        background: 'color-mix(in srgb, var(--lk-border) 88%, transparent)',
-        borderRadius: 1,
-        flexShrink: 0,
-        alignSelf: 'stretch',
-      }}
-    />
+    <div aria-hidden="true" className={styles.detailRail} />
   );
 }
 
@@ -1110,15 +917,9 @@ function ToolCallDetailPayloads({
   const inputSource = toolCall.input ?? '';
   const outputSource = toolCall.out ?? '';
   return (
-    <div id={detailsId} style={{ display: 'flex', gap: 8, minWidth: 0, ...style }}>
+    <div id={detailsId} className={styles.detailPayloads} style={style}>
       <ToolCallDetailRail />
-      <Stack
-        gap={8}
-        style={{
-          flex: 1,
-          minWidth: 0,
-        }}
-      >
+      <Stack gap={8} className={styles.detailStack}>
         {hasInput ? (
           <CommentSelectableContent source={inputSource} segmentKey={`${segmentKey}:input`}>
             <ToolPayloadInspector label={uiText('components.input.73f831')} value={toolCall.input} floatingLabel />
@@ -1190,7 +991,7 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey }: { toolCall: AgentMs
     toggleToolCallOpen();
   };
   return (
-    <div style={{ minWidth: 0 }} data-tool-call-id={toolCall.id} data-tool-error={Boolean(failure)}>
+    <div className={styles.toolCallRoot} data-tool-call-id={toolCall.id} data-tool-error={Boolean(failure)}>
       <button
         type="button"
         aria-expanded={open}
@@ -1202,74 +1003,22 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey }: { toolCall: AgentMs
         onPointerDown={handleToolCallHeaderPointerDown}
         onClick={handleToolCallHeaderClick}
         onKeyDown={handleToolCallHeaderKeyDown}
-        style={{
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 4,
-          maxWidth: '100%',
-          border: 0,
-          background: 'transparent',
-          padding: 0,
-          margin: 0,
-          textAlign: 'left',
-          cursor: 'pointer',
-          fontFamily: 'var(--lk-ff)',
-          fontSize: 11.5,
-          lineHeight: 1.45,
-          color: failure ? 'var(--lk-err)' : 'var(--lk-fg-3)',
-        }}
+        className={styles.toolCallHeader}
+        style={{ color: failure ? 'var(--lk-err)' : 'var(--lk-fg-3)' }}
       >
         <CommentSelectableContent source={caption} segmentKey={`${segmentKey}:header`}>
           {/* biome-ignore lint/a11y/noStaticElementInteractions: caption text selection for comment workflow */}
-          <span
-            style={{
-              ...toolCallHeaderLabelStyle,
-              minWidth: 0,
-              userSelect: 'text',
-              cursor: 'text',
-              color: 'inherit',
-              fontSize: 'inherit',
-            }}
-            title={toolCall.name}
-            onMouseUp={handleToolCallCaptionMouseUp}
-          >
+          <span className={styles.toolCallCaption} title={toolCall.name} onMouseUp={handleToolCallCaptionMouseUp}>
             {caption}
           </span>
         </CommentSelectableContent>
-        <Icon
-          name="Chev"
-          size="sm"
-          style={{
-            ...toolCallChevronStyle(open),
-            flexShrink: 0,
-            pointerEvents: 'none',
-          }}
-        />
+        <Icon name="Chev" size="sm" className={styles.chevron} style={toolCallChevronStyle(open)} />
       </button>
       {open && (
         <>
           {htmlRender && (
-            <details
-              open={htmlOpen}
-              onToggle={(event) => setHtmlOpen(event.currentTarget.open)}
-              style={{
-                marginTop: 6,
-                marginLeft: 16,
-                color: 'var(--lk-fg-3)',
-                fontSize: 11,
-              }}
-            >
-              <summary
-                style={{
-                  cursor: 'pointer',
-                  fontFamily: 'var(--lk-ff)',
-                  userSelect: 'none',
-                }}
-              >
-                HTML Preview
-              </summary>
+            <details open={htmlOpen} onToggle={(event) => setHtmlOpen(event.currentTarget.open)} className={styles.htmlPreview}>
+              <summary className={styles.htmlPreviewSummary}>HTML Preview</summary>
               {htmlOpen && <CodeModeHtmlPreview html={htmlRender.html} title={htmlRender.title} />}
             </details>
           )}
@@ -1302,36 +1051,28 @@ function AcpToolMetadata({ toolCall, segmentKey }: { toolCall: AgentMsgToolCall;
     : `Tool: ${toolCall.name}${toolCall.acpKind ? `\nACP type: ${toolCall.acpKind}` : ''}`;
   return (
     <CommentSelectableContent source={source} segmentKey={`${segmentKey}:meta`}>
-      <div
-        style={{
-          color: 'var(--lk-fg-3)',
-          fontFamily: 'var(--lk-ff)',
-          fontSize: 11.5,
-          lineHeight: 1.45,
-          userSelect: 'text',
-        }}
-      >
+      <div className={styles.toolMetadata}>
         {mcpServer ? (
           <div>
-            MCP <b style={{ color: 'var(--lk-fg-2)' }}>{mcpServer}</b> {uiText('components.tool.788048')} <b style={{ color: 'var(--lk-fg-2)' }}>{mcpTool}</b>
+            MCP <b className={styles.metadataStrong}>{mcpServer}</b> {uiText('components.tool.788048')} <b className={styles.metadataStrong}>{mcpTool}</b>
           </div>
         ) : (
           <div>
-            {uiText('components.tool.d4dfd0')} <b style={{ color: 'var(--lk-fg-2)' }}>{toolCall.name}</b>
+            {uiText('components.tool.d4dfd0')} <b className={styles.metadataStrong}>{toolCall.name}</b>
           </div>
         )}
         {toolCall.acpKind ? (
-          <div style={{ marginTop: 4 }}>
+          <div className={styles.metadataType}>
             {uiText('components.acp.type.f4ac3b')} {toolCall.acpKind}
           </div>
         ) : null}
         {toolCall.acpKind ? (
           // The ACP-specific note only makes sense for an actual ACP tool call.
-          <div style={{ marginTop: 6 }}>{uiText('components.the.acp.provider.did.not.send.arguments.for.this.811088')}</div>
+          <div className={styles.metadataNote}>{uiText('components.the.acp.provider.did.not.send.arguments.for.this.811088')}</div>
         ) : (
           // A local tool (files/terminal/MCP) that takes no arguments is normal —
           // do not imply an ACP error; just note there were no arguments.
-          <div style={{ marginTop: 6 }}>{uiText('components.this.tool.was.called.without.arguments.9f2b71')}</div>
+          <div className={styles.metadataNote}>{uiText('components.this.tool.was.called.without.arguments.9f2b71')}</div>
         )}
       </div>
     </CommentSelectableContent>
@@ -1341,20 +1082,11 @@ function AcpToolMetadata({ toolCall, segmentKey }: { toolCall: AgentMsgToolCall;
 function ReasoningPart({ text, segmentKey, isActive, compact }: { text: string; segmentKey: string; isActive?: boolean; compact: boolean }) {
   const displayText = text || uiText('components.no.reasoning.details.632ad2');
   return (
-    <div data-reasoning-part="" style={{ minWidth: 0 }}>
+    <div data-reasoning-part="" className={styles.reasoningRoot}>
       <CommentSelectableContent source={displayText} segmentKey={segmentKey}>
         <div
-          style={{
-            whiteSpace: 'pre-wrap',
-            overflowWrap: 'anywhere',
-            wordBreak: 'break-word',
-            fontSize: `calc(${compact ? 12 : 13}px * var(--lk-chat-font-scale, 1))`,
-            lineHeight: 1.58,
-            fontStyle: 'normal',
-            color: 'color-mix(in srgb, var(--lk-fg) 58%, transparent)',
-            userSelect: 'text',
-            cursor: 'text',
-          }}
+          className={styles.reasoningText}
+          style={{ fontSize: `calc(${compact ? 12 : 13}px * var(--lk-chat-font-scale, 1))`, fontStyle: 'normal' }}
           dir="auto"
           aria-live={isActive ? 'polite' : undefined}
         >
