@@ -226,7 +226,7 @@ if (process.env.LILKA_SUPERVISOR_DISABLE_PARENT_WATCH !== 'true') {
 
 if (watchSources) {
   let sourceChangeTimer;
-  for (const root of ['src/server', 'src/infrastructure/deploy/env']) {
+  for (const root of ['src/server', 'src/infrastructure/env']) {
     const watcher = watch(root, { recursive: true }, () => {
       clearTimeout(sourceChangeTimer);
       sourceChangeTimer = setTimeout(() => {

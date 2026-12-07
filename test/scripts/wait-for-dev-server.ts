@@ -9,9 +9,6 @@ const httpTimeoutMs = 2_000;
 /** Lilka core server probe — must match a stable local tRPC query. */
 const LILKA_TRPC_PROBE_PATH = '/trpc/providerRouter.queryProviders?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%7D%7D';
 
-/** Remote API probe used by the Electron client via the Vite /api/trpc proxy. */
-const API_TRPC_PROBE_PATH = '/trpc/agencyCatalogRouter.browseAgencies?batch=1&input=%7B%220%22%3A%7B%22json%22%3A%7B%22limit%22%3A1%7D%7D%7D';
-
 function devServerPort(): number {
   return Number(process.env.LILKA_DEV_SERVER_PORT ?? 3000);
 }
@@ -77,7 +74,14 @@ export async function isServerReady(): Promise<boolean> {
 }
 
 export async function isApiReady(): Promise<boolean> {
-  return isTrpcProbeReady(devApiPort(), API_TRPC_PROBE_PATH);
+  try {
+    const response = await fetch(`http://${host}:${devApiPort()}/health`, { signal: AbortSignal.timeout(httpTimeoutMs) });
+    if (!response.ok) return false;
+    const health = (await response.json()) as { status?: string; service?: string };
+    return health.status === 'ok' && health.service === 'lilka-api';
+  } catch {
+    return false;
+  }
 }
 
 export async function isDevStackReady(): Promise<boolean> {
