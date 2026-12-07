@@ -1,3 +1,0 @@
-PASSED test/harness/desktop/scenarios/startup-filesystem-variants.test.ts (3 pass, 0 fail) 613ms
-PASSED test/harness/desktop/scenarios/catalog-scope.test.ts (2 pass, 0 fail) 365ms
-{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/scenarios/startup-filesystem-variants.test.ts","passed":3,"failed":0,"artifacts":"/private/tmp/lilka-quality-9Pc2yQ/artifacts"},{"status":"passed","file":"test/harness/desktop/scenarios/catalog-scope.test.ts","passed":2,"failed":0,"artifacts":"/private/tmp/lilka-quality-O3zjlL/artifacts"}]}

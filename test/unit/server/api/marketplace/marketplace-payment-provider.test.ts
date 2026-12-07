@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { createHmac } from 'node:crypto';
-import { MarketplacePaymentProviderService } from '@/server/api/marketplace/domain/services/marketplace-payment-provider.service';
+import { MarketplacePaymentProviderService } from '@/server/marketplace/marketplace/domain/services/marketplace-payment-provider.service';
 
 describe('MarketplacePaymentProviderService', () => {
   const previousSecret = process.env.STRIPE_WEBHOOK_SECRET;

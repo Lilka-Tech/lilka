@@ -31,7 +31,7 @@ import { TaskLiveEventService } from '../services/task-live-event.service';
 import { TaskStepTraversalService } from '../services/task-step-traversal.service';
 import { TaskTerminalService } from '../services/task-terminal.service';
 import { accumulateStepUsage } from '../services/task-usage.helper';
-import type { AgentVersionSnapshot, TaskTerminalOutcome, TaskUpdatePayload } from '../types/task.types';
+import type { AgentIdentitySnapshot, TaskTerminalOutcome, TaskUpdatePayload } from '../types/task.types';
 import type { ExecutableAgencyStep, ExecutionRuntime } from './types';
 
 type WorktreeExecutionInfo = {
@@ -742,12 +742,10 @@ export class ExecuteTaskUseCase {
   }
 
   private async persistVersionSnapshot(taskId: string, agencyId: string, steps: ExecutableAgencyStep[]): Promise<void> {
-    const agentVersions: AgentVersionSnapshot[] = steps.map((step) => ({
+    const agentVersions: AgentIdentitySnapshot[] = steps.map((step) => ({
       stepId: step.id,
       agentId: step.agent?.id ?? null,
       agentName: step.agent?.name ?? null,
-      agentVersionId: null,
-      agentVersionLabel: 'v1',
     }));
     await this.repo.update({
       id: taskId,

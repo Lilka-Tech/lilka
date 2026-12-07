@@ -3,6 +3,7 @@ export interface CheckoutRequest {
   customerId?: string;
   customerEmail?: string;
   priceId: string;
+  quantity: number;
   successUrl: string;
   cancelUrl: string;
 }

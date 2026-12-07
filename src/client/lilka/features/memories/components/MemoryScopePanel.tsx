@@ -145,7 +145,7 @@ export function MemoryScopeDetail({
   if (!ready)
     return (
       <EmptyState
-        icon={Brain}
+        icon="Brain"
         title={uiText('components.incomplete.scope.f038c7')}
         description={uiText('memories.select.a.target.to.view.memories.in.this.scope.7b4557')}
         density="inline"

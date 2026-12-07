@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { EditorialBadge } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
@@ -59,7 +60,7 @@ const itemBadgeRowStyle: CSSProperties = {
 
 const contextMenuStyle: CSSProperties = {
   position: 'fixed',
-  zIndex: 9999,
+  zIndex: 'var(--lk-z-dropdown)' as CSSProperties['zIndex'],
   background: 'var(--lk-panel-solid)',
   border: '1px solid var(--lk-border)',
   borderRadius: 8,
@@ -92,47 +93,10 @@ const contextMenuItemDisabledStyle: CSSProperties = {
   opacity: 0.5,
 };
 
-const dialogOverlayStyle: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  zIndex: 10000,
-  background: 'rgba(0, 0, 0, 0.4)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-};
-
-const dialogStyle: CSSProperties = {
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 12,
-  boxShadow: 'var(--lk-sh-2)',
-  padding: '24px',
-  maxWidth: 380,
-  width: '90%',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 16,
-};
-
-const dialogTitleStyle: CSSProperties = {
-  fontSize: 14,
-  fontWeight: 600,
-  color: 'var(--lk-fg)',
-  lineHeight: 1.4,
-};
-
 const dialogDescStyle: CSSProperties = {
   fontSize: 12,
   color: 'var(--lk-fg-3)',
   lineHeight: 1.4,
-};
-
-const dialogActionsStyle: CSSProperties = {
-  display: 'flex',
-  justifyContent: 'flex-end',
-  gap: 8,
-  marginTop: 4,
 };
 
 const dialogBtnBaseStyle: CSSProperties = {
@@ -1311,9 +1275,10 @@ function ExplorerContextMenu({
   }, [onClose]);
 
   return (
-    <div ref={menuRef} style={{ ...contextMenuStyle, left: x, top: y }}>
+    <div ref={menuRef} role="menu" aria-label={uiText('components.delete.ee4f5a')} style={{ ...contextMenuStyle, left: x, top: y }}>
       <button
         type="button"
+        role="menuitem"
         style={isProtected ? contextMenuItemDisabledStyle : contextMenuItemStyle}
         disabled={isProtected}
         onClick={isProtected ? undefined : onDelete}
@@ -1371,30 +1336,32 @@ function DeleteConfirmDialog({
   const checkingDependencies = isTool && dependencyQuery.isLoading;
   const dependencyError = isTool ? dependencyQuery.error : null;
   const dependencyRows = isPack ? (packDependencies.data?.tools ?? []) : toolDependencies.data ? [{ ref: resourceId, name, ...toolDependencies.data }] : [];
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-    };
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [onCancel]);
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: dialog overlay dismiss pattern
-    <div
-      role="presentation"
-      style={dialogOverlayStyle}
-      onClick={onCancel}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') onCancel();
-      }}
-    >
-      <div role="dialog" style={dialogStyle} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-        <span style={dialogTitleStyle}>
+    <Dialog
+      open
+      onClose={onCancel}
+      pending={isPending}
+      size="sm"
+      title={
+        <>
           {uiText('components.are.you.sure.you.want.to.delete.aaa0cb')}
           {name}
           {uiText('components.message.2986cc')}
-        </span>
+        </>
+      }
+      footer={
+        <>
+          <button type="button" style={dialogCancelBtnStyle} onClick={onCancel} disabled={isPending}>
+            {uiText('components.cancel.c111e0')}
+          </button>
+          <button type="button" style={dialogDeleteBtnStyle} onClick={onConfirm} disabled={isPending || checkingDependencies || Boolean(dependencyError)}>
+            {isPending ? uiText('workshop.validating.dependencies.d96398') : uiText('components.delete.ee4f5a')}
+          </button>
+        </>
+      }
+    >
+      <div style={{ display: 'grid', gap: 12 }}>
         <span style={dialogDescStyle}>
           {type === 'tools'
             ? uiText('workshop.identity.version.and.digest.are.immutable.removal.without.force.8931d2')
@@ -1448,15 +1415,7 @@ function DeleteConfirmDialog({
           </div>
         ) : null}
         {errorMessage ? <span style={{ ...dialogDescStyle, color: 'var(--lk-err)' }}>{errorMessage}</span> : null}
-        <div style={dialogActionsStyle}>
-          <button type="button" style={dialogCancelBtnStyle} onClick={onCancel} disabled={isPending}>
-            {uiText('components.cancel.c111e0')}
-          </button>
-          <button type="button" style={dialogDeleteBtnStyle} onClick={onConfirm} disabled={isPending || checkingDependencies || Boolean(dependencyError)}>
-            {isPending ? uiText('workshop.validating.dependencies.d96398') : uiText('components.delete.ee4f5a')}
-          </button>
-        </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

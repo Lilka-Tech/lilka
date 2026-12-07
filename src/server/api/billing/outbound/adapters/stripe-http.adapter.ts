@@ -17,7 +17,7 @@ export class StripeHttpAdapter extends PaymentProviderContract {
         customer: input.customerId,
         customer_email: input.customerId ? undefined : input.customerEmail,
         'line_items[0][price]': input.priceId,
-        'line_items[0][quantity]': '1',
+        'line_items[0][quantity]': String(Math.max(1, input.quantity || 1)),
         success_url: input.successUrl,
         cancel_url: input.cancelUrl,
         'subscription_data[metadata][tenant_id]': input.tenantId,

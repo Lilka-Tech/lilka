@@ -11,7 +11,7 @@ import { AutoUpdatePreferencesStore } from './auto-update-preferences';
 import { CursorOverlay } from './cursor-overlay';
 import { startCursorOverlayBridge } from './cursor-overlay-bridge';
 import { resolveDesktopDataDirectory } from './desktop-data-directory';
-import { type DesktopRuntimeController, resolveDesktopPlatformApiOrigin, startDesktopRuntime } from './desktop-runtime';
+import { type DesktopRuntimeController, resolveDesktopCodingAgentsOrigin, resolveDesktopPlatformApiOrigin, startDesktopRuntime } from './desktop-runtime';
 import { HistoryObserver } from './history-observer';
 import { ensureWorkBrowserProfileMigrated } from './migrate-work-browser-profile';
 import { resolveElectronCompanionScript } from './resolve-electron-companion-path';
@@ -376,6 +376,7 @@ app.whenReady().then(async () => {
       appVersion: app.getVersion(),
       localServerUrl: desktopRuntime?.baseUrl ?? null,
       platformApiOrigin: resolveDesktopPlatformApiOrigin(app.isPackaged),
+      codingAgentsApiOrigin: resolveDesktopCodingAgentsOrigin(app.isPackaged),
       workBrowserWebviewPreloadPath: WEBVIEW_GUEST_PRELOAD_PATH,
     };
   });

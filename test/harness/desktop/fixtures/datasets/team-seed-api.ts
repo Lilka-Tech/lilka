@@ -24,7 +24,10 @@ export async function seedTeamQualitySmoke({
     if (matches.length !== 1) throw new Error(`TEAM_TOOL_MISSING_OR_AMBIGUOUS:${name}`);
     return { kind: 'tool', toolId: matches[0].id };
   });
-  const project = await client.projectRouter.createProject.mutate({ name: `Fixture team project (${workspace.split('/').at(-1)})`, localFolderPath: workspace });
+  const project = await client.projectRouter.createProject.mutate({
+    name: `Fixture team project (${workspace.split('/').at(-1)})`,
+    localFolderPath: workspace,
+  });
   const provider = reuseModelId
     ? null
     : await client.providerRouter.createProvider.mutate({

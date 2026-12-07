@@ -1,2 +1,0 @@
-{"proof":"macOS sandbox-exec inherited process policy","childExitCode":71,"stdout":"","stderr":"sandbox-exec: sandbox_apply: Operation not permitted\n"}
-{"cleanup":{"status":"exit-confirmed","ownedCount":2,"remaining":0,"stopAttempt":1,"signal":"SIGTERM"}}

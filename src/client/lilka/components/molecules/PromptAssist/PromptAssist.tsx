@@ -8,6 +8,8 @@ import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 
 type PromptCommand = { id: string; name: string; description?: string };
 
+const BUILTIN_COMMANDS: Array<{ name: string; description: string }> = [{ name: 'goal', description: uiText('goal.command.description') }];
+
 export interface PromptFileCandidate {
   path: string;
   name: string;
@@ -27,7 +29,7 @@ export interface PromptAssistOption {
   icon?: IconName;
   resolvedIcon?: ResolvedIcon;
   commandId?: string;
-  commandOrigin?: 'harness' | 'acp-native';
+  commandOrigin?: 'harness' | 'acp-native' | 'builtin';
 }
 
 export interface PromptAssistState {
@@ -58,7 +60,7 @@ const panelStyle: CSSProperties = {
   left: 0,
   right: 0,
   bottom: 'calc(100% + 6px)',
-  zIndex: 50,
+  zIndex: 'var(--lk-z-dropdown)',
   border: '1px solid var(--lk-border-strong)',
   background: 'var(--lk-panel-solid)',
   borderRadius: 8,
@@ -202,6 +204,7 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
       }
       const harnessCommands = (commandsQuery.data ?? []) as PromptCommand[];
       const commands = [
+        ...BUILTIN_COMMANDS.map((command) => ({ ...command, origin: 'builtin' as const })),
         ...harnessCommands.map((command) => ({ ...command, origin: 'harness' as const })),
         ...nativeCommands.map((command) => ({
           name: command.name,
@@ -216,7 +219,13 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
         .map((command) => ({
           kind: 'command' as const,
           label: cleanText(command.name, uiText('components.unnamed.command.4cbd3f')),
-          description: `${command.origin === 'harness' ? uiText('components.harness.project.e26ade') : uiText('components.acp.session.0e11d1')}${command.description?.trim() ? ` · ${command.description.trim()}` : ''}`,
+          description: `${
+            command.origin === 'harness'
+              ? uiText('components.harness.project.e26ade')
+              : command.origin === 'acp-native'
+                ? uiText('components.acp.session.0e11d1')
+                : uiText('goal.command.builtin')
+          }${command.description?.trim() ? ` · ${command.description.trim()}` : ''}`,
           replacement: `/${command.name} `,
           commandId: 'id' in command ? command.id : undefined,
           commandOrigin: command.origin,

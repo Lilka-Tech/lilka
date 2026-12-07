@@ -1,4 +1,0 @@
-f2351e7061db9b9be4848e70359a94b023bb5da7be232f9f7711d72317ee4374  src/server/lilka/messages/outbound/adapters/acp-stream.adapter.ts
-49f167d6e1a80026d142659f0c22fedf5d17f07cde2817a2cc95ebbad217a0b6  src/server/lilka/messages/outbound/adapters/acp-structured-publication.bridge.ts
-68221494b821e985933ec26bd6e87d1bd27bc36b4b001b8b74fcd7d7ca1c7139  src/server/lilka/memories/domain/services/memory-engine-default-document.ts
-577e26b230ffaf019980d8d5d59233017eed4b58561c4756b6e865c9c97e28de  test/e2e/lilka/memory-learning/engine-kiro-evolution.e2e.test.ts

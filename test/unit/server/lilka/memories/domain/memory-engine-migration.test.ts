@@ -91,13 +91,11 @@ it('scope-selects agencies/hooks and keeps default empty installation migration 
   const project = { ...input, scope: { type: MemoryStoreScopeType.PROJECT, id: 'project-A' }, project: { id: 'project-A' } };
   const preview = await f.migration.preview(project);
   expect(preview.pending).toBe(false);
-  expect(f.selections[1].where[0]).toEqual({ projectId: 'project-A', name: 'Memory Extraction' });
-  expect(f.selections[1].where[1].originProjectId).toBe('project-A');
-  expect(f.selections[1].where[1].projectId._type).toBe('isNull');
+  expect(f.selections[1].where).toEqual([{ projectId: 'project-A', name: 'Memory Extraction' }]);
   expect(f.selections[0].where).toEqual({ ownerType: 'project', ownerId: 'project-A' });
 });
 
-it('recognizes a real canonical terminal graph and portable ownership without hiding stage customization', async () => {
+it('recognizes a real canonical terminal graph without hiding stage customization', async () => {
   const { createLilkaSqliteDataSource } = await import('../../../../../shared/lilka-sqlite-test-db');
   const { ProjectEntity } = await import('@/server/lilka/projects/domain/entities/project.entity');
   const { StepEntity } = await import('@/server/lilka/steps/domain/entities/step.entity');
@@ -108,10 +106,8 @@ it('recognizes a real canonical terminal graph and portable ownership without hi
   opened.push(db);
   const project = await db.getRepository(ProjectEntity).save({ name: 'Portable memory project' });
   const another = await db.getRepository(ProjectEntity).save({ name: 'Other memory project' });
-  const agency = await db.getRepository(AgencyEntity).save({ name: 'Memory Extraction', description: 'Default linear graph', originProjectId: project.id });
-  const unrelated = await db
-    .getRepository(AgencyEntity)
-    .save({ name: 'Memory Extraction', description: 'Foreign portable graph', projectId: another.id, originProjectId: project.id });
+  const agency = await db.getRepository(AgencyEntity).save({ name: 'Memory Extraction', description: 'Default linear graph', projectId: project.id });
+  const unrelated = await db.getRepository(AgencyEntity).save({ name: 'Memory Extraction', description: 'Foreign graph', projectId: another.id });
   const stages = [
     ['classify', MEMORY_REVIEW_STEP_DESCRIPTION],
     ['operational', MEMORY_EXTRACT_STEP_DESCRIPTION],

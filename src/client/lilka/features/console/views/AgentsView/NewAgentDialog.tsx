@@ -1,89 +1,13 @@
-import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type FormEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { INPUT_CLASS, inputStyle, TEXTAREA_CLASS } from '@/client/lilka/components/molecules/inputStyle';
+import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { isLilkaFreeConfigured } from '@/client/lilka/utils/lilka-free-setup.client';
 import { groupModelsForPicker } from '@/client/lilka/utils/model-picker-groups';
 import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
-
-const dialogBackdropStyle: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  background: 'oklch(0.2 0.002 240 / 0.45)',
-  display: 'grid',
-  placeItems: 'center',
-  padding: 16,
-  overflow: 'auto',
-  zIndex: 1200,
-};
-
-const dialogStyle: CSSProperties = {
-  width: 'min(920px, 94vw)',
-  height: 'min(760px, calc(100dvh - 32px))',
-  minHeight: 0,
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 10,
-  boxShadow: 'var(--lk-sh-pop)',
-  display: 'flex',
-  flexDirection: 'column',
-  position: 'relative',
-  zIndex: 1,
-  overflow: 'hidden',
-};
-
-const backdropButtonStyle: CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  border: 0,
-  background: 'transparent',
-  cursor: 'default',
-  padding: 0,
-};
-
-const dialogBodyStyle: CSSProperties = {
-  flex: '1 1 auto',
-  minHeight: 0,
-  overflowY: 'auto',
-  padding: 16,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12,
-};
-
-const dialogHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'flex-start',
-  gap: 10,
-  padding: '14px 16px',
-  borderBottom: '1px solid var(--lk-border)',
-};
-
-const dialogTitleStyle: CSSProperties = {
-  fontWeight: 600,
-  fontSize: 13,
-  color: 'var(--lk-fg)',
-  overflowWrap: 'anywhere',
-};
-
-const dialogDescriptionStyle: CSSProperties = {
-  marginTop: 3,
-  color: 'var(--lk-fg-3)',
-  fontSize: 12,
-  lineHeight: 1.45,
-  overflowWrap: 'anywhere',
-};
-
-const dialogFooterStyle: CSSProperties = {
-  padding: 12,
-  borderTop: '1px solid var(--lk-border)',
-  display: 'flex',
-  gap: 8,
-  justifyContent: 'flex-end',
-  flexWrap: 'wrap',
-};
 
 const fieldStyle: CSSProperties = {
   display: 'flex',
@@ -127,39 +51,6 @@ const dialogButtonStyle: CSSProperties = {
   maxWidth: '100%',
 };
 
-const getFocusableElements = (container: HTMLElement) =>
-  Array.from(
-    container.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ),
-  ).filter((element) => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true');
-
-const focusFirstDialogControl = (container: HTMLElement | null, preferred?: HTMLElement | null) => {
-  if (!container) return;
-  const focusTarget = preferred ?? getFocusableElements(container)[0];
-  focusTarget?.focus();
-};
-
-const trapDialogFocus = (event: ReactKeyboardEvent<HTMLElement>, container: HTMLElement | null) => {
-  if (event.key !== 'Tab' || !container) return;
-  const focusableElements = getFocusableElements(container);
-  if (focusableElements.length === 0) {
-    event.preventDefault();
-    container.focus();
-    return;
-  }
-  const firstElement = focusableElements[0];
-  const lastElement = focusableElements.at(-1);
-  if (!lastElement) return;
-  if (event.shiftKey && document.activeElement === firstElement) {
-    event.preventDefault();
-    lastElement.focus();
-  } else if (!event.shiftKey && document.activeElement === lastElement) {
-    event.preventDefault();
-    firstElement.focus();
-  }
-};
-
 export interface NewAgentDialogProps {
   onClose: () => void;
   onCreated: (agentId: string, section?: string) => void;
@@ -168,9 +59,8 @@ export interface NewAgentDialogProps {
 
 export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentDialogProps) {
   const utils = trpc.useUtils();
-  const dialogRef = useRef<HTMLFormElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const formId = useId();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [systemPrompt, setSystemPrompt] = useState('');
@@ -216,17 +106,6 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   });
 
   useEffect(() => {
-    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const frame = requestAnimationFrame(() => focusFirstDialogControl(dialogRef.current, nameInputRef.current));
-    return () => {
-      cancelAnimationFrame(frame);
-      const previousFocus = previousFocusRef.current;
-      if (previousFocus && document.contains(previousFocus)) previousFocus.focus();
-      previousFocusRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
     if (!lilkaFreeConfigured || backendKind !== 'none' || selectedModelId) return;
     const lilkaFreeModel = models.find(isLilkaFreeModel);
     if (!lilkaFreeModel) return;
@@ -265,199 +144,170 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   };
 
   const busy = createAgent.isPending;
-  const describedBy = errorMessage ? 'new-agent-dialog-description new-agent-dialog-error' : 'new-agent-dialog-description';
 
   return (
-    <div style={dialogBackdropStyle}>
-      <button type="button" aria-hidden="true" tabIndex={-1} onClick={() => !busy && onClose()} disabled={busy} style={backdropButtonStyle} />
-      <form
-        ref={dialogRef}
-        onSubmit={handleSubmit}
-        style={dialogStyle}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="new-agent-dialog-title"
-        aria-describedby={describedBy}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && !busy) {
-            event.preventDefault();
-            onClose();
-            return;
-          }
-          trapDialogFocus(event, dialogRef.current);
-        }}
-      >
-        <div style={dialogHeaderStyle}>
+    <Dialog
+      open
+      onClose={onClose}
+      pending={busy}
+      size="xl"
+      title={
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
           <Icon name="Agents" size="sm" aria-hidden="true" />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div id="new-agent-dialog-title" style={dialogTitleStyle}>
-              {uiText('agents.new.agent.768362')}
-            </div>
-            <div id="new-agent-dialog-description" style={dialogDescriptionStyle}>
-              {uiText('console.configure.a.name.description.and.prompt.to.create.a.7623c1')}
-            </div>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            aria-label={uiText('components.close.dialog.ae0b45')}
-            onClick={onClose}
-            disabled={busy}
-            type="button"
-            style={dialogButtonStyle}
-          >
-            <Icon name="X" size="sm" aria-hidden="true" />
-          </Button>
-        </div>
-
-        <div style={dialogBodyStyle}>
-          <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>{uiText('account.name.13030d')}</span>
-            <input
-              ref={nameInputRef}
-              className={INPUT_CLASS}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={uiText('console.e.g.technical.writer.a02865')}
-              disabled={busy}
-              aria-invalid={errorMessage && !name.trim() ? true : undefined}
-              style={controlStyle}
-              maxLength={160}
-            />
-          </label>
-          <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>
-              {uiText('components.description.469768')} {uiText('components.optional.qualifier')}
-            </span>
-            <textarea
-              className={TEXTAREA_CLASS}
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={uiText('console.e.g.reviews.prs.writes.documentation.and.suggests.tests.6da4ed')}
-              disabled={busy}
-              style={textAreaStyle}
-              maxLength={1200}
-            />
-          </label>
-
-          <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>{uiText('components.system.prompt.optional.36b1d7')}</span>
-            <textarea
-              className={TEXTAREA_CLASS}
-              rows={6}
-              value={systemPrompt}
-              onChange={(e) => setSystemPrompt(e.target.value)}
-              disabled={busy}
-              placeholder={uiText('console.initial.instructions.that.guide.the.agent.s.behavior.you.4f7786')}
-              style={systemPromptStyle}
-            />
-          </label>
-
-          <div style={fieldStyle}>
-            <span style={fieldLabelStyle}>{uiText('components.initial.backend.optional.e163b4')}</span>
-            <select
-              className="lk-select lk-control-compact"
-              value={backendKind}
-              onChange={(event) => {
-                const value = event.target.value;
-                if (value === 'model' || value === 'acp' || value === 'none') {
-                  setBackendKind(value);
-                  setSelectedModelId('');
-                  setSelectedAcpProviderId('');
-                }
-              }}
-              disabled={busy}
-              style={controlStyle}
-              aria-label={uiText('components.initial.backend.optional.e163b4')}
-            >
-              <option value="none">{uiText('console.none.configure.later.00abff')}</option>
-              <option value="model">{uiText('agents.type.llm')}</option>
-              <option value="acp">{uiText('agents.type.acp')}</option>
-            </select>
-            {backendKind === 'model' ? (
-              <select
-                className="lk-select lk-control-compact"
-                value={selectedModelId}
-                onChange={(event) => setSelectedModelId(event.target.value)}
-                disabled={busy}
-                style={controlStyle}
-                aria-label={uiText('projects.select.a.model.a1b2c4')}
-              >
-                <option value="">{uiText('projects.select.a.model.a1b2c4')}</option>
-                {modelGroups.map((group) => (
-                  <optgroup key={group.providerName} label={group.displayName}>
-                    {group.models.map((model) => (
-                      <option key={model.id} value={model.id}>
-                        {model.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            ) : null}
-            {backendKind === 'acp' ? (
-              <select
-                className="lk-select lk-control-compact"
-                value={selectedAcpProviderId}
-                onChange={(event) => setSelectedAcpProviderId(event.target.value)}
-                disabled={busy}
-                style={controlStyle}
-                aria-label={uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}
-              >
-                <option value="">{uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}</option>
-                {acpProviders.map((provider) => (
-                  <option key={provider.id} value={provider.id}>
-                    {provider.name} — {provider.command}
-                  </option>
-                ))}
-              </select>
-            ) : null}
-            {backendKind === 'acp' && !acpProvidersQuery.isLoading && acpProviders.length === 0 ? (
-              <span
-                style={{
-                  fontSize: 11,
-                  color: 'var(--lk-fg-3)',
-                  lineHeight: 1.45,
-                }}
-              >
-                {uiText('console.no.acp.provider.configured.create.one.on.the.acp.41e373')}
-              </span>
-            ) : null}
-            {/* NOTE(Phase G — Decision Card v2): the System 1 Engine picker was removed. A System 1
-                agent is created with the embedded single-Decision preset and edited in its own editor. */}
-          </div>
-
-          {errorMessage && (
-            <div
-              id="new-agent-dialog-error"
-              role="alert"
-              style={{
-                color: 'var(--lk-err)',
-                background: 'var(--lk-err-soft)',
-                border: '1px solid color-mix(in oklab, var(--lk-err) 35%, transparent)',
-                borderRadius: 8,
-                padding: 10,
-                fontSize: 12,
-                lineHeight: 1.45,
-                overflowWrap: 'anywhere',
-              }}
-            >
-              {errorMessage}
-            </div>
-          )}
-        </div>
-
-        <div style={dialogFooterStyle}>
+          {uiText('agents.new.agent.768362')}
+        </span>
+      }
+      description={uiText('console.configure.a.name.description.and.prompt.to.create.a.7623c1')}
+      describedById={errorMessage ? 'new-agent-dialog-error' : undefined}
+      initialFocusRef={nameInputRef}
+      footer={
+        <>
           <Button size="sm" onClick={onClose} disabled={busy} type="button" style={dialogButtonStyle}>
             {uiText('components.cancel.c111e0')}
           </Button>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} type="submit" disabled={busy} style={dialogButtonStyle}>
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} type="submit" form={formId} disabled={busy} style={dialogButtonStyle}>
             {busy ? uiText('console.creating.agent.257286') : uiText('agents.create.agent.ba3b25')}
           </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <label style={fieldStyle}>
+          <span style={fieldLabelStyle}>{uiText('account.name.13030d')}</span>
+          <input
+            ref={nameInputRef}
+            className={INPUT_CLASS}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={uiText('console.e.g.technical.writer.a02865')}
+            disabled={busy}
+            aria-invalid={errorMessage && !name.trim() ? true : undefined}
+            style={controlStyle}
+            maxLength={160}
+          />
+        </label>
+        <label style={fieldStyle}>
+          <span style={fieldLabelStyle}>
+            {uiText('components.description.469768')} {uiText('components.optional.qualifier')}
+          </span>
+          <textarea
+            className={TEXTAREA_CLASS}
+            rows={3}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={uiText('console.e.g.reviews.prs.writes.documentation.and.suggests.tests.6da4ed')}
+            disabled={busy}
+            style={textAreaStyle}
+            maxLength={1200}
+          />
+        </label>
+
+        <label style={fieldStyle}>
+          <span style={fieldLabelStyle}>{uiText('components.system.prompt.optional.36b1d7')}</span>
+          <textarea
+            className={TEXTAREA_CLASS}
+            rows={6}
+            value={systemPrompt}
+            onChange={(e) => setSystemPrompt(e.target.value)}
+            disabled={busy}
+            placeholder={uiText('console.initial.instructions.that.guide.the.agent.s.behavior.you.4f7786')}
+            style={systemPromptStyle}
+          />
+        </label>
+
+        <div style={fieldStyle}>
+          <span style={fieldLabelStyle}>{uiText('components.initial.backend.optional.e163b4')}</span>
+          <select
+            className="lk-select lk-control-compact"
+            value={backendKind}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (value === 'model' || value === 'acp' || value === 'none') {
+                setBackendKind(value);
+                setSelectedModelId('');
+                setSelectedAcpProviderId('');
+              }
+            }}
+            disabled={busy}
+            style={controlStyle}
+            aria-label={uiText('components.initial.backend.optional.e163b4')}
+          >
+            <option value="none">{uiText('console.none.configure.later.00abff')}</option>
+            <option value="model">{uiText('agents.type.llm')}</option>
+            <option value="acp">{uiText('agents.type.acp')}</option>
+          </select>
+          {backendKind === 'model' ? (
+            <select
+              className="lk-select lk-control-compact"
+              value={selectedModelId}
+              onChange={(event) => setSelectedModelId(event.target.value)}
+              disabled={busy}
+              style={controlStyle}
+              aria-label={uiText('projects.select.a.model.a1b2c4')}
+            >
+              <option value="">{uiText('projects.select.a.model.a1b2c4')}</option>
+              {modelGroups.map((group) => (
+                <optgroup key={group.providerName} label={group.displayName}>
+                  {group.models.map((model) => (
+                    <option key={model.id} value={model.id}>
+                      {model.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          ) : null}
+          {backendKind === 'acp' ? (
+            <select
+              className="lk-select lk-control-compact"
+              value={selectedAcpProviderId}
+              onChange={(event) => setSelectedAcpProviderId(event.target.value)}
+              disabled={busy}
+              style={controlStyle}
+              aria-label={uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}
+            >
+              <option value="">{uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}</option>
+              {acpProviders.map((provider) => (
+                <option key={provider.id} value={provider.id}>
+                  {provider.name} — {provider.command}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          {backendKind === 'acp' && !acpProvidersQuery.isLoading && acpProviders.length === 0 ? (
+            <span
+              style={{
+                fontSize: 11,
+                color: 'var(--lk-fg-3)',
+                lineHeight: 1.45,
+              }}
+            >
+              {uiText('console.no.acp.provider.configured.create.one.on.the.acp.41e373')}
+            </span>
+          ) : null}
+          {/* NOTE(Phase G — Decision Card v2): the System 1 Engine picker was removed. A System 1
+              agent is created with the embedded single-Decision preset and edited in its own editor. */}
         </div>
+
+        {errorMessage && (
+          <div
+            id="new-agent-dialog-error"
+            role="alert"
+            style={{
+              color: 'var(--lk-err)',
+              background: 'var(--lk-err-soft)',
+              border: '1px solid color-mix(in oklab, var(--lk-err) 35%, transparent)',
+              borderRadius: 8,
+              padding: 10,
+              fontSize: 12,
+              lineHeight: 1.45,
+              overflowWrap: 'anywhere',
+            }}
+          >
+            {errorMessage}
+          </div>
+        )}
       </form>
-    </div>
+    </Dialog>
   );
 }

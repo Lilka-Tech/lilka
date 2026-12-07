@@ -181,6 +181,7 @@ describe('Electron Preload Script', () => {
         'appVersion',
         'captureWebview',
         'checkForUpdates',
+        'codingAgentsApiOrigin',
         'downloadUpdate',
         'ensureWorkBrowserProfile',
         'getAutoUpdatePreferences',

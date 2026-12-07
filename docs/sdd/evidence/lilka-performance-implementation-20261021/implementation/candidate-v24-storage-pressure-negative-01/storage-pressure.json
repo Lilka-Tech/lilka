@@ -1,8 +1,0 @@
-{
-  "scenario": "storage-pressure",
-  "status": "failed",
-  "acceptanceScope": "simultaneous renderer pause and real SQLite writer lock; resume and cancellation settlement",
-  "physicalSqliteFull": "separate-engine-SDK-proof-and-packaged-OS-capability-gate",
-  "cases": [],
-  "failure": "null is not an object (evaluating 'child.stdin.write')"
-}

@@ -1,4 +1,0 @@
-{"phase":"D01_findAll","durationMs":8371.518041,"queries":1029,"selects":1029,"writes":0,"transactions":0}
-{"phase":"D02_projectOnly","durationMs":8421.447208000001,"queries":1029,"selects":1029,"writes":0,"transactions":0}
-{"phase":"D03_reopen","durationMs":11.580041999997775,"queries":31,"selects":31,"writes":0,"transactions":0,"readDirectories":10,"comparedFiles":100,"skills":10,"files":100}
-{"phase":"D04_unchangedTick","durationMs":7.459125000001222,"queries":95,"selects":41,"writes":18,"transactions":18,"reconciliations":6,"scopes":3,"expectedTargetReconciliations":3,"expectedTargetNoopWrites":0}

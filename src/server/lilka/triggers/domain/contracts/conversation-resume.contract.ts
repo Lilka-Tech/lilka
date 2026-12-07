@@ -5,6 +5,8 @@ export abstract class ConversationResumeContract {
     conversationId: string;
     agentId: string;
     userPrompt: string;
-    lifecycleTrigger?: 'manual' | 'schedule';
+    lifecycleTrigger?: 'manual' | 'schedule' | 'goal';
   }): Promise<Result<{ runId: string }>>;
+
+  abstract queryActive(conversationId: string): Promise<{ runId: string; status: 'pending' | 'running' | 'waiting_input' } | null>;
 }

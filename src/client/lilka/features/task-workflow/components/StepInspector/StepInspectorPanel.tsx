@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { TabItem } from '@/client/lilka/components/molecules/TabItem';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { ExecutionContextTab } from './ExecutionContextTab';
 import { RerunTab } from './RerunTab';
@@ -33,7 +34,12 @@ export function StepInspectorPanel({ step, onClose }: StepInspectorPanelProps) {
         <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {step.name}
         </div>
-        <button type="button" onClick={onClose} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--lk-fg-3)', padding: 4 }}>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={uiText('components.close.7b2006')}
+          style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--lk-fg-3)', padding: 4 }}
+        >
           <Icon name="X" size="sm" />
         </button>
       </div>

@@ -68,15 +68,7 @@ function observeRows(phase: Phase, result: unknown, content: boolean) {
     if (!row || typeof row !== 'object') continue;
     // Content projection aliases emitted by SQLite/TypeORM; never enumerate or serialize rows.
     let found = false;
-    for (const key of [
-      'content',
-      'promptTemplate',
-      'f_content',
-      'file_content',
-      'skill_promptTemplate',
-      'SkillFileEntity_content',
-      'SkillEntity_promptTemplate',
-    ]) {
+    for (const key of ['content', 'f_content', 'file_content', 'SkillFileEntity_content']) {
       const value = own(row, key);
       if (typeof value === 'string') {
         found = true;
@@ -107,7 +99,7 @@ export function installSkillStartupObservability(db: DataSource) {
         bump(phase, 'sqlStatements');
         if (typeof sql !== 'string' || sql.length > 65536) throw Error('DIAGNOSTIC_SQL_UNCLASSIFIED');
         if (/^\s*(SELECT|WITH)\b/i.test(sql) && /\bskill(?:_file)?_entity\b/i.test(sql)) {
-          content = /\b(content|promptTemplate)\b/i.test(sql) || /(?:\bSELECT|,)\s*(?:["`[\]\w]+\s*\.\s*)?\*/i.test(sql);
+          content = /\bcontent\b/i.test(sql) || /(?:\bSELECT|,)\s*(?:["`[\]\w]+\s*\.\s*)?\*/i.test(sql);
           bump(phase, content ? 'contentSelects' : 'metadataSelects');
         }
       } catch {

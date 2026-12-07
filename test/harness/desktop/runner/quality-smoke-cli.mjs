@@ -1,6 +1,3 @@
-import {listenNamedFixture} from '../fixtures/network/listen.mjs';
-import {validateFontAssets} from './font-assets.mjs';
-import {boundedErrorDiagnostic} from './error-diagnostic.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
@@ -9,30 +6,33 @@ import { createAcpFixtureEndpoint } from '../fixtures/acp/launch.mjs';
 import { seedQualitySmoke } from '../fixtures/datasets/seed-api.ts';
 import { seedTeamQualitySmoke } from '../fixtures/datasets/team-seed-api.ts';
 import { startModelFixture } from '../fixtures/model-http/index.ts';
-import { verifyOriginalUpgrade } from '../scenarios/upgrade-original.mjs';
-import { disconnectIdleFixture, normalizeIdleObservation, verifyIdleResources } from '../scenarios/idle-resources.mjs';
+import { listenNamedFixture } from '../fixtures/network/listen.mjs';
+import { verifyCancelRestart } from '../scenarios/cancel-restart.mjs';
 import { createDialogueTeamQualitySmokeScenario } from '../scenarios/dialogue-team-quality-smoke.mjs';
-import { verifySoak } from '../scenarios/soak.mjs';
+import { verifyEditorRetention } from '../scenarios/editor-retention.mjs';
+import { verifyGuestLifecycle } from '../scenarios/guest-lifecycle.mjs';
+import { disconnectIdleFixture, normalizeIdleObservation, verifyIdleResources } from '../scenarios/idle-resources.mjs';
+import { LOCAL_CAMPAIGNS, runLocalCampaign } from '../scenarios/local-campaigns.mjs';
+import { createQualitySmokeScenario } from '../scenarios/quality-smoke.mjs';
+import { verifyReconnect } from '../scenarios/reconnect.mjs';
 import { observeRendererMemory } from '../scenarios/renderer-memory.mjs';
+import { verifySoak } from '../scenarios/soak.mjs';
+import { verifyStartupReopen } from '../scenarios/startup-reopen.mjs';
+import { verifyStaticBackgrounds } from '../scenarios/static-backgrounds.mjs';
 import { archivePhysicalBackendLog } from '../scenarios/storage-backend-log-archive.mjs';
 import { createStorageErrorObserver } from '../scenarios/storage-error-observer.mjs';
-import { LOCAL_CAMPAIGNS, runLocalCampaign } from '../scenarios/local-campaigns.mjs';
-import { verifyStartupReopen } from '../scenarios/startup-reopen.mjs';
-import { verifyReconnect } from '../scenarios/reconnect.mjs';
-import { verifyGuestLifecycle } from '../scenarios/guest-lifecycle.mjs';
-import { verifyCancelRestart } from '../scenarios/cancel-restart.mjs';
-import { verifyEditorRetention } from '../scenarios/editor-retention.mjs';
-import { createQualitySmokeScenario } from '../scenarios/quality-smoke.mjs';
-import { verifyStaticBackgrounds } from '../scenarios/static-backgrounds.mjs';
 import {
   createFanoutTeamQualitySmokeScenario,
   createParallelTeamQualitySmokeScenario,
   createTeamQualitySmokeScenario,
 } from '../scenarios/team-quality-smoke.mjs';
+import { verifyOriginalUpgrade } from '../scenarios/upgrade-original.mjs';
+import { HarnessInterruptedError, runWithHarnessSignals } from './cancellation.mjs';
 import { createHarnessEnvironment } from './environment.mjs';
+import { boundedErrorDiagnostic } from './error-diagnostic.mjs';
+import { validateFontAssets } from './font-assets.mjs';
 import { runPackagedScenario } from './packaged-runner.mjs';
 import { createHarnessSupervisor } from './supervisor.mjs';
-import { HarnessInterruptedError, runWithHarnessSignals } from './cancellation.mjs';
 
 export const HTTP_TURNS = [
   { prompt: 'HARNESS_HTTP_TURN_1', expected: 'HTTP fixture first answer' },
@@ -77,7 +77,10 @@ async function startUnavailablePlatform() {
 }
 
 export async function runQualitySmoke(options) {
-  if(options?.strictLoopback){const {withStrictLoopbackRun}=await import('./strict-loopback-run.mjs');return withStrictLoopbackRun(options,runQualitySmokeInternal);}
+  if (options?.strictLoopback) {
+    const { withStrictLoopbackRun } = await import('./strict-loopback-run.mjs');
+    return withStrictLoopbackRun(options, runQualitySmokeInternal);
+  }
   return runQualitySmokeInternal(options);
 }
 
@@ -116,7 +119,8 @@ async function runQualitySmokeInternal({
 }) {
   await validateFontAssets(fontAssets);
   const resolvedIdleObservation = idleObservation === undefined ? undefined : normalizeIdleObservation(idleObservation);
-  if (localCampaign && (!LOCAL_CAMPAIGNS.includes(localCampaign) || !outerSeatbeltOnly)) throw new Error('Local campaign requires declared fixture and explicit --outer-seatbelt-only');
+  if (localCampaign && (!LOCAL_CAMPAIGNS.includes(localCampaign) || !outerSeatbeltOnly))
+    throw new Error('Local campaign requires declared fixture and explicit --outer-seatbelt-only');
   const dedicated = [workflow, router, crashMatrix, boundedReplay, storageQuota, dialogueInterruptions, localCampaign].filter(Boolean).length;
   if (
     dedicated &&
@@ -176,8 +180,12 @@ async function runQualitySmokeInternal({
   let report;
   let primaryError;
   let firstFailureDiagnostic;
-  const cleanupDiagnostics=[];let omittedCleanupDiagnostics=0;
-  const recordCleanup=(phase,error)=>{if(cleanupDiagnostics.length<16)cleanupDiagnostics.push({phase,diagnostic:boundedErrorDiagnostic(error)});else omittedCleanupDiagnostics++;};
+  const cleanupDiagnostics = [];
+  let omittedCleanupDiagnostics = 0;
+  const recordCleanup = (phase, error) => {
+    if (cleanupDiagnostics.length < 16) cleanupDiagnostics.push({ phase, diagnostic: boundedErrorDiagnostic(error) });
+    else omittedCleanupDiagnostics++;
+  };
   const cleanupErrors = [];
   try {
     environment = await (dependencies.createEnvironment ?? createHarnessEnvironment)();
@@ -227,7 +235,14 @@ async function runQualitySmokeInternal({
       const quality = await basicScenario(context);
       const registerFixture = (fixture) => extraFixtures.push(fixture);
       if (localCampaign) {
-        quality.localCampaign = await runLocalCampaign(diskPressure ? { ...context, diskPressure } : context, registerFixture, { storageErrorObserver: diskPressure ? createStorageErrorObserver({ environment }) : undefined, campaign: localCampaign, modelFixture, qualityFixtureScope: quality.fixtureScope, spawnOwned: (...args) => supervisor.spawn(...args), rendererCDP: () => context.page.context().newCDPSession(context.page) });
+        quality.localCampaign = await runLocalCampaign(diskPressure ? { ...context, diskPressure } : context, registerFixture, {
+          storageErrorObserver: diskPressure ? createStorageErrorObserver({ environment }) : undefined,
+          campaign: localCampaign,
+          modelFixture,
+          qualityFixtureScope: quality.fixtureScope,
+          spawnOwned: (...args) => supervisor.spawn(...args),
+          rendererCDP: () => context.page.context().newCDPSession(context.page),
+        });
         quality.coverage.localCampaign = localCampaign;
       }
       if (workflow || router) {
@@ -349,7 +364,10 @@ async function runQualitySmokeInternal({
       }
       if (idleResources) {
         const idlePrecondition = await disconnectIdleFixture(context, acpFixture);
-        quality.idleResources = { ...await verifyIdleResources(context, { ...resolvedIdleObservation, activateLegacy: true, requireStatic: !immutableReference }), idlePrecondition };
+        quality.idleResources = {
+          ...(await verifyIdleResources(context, { ...resolvedIdleObservation, activateLegacy: true, requireStatic: !immutableReference })),
+          idlePrecondition,
+        };
         quality.coverage.idleResources = true;
       }
       if (startupProfile) {
@@ -378,13 +396,14 @@ async function runQualitySmokeInternal({
     });
   } catch (error) {
     primaryError = error;
-    firstFailureDiagnostic=boundedErrorDiagnostic(error);
+    firstFailureDiagnostic = boundedErrorDiagnostic(error);
   } finally {
     for (const fixture of [modelFixture, acpFixture, teamFixture, ...extraFixtures]) {
       try {
         await (fixture?.close?.() ?? fixture?.stop?.());
       } catch (error) {
-        recordCleanup('fixture',error);cleanupErrors.push(error.message);
+        recordCleanup('fixture', error);
+        cleanupErrors.push(error.message);
       }
     }
     try {
@@ -393,28 +412,38 @@ async function runQualitySmokeInternal({
         if (stopped?.status === 'exit-confirmed' && stopped.remaining === 0) diskExitProof = { runId: environment.runId, remainingOwned: 0 };
       } else if (environment) diskExitProof = { runId: environment.runId, remainingOwned: 0, prelaunchNoSupervisor: true };
     } catch (error) {
-      recordCleanup('supervisor',error);cleanupErrors.push(error.message);
+      recordCleanup('supervisor', error);
+      cleanupErrors.push(error.message);
     }
     try {
       await platform?.close();
     } catch (error) {
-      recordCleanup('platform',error);cleanupErrors.push(error.message);
+      recordCleanup('platform', error);
+      cleanupErrors.push(error.message);
     }
     if (diskPressure) {
       try {
         if (!diskExitProof) throw new Error('DISK_PRESSURE_OWNED_EXIT_NOT_CONFIRMED');
         await diskPressure.close({ exitConfirmedProof: diskExitProof });
-      } catch (error) { recordCleanup('disk',error);cleanupErrors.push(`Disk pressure cleanup failed: ${error.message}`); }
+      } catch (error) {
+        recordCleanup('disk', error);
+        cleanupErrors.push(`Disk pressure cleanup failed: ${error.message}`);
+      }
     }
     if (environment && localCampaign === 'storage-physical-full') {
-      try { await archivePhysicalBackendLog({ environment, exitConfirmedProof: diskExitProof }); }
-      catch (error) { recordCleanup('log-archive',error);cleanupErrors.push(`Physical backend log archival failed: ${error.message}`); }
+      try {
+        await archivePhysicalBackendLog({ environment, exitConfirmedProof: diskExitProof });
+      } catch (error) {
+        recordCleanup('log-archive', error);
+        cleanupErrors.push(`Physical backend log archival failed: ${error.message}`);
+      }
     }
     if (environment) {
       try {
         await environment.cleanup({ preserveArtifacts: true });
       } catch (error) {
-        recordCleanup('environment',error);cleanupErrors.push(`Environment cleanup failed: ${error.message}`);
+        recordCleanup('environment', error);
+        cleanupErrors.push(`Environment cleanup failed: ${error.message}`);
       }
       try {
         await writeFile(
@@ -439,7 +468,8 @@ async function runQualitySmokeInternal({
           ),
         );
       } catch (error) {
-        recordCleanup('evidence',error);cleanupErrors.push(`Evidence write failed: ${error.message}`);
+        recordCleanup('evidence', error);
+        cleanupErrors.push(`Evidence write failed: ${error.message}`);
       }
     }
   }
@@ -499,19 +529,29 @@ export function parseQualitySmokeArguments(args) {
     throw new Error('Usage: bun test/harness/desktop/runner/quality-smoke-cli.mjs <packaged-app-path> <build-receipt.json>');
   if (
     new Set(modes).size !== modes.length ||
-    ['--fanout=', '--soak=', '--immutable-reference=', '--upgrade-build=', '--local-campaign='].some((prefix) => modes.filter((mode) => mode.startsWith(prefix)).length > 1) ||
-    (['--startup-small','--startup-representative','--startup-large'].filter(mode=>modes.includes(mode)).length>1) ||
+    ['--fanout=', '--soak=', '--immutable-reference=', '--upgrade-build=', '--local-campaign='].some(
+      (prefix) => modes.filter((mode) => mode.startsWith(prefix)).length > 1,
+    ) ||
+    ['--startup-small', '--startup-representative', '--startup-large'].filter((mode) => modes.includes(mode)).length > 1 ||
     (modes.includes('--team') && modes.includes('--parallel-team'))
   )
     throw new Error('Duplicate or ambiguous campaign modes');
   if (['--immutable-reference=', '--upgrade-build='].some((prefix) => modes.includes(prefix))) throw new Error('Empty campaign file path');
-  const fonts=modes.filter(mode=>mode.startsWith('--font-asset='));if(fonts.length>4||fonts.some(mode=>!path.isAbsolute(mode.slice('--font-asset='.length))))throw Error('FONT_ASSET_PATH_INVALID_MAX4');
-  const dedicated = modes.filter((mode) =>
-    ['--workflow', '--router', '--crash-matrix', '--bounded-replay', '--storage-quota', '--dialogue-interruptions'].includes(mode) || mode.startsWith('--local-campaign='),
+  const fonts = modes.filter((mode) => mode.startsWith('--font-asset='));
+  if (fonts.length > 4 || fonts.some((mode) => !path.isAbsolute(mode.slice('--font-asset='.length)))) throw Error('FONT_ASSET_PATH_INVALID_MAX4');
+  const dedicated = modes.filter(
+    (mode) =>
+      ['--workflow', '--router', '--crash-matrix', '--bounded-replay', '--storage-quota', '--dialogue-interruptions'].includes(mode) ||
+      mode.startsWith('--local-campaign='),
   );
-  if (dedicated.length && (dedicated.length !== 1 || modes.some((mode) => mode !== dedicated[0] && mode !== '--outer-seatbelt-only' && mode !== '--strict-loopback' && !mode.startsWith('--font-asset='))))
+  if (
+    dedicated.length &&
+    (dedicated.length !== 1 ||
+      modes.some((mode) => mode !== dedicated[0] && mode !== '--outer-seatbelt-only' && mode !== '--strict-loopback' && !mode.startsWith('--font-asset=')))
+  )
     throw new Error('Workflow, Router and crash matrix require separate dedicated campaigns');
-  if (modes.some(mode => mode.startsWith('--local-campaign=')) && !modes.includes('--outer-seatbelt-only')) throw new Error('Local campaign requires explicit --outer-seatbelt-only');
+  if (modes.some((mode) => mode.startsWith('--local-campaign=')) && !modes.includes('--outer-seatbelt-only'))
+    throw new Error('Local campaign requires explicit --outer-seatbelt-only');
   if (modes.includes('--dialogue-interruptions') && !modes.includes('--outer-seatbelt-only'))
     throw new Error('Dialogue interruptions requires explicit --outer-seatbelt-only');
   if (modes.includes('--crash-matrix') && !modes.includes('--outer-seatbelt-only')) throw new Error('Crash matrix requires explicit --outer-seatbelt-only');
@@ -540,7 +580,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
             '--queued-cancel',
             '--startup-small',
             '--startup-representative',
-          '--startup-large',
+            '--startup-large',
             '--dialogue',
           ].includes(mode),
         ) ||
@@ -551,7 +591,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       const result = await runQualitySmoke({
         signal,
         appPath: path.resolve(appPath),
-        fontAssets:modes.filter(mode=>mode.startsWith('--font-asset=')).map(mode=>mode.slice('--font-asset='.length)),
+        fontAssets: modes.filter((mode) => mode.startsWith('--font-asset=')).map((mode) => mode.slice('--font-asset='.length)),
         buildProof: JSON.parse(await readFile(receiptPath, 'utf8')),
         outerSeatbeltOnly: modes.includes('--outer-seatbelt-only'),
         strictLoopback: modes.includes('--strict-loopback'),
@@ -565,7 +605,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
         fanout: Number(modes.find((mode) => mode.startsWith('--fanout='))?.split('=')[1] ?? 0),
         teams: modes.includes('--two-teams') ? 2 : 1,
         queuedCancellation: modes.includes('--queued-cancel'),
-        startupProfile: modes.includes('--startup-large') ? 'large' : modes.includes('--startup-representative') ? 'representative' : modes.includes('--startup-small') ? 'small' : null,
+        startupProfile: modes.includes('--startup-large')
+          ? 'large'
+          : modes.includes('--startup-representative')
+            ? 'representative'
+            : modes.includes('--startup-small')
+              ? 'small'
+              : null,
         soakMinutes,
         immutableReference,
         upgradeBuild,
@@ -577,17 +623,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
         crashMatrix: modes.includes('--crash-matrix'),
         boundedReplay: modes.includes('--bounded-replay'),
         storageQuota: modes.includes('--storage-quota'),
-        localCampaign: modes.find(mode => mode.startsWith('--local-campaign='))?.slice('--local-campaign='.length) ?? null,
+        localCampaign: modes.find((mode) => mode.startsWith('--local-campaign='))?.slice('--local-campaign='.length) ?? null,
         timeoutMs: soakMinutes
           ? soakMinutes * 60000 + 120000
-          : modes.includes('--startup-large') ? 600000
-          : modes.some(mode => mode.startsWith('--local-campaign='))
+          : modes.includes('--startup-large')
             ? 600000
-          : modes.includes('--crash-matrix')
-            ? 600000
-            : modes.includes('--bounded-replay')
-              ? 180000
-              : 120000,
+            : modes.some((mode) => mode.startsWith('--local-campaign='))
+              ? 600000
+              : modes.includes('--crash-matrix')
+                ? 600000
+                : modes.includes('--bounded-replay')
+                  ? 180000
+                  : 120000,
       });
       console.log(JSON.stringify(result, null, 2));
       if (result.status !== 'quality-passed-performance-inconclusive') process.exitCode = 1;

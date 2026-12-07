@@ -1,13 +1,12 @@
-import { createHash } from 'node:crypto';
-import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
-import { ExecutionModelCallEntity } from '@/server/lilka/messages/journal/domain/entities/execution-model-call.entity';
-import { ResponsePartBatchEntity } from '@/server/lilka/messages/journal/domain/entities/response-part-batch.entity';
-import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 import { expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { recoverOrphanSubagentReceipts } from '@/server/lilka/messages/domain/services/subagent-receipt-recovery';
+import { ExecutionModelCallEntity } from '@/server/lilka/messages/journal/domain/entities/execution-model-call.entity';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
+import { ResponsePartBatchEntity } from '@/server/lilka/messages/journal/domain/entities/response-part-batch.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 
 async function fixture() {
   if (!process.env.LILKA_HARNESS_RUN_ID || !process.env.LILKA_DATA_DIR) throw Error('H01_REQUIRED');
@@ -281,7 +280,6 @@ test('legacy schema defers only captured orphan IDs until actual generation boot
     const bootstrap = new ConversationGenerationBootstrapService(
       logger as ConstructorParameters<typeof ConversationGenerationBootstrapService>[0],
       repo as unknown as ConstructorParameters<typeof ConversationGenerationBootstrapService>[1],
-      f.db,
       new (await import('@/server/lilka/messages/domain/services/conversation-orphan-prefix-recovery.service')).ConversationOrphanPrefixRecoveryService(f.db),
     );
     await bootstrap.runPostListenBootstrap();

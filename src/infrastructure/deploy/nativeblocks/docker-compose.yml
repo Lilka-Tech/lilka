@@ -1,0 +1,48 @@
+services:
+  nativeblocks-postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nativeblocks
+      POSTGRES_USER: nativeblocks
+      POSTGRES_PASSWORD: ${NATIVEBLOCKS_POSTGRES_PASSWORD:?required}
+    volumes:
+      - nativeblocks-postgres:/var/lib/postgresql/data
+  nativeblocks-valkey:
+    image: valkey/valkey:8
+    restart: unless-stopped
+    volumes:
+      - nativeblocks-valkey:/data
+  nativeblocks-core-api:
+    image: nativeblocks/core-api:latest
+    restart: unless-stopped
+    depends_on:
+      - nativeblocks-postgres
+      - nativeblocks-valkey
+    ports:
+      - '127.0.0.1:8080:8080'
+    environment:
+      PORT: '8080'
+      POSTGRES_CONNECTION_URL: postgresql://nativeblocks:${NATIVEBLOCKS_POSTGRES_PASSWORD}@nativeblocks-postgres:5432/nativeblocks?sslmode=disable
+      VALKEY_CONNECTION_URL: redis://nativeblocks-valkey:6379
+      S3_ACCESS_KEY_ID: ${NATIVEBLOCKS_S3_ACCESS_KEY_ID:?required}
+      S3_SECRET_ACCESS_KEY: ${NATIVEBLOCKS_S3_SECRET_ACCESS_KEY:?required}
+      S3_ENDPOINT: ${NATIVEBLOCKS_S3_ENDPOINT:?required}
+      ADMIN_ENDPOINT: https://admin.api.nativeblocks.io
+      CORE_ENDPOINTS: ${NATIVEBLOCKS_CORE_ENDPOINT:-http://127.0.0.1:8080}
+      LICENSE_KEY: ${NATIVEBLOCKS_LICENSE_KEY:?required}
+      LOG_LEVEL: error
+  nativeblocks-studio:
+    image: nativeblocks/nativeblocks-studio:selfhost
+    restart: unless-stopped
+    depends_on:
+      - nativeblocks-core-api
+    ports:
+      - '127.0.0.1:8081:80'
+    environment:
+      VITE_WEBSITE_URL: ${NATIVEBLOCKS_STUDIO_URL:-http://127.0.0.1:8081}
+      VITE_API_ENDPOINT_GRAPHQL_URL: http://127.0.0.1:8080/graphql
+      VITE_API_REALTIME_ENDPOINT_URL: ws://127.0.0.1:8080/hotReload
+volumes:
+  nativeblocks-postgres:
+  nativeblocks-valkey:

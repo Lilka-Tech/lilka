@@ -1,5 +1,5 @@
-import { changedFiles } from '../scripts/ci/impact.mjs';
-import { mutationTargets } from '../scripts/ci/mutation-impact.mjs';
+import { changedFiles } from '../src/infrastructure/repo/scripts/ci/impact.mjs';
+import { mutationTargets } from '../src/infrastructure/repo/scripts/ci/mutation-impact.mjs';
 
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 export default {
@@ -9,7 +9,7 @@ export default {
   commandRunner: {
     // Exercise retrieval and persistence guards with their focused, green suites.
     command:
-      'bun --config=src/infrastructure/repo/bunfig.toml test --concurrency=1 test/unit/server/lilka/modules/knowledge-labs test/unit/server/lilka/modules/database test/unit/server/lilka/database',
+      'bun --config=src/infrastructure/repo/configs/bunfig.toml test --concurrency=1 test/unit/server/lilka/modules/knowledge-labs test/unit/server/lilka/modules/database test/unit/server/lilka/database',
   },
   coverageAnalysis: 'off',
   disableTypeChecks: 'src/**/*.{ts,tsx}',

@@ -30,8 +30,6 @@ const config: Config = {
         accent: {
           DEFAULT: 'hsl(var(--accent))',
           foreground: 'hsl(var(--accent-foreground))',
-          hover: 'var(--accent-hover)',
-          muted: 'var(--accent-muted)',
         },
         popover: {
           DEFAULT: 'hsl(var(--popover))',
@@ -57,11 +55,12 @@ const config: Config = {
           muted: 'var(--fg-muted)',
           subtle: 'var(--fg-subtle)',
         },
-        'border-strong': 'var(--border-strong)',
-        success: 'hsl(var(--color-success))',
-        warning: 'hsl(var(--color-warning))',
-        info: 'hsl(var(--color-info))',
-        error: 'var(--error)',
+        'border-strong': 'var(--lk-border-strong)',
+        success: 'var(--lk-ok)',
+        warning: 'var(--lk-run)',
+        info: 'var(--lk-info)',
+        error: 'var(--lk-err)',
+        err: 'var(--lk-err)',
       },
       borderRadius: {
         none: '0',
@@ -73,8 +72,8 @@ const config: Config = {
       },
       fontFamily: {
         display: ['"Instrument Serif"', 'ui-serif', 'Georgia', 'serif'],
-        sans: ['Geist', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'system-ui', 'sans-serif'],
-        mono: ['"JetBrains Mono"', '"Fira Code"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        sans: ['var(--lk-ff)'],
+        mono: ['var(--lk-ff-mono)'],
         editorial: ['"Instrument Serif"', 'ui-serif', 'serif'],
       },
       fontSize: {
@@ -99,13 +98,11 @@ const config: Config = {
         '24': 'var(--space-24)',
       },
       boxShadow: {
-        sm: 'var(--shadow-sm)',
-        DEFAULT: 'var(--shadow-md)',
-        md: 'var(--shadow-md)',
-        lg: 'var(--shadow-lg)',
-        xl: 'var(--shadow-xl)',
-        glow: 'var(--shadow-glow)',
-        'glow-teal': 'var(--shadow-glow-teal)',
+        sm: 'var(--lk-sh-1)',
+        DEFAULT: 'var(--lk-sh-2)',
+        md: 'var(--lk-sh-2)',
+        lg: 'var(--lk-sh-3)',
+        xl: 'var(--lk-sh-pop)',
         none: 'none',
       },
       transitionTimingFunction: {

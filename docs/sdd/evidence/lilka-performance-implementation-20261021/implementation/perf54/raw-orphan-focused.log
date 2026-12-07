@@ -1,2 +1,0 @@
-PASSED test/harness/desktop/scenarios/backend/raw-orphan-pressure.test.ts (1 pass, 0 fail) 1272ms
-{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/scenarios/backend/raw-orphan-pressure.test.ts","passed":1,"failed":0,"artifacts":"/private/tmp/lilka-quality-DllTp7/artifacts"}]}

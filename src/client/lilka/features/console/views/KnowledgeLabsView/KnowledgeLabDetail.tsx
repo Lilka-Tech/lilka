@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { config } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -144,6 +145,8 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
   const [removingSourceId, setRemovingSourceId] = useState<string | null>(null);
+  const [pendingSyncAll, setPendingSyncAll] = useState(false);
+  const [pendingRemoveSource, setPendingRemoveSource] = useState<{ id: string; name: string } | null>(null);
 
   // biome-ignore lint/suspicious/noExplicitAny: tRPC UUID type coercion
   const labQuery = trpc.knowledgeLabsRouter.queryLabById.useQuery({ id: labId as any, projectId: projectId as any });
@@ -235,21 +238,12 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
     return <div style={{ padding: 20, color: 'var(--lk-fg-3)', fontSize: 13 }}>{labQuery.isLoading ? 'Loading...' : 'Lab not found'}</div>;
   }
 
-  const syncableSources = lab.sources.filter(
-    (source) => source.status !== 'disabled' && source.status !== 'processing' && source.status !== 'extracting' && source.status !== 'indexing',
-  );
-  const syncAll = async () => {
-    if (!syncableSources.length) return;
-    const remoteCount = syncableSources.filter(
-      (source) => source.sourceType === 'url' || source.sourceType === 'repository' || source.sourceType === 'connector',
-    ).length;
-    const accepted = window.confirm(
-      uiText('console.sync.source.s.now.cbad55', {
-        value0: syncableSources.length,
-        value1: remoteCount > 0 ? uiText('console.source.s.may.access.the.network.or.repository.2d6828', { value0: remoteCount }) : '',
-      }),
-    );
-    if (!accepted) return;
+  const syncableSources = lab.sources.filter((source) => source.status !== 'disabled' && source.status !== 'extracting' && source.status !== 'indexing');
+  const remoteSyncCount = syncableSources.filter(
+    (source) => source.sourceType === 'url' || source.sourceType === 'repository' || source.sourceType === 'connector',
+  ).length;
+  const runSyncAll = async () => {
+    setPendingSyncAll(false);
     for (const source of syncableSources) {
       try {
         await processMutation.mutateAsync({ id: source.id as unknown as string, projectId: projectId as never });
@@ -365,7 +359,11 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
       {confirmingDelete ? (
         <div
           role="alertdialog"
+          aria-modal="true"
           aria-label={uiText('console.confirm.knowledge.lab.deletion.f34c63')}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && !deleteMutation.isPending) setConfirmingDelete(false);
+          }}
           style={{ padding: 16, borderBottom: '1px solid var(--lk-border)', background: 'var(--lk-bg-danger, var(--lk-bg-2))' }}
         >
           <strong>
@@ -488,7 +486,12 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
               <div style={consoleSectionHeaderStyle}>
                 <h3 style={consoleSectionTitleStyle}>{uiText('components.sources.8c17f1')}</h3>
                 <p style={consoleSectionDescStyle}>{uiText('console.synchronization.is.always.manual.sources.never.access.the.network.600ba4')}</p>
-                <button type="button" style={deleteBtnStyle} disabled={!syncableSources.length || processMutation.isPending} onClick={() => void syncAll()}>
+                <button
+                  type="button"
+                  style={deleteBtnStyle}
+                  disabled={!syncableSources.length || processMutation.isPending}
+                  onClick={() => setPendingSyncAll(true)}
+                >
                   {uiText('components.sync.all.b3922f')}
                 </button>
               </div>
@@ -652,9 +655,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                             style={deleteBtnStyle}
                             disabled={removeSourceMutation.isPending}
                             onClick={() => {
-                              if (!window.confirm(uiText('console.remove.source.it.will.be.disabled.and.excluded.33c597', { value0: source.name }))) return;
-                              setRemovingSourceId(source.id);
-                              removeSourceMutation.mutate({ id: source.id as never, projectId: projectId as never });
+                              setPendingRemoveSource({ id: source.id, name: source.name });
                             }}
                           >
                             {removingSourceId === source.id ? uiText('components.removing.b9a8d1') : uiText('chat.remove.4bd4ea')}
@@ -805,6 +806,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
               <div style={consoleSectionBodyStyle}>
                 <input
                   type="text"
+                  aria-label={uiText('knowledge.lab.search.label')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search knowledge..."
@@ -817,7 +819,6 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                     color: 'var(--lk-fg)',
                     fontSize: 13,
                     fontFamily: 'var(--lk-ff)',
-                    outline: 'none',
                   }}
                 />
                 {searchMutation.data && searchMutation.data.citations.length > 0 && (
@@ -864,6 +865,42 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={pendingSyncAll}
+        title={uiText('components.sync.all.b3922f')}
+        message={uiText('console.sync.source.s.now.cbad55', {
+          value0: syncableSources.length,
+          value1: remoteSyncCount > 0 ? uiText('console.source.s.may.access.the.network.or.repository.2d6828', { value0: remoteSyncCount }) : '',
+        })}
+        variant="primary"
+        isPending={processMutation.isPending}
+        errorMessage={processMutation.error?.message ?? null}
+        onCancel={() => {
+          if (!processMutation.isPending) setPendingSyncAll(false);
+        }}
+        onConfirm={() => void runSyncAll()}
+      />
+
+      <ConfirmDialog
+        isOpen={pendingRemoveSource !== null}
+        title={uiText('chat.remove.4bd4ea')}
+        message={pendingRemoveSource ? uiText('console.remove.source.it.will.be.disabled.and.excluded.33c597', { value0: pendingRemoveSource.name }) : ''}
+        confirmLabel={uiText('chat.remove.4bd4ea')}
+        isPending={removeSourceMutation.isPending}
+        errorMessage={removeSourceMutation.error?.message ?? null}
+        onCancel={() => {
+          if (!removeSourceMutation.isPending) setPendingRemoveSource(null);
+        }}
+        onConfirm={() => {
+          if (!pendingRemoveSource) return;
+          setRemovingSourceId(pendingRemoveSource.id);
+          removeSourceMutation.mutate(
+            { id: pendingRemoveSource.id as never, projectId: projectId as never },
+            { onSettled: () => setPendingRemoveSource(null) },
+          );
+        }}
+      />
     </div>
   );
 }

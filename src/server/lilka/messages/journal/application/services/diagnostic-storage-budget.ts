@@ -1,6 +1,5 @@
 import type { DataSource, EntityManager } from 'typeorm';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-export const DIAGNOSTIC_STORAGE_MIGRATION_ID = '202610210004-diagnostic-storage-budget';
 export class DiagnosticStorageQuotaError extends Error {
   readonly code = 'DIAGNOSTIC_STORAGE_QUOTA_EXCEEDED';
   constructor() {
@@ -79,57 +78,6 @@ function classifyColumns(columns: BudgetColumn[]) {
     fixed,
   };
 }
-/** Only migration005 may reconcile these exact additive private columns. All
- * other ledger/schema drift remains fail-closed. Called within its schema TX. */
-export async function reconcileCanonicalTranscriptBudget(db: DataSource): Promise<void> {
-  if (db.options.type !== 'sqlite') return;
-  await runSerializedTransaction(db, async (manager) => {
-    if (!(await manager.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='diagnostic_storage_accounted_table'")).length) return;
-    const table = 'response_part_batch_entity';
-    const [accounted] = await manager.query(
-      'SELECT CASE WHEN length(CAST(columnSignature AS BLOB))<=65536 THEN columnSignature END columnSignature FROM diagnostic_storage_accounted_table WHERE tableName=?',
-      [table],
-    );
-    if (!accounted) return;
-    const [shape] = await manager.query(
-      'SELECT count(*) count,coalesce(max(length(CAST(name AS BLOB))),0) names,coalesce(max(length(CAST(type AS BLOB))),0) types FROM pragma_table_info(?)',
-      [table],
-    );
-    if (shape.count > 128 || shape.names > 256 || shape.types > 64) throw Error('DIAGNOSTIC_STORAGE_SCHEMA_CHANGED');
-    const columns: BudgetColumn[] = await manager.query(`PRAGMA table_info(${q(table)})`);
-    const current = classifyColumns(columns),
-      signature = JSON.stringify(current);
-    if (accounted.columnSignature === signature) return;
-    const added = new Map([
-      ['canonicalBody', 'TEXT'],
-      ['canonicalDigest', 'VARCHAR'],
-      ['canonicalByteLength', 'INTEGER'],
-    ]);
-    for (const [name, type] of added) {
-      const column = columns.find((value) => value.name === name);
-      if (!column || column.type.toUpperCase() !== type) throw Error('DIAGNOSTIC_STORAGE_SCHEMA_CHANGED');
-    }
-    const legacy = classifyColumns(columns.filter((column) => !added.has(column.name)));
-    if (accounted.columnSignature !== JSON.stringify(legacy)) throw Error('DIAGNOSTIC_STORAGE_SCHEMA_CHANGED');
-    const [usage] = await manager.query('SELECT usedBytes,usedRows,maxBytes,maxRows FROM diagnostic_storage_budget WHERE id=1');
-    const [delta] = await manager.query(`SELECT COALESCE(SUM(${length('', 'canonicalBody')}+${length('', 'canonicalDigest')}),0) bytes FROM ${q(table)}`);
-    if (
-      !usage ||
-      ![usage.usedBytes, usage.usedRows, usage.maxBytes, usage.maxRows, delta.bytes, usage.usedBytes + delta.bytes].every(
-        (value) => Number.isSafeInteger(value) && value >= 0,
-      )
-    )
-      throw Error('DIAGNOSTIC_STORAGE_COUNTER_INVALID');
-    await manager.query('UPDATE diagnostic_storage_budget SET usedBytes=usedBytes+? WHERE id=1', [delta.bytes]);
-    await manager.query('UPDATE diagnostic_storage_accounted_table SET columnSignature=? WHERE tableName=?', [signature, table]);
-    for (const operation of ['insert', 'update', 'delete']) await manager.query(`DROP TRIGGER IF EXISTS ${q(`lilka_budget_${table}_${operation}`)}`);
-    for (const operation of ['INSERT', 'UPDATE']) await manager.query(`DROP TRIGGER IF EXISTS ${q(`lilka_budget_fixed_${table}_${operation}`)}`);
-    await migrateDiagnosticStorageBudget(db, {
-      bytes: usage.maxBytes,
-      rows: usage.maxRows,
-    });
-  });
-}
 /** Logical payload+row accounting. Each trace/model pre-reserves a bounded unique terminal control. No automatic purge. */
 export async function migrateDiagnosticStorageBudget(db: DataSource, limits = diagnosticStorageLimits()) {
   if (db.options.type !== 'sqlite') return { installed: false, reason: 'non-sqlite' };
@@ -200,17 +148,6 @@ export async function migrateDiagnosticStorageBudget(db: DataSource, limits = di
       await manager.query(`CREATE TRIGGER IF NOT EXISTS lilka_budget_terminal_owner_${operation.toLowerCase()} BEFORE ${operation} ON trace_event_entity WHEN ${terminal('NEW.', rowColumns.trace_event_entity)} BEGIN
    SELECT CASE WHEN (NEW.modelCallId IS NULL AND (NOT EXISTS(SELECT 1 FROM execution_trace_entity WHERE id=NEW.traceId) OR EXISTS(SELECT 1 FROM trace_event_entity WHERE id<>NEW.id AND traceId=NEW.traceId AND modelCallId IS NULL AND type IN ('execution.completed','execution.failed','execution.cancelled','execution.abandoned')))) OR (NEW.modelCallId IS NOT NULL AND (NOT EXISTS(SELECT 1 FROM execution_model_call_entity WHERE id=NEW.modelCallId AND executionId=NEW.traceId) OR EXISTS(SELECT 1 FROM trace_event_entity WHERE id<>NEW.id AND modelCallId=NEW.modelCallId AND type IN ('model.response.completed','model.response.failed','model.response.cancelled','model.response.abandoned','model.response.compacted','lilka.generation.preparation.completed','lilka.generation.preparation.failed','lilka.generation.preparation.cancelled','lilka.generation.preparation.abandoned','lilka.generation.preparation.compacted')))) THEN RAISE(ABORT,'DIAGNOSTIC_STORAGE_QUOTA_EXCEEDED') END;
   END`);
-    await manager.query('CREATE TABLE IF NOT EXISTS lilka_schema_migration(id varchar PRIMARY KEY NOT NULL,appliedAt datetime NOT NULL,metadata text)');
-    await manager.query('INSERT OR IGNORE INTO lilka_schema_migration VALUES(?,CURRENT_TIMESTAMP,?)', [
-      DIAGNOSTIC_STORAGE_MIGRATION_ID,
-      JSON.stringify({
-        kind: 'diagnostic-logical-storage-budget',
-        defaultBytes: 256 * 1024 * 1024,
-        defaultRows: 1000000,
-        terminalReserveBytesPerLifecycle: 4096,
-        physicalFileQuota: false,
-      }),
-    ]);
     return { installed: true };
   });
 }

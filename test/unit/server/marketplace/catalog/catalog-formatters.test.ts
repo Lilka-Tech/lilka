@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'bun:test';
-import { toAgencyCatalogDownloadOutput, toAgencyCatalogListingOutput } from '@server/api/agency-catalog/inbound/formatters/agency-catalog-response.formatter';
-import { toPublishAgencyCommand } from '@server/api/agency-catalog/inbound/mappers/agency-catalog-command.mapper';
-import { toSkillCatalogDownloadOutput, toSkillCatalogListingOutput } from '@server/api/skill-catalog/inbound/formatters/skill-catalog-response.formatter';
-import { toPublishSkillCommand } from '@server/api/skill-catalog/inbound/mappers/skill-catalog-command.mapper';
+import {
+  toAgencyCatalogDownloadOutput,
+  toAgencyCatalogListingOutput,
+} from '@server/marketplace/agency-catalog/inbound/formatters/agency-catalog-response.formatter';
+import { toPublishAgencyCommand } from '@server/marketplace/agency-catalog/inbound/mappers/agency-catalog-command.mapper';
+import {
+  toSkillCatalogDownloadOutput,
+  toSkillCatalogListingOutput,
+} from '@server/marketplace/skill-catalog/inbound/formatters/skill-catalog-response.formatter';
+import { toPublishSkillCommand } from '@server/marketplace/skill-catalog/inbound/mappers/skill-catalog-command.mapper';
 
 describe('catalog inbound formatters and mappers', () => {
   it('formats agency listings without package artifacts', () => {

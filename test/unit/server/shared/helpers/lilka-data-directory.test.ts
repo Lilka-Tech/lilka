@@ -32,19 +32,6 @@ describe('Lilka home resolution', () => {
     expect(resolveLilkaDataDirectory('', home)).toBe(path.join(home, '.config', 'lilkatech', 'lilka'));
   });
 
-  it('keeps an existing installation in ~/.lilka', () => {
-    const home = makeHome();
-    mkdirSync(path.join(home, '.lilka'));
-    expect(resolveLilkaDataDirectory('', home)).toBe(path.join(home, '.lilka'));
-  });
-
-  it('prefers the new directory when both exist', () => {
-    const home = makeHome();
-    mkdirSync(path.join(home, '.lilka'));
-    mkdirSync(path.join(home, '.config', 'lilkatech', 'lilka'), { recursive: true });
-    expect(resolveLilkaDataDirectory('', home)).toBe(path.join(home, '.config', 'lilkatech', 'lilka'));
-  });
-
   it('lets an absolute override win and rejects relative overrides', () => {
     const home = makeHome();
     mkdirSync(path.join(home, '.lilka'));

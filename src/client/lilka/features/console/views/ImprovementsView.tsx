@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
-import { MemorySection } from '@/client/lilka/components/molecules/MemorySection';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { TopBar } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -16,6 +16,7 @@ import {
   improvementPanelStyle,
   improvementScrollStyle,
 } from '@/client/lilka/features/improvements/improvementUiShared';
+import { MemorySection } from '@/client/lilka/features/memories/components/MemorySection';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
@@ -125,6 +126,7 @@ function ImprovementsWorkspace({
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [pendingAutoApply, setPendingAutoApply] = useState(false);
 
   useEffect(() => {
     if (initialProposalId) setReviewProposalId(initialProposalId);
@@ -261,16 +263,11 @@ function ImprovementsWorkspace({
                   checked={prefs.autoApplyImprovementProposals}
                   disabled={updatePreferences.isPending || !isApprover}
                   onChange={(checked) => {
-                    if (
-                      checked &&
-                      !window.confirm(
-                        uiText('console.enable.automatic.application.proposals.may.change.prompts.skills.71d0a5', {
-                          value0: projectId ? uiText('console.in.this.project.e9d310', { value0: projectId }) : '',
-                        }),
-                      )
-                    )
+                    if (checked) {
+                      setPendingAutoApply(true);
                       return;
-                    updatePreferences.mutate({ autoApplyImprovementProposals: checked });
+                    }
+                    updatePreferences.mutate({ autoApplyImprovementProposals: false });
                   }}
                 />
               </div>
@@ -391,6 +388,28 @@ function ImprovementsWorkspace({
           setActionError(null);
           setActionSuccess(null);
           rejectProposal.mutate({ id: reviewProposal.id, expectedPrincipal });
+        }}
+      />
+
+      <ConfirmDialog
+        isOpen={pendingAutoApply}
+        title={uiText('components.apply.improvements.automatically.942747')}
+        message={uiText('console.enable.automatic.application.proposals.may.change.prompts.skills.71d0a5', {
+          value0: projectId ? uiText('console.in.this.project.e9d310', { value0: projectId }) : '',
+        })}
+        variant="primary"
+        isPending={updatePreferences.isPending}
+        errorMessage={updatePreferences.error?.message ?? null}
+        onCancel={() => {
+          if (!updatePreferences.isPending) setPendingAutoApply(false);
+        }}
+        onConfirm={() => {
+          updatePreferences.mutate(
+            { autoApplyImprovementProposals: true },
+            {
+              onSuccess: () => setPendingAutoApply(false),
+            },
+          );
         }}
       />
 

@@ -93,14 +93,11 @@ export class ExecHelper {
     });
   }
 
-  private static bindAbortHandler(_context: ExecContext, options: ExecFileOptions, onFailure: (code: ExecFileErrorCode, message: string) => void): void {
-    options.abortSignal?.addEventListener(
-      'abort',
-      () => {
-        onFailure(ExecFileErrorCode.Abort, 'The operation was aborted');
-      },
-      { once: true },
-    );
+  private static bindAbortHandler(context: ExecContext, options: ExecFileOptions, onFailure: (code: ExecFileErrorCode, message: string) => void): void {
+    if (!options.abortSignal) return;
+    const handler = () => onFailure(ExecFileErrorCode.Abort, 'The operation was aborted');
+    context.abortHandler = handler;
+    options.abortSignal.addEventListener('abort', handler, { once: true });
   }
 
   private static bindTimeoutHandler(context: ExecContext, options: ExecFileOptions, onFailure: (code: ExecFileErrorCode, message: string) => void): void {
@@ -124,7 +121,10 @@ export class ExecHelper {
       clearTimeout(context.timeoutId);
     }
 
-    options.abortSignal?.removeEventListener('abort', () => {});
+    if (context.abortHandler) {
+      options.abortSignal?.removeEventListener('abort', context.abortHandler);
+      context.abortHandler = undefined;
+    }
     context.child.stdout?.removeAllListeners('data');
     context.child.stderr?.removeAllListeners('data');
   }

@@ -144,7 +144,6 @@ describe('agency operational flow layout', () => {
             agentName: null,
             agentId: null,
             agencyVersionLabel: null,
-            agentVersionLabel: null,
             validationStatus: 'pending',
           },
           {
@@ -161,7 +160,6 @@ describe('agency operational flow layout', () => {
             agentName: null,
             agentId: null,
             agencyVersionLabel: null,
-            agentVersionLabel: null,
             validationStatus: 'pending',
           },
         ],

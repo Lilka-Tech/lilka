@@ -8,8 +8,8 @@
   <p>
     <a href="https://lilka.tech">Website</a> ·
     <a href="https://github.com/Lilka-Tech/lilka-releases/releases/latest">Download</a> ·
-    <a href="docs/DEVELOPMENT.md">Development</a> ·
-    <a href="src/infrastructure/repo/rules/CONTRIBUTING.md">Contributing</a>
+    <a href="CONTRIBUTING.md">Development</a> ·
+    <a href="CONTRIBUTING.md">Contributing</a>
   </p>
 
   <p>
@@ -79,15 +79,26 @@ bun install
 bun run start:dev
 ```
 
-Copy `src/infrastructure/env/.env.example` to
-`src/infrastructure/env/.env` for server and Cloud API configuration. Vite
-client variables have their own template at `src/client/lilka/.env.example`.
+Copy `src/infrastructure/deploy/env/.env.example` to `src/infrastructure/deploy/env/.env` for the local server, Platform API and coding-agents app. Vite client variables have their own template at `src/client/lilka/.env.example`.
 
-This starts the local server, Cloud API, Vite, and the Electron desktop app. See
-the [development guide](docs/DEVELOPMENT.md) for environment configuration,
-individual services, validation commands, and repository structure. See the
-[architecture guide](docs/ARCHITECTURE.md) for the system model and ownership
-boundaries.
+This starts the local server, the Platform API (`:3001`), the coding-agents app (`:3003`), Vite and the Electron desktop app.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow and
+[test/TEST-RUNNER.md](test/TEST-RUNNER.md) for validation commands and test tiers.
+
+### Platform API and apps
+
+The Platform API owns identity, organizations, billing, projects and the first-party app registry. Product apps live under `src/server/apps/` and own their execution surfaces. The first app is `coding-agents`, with its own API, cloud runner and Nativeblocks Community UI.
+
+Runtime infrastructure is centralized in `src/infrastructure/deploy/`. See `src/infrastructure/deploy/README.md` for Hostinger deployment, per-tenant runner isolation and self-hosted Nativeblocks authoring.
+
+### Repository layout
+
+- `src/client/` — desktop, website and shared UI code.
+- `src/server/` — Platform API, Lilka runtime and product apps.
+- `src/shared/` — cross-runtime contracts and helpers.
+- `src/infrastructure/` — deploy stacks, native builds, developer tooling and repository scripts/baselines.
+- `test/` — unit, integration, E2E, performance and harness fixtures.
+- Root files — Bun/TypeScript/quality/release configuration only.
 
 ### Storage for contributors
 
@@ -100,10 +111,9 @@ similar runtime data — lives in `~/.config/lilkatech/lilka/` for new
 installations. Installations created before the unified Lilka Tech config root
 keep using `~/.lilka/`. That path is not the same as a project's `.agents/` folder.
 
-In v0 preview there is no project-level `.lilka/` directory; use **sync** in
-project settings to populate `.agents/` from the local database (and reconcile
-external edits). See the [workspace harness guide](docs/desktop-server/workspace/harness.md)
-and [docs hub](docs/README.md) for details.
+In v0 there is no project-level `.lilka/` directory; use **sync** in project
+settings to populate `.agents/` from the local database (and reconcile external
+edits).
 
 ## Contributing
 
@@ -112,7 +122,7 @@ to existing behavior. Large product features and architectural changes require
 an approved [GitHub Discussion](https://github.com/Lilka-Tech/lilka/discussions)
 before implementation.
 
-Read [CONTRIBUTING.md](src/infrastructure/repo/rules/CONTRIBUTING.md) before opening a pull request. Every
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Every
 external contributor must accept the [Lilka Individual Contributor License
 Agreement](src/infrastructure/repo/rules/CLA.md) before a contribution can be merged. Community participation
 is governed by our [Code of Conduct](src/infrastructure/repo/rules/CODE_OF_CONDUCT.md), and vulnerabilities

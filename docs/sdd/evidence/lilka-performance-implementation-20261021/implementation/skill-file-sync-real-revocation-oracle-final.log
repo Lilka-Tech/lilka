@@ -1,2 +1,0 @@
-PASSED test/unit/server/lilka/modules/skills/domain/services/skill-file-sync.service.test.ts (8 pass, 0 fail) 1108ms
-{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/unit/server/lilka/modules/skills/domain/services/skill-file-sync.service.test.ts","passed":8,"failed":0,"artifacts":"/private/tmp/lilka-quality-dTKT8U/artifacts"}]}

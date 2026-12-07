@@ -13,7 +13,6 @@ RUN bun install --frozen-lockfile
 COPY tsconfig.json ./
 COPY src/server ./src/server
 COPY src/shared ./src/shared
-COPY src/infrastructure/repo ./src/infrastructure/repo
 COPY src/assets ./src/assets
 COPY test/e2e/sharing ./test/e2e/sharing
 COPY --from=native /native/target/release/liblilka_harness_fs.so ./output/native/harness-fs/harness-fs.node

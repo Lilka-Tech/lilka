@@ -480,7 +480,7 @@ describe('ToolSetBuilderAdapter', () => {
       expect(Object.keys(tools).sort()).toEqual(['execute_tool', 'search_tools']);
     });
 
-    it('returns discovery MCP tools only when mcpUseMode is discovery', async () => {
+    it('exposes MCP servers through the unified tool discovery proxies', async () => {
       const discoveryService: any = {
         search: () => [],
         execute: async () => ({}),
@@ -499,21 +499,18 @@ describe('ToolSetBuilderAdapter', () => {
       })) as Record<string, unknown>;
       const keys = Object.keys(tools).filter((k) => k !== 'check_process' && k !== 'await_process');
 
-      expect(keys.sort()).toEqual(['execute_mcp', 'find_mcp']);
+      expect(keys.sort()).toEqual(['execute_tool', 'search_tools']);
     });
 
-    it('routes MCP access through progressive proxies regardless of stored mode flags', async () => {
+    it('routes MCP access through execute_tool regardless of stored mode flags', async () => {
+      const calls: Array<{ name: string; context: any }> = [];
       const discoveryService: any = {
         search: () => [],
-        execute: async () => ({}),
-        findMcp: async () => [
-          { name: 'myserver_tool', description: 'mcp tool', parameters: { type: 'object', additionalProperties: false } },
-          {
-            name: 'myserver_query',
-            description: 'query tool',
-            parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'], additionalProperties: false },
-          },
-        ],
+        execute: async (name: string, _args: unknown, _permissions: string[], _signal: unknown, _refs: unknown, context: any) => {
+          calls.push({ name, context });
+          return {};
+        },
+        findMcp: async () => [],
         executeMcp: async () => ({}),
       };
       const backgroundProcessRegistry = new BackgroundProcessRegistry(createPinoLoggerMock() as any);
@@ -527,8 +524,11 @@ describe('ToolSetBuilderAdapter', () => {
         mcpUseMode: AgentCapabilityMode.DISCOVERY,
       })) as Record<string, unknown>;
 
-      expect(progressiveKeys(tools)).toEqual(['execute_mcp', 'find_mcp']);
-      expect(await (tools.execute_mcp as any).execute({ name: 'myserver_query', args: { query: 'assigned tickets' } })).toEqual({});
+      expect(progressiveKeys(tools)).toEqual(['execute_tool', 'search_tools']);
+      await expect((tools.execute_tool as any).execute({ name: 'myserver_query', args: { query: 'assigned tickets' } })).resolves.toEqual({});
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toMatchObject({ name: 'myserver_query' });
+      expect(calls[0].context.permittedMcpNames).toEqual(['myserver']);
     });
 
     it('handles empty permissions without exposing tools', async () => {

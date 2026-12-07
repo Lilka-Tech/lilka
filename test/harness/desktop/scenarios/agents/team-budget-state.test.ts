@@ -1,8 +1,9 @@
-import { afterEach, test, expect } from 'bun:test';
-import { DataSource } from 'typeorm';
+import { afterEach, expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { DataSource } from 'typeorm';
 import { NormalizedTeamStore } from '@/server/lilka/messages/domain/services/normalized-team-store';
 import { SubagentDialogueCoordinator } from '@/server/lilka/messages/domain/services/subagent-dialogue-coordinator.service';
+
 test('SC16 SC35 normalized legacy team migrates and concurrent worker updates survive restart', async () => {
   if (!process.env.LILKA_HARNESS_RUN_ID || !process.env.LILKA_DATA_DIR) throw Error('H01_REQUIRED');
   const db = await new DataSource({ type: 'sqlite', database: join(process.env.LILKA_DATA_DIR, 'normalized-teams.sqlite'), entities: [] }).initialize();
@@ -380,4 +381,6 @@ function newCoordinator(...args: ConstructorParameters<typeof SubagentDialogueCo
   ownedCoordinators.push(coordinator);
   return coordinator;
 }
-afterEach(async () => { await Promise.all(ownedCoordinators.splice(0).map(coordinator => coordinator.onModuleDestroy())); });
+afterEach(async () => {
+  await Promise.all(ownedCoordinators.splice(0).map((coordinator) => coordinator.onModuleDestroy()));
+});

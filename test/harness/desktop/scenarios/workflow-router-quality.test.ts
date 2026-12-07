@@ -1,18 +1,18 @@
-import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
+import { expect, test } from 'bun:test';
 import path from 'node:path';
 import { streamText } from 'ai';
+import { admittedLanguageModel, ExecutionAdmission } from '@/server/lilka/messages/domain/services/execution-admission';
 import { RouterModelFactory } from '@/server/lilka/models/domain/services/router-model.factory';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
-import { ExecutionAdmission, admittedLanguageModel } from '@/server/lilka/messages/domain/services/execution-admission';
 import { startModelFixture } from '../fixtures/model-http';
 import {
   assertRouterDatabaseOracle,
   assertWorkflowDatabaseOracle,
-  routerQualityModelScenario,
-  workflowQualityModelScenario,
   ROUTER_TEXT,
+  routerQualityModelScenario,
   WORKFLOW_TEXT,
+  workflowQualityModelScenario,
 } from './workflow-router-quality.mjs';
 
 test('SC36 strict workflow script binds real step identities and requires acknowledged routing tools', async () => {
@@ -142,11 +142,11 @@ test('SC36 independent SQLite oracle rejects a routing request without its corre
   }
   try {
     expect(await assertWorkflowDatabaseOracle(file, seed)).toMatchObject({ status: 'completed', completedSteps: ['step1', 'step2'] });
-    for(const invalid of [WORKFLOW_TEXT.final,`[falha] ${WORKFLOW_TEXT.final}`]){
-      db.query('UPDATE task_entity SET output=? WHERE id=?').run(invalid,'task');
-      await expect(assertWorkflowDatabaseOracle(file,seed)).rejects.toThrow('WORKFLOW_TERMINAL_OUTCOME_MISMATCH');
+    for (const invalid of [WORKFLOW_TEXT.final, `[falha] ${WORKFLOW_TEXT.final}`]) {
+      db.query('UPDATE task_entity SET output=? WHERE id=?').run(invalid, 'task');
+      await expect(assertWorkflowDatabaseOracle(file, seed)).rejects.toThrow('WORKFLOW_TERMINAL_OUTCOME_MISMATCH');
     }
-    db.query('UPDATE task_entity SET output=? WHERE id=?').run(`[concluído] ${WORKFLOW_TEXT.final}`,'task');
+    db.query('UPDATE task_entity SET output=? WHERE id=?').run(`[concluído] ${WORKFLOW_TEXT.final}`, 'task');
     const broken = parts('tool-step2', 'final');
     broken[1].output!.success = false;
     db.query('UPDATE message_entity SET streamParts=? WHERE id=?').run(JSON.stringify(broken), 'assistant-step2');
@@ -210,14 +210,27 @@ test('SC37 independent SQLite oracle requires four concrete admissions and one h
   }
 });
 
-test('SC36 selected output DIV requires exact terminal value and selected task route',async()=>{
- const {Window}=await import('happy-dom');const {workflowTerminalUiMatches}=await import('./workflow-router-quality.mjs');const window=new Window({url:'http://127.0.0.1/#/projects/p/work?task=task-1'});const previousDocument=globalThis.document,previousLocation=globalThis.location;
- Object.assign(globalThis,{document:window.document,location:window.location});try{
-  window.document.body.innerHTML='<section><div>Output</div><div></div></section>';
-  const field=window.document.querySelector('section')!.lastElementChild!;Object.defineProperty(field,'getClientRects',{value:()=>[{}]});
-  const expected=`[concluído] ${WORKFLOW_TEXT.final}`;field.textContent=expected;
-  expect(workflowTerminalUiMatches({expected,taskId:'task-1'})).toBe(true);
-  expect(workflowTerminalUiMatches({expected,taskId:'other'})).toBe(false);
-  for(const invalid of [WORKFLOW_TEXT.final,expected+' extra','[falha] '+WORKFLOW_TEXT.final]){field.textContent=invalid;expect(workflowTerminalUiMatches({expected,taskId:'task-1'})).toBe(false);}
- }finally{Object.assign(globalThis,{document:previousDocument,location:previousLocation});window.happyDOM.abort();}
+test('SC36 selected output DIV requires exact terminal value and selected task route', async () => {
+  const { Window } = await import('happy-dom');
+  const { workflowTerminalUiMatches } = await import('./workflow-router-quality.mjs');
+  const window = new Window({ url: 'http://127.0.0.1/#/projects/p/work?task=task-1' });
+  const previousDocument = globalThis.document,
+    previousLocation = globalThis.location;
+  Object.assign(globalThis, { document: window.document, location: window.location });
+  try {
+    window.document.body.innerHTML = '<section><div>Output</div><div></div></section>';
+    const field = window.document.querySelector('section')!.lastElementChild!;
+    Object.defineProperty(field, 'getClientRects', { value: () => [{}] });
+    const expected = `[concluído] ${WORKFLOW_TEXT.final}`;
+    field.textContent = expected;
+    expect(workflowTerminalUiMatches({ expected, taskId: 'task-1' })).toBe(true);
+    expect(workflowTerminalUiMatches({ expected, taskId: 'other' })).toBe(false);
+    for (const invalid of [WORKFLOW_TEXT.final, expected + ' extra', '[falha] ' + WORKFLOW_TEXT.final]) {
+      field.textContent = invalid;
+      expect(workflowTerminalUiMatches({ expected, taskId: 'task-1' })).toBe(false);
+    }
+  } finally {
+    Object.assign(globalThis, { document: previousDocument, location: previousLocation });
+    window.happyDOM.abort();
+  }
 });

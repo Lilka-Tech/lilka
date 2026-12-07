@@ -3,7 +3,8 @@ import { CreateAgentSchema, UpdateAgentSchema } from '@/server/lilka/agents/inbo
 import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
-import { emptyDecisionGraphFallback } from '@/server/shared/types/decision-graph-legacy';
+import { emptyDecisionGraphFallback } from '../../../../utils/decision-graph.fixture';
+
 import { createTestApp, modules } from '../setup';
 
 let app: any;

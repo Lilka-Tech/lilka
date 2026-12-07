@@ -1,14 +1,14 @@
-import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
+import { expect, test } from 'bun:test';
+import { startModelFixture } from '../fixtures/model-http/index';
 import {
-  grantDialogueTools,
   DIALOGUE_TEXT,
   dialogueAnswerPrompt,
   dialogueResumePrompt,
   dialogueTeamModelScenario,
+  grantDialogueTools,
   readDialogueRows,
 } from './dialogue-team-quality-smoke.mjs';
-import { startModelFixture } from '../fixtures/model-http/index';
 
 const ids = {
   parent: '10000000-0000-4000-8000-000000000001',

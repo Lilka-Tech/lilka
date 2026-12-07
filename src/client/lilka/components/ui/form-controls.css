@@ -6,7 +6,7 @@
 .lk-textarea,
 input.lk-input,
 textarea.lk-textarea {
-  --lk-control-height: 40px;
+  --lk-control-height: 32px;
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -29,7 +29,7 @@ textarea.lk-textarea {
 
 .lk-textarea,
 textarea.lk-textarea {
-  min-height: 88px;
+  min-height: 72px;
   height: auto;
   padding: 8px 12px;
   resize: vertical;
@@ -38,7 +38,7 @@ textarea.lk-textarea {
 
 .lk-input.lk-control-compact,
 .lk-textarea.lk-control-compact {
-  --lk-control-height: 36px;
+  --lk-control-height: 28px;
   min-height: var(--lk-control-height);
   height: var(--lk-control-height);
   padding-inline: 10px;
@@ -48,7 +48,7 @@ textarea.lk-textarea {
 
 .lk-textarea.lk-control-compact {
   height: auto;
-  min-height: 72px;
+  min-height: 56px;
   padding: 8px 10px;
 }
 
@@ -137,7 +137,7 @@ textarea.lk-textarea {
 
 .lk-select,
 select:not([data-unstyled]) {
-  --lk-control-height: 44px;
+  --lk-control-height: 32px;
   --lk-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   min-height: var(--lk-control-height);
   min-width: 0;
@@ -162,12 +162,11 @@ select:not([data-unstyled]) {
     background-color 0.12s ease;
 }
 
-.lk-select.lk-control-compact,
-select:not([data-unstyled]) {
-  --lk-control-height: 34px;
+.lk-select.lk-control-compact {
+  --lk-control-height: 28px;
   padding-block: 0;
   padding-inline: 10px 32px;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .lk-select:hover:not(:disabled),
@@ -310,7 +309,7 @@ select:not([data-unstyled]):disabled {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 44px;
+  min-height: 32px;
   cursor: pointer;
 }
 .lk-checkbox-label:has(input:disabled) {
@@ -319,12 +318,12 @@ select:not([data-unstyled]):disabled {
 }
 .lk-checkbox {
   appearance: none;
-  flex: 0 0 20px;
-  width: 20px;
-  height: 20px;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
   margin: 0;
   border: 1px solid var(--lk-fg-3);
-  border-radius: 5px;
+  border-radius: 4px;
   background: var(--lk-bg-2);
   color: var(--lk-bg);
   display: inline-grid;

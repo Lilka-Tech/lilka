@@ -46,6 +46,8 @@ export interface ElectronAPI {
   localServerUrl: string | null;
   /** Validated platform origin from the same trusted configuration as the sidecar. */
   platformApiOrigin?: string;
+  /** Validated origin for the first-party coding-agents app. */
+  codingAgentsApiOrigin?: string;
   /** Absolute path to the empty preload used by work-browser `<webview>` guests. */
   workBrowserWebviewPreloadPath?: string;
   isElectron: true;

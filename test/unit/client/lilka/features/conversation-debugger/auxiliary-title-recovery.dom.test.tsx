@@ -65,7 +65,7 @@ it('recovers a failed auxiliary title using only the existing rename mutation', 
     expect(updates).toEqual([{ id: 'conversation-A', title: 'Recovered title' }]);
     expect(invalidations).toBe(1);
     expect(container.textContent).toContain('Title saved');
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.querySelector<HTMLDialogElement>('[role="dialog"]')?.open ?? false).toBe(false);
   } finally {
     await act(async () => root.unmount());
     container.remove();

@@ -37,7 +37,6 @@ import {
   ProjectSystemOneConnectionResultSchema,
   QueryProjectByIdInput,
   type RemoveConversationInput,
-  SaveRemoteProjectsInputSchema,
   SyncProjectGitOriginsInputSchema,
   TestProjectSystemOneConnectionSchema,
   type UnlinkAgencyInput,
@@ -313,24 +312,6 @@ export class ProjectRouter {
     }>,
   ) {
     this.logger.info(`Importing ${remotes.length} remote projects`);
-    const projects = await this.importRemoteProjectsUseCase.execute(remotes as never);
-    return this.toProjectList(projects);
-  }
-
-  @Mutation({ input: SaveRemoteProjectsInputSchema, output: ProjectListResponseSchema })
-  async saveRemoteProjects(
-    @Input() remotes: Array<{
-      id: string;
-      name: string;
-      emoji: string | null;
-      description: string | null;
-      visibility: string;
-      ownerId: string;
-      inviteCode?: string | null;
-      version: number;
-    }>,
-  ) {
-    this.logger.info(`Saving ${remotes.length} remote projects locally (legacy endpoint)`);
     const projects = await this.importRemoteProjectsUseCase.execute(remotes as never);
     return this.toProjectList(projects);
   }

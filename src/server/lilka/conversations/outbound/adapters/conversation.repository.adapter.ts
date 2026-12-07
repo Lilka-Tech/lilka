@@ -10,9 +10,6 @@ import { ConversationEntity } from '../../domain/entities/conversation.entity';
 import { ConversationRepository } from '../../domain/repositories/conversation.repository';
 import { updateConversationState } from '../../domain/services/update-conversation-state';
 
-const VALID_KINDS = new Set<string>(Object.values(ConversationKind));
-const VALID_SURFACES = new Set<string>(Object.values(ConversationSurface));
-
 @Injectable()
 export class ConversationRepositoryAdapter implements ConversationRepository {
   constructor(
@@ -75,7 +72,7 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
   async findConversationMetadataById(id: UUID): Promise<ConversationEntity> {
     const conversation = await this.repository.findOne({ where: { id } });
     if (!conversation) throw new NotFoundException(`Conversation with id ${id} not found`);
-    return this.normalizeEnums(conversation);
+    return conversation;
   }
 
   async findLatestMessageId(id: UUID): Promise<UUID | null> {
@@ -149,16 +146,6 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
     entity.messages = entity.messages ?? [];
 
     entity.messages.sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime() || left.id.localeCompare(right.id));
-
-    return this.normalizeEnums(entity);
-  }
-
-  // Legacy rows may hold enum values that no longer exist in the current schema
-  // (e.g. kind='goal'). Normalize on read so the strict Zod output schema keeps
-  // passing (no HTTP 500) and the client can render a known badge/surface.
-  private normalizeEnums(entity: ConversationEntity): ConversationEntity {
-    if (!VALID_KINDS.has(entity.kind)) entity.kind = ConversationKind.AGENT;
-    if (!VALID_SURFACES.has(entity.surface)) entity.surface = ConversationSurface.CHAT;
 
     return entity;
   }

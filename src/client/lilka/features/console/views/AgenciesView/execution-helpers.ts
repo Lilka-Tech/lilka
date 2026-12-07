@@ -34,8 +34,6 @@ export interface StepExecutionRecord {
   parentStepId?: string | null;
   agentId?: string | null;
   agentName?: string | null;
-  agentVersionId?: string | null;
-  agentVersionLabel?: string | null;
   input: string;
   output?: string | null;
   status: StepExecutionStatus;
@@ -49,12 +47,10 @@ export interface StepExecutionRecord {
   };
 }
 
-export interface AgentVersionSnapshot {
+export interface AgentIdentitySnapshot {
   stepId: string;
   agentId: string | null;
   agentName: string | null;
-  agentVersionId?: string | null;
-  agentVersionLabel?: string | null;
 }
 
 export interface TaskLike {
@@ -73,7 +69,7 @@ export interface TaskLike {
   targetStepId?: string | null;
   completedStepIds?: string[] | null | undefined;
   stepExecutions?: StepExecutionRecord[] | null | undefined;
-  agentVersions?: AgentVersionSnapshot[] | null | undefined;
+  agentVersions?: AgentIdentitySnapshot[] | null | undefined;
   useWorktree?: boolean;
   worktreeBaseBranch?: string | null;
   worktreeBranch?: string | null;
@@ -363,7 +359,6 @@ export function buildCardForStep(
     error: status === 'error' ? (output ?? uiText('console.run.error.d1f9c6')) : null,
     agentName: record?.agentName ?? agentVersion?.agentName ?? agent?.name ?? null,
     agentId: record?.agentId ?? agentVersion?.agentId ?? step.agentId ?? null,
-    agentVersionLabel: record?.agentVersionLabel ?? agentVersion?.agentVersionLabel ?? null,
     validationStatus,
     executionVenue: task.executionVenue === 'cloud' ? 'cloud' : null,
   };

@@ -268,6 +268,23 @@ it('fires onSend synchronously on Enter and clears the textarea in the same tick
   expect(container.querySelector('textarea')!.value).toBe('');
 });
 
+it('starts a persistent goal from the composer dialog', async () => {
+  const onSend = mock(async () => undefined);
+  await act(async () => root.render(<ChatComposer goalEnabled onSend={onSend} />));
+  const goalButton = container.querySelector<HTMLButtonElement>('button[aria-label="Set goal"]');
+  expect(goalButton).not.toBeNull();
+  await act(async () => goalButton!.click());
+  const dialog = container.querySelector<HTMLElement>('[role="dialog"]')!;
+  const objective = dialog.querySelector('textarea')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(objective, 'ship the release');
+    objective.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const start = [...dialog.querySelectorAll('button')].find((button) => button.textContent?.includes('Start goal'))!;
+  await act(async () => start.click());
+  expect(onSend).toHaveBeenCalledWith('/goal ship the release', [], undefined);
+});
+
 it('preserves the visible draft and attachments when no executor is configured', async () => {
   readiness = 'unavailable';
   const onSend = mock(async () => {});

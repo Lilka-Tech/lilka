@@ -3,8 +3,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DataSource } from 'typeorm';
-import { CloudPublishedBundleStore } from '@/server/api/cloud/outbound/cloud-published-bundle.store';
-import { TypeOrmPortableContextLoader } from '@/server/runner/outbound/typeorm-portable-context.loader';
+import { CloudPublishedBundleStore } from '@/server/apps/coding-agents/cloud/outbound/cloud-published-bundle.store';
+import { TypeOrmPortableContextLoader } from '@/server/apps/coding-agents/runner/outbound/typeorm-portable-context.loader';
 import { packHarnessDirectory } from '@/server/shared/cloud/cloud-lilka-bundle';
 
 const cleanup: string[] = [];

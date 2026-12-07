@@ -1,6 +1,0 @@
-$ bun run src/infrastructure/tooling/build-desktop-runtime.ts
-$ bun run src/infrastructure/tooling/build-harness-fs.ts
-[build:harness-fs] native cache hit (fingerprint=37faa1709723798fac38f6a0a057588611fa6340adac95c7116191060b218187)
-$ bun run src/infrastructure/tooling/build-computer-use.ts
-    Finished `release` profile [optimized] target(s) in 0.22s
-Desktop runtime created at /Users/caleul/Documents/Work/Projects/lilka/dist-lilka-runtime

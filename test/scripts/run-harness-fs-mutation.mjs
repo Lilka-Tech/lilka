@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { assertNativeMutation } from '../../scripts/ci/native-mutation.mjs';
+import { assertNativeMutation } from '../../src/infrastructure/repo/scripts/ci/native-mutation.mjs';
 
 const repoRoot = process.cwd();
 const manifestPath = 'src/infrastructure/native/harness-fs/Cargo.toml';

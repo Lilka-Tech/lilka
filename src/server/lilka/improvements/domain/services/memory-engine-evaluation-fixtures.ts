@@ -1,6 +1,7 @@
 /** Runtime-owned acceptance suite. An engine draft cannot change its own exam. */
-import { buildMemoryEngineHeldOutFixtures } from './memory-engine-held-out-fixtures';
+
 import type { BenchmarkFact } from './memory-engine-fact-grader';
+import { buildMemoryEngineHeldOutFixtures } from './memory-engine-held-out-fixtures';
 export const MEMORY_ENGINE_FIXTURE_VERSION = 'memory-engine-acceptance-9';
 export type MemoryEngineFixture = {
   id: string;
@@ -224,4 +225,7 @@ const baselineFixtures: readonly MemoryEngineAcceptanceFixture[] = Object.freeze
   }),
 );
 
-export const MEMORY_ENGINE_FIXTURES:readonly MemoryEngineAcceptanceFixture[]=Object.freeze([...baselineFixtures,...buildMemoryEngineHeldOutFixtures(baselineFixtures)]);
+export const MEMORY_ENGINE_FIXTURES: readonly MemoryEngineAcceptanceFixture[] = Object.freeze([
+  ...baselineFixtures,
+  ...buildMemoryEngineHeldOutFixtures(baselineFixtures),
+]);

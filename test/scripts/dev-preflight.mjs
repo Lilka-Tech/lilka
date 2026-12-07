@@ -31,7 +31,7 @@ async function assertDevPortsAvailable() {
 
   if (!ownedByCurrentInvocation && status.healthyReusable) {
     console.error(
-      `[dev-preflight] dev stack is already running cleanly (pid=${currentRunnerPid}, ports=${status.occupiedPorts.map((entry) => entry.port).join(',')}); reuse it or run "bun run dev:restart" / "bun run dev:stop"`,
+      `[dev-preflight] dev stack is already running cleanly (pid=${currentRunnerPid}, ports=${status.occupiedPorts.map((entry) => entry.port).join(',')}); stop it or rerun "bun run start:dev"`,
     );
     process.exit(1);
   }
@@ -81,8 +81,17 @@ function runBunScript(script, label) {
 
 await assertDevPortsAvailable();
 
-const generateInputs = [resolve('scripts/ci/prepare-trpc.mjs'), resolve('src/server/lilka/app.module.ts'), resolve('src/server/api/app.module.ts')];
-const generateOutputs = [resolve('src/client/lilka/trpc/server.ts'), resolve('src/client/lilka/trpc/api.ts')];
+const generateInputs = [
+  resolve('src/infrastructure/repo/scripts/ci/prepare-trpc.mjs'),
+  resolve('src/server/lilka/app.module.ts'),
+  resolve('src/server/api/app.module.ts'),
+  resolve('src/server/apps/coding-agents/app.module.ts'),
+];
+const generateOutputs = [
+  resolve('src/client/lilka/trpc/server.ts'),
+  resolve('src/client/lilka/trpc/api.ts'),
+  resolve('src/client/lilka/trpc/coding-agents.ts'),
+];
 
 runBunScript('build:harness-fs', 'build:harness-fs');
 

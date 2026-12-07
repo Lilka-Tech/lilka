@@ -47,6 +47,8 @@ const utils = {
   taskRouter: { queryTaskExecutionTimeline: { reset: async () => undefined }, queryTaskComments: { invalidate: noop } },
 };
 mock.module('@/client/lilka/service', () => ({
+  codingAgentsTrpc: { cloudTasks: { subscribeAgencyCloudTasks: { useSubscription: () => ({ data: null, error: null, status: 'idle' }) } } },
+  codingAgentsTrpcClient: { cloudTasks: { subscribeAgencyCloudTasks: { subscribe: () => ({ unsubscribe() {} }) } } },
   trpcClient: {
     taskRouter: { subscribeTaskExecutionEvents: subscription('execution') },
     messageRouter: { subscribeTaskMessageStream: subscription('message') },

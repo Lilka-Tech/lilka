@@ -54,7 +54,7 @@ export const DotAgentsMessageEventSchema = z.discriminatedUnion('op', [
       agent: z.string().nullable().optional(),
       model: z.string().nullable().optional(),
       step: z.string().nullable().optional(),
-      lifecycle: z.enum(['accepted', 'generating', 'completed', 'failed', 'cancelled', 'legacy']).default('completed'),
+      lifecycle: z.enum(['accepted', 'generating', 'completed', 'failed', 'cancelled']).default('completed'),
       content: z.union([z.string(), z.array(z.record(z.string(), z.unknown()))]),
       stream_parts: z.array(z.record(z.string(), z.unknown())).nullable().optional(),
       usage: z.record(z.string(), z.unknown()).nullable().optional(),

@@ -121,7 +121,6 @@ export const UserMsg = memo(function UserMsg({ text, authorName, createdAt, edit
                 fontFamily: 'inherit',
                 fontSize: 'var(--lk-chat-font-size, 13.5px)',
                 lineHeight: 1.6,
-                outline: 'none',
               }}
             />
             <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>

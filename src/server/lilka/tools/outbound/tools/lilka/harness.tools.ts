@@ -1,22 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
-import {
-  DecideHarnessTrustInputSchema,
-  ReconcileHarnessInputSchema,
-  SetHarnessRepositoryInputSchema,
-  SetHarnessSharingInputSchema,
-} from '@/server/lilka/projects/inbound/dtos/project.dto';
+import { ReconcileHarnessInputSchema, SetHarnessRepositoryInputSchema, SetHarnessSharingInputSchema } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { WORKSPACE_TOOL_GROUP } from '../../../domain/types/tool.types';
 import { ToolRegistryAdapter as ToolRegistry } from '../../adapters/tool-registry.adapter';
 import { registerTools } from '../register-tool';
 
-export const HARNESS_WORKSPACE_TOOL_NAMES = [
-  'get_harness_status',
-  'reconcile_harness',
-  'set_harness_sharing',
-  'set_harness_repository',
-  'decide_harness_trust',
-] as const;
+export const HARNESS_WORKSPACE_TOOL_NAMES = ['get_harness_status', 'reconcile_harness', 'set_harness_sharing', 'set_harness_repository'] as const;
 
 type ActiveProject = { __activeProjectId?: string | null };
 
@@ -69,33 +58,6 @@ export class HarnessTools {
         parametersSchema: { type: 'object', properties: { repositoryPath: { type: ['string', 'null'] } }, required: ['repositoryPath'] },
         execute: async (input: ActiveProject & { repositoryPath: string | null }) =>
           this.harness.setHarnessRepository(SetHarnessRepositoryInputSchema.parse({ projectId: this.project(input), repositoryPath: input.repositoryPath })),
-      },
-      {
-        name: 'decide_harness_trust',
-        group: WORKSPACE_TOOL_GROUP,
-        description:
-          'Record the user-requested trust or rejection decision for an exact active project Harness resource path and digest from get_harness_status. Review content and provenance first. Never grant trust automatically to resolve an import failure. Existing digest and sharing guards apply.',
-        parametersSchema: {
-          type: 'object',
-          properties: {
-            path: { type: 'string' },
-            digest: { type: 'string' },
-            decision: { type: 'string', enum: ['trusted', 'rejected'] },
-            reason: { type: 'string' },
-          },
-          required: ['path', 'digest', 'decision'],
-        },
-        execute: async (input: ActiveProject & { path: string; digest: string; decision: 'trusted' | 'rejected'; reason?: string }) => {
-          const parsed = DecideHarnessTrustInputSchema.parse({
-            projectId: this.project(input),
-            path: input.path,
-            digest: input.digest,
-            decision: input.decision,
-            reason: input.reason,
-          });
-          const { projectId, ...decision } = parsed;
-          return this.harness.decideTrust(projectId, decision);
-        },
       },
     ]);
   }

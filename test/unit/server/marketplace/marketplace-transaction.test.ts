@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { TenantApiKeyEntity } from '@server/api/marketplace/domain/entities/api-key.entity';
+import { TenantApiKeyEntity } from '@server/marketplace/marketplace/domain/entities/api-key.entity';
 import {
   MarketplaceFeePolicyEntity,
   MarketplaceLedgerEntryEntity,
@@ -10,9 +10,9 @@ import {
   MarketplacePayoutEntity,
   MarketplacePurchaseEntitlementEntity,
   MarketplaceSellerAccountEntity,
-} from '@server/api/marketplace/domain/entities/marketplace.entities';
-import { MarketplaceService } from '@server/api/marketplace/domain/services/marketplace.service';
-import { MarketplaceEconomicsService } from '@server/api/marketplace/domain/services/marketplace-economics.service';
+} from '@server/marketplace/marketplace/domain/entities/marketplace.entities';
+import { MarketplaceService } from '@server/marketplace/marketplace/domain/services/marketplace.service';
+import { MarketplaceEconomicsService } from '@server/marketplace/marketplace/domain/services/marketplace-economics.service';
 import { DataSource } from 'typeorm';
 
 describe('paid marketplace transaction', () => {
@@ -127,7 +127,7 @@ describe('paid marketplace transaction', () => {
       reasonCode: 'malware',
       details: 'network beacon',
     });
-    const decision = await service.decideModeration({ caseId: report.id, decision: 'suspend', reason: 'scanner-confirmed' });
+    const decision = await service.decideModeration({ caseId: report.id, decision: 'suspend', reason: 'scanner-confirmed', tenantId: 'seller-tenant' });
     expect(decision.status).toBe('actioned');
     await expect(service.requirePackageAccess('seller-tenant', listing.id)).rejects.toThrow();
     const appeal = await service.appealModeration(report.id, 'seller-tenant', 'false positive evidence');

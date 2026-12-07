@@ -902,7 +902,7 @@
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  z-index: 60;
+  z-index: var(--lk-z-tooltip);
   width: min(320px, calc(100vw - 32px));
   padding: 10px 12px;
   border-radius: var(--lk-r-md);
@@ -1375,7 +1375,7 @@
 }
 .lk-decision-graph__templates-list {
   position: absolute;
-  z-index: 5;
+  z-index: var(--lk-z-dropdown);
   margin-top: 6px;
   display: grid;
   gap: 6px;

@@ -2,12 +2,12 @@ import { ConflictException, Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { PortableHistoryBundleService } from '@/server/lilka/harness/history/portable-history-bundle.service';
-import { portableRootIsReady } from '@/server/lilka/harness/portable/portable-v0.helpers';
+import { portableRootIsReady } from '@/server/lilka/harness/portable/portable-root.helpers';
 import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { NativeMemoryMigrationService } from '@/server/lilka/memories/domain/services/native-memory-migration.service';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { assertSkillMemorySources } from '@/server/lilka/skills/domain/services/skill-memory-source-guard';
-import { packHarnessDirectory, packPortableRuntimeDirectory } from '@/server/shared/cloud/cloud-lilka-bundle';
+import { packPortableRuntimeDirectory } from '@/server/shared/cloud/cloud-lilka-bundle';
 import { HarnessLocationResolver } from './harness-location-resolver.service';
 
 @Injectable()
@@ -32,7 +32,7 @@ export class HarnessCloudBundleService {
         if (blocked) throw new ConflictException('Harness skill requires review after supporting source deletion before sharing');
       }
     }
-    const location = await this.locations.resolve(projectId);
+    const location = await this.locations.resolvePortable(projectId);
     if (location.project.harnessSharingEnabled) {
       const result = await this.memories.migrate({
         backend: MemoryBackendKind.OPERATIONAL,
@@ -42,10 +42,8 @@ export class HarnessCloudBundleService {
       if (result.conflicts || result.projection.conflicts.length || result.projection.pending || result.projection.errors.length)
         throw new ConflictException('Harness memory must be synchronized and conflicts resolved before sharing');
     }
-    const portable = await this.locations.resolvePortable(projectId).catch(() => null);
-    if (portable && portableRootIsReady(portable.migrationState)) return packPortableRuntimeDirectory(portable.root);
-    const { harnessRoot } = await this.locations.resolve(projectId);
-    return packHarnessDirectory(harnessRoot);
+    if (!portableRootIsReady(location.migrationState)) throw new ConflictException('Initialize the project Harness in `.agents` before sharing');
+    return packPortableRuntimeDirectory(location.root);
   }
 
   /** Integrity metadata for journal objects uploaded outside the bounded runtime archive. */

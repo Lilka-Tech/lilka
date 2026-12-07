@@ -80,7 +80,7 @@ const drawerBackdropStyle: CSSProperties = {
   background: 'oklch(0.2 0.01 300 / 0.35)',
   display: 'flex',
   justifyContent: 'flex-end',
-  zIndex: 50,
+  zIndex: 'var(--lk-z-modal)',
 };
 
 const drawerStyle: CSSProperties = {
@@ -319,7 +319,6 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
             attempt: card.attempt ?? 1,
             agentId: card.agentId,
             agentName: card.agentName,
-            agentVersionLabel: card.agentVersionLabel,
             input: card.input ?? '',
             output: card.output,
             status: card.status === 'done' ? 'completed' : card.status === 'error' ? 'failed' : card.status === 'running' ? 'running' : 'skipped',
@@ -675,6 +674,7 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 8, minWidth: 0 }}>
                 <select
                   className="lk-select lk-control-compact"
+                  aria-label={uiText('chat.validation.a5089c')}
                   value={validationStatus}
                   onChange={(event) => setValidationStatus(event.target.value as ValidationStatus)}
                 >
@@ -685,6 +685,7 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
                 <textarea
                   value={feedback}
                   onChange={(event) => setFeedback(event.target.value)}
+                  aria-label={uiText('chat.feedback.to.improve.this.item.in.a.future.run.252591')}
                   placeholder={uiText('chat.feedback.to.improve.this.item.in.a.future.run.252591')}
                   style={{ ...inputStyle, minHeight: 86, height: 'auto', padding: '8px 10px', resize: 'vertical', lineHeight: 1.45 }}
                 />

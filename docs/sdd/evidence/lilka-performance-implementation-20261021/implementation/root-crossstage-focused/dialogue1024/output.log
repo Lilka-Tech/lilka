@@ -1,9 +1,0 @@
-bun test v1.4.2 (744846f84)
-
-../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/durable-dialogue-1024.test.ts:
-(pass) 1024 durable pending dialogue owners cancel under a blocked SQLite writer, persist exactly once and reclaim only after commit [3519.64ms]
-
- 1 pass
- 0 fail
- 14 expect() calls
-Ran 1 test across 1 file. [3.82s]

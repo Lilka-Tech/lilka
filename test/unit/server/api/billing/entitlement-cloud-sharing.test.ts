@@ -9,7 +9,9 @@ import { EntitlementPolicy } from '@/server/api/billing/domain/services/entitlem
 const LIMITS = { webhookEndpoints: 0, monthlyTriggers: 0, concurrentRuns: 0, monthlyComputeMs: 0, monthlyBudgetCents: 0 };
 
 function policyWith(capabilities: string[], active = true) {
-  const billing = { currentPlan: mock(async () => ({ code: capabilities.includes('cloud_sharing') ? 'pro' : 'plus', capabilities, limits: LIMITS })) } as any;
+  const billing = {
+    currentPlan: mock(async () => ({ code: capabilities.includes('cloud_sharing') ? 'enterprise' : 'free', capabilities, limits: LIMITS })),
+  } as any;
   const tenants = { isActive: mock(async () => active) } as any;
   return new EntitlementPolicy(billing, tenants);
 }

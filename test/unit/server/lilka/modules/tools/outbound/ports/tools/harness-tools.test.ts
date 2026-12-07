@@ -9,7 +9,6 @@ function setup() {
     reconcile: mock(async () => ({})),
     setSharing: mock(async () => ({})),
     setHarnessRepository: mock(async () => ({})),
-    decideTrust: mock(async () => ({})),
   };
   new HarnessTools({ register: (name: string, definition: any) => definitions.set(name, definition) } as any, harness as any).registerAll();
   return { definitions, harness };
@@ -34,9 +33,5 @@ describe('Harness workspace tools', () => {
       .get('set_harness_repository')
       .execute({ __activeProjectId: projectId, repositoryPath: null, cloneUrl: 'https://example.com/unrequested.git' });
     expect(harness.setHarnessRepository).toHaveBeenCalledWith({ projectId, repositoryPath: null });
-    await definitions
-      .get('decide_harness_trust')
-      .execute({ __activeProjectId: projectId, path: 'agents/a.md', digest: 'a'.repeat(64), decision: 'rejected', userId: 'spoofed' });
-    expect(harness.decideTrust).toHaveBeenCalledWith(projectId, { path: 'agents/a.md', digest: 'a'.repeat(64), decision: 'rejected' });
   });
 });

@@ -1,8 +1,8 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { DownloadAgencyUseCase } from '@server/api/agency-catalog/domain/use-cases/download-agency.use-case';
-import { PublishAgencyUseCase } from '@server/api/agency-catalog/domain/use-cases/publish-agency.use-case';
-import { DownloadSkillUseCase } from '@server/api/skill-catalog/domain/use-cases/download-skill.use-case';
-import { PublishSkillUseCase } from '@server/api/skill-catalog/domain/use-cases/publish-skill.use-case';
+import { DownloadAgencyUseCase } from '@server/marketplace/agency-catalog/domain/use-cases/download-agency.use-case';
+import { PublishAgencyUseCase } from '@server/marketplace/agency-catalog/domain/use-cases/publish-agency.use-case';
+import { DownloadSkillUseCase } from '@server/marketplace/skill-catalog/domain/use-cases/download-skill.use-case';
+import { PublishSkillUseCase } from '@server/marketplace/skill-catalog/domain/use-cases/publish-skill.use-case';
 
 const logger = {
   info: () => undefined,

@@ -5,29 +5,17 @@ import { join } from 'node:path';
 const source = () => readFileSync(join(process.cwd(), 'src/client/lilka/features/projects/components/NewProjectDialog.tsx'), 'utf-8');
 
 describe('NewProjectDialog', () => {
-  it('renders an accessible floating dialog mirroring NewAgencyDialog structure', () => {
+  it('delegates modal behavior and accessibility to the shared Dialog primitive', () => {
     const code = source();
-    expect(code).toContain("position: 'fixed'");
-    expect(code).toContain('inset: 0');
-    expect(code).toContain('role="dialog"');
-    expect(code).toContain('aria-modal="true"');
-    expect(code).toContain("boxShadow: 'var(--lk-sh-pop)'");
+    expect(code).toContain("import { Dialog } from '@/client/lilka/components/ui/dialog';");
+    expect(code).toContain('<Dialog open onClose={onClose} width={560}');
+    expect(code).not.toContain('zIndex');
+    expect(code).not.toContain('useModalFocus');
   });
 
-  it('uses the semantic modal z-index token value', () => {
+  it('localizes the dialog title through the i18n catalog', () => {
     const code = source();
-    expect(code).toContain('--lk-z-modal');
-    expect(code).toContain('zIndex: 1200');
-  });
-
-  it('delegates Escape, focus trap and focus restoration to useModalFocus', () => {
-    const code = source();
-    expect(code).toContain('useModalFocus(true, onClose)');
-  });
-
-  it('closes when the backdrop button is clicked', () => {
-    const code = source();
-    expect(code).toContain("uiText('projects.close.new.project.dialog.0c7e32')");
+    expect(code).toContain("uiText('chat.new.project.77aee6')");
   });
 
   it('renders ProjectForm wired to onSubmit and onClose (cancel)', () => {

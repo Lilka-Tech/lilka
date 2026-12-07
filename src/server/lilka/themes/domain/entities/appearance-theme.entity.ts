@@ -13,7 +13,6 @@ export class AppearanceThemeEntity {
   static readonly LIGHT_NAME = 'Lilka Light';
   static readonly MEDIUM_LIGHT_NAME = 'Lilka Medium Light';
   static readonly SOLARIZED_NAME = 'Solarized';
-  static readonly LEGACY_DARK_NAME = 'Lilka Dark';
   static readonly CLAUDE_CODE_DARK_NAME = 'Claude Code Dark';
   static readonly CLAUDE_CODE_LIGHT_NAME = 'Claude Code Light';
 

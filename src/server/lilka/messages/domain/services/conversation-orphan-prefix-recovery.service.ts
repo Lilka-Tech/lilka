@@ -72,19 +72,15 @@ export class ConversationOrphanPrefixRecoveryService {
           let parts: StoredStreamPart[] = [];
           let capturedText: string | undefined;
           let capturedPrincipal: string | undefined;
-          let legacyProjection = false;
           let rowid = 0,
             lastCall: string | null = null;
           let releasePage: () => void = () => undefined;
           try {
             let captured = false;
             if (this.transcriptSource) {
-              const columns = new Set((await manager.query('PRAGMA table_info(response_part_batch_entity)')).map((column: { name: string }) => column.name));
-              const privateSchema = ['canonicalBody', 'canonicalDigest', 'canonicalByteLength'].every((column) => columns.has(column));
               const [inventory] = await manager.query(
                 `SELECT count(*) batches,
-                ${privateSchema ? 'coalesce(sum(CASE WHEN b.canonicalBody IS NOT NULL AND b.canonicalDigest IS NOT NULL AND b.canonicalByteLength IS NOT NULL THEN 1 ELSE 0 END),0)' : '0'} raw,
-                ${privateSchema ? 'coalesce(sum(CASE WHEN b.canonicalBody IS NULL AND b.canonicalDigest IS NULL AND b.canonicalByteLength IS NULL THEN 1 ELSE 0 END),0)' : 'count(*)'} legacy
+                coalesce(sum(CASE WHEN b.canonicalBody IS NOT NULL AND b.canonicalDigest IS NOT NULL AND b.canonicalByteLength IS NOT NULL THEN 1 ELSE 0 END),0) raw
                 FROM response_part_batch_entity b JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId WHERE b.executionId=? AND c.phase<>'compaction'`,
                 [trace.id],
               );
@@ -107,23 +103,8 @@ export class ConversationOrphanPrefixRecoveryService {
                 );
                 lastCall = source.anchor?.modelCallId ?? null;
                 captured = true;
-              } else if (Number(inventory.legacy) !== Number(inventory.batches)) {
-                throw new Error('ORPHAN_MIXED_CANONICAL_REPRESENTATIONS');
               } else if (Number(inventory.batches)) {
-                const [user] = await manager.query(
-                  "SELECT CASE WHEN length(CAST(actorUserId AS BLOB))<=256 THEN actorUserId ELSE NULL END actorUserId,length(CAST(actorUserId AS BLOB))>256 oversized FROM message_entity WHERE conversationId=? AND generationRunId=? AND role='user' LIMIT 1",
-                  [run.conversationId, runId],
-                );
-                if (user?.oversized || (user?.actorUserId && trace.principalId && user.actorUserId !== trace.principalId))
-                  throw new Error('ORPHAN_PREFIX_OWNER_MISMATCH');
-                const [conversation] = await manager.query('SELECT projectId FROM conversation_entity WHERE id=?', [run.conversationId]);
-                if (!conversation || (conversation.projectId ?? null) !== (trace.projectId ?? null)) throw new Error('ORPHAN_PREFIX_OWNER_MISMATCH');
-                const refs = await manager.query(
-                  `SELECT 1 present FROM message_entity WHERE conversationId=? AND CASE WHEN length(CAST(streamParts AS BLOB))<=2048 THEN CASE WHEN json_valid(streamParts) THEN EXISTS(SELECT 1 FROM json_each(streamParts) ref WHERE json_extract(ref.value,'$.type')='journal-transcript-reference' AND json_extract(ref.value,'$.executionId')=?) ELSE 0 END ELSE 0 END LIMIT 1`,
-                  [run.conversationId, trace.id],
-                );
-                if (refs.length) throw new Error('ORPHAN_CANONICAL_REFERENCE_UNAVAILABLE');
-                legacyProjection = true;
+                throw new Error('ORPHAN_CANONICAL_REPRESENTATIONS_UNAVAILABLE');
               }
             }
             if (!captured) {
@@ -196,8 +177,8 @@ export class ConversationOrphanPrefixRecoveryService {
                   .join('');
               }
               await manager.query(
-                `INSERT INTO message_entity(id,role,content,streamParts,conversationId,generationRunId,executionId,modelCallId,lifecycleStatus,createdAt,failedAt,persistedAt,generationStartedAt,actorUserId${legacyProjection ? ',providerMetadata' : ''})
-              SELECT ?,'assistant',?,?,?,?,?,?,'failed',?,?,?,?,?${legacyProjection ? ',?' : ''} WHERE NOT EXISTS(SELECT 1 FROM message_entity WHERE conversationId=? AND generationRunId=? AND role='assistant')`,
+                `INSERT INTO message_entity(id,role,content,streamParts,conversationId,generationRunId,executionId,modelCallId,lifecycleStatus,createdAt,failedAt,persistedAt,generationStartedAt,actorUserId)
+              SELECT ?,'assistant',?,?,?,?,?,?,'failed',?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM message_entity WHERE conversationId=? AND generationRunId=? AND role='assistant')`,
                 [
                   id,
                   JSON.stringify(text),
@@ -211,7 +192,6 @@ export class ConversationOrphanPrefixRecoveryService {
                   now,
                   run.startedAt,
                   inline?.principalId ?? capturedPrincipal ?? trace.principalId ?? null,
-                  ...(legacyProjection ? [JSON.stringify({ journalRecoveryRepresentation: 'legacy-redacted-recovery' })] : []),
                   run.conversationId,
                   runId,
                 ],

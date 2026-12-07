@@ -131,15 +131,3 @@ it('rejects stale status writes and prevents execution after a rejection has won
     await f.db.destroy();
   }
 });
-
-it('preserves reviewed legacy pending status while keeping later writes conditional', async () => {
-  const f = await fixture();
-  try {
-    await f.db.query('UPDATE improvement_proposal_entity SET status=? WHERE id=?', ['pending_review', f.proposal.id]);
-    expect((await f.query.execute(f.proposal.id)).status).toBe('pending');
-    expect((await f.reject.execute(f.proposal.id)).status).toBe('rejected');
-    await expect(f.repository.updateStatus(f.proposal.id, ImprovementProposalStatus.APPLIED)).rejects.toThrow('changed during review');
-  } finally {
-    await f.db.destroy();
-  }
-});

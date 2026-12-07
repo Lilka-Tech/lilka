@@ -159,7 +159,7 @@ describe('Lilka server workflows E2E', () => {
     const withAgent = await trpc.projectRouter.linkAgent.mutate({ projectId: project.id, agentId: agent.id });
     const withAgency = await trpc.projectRouter.linkAgency.mutate({ projectId: project.id, agencyId: agency.id });
     const withConversation = await trpc.projectRouter.addConversation.mutate({ projectId: project.id, conversationId: conversation.id });
-    const remoteProjects = await trpc.projectRouter.saveRemoteProjects.mutate([
+    const remoteProjects = await trpc.projectRouter.importRemoteProjects.mutate([
       {
         id: 'remote-nvidia-server-e2e',
         name: 'Shared NVIDIA Server E2E Project',

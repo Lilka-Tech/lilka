@@ -66,12 +66,9 @@ mock.module('@/client/lilka/service', () => ({
           return { data, refetch: () => refreshStatus() };
         },
       },
-      previewPortableMigration: { useQuery: () => ({ data: null }) },
-      executePortableMigration: { useMutation: mutation },
       setSharing: { useMutation: mutation },
       ensureSharingFromDisk: { useMutation: mutation },
       reconcile: { useMutation: mutation },
-      decideTrust: { useMutation: mutation },
       setHarnessRepository: { useMutation: mutation },
     },
     acpRouter: { queryAcpProviders: { useQuery: () => ({ data: [] }) } },

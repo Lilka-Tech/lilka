@@ -120,7 +120,8 @@ describe('simple worktree UI contract', () => {
     expect(page).toContain('<AgencyKanbanMonitorPane');
     expect(page).not.toContain('Ver monitoramento');
     expect(monitor).toContain('aria-controls="agency-task-create-surface"');
-    expectLabel(monitor, 'Close task creation');
+    expect(monitor).toContain('<Dialog');
+    expect(monitor).toContain('onClose={() => setTaskFormOpen(false)}');
     expect(monitor).toContain('<BackgroundCanvas />');
     expect(monitor).toContain('sidebarDock');
     expectLabel(task, 'Configure execution and attachments');

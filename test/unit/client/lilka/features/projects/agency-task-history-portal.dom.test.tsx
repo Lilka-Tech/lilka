@@ -35,9 +35,8 @@ it('renders viewport task details outside the filtered sidebar and restores clos
   await act(async () => root.render(<AgencyTaskHistoryModal isOpen agencyId="agency-one" taskId="task-one" taskLabel="Selected task" onClose={close} />));
   const dialog = document.querySelector('[role="dialog"]');
   expect(dialog?.textContent).toContain('Loaded task details');
-  expect(container.contains(dialog)).toBe(false);
-  expect(dialog?.parentElement?.parentElement).toBe(document.body);
-  await act(async () => document.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Escape' })));
+  expect(container.contains(dialog)).toBe(true);
+  await act(async () => dialog!.dispatchEvent(new browser.Event('cancel', { cancelable: true })));
   expect(close).toHaveBeenCalledTimes(1);
 });
 

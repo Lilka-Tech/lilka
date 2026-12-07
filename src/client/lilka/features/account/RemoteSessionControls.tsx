@@ -15,8 +15,12 @@ export function RemoteSessionControls() {
     staleTime: 0,
   });
   const [selected, setSelected] = useState(auth.remoteTenantId ?? '');
+  const [organizationName, setOrganizationName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const createOrganization = apiTrpc.tenants.createOrganization.useMutation();
+  const apps = apiTrpc.apps.list.useQuery(undefined, { enabled: auth.isAuthenticated && !auth.isMockAuth, staleTime: 30_000 });
+  const launchApp = apiTrpc.apps.launch.useMutation();
   useEffect(() => setSelected(auth.remoteTenantId ?? ''), [auth.remoteTenantId]);
   const connect = async () => {
     setBusy(true);
@@ -56,6 +60,52 @@ export function RemoteSessionControls() {
           {t('remote.admin.connect')}
         </Button>
         <Button onClick={() => void tenants.refetch()}>{t('history.controls.retry')}</Button>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        {(apps.data ?? []).map((app) => (
+          <Button
+            key={app.key}
+            disabled={!app.enabled || !auth.isAuthenticated || auth.isMockAuth || launchApp.isPending}
+            onClick={() => {
+              void launchApp.mutateAsync({ key: app.key }).then((result) => {
+                if (window.electronAPI?.openExternal) void window.electronAPI.openExternal(result.url);
+                else window.open(result.url, '_blank', 'noopener,noreferrer');
+              });
+            }}
+          >
+            {app.enabled ? t('remote.admin.openApp') : t('remote.admin.appLocked')}: {app.name}
+          </Button>
+        ))}
+      </div>
+      <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+        <label style={{ display: 'grid', gap: 6 }}>
+          {t('remote.admin.createOrganization')}
+          <input
+            value={organizationName}
+            disabled={busy || !auth.isAuthenticated || auth.isMockAuth}
+            onChange={(event) => setOrganizationName(event.target.value)}
+            placeholder={t('remote.admin.organizationName')}
+            style={{ maxWidth: '100%' }}
+          />
+        </label>
+        <Button
+          disabled={busy || organizationName.trim().length < 2 || !auth.isAuthenticated || auth.isMockAuth}
+          onClick={() => {
+            setBusy(true);
+            setError(false);
+            void createOrganization
+              .mutateAsync({ name: organizationName.trim() })
+              .then(async (tenant) => {
+                setOrganizationName('');
+                await tenants.refetch();
+                setSelected(tenant.id);
+              })
+              .catch(() => setError(true))
+              .finally(() => setBusy(false));
+          }}
+        >
+          {t('remote.admin.createOrganizationAction')}
+        </Button>
       </div>
     </section>
   );

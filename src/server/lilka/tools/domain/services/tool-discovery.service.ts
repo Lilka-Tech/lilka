@@ -9,7 +9,7 @@ import { isStreamInterceptedToolName } from '@/server/shared/types/message-gener
 import { McpToolClientContract, type McpToolDescriptor } from '../contracts/mcp-tool-client.contract';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import type { ToolSearchResult as SearchResult, ToolDefinition, ToolParametersSchema } from '../types/tool.types';
-import { WORK_BROWSER_TOOL_GROUP } from '../types/tool.types';
+import { MCP_TOOL_GROUP, WORK_BROWSER_TOOL_GROUP } from '../types/tool.types';
 import { RuntimeCatalogPolicy } from './runtime-catalog-policy.service';
 
 export type { ToolSearchResult as SearchResult } from '../types/tool.types';
@@ -23,6 +23,8 @@ export type ToolDiscoveryExecuteContext = {
   attachedSkills?: AttachedSkillMetadata[];
   subagentDiscovery?: SubagentDiscoveryContext;
   customTools?: Map<string, ToolDefinition>;
+  /** MCP servers attached to the agent; their tools are part of the same discovery catalog. */
+  permittedMcpNames?: string[];
 };
 
 @Injectable()
@@ -40,35 +42,36 @@ export class ToolDiscoveryService {
     private readonly mcpToolClient: McpToolClientContract,
   ) {}
 
-  search(query: string, includeSchema: boolean, permissions: string[], context?: ToolDiscoveryExecuteContext): SearchResult[] {
+  async search(query: string, includeSchema: boolean, permissions: string[], context?: ToolDiscoveryExecuteContext): Promise<SearchResult[]> {
     this.logger.debug(`input=query="${query}", includeSchema=${includeSchema}, permissions=${permissions.length}`);
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const mcpTerms = this.extractMcpSearchTerms(query);
     const custom = context?.customTools ?? new Map<string, ToolDefinition>();
-    const allTools = [...this.getAllPermittedTools(permissions), ...permissions.flatMap((name) => custom.get(name) ?? [])];
+    const nativeTools = [...this.getAllPermittedTools(permissions), ...permissions.flatMap((name) => custom.get(name) ?? [])];
+    const nativeNames = new Set(nativeTools.map((tool) => tool.name));
+    const mcpTools = (await this.listPermittedMcpTools(context?.permittedMcpNames ?? [])).filter((tool) => {
+      if (!nativeNames.has(tool.name)) return true;
+      this.logger.warn(`MCP tool "${tool.name}" is shadowed by a permitted native tool with the same name`);
+      return false;
+    });
 
-    let result: SearchResult[];
-    if (terms.length === 0) {
-      result = allTools.map((tool) => {
-        const r: SearchResult = { name: tool.name, description: tool.description };
-        if (includeSchema) {
-          r.parameters = tool.parametersSchema;
-        }
-        return r;
-      });
-    } else {
-      const scored = allTools
-        .map((tool) => ({ tool, score: this.scoreMatch(tool, terms) }))
-        .filter(({ score }) => score > 0)
-        .sort((a, b) => b.score - a.score);
+    const candidates: Array<{ tool: SearchResult; score: number }> = [
+      ...nativeTools.map((tool) => ({
+        tool: { name: tool.name, description: tool.description, ...(includeSchema ? { parameters: tool.parametersSchema } : {}) },
+        score: terms.length > 0 ? this.scoreMatch(tool, terms) : 0,
+      })),
+      ...mcpTools.map((tool) => ({
+        tool: { name: tool.name, description: tool.description, ...(includeSchema ? { parameters: tool.parametersSchema } : {}) },
+        // A query made only of MCP noise words (e.g. "mcp server") still surfaces the
+        // attached MCP catalog instead of returning nothing.
+        score: mcpTerms.length > 0 ? this.scoreMcpToolMatch(tool, mcpTerms) : terms.length > 0 ? 1 : 0,
+      })),
+    ];
 
-      result = scored.map(({ tool }) => {
-        const r: SearchResult = { name: tool.name, description: tool.description };
-        if (includeSchema) {
-          r.parameters = tool.parametersSchema;
-        }
-        return r;
-      });
-    }
+    const matched =
+      terms.length === 0 ? candidates : candidates.filter(({ score }) => score > 0).sort((a, b) => b.score - a.score || a.tool.name.localeCompare(b.tool.name));
+
+    const result = matched.map(({ tool }) => tool);
     this.logger.debug(`completed`);
     return result;
   }
@@ -127,72 +130,77 @@ export class ToolDiscoveryService {
     }
 
     const tool = context?.customTools?.get(name) ?? this.resolve(name);
-    if (!tool) {
-      this.logger.debug(`completed`);
-      return { error: `Tool "${name}" not found` };
-    }
-
-    if (tool.group === 'mcp') {
-      this.logger.debug(`completed`);
-      return { error: `MCP tool "${name}" must be executed with execute_mcp` };
-    }
-
-    if (!permissions.includes(name)) {
-      this.logger.debug(`completed`);
-      return { error: `Permission denied for tool "${name}"` };
-    }
-
-    if (this.isSkillAccessTool(name) && permittedSkillRefs.length === 0) {
-      this.logger.debug(`completed`);
-      return { error: `Permission denied for skill tool "${name}"` };
-    }
-
-    if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, permittedSkillRefs)) {
-      this.logger.debug(`completed`);
-      return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
-    }
-
-    // Custom runtimes validate the approved revision and record rejected attempts.
-    // Rejecting here would omit that revision's execution trace.
-    if (!context?.customTools?.has(name)) {
-      const validation = await this.validate(tool.parametersSchema, args);
-      if (!validation.valid) {
+    if (tool && tool.group !== MCP_TOOL_GROUP) {
+      if (!permissions.includes(name)) {
         this.logger.debug(`completed`);
-        return {
-          success: false,
-          code: 'TOOL_VALIDATION_ERROR',
-          error: `Validation error: ${validation.message}`,
-          nextStep: 'Review the advertised parameter schema and correct the input before retrying.',
-        };
+        return { error: `Permission denied for tool "${name}"` };
+      }
+
+      if (this.isSkillAccessTool(name) && permittedSkillRefs.length === 0) {
+        this.logger.debug(`completed`);
+        return { error: `Permission denied for skill tool "${name}"` };
+      }
+
+      if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, permittedSkillRefs)) {
+        this.logger.debug(`completed`);
+        return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
+      }
+
+      // Custom runtimes validate the approved revision and record rejected attempts.
+      // Rejecting here would omit that revision's execution trace.
+      if (!context?.customTools?.has(name)) {
+        const validation = await this.validate(tool.parametersSchema, args);
+        if (!validation.valid) {
+          this.logger.debug(`completed`);
+          return {
+            success: false,
+            code: 'TOOL_VALIDATION_ERROR',
+            error: `Validation error: ${validation.message}`,
+            nextStep: 'Review the advertised parameter schema and correct the input before retrying.',
+          };
+        }
+      }
+
+      try {
+        let result: unknown;
+        if (this.workspaceDispatcher.has(name)) {
+          result = await this.workspaceDispatcher.execute(name, args, abortSignal, context?.executionScope);
+        } else if (tool.execute) {
+          // Browser ownership comes from the captured execution scope, never
+          // hidden arguments supplied through the discovery proxy.
+          const executionArgs = { ...args };
+          if (tool.group === WORK_BROWSER_TOOL_GROUP) delete executionArgs.__activeProjectId;
+          result = await tool.execute(executionArgs, abortSignal, context?.executionScope);
+        } else {
+          result = { error: `Tool "${name}" has no execute handler` };
+        }
+        this.logger.debug(`completed`);
+        return result;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        this.logger.debug(`completed`);
+        return this.toToolFailure(name, `Execution error: ${message}`, err);
       }
     }
 
-    try {
-      let result: unknown;
-      if (this.workspaceDispatcher.has(name)) {
-        result = await this.workspaceDispatcher.execute(name, args, abortSignal, context?.executionScope);
-      } else if (tool.execute) {
-        // Browser ownership comes from the captured execution scope, never
-        // hidden arguments supplied through the discovery proxy.
-        const executionArgs = { ...args };
-        if (tool.group === WORK_BROWSER_TOOL_GROUP) delete executionArgs.__activeProjectId;
-        result = await tool.execute(executionArgs, abortSignal, context?.executionScope);
-      } else {
-        result = { error: `Tool "${name}" has no execute handler` };
-      }
+    // MCP tools live in the same discovery catalog as native tools. They never
+    // flow through the registry permission because their authorization is the
+    // attached MCP server list, revalidated here for every call.
+    const mcpTool = await this.resolvePermittedMcpTool(name, context?.permittedMcpNames ?? []);
+    if (mcpTool) {
+      const result = await this.runMcpTool(mcpTool, args, abortSignal);
       this.logger.debug(`completed`);
       return result;
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      this.logger.debug(`completed`);
-      return this.toToolFailure(name, `Execution error: ${message}`, err);
     }
+
+    this.logger.debug(`completed`);
+    return { error: tool ? `MCP tool "${name}" is not available from the attached MCP servers` : `Tool "${name}" not found` };
   }
 
   async findMcp(query: string, includeSchema: boolean, permittedMcpNames: string[]): Promise<SearchResult[]> {
     this.logger.debug(`input=query="${query}", includeSchema=${includeSchema}, permittedMcpNames=${permittedMcpNames.length}`);
     const terms = this.extractMcpSearchTerms(query);
-    const allTools = await this.mcpToolClient.listTools(permittedMcpNames);
+    const allTools = await this.listPermittedMcpTools(permittedMcpNames);
 
     const matches =
       terms.length === 0
@@ -214,30 +222,12 @@ export class ToolDiscoveryService {
 
   async executeMcp(name: string, args: Record<string, unknown>, permittedMcpNames: string[], abortSignal?: AbortSignal): Promise<unknown> {
     this.logger.debug(`input=name="${name}", args=${summarizeToolArgs(args)}, permittedMcpNames=${permittedMcpNames.length}`);
-    const tools = await this.mcpToolClient.listTools(permittedMcpNames);
-    const tool = this.resolveMcpTool(name, tools);
+    const tool = await this.resolvePermittedMcpTool(name, permittedMcpNames);
     if (!tool) {
       this.logger.debug(`completed`);
       return { error: `MCP tool "${name}" not found` };
     }
-
-    if (!this.isMcpToolPermitted(tool, permittedMcpNames)) {
-      this.logger.debug(`completed`);
-      return { error: `Permission denied for MCP tool "${tool.name}"` };
-    }
-
-    const validation = await this.validate(tool.parametersSchema, args);
-    if (!validation.valid) {
-      this.logger.debug(`completed`);
-      return {
-        success: false,
-        code: 'TOOL_VALIDATION_ERROR',
-        error: `Validation error: ${validation.message}`,
-        nextStep: 'Review the advertised parameter schema and correct the input before retrying.',
-      };
-    }
-
-    const result = await this.mcpToolClient.executeTool(tool.name, args, abortSignal);
+    const result = await this.runMcpTool(tool, args, abortSignal);
     this.logger.debug(`completed`);
     return result;
   }
@@ -377,6 +367,39 @@ export class ToolDiscoveryService {
       groupId: null,
       groupName: null,
     }));
+  }
+
+  private async listPermittedMcpTools(permittedMcpNames: string[]): Promise<McpToolDescriptor[]> {
+    if (permittedMcpNames.length === 0) return [];
+    try {
+      return await this.mcpToolClient.listTools(permittedMcpNames);
+    } catch (err) {
+      // MCP catalog failures must not take native tool discovery down with them.
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`Unable to list MCP tools for ${permittedMcpNames.length} attached server(s): ${message}`);
+      return [];
+    }
+  }
+
+  private async resolvePermittedMcpTool(name: string, permittedMcpNames: string[]): Promise<McpToolDescriptor | null> {
+    const tools = await this.listPermittedMcpTools(permittedMcpNames);
+    const tool = this.resolveMcpTool(name, tools);
+    return tool && this.isMcpToolPermitted(tool, permittedMcpNames) ? tool : null;
+  }
+
+  private async runMcpTool(tool: McpToolDescriptor, args: Record<string, unknown>, abortSignal?: AbortSignal): Promise<unknown> {
+    const validation = await this.validate(tool.parametersSchema, args);
+    if (!validation.valid) {
+      return {
+        success: false,
+        code: 'TOOL_VALIDATION_ERROR',
+        error: `Validation error: ${validation.message}`,
+        nextStep: 'Review the advertised parameter schema and correct the input before retrying.',
+      };
+    }
+    // The descriptor carries the owning server, so equal source names on
+    // different servers cannot be routed to the wrong MCP.
+    return this.mcpToolClient.executeTool(tool.name, args, abortSignal, tool.mcpId);
   }
 
   private resolveMcpTool(name: string, tools: McpToolDescriptor[]): McpToolDescriptor | null {

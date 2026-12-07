@@ -8,7 +8,7 @@ import { isStreamInterceptedToolName } from '@/server/shared/types/message-gener
 import { BackgroundProcessRegistry } from '../../domain/services/background-process-registry.service';
 import { ToolDiscoveryService } from '../../domain/services/tool-discovery.service';
 import type { ToolDefinition } from '../../domain/types/tool.types';
-import { DiscoveryTools, EXECUTE_MCP_SCHEMA, EXECUTE_TOOL_SCHEMA, FIND_MCP_SCHEMA, SEARCH_TOOLS_SCHEMA } from '../tools/runtime';
+import { DiscoveryTools, EXECUTE_TOOL_SCHEMA, SEARCH_TOOLS_SCHEMA } from '../tools/runtime';
 
 export type DiscoveryToolSetBuildOptions = {
   executionScope?: import('@/server/lilka/tools/domain/types/tool.types').ToolExecutionScope;
@@ -41,9 +41,17 @@ export class DiscoveryToolSetBuilder {
     permittedNames = permittedNames.filter((name) => Boolean(subagentDiscovery) || !isStreamInterceptedToolName(name));
     const toolExecutionMode = options.toolExecutionMode ?? ToolExecutionMode.SYNC;
     const isAsync = toolExecutionMode === ToolExecutionMode.ASYNC;
-    const discoveryContext = { executionScope: options.executionScope, attachedSkills, subagentDiscovery, customTools: options.customTools };
+    // MCP tools are regular tools in this catalog; they are routed by name at
+    // execution time and never get a separate proxy family.
+    const discoveryContext = {
+      executionScope: options.executionScope,
+      attachedSkills,
+      subagentDiscovery,
+      customTools: options.customTools,
+      permittedMcpNames,
+    };
 
-    if (permittedNames.length > 0) {
+    if (permittedNames.length > 0 || permittedMcpNames.length > 0) {
       tools.search_tools = tool({
         description: DiscoveryTools.search_tools.description,
         inputSchema: jsonSchema(SEARCH_TOOLS_SCHEMA),
@@ -80,46 +88,6 @@ export class DiscoveryToolSetBuilder {
           }
 
           return this.discoveryService.execute(input.name, args, permittedNames, abortSignal, permittedSkillRefs, discoveryContext);
-        },
-      });
-    }
-
-    if (permittedMcpNames.length > 0) {
-      tools.find_mcp = tool({
-        description: DiscoveryTools.find_mcp.description,
-        inputSchema: jsonSchema(FIND_MCP_SCHEMA),
-        execute: async ({ query, include_schema }) => this.discoveryService.findMcp(query, include_schema ?? false, permittedMcpNames),
-      });
-
-      const executeMcpSchema = isAsync
-        ? {
-            ...EXECUTE_MCP_SCHEMA,
-            properties: {
-              ...(EXECUTE_MCP_SCHEMA.properties as object),
-              blocking: { type: 'boolean', description: 'If false, run in background and return a processId. Default: true (wait for result).' },
-            },
-          }
-        : EXECUTE_MCP_SCHEMA;
-
-      tools.execute_mcp = tool({
-        description: DiscoveryTools.execute_mcp.description,
-        inputSchema: jsonSchema(executeMcpSchema),
-        execute: async (input) => {
-          const args = this.extractToolArgs(input);
-
-          if (isAsync) {
-            const explicitBlocking = (input as Record<string, unknown>).blocking;
-            const shouldBlock = explicitBlocking !== undefined ? explicitBlocking === true : true;
-
-            if (!shouldBlock) {
-              const { processId } = this.backgroundProcessRegistry.register(`mcp:${input.name}`, (childAbortSignal) => {
-                return this.discoveryService.executeMcp(input.name, args, permittedMcpNames, childAbortSignal);
-              });
-              return { processId, status: 'running', tool: input.name };
-            }
-          }
-
-          return this.discoveryService.executeMcp(input.name, args, permittedMcpNames, abortSignal);
         },
       });
     }

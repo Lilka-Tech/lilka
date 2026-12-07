@@ -23,11 +23,7 @@ function readPackageJson(): Record<string, unknown> {
 }
 
 function readElectronBuilderYml(): string {
-  return readFileSync(resolve(projectRoot, 'src/infrastructure/repo/electron-builder.yml'), 'utf-8');
-}
-
-function readDesktopReleaseWorkflow(): string {
-  return readFileSync(resolve(projectRoot, '.github/workflows/desktop-release.yml'), 'utf-8');
+  return readFileSync(resolve(projectRoot, 'src/infrastructure/repo/configs/electron-builder.yml'), 'utf-8');
 }
 
 describe('package.json Electron scripts', () => {
@@ -149,24 +145,5 @@ describe('Electron builder configuration', () => {
     expect(yml).toMatch(/^\s+to:\s*runtime\/node_modules$/m);
     expect(yml).toMatch(/^npmRebuild:\s*false$/m);
     expect(yml).toContain('!node_modules/**/*');
-  });
-});
-
-describe('desktop release workflow', () => {
-  const workflow = readDesktopReleaseWorkflow();
-
-  it('allows unsigned macOS or Windows artifacts when signing secrets are absent', () => {
-    expect(workflow).toContain('Report desktop signing mode');
-    expect(workflow).toContain('publishing an unsigned macOS artifact');
-    expect(workflow).toContain('CSC_IDENTITY_AUTO_DISCOVERY=false');
-    expect(workflow).toContain('Verify Windows Authenticode signature');
-    expect(workflow).not.toContain('Require desktop signing credentials');
-    expect(workflow).not.toContain('macOS signing/notarization credentials are required');
-  });
-
-  it('smokes the copied packaged runtime without mounting or validating a DMG', () => {
-    expect(workflow).toContain('LILKA_RUNTIME_ROOT="$runtime_root" bun run test:desktop-runtime');
-    expect(workflow).not.toContain('hdiutil');
-    expect(workflow).not.toContain('stapler validate "$dmg_path"');
   });
 });

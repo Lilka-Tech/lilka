@@ -10,6 +10,8 @@ export interface HttpRequestOptions {
   signal?: AbortSignal;
   failureLogLevel?: 'error' | 'debug';
   responseType?: 'auto' | 'arrayBuffer' | 'json' | 'text';
+  /** Resolve and block private/loopback destinations, including every redirect hop. */
+  assertPublicDestination?: boolean;
 }
 
 export interface HttpResponse<T> {

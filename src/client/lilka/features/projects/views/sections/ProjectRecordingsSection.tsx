@@ -108,6 +108,7 @@ function RecordingTranscriptDrawer({ recordingId, projectId, onSaved }: { record
     >
       <textarea
         className={cn(editorialStyles.textarea, editorialStyles.textareaMono)}
+        aria-label={uiText('projects.recordings.transcript')}
         value={draft}
         onChange={(e) => {
           setDraft(e.target.value);

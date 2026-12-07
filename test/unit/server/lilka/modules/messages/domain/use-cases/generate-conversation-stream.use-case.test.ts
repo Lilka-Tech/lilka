@@ -1339,3 +1339,111 @@ it('rejects invalid or ambiguous delivery recovery before any lifecycle hook run
     expect(effects).toBe(0);
   }
 });
+
+describe('GenerateConversationStreamUseCase goal command', () => {
+  it('replaces the model prompt with the goal kickoff while persisting the original /goal command', async () => {
+    const conversationId = '00000000-0000-0000-0000-0000000000a1';
+    const agentId = '00000000-0000-0000-0000-0000000000a2';
+    const model = { id: 'model-1', name: 'goal-model', contextWindow: 8192, provider: { name: 'goal-provider' } };
+    const conversation = {
+      id: conversationId,
+      kind: ConversationKind.AGENT,
+      surface: ConversationSurface.CHAT,
+      projectId: '00000000-0000-0000-0000-0000000000a3',
+      targetId: agentId,
+      workspaceSelection: null,
+      updatedAt: new Date(),
+    };
+    let modelPrompt = '';
+    let persistedUserPrompt: any;
+    const goalCommand = {
+      resolve: async (input: any) => {
+        expect(input.prompt).toBe('/goal ship the checkout fix');
+        expect(input.conversationId).toBe(conversationId);
+        expect(input.projectId).toBe(conversation.projectId);
+        expect(input.hasExplicitCommand).toBe(false);
+        return { prompt: 'GOAL KICKOFF PROMPT', displayPrompt: '/goal ship the checkout fix' };
+      },
+    };
+
+    const useCase = new GenerateConversationStreamUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      {
+        generateStream: async function* (input: any) {
+          modelPrompt = input.parsedPrompt?.find((part: any) => part.type === 'text')?.text ?? input.userPrompt;
+          yield { type: 'text-delta', text: 'working' } as any;
+          return { text: 'working', streamParts: [] };
+        },
+      } as any,
+      { generateStream: async function* () {} } as any,
+      { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
+      {
+        findHistoryByConversationId: async () => [],
+        findContextHistoryByConversationId: async () => [],
+        createUserConversationMessage: async (_conversationId: string, parsedPrompt: any) => {
+          persistedUserPrompt = parsedPrompt;
+          return { id: 'message-1' };
+        },
+        updateMessage: async (_id: string, update: any) => ({ id: 'message-1', ...update }),
+        createAssistantConversationMessage: async () => ({}),
+      } as any,
+      {
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'Goal agent',
+          type: AgentType.INTERNAL,
+          contextStrategy: 'compact',
+          systemPrompt: 'system',
+          model,
+          resolvedExecutionSequence: [{ type: 'model', entity: model }],
+        }),
+      } as any,
+      {
+        queryById: async () => conversation,
+        touch: async () => conversation,
+      } as any,
+      { resolve: async (prompt: string) => ({ originalPrompt: prompt, prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      {
+        forward: async function* (stream: AsyncIterable<any>) {
+          let text = '';
+          for await (const chunk of stream) {
+            if (chunk.type === 'text-delta') text += chunk.text;
+            yield chunk;
+          }
+          return { text, streamParts: [] };
+        },
+      } as any,
+      { execute: async () => ({ history: [], conversationContext: null, excluded: [] }) } as any,
+      { buildContext: async () => ({ userMemory: { scopeType: 'user', scopeId: 'user-1', entries: [] } }) } as any,
+      createModuleRef(),
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createAcpWarmSession(),
+      createAcpUserPromptCoordinator(),
+      createStreamIdlePauseTracker(),
+      createFallbackContinuation(),
+      createLogger(),
+      { listProjectWorktrees: async () => ({ repositories: [], workspacePath: '/tmp/goal-workspace' }) } as any,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      goalCommand as any,
+    );
+
+    for await (const _chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: '/goal ship the checkout fix' })) {
+      /* drain */
+    }
+
+    expect(modelPrompt).toBe('GOAL KICKOFF PROMPT');
+    expect(persistedUserPrompt).toEqual([{ type: 'text', text: '/goal ship the checkout fix' }]);
+  });
+});

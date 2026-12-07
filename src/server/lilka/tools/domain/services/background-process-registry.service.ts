@@ -25,7 +25,7 @@ const CLEANUP_TTL_MS = 5 * 60 * 1000;
 @Injectable()
 export class BackgroundProcessRegistry implements OnModuleDestroy {
   private readonly processes = new Map<string, ProcessEntry>();
-  private readonly parentSignalMap = new Map<AbortSignal, Set<string>>();
+  private readonly parentSignalMap = new Map<AbortSignal, { ids: Set<string>; handler: () => void }>();
   private readonly cleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor(
@@ -33,14 +33,26 @@ export class BackgroundProcessRegistry implements OnModuleDestroy {
     private readonly logger: PinoLogger,
   ) {}
 
-  onModuleDestroy(): void {
+  async onModuleDestroy(): Promise<void> {
     for (const timer of this.cleanupTimers.values()) clearTimeout(timer);
     this.cleanupTimers.clear();
-    for (const entry of this.processes.values()) {
+    for (const [signal, tracked] of this.parentSignalMap) signal.removeEventListener('abort', tracked.handler);
+    this.parentSignalMap.clear();
+    const entries = [...this.processes.values()];
+    for (const entry of entries) {
       if (entry.status === 'running') entry.abortController.abort();
     }
+    if (entries.length) {
+      // Abort is cooperative: never let a tool that ignores it hang shutdown.
+      await Promise.race([
+        Promise.allSettled(entries.map((entry) => entry.promise)),
+        new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 5_000);
+          timer.unref?.();
+        }),
+      ]);
+    }
     this.processes.clear();
-    this.parentSignalMap.clear();
   }
 
   register(toolName: string, executeFn: (abortSignal: AbortSignal) => Promise<unknown>, parentAbortSignal?: AbortSignal): { processId: string } {
@@ -81,11 +93,14 @@ export class BackgroundProcessRegistry implements OnModuleDestroy {
     this.processes.set(id, entry);
 
     if (parentAbortSignal) {
-      if (!this.parentSignalMap.has(parentAbortSignal)) {
-        this.parentSignalMap.set(parentAbortSignal, new Set());
-        parentAbortSignal.addEventListener('abort', () => this.cancelAllForSignal(parentAbortSignal), { once: true });
+      let tracked = this.parentSignalMap.get(parentAbortSignal);
+      if (!tracked) {
+        const handler = () => this.cancelAllForSignal(parentAbortSignal);
+        tracked = { ids: new Set(), handler };
+        this.parentSignalMap.set(parentAbortSignal, tracked);
+        parentAbortSignal.addEventListener('abort', handler, { once: true });
       }
-      this.parentSignalMap.get(parentAbortSignal)?.add(id);
+      tracked.ids.add(id);
     }
 
     this.logger.info(`registered processId="${id}" tool="${toolName}"`);
@@ -150,9 +165,10 @@ export class BackgroundProcessRegistry implements OnModuleDestroy {
   }
 
   private cancelAllForSignal(parentSignal: AbortSignal): void {
-    const ids = this.parentSignalMap.get(parentSignal);
-    if (!ids) return;
-    for (const id of ids) {
+    const tracked = this.parentSignalMap.get(parentSignal);
+    if (!tracked) return;
+    parentSignal.removeEventListener('abort', tracked.handler);
+    for (const id of tracked.ids) {
       const entry = this.processes.get(id);
       if (entry?.status === 'running') {
         entry.abortController.abort();
@@ -167,9 +183,12 @@ export class BackgroundProcessRegistry implements OnModuleDestroy {
       this.processes.delete(id);
       this.cleanupTimers.delete(id);
       // Clean parentSignalMap references
-      for (const [signal, ids] of this.parentSignalMap) {
-        ids.delete(id);
-        if (ids.size === 0) this.parentSignalMap.delete(signal);
+      for (const [signal, tracked] of this.parentSignalMap) {
+        tracked.ids.delete(id);
+        if (tracked.ids.size === 0) {
+          signal.removeEventListener('abort', tracked.handler);
+          this.parentSignalMap.delete(signal);
+        }
       }
     }, CLEANUP_TTL_MS);
     this.cleanupTimers.set(id, timer);

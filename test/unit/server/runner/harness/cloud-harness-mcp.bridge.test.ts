@@ -2,11 +2,11 @@ import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EgressPolicyService } from '@/server/api/cloud/domain/services/egress-policy.service';
-import { CloudHarnessMcpBridge } from '@/server/runner/harness/domain/services/cloud-harness-mcp.bridge';
-import { CloudHarnessMcpRegistry } from '@/server/runner/harness/domain/services/cloud-harness-mcp.registry';
-import { CloudHarnessMcpToolAdapterRegistry } from '@/server/runner/harness/domain/services/cloud-harness-tool.registry';
-import { cloudHarnessMcpToolName } from '@/server/runner/harness/domain/types/cloud-harness-mcp.types';
+import { EgressPolicyService } from '@/server/apps/coding-agents/cloud/domain/services/egress-policy.service';
+import { CloudHarnessMcpBridge } from '@/server/apps/coding-agents/runner/harness/domain/services/cloud-harness-mcp.bridge';
+import { CloudHarnessMcpRegistry } from '@/server/apps/coding-agents/runner/harness/domain/services/cloud-harness-mcp.registry';
+import { CloudHarnessMcpToolAdapterRegistry } from '@/server/apps/coding-agents/runner/harness/domain/services/cloud-harness-tool.registry';
+import { cloudHarnessMcpToolName } from '@/server/apps/coding-agents/runner/harness/domain/types/cloud-harness-mcp.types';
 import { packHarnessDirectory } from '@/server/shared/cloud/cloud-lilka-bundle';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 

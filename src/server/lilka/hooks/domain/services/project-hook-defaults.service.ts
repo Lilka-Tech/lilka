@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { isDeepStrictEqual } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
@@ -11,14 +10,12 @@ import {
   LILKAGENT_TOOL_FAILURE_HOOK_PROMPT,
   LILKAGENT_USER_IMPROVEMENT_HOOK_PROMPT,
 } from '@/server/shared/constants/improvement-manager.constants';
-import { LILKAGENT_LEGACY_AGENT_NAMES, LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
+import { LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { HookCondition, HookEventName } from '@/server/shared/hooks';
 import { HookActionEntity } from '../entities/hook-action.entity';
 import { HookDefinitionEntity } from '../entities/hook-definition.entity';
-import { LEGACY_IMPROVEMENT_HOOK_DEFAULTS } from './legacy-improvement-hook-defaults';
 import {
-  LEGACY_LILKAGENT_HOOK_SOURCE_KINDS,
   LILKAGENT_MEMORY_EXTRACTION_CONDITION,
   LILKAGENT_PROJECT_IMPROVEMENT_CONDITION,
   LILKAGENT_TOOL_FAILURE_CONDITION,
@@ -43,7 +40,6 @@ export class ProjectHookDefaultsService {
   async ensureForLilkagent(agentId: string, _projectId: string): Promise<void> {
     await this.ensureSchema();
     await runSerializedTransaction(this.dataSource, async (manager) => {
-      await this.deprecateSupersededDefaults(manager, agentId);
       const rtkToolId = await this.resolveRtkToolId(manager);
       await this.ensureDefinition(manager, {
         sourceKind: 'lilkagent-memory-extraction-project-v2',
@@ -202,20 +198,6 @@ export class ProjectHookDefaultsService {
     });
   }
 
-  /** @deprecated User extraction now ships on the lilkagent agent defaults. */
-  async ensureUserMemory(_userId: string): Promise<void> {}
-
-  private async deprecateSupersededDefaults(manager: EntityManager, agentId: string): Promise<void> {
-    const repo = manager.getRepository(HookDefinitionEntity);
-    const scoped = await repo.find({ where: { ownerType: 'agent', ownerId: agentId } });
-    for (const legacyKind of LEGACY_LILKAGENT_HOOK_SOURCE_KINDS) {
-      for (const hook of scoped) {
-        if (hook.migrationSource?.kind !== legacyKind || hook.migrationSource.id !== agentId || !hook.enabled) continue;
-        await repo.save({ ...hook, enabled: false, revision: hook.revision + 1 });
-      }
-    }
-  }
-
   private async resolveLilkagentId(projectId: string): Promise<string | null> {
     const tables = (await this.dataSource.query("SELECT name FROM sqlite_master WHERE type='table' AND name='agent_entity'")) as Array<{ name: string }>;
     if (!tables.length) return null;
@@ -223,10 +205,7 @@ export class ProjectHookDefaultsService {
       id: string;
       name: string;
     }>;
-    const normalizedLegacy = new Set(LILKAGENT_LEGACY_AGENT_NAMES.map((name) => name.toLowerCase()));
-    const match =
-      rows.find((row) => row.name.toLowerCase() === LILKAGENT_NAME.toLowerCase()) ?? rows.find((row) => normalizedLegacy.has(row.name.toLowerCase()));
-    return match?.id ?? null;
+    return rows.find((row) => row.name.toLowerCase() === LILKAGENT_NAME.toLowerCase())?.id ?? null;
   }
 
   private async ensureCompressionHook(manager: EntityManager, agentId: string, sourceKind: string, event: HookEventName): Promise<void> {
@@ -288,47 +267,6 @@ export class ProjectHookDefaultsService {
     });
     const existing = scoped.find((hook) => hook.migrationSource?.kind === input.sourceKind && hook.migrationSource.id === input.sourceId);
     if (existing) {
-      const legacy = LEGACY_IMPROVEMENT_HOOK_DEFAULTS[input.sourceKind];
-      if (
-        legacy &&
-        existing.revision === 1 &&
-        existing.enabled &&
-        existing.event === input.event &&
-        existing.resolution === 'compose' &&
-        existing.order === input.order &&
-        !existing.decisionPrelude &&
-        isDeepStrictEqual(existing.condition, legacy.condition)
-      ) {
-        const actions = await manager.getRepository(HookActionEntity).find({ where: { hookDefinitionId: existing.id } });
-        const action = actions.length === 1 ? actions[0] : undefined;
-        const expectedLegacy = action
-          ? this.buildActionConfig(action.id, {
-              ...input,
-              config: { ...input.config, inputTemplate: legacy.prompt },
-            })
-          : undefined;
-        if (
-          action &&
-          action.revision === 1 &&
-          action.enabled &&
-          action.kind === input.actionKind &&
-          action.order === 0 &&
-          !action.condition &&
-          isDeepStrictEqual(action.failurePolicy, { kind: 'stop' }) &&
-          isDeepStrictEqual(action.config, expectedLegacy)
-        ) {
-          await manager.getRepository(HookActionEntity).save({
-            ...action,
-            config: this.buildActionConfig(action.id, input) as HookActionEntity['config'],
-            revision: 2,
-          });
-          await manager.getRepository(HookDefinitionEntity).save({
-            ...existing,
-            condition: input.condition ?? null,
-            revision: 2,
-          });
-        }
-      }
       if (input.sourceKind === 'lilkagent-conversation-title-v2' && existing.revision === 1) {
         const actions = await manager.getRepository(HookActionEntity).find({ where: { hookDefinitionId: existing.id } });
         for (const action of actions)
@@ -421,5 +359,3 @@ export class ProjectHookDefaultsService {
     };
   }
 }
-
-/** @deprecated Use {@link ProjectHookDefaultsService}. */

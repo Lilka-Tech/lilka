@@ -1,15 +1,22 @@
-import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { afterEach } from 'bun:test';
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
+
 const sourceOwners: ContextSourceOwner[] = [];
-function sourceOwner() { const owner = new ContextSourceOwner(); sourceOwners.push(owner); return owner; }
-afterEach(() => { for (const owner of sourceOwners.splice(0)) owner.close(); });
-import { ConversationExportController } from '@/server/lilka/messages/inbound/routers/conversation-export.controller';
-import { migrateMessageHistoryLookupSchema } from '@/server/lilka/bootstrap/initialize-lilka-data-source';
+function sourceOwner() {
+  const owner = new ContextSourceOwner();
+  sourceOwners.push(owner);
+  return owner;
+}
+afterEach(() => {
+  for (const owner of sourceOwners.splice(0)) owner.close();
+});
+
 import { expect, test } from 'bun:test';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { DataSource, EntitySchema, getMetadataArgsStorage } from 'typeorm';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { ConversationExportController } from '@/server/lilka/messages/inbound/routers/conversation-export.controller';
 import { MessagesRepositoryAdapter } from '@/server/lilka/messages/outbound/adapters/messages.repository.adapter';
 
 const silent = { info() {}, debug() {}, warn() {} } as any;
@@ -22,10 +29,18 @@ async function fixture() {
       .columns.filter((column) => column.target === MessageEntity)
       .map((column) => [column.propertyName, { ...column.options, ...(column.mode === 'createDate' ? { createDate: true } : {}) }]),
   );
-  const schema = new EntitySchema<MessageEntity>({ name: 'MessageEntity', target: MessageEntity, tableName: 'message_entity', columns: columns as any });
+  const schema = new EntitySchema<MessageEntity>({
+    name: 'MessageEntity',
+    target: MessageEntity,
+    tableName: 'message_entity',
+    columns: columns as any,
+    indices: [
+      { name: 'IDX_message_conversation_created_id', columns: ['conversationId', 'createdAt', 'id'] },
+      { name: 'IDX_message_task_created_id', columns: ['taskId', 'createdAt', 'id'] },
+      { name: 'IDX_message_conversation_context_created', columns: ['conversationId', 'contextExcluded', 'createdAt', 'id'] },
+    ],
+  } as any);
   const db = await new DataSource({ type: 'sqlite', database: path.join(root, 'history.db'), entities: [schema], synchronize: true }).initialize();
-  await migrateMessageHistoryLookupSchema(db);
-  await migrateMessageHistoryLookupSchema(db);
   const repo = db.getRepository(MessageEntity);
   const adapter = new MessagesRepositoryAdapter(repo, silent);
   const conversationId = '10000000-0000-4000-8000-000000000001';

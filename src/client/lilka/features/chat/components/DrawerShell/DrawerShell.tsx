@@ -19,7 +19,7 @@ const backdropStyle: CSSProperties = {
   background: 'oklch(0.2 0.01 300 / 0.35)',
   display: 'flex',
   justifyContent: 'flex-end',
-  zIndex: 1200,
+  zIndex: 'var(--lk-z-modal)',
   overflow: 'hidden',
 };
 
@@ -35,7 +35,6 @@ const panelStyle: CSSProperties = {
   position: 'relative',
   zIndex: 1,
   minWidth: 0,
-  outline: 'none',
 };
 
 const backdropButtonStyle: CSSProperties = {

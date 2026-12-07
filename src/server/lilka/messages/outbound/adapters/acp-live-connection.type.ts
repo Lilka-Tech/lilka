@@ -46,6 +46,7 @@ export type AcpIncomingRequestContext = {
   agentId?: string;
   conversationId?: string;
   generationRunId?: string;
+  abortSignal?: AbortSignal;
   terminals: Map<string, AcpTerminalHandle>;
   toolAfterPlan?: import('@/server/shared/hooks/tool-after-plan').ResolvedToolAfterPlan;
   toolInputTracker?: AcpToolInputTracker;

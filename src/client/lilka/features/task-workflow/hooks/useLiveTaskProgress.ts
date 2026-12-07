@@ -27,7 +27,7 @@ import { AGENCY_KANBAN_TASK_LIMIT } from '@/client/lilka/features/console/views/
 import type { LiveProgressLine } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import { applyCloudTaskLiveEvent, type CloudTaskLiveEvent } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { isTerminalExecutionEvent, taskLiveSubscriptionManager } from '@/client/lilka/features/task-workflow/hooks/task-live-subscription.manager';
-import { apiTrpcClient, trpc } from '@/client/lilka/service';
+import { codingAgentsTrpcClient, trpc } from '@/client/lilka/service';
 import { createAgencyCacheWriter, sharedAgencyCacheSubscription } from './agency-cache-subscription';
 import { boundTaskCacheRow, boundTaskCacheRows } from './task-cache-presentation';
 
@@ -394,7 +394,7 @@ export function useAgencyCloudTaskLiveSync(agencyId: string, enabled = true): vo
     const release = sharedAgencyCacheSubscription.subscribe(
       `cloud:${agencyId}`,
       (receive) => {
-        const subscription = apiTrpcClient.cloudTasks.subscribeAgencyCloudTasks.subscribe({ agencyId }, { onData: receive });
+        const subscription = codingAgentsTrpcClient.cloudTasks.subscribeAgencyCloudTasks.subscribe({ agencyId }, { onData: receive });
         return () => subscription.unsubscribe();
       },
       (raw) => {

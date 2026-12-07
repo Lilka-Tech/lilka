@@ -1,5 +1,6 @@
 import { type ChangeEvent, type CSSProperties, type KeyboardEvent, type TextareaHTMLAttributes, useCallback, useId, useMemo, useRef, useState } from 'react';
 import { useProjectSecretNames } from '@/client/lilka/hooks/useProjectSecretNames';
+import { t as uiText } from '@/client/lilka/i18n';
 import { applySecretReferenceCompletion, detectSecretReferenceCompletion, filterSecretNameSuggestions } from '@/client/lilka/lib/secret-reference-completion';
 
 type SecretReferenceTextareaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange'> & {
@@ -11,7 +12,7 @@ type SecretReferenceTextareaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElem
 
 const listStyle: CSSProperties = {
   position: 'absolute',
-  zIndex: 40,
+  zIndex: 'var(--lk-z-dropdown)',
   margin: 0,
   padding: 4,
   listStyle: 'none',
@@ -138,7 +139,7 @@ export function SecretReferenceTextarea({
         aria-autocomplete="list"
       />
       {open && suggestions.length > 0 ? (
-        <div id={listId} role="listbox" style={{ ...listStyle, top: '100%', left: 0, marginTop: 4 }}>
+        <div id={listId} role="listbox" aria-label={uiText('components.secret.bindings.72cb2d')} style={{ ...listStyle, top: '100%', left: 0, marginTop: 4 }}>
           {suggestions.map((name, index) => (
             <div
               key={name}

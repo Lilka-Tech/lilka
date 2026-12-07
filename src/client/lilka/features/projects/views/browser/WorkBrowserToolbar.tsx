@@ -72,6 +72,14 @@ export function WorkBrowserToolbar({
   } | null>(null);
   const [webMcpSettingsOpen, setWebMcpSettingsOpen] = useState(false);
   useEffect(() => {
+    if (!webMcpSettingsOpen) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setWebMcpSettingsOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [webMcpSettingsOpen]);
+  useEffect(() => {
     void window.electronAPI
       ?.getWorkBrowserWebMcpStatus?.()
       .then(setWebMcpStatus)
@@ -175,7 +183,7 @@ export function WorkBrowserToolbar({
             position: 'absolute',
             top: 32,
             right: 0,
-            zIndex: 30,
+            zIndex: 'var(--lk-z-dropdown)' as CSSProperties['zIndex'],
             width: 300,
             padding: 12,
             background: 'var(--lk-panel-solid, var(--lk-panel))',

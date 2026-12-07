@@ -15,7 +15,6 @@ Object.assign(globalThis, {
 });
 let protectionListener: (state: any) => void = () => {};
 let listenerCount = 0;
-let confirmations = 0;
 (browser as any).electronAPI = {
   ensureWorkBrowserProfile: async () => ({ migrated: false }),
   registerWorkBrowserTab: async () => ({ ok: true }),
@@ -33,12 +32,9 @@ let confirmations = 0;
   onWorkBrowserAgentOpenTab: () => () => {},
   onWorkBrowserAgentFocusTab: () => () => {},
 };
-browser.confirm = () => {
-  confirmations++;
-  return false;
-};
 const { WorkBrowserPanel } = await import('@/client/lilka/features/projects/views/browser/WorkBrowserPanel');
 const { writeWorkBrowserTabs } = await import('@/client/lilka/features/projects/views/browser/workBrowserTabsStorage');
+const { t: uiText } = await import('@/client/lilka/i18n');
 const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
 test('SC09/SC31 actual browser panel mounts only restored active first, retires clean guests, keeps protected identities and cleans host listener', async () => {
   const project = 'fixture-lifecycle';
@@ -96,11 +92,18 @@ test('SC09/SC31 actual browser panel mounts only restored active first, retires 
     await act(() => {
       (c.querySelector('button') as HTMLButtonElement).click();
     });
-    expect(confirmations).toBe(1);
+    const closeDialog = document.querySelector('dialog[open]');
+    expect(closeDialog).toBeTruthy();
+    // Protected guest stays alive until the user confirms the close.
     expect(host.contains(original)).toBe(true);
-    await act(() => protectionListener({ webContentsId: id, revision: 3, ready: true, dirty: false, audible: false, downloads: 0 }));
-    expect(host.querySelectorAll('webview')).toHaveLength(3);
+    await act(() => {
+      const confirmButton = [...closeDialog!.querySelectorAll('button')].find((button) => button.textContent?.trim() === uiText('components.close.7b2006'));
+      expect(confirmButton).toBeTruthy();
+      confirmButton!.click();
+    });
     expect(host.contains(original)).toBe(false);
+    expect(host.querySelectorAll('webview')).toHaveLength(3);
+    await act(() => protectionListener({ webContentsId: id, revision: 3, ready: true, dirty: false, audible: false, downloads: 0 }));
   } finally {
     await act(() => root.unmount());
     host.remove();

@@ -1,20 +1,29 @@
-import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { afterEach } from 'bun:test';
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
+
 const sourceOwners: ContextSourceOwner[] = [];
-function sourceOwner() { const owner = new ContextSourceOwner(); sourceOwners.push(owner); return owner; }
-afterEach(() => { for (const owner of sourceOwners.splice(0)) owner.close(); });
+function sourceOwner() {
+  const owner = new ContextSourceOwner();
+  sourceOwners.push(owner);
+  return owner;
+}
+afterEach(() => {
+  for (const owner of sourceOwners.splice(0)) owner.close();
+});
+
 import { expect, test } from 'bun:test';
 import path from 'node:path';
 import { DataSource, EntitySchema, getMetadataArgsStorage } from 'typeorm';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
-import { MessagesRepositoryAdapter } from '@/server/lilka/messages/outbound/adapters/messages.repository.adapter';
-import { PrepareConversationContextUseCase } from '@/server/lilka/messages/domain/use-cases/prepare-conversation-context.use-case';
 import { ConversationHistoryWindowService } from '@/server/lilka/messages/domain/services/conversation-history-window.service';
+import { PrepareConversationContextUseCase } from '@/server/lilka/messages/domain/use-cases/prepare-conversation-context.use-case';
 import { ContextCheckpointService } from '@/server/lilka/messages/journal/application/services/context-checkpoint.service';
 import { ContextCheckpointEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint.entity';
 import { ContextCheckpointPointerEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint-pointer.entity';
+import { MessagesRepositoryAdapter } from '@/server/lilka/messages/outbound/adapters/messages.repository.adapter';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { QueryMetrics } from './data-baseline';
+
 const silent = { info() {}, warn() {}, debug() {} } as never;
 
 test('D05 actual Prepare + SQLite lazily reads canonical history only without a valid checkpoint and includes incoming once', async () => {
@@ -96,28 +105,24 @@ test('D05 actual Prepare + SQLite lazily reads canonical history only without a 
         text.includes('incoming exactly once'),
       ),
     ).toHaveLength(1);
-    const checkpoint = await db
-      .getRepository(ContextCheckpointEntity)
-      .save({
-        ownerType: 'conversation',
-        ownerId: conversationId,
-        version: 1,
-        idempotencyKey: 'fixture',
-        reason: 'fixture',
-        status: 'completed',
-        sourceReferences: [`message:${refs[0]}`],
-        retainedSourceReferences: [],
-        summary: 'valid summary',
-      });
-    await db
-      .getRepository(ContextCheckpointPointerEntity)
-      .save({
-        ownerKey: `conversation:${conversationId}`,
-        ownerType: 'conversation',
-        ownerId: conversationId,
-        activeCheckpointId: checkpoint.id,
-        activeVersion: 1,
-      });
+    const checkpoint = await db.getRepository(ContextCheckpointEntity).save({
+      ownerType: 'conversation',
+      ownerId: conversationId,
+      version: 1,
+      idempotencyKey: 'fixture',
+      reason: 'fixture',
+      status: 'completed',
+      sourceReferences: [`message:${refs[0]}`],
+      retainedSourceReferences: [],
+      summary: 'valid summary',
+    });
+    await db.getRepository(ContextCheckpointPointerEntity).save({
+      ownerKey: `conversation:${conversationId}`,
+      ownerType: 'conversation',
+      ownerId: conversationId,
+      activeCheckpointId: checkpoint.id,
+      activeVersion: 1,
+    });
     metrics.reset();
     const valid = await prepare.execute(input as never);
     expect(canonicalQueries()).toHaveLength(0);

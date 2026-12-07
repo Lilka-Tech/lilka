@@ -101,6 +101,7 @@ export class HttpToolsProvider {
               headers: effectiveHeaders,
               body: body || undefined,
               timeoutMs: HTTP_REQUEST_TIMEOUT_MS,
+              assertPublicDestination: true,
             },
             abortSignal,
           );

@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
-import path from 'node:path';
 import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { createInterface } from 'node:readline';
-import { createSoakAcpScript, verifySoakAcpCycle } from './soak-acp.mjs';
 import { launchAcpFixture } from '../fixtures/acp/launch.mjs';
+import { createSoakAcpScript, verifySoakAcpCycle } from './soak-acp.mjs';
 
 test('ACP soak allocates unique exact prompts for all 60 cycles and requires ownership', async () => {
   const prompts = Array.from({ length: 60 }, (_, index) => createSoakAcpScript(index + 1).turns)

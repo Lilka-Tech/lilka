@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import type { FileBlobRef } from '@/server/api/cloud/domain/cloud-project-file.port';
-import type { CloudProjectFileEntity } from '@/server/api/cloud/domain/entities/cloud-project-file.entity';
+import type { FileBlobRef } from '@/server/apps/coding-agents/cloud/domain/cloud-project-file.port';
+import type { CloudProjectFileEntity } from '@/server/apps/coding-agents/cloud/domain/entities/cloud-project-file.entity';
 import type {
   CloudProjectFileRepository,
   InsertInitialFileInput,
   UpdateFileVersionInput,
-} from '@/server/api/cloud/domain/repositories/cloud-project-file.repository';
-import { CloudProjectFileService, type ProjectStorageMeteringPort } from '@/server/api/cloud/domain/services/cloud-project-file.service';
+} from '@/server/apps/coding-agents/cloud/domain/repositories/cloud-project-file.repository';
+import { CloudProjectFileService, type ProjectStorageMeteringPort } from '@/server/apps/coding-agents/cloud/domain/services/cloud-project-file.service';
 
 // Spec anchors: CLOUD-06 (pull entrega versão atual), CLOUD-07 (push base atual aceito e versiona),
 // CLOUD-08 (push base desatualizada → conflict), CLOUD-15 (push concorrente: só o 1º que casa é aceito).

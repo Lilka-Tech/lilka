@@ -56,29 +56,10 @@ export class SkillFileSyncService {
     await this.filesystemService.removeSkillDirectory(skillName);
   }
 
-  /**
-   * Syncs both sides after a SkillFile mutation: updates the legacy
-   * `promptTemplate` column (still used by the migration path) and writes
-   * the canonical files to disk. Callers should use this instead of calling
-   * either side individually to keep DB + filesystem consistent.
-   */
-  async syncPromptTemplateAndFilesystem(skillId: string): Promise<void> {
-    this.logger.info(`Syncing prompt template and filesystem for skill: ${skillId}`);
-    await this.syncPromptTemplate(skillId);
+  /** Writes the canonical Skill files to disk after a SkillFile mutation. */
+  async syncFilesystem(skillId: string): Promise<void> {
+    this.logger.info(`Syncing filesystem for skill: ${skillId}`);
     await this.syncToFilesystem(skillId);
-  }
-
-  /**
-   * @deprecated Syncs the legacy `promptTemplate` column from the SKILL.md file content.
-   * Kept only so the migration path in SkillsRegistry can still read `promptTemplate`.
-   * Will be removed once the `promptTemplate` column is dropped.
-   */
-  async syncPromptTemplate(skillId: string): Promise<void> {
-    const files = SkillFilePathPolicy.filterSkillFiles(await this.fileRepo.findBySkillId(skillId));
-    const skillMd = files.find((file) => file.path === 'SKILL.md');
-    if (skillMd) {
-      this.logger.info(`Syncing prompt template from SKILL.md for skill: ${skillId}`);
-    }
   }
 
   async syncIncrementalToFilesystem(

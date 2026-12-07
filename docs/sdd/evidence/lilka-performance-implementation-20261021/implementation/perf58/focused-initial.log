@@ -1,4 +1,0 @@
-PASSED test/harness/desktop/scenarios/backend/skill-mutation-revision-cache.test.ts (5 pass, 0 fail) 1149ms
-PASSED test/integration/server/lilka/skills/skill-lifecycle-atomic.integration.test.ts (20 pass, 0 fail) 923ms
-PASSED test/unit/server/lilka/modules/skills/domain/services/skill-file-sync.service.test.ts (8 pass, 0 fail) 595ms
-{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/scenarios/backend/skill-mutation-revision-cache.test.ts","passed":5,"failed":0,"artifacts":"/private/tmp/lilka-quality-acQzuO/artifacts"},{"status":"passed","file":"test/integration/server/lilka/skills/skill-lifecycle-atomic.integration.test.ts","passed":20,"failed":0,"artifacts":"/private/tmp/lilka-quality-Kgrja8/artifacts"},{"status":"passed","file":"test/unit/server/lilka/modules/skills/domain/services/skill-file-sync.service.test.ts","passed":8,"failed":0,"artifacts":"/private/tmp/lilka-quality-hjpCGW/artifacts"}]}

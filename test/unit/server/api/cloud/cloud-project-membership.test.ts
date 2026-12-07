@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { TypeOrmCloudProjectMembershipAdapter } from '@/server/api/cloud-tasks/outbound/typeorm-cloud-project-membership.adapter';
+import { TypeOrmCloudProjectMembershipAdapter } from '@/server/apps/coding-agents/cloud-tasks/outbound/typeorm-cloud-project-membership.adapter';
 
 const projectId = '00000000-0000-4000-8000-000000000001';
 test('cloud viewer/editor requirements map to canonical manager/non_manager roles', async () => {

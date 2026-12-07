@@ -489,7 +489,7 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
                   position: 'fixed',
                   top: addButtonPosition.top,
                   left: addButtonPosition.left,
-                  zIndex: 10000,
+                  zIndex: 'var(--lk-z-tooltip)',
                   display: 'inline-grid',
                   placeItems: 'center',
                   width: 24,

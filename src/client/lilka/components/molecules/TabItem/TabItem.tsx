@@ -26,10 +26,10 @@ export const TabItem: React.FC<TabItemProps> = ({ label, active, onClick, contro
       className={cn(
         'lilka-tab-item',
         '-mb-px min-h-11 min-w-11 cursor-pointer select-none whitespace-nowrap border-0 bg-transparent',
-        'max-w-full px-[var(--spacing-3)] py-[var(--spacing-2)]',
+        'max-w-full px-3 py-2',
         'text-xs border-b border-transparent',
         !reduced && 'lk-tab-motion',
-        active ? 'active text-[var(--on-surface)] border-b-[var(--on-surface)]' : 'text-[var(--on-surface-variant)] hover:text-[var(--on-surface)]',
+        active ? 'active text-[var(--lk-fg)] border-b-[var(--lk-fg)]' : 'text-[var(--lk-fg-3)] hover:text-[var(--lk-fg)]',
       )}
       onClick={onClick}
     >

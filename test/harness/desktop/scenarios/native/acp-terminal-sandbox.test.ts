@@ -17,17 +17,26 @@ async function scope(run: (environment: any, workspace: string, outside: string)
     await mkdir(workspace, { recursive: true });
     await mkdir(outside, { recursive: true });
     await run(environment, await realpath(workspace), await realpath(outside));
-  } finally { await environment.cleanup(); }
+  } finally {
+    await environment.cleanup();
+  }
 }
 function execute(environment: any, workspace: string, command: string, args: string[]) {
   const sandboxed = createSandboxedTerminalCommand(command, args, workspace);
   const result = spawnSync(sandboxed.command, sandboxed.args, {
-    cwd: workspace, env: environment.env, encoding: 'utf8', timeout: 5000,
-    maxBuffer: 8192, killSignal: 'SIGKILL',
+    cwd: workspace,
+    env: environment.env,
+    encoding: 'utf8',
+    timeout: 5000,
+    maxBuffer: 8192,
+    killSignal: 'SIGKILL',
   });
-  const diagnostic = JSON.stringify({ status: result.status, signal: result.signal,
+  const diagnostic = JSON.stringify({
+    status: result.status,
+    signal: result.signal,
     error: result.error ? { name: result.error.name, message: result.error.message.slice(0, 1024) } : null,
-    stderr: String(result.stderr ?? '').slice(0, 2048) });
+    stderr: String(result.stderr ?? '').slice(0, 2048),
+  });
   if (result.error || result.signal || result.status === null) throw new Error(`NATIVE_SANDBOX_LAUNCH_FAILED ${diagnostic}`);
   return { ...result, diagnostic };
 }

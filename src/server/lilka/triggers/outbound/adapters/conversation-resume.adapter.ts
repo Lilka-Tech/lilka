@@ -18,7 +18,7 @@ export class ConversationResumeAdapter implements ConversationResumeContract {
     conversationId: string;
     agentId: string;
     userPrompt: string;
-    lifecycleTrigger?: 'manual' | 'schedule';
+    lifecycleTrigger?: 'manual' | 'schedule' | 'goal';
   }): Promise<Result<{ runId: string }>> {
     this.logger.info(
       { conversationId: input.conversationId, agentId: input.agentId, promptLength: input.userPrompt.length },
@@ -36,6 +36,18 @@ export class ConversationResumeAdapter implements ConversationResumeContract {
       const resumeError = error instanceof Error ? error : new Error(String(error));
       this.logger.error({ conversationId: input.conversationId, error: resumeError.message }, 'Failed to resume conversation');
       return [null, resumeError];
+    }
+  }
+
+  async queryActive(conversationId: string): Promise<{ runId: string; status: 'pending' | 'running' | 'waiting_input' } | null> {
+    try {
+      const active = await this.conversationGenerationRunService().queryActiveByConversationId(conversationId as never);
+      if (!active) return null;
+      if (active.status !== 'pending' && active.status !== 'running' && active.status !== 'waiting_input') return null;
+      return { runId: active.runId, status: active.status };
+    } catch (error) {
+      this.logger.error({ conversationId, error: error instanceof Error ? error.message : String(error) }, 'Failed to query active conversation run');
+      return null;
     }
   }
 

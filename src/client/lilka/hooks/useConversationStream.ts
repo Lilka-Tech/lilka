@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
+import { goalErrorMessage, parseGoalSlashCommand } from '@/client/lilka/features/chat/goalCommand';
 import { projectSyncOrchestrator } from '@/client/lilka/features/projects/sync/ProjectSyncOrchestrator';
 import { sharedGenerationActivity } from '@/client/lilka/hooks/useSharedGenerationActivity';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -43,6 +44,40 @@ import { useResidentPayloadLease } from './useResidentPayloadLease';
 const MAX_AUTO_RESUME_ATTEMPTS = 2;
 /** Backoff before an automatic resume, giving the restarted service time to settle. */
 const AUTO_RESUME_BACKOFF_MS = 750;
+
+type GoalControlAction = 'pause' | 'resume' | 'stop' | 'complete' | 'clear';
+
+async function handleGoalSlashCommand(
+  input: string,
+  conversationId: string,
+  invalidateGoal: () => Promise<unknown>,
+  setError: (error: Error | null) => void,
+): Promise<boolean> {
+  const command = parseGoalSlashCommand(input);
+  if (!command || command.kind === 'start') return false;
+  try {
+    if (command.kind === 'control') await applyGoalControl(command.action, conversationId);
+    await invalidateGoal();
+  } catch (cause) {
+    setError(new Error(goalErrorMessage(extractStreamErrorMessage(cause))));
+  }
+  return true;
+}
+
+async function applyGoalControl(action: GoalControlAction, conversationId: string): Promise<void> {
+  if (action === 'clear') {
+    await trpcClient.goalRouter.clearGoal.mutate({ conversationId });
+    return;
+  }
+  await trpcClient.goalRouter.updateGoalStatus.mutate({ conversationId, status: goalStatusForAction(action) });
+}
+
+function goalStatusForAction(action: Exclude<GoalControlAction, 'clear'>): 'paused' | 'active' | 'stopped' | 'completed' {
+  if (action === 'pause') return 'paused';
+  if (action === 'resume') return 'active';
+  if (action === 'stop') return 'stopped';
+  return 'completed';
+}
 
 export type ConversationMessage = ConversationMessageInput;
 
@@ -783,6 +818,7 @@ export function useConversationStream({
           }
           markSubscriptionActive(false);
           void refreshServerActiveRun();
+          void utils.goalRouter.queryGoal.invalidate({ conversationId });
           if (retain) retainCompletedResponse(streamStateRunId, streamState, transcriptParts, status);
           resetStreaming();
           if (mountedRef.current && visibleConversationIdRef.current === conversationId) {
@@ -834,6 +870,7 @@ export function useConversationStream({
           })
           .then(async (run) => {
             streamStateRunId = run.runId;
+            void utils.goalRouter.queryGoal.invalidate({ conversationId });
             if (pendingStart.cancelled) {
               try {
                 // Never pass conversationId here: a stale ID must not fall back
@@ -937,7 +974,7 @@ export function useConversationStream({
               resolve();
               return;
             }
-            setError(new Error(formatStreamRecoveryMessage(extractStreamErrorMessage(err))));
+            setError(new Error(formatStreamRecoveryMessage(goalErrorMessage(extractStreamErrorMessage(err)))));
             settle();
             resolve();
           });
@@ -956,7 +993,20 @@ export function useConversationStream({
       replaceAcpUserPrompt,
     ],
   );
-  sendRef.current = send;
+  const sendWithGoalCommand = useCallback(
+    async (
+      userPrompt: string,
+      attachments?: ConversationStreamAttachmentInput[],
+      command?: ConversationCommandInvocation,
+      options?: { editFromMessageId?: string },
+    ) => {
+      const handled = await handleGoalSlashCommand(userPrompt, conversationId, () => utils.goalRouter.queryGoal.invalidate({ conversationId }), setError);
+      if (handled) return;
+      await send(userPrompt, attachments, command, options);
+    },
+    [conversationId, send, utils],
+  );
+  sendRef.current = sendWithGoalCommand;
   const queueRef = useRef<(userPrompt: string, attachments?: ConversationStreamAttachmentInput[], command?: ConversationCommandInvocation) => Promise<void>>(
     async () => {},
   );
@@ -972,8 +1022,8 @@ export function useConversationStream({
       setError(new Error(uiText('chat.history.request.unavailable')));
       return;
     }
-    await send(last.userPrompt, last.attachments, last.command);
-  }, [send, conversationId]);
+    await sendWithGoalCommand(last.userPrompt, last.attachments, last.command);
+  }, [sendWithGoalCommand, conversationId]);
 
   // Automatically resumes an interrupted generation without user action when the
   // interruption is a transient environment failure (e.g. the local service was
@@ -1061,7 +1111,9 @@ export function useConversationStream({
   }, [conversationId, replaceQueuedMessages]);
 
   const queue = useCallback(
-    (userPrompt: string, attachments?: ConversationStreamAttachmentInput[], command?: ConversationCommandInvocation) => {
+    async (userPrompt: string, attachments?: ConversationStreamAttachmentInput[], command?: ConversationCommandInvocation) => {
+      const handled = await handleGoalSlashCommand(userPrompt, conversationId, () => utils.goalRouter.queryGoal.invalidate({ conversationId }), setError);
+      if (handled) return;
       const pending = { userPrompt, attachments, command };
       if (
         userPrompt.length > 100_000 ||
@@ -1086,7 +1138,7 @@ export function useConversationStream({
       void drainQueue();
       return Promise.resolve();
     },
-    [drainQueue, replaceQueuedMessages],
+    [conversationId, drainQueue, replaceQueuedMessages, utils],
   );
   queueRef.current = queue;
   drainQueueRef.current = drainQueue;
@@ -1138,7 +1190,7 @@ export function useConversationStream({
         });
       } catch (err) {
         replaceAcpUserPrompt({ ...prompt, status: 'pending' });
-        setError(new Error(formatStreamRecoveryMessage(extractStreamErrorMessage(err))));
+        setError(new Error(formatStreamRecoveryMessage(goalErrorMessage(extractStreamErrorMessage(err)))));
       }
     },
     [conversationId, replaceAcpUserPrompt],
@@ -1157,7 +1209,7 @@ export function useConversationStream({
       (conversation.error ? new Error(conversation.error.message) : null),
     resend: canResend ? resend : null,
     isLoading: (conversation.isLoading || history.isLoading) && conversationMessages.length === 0,
-    send,
+    send: sendWithGoalCommand,
     queue,
     steer,
     queuedMessages,

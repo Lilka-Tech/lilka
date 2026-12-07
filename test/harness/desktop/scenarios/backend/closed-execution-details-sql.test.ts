@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
-import path from 'node:path';
 import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { DataSource } from 'typeorm';
-import { readClosedExecutionDetails, closedStreamPresentation } from '@/server/lilka/messages/domain/services/closed-execution-details';
+import { closedStreamPresentation, readClosedExecutionDetails } from '@/server/lilka/messages/domain/services/closed-execution-details';
 
 test('real SQLite closed detail pages preserve Unicode and reject foreign ownership, changed cursor and oversized legacy body', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'closed-details-'));

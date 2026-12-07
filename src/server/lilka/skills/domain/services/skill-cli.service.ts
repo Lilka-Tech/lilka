@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ExecHelper } from '../../../../shared/helpers/exec.helper';
+import { resolveSkillStorageRoot } from './skill-storage-root';
 
 @Injectable()
 export class SkillCliService {
@@ -39,7 +40,7 @@ export class SkillCliService {
   }
 
   async install(repo: string, skillName?: string): Promise<void> {
-    const args = ['skills', 'add', repo, '--dir', '~/.agents/skills'];
+    const args = ['skills', 'add', repo, '--dir', resolveSkillStorageRoot()];
     if (skillName) args.push('--skill', skillName);
 
     try {
@@ -56,7 +57,7 @@ export class SkillCliService {
 
   async remove(skillName: string): Promise<void> {
     try {
-      await ExecHelper.execFile('bunx', ['skills', 'remove', skillName, '--dir', '~/.agents/skills'], { timeout: 30000 });
+      await ExecHelper.execFile('bunx', ['skills', 'remove', skillName, '--dir', resolveSkillStorageRoot()], { timeout: 30000 });
     } catch (error) {
       const out = SkillCliService.getExecOutput(error);
 

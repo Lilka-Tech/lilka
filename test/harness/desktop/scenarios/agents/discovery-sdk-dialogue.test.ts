@@ -1,12 +1,13 @@
 import { afterEach, expect, test } from 'bun:test';
-import { DataSource } from 'typeorm';
 import path from 'node:path';
-import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
-import { ExecutionAdmission, admittedLanguageModel } from '@/server/lilka/messages/domain/services/execution-admission';
+import { DataSource } from 'typeorm';
+import { admittedLanguageModel, ExecutionAdmission } from '@/server/lilka/messages/domain/services/execution-admission';
 import { SubagentDialogueCoordinator } from '@/server/lilka/messages/domain/services/subagent-dialogue-coordinator.service';
-import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
+import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
+import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
 import { startModelFixture } from '../../fixtures/model-http';
+
 const logger = { info() {}, debug() {}, warn() {}, error() {} };
 const leader = '10000000-0000-4000-8000-000000000001',
   child = '10000000-0000-4000-8000-000000000002';

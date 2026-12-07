@@ -43,6 +43,7 @@ function makeQueryResult<T>(data: T) {
 
 const invalidateNoop = async () => undefined;
 const utils = {
+  goalRouter: { queryGoal: { invalidate: async () => undefined, reset: async () => undefined } },
   messageRouter: {
     queryLatestConversationGeneration: { invalidate: async () => undefined },
     queryConversationMessagesPage: { invalidate: async () => undefined, reset: async () => undefined },
@@ -62,6 +63,8 @@ mock.module('@/client/lilka/features/projects/sync/ProjectSyncOrchestrator', () 
 }));
 
 mock.module('@/client/lilka/service', () => ({
+  codingAgentsTrpc: { cloudTasks: { subscribeAgencyCloudTasks: { useSubscription: () => ({ data: null, error: null, status: 'idle' }) } } },
+  codingAgentsTrpcClient: { cloudTasks: { subscribeAgencyCloudTasks: { subscribe: () => ({ unsubscribe() {} }) } } },
   apiTrpcClient: {},
   trpc: {
     useUtils: () => utils,

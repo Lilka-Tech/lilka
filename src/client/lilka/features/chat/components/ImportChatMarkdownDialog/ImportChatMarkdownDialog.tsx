@@ -1,7 +1,8 @@
-import { type ChangeEvent, type CSSProperties, type DragEvent, type FormEvent, useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, type CSSProperties, type DragEvent, type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
+import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 
@@ -28,34 +29,6 @@ export interface ImportChatMarkdownDialogProps {
   onConfirm: (payload: ImportChatMarkdownPayload) => void;
 }
 
-const overlayStyle: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  background: 'rgba(0, 0, 0, 0.35)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 16,
-  overflow: 'auto',
-  zIndex: 1200,
-};
-
-const dialogStyle: CSSProperties = {
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-border-strong)',
-  borderRadius: 12,
-  boxShadow: 'var(--lk-sh-pop)',
-  padding: 20,
-  width: 'min(540px, calc(100vw - 32px))',
-  maxHeight: 'calc(100dvh - 32px)',
-  overflow: 'auto',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12,
-  position: 'relative',
-  zIndex: 1,
-};
-
 const labelStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
@@ -80,6 +53,7 @@ export function ImportChatMarkdownDialog({
   const [localError, setLocalError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const formId = useId();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -91,17 +65,6 @@ export function ImportChatMarkdownDialog({
     const preferred = defaultAgentId && agents.some((agent) => agent.id === defaultAgentId) ? defaultAgentId : (agents[0]?.id ?? '');
     setSelectedAgentId(preferred);
   }, [isOpen, defaultAgentId, agents]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isPending) onCancel();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, isPending, onCancel]);
-
-  if (!isOpen) return null;
 
   const loadFile = async (file: File) => {
     try {
@@ -150,28 +113,25 @@ export function ImportChatMarkdownDialog({
   const canSubmit = !isPending && markdown.trim().length > 0;
 
   return (
-    <div style={overlayStyle}>
-      <button
-        type="button"
-        aria-label={uiText('common.cancel')}
-        onClick={() => {
-          if (!isPending) onCancel();
-        }}
-        style={{ position: 'absolute', inset: 0, border: 0, background: 'transparent', cursor: 'default' }}
-      />
-      <form onSubmit={handleSubmit} style={dialogStyle} role="dialog" aria-modal="true" aria-labelledby="import-chat-markdown-title">
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div id="import-chat-markdown-title" style={{ fontSize: 14, fontWeight: 600, color: 'var(--lk-fg)' }}>
-              {uiText('chat.importMarkdown.title')}
-            </div>
-            <div style={{ marginTop: 3, fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>{uiText('chat.importMarkdown.description')}</div>
-          </div>
-          <Button variant="ghost" size="sm" iconOnly aria-label={uiText('common.cancel')} onClick={onCancel} disabled={isPending} type="button">
-            <Icon name="X" size="sm" aria-hidden="true" />
+    <Dialog
+      open={isOpen}
+      onClose={onCancel}
+      pending={isPending}
+      width={540}
+      title={uiText('chat.importMarkdown.title')}
+      description={uiText('chat.importMarkdown.description')}
+      footer={
+        <>
+          <Button variant="ghost" size="sm" onClick={onCancel} disabled={isPending} type="button">
+            {uiText('common.cancel')}
           </Button>
-        </div>
-
+          <Button variant="primary" size="sm" disabled={!canSubmit} type="submit" form={formId}>
+            {isPending ? uiText('chat.importMarkdown.importing') : uiText('chat.importMarkdown.confirm')}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div
           onDragOver={(event) => {
             event.preventDefault();
@@ -261,16 +221,7 @@ export function ImportChatMarkdownDialog({
             {displayedError}
           </InlineStatus>
         )}
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <Button variant="ghost" size="sm" onClick={onCancel} disabled={isPending} type="button">
-            {uiText('common.cancel')}
-          </Button>
-          <Button variant="primary" size="sm" disabled={!canSubmit} type="submit">
-            {isPending ? uiText('chat.importMarkdown.importing') : uiText('chat.importMarkdown.confirm')}
-          </Button>
-        </div>
       </form>
-    </div>
+    </Dialog>
   );
 }

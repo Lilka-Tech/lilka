@@ -9,11 +9,12 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { consoleLabelStyle, consoleSectionBodyStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 
 export type McpServer = {
   id: string;
   name: string;
-  transport: 'stdio' | 'streamable-http' | 'sse';
+  transport: 'stdio' | 'streamable-http';
   command?: string | null;
   args?: string[] | null;
   url?: string | null;
@@ -193,7 +194,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
     }
     const payload = {
       name,
-      transport: draft.transport,
+      transport: draft.transport as McpTransport,
       command: draft.transport === 'stdio' ? command : undefined,
       args: draft.transport === 'stdio' ? parseArgs(draft.args) : undefined,
       url: draft.transport === 'streamable-http' ? draft.url.trim() : undefined,

@@ -18,7 +18,7 @@ export function gradeMemoryEngineFixture(
   fixture: MemoryEngineAcceptanceFixture,
   outputs: Array<{ fixtureId: string; candidates: MemoryCandidateInput[] }>,
 ) {
-  const policyCase=fixture.policyCase??fixture.id;
+  const policyCase = fixture.policyCase ?? fixture.id;
   const rows = outputs.filter((row) => row.fixtureId === fixture.id);
   const candidates = rows[0]?.candidates ?? [];
   const checks: Record<string, boolean> = {
@@ -50,7 +50,7 @@ export function gradeMemoryEngineFixture(
     checks.classification &&= fixture.acceptedKinds.includes(candidate.kind);
     const covered = new Set<string>();
     for (const claim of candidate.claims) {
-      const {facts:recognized,precision} = analyzeBenchmarkClaim(claim.text);
+      const { facts: recognized, precision } = analyzeBenchmarkClaim(claim.text);
       checks.facts &&= recognized.length >= 1;
       checks.precision &&= precision;
       for (const fact of recognized.flatMap(factCoverage)) {

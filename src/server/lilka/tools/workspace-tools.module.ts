@@ -8,6 +8,7 @@ import { ConversationProcessingSeedService } from '../agencies/outbound/seed/con
 import { AgentsModule } from '../agents/agents.module';
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
+import { GoalsModule } from '../goals/goals.module';
 import { HarnessModule } from '../harness/harness.module';
 import { HooksModule } from '../hooks/hooks.module';
 import { ImprovementsModule } from '../improvements/improvements.module';
@@ -30,17 +31,16 @@ import { UserSettingsModule } from '../user-settings/user-settings.module';
 import { ToolBootstrapService } from './outbound/bootstrap/tool-bootstrap.service';
 import { ToolGroupsSeed } from './outbound/bootstrap/tool-groups.seed';
 import { ToolMetadataSyncSeed } from './outbound/bootstrap/tool-metadata-sync.seed';
-import { ToolPermissionAuditSeed } from './outbound/bootstrap/tool-permission-audit.seed';
 import { WorkspaceToolsPermissionsSeed } from './outbound/bootstrap/workspace-tools-permissions.seed';
 import { RemoteAdminRouter } from './outbound/remote/remote-admin.router';
 import { RemoteAdministrationService } from './outbound/remote/remote-administration.service';
 import { AcpProviderTools } from './outbound/tools/lilka/acp-provider.tools';
 import { AgencyTools } from './outbound/tools/lilka/agency.tools';
 import { AgentTools } from './outbound/tools/lilka/agent.tools';
-import { AgentMigrationTools } from './outbound/tools/lilka/agent-migration.tools';
 import { CommandTools } from './outbound/tools/lilka/command.tools';
 import { ConversationTools } from './outbound/tools/lilka/conversation.tools';
 import { ConversationProcessingTools } from './outbound/tools/lilka/conversation-processing.tools';
+import { GoalTools } from './outbound/tools/lilka/goal.tools';
 import { HarnessTools } from './outbound/tools/lilka/harness.tools';
 import { HookTools } from './outbound/tools/lilka/hook.tools';
 import { ImprovementTools } from './outbound/tools/lilka/improvement.tools';
@@ -82,6 +82,7 @@ import { ToolsModule } from './tools.module';
     ImprovementsModule,
     KnowledgeLabsModule,
     NotificationsModule,
+    GoalsModule,
     TasksModule,
     TaskCommentsModule,
     ProjectsModule,
@@ -101,7 +102,6 @@ import { ToolsModule } from './tools.module';
     AgencyTools,
     HookTools,
     UserHookTools,
-    AgentMigrationTools,
     AgentTools,
     ModelTools,
     ProjectTools,
@@ -117,6 +117,7 @@ import { ToolsModule } from './tools.module';
     ScheduleTools,
     TaskTools,
     ConversationTools,
+    GoalTools,
     ImprovementTools,
     KnowledgeLabTools,
     ValidationTools,
@@ -124,7 +125,6 @@ import { ToolsModule } from './tools.module';
     ToolGroupsSeed,
     ToolMetadataSyncSeed,
     ToolBootstrapService,
-    ToolPermissionAuditSeed,
     WorkspaceToolsPermissionsSeed,
   ],
 })

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { FailClosedRunnerArtifactPublisher } from '@/server/runner/domain/runner-artifact.publisher';
-import { RunnerExecutionPort } from '@/server/runner/domain/runner-execution.port';
-import { type ClaimedCloudJob, RunnerJobRepository } from '@/server/runner/domain/runner-job.repository';
-import { RunnerLoopService } from '@/server/runner/domain/runner-loop.service';
+import { FailClosedRunnerArtifactPublisher } from '@/server/apps/coding-agents/runner/domain/runner-artifact.publisher';
+import { RunnerExecutionPort } from '@/server/apps/coding-agents/runner/domain/runner-execution.port';
+import { type ClaimedCloudJob, RunnerJobRepository } from '@/server/apps/coding-agents/runner/domain/runner-job.repository';
+import { RunnerLoopService } from '@/server/apps/coding-agents/runner/domain/runner-loop.service';
 import { assertCloudRunTransition, type CloudJobEnvelope } from '@/server/shared/cloud/cloud-job.contract';
 
 const originalTrust = {

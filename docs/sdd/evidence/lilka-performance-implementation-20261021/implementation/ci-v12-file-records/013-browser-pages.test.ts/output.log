@@ -1,9 +1,0 @@
-bun test v1.4.2 (744846f84)
-
-../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/browser-pages/browser-pages.test.ts:
-(pass) SC09/SC31 loopback documents, held download, real WAV and bounded cleanup [51.58ms]
-
- 1 pass
- 0 fail
- 10 expect() calls
-Ran 1 test across 1 file. [79.00ms]

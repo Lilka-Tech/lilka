@@ -1,10 +1,10 @@
-import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { INPUT_CLASS, inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
@@ -519,33 +519,6 @@ export function ProvidersTab() {
   );
 }
 
-const providerEditOverlayStyle: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  zIndex: 1200,
-  display: 'grid',
-  placeItems: 'center',
-  overflow: 'auto',
-  padding: 16,
-  background: 'oklch(0.12 0.01 300 / 0.62)',
-};
-
-const providerEditDialogStyle: CSSProperties = {
-  position: 'relative',
-  zIndex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  width: 'min(640px, calc(100vw - 32px))',
-  maxHeight: 'calc(100dvh - 32px)',
-  overflow: 'hidden',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 'var(--lk-r-lg)',
-  background: 'var(--lk-panel)',
-  color: 'var(--lk-fg)',
-  boxShadow: 'var(--lk-sh-pop)',
-  outline: 'none',
-};
-
 function ProviderEditDialog({
   open,
   title,
@@ -565,96 +538,32 @@ function ProviderEditDialog({
   onClose: () => void;
   onSave: () => void;
 }) {
-  const dialogRef = useRef<HTMLElement>(null);
-  const titleId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isPending) onClose();
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [open, isPending, onClose]);
-
-  useEffect(() => {
-    if (!open) return;
-    const frame = requestAnimationFrame(() => dialogRef.current?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [open]);
-
-  if (!open || typeof document === 'undefined') return null;
-
-  const dialog = (
-    <div style={providerEditOverlayStyle}>
-      <button
-        type="button"
-        aria-label={uiText('components.cancel.c111e0')}
-        tabIndex={-1}
-        disabled={isPending}
-        onClick={onClose}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          cursor: 'default',
-          border: 0,
-          background: 'transparent',
-        }}
-      />
-      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} style={providerEditDialogStyle}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: '14px 16px',
-            borderBottom: '1px solid var(--lk-divider)',
-            flexShrink: 0,
-          }}
-        >
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      pending={isPending}
+      width={640}
+      title={
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
           <Icon name="Tool" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} aria-hidden />
-          <h2
-            id={titleId}
-            style={{
-              margin: 0,
-              flex: 1,
-              minWidth: 0,
-              fontSize: 15,
-              fontWeight: 650,
-              lineHeight: 1.35,
-            }}
-          >
-            {title}
-          </h2>
-          <Button variant="ghost" size="sm" iconOnly aria-label={uiText('components.close.7b2006')} disabled={isPending} onClick={onClose}>
-            <Icon name="X" size="sm" />
-          </Button>
-        </div>
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 16 }}>
-          <ProviderForm draft={draft} onChange={onChange} nameReadOnly={nameReadOnly} embedded />
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            gap: 8,
-            padding: '12px 16px',
-            borderTop: '1px solid var(--lk-divider)',
-            flexShrink: 0,
-          }}
-        >
+          {title}
+        </span>
+      }
+      footer={
+        <>
           <Button variant="ghost" size="sm" disabled={isPending} onClick={onClose}>
             {uiText('components.cancel.c111e0')}
           </Button>
           <Button variant="primary" size="sm" disabled={isPending} onClick={onSave}>
             {isPending ? uiText('components.saving.provider.fadcac') : uiText('console.save.provider.62a2de')}
           </Button>
-        </div>
-      </section>
-    </div>
+        </>
+      }
+    >
+      <ProviderForm draft={draft} onChange={onChange} nameReadOnly={nameReadOnly} embedded />
+    </Dialog>
   );
-
-  return createPortal(dialog, document.body);
 }
 
 function ProviderForm({

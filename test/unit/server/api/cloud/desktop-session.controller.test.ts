@@ -3,8 +3,8 @@ import { UnauthorizedException } from '@nestjs/common';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { ApiAccessTokenService } from '@/server/api/auth/domain/services/api-access-token.service';
-import { DesktopSessionController } from '@/server/api/cloud/inbound/desktop-session.controller';
-import { RestTenantContextService } from '@/server/api/cloud/inbound/rest-tenant-context.service';
+import { DesktopSessionController } from '@/server/apps/coding-agents/cloud/inbound/desktop-session.controller';
+import { RestTenantContextService } from '@/server/apps/coding-agents/cloud/inbound/rest-tenant-context.service';
 
 test('desktop session verifies JWT and tenant, exposes only resolved identity and forbids API keys', async () => {
   const old = process.env.API_JWT_SECRET;

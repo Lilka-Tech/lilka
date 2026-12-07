@@ -5,21 +5,15 @@ import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { compactLogMethod } from '@/server/shared/helpers/compact-log-method.helper';
 import { DatabaseReadinessService } from '@/server/shared/modules/runtime/database-readiness.service';
-import { AgencyCatalogModule } from './agency-catalog/agency-catalog.module';
-import { AppearanceModule } from './appearance/appearance.module';
+import { AppRegistryModule } from './app-registry/app-registry.module';
 import { AuthModule } from './auth/auth.module';
 import { BillingModule } from './billing/billing.module';
-import { CatalogPublishingModule } from './catalog-publishing/catalog-publishing.module';
-import { CloudModule } from './cloud/cloud.module';
-import { CloudTasksModule } from './cloud-tasks/cloud-tasks.module';
-import { MarketplaceModule } from './marketplace/marketplace.module';
 import { ProjectsModule } from './projects/projects.module';
 import { createApiDatabaseOptions, requireApiAuthSecrets } from './shared/api-database.config';
 import { ApiHealthController } from './shared/api-health.controller';
 import { ApiHttpExceptionMiddleware } from './shared/api-http-exception.middleware';
 import { PublicApiExceptionFilter } from './shared/public-api-exception.filter';
 import { formatPublicApiTrpcError } from './shared/public-trpc-error.formatter';
-import { SkillCatalogModule } from './skill-catalog/skill-catalog.module';
 import { TenancyModule } from './tenancy/tenancy.module';
 import { MarketplaceTrpcContext } from './users/inbound/middlewares/marketplace-trpc.context';
 import { UsersModule } from './users/users.module';
@@ -56,18 +50,12 @@ const trpcLogger = process.env.LILKA_COMPACT_LOGS === 'true' ? new ConsoleLogger
     }),
     LogModule,
     OrmModule,
+    AppRegistryModule,
     AuthModule,
-    CatalogPublishingModule,
-    CloudModule,
-    CloudTasksModule,
     UsersModule,
-    SkillCatalogModule,
-    AgencyCatalogModule,
-    AppearanceModule,
     ProjectsModule,
     TenancyModule,
     BillingModule,
-    MarketplaceModule,
   ],
   controllers: [ApiHealthController],
   providers: [ApiHttpExceptionMiddleware, DatabaseReadinessService, MarketplaceTrpcContext, { provide: APP_FILTER, useClass: PublicApiExceptionFilter }],

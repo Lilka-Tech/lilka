@@ -34,6 +34,7 @@ const validationSchema = z.object({
   LILKA_CURSOR_OVERLAY_HOST: z.string().default('127.0.0.1'),
   LILKA_CURSOR_OVERLAY_PORT: z.coerce.number().int().min(0).max(65_535).default(0),
   LILKA_CURSOR_OVERLAY_TOKEN: z.string().default(''),
+  LILKA_GOAL_BOOT_RESUME: booleanFromEnv.default(true),
 });
 
 export function validateEnvironment(config: Record<string, unknown>): Record<string, unknown> {
@@ -42,6 +43,6 @@ export function validateEnvironment(config: Record<string, unknown>): Record<str
 
 export const EnvModule = ConfigModule.forRoot({
   isGlobal,
-  envFilePath: 'src/infrastructure/env/.env',
+  envFilePath: 'src/infrastructure/deploy/env/.env',
   validate: validateEnvironment,
 });

@@ -1,6 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
 import {
-  isLegacyImprovementCronTrigger,
   MEMORY_EXTRACTION_AGENCY_ID,
   MEMORY_EXTRACTION_AGENCY_NAME,
   MEMORY_NOTIFICATION_STEP_DESCRIPTION,
@@ -14,7 +13,6 @@ import { shouldMigrateImprovementManagerPrompt } from '@/server/lilka/agents/out
 import { MEMORY_MANAGER_PROMPT_VERSION } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.prompt';
 import { resolveUniqueConfiguredModelId, shouldMigrateMemoryManagerPrompt } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
-import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
 const DEFAULT_PROJECT_ID = '550e8400-e29b-41d4-a716-446655440010';
 
@@ -26,8 +24,6 @@ function createSystemSeed(options: { agencies?: any[]; triggers?: any[]; memoryS
     return created;
   });
   const createTrigger = mock(async (input: any) => input);
-  const changeStatus = mock(async () => undefined);
-  const deleteTrigger = mock(async () => undefined);
   const updateStep = mock(async () => undefined);
   const seed = new SystemAgenciesSeed(
     { info() {}, warn() {} } as never,
@@ -46,12 +42,9 @@ function createSystemSeed(options: { agencies?: any[]; triggers?: any[]; memoryS
       ],
     } as never,
     { execute: createTrigger } as never,
-    { execute: async () => options.triggers ?? [] } as never,
-    { execute: changeStatus } as never,
-    { execute: deleteTrigger } as never,
     { execute: async () => ({ id: DEFAULT_PROJECT_ID }) } as never,
   );
-  return { seed, createAgency, createTrigger, changeStatus, deleteTrigger, updateStep };
+  return { seed, createAgency, createTrigger, updateStep };
 }
 
 it('does not overwrite customized Memory Extraction steps at bootstrap', async () => {
@@ -94,30 +87,6 @@ describe('system agency notification steps', () => {
   });
 });
 
-describe('isLegacyImprovementCronTrigger', () => {
-  it('matches active orphan improvement manager cron triggers', () => {
-    expect(
-      isLegacyImprovementCronTrigger({
-        type: TriggerType.CRON,
-        agencyId: null,
-        name: 'Improvement Manager: Diariamente às 09:00',
-        isActive: true,
-      }),
-    ).toBe(true);
-  });
-
-  it('ignores canonical self improvement cron triggers', () => {
-    expect(
-      isLegacyImprovementCronTrigger({
-        type: TriggerType.CRON,
-        agencyId: 'agency-id',
-        name: 'Self Improvement (daily)',
-        isActive: true,
-      }),
-    ).toBe(false);
-  });
-});
-
 describe('SystemAgenciesSeed project isolation', () => {
   it('does not adopt a same-name agency owned by another project', async () => {
     const { seed, createAgency } = createSystemSeed({
@@ -132,18 +101,6 @@ describe('SystemAgenciesSeed project isolation', () => {
     expect(createAgency).toHaveBeenCalledTimes(2);
     expect(createAgency).toHaveBeenCalledWith(expect.objectContaining({ id: MEMORY_EXTRACTION_AGENCY_ID, projectId: DEFAULT_PROJECT_ID }));
     expect(createAgency).toHaveBeenCalledWith(expect.objectContaining({ name: 'Chronicle Curation', projectId: DEFAULT_PROJECT_ID }));
-  });
-
-  it('removes the legacy seeded memory cron even when it is paused', async () => {
-    const agency = { id: MEMORY_EXTRACTION_AGENCY_ID, name: MEMORY_EXTRACTION_AGENCY_NAME, projectId: DEFAULT_PROJECT_ID };
-    const paused = { id: 'paused-trigger', type: TriggerType.CRON, agencyId: agency.id, name: 'Memory Extraction (daily)', isActive: false };
-    const { seed, createTrigger, changeStatus, deleteTrigger } = createSystemSeed({ agencies: [agency], triggers: [paused] });
-
-    await seed.runBootstrap();
-
-    expect(createTrigger).not.toHaveBeenCalledWith(expect.objectContaining({ agencyId: agency.id }));
-    expect(changeStatus).not.toHaveBeenCalledWith(DEFAULT_PROJECT_ID, paused.id, true);
-    expect(deleteTrigger).toHaveBeenCalledWith(DEFAULT_PROJECT_ID, paused.id);
   });
 });
 

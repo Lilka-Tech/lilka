@@ -2,7 +2,7 @@ import type { LookupAddress } from 'node:dns';
 import { lookup } from 'node:dns/promises';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { DeepPartial } from 'typeorm';
-import { isRemoteMcpTransport, McpTransport, normalizeMcpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import { isRemoteMcpTransport, McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import type { McpEntity } from '../entities/mcp.entity';
 
 const ALLOWLIST_ENV = 'LILKA_MCP_STDIO_ALLOWLIST';
@@ -30,7 +30,7 @@ type McpConfigInput = McpConfig | DeepPartial<McpEntity>;
 export class McpSecurityPolicyService {
   validateConfig(config: McpConfigInput): McpConfigInput {
     const mcpConfig = config as McpConfig;
-    const transport = normalizeMcpTransport(mcpConfig.transport);
+    const transport = mcpConfig.transport;
     if (mcpConfig.transport === McpTransport.STDIO) {
       return { ...config, ...this.validateStdioConfig(mcpConfig) };
     }

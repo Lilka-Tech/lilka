@@ -21,8 +21,15 @@ mock.module('@/client/lilka/features/billing/useSubscription', () => ({
   useSubscription: () => ({ canRunInCloud: plan === 'plus' || plan === 'pro', canUseWebhooks: plan === 'pro', canManageSecrets: plan === 'pro' }),
 }));
 mock.module('@/client/lilka/service', () => ({
+  codingAgentsTrpc: { cloudTasks: { subscribeAgencyCloudTasks: { useSubscription: () => ({ data: null, error: null, status: 'idle' }) } } },
+  codingAgentsTrpcClient: { cloudTasks: { subscribeAgencyCloudTasks: { subscribe: () => ({ unsubscribe() {} }) } } },
   apiTrpc: {
+    apps: {
+      list: { useQuery: () => ({ data: [], refetch: async () => {}, error: null }) },
+      launch: { useMutation: () => ({ mutateAsync: async () => ({}), isPending: false, error: null }) },
+    },
     tenants: {
+      createOrganization: { useMutation: () => ({ mutateAsync: async () => ({}), isPending: false, error: null }) },
       list: {
         useQuery: () => ({ data: [{ id: 'tenant-a', name: 'Test organization', role: 'owner', status: 'active' }], refetch: async () => {}, error: null }),
       },

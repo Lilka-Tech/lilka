@@ -149,7 +149,7 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
         style={{
           position: 'sticky',
           top: 0,
-          zIndex: 2,
+          zIndex: 'var(--lk-z-sticky)',
           display: 'flex',
           alignItems: 'center',
           gap: 8,

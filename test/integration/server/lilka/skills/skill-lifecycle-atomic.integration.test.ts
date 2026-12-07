@@ -15,7 +15,6 @@ import { QuerySkillsUseCase } from '@/server/lilka/skills/domain/use-cases/query
 import { SkillRouter } from '@/server/lilka/skills/inbound/routers/skill.router';
 import { SkillRepositoryAdapter } from '@/server/lilka/skills/outbound/adapters/skill.repository.adapter';
 import { SkillFilesystemAdapter } from '@/server/lilka/skills/outbound/adapters/skill-filesystem.adapter';
-import { SkillScopeUniquenessMigration } from '@/server/lilka/skills/outbound/seed/skill-scope-uniqueness.migration';
 
 let db: DataSource, root: string, service: SkillMutationService, filesystem: SkillFilesystemAdapter;
 const exists = (path: string) =>
@@ -85,39 +84,6 @@ describe('skills database and filesystem lifecycle', () => {
     expect(other.originProjectId).toBe('project-b');
     expect(await exists(join(root, 'projects', 'project-a', 'Deploy', 'SKILL.md'))).toBe(true);
     expect(await exists(join(root, 'projects', 'project-b', 'DEPLOY', 'SKILL.md'))).toBe(true);
-  });
-
-  it('migrates historical case-insensitive collisions and enforces the scoped unique index', async () => {
-    const first = await service.create({ name: 'Deploy', description: 'First', projectId: 'project-a' });
-    const duplicate = await db.manager.save(
-      SkillEntity,
-      db.manager.create(SkillEntity, {
-        id: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
-        name: ' deploy ',
-        description: 'Second',
-        originProjectId: 'project-a',
-        installationOrigin: 'local',
-      }),
-    );
-    await db.manager.save([
-      db.manager.create(SkillFileEntity, { skill: duplicate, path: 'SKILL.md', content: '# Second' }),
-      db.manager.create(SkillFileEntity, { skill: duplicate, path: 'manifest.json', content: JSON.stringify({ name: ' deploy ', custom: true }) }),
-    ]);
-
-    await new SkillScopeUniquenessMigration(db, service).onModuleInit();
-
-    const migrated = await db.manager.findOneOrFail(SkillEntity, { where: { id: duplicate.id }, relations: ['files'] });
-    expect(migrated.name).toBe('deploy (2)');
-    expect(JSON.parse(migrated.files?.find((file) => file.path === 'manifest.json')?.content ?? '{}')).toEqual({ name: 'deploy (2)', custom: true });
-    expect(await readFile(join(root, 'projects', 'project-a', 'Deploy', 'SKILL.md'), 'utf8')).toBe('# Deploy\n\nFirst\n');
-    expect(await readFile(join(root, 'projects', 'project-a', 'deploy (2)', 'SKILL.md'), 'utf8')).toBe('# Second');
-    await expect(
-      db.manager.save(
-        SkillEntity,
-        db.manager.create(SkillEntity, { name: 'DEPLOY', description: 'Third', originProjectId: 'project-a', installationOrigin: 'local' }),
-      ),
-    ).rejects.toThrow();
-    expect(first.id).not.toBe(duplicate.id);
   });
 
   it('clones a complete package independently and reuses concurrent lineage in the destination project', async () => {
@@ -376,6 +342,9 @@ describe('marketplace skill identity and atomic replacement', () => {
     }
     expect(await readFile(join(root, 'Original', 'SKILL.md'), 'utf8')).toBe('CATALOG');
     expect((await db.manager.findOneByOrFail(MarketplaceInstallationEntity, { catalogId: source.catalogId })).version).toBe('1.0.0');
-    expect((await db.manager.findOneByOrFail(SkillEntity, { id: first.skillId })).promptTemplate).toBe('CATALOG');
+    expect(
+      (await db.manager.findOneOrFail(SkillEntity, { where: { id: first.skillId }, relations: ['files'] })).files.find((file) => file.path === 'SKILL.md')
+        ?.content,
+    ).toBe('CATALOG');
   });
 });

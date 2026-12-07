@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { resolveLocalApiUrl } from '@/client/lilka/config';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -41,6 +42,7 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
   >([]);
   const [modelError, setModelError] = useState<string | null>(null);
   const [modelAttempt, setModelAttempt] = useState(0);
+  const [pendingModelDownload, setPendingModelDownload] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: retry/download actions explicitly refresh the model catalog.
   useEffect(() => {
     if (!savedId || backend !== 'whisper-local' || savedBackend === 'openai-compatible') return;
@@ -72,7 +74,6 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
   }, [modelAttempt, backend, savedId, savedBackend]);
   const modelAction = async (cancel: boolean) => {
     if (!settings.data) return;
-    if (!cancel && !window.confirm(uiText('voice.model.confirm'))) return;
     try {
       const response = await fetch(resolveLocalApiUrl(`/api/audio-prompts/models/${settings.data.transcriptionWhisperModel}/download`), {
         method: cancel ? 'DELETE' : 'POST',
@@ -285,7 +286,11 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
                     </p>
                   ) : null}
                   {!selectedModel.available || selectedModel.downloading ? (
-                    <button type="button" disabled={update.isPending} onClick={() => void modelAction(selectedModel.downloading)}>
+                    <button
+                      type="button"
+                      disabled={update.isPending}
+                      onClick={() => (selectedModel.downloading ? void modelAction(true) : setPendingModelDownload(true))}
+                    >
                       {uiText(selectedModel.downloading ? 'voice.model.cancel' : 'voice.model.download')}
                     </button>
                   ) : null}
@@ -335,6 +340,18 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
         </>
       ) : null}
       {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
+      <ConfirmDialog
+        isOpen={pendingModelDownload}
+        title={uiText('voice.model.download')}
+        message={uiText('voice.model.confirm')}
+        confirmLabel={uiText('voice.model.download')}
+        variant="primary"
+        onCancel={() => setPendingModelDownload(false)}
+        onConfirm={() => {
+          setPendingModelDownload(false);
+          void modelAction(false);
+        }}
+      />
     </section>
   );
 }

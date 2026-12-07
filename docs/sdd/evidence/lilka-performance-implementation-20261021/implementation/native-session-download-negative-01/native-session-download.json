@@ -1,7 +1,0 @@
-{
-  "status": "failed",
-  "scenario": "native-session-download",
-  "events": [],
-  "stderrBytes": 0,
-  "failure": "NATIVE_DOWNLOAD_EVENT_INVALID"
-}

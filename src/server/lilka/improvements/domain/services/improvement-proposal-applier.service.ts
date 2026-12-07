@@ -322,7 +322,7 @@ export class ImprovementProposalApplierService {
     }
     if (files.length > 0) {
       await this.skillFileSyncService.syncFiles(skillId, files);
-      await this.skillFileSyncService.syncPromptTemplateAndFilesystem(skillId);
+      await this.skillFileSyncService.syncFilesystem(skillId);
     }
 
     await promotionService?.completePromotion(proposal, change);

@@ -37,7 +37,7 @@ export function TopBarTitle({ icon, title, subtitle, after }: TopBarTitleProps) 
       <Icon name={icon} size="md" />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
-          <div style={{ fontSize: 16, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', overflowWrap: 'anywhere' }}>
+          <div style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', overflowWrap: 'anywhere' }}>
             {title}
           </div>
           {after ? <div style={{ flex: '0 0 auto' }}>{after}</div> : null}
@@ -50,7 +50,7 @@ export function TopBarTitle({ icon, title, subtitle, after }: TopBarTitleProps) 
 
 /**
  * TopBar — app top bar with title, tabs, and right slot.
- * It keeps the compact 44px height when content fits and grows instead of
+ * It keeps a compact 40px header when content fits and grows instead of
  * overlapping when actions wrap.
  */
 export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onTabChange, right, ariaLabel }: TopBarProps) {
@@ -104,8 +104,8 @@ export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onT
             display: 'flex',
             alignItems: 'center',
             gap: 12,
-            padding: '8px 22px',
-            minHeight: 52,
+            padding: '4px 16px',
+            minHeight: 40,
             borderBottom: tabs && tabs.length > 0 ? 'none' : '1px solid var(--lk-border)',
             minWidth: 0,
             flexWrap: 'wrap',
@@ -126,14 +126,14 @@ export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onT
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 4,
-            padding: '0 22px',
+            gap: 2,
+            padding: '0 16px',
             borderBottom: '1px solid var(--lk-border)',
             minWidth: 0,
             overflowX: 'auto',
             overflowY: 'hidden',
             overscrollBehaviorX: 'contain',
-            scrollPaddingInline: 22,
+            scrollPaddingInline: 16,
           }}
         >
           {tabs.map((t, i) => {
@@ -151,11 +151,11 @@ export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onT
                 onClick={() => onTabChange?.(t.id)}
                 onKeyDown={(event) => handleTabKeyDown(event, i)}
                 style={{
-                  height: 38,
-                  minHeight: 38,
-                  minWidth: 44,
+                  height: 30,
+                  minHeight: 30,
+                  minWidth: 28,
                   maxWidth: 'min(240px, calc(100vw - 44px))',
-                  padding: '0 12px',
+                  padding: '0 10px',
                   background: 'transparent',
                   border: 0,
                   borderBottom: active ? '2px solid var(--lk-accent)' : '2px solid transparent',

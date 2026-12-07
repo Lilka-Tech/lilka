@@ -120,11 +120,6 @@ export class ApplyProjectSnapshotUseCase {
   async execute(projectId: string, input: ProjectSnapshot, options: ProjectSnapshotApplyOptions = {}): Promise<ProjectEntity> {
     const project = await this.projects.findById(projectId);
     if (!project) throw new NotFoundException(`Project not found: ${projectId}`);
-    const legacyInput = input as unknown as { schemaVersion?: number; harness?: { behaviors?: Array<{ key?: string }> } };
-    const legacyBehaviorKeys =
-      (legacyInput.schemaVersion ?? 0) < 13 && Array.isArray(legacyInput.harness?.behaviors)
-        ? legacyInput.harness.behaviors.map((item, index) => item.key ?? `item-${index}`)
-        : [];
     const snapshot = ProjectSnapshotSchema.parse(input);
     this.warnLegacyNativeMemories(snapshot);
     this.assertAllReferences(snapshot);
@@ -132,12 +127,10 @@ export class ApplyProjectSnapshotUseCase {
     if (!this.unitOfWork) {
       // Kept only for isolated legacy unit tests that construct the use case by
       // hand. Nest always provides the real TypeORM unit of work.
-      return this.applyValidatedSnapshot(projectId, snapshot, project, options, preparedSkills.names, legacyBehaviorKeys);
+      return this.applyValidatedSnapshot(projectId, snapshot, project, options, preparedSkills.names);
     }
     const apply = () =>
-      this.unitOfWork!.run(this, (transactional) =>
-        transactional.applyValidatedSnapshot(projectId, snapshot, project, options, preparedSkills.names, legacyBehaviorKeys),
-      );
+      this.unitOfWork!.run(this, (transactional) => transactional.applyValidatedSnapshot(projectId, snapshot, project, options, preparedSkills.names));
     return this.skillMutations ? this.skillMutations.withSnapshotFilesystem(preparedSkills.changes, apply) : apply();
   }
 
@@ -162,7 +155,6 @@ export class ApplyProjectSnapshotUseCase {
     project: ProjectEntity,
     options: ProjectSnapshotApplyOptions,
     preparedSkillNames: Map<string, string>,
-    legacyBehaviorKeys: string[],
   ): Promise<ProjectEntity> {
     const acpBindings = await this.resolveAcpBindings(projectId, snapshot, options.acpBindings ?? {});
     await this.projects.update(projectId, {
@@ -693,7 +685,6 @@ export class ApplyProjectSnapshotUseCase {
         description: item.description,
         outputFormat: item.outputFormat ? (item.outputFormat as OutputFormat) : undefined,
         projectId: projectId as UUID,
-        originProjectId: projectId as UUID,
       };
       const agency = existingId ? await this.agencies.update(existingId as UUID, payload) : await this.agencies.create(payload);
       if (!existingId) newAgencyIds.add(agency.id);
@@ -1015,7 +1006,7 @@ export class ApplyProjectSnapshotUseCase {
         if (owned) await this.skillMutations?.remove(localId);
       }
     }
-    await this.applyProjectHooks(projectId, snapshot, ids, legacyBehaviorKeys);
+    await this.applyProjectHooks(projectId, snapshot, ids);
     await this.projects.update(projectId, {
       name: resolveUniqueResourceName(snapshot.meta.name, await this.projects.findAll(), { excludedId: projectId }),
       emoji: snapshot.meta.emoji ?? null,
@@ -1036,14 +1027,14 @@ export class ApplyProjectSnapshotUseCase {
     return updated;
   }
 
-  private async applyProjectHooks(projectId: string, snapshot: ProjectSnapshot, ids: Map<string, string>, legacyBehaviorKeys: string[]): Promise<void> {
+  private async applyProjectHooks(projectId: string, snapshot: ProjectSnapshot, ids: Map<string, string>): Promise<void> {
     const incoming = snapshot.harness.hooks ?? [];
-    if (!incoming.length && !legacyBehaviorKeys.length) return;
+    if (!incoming.length) return;
     if (!this.projectHooks || !this.projectHookActions || !this.hookDiagnostics) {
       throw new NotFoundException('Hook repositories are unavailable for Harness v13 import');
     }
     const { hooks, diagnostics } = reconcilePortableProjectHooks([], incoming, this.availableHookRefs(snapshot, ids));
-    await this.replaceHookDiagnostics(projectId, legacyBehaviorKeys, diagnostics);
+    await this.replaceHookDiagnostics(projectId, diagnostics);
     const retained = new Set<string>();
     for (const hook of hooks) {
       retained.add(await this.persistProjectHook(projectId, hook, ids));
@@ -1080,17 +1071,7 @@ export class ApplyProjectSnapshotUseCase {
     return available;
   }
 
-  private async replaceHookDiagnostics(
-    projectId: string,
-    legacyBehaviorKeys: string[],
-    diagnostics: Array<{ hookRef: string; actionRef?: string | null; code: string }>,
-  ): Promise<void> {
-    await this.hookDiagnostics!.delete({ sourceKind: 'portable-legacy-behavior', ownerId: projectId });
-    for (const key of legacyBehaviorKeys) {
-      await this.hookDiagnostics!.save(
-        this.hookDiagnostics!.create({ sourceKind: 'portable-legacy-behavior', sourceId: key, code: 'HOOK_LEGACY_BEHAVIOR_UNSUPPORTED', ownerId: projectId }),
-      );
-    }
+  private async replaceHookDiagnostics(projectId: string, diagnostics: Array<{ hookRef: string; actionRef?: string | null; code: string }>): Promise<void> {
     await this.hookDiagnostics!.delete({ sourceKind: 'portable-project-hook', ownerId: projectId });
     for (const diagnostic of diagnostics) {
       await this.hookDiagnostics!.save(

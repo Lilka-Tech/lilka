@@ -77,20 +77,20 @@ describe('ToolDiscoveryService (integration with real registry)', () => {
 
   const allToolNames = registry.values().map((t) => t.name);
 
-  it('search finds real tools by keyword', () => {
-    const results = service.search('file', false, allToolNames);
+  it('search finds real tools by keyword', async () => {
+    const results = await service.search('file', false, allToolNames);
     expect(results.length).toBeGreaterThan(0);
     expect(results.some((r) => r.name.includes('file'))).toBe(true);
   });
 
-  it('search returns schemas when requested', () => {
-    const results = service.search('file_read', true, allToolNames);
+  it('search returns schemas when requested', async () => {
+    const results = await service.search('file_read', true, allToolNames);
     expect(results.length).toBeGreaterThan(0);
     expect(results[0].parameters).toBeDefined();
   });
 
-  it('search respects permissions filter', () => {
-    const results = service.search('file', false, ['file_read']);
+  it('search respects permissions filter', async () => {
+    const results = await service.search('file', false, ['file_read']);
     expect(results.every((r) => r.name === 'file_read')).toBe(true);
   });
 

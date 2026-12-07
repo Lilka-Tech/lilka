@@ -4,20 +4,24 @@ import { parseQualitySmokeArguments, runQualitySmoke } from '../../runner/qualit
 describe('dedicated quality CLI campaigns', () => {
   const base = ['/private/fixture/Lilka.app', '/private/fixture/receipt.json'];
   test('accepts dedicated workflow, Router and explicit crash matrix', () => {
-    for (const mode of ['--workflow', '--router', '--crash-matrix', '--bounded-replay', '--storage-quota','--dialogue-interruptions']) {
+    for (const mode of ['--workflow', '--router', '--crash-matrix', '--bounded-replay', '--storage-quota', '--dialogue-interruptions']) {
       expect(parseQualitySmokeArguments([...base, '--outer-seatbelt-only', mode]).modes).toEqual(['--outer-seatbelt-only', mode]);
     }
     expect(parseQualitySmokeArguments([...base, '--router']).modes).toEqual(['--router']);
   });
   test('strict loopback composes with dedicated modes and keeps duplicate rejection', () => {
-    expect(parseQualitySmokeArguments([...base, '--outer-seatbelt-only', '--strict-loopback', '--bounded-replay']).modes).toEqual(['--outer-seatbelt-only', '--strict-loopback', '--bounded-replay']);
+    expect(parseQualitySmokeArguments([...base, '--outer-seatbelt-only', '--strict-loopback', '--bounded-replay']).modes).toEqual([
+      '--outer-seatbelt-only',
+      '--strict-loopback',
+      '--bounded-replay',
+    ]);
     expect(() => parseQualitySmokeArguments([...base, '--strict-loopback', '--strict-loopback'])).toThrow();
   });
   test('rejects mixed campaigns, duplicates, missing sandbox and malformed arguments', () => {
     for (const modes of [
       ['--workflow', '--router'],
       ['--dialogue-interruptions'],
-      ['--dialogue-interruptions','--outer-seatbelt-only','--dialogue'],
+      ['--dialogue-interruptions', '--outer-seatbelt-only', '--dialogue'],
       ['--storage-quota', '--team'],
       ['--bounded-replay', '--reconnect'],
       ['--router', '--team'],
@@ -45,8 +49,8 @@ describe('dedicated quality CLI campaigns', () => {
     };
     for (const options of [
       { router: true, reconnect: true },
-      {dialogueInterruptions:true},
-      {dialogueInterruptions:true,outerSeatbeltOnly:true,dialogue:true},
+      { dialogueInterruptions: true },
+      { dialogueInterruptions: true, outerSeatbeltOnly: true, dialogue: true },
       { storageQuota: true, dialogue: true },
       { workflow: true, router: true },
       { crashMatrix: true },

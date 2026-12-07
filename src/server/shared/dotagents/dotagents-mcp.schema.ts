@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { McpTransport, normalizeMcpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { omitDefaults, parseYamlObject, serializeYamlObject } from './dotagents-yaml.codec';
 
 // biome-ignore-start lint/style/useNamingConvention: Portable DotAgents YAML schemas use snake_case field names.
@@ -19,7 +19,7 @@ export type DotAgentsMcpServerPolicy = z.infer<typeof DotAgentsMcpServerPolicySc
 
 export const DotAgentsMcpServerSchema = z
   .object({
-    transport: z.preprocess(normalizeMcpTransport, z.enum(McpTransport)).optional(),
+    transport: z.enum(McpTransport).optional(),
     command: z.string().min(1).optional(),
     args: z.array(z.string()).optional(),
     url: z.string().min(1).optional(),

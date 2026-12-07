@@ -8,6 +8,8 @@ import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
+import { GoalCommandService } from '@/server/lilka/goals/domain/services/goal-command.service';
+import { GoalFileService } from '@/server/lilka/goals/domain/services/goal-file.service';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
@@ -221,6 +223,8 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     },
     PortableFilesystem,
     PortableRootResolver,
+    GoalFileService,
+    GoalCommandService,
     HookLifecycleActionExecutor,
     HookLifecycleTraceWriter,
     {
@@ -245,7 +249,6 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
           (boundary) => writer.flush(boundary),
           (projectId) => migration.ensureProjectDefaults(projectId),
           runDiagnostics,
-          undefined,
           idleReviews,
         ),
       inject: [
@@ -352,6 +355,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     AcpStreamAdapter,
     AcpStreamPort,
     MessagesRepository,
+    GoalFileService,
   ],
 })
 export class MessagesModule {}

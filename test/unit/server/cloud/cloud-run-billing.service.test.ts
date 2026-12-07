@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from 'bun:test';
-import { CloudRunBillingService } from '@/server/api/cloud/domain/services/cloud-run-billing.service';
+import { CloudRunBillingService } from '@/server/apps/coding-agents/cloud/domain/services/cloud-run-billing.service';
 
 describe('CloudRunBillingService', () => {
   test('records compute_ms for terminal attempts using stable idempotency keys', async () => {

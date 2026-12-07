@@ -762,7 +762,7 @@ function AddCommentButton({ top, left, onClick }: { top: number; left: number; o
         position: 'fixed',
         top,
         left,
-        zIndex: 10000,
+        zIndex: 'var(--lk-z-tooltip)',
         display: 'inline-grid',
         placeItems: 'center',
         width: 24,
@@ -1223,7 +1223,7 @@ export function ChangesPanel({
 const repositoryHeaderStyle: CSSProperties = {
   position: 'sticky',
   top: 0,
-  zIndex: 1,
+  zIndex: 'var(--lk-z-sticky)',
   display: 'flex',
   alignItems: 'center',
   gap: 7,

@@ -41,6 +41,8 @@ describe('SkillFilesystemAdapter', () => {
   it('isolates runtime skill files under the data override and preserves the default', async () => {
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lilka-skill-runtime-'));
     expect(resolveSkillStorageRoot({})).toBe(path.join(os.homedir(), '.agents', 'skills'));
+    expect(resolveSkillStorageRoot({ LILKA_DATA_DIR: tmpDir })).toBe(path.join(tmpDir, 'skills'));
+    expect(() => resolveSkillStorageRoot({ NODE_ENV: 'test' })).toThrow('SKILL_STORAGE_ROOT_REQUIRES_LILKA_DATA_DIR_IN_TEST');
     const before = process.env.LILKA_DATA_DIR;
     let adapter: SkillFilesystemAdapter;
     try {

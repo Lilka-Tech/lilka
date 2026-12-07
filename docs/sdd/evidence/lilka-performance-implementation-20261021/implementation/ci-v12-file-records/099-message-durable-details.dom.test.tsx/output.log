@@ -1,9 +1,0 @@
-bun test v1.4.2 (744846f84)
-
-../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/client/lilka/features/chat/message-durable-details.dom.test.tsx:
-(pass) SC13/SC17/SC38 real Query detail stays lazy, redacts complete small document and requires explicit raw reveal; ranges replace and close releases all owners [177.59ms]
-
- 1 pass
- 0 fail
- 14 expect() calls
-Ran 1 test across 1 file. [484.00ms]

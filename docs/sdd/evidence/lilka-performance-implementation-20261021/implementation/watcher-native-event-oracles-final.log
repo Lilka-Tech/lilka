@@ -1,2 +1,0 @@
-PASSED test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/chokidar-persistent-watch.adapter.test.ts (7 pass, 0 fail) 5665ms
-{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/chokidar-persistent-watch.adapter.test.ts","passed":7,"failed":0,"artifacts":"/private/tmp/lilka-quality-3JfFiM/artifacts"}]}

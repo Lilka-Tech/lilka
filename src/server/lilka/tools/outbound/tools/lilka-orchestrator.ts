@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { AcpProviderTools } from './lilka/acp-provider.tools';
 import { AgencyTools } from './lilka/agency.tools';
 import { AgentTools } from './lilka/agent.tools';
-import { AgentMigrationTools } from './lilka/agent-migration.tools';
 import { CommandTools } from './lilka/command.tools';
 import { ConversationTools } from './lilka/conversation.tools';
 import { ConversationProcessingTools } from './lilka/conversation-processing.tools';
+import { GoalTools } from './lilka/goal.tools';
 import { HarnessTools } from './lilka/harness.tools';
 import { HookTools } from './lilka/hook.tools';
 import { ImprovementTools } from './lilka/improvement.tools';
@@ -31,7 +31,6 @@ export class LilkaToolsOrchestrator {
     private readonly remoteAdministrationTools: RemoteAdministrationTools,
     private readonly agencyTools: AgencyTools,
     private readonly conversationProcessingTools: ConversationProcessingTools,
-    private readonly agentMigrationTools: AgentMigrationTools,
     private readonly agentTools: AgentTools,
     private readonly modelTools: ModelTools,
     private readonly projectTools: ProjectTools,
@@ -47,6 +46,7 @@ export class LilkaToolsOrchestrator {
     private readonly scheduleTools: ScheduleTools,
     private readonly taskTools: TaskTools,
     private readonly conversationTools: ConversationTools,
+    private readonly goalTools: GoalTools,
     private readonly improvementTools: ImprovementTools,
     private readonly knowledgeLabTools: KnowledgeLabTools,
     private readonly validationTools: ValidationTools,
@@ -59,7 +59,6 @@ export class LilkaToolsOrchestrator {
     this.remoteAdministrationTools.registerAll();
     this.agencyTools.registerAll();
     this.conversationProcessingTools.registerAll();
-    this.agentMigrationTools.registerAll();
     this.agentTools.registerAll();
     this.modelTools.registerAll();
     this.projectTools.registerAll();
@@ -75,6 +74,7 @@ export class LilkaToolsOrchestrator {
     this.scheduleTools.registerAll();
     this.taskTools.registerAll();
     this.conversationTools.registerAll();
+    this.goalTools.registerAll();
     this.improvementTools.registerAll();
     this.knowledgeLabTools.registerAll();
     this.validationTools.registerAll();

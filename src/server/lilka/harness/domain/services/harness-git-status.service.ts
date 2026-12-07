@@ -1,8 +1,7 @@
-import { access, realpath } from 'node:fs/promises';
-import { isAbsolute, join, relative } from 'node:path';
+import { access, lstat, realpath } from 'node:fs/promises';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import type { HarnessRepositoryMode } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
-import { HarnessFilesystemStore } from './harness-filesystem.store';
 import { harnessGit } from './harness-native-filesystem';
 
 export type HarnessGitStatus = {
@@ -22,7 +21,7 @@ export type HarnessGitStatus = {
    * `null` when the harness is not configured.
    */
   harnessMode: HarnessRepositoryMode | null;
-  /** Exact Harness root containing manifest.yaml/resources/events, configured or not. */
+  /** Exact `.agents` root, configured or not. */
   harnessPath: string;
   repositoryPath: string | null;
   changedPaths: string[];
@@ -31,24 +30,16 @@ export type HarnessGitStatus = {
 
 @Injectable()
 export class HarnessGitStatusService {
-  constructor(private readonly filesystem: HarnessFilesystemStore) {}
-
-  /**
-   * Inspect the Git status of a harness root.
-   *
-   * @param harnessRoot Absolute harness root (the `.agents` folder or the dedicated repository).
-   * @param mode Whether the harness is embedded in the project workspace (`project`)
-   *   or lives in a dedicated external repository (`dedicated`).
-   */
+  /** Inspect the Git status of a portable `.agents` root. */
   async inspect(harnessRoot: string, mode: HarnessRepositoryMode): Promise<HarnessGitStatus> {
-    const root = this.filesystem.root(harnessRoot);
-    if (!(await this.filesystem.isConfigured(harnessRoot))) return this.result('unconfigured', false, 'none', mode, root, null, [], null);
-    try {
-      await this.filesystem.readManifest(harnessRoot);
-      await this.filesystem.readWorkspace(harnessRoot);
-    } catch (error) {
-      return this.result('incompatible', true, 'none', mode, root, null, [], error instanceof Error ? error.message : String(error));
-    }
+    const root = resolve(harnessRoot);
+    const configured = await lstat(root)
+      .then((entry) => entry.isDirectory())
+      .catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return false;
+        throw error;
+      });
+    if (!configured) return this.result('unconfigured', false, 'none', mode, root, null, [], null);
 
     // The harness root owns its own Git history when it is a dedicated repository
     // or when the embedded `.agents` folder was initialised as an independent repo

@@ -35,7 +35,7 @@ export type StartConversationGenerationInput = {
   accountUserId?: UUID;
   generationRunId?: UUID;
   requestStartedAt?: number;
-  lifecycleTrigger?: 'conversation' | 'child' | 'manual' | 'schedule';
+  lifecycleTrigger?: 'conversation' | 'child' | 'manual' | 'schedule' | 'goal';
   parentRunId?: string;
   hookActionPath?: string[];
   /** Internal Hook execution only: borrow the conversation engine, never its tools or prompt. */

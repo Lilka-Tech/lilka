@@ -13,8 +13,8 @@ export type { PickerKind } from './AgentAgencyPicker.helpers';
 type PickerAgent = { id: string; name: string; description?: string | null };
 type PickerAgency = { id: string; name: string; steps?: unknown[] | null };
 
-const PICKER_BACKDROP_Z_INDEX = 129;
-const PICKER_PANEL_Z_INDEX = 130;
+const PICKER_BACKDROP_Z_INDEX = 'calc(var(--lk-z-dropdown) - 1)';
+const PICKER_PANEL_Z_INDEX = 'var(--lk-z-dropdown)';
 
 export interface AgentAgencyPickerValue {
   kind: PickerKind;
@@ -170,6 +170,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
             />
             <div
               role="listbox"
+              aria-label={uiText('components.choose.an.agent.or.agency.da064b')}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
                   event.stopPropagation();
@@ -198,6 +199,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={uiText('components.search.agents.or.agencies.cbcc86')}
+                  aria-label={uiText('components.search.agents.or.agencies.cbcc86')}
                   style={{ ...inputStyle, paddingLeft: 28, background: 'var(--lk-bg-2)', width: '100%' }}
                 />
               </div>

@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import { DataSource, type DataSourceOptions } from 'typeorm';
+import { postgresSslOptions } from '@/server/shared/database/postgres-ssl.helper';
 import { AppEnv } from '@/server/shared/enums/system/app-env.enum';
 import { resolveLilkaDataDirectory } from '../../shared/helpers/lilka-data-directory';
 import { isApiProductionEnv } from '../shared/api-database.config';
@@ -17,7 +18,7 @@ export function createApiDataSourceOptions(nodeEnv = process.env.NODE_ENV): Data
       entities: API_ENTITIES,
       migrations: API_MIGRATIONS,
       synchronize: false,
-      ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+      ssl: postgresSslOptions(),
       logging: !isProduction,
     };
   }

@@ -6,6 +6,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import { MarketplaceCatalogEntrySchema, resolveMarketplaceCatalogEntry } from '@/server/lilka/marketplace-catalog/domain/marketplace-catalog.schema';
 import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
+import { MARKETPLACE_SKILLS_INDEX_URL } from '@/server/shared/marketplace/marketplace-repository.constants';
 import type { SkillCatalogSearchOptions, SkillCatalogSourceContract } from '../../../domain/contracts/skill-catalog-source.contract';
 import { RemoteSkillImportService } from '../../../domain/services/remote-skill-import.service';
 import { SkillCatalogRefService } from '../../../domain/services/skill-catalog-ref.service';
@@ -42,8 +43,7 @@ type EntryV1 = z.infer<typeof EntryV1Schema>;
 @Injectable()
 export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceContract {
   readonly source = 'lilka-marketplace' as const;
-  private readonly indexUrl =
-    process.env.LILKA_MARKETPLACE_INDEX_URL ?? 'https://raw.githubusercontent.com/Lilka-Tech/lilka-marketplace/main/catalog/skills.json';
+  private readonly indexUrl = process.env.LILKA_MARKETPLACE_INDEX_URL ?? MARKETPLACE_SKILLS_INDEX_URL;
   private readonly cachePath = path.join(resolveLilkaDataDirectory(), 'marketplace-cache', 'skills.json');
 
   constructor(

@@ -9,7 +9,7 @@ export const MarketplaceCatalogSourceSchema = z.object({
   kind: z.literal('github'),
   owner: z.string().min(1),
   repo: z.string().min(1),
-  ref: z.string().min(1),
+  ref: z.string().regex(/^[a-f0-9]{40}$/),
   path: z.string().default('.'),
   format: z.enum(['auto', 'claude', 'codex']).default('auto'),
 });

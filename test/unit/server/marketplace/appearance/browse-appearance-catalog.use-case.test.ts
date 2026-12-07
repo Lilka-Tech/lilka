@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { BrowseAppearanceCatalogUseCase } from '@/server/api/appearance/domain/use-cases/browse-appearance-catalog.use-case';
+import { BrowseAppearanceCatalogUseCase } from '@/server/marketplace/appearance/domain/use-cases/browse-appearance-catalog.use-case';
 
 describe('BrowseAppearanceCatalogUseCase', () => {
   it('returns only commercial appearance listings persisted by the API', async () => {

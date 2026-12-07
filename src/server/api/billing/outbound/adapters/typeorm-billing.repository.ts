@@ -14,27 +14,25 @@ import { BillingRepository } from '../../domain/repositories/billing.repository'
 const FREE_PLAN = {
   code: 'free',
   version: 1,
-  name: 'Free',
-  capabilities: [],
+  name: 'Personal',
+  capabilities: planCapabilities('free'),
   limits: { webhookEndpoints: 0, monthlyTriggers: 0, concurrentRuns: 0, monthlyComputeMs: 0, monthlyBudgetCents: 0 },
   active: true,
 };
-// Plus grants cloud execution. Pro adds managed secrets, sharing and webhook triggers.
-const PLUS_PLAN = {
-  code: 'plus',
+const TEAM_PLAN = {
+  code: 'team',
   version: 1,
-  name: 'Plus',
-  capabilities: planCapabilities('plus'),
-  limits: { webhookEndpoints: 10, monthlyTriggers: 5_000, concurrentRuns: 3, monthlyComputeMs: 18_000_000, monthlyBudgetCents: 5_000 },
+  name: 'Organization',
+  capabilities: planCapabilities('team'),
+  limits: { webhookEndpoints: 20, monthlyTriggers: 20_000, concurrentRuns: 5, monthlyComputeMs: 36_000_000, monthlyBudgetCents: 10_000 },
   active: true,
 };
-// Pro tier is a superset of Plus: cloud execution PLUS managed project secrets and in-tenant sharing.
-const PRO_PLAN = {
-  code: 'pro',
+const ENTERPRISE_PLAN = {
+  code: 'enterprise',
   version: 1,
-  name: 'Pro',
-  capabilities: planCapabilities('pro'),
-  limits: { webhookEndpoints: 20, monthlyTriggers: 10_000, concurrentRuns: 5, monthlyComputeMs: 36_000_000, monthlyBudgetCents: 10_000 },
+  name: 'Enterprise',
+  capabilities: planCapabilities('enterprise'),
+  limits: { webhookEndpoints: 100, monthlyTriggers: 100_000, concurrentRuns: 20, monthlyComputeMs: 180_000_000, monthlyBudgetCents: 50_000 },
   active: true,
 };
 
@@ -83,6 +81,7 @@ export class TypeOrmBillingRepository extends BillingRepository {
     status: SubscriptionStatus;
     providerCreatedAt: Date;
     periodEnd?: Date | null;
+    quantity?: number;
   }) {
     await this.ensurePlans();
     const plan = await this.plans.findOneByOrFail({ code: input.planCode, active: true });
@@ -98,6 +97,7 @@ export class TypeOrmBillingRepository extends BillingRepository {
         status: input.status,
         effectiveAt: input.providerCreatedAt,
         currentPeriodEnd: input.periodEnd ?? null,
+        quantity: Math.max(1, input.quantity ?? current?.quantity ?? 1),
         gracePeriodEnd: input.status === 'past_due' ? new Date(input.providerCreatedAt.getTime() + 3 * 86_400_000) : null,
         canceledAt: input.status === 'canceled' ? input.providerCreatedAt : null,
       }),
@@ -238,7 +238,7 @@ export class TypeOrmBillingRepository extends BillingRepository {
     }
   }
   private async ensurePlans() {
-    for (const plan of [FREE_PLAN, PLUS_PLAN, PRO_PLAN]) {
+    for (const plan of [FREE_PLAN, TEAM_PLAN, ENTERPRISE_PLAN]) {
       await this.plans.createQueryBuilder().insert().into(BillingPlanEntity).values(plan).orIgnore().execute();
     }
   }

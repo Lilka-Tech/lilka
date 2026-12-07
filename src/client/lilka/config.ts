@@ -30,6 +30,15 @@ export function resolveLocalTrpcUrl(
   return protocol === 'file:' ? 'http://127.0.0.1:3000/trpc' : '/trpc';
 }
 
+export function resolveCodingAgentsRestOrigin(
+  configuredUrl = config.codingAgentsUrl,
+  location = typeof window === 'undefined' ? undefined : window.location,
+): string {
+  if (!location) return 'http://127.0.0.1:3003';
+  if (location.protocol === 'file:' && configuredUrl.startsWith('/')) return 'http://127.0.0.1:3003';
+  return new URL(configuredUrl, location.href).origin;
+}
+
 export function resolveApiRestOrigin(configuredUrl = API_URL, location = typeof window === 'undefined' ? undefined : window.location): string {
   if (!location) return 'http://127.0.0.1:3001';
   if (location.protocol === 'file:' && configuredUrl.startsWith('/')) return 'http://127.0.0.1:3001';
@@ -44,10 +53,15 @@ export function resolveLocalApiUrl(path: string, trpcUrl = config.trpcUrl): stri
 
 const TRPC_URL = resolveLocalTrpcUrl(env.VITE_TRPC_URL);
 const API_URL = resolvePlatformTrpcUrl(env.VITE_API_URL);
+const CODING_AGENTS_URL = resolvePlatformTrpcUrl(
+  env.VITE_CODING_AGENTS_URL || 'http://127.0.0.1:3003/trpc',
+  typeof window === 'undefined' ? undefined : window.electronAPI?.codingAgentsApiOrigin,
+);
 
 export const config = {
   trpcUrl: TRPC_URL,
   apiUrl: API_URL,
+  codingAgentsUrl: CODING_AGENTS_URL,
 } as const;
 
 export type Config = typeof config;

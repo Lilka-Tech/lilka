@@ -2,6 +2,7 @@ import { Pencil, Plus, Terminal, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { EditorialBadge, EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -24,6 +25,7 @@ export function HarnessCommandsContent() {
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 10_000 });
   const [draft, setDraft] = useState({ name: '', description: '', inputTemplate: '' });
   const [editing, setEditing] = useState<Command | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Command | null>(null);
   const invalidate = () => utils.commandRouter.queryCommands.invalidate({ projectId });
   const create = trpc.commandRouter.createCommand.useMutation({
     onSuccess: () => {
@@ -190,16 +192,7 @@ export function HarnessCommandsContent() {
                         <Button size="sm" variant="ghost" onClick={() => setEditing(command)}>
                           <Pencil size={13} /> {uiText('chat.edit.2b5f23')}
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            if (window.confirm(uiText('projects.delete.command.this.removes.the.shortcut.from.this.aa29d6', { value0: command.name }))) {
-                              remove.mutate({ id: command.id, projectId });
-                            }
-                          }}
-                          disabled={remove.isPending}
-                        >
+                        <Button size="sm" variant="ghost" onClick={() => setPendingDelete(command)} disabled={remove.isPending}>
                           <Trash2 size={13} /> {uiText('chat.delete.8e7c13')}
                         </Button>
                       </>
@@ -211,6 +204,20 @@ export function HarnessCommandsContent() {
           </div>
         </EditorialPanel>
       ) : null}
+
+      <ConfirmDialog
+        isOpen={pendingDelete !== null}
+        title={uiText('chat.delete.8e7c13')}
+        message={pendingDelete ? uiText('projects.delete.command.this.removes.the.shortcut.from.this.aa29d6', { value0: pendingDelete.name }) : ''}
+        confirmLabel={uiText('chat.delete.8e7c13')}
+        isPending={remove.isPending}
+        errorMessage={remove.error?.message ?? null}
+        onConfirm={() => {
+          if (!pendingDelete) return;
+          remove.mutate({ id: pendingDelete.id, projectId }, { onSuccess: () => setPendingDelete(null) });
+        }}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

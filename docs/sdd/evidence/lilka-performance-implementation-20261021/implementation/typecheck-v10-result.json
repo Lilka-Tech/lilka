@@ -1,9 +1,0 @@
-{
-  "status": "passed",
-  "exitCode": 0,
-  "sourceFingerprint": "9f36eb7b5fdd56828d9e74d4b1324e78c606e7112485763329aaf5fadb7148a7",
-  "command": "LILKA_TEST_MAX_RSS_MIB=4096 LILKA_TEST_TIMEOUT_MS=180000 bun test/scripts/run-bounded-command.mjs node --max-old-space-size=3584 node_modules/typescript/bin/tsc --noEmit --incremental false --pretty false",
-  "checkedAtUtc": "2026-10-21T16:35:13.472602+00:00",
-  "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "scope": "full configured TypeScript project, no new excludes/suppressions; explicit compiler memory budget, separate from app runtime budgets"
-}

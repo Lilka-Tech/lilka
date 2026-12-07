@@ -10,6 +10,7 @@ function initPreload() {
     appVersion: string;
     localServerUrl: string | null;
     platformApiOrigin?: string;
+    codingAgentsApiOrigin?: string;
     workBrowserWebviewPreloadPath?: string;
   } = ipcRenderer.sendSync('get-desktop-bootstrap');
   const appVersion = bootstrap.appVersion;
@@ -21,6 +22,7 @@ function initPreload() {
     appVersion,
     localServerUrl,
     platformApiOrigin: bootstrap.platformApiOrigin,
+    codingAgentsApiOrigin: bootstrap.codingAgentsApiOrigin,
     workBrowserWebviewPreloadPath,
     isElectron: true,
     getWorkBrowserWebMcpStatus: () => ipcRenderer.invoke('work-browser-webmcp-status'),

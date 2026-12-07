@@ -49,9 +49,7 @@ async function databaseSnapshot(databasePath, conversationId) {
           'SELECT b.id,b.modelCallId,b.partIndexStart,b.partIndexEnd,b.digest,b.body,t.generationRunId FROM response_part_batch_entity b JOIN execution_trace_entity t ON t.id=b.executionId WHERE t.conversationId=? ORDER BY b.createdAt,b.partIndexStart',
         )
         .all(conversationId),
-      runs: db
-        .query('SELECT id,status,errorCode,canResend FROM conversation_generation_run_entity WHERE conversationId=? ORDER BY rowid')
-        .all(conversationId),
+      runs: db.query('SELECT id,status,errorCode,canResend FROM conversation_generation_run_entity WHERE conversationId=? ORDER BY rowid').all(conversationId),
       messages: db
         .query('SELECT id,role,content,lifecycleStatus,generationRunId FROM message_entity WHERE conversationId=? ORDER BY rowid')
         .all(conversationId),

@@ -5,9 +5,9 @@ import {
   MarketplaceListingVersionEntity,
   MarketplacePackageSubmissionEntity,
   MarketplacePurchaseEntitlementEntity,
-} from '@/server/api/marketplace/domain/entities/marketplace.entities';
-import { MarketplaceService } from '@/server/api/marketplace/domain/services/marketplace.service';
-import { MarketplacePackageDeliveryService } from '@/server/api/marketplace/domain/services/marketplace-package-delivery.service';
+} from '@/server/marketplace/marketplace/domain/entities/marketplace.entities';
+import { MarketplaceService } from '@/server/marketplace/marketplace/domain/services/marketplace.service';
+import { MarketplacePackageDeliveryService } from '@/server/marketplace/marketplace/domain/services/marketplace-package-delivery.service';
 
 describe('private marketplace package delivery', () => {
   let dataSource: DataSource | null = null;

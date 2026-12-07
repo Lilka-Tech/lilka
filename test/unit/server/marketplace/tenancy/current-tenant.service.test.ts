@@ -12,7 +12,7 @@ describe('CurrentTenantService', () => {
       findMembership: mock(async () => ({ role: 'admin' })),
     };
     const service = new CurrentTenantService({ requireUserId: mock(async () => 'user-a') } as never, tenants as never);
-    expect(await service.require(ctx, 'resources:write')).toEqual({ tenantId: 'tenant-a', userId: 'user-a', role: 'admin' });
+    expect(await service.require(ctx)).toEqual({ tenantId: 'tenant-a', userId: 'user-a', role: 'admin' });
     expect(tenants.ensurePersonal).toHaveBeenCalledTimes(1);
   });
 
@@ -36,13 +36,13 @@ describe('CurrentTenantService', () => {
     await expect(service.require(ctx)).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  test('billing role cannot access secrets', async () => {
+  test('any membership grants tenant access', async () => {
     const tenants = {
       ensurePersonal: mock(async () => ({})),
       findTenant: mock(async () => ({ status: 'active' })),
-      findMembership: mock(async () => ({ role: 'billing' })),
+      findMembership: mock(async () => ({ role: 'viewer' })),
     };
     const service = new CurrentTenantService({ requireUserId: mock(async () => 'user-a') } as never, tenants as never);
-    await expect(service.require(ctx, 'secrets:read')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.require(ctx)).resolves.toEqual({ tenantId: 'tenant-a', userId: 'user-a', role: 'viewer' });
   });
 });

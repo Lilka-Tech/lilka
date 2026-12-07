@@ -1,13 +1,14 @@
 import { expect, test } from 'bun:test';
 import path from 'node:path';
+import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
 import { ensureSkillPackageRevisions, skillPackageRevision } from '@/server/lilka/skills/domain/services/skill-package-revision';
-import { SkillFilesystemAdapter } from '@/server/lilka/skills/outbound/adapters/skill-filesystem.adapter';
-import { SkillFileRepositoryAdapter } from '@/server/lilka/skills/outbound/adapters/skill-file.repository.adapter';
-import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
-import { SkillsRegistry } from '@/server/lilka/skills/outbound/adapters/skill.registry';
 import { querySkillCatalogPage } from '@/server/lilka/skills/inbound/queries/query-skill-catalog-page';
+import { SkillsRegistry } from '@/server/lilka/skills/outbound/adapters/skill.registry';
+import { SkillFileRepositoryAdapter } from '@/server/lilka/skills/outbound/adapters/skill-file.repository.adapter';
+import { SkillFilesystemAdapter } from '@/server/lilka/skills/outbound/adapters/skill-filesystem.adapter';
 import { createDataFixture } from './data-baseline';
+
 const silent = { info() {}, debug() {}, warn() {} } as any;
 test('D02 D03 metadata scope, stable pages, warm bootstrap avoids content hydration and raw writers invalidate revision', async () => {
   if (!process.env.LILKA_HARNESS_RUN_ID || !process.env.LILKA_DATA_DIR) throw new Error('PRIVATE_HARNESS_REQUIRED');
@@ -108,13 +109,7 @@ test('D03 warm revision cache cannot bypass revoked source review or malformed b
   const f = await createDataFixture(path.join(process.env.LILKA_DATA_DIR, 'revision-revoked'));
   try {
     const filesystem = new SkillFilesystemAdapter(silent);
-    const sync = new SkillFileSyncService(
-      silent,
-      f.repository,
-      new SkillFileRepositoryAdapter(f.db.getRepository(SkillFileEntity)),
-      filesystem,
-      f.db,
-    );
+    const sync = new SkillFileSyncService(silent, f.repository, new SkillFileRepositoryAdapter(f.db.getRepository(SkillFileEntity)), filesystem, f.db);
     const registry = new SkillsRegistry(
       silent,
       f.querySkills,
@@ -131,10 +126,7 @@ test('D03 warm revision cache cannot bypass revoked source review or malformed b
     const revision = (await skillPackageRevision(f.db, skill.id))!;
     const [metadata] = await f.db.query('SELECT id,name,originProjectId FROM skill_entity WHERE id=?', [skill.id]);
     expect(
-      await filesystem.hasCurrentRevision(
-        (await import('@/server/lilka/skills/domain/services/skill-storage-root')).skillStorageKey(metadata),
-        revision,
-      ),
+      await filesystem.hasCurrentRevision((await import('@/server/lilka/skills/domain/services/skill-storage-root')).skillStorageKey(metadata), revision),
     ).toBe(true);
     await f.db.query('CREATE TABLE memory_skill_source_review(skill_id TEXT PRIMARY KEY)');
     await f.db.query('INSERT INTO memory_skill_source_review VALUES (?)', [skill.id]);

@@ -1,2 +1,0 @@
-PASSED test/harness/desktop/scenarios/backend/schema-legacy-matrix.test.ts (9 pass, 0 fail) 1134ms
-{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/scenarios/backend/schema-legacy-matrix.test.ts","passed":9,"failed":0,"artifacts":"/private/tmp/lilka-quality-UNzhiR/artifacts"}]}

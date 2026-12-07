@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import type { TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { AppEnv } from '@/server/shared/enums/system/app-env.enum';
+import { postgresSslOptions } from '../../shared/database/postgres-ssl.helper';
 import { resolveLilkaDataDirectory } from '../../shared/helpers/lilka-data-directory';
 import { API_MIGRATIONS } from '../database/migrations.registry';
 
@@ -35,7 +36,7 @@ export function createApiDatabaseOptions(nodeEnv = process.env.NODE_ENV): TypeOr
       synchronize: false,
       migrations: API_MIGRATIONS,
       migrationsRun: shouldRunApiMigrationsOnStart(nodeEnv),
-      ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+      ssl: postgresSslOptions(),
     };
   }
 

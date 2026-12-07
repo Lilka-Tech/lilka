@@ -1,4 +1,5 @@
 import type { AppRouter as ApiRouter } from "@/client/lilka/trpc/api";
+import type { AppRouter as CodingAgentsRouter } from "@/client/lilka/trpc/coding-agents";
 import type { AppRouter } from "@/client/lilka/trpc/server";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "./query-client";
@@ -34,6 +35,7 @@ export function setApiTokenGetter(getter: () => Promise<string | null>) {
 // --- Local tRPC (lilka server, port 3000) ---
 const localTrpcContext = createContext<any>(null);
 const apiTrpcContext = createContext<any>(null);
+const codingAgentsTrpcContext = createContext<any>(null);
 
 const localTrpc = createTRPCReact<AppRouter>({ context: localTrpcContext });
 export const trpc: ReturnType<typeof createTRPCReact<AppRouter>> = localTrpc;
@@ -65,6 +67,7 @@ export const trpcClient: TRPCClient<AppRouter> = createTRPCClient<AppRouter>({
 
 // --- API tRPC (remote API server, port 3001) ---
 export const apiTrpc = createTRPCReact<ApiRouter>({ context: apiTrpcContext });
+export const codingAgentsTrpc = createTRPCReact<CodingAgentsRouter>({ context: codingAgentsTrpcContext });
 
 async function buildApiHeaders(
 	opPath?: string,
@@ -115,6 +118,32 @@ export const apiTrpcClient = createTRPCClient<ApiRouter>({
 	links: createApiLinks(),
 });
 
+const createCodingAgentsLinks = () => [
+	splitLink({
+		condition: (op) => op.type === "subscription",
+		true: httpSubscriptionLink({
+			url: config.codingAgentsUrl,
+			connectionParams: async () => {
+				const headers = await buildApiHeaders();
+				return {
+					...(headers.authorization ? { authorization: headers.authorization } : {}),
+					...(headers["x-lilka-tenant-id"] ? { "x-lilka-tenant-id": headers["x-lilka-tenant-id"] } : {}),
+				};
+			},
+		}),
+		false: httpLink({
+			url: config.codingAgentsUrl,
+			async headers({ op }) {
+				return buildApiHeaders(op.path);
+			},
+		}),
+	}),
+];
+
+export const codingAgentsTrpcClient = createTRPCClient<CodingAgentsRouter>({
+	links: createCodingAgentsLinks(),
+});
+
 // --- Providers ---
 export const TRPCProvider: React.FC<{ children: React.ReactNode }> = ({
 	children,
@@ -128,13 +157,18 @@ export const TRPCProvider: React.FC<{ children: React.ReactNode }> = ({
 	const [reactApiTrpcClient] = useState(() =>
 		apiTrpc.createClient({ links: createApiLinks() }),
 	);
+	const [reactCodingAgentsTrpcClient] = useState(() =>
+		codingAgentsTrpc.createClient({ links: createCodingAgentsLinks() }),
+	);
 
 	return (
 		<LocalTrpcProvider client={reactTrpcClient} queryClient={queryClient}>
 			<apiTrpc.Provider client={reactApiTrpcClient} queryClient={queryClient}>
-				<QueryClientProvider client={queryClient}>
-					{children}
-				</QueryClientProvider>
+				<codingAgentsTrpc.Provider client={reactCodingAgentsTrpcClient} queryClient={queryClient}>
+					<QueryClientProvider client={queryClient}>
+						{children}
+					</QueryClientProvider>
+				</codingAgentsTrpc.Provider>
 			</apiTrpc.Provider>
 		</LocalTrpcProvider>
 	);

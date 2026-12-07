@@ -1,5 +1,6 @@
 import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
 import { editorTabAddButtonStyleFor, editorTabStyle } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -85,6 +86,7 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [urlValue, setUrlValue] = useState('');
   const [favoritesOpen, setFavoritesOpen] = useState(false);
+  const [pendingClose, setPendingClose] = useState<{ tabId: string; protection: string } | null>(null);
   const bootedProjectRef = useRef<string | null>(null);
   const webviewsRef = useRef(new Map<string, ElectronWebviewElement | null>());
   const [agentHighlightTabId, setAgentHighlightTabId] = useState<string | null>(null);
@@ -236,11 +238,8 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
     openTab(DEFAULT_START_URL);
   }, [openTab]);
 
-  const handleCloseTab = useCallback(
-    (event: MouseEvent, tabId: string) => {
-      event.stopPropagation();
-      const protection = guestProtectionReason(guestProtection.get(tabId));
-      if (residentIds.includes(tabId) && protection && !window.confirm(uiText('projects.work.browser.close.protected', { value0: protection }))) return;
+  const closeTab = useCallback(
+    (tabId: string) => {
       setTabsSnapshot((current) => {
         if (current.length <= 1) return current;
         const index = current.findIndex((tab) => tab.id === tabId);
@@ -255,7 +254,20 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
         return next;
       });
     },
-    [activeTabId, persistTabs, guestProtection, residentIds],
+    [activeTabId, persistTabs],
+  );
+
+  const handleCloseTab = useCallback(
+    (event: MouseEvent, tabId: string) => {
+      event.stopPropagation();
+      const protection = guestProtectionReason(guestProtection.get(tabId));
+      if (residentIds.includes(tabId) && protection) {
+        setPendingClose({ tabId, protection });
+        return;
+      }
+      closeTab(tabId);
+    },
+    [closeTab, guestProtection, residentIds],
   );
 
   const syncTabRegistry = useCallback(
@@ -527,6 +539,21 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
     />
   );
 
+  const closeConfirm = (
+    <ConfirmDialog
+      isOpen={pendingClose !== null}
+      title={uiText('components.close.7b2006')}
+      message={pendingClose ? uiText('projects.work.browser.close.protected', { value0: pendingClose.protection }) : ''}
+      confirmLabel={uiText('components.close.7b2006')}
+      onConfirm={() => {
+        const pending = pendingClose;
+        setPendingClose(null);
+        if (pending) closeTab(pending.tabId);
+      }}
+      onCancel={() => setPendingClose(null)}
+    />
+  );
+
   if (layout === 'surface') {
     // Fase 4 (inverted laterality): the webview + tabs are the central
     // protagonist; the navigation/favorites controls own the right panel.
@@ -550,6 +577,7 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
             </aside>
           </ResizableWorkSidePanel>
         </SidebarSlide>
+        {closeConfirm}
       </>
     );
   }
@@ -561,6 +589,7 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
       <div style={workSidePanelToolbarStyle} role="toolbar" aria-label={uiText('projects.work.browser.toolbar.a8c30d')}>
         {toolbar}
       </div>
+      {closeConfirm}
     </section>
   );
 }

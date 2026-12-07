@@ -5,11 +5,11 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { DataSource } from 'typeorm';
-import { CloudArtifactEntity } from '@/server/api/cloud/domain/entities/cloud-execution.entity';
-import { CloudAuditEventEntity } from '@/server/api/cloud/domain/entities/operations.entity';
-import { CloudArtifactPublishingService } from '@/server/api/cloud/domain/services/cloud-artifact-publishing.service';
-import { createConfiguredSecretVault } from '@/server/api/cloud/domain/services/secret-vault.factory';
-import { CloudPublishedBundleStore } from '@/server/api/cloud/outbound/cloud-published-bundle.store';
+import { createConfiguredSecretVault } from '@/server/api/shared/secrets/secret-vault.factory';
+import { CloudArtifactEntity } from '@/server/apps/coding-agents/cloud/domain/entities/cloud-execution.entity';
+import { CloudAuditEventEntity } from '@/server/apps/coding-agents/cloud/domain/entities/operations.entity';
+import { CloudArtifactPublishingService } from '@/server/apps/coding-agents/cloud/domain/services/cloud-artifact-publishing.service';
+import { CloudPublishedBundleStore } from '@/server/apps/coding-agents/cloud/outbound/cloud-published-bundle.store';
 import { packHarnessDirectory, resolveRuntimeFromHarnessBundle, unpackHarnessBundle } from '@/server/shared/cloud/cloud-lilka-bundle';
 
 function required(name: string) {

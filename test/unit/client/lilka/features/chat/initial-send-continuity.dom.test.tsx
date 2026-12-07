@@ -75,10 +75,18 @@ const queryUtils = {
     queryConversationMessagesPage: { reset: async () => {} },
     queryTaskMessagesPage: { reset: async () => {} },
   },
+  goalRouter: { queryGoal: { invalidate: async () => {} } },
 };
 mock.module('@/client/lilka/service', () => ({
+  codingAgentsTrpc: { cloudTasks: { subscribeAgencyCloudTasks: { useSubscription: () => ({ data: null, error: null, status: 'idle' }) } } },
+  codingAgentsTrpcClient: { cloudTasks: { subscribeAgencyCloudTasks: { subscribe: () => ({ unsubscribe() {} }) } } },
   trpc: {
     useUtils: () => queryUtils,
+    goalRouter: {
+      queryGoal: { useQuery: () => ({ data: null, isLoading: false, error: null }) },
+      updateGoalStatus: { useMutation: () => ({ mutate: () => {}, isPending: false }) },
+      clearGoal: { useMutation: () => ({ mutate: () => {}, isPending: false }) },
+    },
     agentRouter: { queryAgentById: { useQuery: () => ({ data: { id: 'agent-1', name: 'ACP' }, isLoading: false }) } },
     conversationRouter: {
       queryConversationById: { useQuery: () => ({ data: { kind: 'agent', targetId: 'agent-1', messages: history }, isLoading: history.length === 0 }) },

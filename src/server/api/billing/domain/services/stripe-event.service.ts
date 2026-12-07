@@ -3,6 +3,7 @@ import { PaymentProviderContract } from '../contracts/payment-provider.contract'
 import type { BillingEventEntity } from '../entities/billing-event.entity';
 import type { SubscriptionStatus } from '../entities/billing-subscription.entity';
 import { BillingRepository } from '../repositories/billing.repository';
+import { planCodeForStripePrice } from './stripe-price-plan';
 
 const MAX_EVENT_ATTEMPTS = 5;
 
@@ -77,7 +78,8 @@ export class StripeEventService {
         await this.billing.upsertProviderSubscription({
           tenantId: parsed.tenantId,
           providerSubscriptionId: String(parsed.object.id),
-          planCode: 'pro',
+          planCode: planCodeForStripePrice(String((parsed.object.items as { data?: Array<{ price?: { id?: string } }> })?.data?.[0]?.price?.id ?? '')),
+          quantity: Number((parsed.object.items as { data?: Array<{ quantity?: number }> })?.data?.[0]?.quantity ?? 1),
           status: this.mapStatus(String(parsed.object.status)),
           providerCreatedAt: parsed.createdAt,
           periodEnd: parsed.object.current_period_end ? new Date(Number(parsed.object.current_period_end) * 1000) : null,

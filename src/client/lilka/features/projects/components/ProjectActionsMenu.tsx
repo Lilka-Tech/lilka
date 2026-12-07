@@ -1,8 +1,9 @@
-import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { ProjectForm, type ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
+import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
 
@@ -50,7 +51,7 @@ const menuStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 2,
-  zIndex: 60,
+  zIndex: 'var(--lk-z-dropdown)' as CSSProperties['zIndex'],
 };
 
 const menuItemStyle: CSSProperties = {
@@ -69,41 +70,7 @@ const menuItemStyle: CSSProperties = {
   textAlign: 'left',
 };
 
-const editOverlayStyle: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  zIndex: 1200,
-  display: 'grid',
-  placeItems: 'center',
-  background: 'oklch(0.12 0.01 300 / 0.62)',
-  padding: 16,
-  overflow: 'auto',
-};
-
-const editCardStyle: CSSProperties = {
-  width: 'min(540px, calc(100vw - 32px))',
-  maxHeight: 'calc(100dvh - 32px)',
-  overflow: 'auto',
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 12,
-  display: 'flex',
-  flexDirection: 'column',
-  boxShadow: 'var(--lk-sh-pop)',
-};
-
-const editHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 12,
-  padding: '14px 16px',
-  borderBottom: '1px solid var(--lk-divider)',
-  background: 'var(--lk-panel)',
-};
-
 const editBodyStyle: CSSProperties = {
-  padding: 16,
   background: 'var(--lk-panel)',
 };
 
@@ -119,7 +86,6 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
   const [editOpen, setEditOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const titleId = useId();
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -235,55 +201,20 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
         </div>
       )}
 
-      {editOpen && (
-        <div style={editOverlayStyle}>
-          <button
-            type="button"
-            aria-label={uiText('projects.close.editor.d40f3e')}
-            tabIndex={-1}
-            onClick={() => setEditOpen(false)}
-            style={{ position: 'absolute', inset: 0, cursor: 'default', border: 0, background: 'transparent' }}
+      <Dialog open={editOpen} onClose={() => setEditOpen(false)} pending={update.isPending} width={540} title={uiText('projects.edit.project.69d197')}>
+        <div style={editBodyStyle}>
+          <ProjectForm
+            initialValues={{
+              name: project.name,
+              description: project.description ?? '',
+              localFolderPath: project.localFolderPath ?? '',
+              recordingsTtlDays: project.recordingsTtlDays ?? null,
+            }}
+            onSubmit={handleEditSubmit}
+            onCancel={() => setEditOpen(false)}
           />
-          <section style={{ ...editCardStyle, position: 'relative', zIndex: 1 }} role="dialog" aria-modal="true" aria-labelledby={titleId}>
-            <div style={editHeaderStyle}>
-              <div id={titleId} style={{ minWidth: 0, fontSize: 14, fontWeight: 700, lineHeight: 1.35, color: 'var(--lk-fg)' }}>
-                {uiText('projects.edit.project.69d197')}
-              </div>
-              <button
-                type="button"
-                aria-label={uiText('projects.close.editor.d40f3e')}
-                onClick={() => setEditOpen(false)}
-                style={{
-                  display: 'grid',
-                  placeItems: 'center',
-                  width: 28,
-                  height: 28,
-                  border: '1px solid transparent',
-                  borderRadius: 6,
-                  background: 'transparent',
-                  color: 'var(--lk-fg-3)',
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                }}
-              >
-                <Icon name="X" size="sm" />
-              </button>
-            </div>
-            <div style={editBodyStyle}>
-              <ProjectForm
-                initialValues={{
-                  name: project.name,
-                  description: project.description ?? '',
-                  localFolderPath: project.localFolderPath ?? '',
-                  recordingsTtlDays: project.recordingsTtlDays ?? null,
-                }}
-                onSubmit={handleEditSubmit}
-                onCancel={() => setEditOpen(false)}
-              />
-            </div>
-          </section>
         </div>
-      )}
+      </Dialog>
 
       <ConfirmDialog
         isOpen={confirmOpen}

@@ -22,7 +22,7 @@ const breadcrumbStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 4,
-  padding: '8px 20px',
+  padding: '4px 16px',
   fontSize: 11,
   color: 'var(--lk-fg-3)',
   flexShrink: 0,
@@ -39,7 +39,7 @@ const headerStyle: CSSProperties = {
   alignItems: 'flex-start',
   justifyContent: 'space-between',
   gap: 16,
-  padding: '16px 20px 12px',
+  padding: '10px 16px 8px',
   flexShrink: 0,
   borderBottom: '1px solid var(--lk-border)',
   background: 'var(--lk-bg)',
@@ -54,8 +54,8 @@ const headerLeftStyle: CSSProperties = {
 };
 
 const headerNameStyle: CSSProperties = {
-  fontSize: 16,
-  fontWeight: 700,
+  fontSize: 14,
+  fontWeight: 600,
   color: 'var(--lk-fg)',
   lineHeight: 1.3,
   overflow: 'hidden',
@@ -94,7 +94,7 @@ const sectionNavStyle: CSSProperties = {
   minWidth: 160,
   display: 'flex',
   flexDirection: 'column',
-  padding: '12px 8px',
+  padding: '8px 6px',
   overflowY: 'auto',
   flexShrink: 0,
   borderRight: '1px solid var(--lk-border)',
@@ -147,10 +147,10 @@ const contentInnerStyle: CSSProperties = {
   width: '100%',
   maxWidth: 900,
   marginInline: 'auto',
-  padding: 20,
+  padding: 16,
   display: 'flex',
   flexDirection: 'column',
-  gap: 20,
+  gap: 16,
 };
 
 // --- Types ---

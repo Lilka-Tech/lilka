@@ -11,7 +11,7 @@ export class HarnessInterruptedError extends Error {
 export async function runWithHarnessSignals(operation, { target = process } = {}) {
   if (typeof operation !== 'function' || !target?.on || !target?.removeListener) throw new TypeError('Harness operation and signal target required');
   const controller = new AbortController();
-  const handlers = Object.fromEntries(['SIGINT', 'SIGTERM'].map(signal => [signal, () => controller.abort(new HarnessInterruptedError(signal))]));
+  const handlers = Object.fromEntries(['SIGINT', 'SIGTERM'].map((signal) => [signal, () => controller.abort(new HarnessInterruptedError(signal))]));
   for (const [signal, handler] of Object.entries(handlers)) target.on(signal, handler);
   try {
     const result = await operation({ signal: controller.signal });

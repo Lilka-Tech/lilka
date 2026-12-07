@@ -8,11 +8,8 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, EntitySubscriberInterface, InsertEvent, QueryRunner, RemoveEvent, UpdateEvent } from 'typeorm';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { HarnessLocationResolver } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
-import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/harness-filesystem.store';
-import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
 import { PortableDatabaseHistoryImporter } from '@/server/lilka/harness/history/portable-database-history-importer.service';
 import { PortableDatabaseHistoryProjector } from '@/server/lilka/harness/history/portable-database-history-projector.service';
-import { PortableSnapshotHistoryProjector } from '@/server/lilka/harness/history/portable-snapshot-history-projector.service';
 import { PortableManifestStore } from '@/server/lilka/harness/portable/portable-manifest.store';
 import { withPortableRootLock } from '@/server/lilka/harness/portable/portable-root-lock';
 import { PortableSyncStateService } from '@/server/lilka/harness/portable/portable-sync-state.service';
@@ -84,7 +81,6 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
   private timer?: ReturnType<typeof setInterval>;
   private pollTimer?: ReturnType<typeof setInterval>;
   private readonly portableFingerprints = new Map<string, string>();
-  private readonly legacyProjectionStates = new Map<string, { fingerprint: string; mutationVersion: number }>();
   private running = false;
   private stopped = false;
   private rerun = false;
@@ -102,12 +98,9 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
   constructor(
     private readonly projects: ProjectRepository,
     private readonly snapshots: BuildProjectSnapshotUseCase,
-    private readonly filesystem: HarnessFilesystemStore,
     private readonly location: HarnessLocationResolver,
-    private readonly migration: HarnessMigrationService,
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(HarnessProjectionRefreshService.name) private readonly logger: PinoLogger,
-    @Optional() private readonly portableHistory?: PortableSnapshotHistoryProjector,
     @Optional() private readonly portableDatabaseHistory?: PortableDatabaseHistoryProjector,
     @Optional() private readonly portableConfigurationReconciliation?: PortableConfigurationReconciliationService,
     @Optional() private readonly portableManifests?: PortableManifestStore,
@@ -176,7 +169,6 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     this.failureBackoff.clear();
     this.mutationVersions.clear();
     this.portableFingerprints.clear();
-    this.legacyProjectionStates.clear();
     this.activeTransactions.clear();
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
@@ -323,8 +315,6 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
   ): Promise<boolean> {
     if (this.shouldAbort()) return true;
     if (!this.isProjectInScope(project, context.projectIds)) return false;
-    const harnessRoot = this.projectHarnessRoot(project);
-    if (!harnessRoot) return false;
     const attempt = {
       backoff: this.failureBackoff.get(project.id),
       mutationVersion: this.projectMutationVersion(project.id),
@@ -332,10 +322,8 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       epoch: context.epoch,
     };
     const portable = await this.resolvePortableRoot(project);
-    if (portable && this.isPortableProjection(portable)) {
-      return this.refreshPortableProject(project, portable, { ...attempt, projectIds: context.projectIds, localInvalidation: context.localInvalidation });
-    }
-    return this.refreshLegacyProject(project, harnessRoot, attempt, context.localInvalidation || Boolean(context.projectIds?.has(project.id)));
+    if (!portable || !this.isPortableProjection(portable)) return false;
+    return this.refreshPortableProject(project, portable, { ...attempt, projectIds: context.projectIds, localInvalidation: context.localInvalidation });
   }
 
   private isProjectInScope(project: ProjectEntity, projectIds?: Set<string>): boolean {
@@ -343,14 +331,6 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     if (isHomeProjectPath(project.localFolderPath)) return false;
     if (!project.localFolderPath?.trim() && !project.harnessRepositoryPath?.trim()) return false;
     return project.harnessSharingEnabled && project.harnessAdoptionStatus === 'adopted';
-  }
-
-  private projectHarnessRoot(project: ProjectEntity): string | null {
-    try {
-      return this.location.resolveForProject(project).harnessRoot;
-    } catch {
-      return null;
-    }
   }
 
   private resolvePortableRoot(project: ProjectEntity): Promise<ResolvedPortableRoot | null> {
@@ -462,11 +442,8 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
   private async projectPortableHistory(project: ProjectEntity, portable: ResolvedPortableRoot): Promise<void> {
     const localRoot = join(resolveLilkaDataDirectory(), 'portable', project.id);
     if (this.portableHistoryImport) await this.portableHistoryImport.importProject(portable.root, localRoot, project.id);
-    if (this.portableDatabaseHistory) await this.portableDatabaseHistory.projectProject(portable.root, project.id);
-    else {
-      if (!this.portableHistory) throw new Error('Portable history projector is unavailable');
-      await this.portableHistory.project(portable.root, await this.snapshots.execute(project.id));
-    }
+    if (!this.portableDatabaseHistory) throw new Error('Portable history projector is unavailable');
+    await this.portableDatabaseHistory.projectProject(portable.root, project.id);
     if (this.portableHistoryImport) await this.portableHistoryImport.importProject(portable.root, localRoot, project.id);
   }
 
@@ -475,38 +452,6 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     const fingerprint = await this.portableFingerprint(portable.root).catch(() => undefined);
     this.registerFailure(project.id, fingerprint, mutationVersion);
     this.logger.warn(`projectId="${project.id}" portable history projection failed: ${this.message(error)}`);
-  }
-
-  private async refreshLegacyProject(project: ProjectEntity, harnessRoot: string, attempt: ProjectionAttempt, invalidated = false): Promise<boolean> {
-    try {
-      const fingerprint = await this.legacyFingerprint(harnessRoot);
-      const previous = this.legacyProjectionStates.get(project.id);
-      if (!invalidated && previous?.fingerprint === fingerprint && previous.mutationVersion === attempt.mutationVersion) return false;
-      const snapshot = await this.prepareLegacyRefresh(project, harnessRoot, attempt);
-      if (!snapshot) return false;
-      if (this.shouldAbort()) return true;
-      if (this.projectionTransactionChanged(project.id, attempt.mutationVersion)) return false;
-      await this.projectionContext.run(true, () => this.migration.migrateV4(harnessRoot, snapshot, project.id));
-      this.legacyProjectionStates.set(project.id, {
-        fingerprint: await this.legacyFingerprint(harnessRoot),
-        mutationVersion: this.projectMutationVersion(project.id),
-      });
-      this.failureBackoff.delete(project.id);
-    } catch (error) {
-      this.registerFailure(project.id);
-      this.logger.warn(`projectId="${project.id}" Harness projection refresh failed: ${this.message(error)}`);
-    }
-    return false;
-  }
-
-  private async prepareLegacyRefresh(project: ProjectEntity, harnessRoot: string, attempt: ProjectionAttempt) {
-    const { backoff, mutationVersion, now } = attempt;
-    if (backoff && backoff.until > now && backoff.mutationVersion === mutationVersion) return null;
-    if (!(await this.filesystem.isConfigured(harnessRoot))) return null;
-    const current = await this.projects.findById(project.id);
-    if (!current?.harnessSharingEnabled || current.harnessAdoptionStatus !== 'adopted') return null;
-    await this.filesystem.readManifest(harnessRoot);
-    return this.snapshots.execute(project.id);
   }
 
   /** Record an exponentially growing cooldown so a persistently failing project stops looping. */
@@ -576,28 +521,6 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       'knowledge',
     ])
       await visit(join(root, path));
-    return hash.digest('hex');
-  }
-
-  private async legacyFingerprint(root: string): Promise<string> {
-    const hash = createHash('sha256');
-    const visit = async (path: string): Promise<void> => {
-      const stats = await lstat(path, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
-        if (error.code === 'ENOENT') return null;
-        throw error;
-      });
-      if (!stats) {
-        hash.update(`${path}:missing\n`);
-        return;
-      }
-      if (stats.isDirectory()) {
-        for (const entry of (await readdir(path)).sort()) {
-          if (entry.endsWith('.lock') || entry.endsWith('.tmp')) continue;
-          await visit(join(path, entry));
-        }
-      } else hash.update(`${path}:${stats.ino}:${stats.size}:${stats.mtimeNs}:${stats.ctimeNs}\n`);
-    };
-    for (const path of ['manifest.yaml', 'workspace.yaml', 'resources', 'events']) await visit(join(root, path));
     return hash.digest('hex');
   }
 }

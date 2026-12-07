@@ -12,9 +12,9 @@
       "source": {
         "kind": "github",
         "owner": "Lilka-Tech",
-        "repo": "lilka-marketplace",
+        "repo": "lilka",
         "ref": "8bc1b4bfc1ac132262cee30f11fcd1e70abbd7e2",
-        "path": "packages/free/agents/general-assistant",
+        "path": "src/assets/marketplace/packages/free/agents/general-assistant",
         "format": "auto"
       },
       "digest": "sha256:53790f224152d808e3bbf82c181129b5bb5e0e131e986207f5d3a7ae1a3efbbc",

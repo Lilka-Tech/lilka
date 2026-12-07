@@ -45,7 +45,7 @@ export class QuerySkillUsagesUseCase {
         consumerType: 'agency',
         consumerId: step.agency.id,
         consumerName: step.agency.name,
-        projectId: step.agency.projectId ?? step.agency.originProjectId ?? null,
+        projectId: step.agency.projectId ?? null,
         viaAgentIds: [...viaAgentIds],
       });
     }

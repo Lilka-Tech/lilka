@@ -99,17 +99,14 @@ interface PaidFeature {
   description: string;
 }
 
-function proBenefits(): string[] {
+function organizationBenefits(): string[] {
   return [
     uiText('subscription.benefit.everything.in.plus.a1f206'),
+    uiText('subscription.benefit.cloud.agencies.a1f202'),
     uiText('subscription.benefit.managed.secrets.a1f207'),
     uiText('subscription.benefit.secret.sharing.a1f208'),
     uiText('subscription.benefit.webhook.triggers.a1f201'),
   ];
-}
-
-function plusBenefits(): string[] {
-  return [uiText('subscription.benefit.cloud.agencies.a1f202')];
 }
 
 function freeBenefits(): string[] {
@@ -161,8 +158,6 @@ export function HarnessSubscriptionContent() {
   };
 
   const { isPaid, isLoading, isError, plan } = subscription;
-  const isPlus = plan === 'plus';
-  const isPro = plan === 'pro';
 
   return (
     <div style={rootStyle}>
@@ -175,8 +170,8 @@ export function HarnessSubscriptionContent() {
         </InlineStatus>
       ) : null}
 
-      <CurrentPlan isPaid={isPaid} isLoading={isLoading} isPlus={isPlus} isPro={isPro} plan={plan} />
-      <PlanCards isPaid={isPaid} isPlus={isPlus} isPro={isPro} pendingAction={pendingAction} onAction={runAction} />
+      <CurrentPlan isPaid={isPaid} isLoading={isLoading} plan={plan} />
+      <PlanCards isPaid={isPaid} pendingAction={pendingAction} onAction={runAction} />
 
       {actionError ? (
         <InlineStatus tone="error" compact>
@@ -189,27 +184,15 @@ export function HarnessSubscriptionContent() {
   );
 }
 
-function CurrentPlan({
-  isPaid,
-  isLoading,
-  isPlus,
-  isPro,
-  plan,
-}: {
-  isPaid: boolean;
-  isLoading: boolean;
-  isPlus: boolean;
-  isPro: boolean;
-  plan: string | null;
-}) {
+function CurrentPlan({ isPaid, isLoading, plan }: { isPaid: boolean; isLoading: boolean; plan: string | null }) {
   const planLabel = isLoading
     ? uiText('components.loading.bca482')
-    : isPlus
-      ? uiText('subscription.plan.plus.a1f260')
-      : isPro
-        ? uiText('subscription.plan.pro.a1f232')
+    : plan === 'enterprise'
+      ? uiText('subscription.plan.enterprise')
+      : plan === 'team' || plan === 'plus' || plan === 'pro'
+        ? uiText('subscription.plan.organization')
         : uiText('subscription.plan.free.a1f233');
-  const isNamedPlan = plan === 'free' || plan === 'pro' || plan === 'plus';
+  const isNamedPlan = plan === 'free' || plan === 'team' || plan === 'enterprise' || plan === 'plus' || plan === 'pro';
   return (
     <div
       style={{
@@ -228,22 +211,17 @@ function CurrentPlan({
 
 function PlanCards({
   isPaid,
-  isPlus,
-  isPro,
   pendingAction,
   onAction,
 }: {
   isPaid: boolean;
-  isPlus: boolean;
-  isPro: boolean;
   pendingAction: 'checkout' | 'portal' | null;
   onAction: (action: 'checkout' | 'portal') => Promise<void>;
 }) {
   return (
     <div style={planGridStyle}>
       <FreePlanCard active={!isPaid} />
-      <PlusPlanCard active={isPlus} />
-      <ProPlanCard active={isPro} isPaid={isPaid} pendingAction={pendingAction} onAction={onAction} />
+      <OrganizationPlanCard active={isPaid} isPaid={isPaid} pendingAction={pendingAction} onAction={onAction} />
     </div>
   );
 }
@@ -251,14 +229,7 @@ function PlanCards({
 function FreePlanCard({ active }: { active: boolean }) {
   return (
     <article style={active ? planCardActiveStyle : planCardStyle} aria-label={uiText('subscription.plan.free.a1f233')}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-        }}
-      >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <strong style={{ fontSize: 14 }}>{uiText('subscription.plan.free.a1f233')}</strong>
         {active ? <Chip tone="ok">{uiText('subscription.current.badge.a1f234')}</Chip> : null}
       </div>
@@ -277,37 +248,7 @@ function FreePlanCard({ active }: { active: boolean }) {
   );
 }
 
-function PlusPlanCard({ active }: { active: boolean }) {
-  return (
-    <article style={active ? planCardActiveStyle : planCardStyle} aria-label={uiText('subscription.plan.plus.a1f260')}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-        }}
-      >
-        <strong style={{ fontSize: 14 }}>{uiText('subscription.plan.plus.a1f260')}</strong>
-        {active ? <Chip tone="ok">{uiText('subscription.current.badge.a1f234')}</Chip> : null}
-      </div>
-      <div>
-        <span style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.5, color: 'var(--lk-fg-3)' }}>{uiText('subscription.w12.pricing.pending')}</span>
-      </div>
-      <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{uiText('subscription.plan.plus.tagline.a1f262')}</p>
-      <ul style={benefitListStyle}>
-        {plusBenefits().map((benefit) => (
-          <li key={benefit} style={benefitRowStyle}>
-            <Icon name="Check" size="sm" style={{ marginTop: 2, color: 'var(--lk-fg-3)' }} />
-            <span>{benefit}</span>
-          </li>
-        ))}
-      </ul>
-    </article>
-  );
-}
-
-function ProPlanCard({
+function OrganizationPlanCard({
   active,
   isPaid,
   pendingAction,
@@ -319,24 +260,17 @@ function ProPlanCard({
   onAction: (action: 'checkout' | 'portal') => Promise<void>;
 }) {
   return (
-    <article style={active ? planCardActiveStyle : planCardStyle} aria-label={uiText('subscription.plan.pro.a1f232')}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-        }}
-      >
-        <strong style={{ fontSize: 14 }}>{uiText('subscription.plan.pro.a1f232')}</strong>
+    <article style={active ? planCardActiveStyle : planCardStyle} aria-label={uiText('subscription.plan.organization')}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <strong style={{ fontSize: 14 }}>{uiText('subscription.plan.organization')}</strong>
         {active ? <Chip tone="ok">{uiText('subscription.current.badge.a1f234')}</Chip> : <Chip tone="accent">{uiText('subscription.recommended.a1f236')}</Chip>}
       </div>
       <div>
         <span style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.5, color: 'var(--lk-fg-3)' }}>{uiText('subscription.w12.pricing.pending')}</span>
       </div>
-      <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{uiText('subscription.plan.pro.tagline.a1f263')}</p>
+      <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{uiText('subscription.plan.organization.tagline')}</p>
       <ul style={benefitListStyle}>
-        {proBenefits().map((benefit) => (
+        {organizationBenefits().map((benefit) => (
           <li key={benefit} style={benefitRowStyle}>
             <Icon name="Check" size="sm" style={{ marginTop: 2, color: 'var(--lk-accent)' }} />
             <span>{benefit}</span>
@@ -356,7 +290,7 @@ function ProPlanCard({
             disabled={pendingAction !== null}
             onClick={() => void onAction('checkout')}
           >
-            {pendingAction === 'checkout' ? uiText('components.loading.bca482') : uiText('subscription.subscribe.to.pro.a1f240')}
+            {pendingAction === 'checkout' ? uiText('components.loading.bca482') : uiText('subscription.subscribe.to.organization')}
           </Button>
         )}
       </div>

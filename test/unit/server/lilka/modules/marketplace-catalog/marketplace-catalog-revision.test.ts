@@ -11,13 +11,13 @@ it('pins official index and skills to a shared immutable revision and preserves 
   try {
     const [index, skills] = await Promise.all(
       ['index', 'skills'].map((name) =>
-        resolveMarketplaceCatalogRevision(`https://raw.githubusercontent.com/Lilka-Tech/lilka-marketplace/main/catalog/${name}.json`),
+        resolveMarketplaceCatalogRevision(`https://raw.githubusercontent.com/Lilka-Tech/lilka/main/src/assets/marketplace/catalog/${name}.json`),
       ),
     );
     expect(calls).toHaveLength(1);
-    expect(index).toContain(`/${'a'.repeat(40)}/catalog/index.json`);
-    expect(skills).toContain(`/${'a'.repeat(40)}/catalog/skills.json`);
-    expect(new URL('../metadata/snapshot.json', index).pathname).toBe(`/Lilka-Tech/lilka-marketplace/${'a'.repeat(40)}/metadata/snapshot.json`);
+    expect(index).toContain(`/${'a'.repeat(40)}/src/assets/marketplace/catalog/index.json`);
+    expect(skills).toContain(`/${'a'.repeat(40)}/src/assets/marketplace/catalog/skills.json`);
+    expect(new URL('../metadata/snapshot.json', index).pathname).toBe(`/Lilka-Tech/lilka/${'a'.repeat(40)}/src/assets/marketplace/metadata/snapshot.json`);
     expect(await resolveMarketplaceCatalogRevision('https://fixture.invalid/catalog/index.json')).toBe('https://fixture.invalid/catalog/index.json');
     expect(await resolveMarketplaceCatalogRevision(index)).toBe(index);
     expect(calls).toHaveLength(1);
@@ -30,7 +30,7 @@ it('rejects failed revision resolution without substituting unsigned data', asyn
   globalThis.fetch = (async () => new Response('', { status: 429 })) as typeof fetch;
   try {
     await expect(
-      resolveMarketplaceCatalogRevision('https://raw.githubusercontent.com/Lilka-Tech/lilka-marketplace/limited/catalog/index.json'),
+      resolveMarketplaceCatalogRevision('https://raw.githubusercontent.com/Lilka-Tech/lilka/limited/src/assets/marketplace/catalog/index.json'),
     ).rejects.toThrow('HTTP 429');
   } finally {
     globalThis.fetch = previous;

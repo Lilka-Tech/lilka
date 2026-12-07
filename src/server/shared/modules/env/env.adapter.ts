@@ -38,6 +38,14 @@ export class EnvAdapter {
     return this.configService.getOrThrow<AppEnv>('NODE_ENV') === AppEnv.PRD;
   }
 
+  get nodeEnv(): AppEnv {
+    return this.configService.getOrThrow<AppEnv>('NODE_ENV');
+  }
+
+  get goalBootResumeEnabled(): boolean {
+    return this.configService.get<boolean>('LILKA_GOAL_BOOT_RESUME') ?? true;
+  }
+
   get databaseUrl(): string {
     return this.configService.getOrThrow<string>('DATABASE_URL');
   }

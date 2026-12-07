@@ -82,8 +82,8 @@ describe('Marketplace catalog v2 integration', () => {
     expect(entry).toBeDefined();
     if (!entry || !('source' in entry)) throw new Error('Expected v2 catalog entry');
     expect(entry.source.owner).toBe('Lilka-Tech');
-    expect(entry.source.repo).toBe('lilka-marketplace');
-    expect(entry.source.path).toContain('packages/free/agents/general-assistant');
+    expect(entry.source.repo).toBe('lilka');
+    expect(entry.source.path).toContain('src/assets/marketplace/packages/free/agents/general-assistant');
   });
   it('bounds a stalled catalog request and falls back to the last validated cache', async () => {
     const expected = await catalog.browse({ query: '', limit: 50 });

@@ -72,7 +72,7 @@ export class ProjectRouter {
   @Mutation({ input: CreateProjectInputSchema, output: ProjectOutputSchema })
   async createProject(@Ctx() ctx: MarketplaceContextData, @Input() input: CreateProjectInput) {
     this.logger.info(`Creating project name="${input.name}"`);
-    const { userId, tenantId } = await this.currentTenant.require(ctx, 'resources:write');
+    const { userId, tenantId } = await this.currentTenant.require(ctx);
     const project = await this.createProjectUseCase.execute(userId, toCreateProjectCommand(input), tenantId);
     return toProjectOutput(project);
   }
@@ -80,7 +80,7 @@ export class ProjectRouter {
   @Query({ output: ProjectOutputSchema.array() })
   async listMyProjects(@Ctx() ctx: MarketplaceContextData) {
     this.logger.info('Listing my projects');
-    const { userId } = await this.currentTenant.require(ctx, 'resources:read');
+    const { userId } = await this.currentTenant.require(ctx);
     const projects = await this.listMyProjectsUseCase.execute(userId);
     return toProjectListOutput(projects);
   }
@@ -88,7 +88,7 @@ export class ProjectRouter {
   @Query({ input: QueryProjectByIdInputSchema, output: ProjectOutputSchema })
   async queryProjectById(@Ctx() ctx: MarketplaceContextData, @Input() id: QueryProjectByIdInput) {
     this.logger.info(`Querying project id=${id}`);
-    const { userId } = await this.currentTenant.require(ctx, 'resources:read');
+    const { userId } = await this.currentTenant.require(ctx);
     const project = await this.queryProjectByIdUseCase.execute(userId, id);
     return toProjectOutput(project);
   }
@@ -173,7 +173,7 @@ export class ProjectRouter {
   @Mutation({ input: SyncProjectInputSchema, output: SyncResultSchema })
   async syncProject(@Ctx() ctx: MarketplaceContextData, @Input() input: SyncProjectInput) {
     this.logger.info(`Syncing project id=${input.id}`);
-    const { userId } = await this.currentTenant.require(ctx, 'resources:write');
+    const { userId } = await this.currentTenant.require(ctx);
     return this.syncProjectUseCase.execute(userId, toSyncProjectCommand(input));
   }
 }

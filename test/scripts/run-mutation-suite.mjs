@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import { changedFiles } from '../../scripts/ci/impact.mjs';
-import { mutationImpact } from '../../scripts/ci/mutation-impact.mjs';
+import { changedFiles } from '../../src/infrastructure/repo/scripts/ci/impact.mjs';
+import { mutationImpact } from '../../src/infrastructure/repo/scripts/ci/mutation-impact.mjs';
 
 const boundedEnv = {
   ...process.env,
@@ -26,7 +26,7 @@ if (impact.typescript) {
   console.log('[mutation-suite] Running TypeScript mutation (Stryker)…');
   runBounded('bunx', 'stryker', 'run', 'test/stryker.config.mjs');
 
-  runBounded('bun', 'scripts/ci/check-mutation.mjs');
+  runBounded('bun', 'src/infrastructure/repo/scripts/ci/check-mutation.mjs');
 }
 if (impact.native) {
   console.log('[mutation-suite] Running native harness-fs mutation (cargo-mutants)…');

@@ -77,7 +77,6 @@ const inputStyle: CSSProperties = {
   fontSize: 12.5,
   lineHeight: '20px',
   color: 'var(--lk-fg)',
-  outline: 'none',
   height: 34,
   flex: 1,
   boxSizing: 'border-box',

@@ -59,10 +59,10 @@ export function toRecordingResponse(entity: RecordingEntity): RecordingResponseT
 }
 
 // Reconstructed contracts: recording settings and transcripts.
-export const RecordingSettingsInput = z.object({ projectId: z.string() });
+export const RecordingSettingsInput = z.object({ projectId: UuidSchema });
 export const RecordingSettingsResponseSchema = z.object({ autoTranscribe: z.boolean(), recordingsDir: z.string().optional() });
-export const RecordingTranscriptInput = z.object({ id: z.string(), projectId: z.string() });
+export const RecordingTranscriptInput = z.object({ id: UuidSchema, projectId: UuidSchema });
 export const RecordingTranscriptResponseSchema = z.object({ content: z.string() });
-export const SaveRecordingTranscriptInput = z.object({ id: z.string(), projectId: z.string(), content: z.string() });
+export const SaveRecordingTranscriptInput = z.object({ id: UuidSchema, projectId: UuidSchema, content: z.string().max(10_000_000) });
 export const TranscribeRecordingResponseSchema = z.object({ status: z.string(), error: z.string().nullable().optional() });
-export const UpdateRecordingSettingsInput = z.object({ projectId: z.string(), autoTranscribe: z.boolean() });
+export const UpdateRecordingSettingsInput = z.object({ projectId: UuidSchema, autoTranscribe: z.boolean() });

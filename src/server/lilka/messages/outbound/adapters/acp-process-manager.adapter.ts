@@ -5,6 +5,7 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { spawnWindowsJob, type WindowsJobLaunch } from '@/server/shared/helpers/windows-job-process';
 import { prepareIsolatedAcpLaunch } from './acp-isolated-launch';
+import { acpProcessEnvironment } from './acp-process-environment';
 import { OwnedAcpProcessTree } from './owned-acp-process-tree';
 import { terminateAcpProcess } from './terminate-acp-process';
 
@@ -63,7 +64,7 @@ export class AcpProcessManager implements OnApplicationShutdown {
     const isolated = overrides?.isolatedEvaluation
       ? prepareIsolatedAcpLaunch(command, args, configuredEnv, overrides.isolatedEvaluation.cwd, overrides.isolatedEvaluation.publicationToolName)
       : null;
-    const env = isolated?.env ?? { ...process.env, ...configuredEnv };
+    const env = isolated?.env ?? acpProcessEnvironment(configuredEnv);
 
     this.logger.info(isolated ? 'Spawning isolated ACP process' : `Spawning ACP process: ${command} ${args.join(' ')}`);
 
@@ -107,6 +108,9 @@ export class AcpProcessManager implements OnApplicationShutdown {
       isolated?.cleanup();
       throw error;
     }
+    // Capacity belongs to a live process, not to a successful kill promise:
+    // release is idempotent, so a failed termination can never leak a slot.
+    child.once('exit', release);
     let ownedTree: OwnedAcpProcessTree | undefined;
     try {
       if (child.pid && process.platform !== 'win32') ownedTree = new OwnedAcpProcessTree(child);
@@ -157,9 +161,13 @@ export class AcpProcessManager implements OnApplicationShutdown {
     };
     // Synchronous abort callbacks retain their API and handle asynchronous cleanup errors.
     const kill = () => {
-      void terminate().catch((error) =>
-        this.logger.error(`ACP termination failed pid=${child.pid}: ${error instanceof Error ? error.message : String(error)}`),
-      );
+      void terminate().catch((error) => {
+        this.logger.error(`ACP termination failed pid=${child.pid}: ${error instanceof Error ? error.message : String(error)}`);
+        if (child.exitCode === null && child.signalCode === null) {
+          const retry = setTimeout(kill, 2_000);
+          retry.unref?.();
+        }
+      });
     };
 
     if (windowsJob)

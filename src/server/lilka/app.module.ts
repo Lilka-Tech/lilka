@@ -29,6 +29,7 @@ import { ConversationsModule } from './conversations/conversations.module';
 import { DesktopHealthController } from './desktop-health.controller';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FreeSetupModule } from './free-setup/free-setup.module';
+import { GoalsModule } from './goals/goals.module';
 import { HarnessModule } from './harness/harness.module';
 import { HooksModule } from './hooks/hooks.module';
 import { IconsModule } from './icons/icons.module';
@@ -139,6 +140,7 @@ const DomainModules = [
   UserSettingsModule,
   ConnectorsModule,
   FreeSetupModule,
+  GoalsModule,
 ];
 
 function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionErrorCause | null {

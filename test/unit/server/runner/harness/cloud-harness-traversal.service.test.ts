@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { CloudHarnessProgressPublisher } from '@/server/runner/harness/kernel/cloud-harness-progress.publisher';
-import { CloudHarnessTraversalService } from '@/server/runner/harness/kernel/cloud-harness-traversal.service';
+import { CloudHarnessProgressPublisher } from '@/server/apps/coding-agents/runner/harness/kernel/cloud-harness-progress.publisher';
+import { CloudHarnessTraversalService } from '@/server/apps/coding-agents/runner/harness/kernel/cloud-harness-traversal.service';
 
 describe('CloudHarnessTraversalService', () => {
   it('executes agent snapshots through shared kernel traversal', async () => {

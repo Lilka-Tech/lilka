@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { assertBudget, assertCoverage, lcovModules } from '../../../scripts/ci/budgets.mjs';
+import { assertBudget, assertCoverage, lcovModules } from '../../../src/infrastructure/repo/scripts/ci/budgets.mjs';
 
 test('bundle growth is bounded at five percent', () => {
   expect(() => assertBudget({ installer: 105 }, { installer: 100 }, 0.05)).not.toThrow();

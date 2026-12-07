@@ -1,9 +1,0 @@
-bun test v1.4.2 (744846f84)
-
-../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/default-aggregate-pressure.test.ts:
-(pass) default 32MiB aggregate binds simultaneous transcript, consumer, journal and dialogue owners without an override [34.08ms]
-
- 1 pass
- 0 fail
- 14 expect() calls
-Ran 1 test across 1 file. [281.00ms]

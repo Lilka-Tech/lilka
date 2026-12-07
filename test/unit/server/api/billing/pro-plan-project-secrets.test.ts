@@ -40,7 +40,7 @@ describe('Pro plan capabilities seed', () => {
 
       // currentPlan() triggers ensurePlans(), which seeds both Free and Pro.
       await repository.currentPlan('tenant-without-subscription');
-      const proPlan = await dataSource.getRepository(BillingPlanEntity).findOneByOrFail({ code: 'pro' });
+      const proPlan = await dataSource.getRepository(BillingPlanEntity).findOneByOrFail({ code: 'enterprise' });
 
       expect(proPlan.capabilities).toContain('project_secrets');
     } finally {
@@ -57,14 +57,14 @@ describe('Pro plan capabilities seed', () => {
       await repository.upsertProviderSubscription({
         tenantId: 'tenant-pro',
         providerSubscriptionId: 'sub_pro',
-        planCode: 'pro',
+        planCode: 'enterprise',
         status: 'active',
         providerCreatedAt: new Date(),
       });
 
       const plan = await repository.currentPlan('tenant-pro');
 
-      expect(plan.code).toBe('pro');
+      expect(plan.code).toBe('enterprise');
       expect(plan.capabilities).toContain('project_secrets');
     } finally {
       await dataSource.destroy();

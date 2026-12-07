@@ -64,7 +64,7 @@ describe('memory engine registry', () => {
     expect((await engines.ensureBinding(b)).binding.configuration.enabled).toBe(true);
   });
   it('persists each fresh project default with its own seeded agency instead of the foreign global ID', async () => {
-    await db.query('CREATE TABLE agency_entity (id TEXT PRIMARY KEY, projectId TEXT, originProjectId TEXT, name TEXT)');
+    await db.query('CREATE TABLE agency_entity (id TEXT PRIMARY KEY, projectId TEXT, name TEXT)');
     const firstAgency = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       secondAgency = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
     const second = {
@@ -72,8 +72,8 @@ describe('memory engine registry', () => {
       scope: { ...input.scope, id: '22222222-2222-4222-8222-222222222222' },
       project: { ...input.project!, id: '22222222-2222-4222-8222-222222222222' },
     };
-    await db.query('INSERT INTO agency_entity VALUES (?,?,?,?)', [firstAgency, input.scope.id, null, 'Memory Extraction']);
-    await db.query('INSERT INTO agency_entity VALUES (?,?,?,?)', [secondAgency, null, second.scope.id, 'Memory Extraction']);
+    await db.query('INSERT INTO agency_entity VALUES (?,?,?)', [firstAgency, input.scope.id, 'Memory Extraction']);
+    await db.query('INSERT INTO agency_entity VALUES (?,?,?)', [secondAgency, second.scope.id, 'Memory Extraction']);
     const first = await engines.ensureBinding(input),
       other = await engines.ensureBinding(second);
     expect(first.definition.ownerId).toBe(input.scope.id);

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import { ForbiddenException } from '@nestjs/common';
-import { AgencyCatalogEntryEntity } from '@server/api/agency-catalog/domain/entities/agency-catalog-entry.entity';
-import { DownloadAgencyUseCase } from '@server/api/agency-catalog/domain/use-cases/download-agency.use-case';
-import { BrowseAgencyCatalogOutputSchema } from '@server/api/agency-catalog/inbound/dtos/agency-catalog.dto';
-import { SkillCatalogEntryEntity } from '@server/api/skill-catalog/domain/entities/skill-catalog-entry.entity';
-import { DownloadSkillUseCase } from '@server/api/skill-catalog/domain/use-cases/download-skill.use-case';
-import { SkillCatalogListingOutputSchema } from '@server/api/skill-catalog/inbound/dtos/skill-catalog.dto';
+import { AgencyCatalogEntryEntity } from '@server/marketplace/agency-catalog/domain/entities/agency-catalog-entry.entity';
+import { DownloadAgencyUseCase } from '@server/marketplace/agency-catalog/domain/use-cases/download-agency.use-case';
+import { BrowseAgencyCatalogOutputSchema } from '@server/marketplace/agency-catalog/inbound/dtos/agency-catalog.dto';
+import { SkillCatalogEntryEntity } from '@server/marketplace/skill-catalog/domain/entities/skill-catalog-entry.entity';
+import { DownloadSkillUseCase } from '@server/marketplace/skill-catalog/domain/use-cases/download-skill.use-case';
+import { SkillCatalogListingOutputSchema } from '@server/marketplace/skill-catalog/inbound/dtos/skill-catalog.dto';
 import { createPinoLoggerMock } from '../../../../utils/logger.mock';
 
 function agency(overrides: Partial<AgencyCatalogEntryEntity> = {}): AgencyCatalogEntryEntity {

@@ -7,7 +7,7 @@ import type { TriggerExecutionEnvelope } from '@/server/lilka/triggers/domain/ty
 import { TaskStatus as TaskStatusEnum } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType as TaskTypeEnum } from '@/server/shared/enums/workflows/task-type.enum';
 import { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
-import type { AgentVersionSnapshot, StepExecutionRecord, TaskStatus, TaskType } from '../types/task.types';
+import type { AgentIdentitySnapshot, StepExecutionRecord, TaskStatus, TaskType } from '../types/task.types';
 
 @Entity()
 export class TaskEntity {
@@ -99,7 +99,7 @@ export class TaskEntity {
   stepExecutions?: StepExecutionRecord[] | null;
 
   @Column('simple-json', { nullable: true })
-  agentVersions?: AgentVersionSnapshot[] | null;
+  agentVersions?: AgentIdentitySnapshot[] | null;
 
   @Column('simple-json', { nullable: true })
   context?: { currentPath?: string; originConversationId?: string; originAgentId?: string } | null;

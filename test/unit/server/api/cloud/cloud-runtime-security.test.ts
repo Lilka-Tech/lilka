@@ -3,10 +3,10 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { DataSource } from 'typeorm';
-import { CloudOauthStateService } from '@/server/api/cloud/domain/services/oauth-state.service';
-import { EncryptedFileVault } from '@/server/api/cloud/domain/services/secret-vault.service';
-import { LocalCloudArtifactStore } from '@/server/api/cloud/outbound/local-cloud-artifact.store';
-import { LocalRunnerArtifactPublisher } from '@/server/runner/outbound/local-runner-artifact.publisher';
+import { EncryptedFileVault } from '@/server/api/shared/secrets/secret-vault.service';
+import { CloudOauthStateService } from '@/server/apps/coding-agents/cloud/domain/services/oauth-state.service';
+import { LocalCloudArtifactStore } from '@/server/apps/coding-agents/cloud/outbound/local-cloud-artifact.store';
+import { LocalRunnerArtifactPublisher } from '@/server/apps/coding-agents/runner/outbound/local-runner-artifact.publisher';
 
 const temporary: string[] = [];
 afterEach(async () => {

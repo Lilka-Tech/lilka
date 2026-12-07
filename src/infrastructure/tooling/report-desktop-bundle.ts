@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { brotliCompressSync, gzipSync, constants as zlibConstants } from 'node:zlib';
-import { assertBudget } from '../../../scripts/ci/budgets.mjs';
+import { assertBudget } from '../../../src/infrastructure/repo/scripts/ci/budgets.mjs';
 
 const root = path.resolve(process.cwd());
 const targets = ['dist', 'dist-lilka-runtime', 'src/client/lilka/dist-electron', 'dist-electron-out'];

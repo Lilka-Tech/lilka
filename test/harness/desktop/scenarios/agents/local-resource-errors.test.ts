@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import { findLocalResourceError } from '@/server/shared/helpers/local-resource-error';
-import { StreamCapacityError } from '@/server/shared/helpers/http/stream-resource-budget';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
 import { AiAdapter } from '@/server/lilka/messages/outbound/adapters/ai.adapter';
+import { StreamCapacityError } from '@/server/shared/helpers/http/stream-resource-budget';
+import { findLocalResourceError } from '@/server/shared/helpers/local-resource-error';
 
 test('capacity classifiers preserve bounded causes and prohibit provider fallback without blocking ordinary validation', () => {
   const original = new StreamCapacityError('Stream retained-byte budget exceeded: fixture');

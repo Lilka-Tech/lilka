@@ -1,2 +1,0 @@
-$ bun test/scripts/run-bounded-command.mjs bun --tsconfig-override tsconfig.json "/tmp/lilka-performance-audit-20261021/journal-probe.ts"
-Internal error: directory mismatch for directory "/Users/caleul/Documents/Work/Projects/lilka/tsconfig.json", fd 3. You don't need to do anything, but this indicates a bug.

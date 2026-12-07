@@ -132,6 +132,7 @@ import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-r
     ChangeTriggerStatusUseCase,
     FireEventTriggerUseCase,
     FireAgencyTaskCompleteTriggerUseCase,
+    ConversationResumeContract,
     IdleTimerRegistryContract,
     FileChangeHandlerContract,
     CronTickHandlerContract,

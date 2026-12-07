@@ -31,7 +31,6 @@ export const inputStyle: CSSProperties = {
   fontSize: 12,
   lineHeight: 1.4,
   color: 'var(--lk-fg)',
-  outline: 'none',
 };
 
 /** Multi-line fields need vertical padding; `inputStyle` keeps `paddingBlock: 0` for compact single-line controls. */

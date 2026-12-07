@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { IMPROVEMENT_MANAGER_AGENT_ID } from '@/server/shared/constants/improvement-manager.constants';
@@ -15,12 +14,6 @@ export { IMPROVEMENT_MANAGER_AGENT_ID } from '@/server/shared/constants/improvem
 export const IMPROVEMENT_MANAGER_AGENT_NAME = 'Improvement Manager';
 export const IMPROVEMENT_MANAGER_AGENT_DESCRIPTION =
   'System agent that learns demonstrated working methods, organizes reusable domain skills after inactivity, and proposes scoped agent prompt or agency flow improvements while keeping memory ownership separate.';
-
-const LEGACY_PROMPT_MARKERS = [
-  'You are the Improvement Manager, Lilka',
-  '## Core Philosophy: The Skill-First Architecture',
-  '## The Evidence Standard: Zero-Speculation',
-];
 
 @Injectable()
 export class ImprovementManagerAgentSeed {
@@ -73,13 +66,12 @@ export class ImprovementManagerAgentSeed {
   }
 }
 
+/** Exact signatures of the pre-versioned native prompt; customized prompts are left untouched. */
+const LEGACY_IMPROVEMENT_MANAGER_MARKERS = ['## Core Philosophy: The Skill-First Architecture', '## The Evidence Standard: Zero-Speculation'];
+
 export function shouldMigrateImprovementManagerPrompt(systemPrompt?: string | null): boolean {
   const prompt = systemPrompt?.trim() ?? '';
   if (!prompt) return true;
   if (prompt.includes(IMPROVEMENT_MANAGER_PROMPT_VERSION)) return false;
-  // The v6 upgrade must not overwrite user edits that retain the native headings.
-  if (prompt.includes('2026-10-05.learning-routing.v6')) {
-    return createHash('sha256').update(prompt).digest('hex') === '0e544894a2136ded88576e6c9845cab59affb026f5cf0388813a4983e8ff1de7';
-  }
-  return LEGACY_PROMPT_MARKERS.every((marker) => prompt.includes(marker));
+  return prompt.startsWith('You are the Improvement Manager') && LEGACY_IMPROVEMENT_MANAGER_MARKERS.every((marker) => prompt.includes(marker));
 }

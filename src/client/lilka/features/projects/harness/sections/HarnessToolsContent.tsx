@@ -117,6 +117,7 @@ export function HarnessToolsContent({ toast }: HarnessToolsContentProps) {
               variant="ghost"
               onClick={() => restoreDefaultTools.mutate({ overwriteExisting: false })}
               disabled={restoreDefaultTools.isPending}
+              aria-label={uiText('harness.tools.restoreDefaults')}
               title={uiText('harness.tools.restoreDefaults')}
             >
               <Icon name="Refresh" size="sm" />

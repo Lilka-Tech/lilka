@@ -79,9 +79,6 @@ export class SubagentDeliveryService implements OnModuleInit, OnModuleDestroy {
       await manager.query(
         'CREATE TABLE IF NOT EXISTS subagent_delivery_operation (id varchar PRIMARY KEY NOT NULL, callerConversationId varchar NOT NULL REFERENCES conversation_entity(id) ON DELETE CASCADE, subagentId varchar NOT NULL REFERENCES conversation_entity(id) ON DELETE CASCADE, principalId varchar NOT NULL, operationId varchar NOT NULL, inputHash varchar NOT NULL, receiptId varchar NOT NULL, ownerInstance varchar)',
       );
-      const columns = await manager.query('PRAGMA table_info(subagent_delivery_operation)');
-      if (!columns.some((column: { name: string }) => column.name === 'ownerInstance'))
-        await manager.query('ALTER TABLE subagent_delivery_operation ADD COLUMN ownerInstance varchar');
     });
     await this.operationSchema;
     return runSerializedTransaction(this.db, async (manager) => {

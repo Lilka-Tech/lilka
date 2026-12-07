@@ -9,6 +9,7 @@ import { WorkspacePreferencesProvider } from '@/client/lilka/contexts/WorkspaceP
 import { LoginPage } from '@/client/lilka/features/account/LoginPage';
 import { BackgroundProvider } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
 import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
+import { CommandPaletteProvider, DefaultCommandPaletteCommands } from '@/client/lilka/features/command-palette/CommandPaletteProvider';
 import { isConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
 import { InboxModal } from '@/client/lilka/features/inbox/InboxModal';
 import { InboxPage } from '@/client/lilka/features/inbox/InboxPage';
@@ -223,7 +224,8 @@ function AppShellRoutes() {
   }, [utils]);
 
   return (
-    <>
+    <CommandPaletteProvider>
+      <DefaultCommandPaletteCommands />
       <AppStartupRedirect />
       <ModeRouteSync />
       <RecordingNavigationGuard />
@@ -343,6 +345,6 @@ function AppShellRoutes() {
           </Routes>
         </div>
       </div>
-    </>
+    </CommandPaletteProvider>
   );
 }

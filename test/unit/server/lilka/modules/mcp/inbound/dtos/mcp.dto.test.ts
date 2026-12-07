@@ -30,35 +30,6 @@ describe('MCP DTOs', () => {
     expect(result.success).toBe(true);
   });
 
-  it('normalizes legacy sse transport input', () => {
-    const result = CreateMcpSchema.safeParse({
-      name: 'Legacy Remote MCP',
-      transport: 'sse',
-      url: 'https://mcp.example.com/sse',
-    });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.transport).toBe('streamable-http');
-    }
-  });
-
-  it('normalizes legacy sse transport in responses', () => {
-    const result = McpResponseSchema.safeParse({
-      connectionStatus: 'disconnected',
-      id: '11111111-1111-4111-8111-111111111111',
-      name: 'Legacy Remote MCP',
-      transport: 'sse',
-      url: 'https://mcp.example.com/sse',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.transport).toBe('streamable-http');
-    }
-  });
-
   it('accepts nullable optional fields returned by TypeORM for stdio responses', () => {
     const result = McpResponseSchema.safeParse({
       connectionStatus: 'disconnected',

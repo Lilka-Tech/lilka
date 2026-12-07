@@ -117,12 +117,9 @@ describe('SkillFileSyncService', () => {
     expect(() => service.assertSafeRelativePath('Thumbs.db')).toThrow('Arquivos do sistema operacional não fazem parte de uma skill');
   });
 
-  it('syncs prompt template and filesystem for a skill', async () => {
+  it('syncs the canonical files for a skill', async () => {
     const fsCalls: any[] = [];
 
-    // Note: syncPromptTemplate is intentionally a deprecated no-op as part of the
-    // `promptTemplate` column deprecation (see service JSDoc). The entrypoint
-    // still runs it, but only the filesystem half mutates state now.
     const service = new SkillFileSyncService(
       createPinoLoggerMock() as any,
       {
@@ -141,7 +138,7 @@ describe('SkillFileSyncService', () => {
       } as any,
     );
 
-    await service.syncPromptTemplateAndFilesystem('skill-1');
+    await service.syncFilesystem('skill-1');
 
     expect(fsCalls).toEqual([
       {
@@ -176,7 +173,7 @@ describe('SkillFileSyncService', () => {
       } as any,
     );
 
-    await service.syncPromptTemplateAndFilesystem('skill-1');
+    await service.syncFilesystem('skill-1');
 
     expect(fsCalls[0].files).toEqual([{ path: 'SKILL.md', content: 'Prompt text' }]);
   });

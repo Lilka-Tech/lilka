@@ -26,8 +26,8 @@ export interface AgentPickerProps {
   compact?: boolean;
 }
 
-const PICKER_BACKDROP_Z_INDEX = 129;
-const PICKER_PANEL_Z_INDEX = 130;
+const PICKER_BACKDROP_Z_INDEX = 'calc(var(--lk-z-dropdown) - 1)';
+const PICKER_PANEL_Z_INDEX = 'var(--lk-z-dropdown)';
 
 export function AgentPicker({ value, onChange, agents, disabled = false, compact = true }: AgentPickerProps) {
   const [open, setOpen] = useState(false);
@@ -219,6 +219,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
             />
             <div
               role="listbox"
+              aria-label={uiText('components.agents.9930c6')}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
                   event.stopPropagation();
@@ -247,6 +248,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder={uiText('components.search.agents.f7e4b0')}
+                  aria-label={uiText('components.search.agents.f7e4b0')}
                   style={{ ...inputStyle, paddingLeft: 28, background: 'var(--lk-bg-2)', width: '100%' }}
                 />
               </div>

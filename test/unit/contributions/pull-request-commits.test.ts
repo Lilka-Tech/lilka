@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { collectPullRequestCommits } from '../../../scripts/contributions/pull-request-commits.mjs';
+import { collectPullRequestCommits } from '../../../src/infrastructure/repo/scripts/contributions/pull-request-commits.mjs';
 
 const pr = { base: { sha: 'base-sha' }, head: { sha: 'head-sha' }, commits: 351 };
 describe('complete PR contributor history', () => {

@@ -273,7 +273,7 @@ const skillsTabCss = `
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  z-index: 60;
+  z-index: var(--lk-z-tooltip);
   width: 280px;
   max-width: min(280px, calc(100vw - 32px));
   padding: 10px 12px;

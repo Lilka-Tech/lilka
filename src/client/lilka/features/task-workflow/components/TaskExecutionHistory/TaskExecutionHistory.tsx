@@ -14,7 +14,7 @@ import {
 import { extractSendTaskHandoffs, type SendTaskHandoffItem } from '@/client/lilka/features/task-workflow/utils/taskSendTaskHandoffs';
 import { useConversationHistoryWindow } from '@/client/lilka/hooks/useConversationHistoryWindow';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
-import { apiTrpc, trpc } from '@/client/lilka/service';
+import { codingAgentsTrpc, trpc } from '@/client/lilka/service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { TaskActivityTimeline } from './TaskActivityTimeline';
 
@@ -273,7 +273,7 @@ export function TaskExecutionHistory({
     void loadCloudComments();
   }, [loadCloudComments]);
 
-  apiTrpc.cloudTasks.subscribeAgencyCloudTasks.useSubscription(
+  codingAgentsTrpc.cloudTasks.subscribeAgencyCloudTasks.useSubscription(
     { agencyId: task?.agencyId ?? '' },
     {
       enabled: isCloudTask && Boolean(task?.agencyId),

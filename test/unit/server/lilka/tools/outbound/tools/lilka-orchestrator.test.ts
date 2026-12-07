@@ -4,7 +4,6 @@ import { LilkaToolsOrchestrator } from '@/server/lilka/tools/outbound/tools/lilk
 function buildOrchestrator() {
   const toolGroups = {
     remoteAdministrationTools: { registerAll: mock(() => {}) },
-    agentMigrationTools: { registerAll: mock(() => {}) },
     agencyTools: { registerAll: mock(() => {}) },
     conversationProcessingTools: { registerAll: mock(() => {}) },
     agentTools: { registerAll: mock(() => {}) },
@@ -22,6 +21,7 @@ function buildOrchestrator() {
     scheduleTools: { registerAll: mock(() => {}) },
     taskTools: { registerAll: mock(() => {}) },
     conversationTools: { registerAll: mock(() => {}) },
+    goalTools: { registerAll: mock(() => {}) },
     improvementTools: { registerAll: mock(() => {}) },
     knowledgeLabTools: { registerAll: mock(() => {}) },
     validationTools: { registerAll: mock(() => {}) },
@@ -34,7 +34,6 @@ function buildOrchestrator() {
     toolGroups.remoteAdministrationTools as any,
     toolGroups.agencyTools as any,
     toolGroups.conversationProcessingTools as any,
-    toolGroups.agentMigrationTools as any,
     toolGroups.agentTools as any,
     toolGroups.modelTools as any,
     toolGroups.projectTools as any,
@@ -50,6 +49,7 @@ function buildOrchestrator() {
     toolGroups.scheduleTools as any,
     toolGroups.taskTools as any,
     toolGroups.conversationTools as any,
+    toolGroups.goalTools as any,
     toolGroups.improvementTools as any,
     toolGroups.knowledgeLabTools as any,
     toolGroups.validationTools as any,

@@ -24,7 +24,9 @@ export async function selectedHistoryCapture(surfaceId: string, ports: HistoryCa
   });
   const source = sources.find((item) => item.id === surfaceId);
   if (!source) return null;
-  return direct ? { ...source, thumbnail: await ports.windowImage!(surfaceId, size) } : source;
+  const windowImage = ports.windowImage;
+  if (!direct || !windowImage) return source;
+  return { ...source, thumbnail: await windowImage(surfaceId, size) };
 }
 export function historyCapturePorts(dataDirectory: string): HistoryCapturePorts {
   return {

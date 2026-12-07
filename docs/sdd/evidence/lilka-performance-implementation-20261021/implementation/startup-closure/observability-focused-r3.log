@@ -1,2 +1,0 @@
-PASSED test/harness/desktop/scenarios/backend/skill-startup-observability.test.ts (4 pass, 0 fail) 618ms
-{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/scenarios/backend/skill-startup-observability.test.ts","passed":4,"failed":0,"artifacts":"/private/tmp/lilka-quality-nydK05/artifacts"}]}

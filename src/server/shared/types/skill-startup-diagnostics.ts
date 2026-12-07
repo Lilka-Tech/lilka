@@ -3,12 +3,11 @@ export const SKILL_STARTUP_PHASES = [
   'bootstrap-pre-listen',
   'bootstrap-deferred',
   'database-initialize',
-  'database-migrations',
+  'database-startup',
   'skill-revisions',
   'skill-catalog',
   'skill-source-review',
   'skill-materialization',
-  'legacy-skills',
 ] as const;
 const count = z.number().nonnegative();
 export const SkillStartupDiagnosticsSchema = z.object({

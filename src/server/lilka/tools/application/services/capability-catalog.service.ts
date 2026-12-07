@@ -23,7 +23,7 @@ import { isStreamInterceptedToolName, isSubagentToolAvailable, type SubagentRole
 import type { UUID } from '@/server/shared/types/uuid';
 
 const SKILL_ACCESS_NAMES = new Set(['search_skills', 'read_skill', 'execute_skill_script']);
-const DISCOVERY_PROXY_NAMES = new Set(['search_tools', 'execute_tool', 'find_mcp', 'execute_mcp']);
+const DISCOVERY_PROXY_NAMES = new Set(['search_tools', 'execute_tool']);
 const BACKGROUND_NAMES = new Set(['check_process', 'await_process']);
 const SUBAGENT_NAMES = new Set(['spawn_subagent', 'spawn_subagent_team', 'submit_result', 'message_subagent']);
 const SENSITIVE_KEY = /(token|secret|authorization|cookie|password|api[-_]?key|env|header)/i;
@@ -407,8 +407,7 @@ export class CapabilityCatalogService {
   }
 
   private discoveryProxyEffective(name: string, toolCount: number, skillCount: number, mcpCount: number): boolean {
-    if (name === 'find_mcp' || name === 'execute_mcp') return mcpCount > 0;
-    return toolCount > 0 || skillCount > 0;
+    return name === 'search_tools' || name === 'execute_tool' ? toolCount > 0 || skillCount > 0 || mcpCount > 0 : false;
   }
 
   private protocolEffect(definition: Pick<ToolDefinition, 'name'>, agent: AgentEntity): 'fs' | 'terminal' | 'mcp' | 'ignored' {
@@ -454,7 +453,7 @@ export class CapabilityCatalogService {
         ? 'The selected permission is exposed through the configured ACP strategy (native protocol or MCP bridge).'
         : 'Included in the effective set for the current agent configuration.';
     if (input.instruction) return 'Internal instruction sent by the runtime when the matching progressive mode is active.';
-    if (input.discovery) return 'Automatic proxy; effective when authorized capabilities exist (invoked through execute_tool / execute_mcp).';
+    if (input.discovery) return 'Automatic proxy; effective when authorized capabilities exist (invoked through execute_tool).';
     if (input.skill) return 'Skill access tool; effective when a skill is attached to the agent.';
     if (input.background) return 'Automatic helper available only in asynchronous execution mode.';
     if (input.selectable && !input.selected) return 'Available in the catalog, but not selected for this agent.';

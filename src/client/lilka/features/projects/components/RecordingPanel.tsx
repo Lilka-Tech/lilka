@@ -94,6 +94,7 @@ export function RecordingPanel({
           type="button"
           onClick={isRecording || isPaused ? undefined : onRemove}
           disabled={isBusy}
+          aria-label={isBusy ? uiText('projects.stop.recording.before.closing.088532') : uiText('components.close.7b2006')}
           title={isBusy ? uiText('projects.stop.recording.before.closing.088532') : uiText('components.close.7b2006')}
           style={{ background: 'none', border: 'none', cursor: isBusy ? 'not-allowed' : 'pointer', color: 'var(--lk-fg-3)', opacity: isBusy ? 0.4 : 1 }}
         >

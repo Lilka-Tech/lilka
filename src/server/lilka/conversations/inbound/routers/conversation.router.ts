@@ -9,6 +9,7 @@ import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.e
 import { parseChatMarkdown } from '@/server/shared/dotagents';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { CreateConversationUseCase } from '../../domain/use-cases/create-conversation.use-case';
 import { CreateSideChatUseCase } from '../../domain/use-cases/create-side-chat.use-case';
 import { DeleteConversationUseCase } from '../../domain/use-cases/delete-conversation.use-case';
@@ -138,25 +139,27 @@ export class ConversationRouter {
     });
     const messages = (document.messages ?? []).filter((event): event is Extract<typeof event, { op: 'message' }> => event.op === 'message');
     if (messages.length > 0) {
-      await this.dataSource.transaction(async (manager) => {
-        await manager.getRepository(MessageEntity).save(
-          messages.map((message) =>
-            manager.getRepository(MessageEntity).create({
-              conversationId: conversation.id,
-              role: message.role,
-              content: message.content as never,
-              authorName: message.author ?? null,
-              lifecycleStatus: message.lifecycle === 'legacy' ? 'completed' : message.lifecycle,
-              createdAt: new Date(message.created_at),
-              ...(message.completed_at ? { completedAt: new Date(message.completed_at) } : {}),
-              ...(message.failed_at ? { failedAt: new Date(message.failed_at) } : {}),
-              ...(message.cancelled_at ? { cancelledAt: new Date(message.cancelled_at) } : {}),
-              ...(message.output ? { output: message.output } : {}),
-              ...(message.input ? { input: message.input } : {}),
-            }),
-          ),
-        );
-      });
+      await serializeDataSourceWrite(this.dataSource, () =>
+        this.dataSource.transaction(async (manager) => {
+          await manager.getRepository(MessageEntity).save(
+            messages.map((message) =>
+              manager.getRepository(MessageEntity).create({
+                conversationId: conversation.id,
+                role: message.role,
+                content: message.content as never,
+                authorName: message.author ?? null,
+                lifecycleStatus: message.lifecycle,
+                createdAt: new Date(message.created_at),
+                ...(message.completed_at ? { completedAt: new Date(message.completed_at) } : {}),
+                ...(message.failed_at ? { failedAt: new Date(message.failed_at) } : {}),
+                ...(message.cancelled_at ? { cancelledAt: new Date(message.cancelled_at) } : {}),
+                ...(message.output ? { output: message.output } : {}),
+                ...(message.input ? { input: message.input } : {}),
+              }),
+            ),
+          );
+        }),
+      );
     }
     return this.queryConversationByIdUseCase.execute(conversation.id);
   }

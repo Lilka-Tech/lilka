@@ -5,7 +5,7 @@ import { resolveLilkaDataDirectory } from '../../../../shared/helpers/lilka-data
 
 export async function assertRecordingPath(projectId: string, filename?: string): Promise<string> {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId)) throw new BadRequestException('Projeto da gravação inválido.');
-  if (filename !== undefined && !/^[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/.test(filename)) throw new BadRequestException('Nome de arquivo da gravação inválido.');
+  if (filename !== undefined && !/^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9]+)+$/.test(filename)) throw new BadRequestException('Nome de arquivo da gravação inválido.');
   const root = resolveLilkaDataDirectory();
   const directory = path.join(root, 'recordings', projectId);
   for (const entry of [root, path.join(root, 'recordings'), directory]) {

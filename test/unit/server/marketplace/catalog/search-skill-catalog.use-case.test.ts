@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { SearchSkillCatalogUseCase } from '@/server/api/skill-catalog/domain/use-cases/search-skill-catalog.use-case';
+import { SearchSkillCatalogUseCase } from '@/server/marketplace/skill-catalog/domain/use-cases/search-skill-catalog.use-case';
 
 describe('SearchSkillCatalogUseCase', () => {
   it('searches only commercial listings persisted by the API', async () => {

@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
-import { CloudAuditEventEntity } from '@/server/api/cloud/domain/entities/operations.entity';
-import { SecretBindingEntity, SecretMetadataEntity } from '@/server/api/cloud/domain/entities/secret-metadata.entity';
-import { SecretVaultJournalEntity } from '@/server/api/cloud/domain/entities/secret-vault-journal.entity';
-import { SecretManagementService } from '@/server/api/cloud/domain/services/secret-management.service';
-import { SecretVaultJournalService } from '@/server/api/cloud/domain/services/secret-vault-journal.service';
+import { SecretVaultJournalEntity } from '@/server/api/shared/secrets/entities/secret-vault-journal.entity';
+import { SecretVaultJournalService } from '@/server/api/shared/secrets/secret-vault-journal.service';
+import { CloudAuditEventEntity } from '@/server/apps/coding-agents/cloud/domain/entities/operations.entity';
+import { SecretBindingEntity, SecretMetadataEntity } from '@/server/apps/coding-agents/cloud/domain/entities/secret-metadata.entity';
+import { SecretManagementService } from '@/server/apps/coding-agents/cloud/domain/services/secret-management.service';
 import { SecretVaultPort } from '@/server/shared/ports/secret-vault.port';
 
 class SyntheticVault extends SecretVaultPort {

@@ -32,6 +32,7 @@ const labelStyle: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis'
 export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = false, projectId: projectIdProp }: AttachmentPickerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const projectId = projectIdProp ?? undefined;
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -132,12 +133,15 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
   return (
     <div style={{ position: 'relative' }} ref={menuRef}>
       <Button
+        ref={triggerRef}
         variant="ghost"
         size="sm"
         iconOnly
         disabled={disabled}
         onClick={() => (filesOnly ? void selectLocalFiles() : setMenuOpen(!menuOpen))}
         aria-label={filesOnly ? uiText('components.attach.files.24b833') : uiText('components.attach.a.file.recording.or.harness.item.78d0a8')}
+        aria-haspopup={filesOnly ? undefined : 'menu'}
+        aria-expanded={filesOnly ? undefined : menuOpen}
         style={{ minHeight: 28, height: 28, minWidth: 28, width: 28, border: '1px solid var(--lk-border)', borderRadius: 6 }}
       >
         <Icon name="Paperclip" size="sm" />
@@ -145,6 +149,15 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
 
       {menuOpen && (
         <div
+          role="menu"
+          aria-label={uiText('components.attach.a.file.recording.or.harness.item.78d0a8')}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.stopPropagation();
+              setMenuOpen(false);
+              triggerRef.current?.focus();
+            }
+          }}
           style={{
             position: 'absolute',
             bottom: '100%',
@@ -155,7 +168,7 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
             borderRadius: 8,
             boxShadow: 'var(--lk-sh-2)',
             padding: 8,
-            zIndex: 10,
+            zIndex: 'var(--lk-z-dropdown)',
             display: 'flex',
             flexDirection: 'column',
             gap: 4,

@@ -1,8 +1,0 @@
-{
-  "command": "NODE_OPTIONS=--max-old-space-size=4096 ./node_modules/.bin/tsc --noEmit --pretty false",
-  "cwd": "/Users/caleul/Documents/Work/Projects/lilka",
-  "exitCode": 0,
-  "outputLines": 0,
-  "recordedAt": "2026-10-21T14:03:20.487092+00:00",
-  "limitation": "Parent must revalidate the final frozen combined source and packaged build; other agents may continue changing their domains."
-}

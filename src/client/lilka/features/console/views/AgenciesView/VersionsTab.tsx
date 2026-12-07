@@ -6,13 +6,6 @@ export interface VersionsTabProps {
   agencyId: string;
 }
 
-interface DiffData {
-  metadataChanges: Array<{ field: string; from: unknown; to: unknown }>;
-  additions: Array<{ id?: string; name?: string }>;
-  removals: Array<{ id?: string; name?: string }>;
-  modifications: Array<{ id?: string; name?: string; changes: Array<{ field?: string; from?: unknown; to?: unknown }> }>;
-}
-
 const rootStyle: CSSProperties = {
   flex: 1,
   minWidth: 0,
@@ -42,16 +35,4 @@ export function VersionsTab({ agencyId: _agencyId }: VersionsTabProps) {
       </div>
     </div>
   );
-}
-
-export function compareAgencyVersionSnapshots(from: Record<string, unknown>, to: Record<string, unknown>): DiffData {
-  const fields = [...new Set([...Object.keys(from), ...Object.keys(to)])].filter((field) => field !== 'projectId').sort();
-  return {
-    metadataChanges: fields
-      .filter((field) => JSON.stringify(from[field]) !== JSON.stringify(to[field]))
-      .map((field) => ({ field, from: from[field], to: to[field] })),
-    additions: [],
-    removals: [],
-    modifications: [],
-  };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { TypeOrmAgencyCatalogRepository } from '@server/api/agency-catalog/outbound/adapters/typeorm-agency-catalog.repository';
-import { TypeOrmSkillCatalogRepository } from '@server/api/skill-catalog/outbound/adapters/typeorm-skill-catalog.repository';
+import { TypeOrmAgencyCatalogRepository } from '@server/marketplace/agency-catalog/outbound/adapters/typeorm-agency-catalog.repository';
+import { TypeOrmSkillCatalogRepository } from '@server/marketplace/skill-catalog/outbound/adapters/typeorm-skill-catalog.repository';
 import { ILike } from 'typeorm';
 
 function withTransaction<T extends Record<string, unknown>>(repo: T): T {

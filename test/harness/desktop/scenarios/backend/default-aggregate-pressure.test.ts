@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test';
-import { BoundedEventChannel } from '@/server/lilka/messages/domain/services/bounded-event-channel';
-import { JournalPartBuffer } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
-import { SubagentDialogueCoordinator } from '@/server/lilka/messages/domain/services/subagent-dialogue-coordinator.service';
-import { StreamRunRetention, desktopStreamBudget, streamResourceSnapshot } from '@/server/shared/helpers/http/stream-resource-budget';
 import { randomUUID } from 'node:crypto';
+import { BoundedEventChannel } from '@/server/lilka/messages/domain/services/bounded-event-channel';
+import { SubagentDialogueCoordinator } from '@/server/lilka/messages/domain/services/subagent-dialogue-coordinator.service';
+import { JournalPartBuffer } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
+import { desktopStreamBudget, StreamRunRetention, streamResourceSnapshot } from '@/server/shared/helpers/http/stream-resource-budget';
 import type { UUID } from '@/server/shared/types/uuid';
+
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 test('default 32MiB aggregate binds simultaneous transcript, consumer, journal and dialogue owners without an override', async () => {
@@ -15,13 +16,25 @@ test('default 32MiB aggregate binds simultaneous transcript, consumer, journal a
   const dialogue = new SubagentDialogueCoordinator();
   const runId = randomUUID() as UUID;
   let unblock!: () => void;
-  const gate = new Promise<void>((resolve) => { unblock = resolve; });
+  const gate = new Promise<void>((resolve) => {
+    unblock = resolve;
+  });
   let entered!: () => void;
-  const writing = new Promise<void>((resolve) => { entered = resolve; });
+  const writing = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
   const writes: unknown[] = [];
-  const journal = new JournalPartBuffer({ appendPartBatch: async (batch: unknown) => {
-    entered(); await gate; writes.push(batch);
-  }} as never, 'crossstage-execution', 'crossstage-call');
+  const journal = new JournalPartBuffer(
+    {
+      appendPartBatch: async (batch: unknown) => {
+        entered();
+        await gate;
+        writes.push(batch);
+      },
+    } as never,
+    'crossstage-execution',
+    'crossstage-call',
+  );
   try {
     for (let index = 0; index < 4; index++) {
       const owner = new StreamRunRetention();
@@ -58,10 +71,13 @@ test('default 32MiB aggregate binds simultaneous transcript, consumer, journal a
     expect(streamResourceSnapshot().aggregate.usedBytes).toBe(heldJournal);
     // Cancellation does not release a batch still owned by an actual writer.
     let settled = false;
-    const settlement = journal.settleFailure(new Error('cancelled')).then(() => { settled = true; });
+    const settlement = journal.settleFailure(new Error('cancelled')).then(() => {
+      settled = true;
+    });
     await tick();
     expect(settled).toBe(false);
-    unblock(); await settlement;
+    unblock();
+    await settlement;
     expect(writes).toHaveLength(1);
     expect(streamResourceSnapshot().aggregate.usedBytes).toBe(baseline);
     expect(desktopStreamBudget.snapshot().peakBytes).toBeLessThanOrEqual(32 * 1024 * 1024);

@@ -60,6 +60,7 @@ function component(command) {
   if (command.includes('node_modules/.bin/concurrently') || command.includes('bun run start:dev')) return 'orchestration';
   if (command.includes('src/server/lilka/main.ts')) return 'lilka-server';
   if (command.includes('src/server/api/main.ts')) return 'api-server';
+  if (command.includes('src/server/apps/coding-agents/main.ts')) return 'coding-agents-api';
   if (command.includes('node_modules/.bin/vite')) return 'vite';
   if (command.includes('Electron Helper (Renderer)')) return 'electron-renderer';
   if (command.includes('--type=gpu-process')) return 'electron-gpu';

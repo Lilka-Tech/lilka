@@ -17,6 +17,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AcpDiscoveryResultResponse } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
 import { ContextWindowControl } from '../ContextWindowControl';
+import { GoalDialog } from '../GoalDialog';
 
 export interface FileComposerAttachment {
   kind?: 'file';
@@ -246,6 +247,8 @@ export interface ChatComposerProps {
   onAcpDiscoveryUpdate?: (discovery: AcpDiscoveryResultResponse) => void;
   /** Active project ID — forwarded to AttachmentPicker for recordings/harness items. */
   projectId?: string | null;
+  /** Enables the persistent-goal entry point for agent conversations backed by a project. */
+  goalEnabled?: boolean;
   workspaceControl?: ReactNode;
   /** True only when the effective internal model explicitly declares audio input. ACP remains false. */
   nativeAudioInput?: boolean;
@@ -301,6 +304,7 @@ export function ChatComposer({
   onAcpRefresh,
   onAcpDiscoveryUpdate,
   projectId = null,
+  goalEnabled = false,
   workspaceControl,
   nativeAudioInput = false,
   contextWindow,
@@ -319,6 +323,9 @@ export function ChatComposer({
     text: string;
     attachmentNames: string[];
   } | null>(null);
+  const [goalOpen, setGoalOpen] = useState(false);
+  const [goalPending, setGoalPending] = useState(false);
+  const [goalError, setGoalError] = useState<string | null>(null);
 
   // The textarea is driven by local state so keystrokes and clear-on-send render
   // instantly, without waiting on the top-level draft store to re-render the whole
@@ -577,6 +584,19 @@ export function ChatComposer({
     }
   };
 
+  const startGoal = async (objective: string) => {
+    setGoalPending(true);
+    setGoalError(null);
+    try {
+      await onSend(`/goal ${objective}`, [], undefined);
+      setGoalOpen(false);
+    } catch (error) {
+      setGoalError(error instanceof Error ? error.message : uiText('goal.start.failed'));
+    } finally {
+      setGoalPending(false);
+    }
+  };
+
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (assistOpen) {
       if (e.key === 'ArrowDown') {
@@ -609,7 +629,9 @@ export function ChatComposer({
 
   const selectAssistOption = (option: (typeof assist.options)[number]) => {
     handleTextChange(assist.apply(option));
-    if (option.commandOrigin) {
+    if (option.commandOrigin === 'builtin') {
+      setSelectedCommand(undefined);
+    } else if (option.commandOrigin) {
       setSelectedCommand({
         commandId: option.commandId,
         commandOrigin: option.commandOrigin,
@@ -844,7 +866,6 @@ export function ChatComposer({
               padding: '4px 6px',
               border: 0,
               background: 'transparent',
-              outline: 'none',
               resize: 'none',
               minHeight: TEXTAREA_MIN_HEIGHT_PX,
               overflowY: 'hidden',
@@ -867,6 +888,23 @@ export function ChatComposer({
             }}
           >
             <AttachmentPicker filesOnly disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} projectId={projectId} />
+            {goalEnabled ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                disabled={disabled || sendDisabled || generating || isSubmitting}
+                onClick={() => {
+                  setGoalError(null);
+                  setGoalOpen(true);
+                }}
+                aria-label={uiText('goal.action.start')}
+                title={uiText('goal.action.start')}
+                style={borderedIconButtonStyle}
+              >
+                <Icon name="Flag" size="sm" />
+              </Button>
+            ) : null}
             {showAgentSetupActions && onImportAgent ? (
               <Button
                 variant="ghost"
@@ -1025,6 +1063,15 @@ export function ChatComposer({
           </div>
         </div>
       </div>
+      <GoalDialog
+        isOpen={goalOpen}
+        isPending={goalPending}
+        errorMessage={goalError}
+        onCancel={() => {
+          if (!goalPending) setGoalOpen(false);
+        }}
+        onConfirm={(objective) => void startGoal(objective)}
+      />
     </div>
   );
 }

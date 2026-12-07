@@ -1,14 +1,14 @@
 import 'reflect-metadata';
 import { expect, it } from 'bun:test';
 import { DataSource } from 'typeorm';
-import { MarketplaceAppearanceIconEntity } from '@/server/api/appearance/domain/entities/marketplace-appearance-icon.entity';
-import { MarketplaceAppearanceThemeEntity } from '@/server/api/appearance/domain/entities/marketplace-appearance-theme.entity';
-import { PublishAppearanceIconUseCase } from '@/server/api/appearance/domain/use-cases/publish-appearance-icon.use-case';
-import { PublishAppearanceThemeUseCase } from '@/server/api/appearance/domain/use-cases/publish-appearance-theme.use-case';
-import { TypeOrmMarketplaceAppearanceRepository } from '@/server/api/appearance/outbound/adapters/typeorm-marketplace-appearance.repository';
-import { CatalogEntitlementEntity } from '@/server/api/catalog-publishing/domain/entities/catalog-entitlement.entity';
-import { PublishedCatalogArtifactEntity } from '@/server/api/catalog-publishing/domain/entities/published-catalog-artifact.entity';
-import { TypeOrmCatalogPublishingRepository } from '@/server/api/catalog-publishing/outbound/adapters/typeorm-catalog-publishing.repository';
+import { MarketplaceAppearanceIconEntity } from '@/server/marketplace/appearance/domain/entities/marketplace-appearance-icon.entity';
+import { MarketplaceAppearanceThemeEntity } from '@/server/marketplace/appearance/domain/entities/marketplace-appearance-theme.entity';
+import { PublishAppearanceIconUseCase } from '@/server/marketplace/appearance/domain/use-cases/publish-appearance-icon.use-case';
+import { PublishAppearanceThemeUseCase } from '@/server/marketplace/appearance/domain/use-cases/publish-appearance-theme.use-case';
+import { TypeOrmMarketplaceAppearanceRepository } from '@/server/marketplace/appearance/outbound/adapters/typeorm-marketplace-appearance.repository';
+import { CatalogEntitlementEntity } from '@/server/marketplace/catalog-publishing/domain/entities/catalog-entitlement.entity';
+import { PublishedCatalogArtifactEntity } from '@/server/marketplace/catalog-publishing/domain/entities/published-catalog-artifact.entity';
+import { TypeOrmCatalogPublishingRepository } from '@/server/marketplace/catalog-publishing/outbound/adapters/typeorm-catalog-publishing.repository';
 
 for (const kind of ['theme', 'icon'] as const)
   it(`${kind} publication preserves canonical versions and authenticated ownership`, async () => {
@@ -65,12 +65,12 @@ for (const kind of ['theme', 'icon'] as const)
   });
 
 it('publishes new agent, agency and skill versions without changing their immutable predecessors', async () => {
-  const { AgencyCatalogEntryEntity } = await import('@/server/api/agency-catalog/domain/entities/agency-catalog-entry.entity');
-  const { SkillCatalogEntryEntity } = await import('@/server/api/skill-catalog/domain/entities/skill-catalog-entry.entity');
-  const { TypeOrmAgencyCatalogRepository } = await import('@/server/api/agency-catalog/outbound/adapters/typeorm-agency-catalog.repository');
-  const { TypeOrmSkillCatalogRepository } = await import('@/server/api/skill-catalog/outbound/adapters/typeorm-skill-catalog.repository');
-  const { PublishAgencyUseCase } = await import('@/server/api/agency-catalog/domain/use-cases/publish-agency.use-case');
-  const { PublishSkillUseCase } = await import('@/server/api/skill-catalog/domain/use-cases/publish-skill.use-case');
+  const { AgencyCatalogEntryEntity } = await import('@/server/marketplace/agency-catalog/domain/entities/agency-catalog-entry.entity');
+  const { SkillCatalogEntryEntity } = await import('@/server/marketplace/skill-catalog/domain/entities/skill-catalog-entry.entity');
+  const { TypeOrmAgencyCatalogRepository } = await import('@/server/marketplace/agency-catalog/outbound/adapters/typeorm-agency-catalog.repository');
+  const { TypeOrmSkillCatalogRepository } = await import('@/server/marketplace/skill-catalog/outbound/adapters/typeorm-skill-catalog.repository');
+  const { PublishAgencyUseCase } = await import('@/server/marketplace/agency-catalog/domain/use-cases/publish-agency.use-case');
+  const { PublishSkillUseCase } = await import('@/server/marketplace/skill-catalog/domain/use-cases/publish-skill.use-case');
   const db = await new DataSource({
     type: 'sqlite',
     database: ':memory:',

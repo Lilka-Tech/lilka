@@ -8,13 +8,13 @@ import IORedis from 'ioredis';
 import { SignJWT } from 'jose';
 import { Client } from 'pg';
 import { DataSource } from 'typeorm';
-import { CloudAppPublicationService } from '@/server/api/cloud/domain/services/cloud-app-publication.service';
-import { EncryptedFileVault } from '@/server/api/cloud/domain/services/secret-vault.service';
-import { CloudProjectFileStore } from '@/server/api/cloud/outbound/cloud-project-file.store';
-import { CloudPublishedBundleStore } from '@/server/api/cloud/outbound/cloud-published-bundle.store';
-import { LocalCloudArtifactStore } from '@/server/api/cloud/outbound/local-cloud-artifact.store';
-import { TypeOrmCloudAppRevisionRepository } from '@/server/api/cloud/outbound/typeorm-cloud-app-revision.repository';
-import { TypeOrmRunnerJobRepository } from '@/server/runner/outbound/typeorm-runner-job.repository';
+import { EncryptedFileVault } from '@/server/api/shared/secrets/secret-vault.service';
+import { CloudAppPublicationService } from '@/server/apps/coding-agents/cloud/domain/services/cloud-app-publication.service';
+import { CloudProjectFileStore } from '@/server/apps/coding-agents/cloud/outbound/cloud-project-file.store';
+import { CloudPublishedBundleStore } from '@/server/apps/coding-agents/cloud/outbound/cloud-published-bundle.store';
+import { LocalCloudArtifactStore } from '@/server/apps/coding-agents/cloud/outbound/local-cloud-artifact.store';
+import { TypeOrmCloudAppRevisionRepository } from '@/server/apps/coding-agents/cloud/outbound/typeorm-cloud-app-revision.repository';
+import { TypeOrmRunnerJobRepository } from '@/server/apps/coding-agents/runner/outbound/typeorm-runner-job.repository';
 import { packHarnessDirectory } from '@/server/shared/cloud/cloud-lilka-bundle';
 
 const docker = ['docker', ...(process.env.DOCKER_CONTEXT ? ['--context', process.env.DOCKER_CONTEXT] : [])];
@@ -61,7 +61,7 @@ try {
   });
   assert.equal(migration.exitCode, 0, migration.stderr.toString());
   for (const file of ['runner-role', 'runner-tenant-isolation']) {
-    await api.query(await readFile(`src/infrastructure/postgres/${file}.sql`, 'utf8'));
+    await api.query(await readFile(`src/infrastructure/deploy/postgres/${file}.sql`, 'utf8'));
   }
   assert.equal(process.platform, 'darwin', 'The smoke uses macOS process sandbox profiles');
   const redisByTenant = { a: start('redis:7-alpine', 6379), b: start('redis:7-alpine', 6379) };
@@ -178,7 +178,7 @@ try {
         (deny file-read* file-write* (subpath ${JSON.stringify(join(root, peer))}))
         (deny network-outbound (remote ip "localhost:${peerPort}"))`;
       const sandbox = ['sandbox-exec', '-p', profile];
-      const runner = Bun.spawn([...sandbox, 'bun', '--preload', modelPreload, 'src/server/runner/main.ts'], {
+      const runner = Bun.spawn([...sandbox, 'bun', '--preload', modelPreload, 'src/server/apps/coding-agents/worker.ts'], {
         stdout: 'inherit',
         stderr: 'inherit',
         env: {
@@ -271,17 +271,18 @@ try {
   const apiPort = reserved.port;
   await reserved.stop(true);
   const jwtKey = randomBytes(32).toString('hex');
-  const apiProcess = Bun.spawn(['bun', 'src/server/api/main.ts'], {
+  const apiProcess = Bun.spawn(['bun', 'src/server/apps/coding-agents/main.ts'], {
     stdout: 'inherit',
     stderr: 'inherit',
     env: {
       ...process.env,
       NODE_ENV: 'PRD',
-      PORT: String(apiPort),
+      CODING_AGENTS_PORT: String(apiPort),
       GOOGLE_CLIENT_ID: 'fixture.apps.googleusercontent.com',
       API_JWT_SECRET: jwtKey,
       API_DEV_AUTH: 'false',
       DATABASE_URL: pgUrl,
+      CODING_AGENTS_DATABASE_URL: pgUrl,
       DATABASE_SSL: 'false',
       DATABASE_MIGRATE_ON_START: 'false',
       CLOUD_PROJECT_FILE_PATH: root,

@@ -11,7 +11,7 @@ describe('buildAgentDuplicateInput', () => {
       systemPrompt: 'You plan',
       toolUseMode: AgentCapabilityMode.DISCOVERY,
       skillUseMode: AgentCapabilityMode.DISCOVERY,
-      mcpUseMode: AgentCapabilityMode.DIRECT,
+      mcpUseMode: AgentCapabilityMode.DISCOVERY,
       reasoningEffort: 0.4,
       capabilityBindings: [
         {

@@ -40,10 +40,6 @@ type MarketplacePackageAgent = {
   executionSequence?: ExecutionBackendEntry[];
   /** Ignored — System One decision graphs were removed from the runtime. */
   decisionGraph?: unknown;
-  // Decision Card v2 (Phase E) — legacy marketplace metadata from the removed Workshop Engine.
-  // Never carried a graph (only name/description/revision), so nothing is materialized from it.
-  // Accepted-but-ignored for backward compatibility with already-published packages.
-  decisionEngine?: { name: string; description: string; revision: number };
   modelPolicy?: {
     requirements?: {
       supportsTools?: boolean;

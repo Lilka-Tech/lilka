@@ -76,8 +76,11 @@ export async function sendTwoTurnsThroughUi({ page, client, projectId, conversat
     await page.getByText(turn.expected, { exact: true }).last().waitFor({ state: 'visible', timeout: 30_000 });
     const visibleAt = performance.now();
     await waitUntil(async () => {
-      if(historyOracleMode==='legacy'){const conversation=await client.conversationRouter.queryConversationById.query({id:conversationId});return assertConversationOracle(conversation.messages,turns.slice(0,index+1));}
-      if(historyOracleMode!=='paged')throw new Error('UNKNOWN_HISTORY_ORACLE_DIALECT');
+      if (historyOracleMode === 'legacy') {
+        const conversation = await client.conversationRouter.queryConversationById.query({ id: conversationId });
+        return assertConversationOracle(conversation.messages, turns.slice(0, index + 1));
+      }
+      if (historyOracleMode !== 'paged') throw new Error('UNKNOWN_HISTORY_ORACLE_DIALECT');
       const window = await client.messageRouter.queryConversationMessagesPage.query({ conversationId, limit: 100 });
       return assertConversationOracle(window.messages, turns.slice(0, index + 1));
     }, signal);

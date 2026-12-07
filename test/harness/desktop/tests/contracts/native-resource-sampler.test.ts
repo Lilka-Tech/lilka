@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process';
 import { expect, test } from 'bun:test';
+import { execFileSync } from 'node:child_process';
 import { createHarnessEnvironment } from '../../runner/environment.mjs';
 import { recordProcessSample, sampleProcesses, summarizeProcessSamples } from '../../runner/packaged-runner.mjs';
 
@@ -24,8 +24,7 @@ test('macOS native CPU/RSS/footprint sampler reports real owned process with uni
     const started = performance.now();
     let work = 0;
     while (performance.now() - started < 250) work = Math.sqrt(work + Math.random());
-    const nativeAfter = sampleProcesses([process.pid], { inspectorPath: environment.env.LILKA_HARNESS_PROCESS_INSPECTOR_PATH }).processes[0]
-      .cpuSeconds;
+    const nativeAfter = sampleProcesses([process.pid], { inspectorPath: environment.env.LILKA_HARNESS_PROCESS_INSPECTOR_PATH }).processes[0].cpuSeconds;
     const usage = process.cpuUsage(usageBefore);
     const expected = (usage.user + usage.system) / 1e6;
     expect(Math.abs(nativeAfter - nativeBefore - expected)).toBeLessThan(Math.max(0.025, expected * 0.2));
@@ -33,9 +32,7 @@ test('macOS native CPU/RSS/footprint sampler reports real owned process with uni
     expect(observation.processes[0].startTime).toMatch(/^\d{24}$/);
     expect(sampleProcesses([]).status).toBe('missing');
     expect(sampleProcesses([process.pid], { inspectorPath: '/private/nonexistent-fixture-sampler' }).status).toBe('error');
-    expect(sampleProcesses([2147483646], { inspectorPath: environment.env.LILKA_HARNESS_PROCESS_INSPECTOR_PATH }).physicalFootprint.status).toBe(
-      'partial',
-    );
+    expect(sampleProcesses([2147483646], { inspectorPath: environment.env.LILKA_HARNESS_PROCESS_INSPECTOR_PATH }).physicalFootprint.status).toBe('partial');
     const summary = summarizeProcessSamples([observation, { status: 'error', reason: 'fixture-failure' }]);
     expect(summary.missingOrErrorSamples).toBe(1);
     expect(summary.observedPeakSummedFootprintBytes).toBeGreaterThan(0);

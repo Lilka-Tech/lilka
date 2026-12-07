@@ -8,6 +8,7 @@ import { ClosedAgentExecutorService, type ClosedExecutionResult } from '@/server
 import { ExecutionJournalService } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
 import { replayStreamBudget, reserveStreamBytes, streamResourceSnapshot } from '@/server/shared/helpers/http/stream-resource-budget';
 import { currentTransportObserver, transportOwner } from '@/server/shared/helpers/http/transport-owner';
+import { ConversationRunSettlementBus, type ConversationRunSettlementStatus } from '@/server/shared/modules/runtime/conversation-run-settlement.bus';
 import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 import type { ConversationGenerationTransportChunk, GenerationInterruptionCode, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -88,6 +89,7 @@ type ConversationGenerationRun = Omit<ConversationGenerationRunSnapshot, 'conver
   closedCheckpoint?: ClosedExecutionCheckpoint;
   settlement: Promise<void>;
   resolveSettlement: () => void;
+  settlementNotified?: boolean;
   waiters: Array<{
     resolve: (conversationId: UUID) => void;
     reject: (error: Error) => void;
@@ -223,6 +225,7 @@ export class ConversationGenerationRunService {
     @Optional() private readonly prefixRecovery?: ConversationOrphanPrefixRecoveryService,
     @Optional() private readonly journal?: ExecutionJournalService,
     @Optional() private readonly dataSource?: DataSource,
+    @Optional() private readonly runSettlementBus?: ConversationRunSettlementBus,
   ) {
     this.emitter.setMaxListeners(100);
     this.cleanupTimer = setInterval(() => this.pruneCompletedRuns(), 60_000);
@@ -715,9 +718,16 @@ export class ConversationGenerationRunService {
     }
   }
 
+  private persistRunUpdate(
+    runId: Parameters<ConversationGenerationRunRepository['update']>[0],
+    patch: Parameters<ConversationGenerationRunRepository['update']>[1],
+  ): void {
+    void this.runRepo.update(runId, patch).catch((error) => this.logger.error({ error }, 'Failed to persist conversation run state'));
+  }
+
   private execute(run: ConversationGenerationRun, input: StartConversationGenerationInput): void {
     run.status = 'running';
-    void this.runRepo.update(run.runId, { status: 'running' });
+    this.persistRunUpdate(run.runId as UUID, { status: 'running' });
     this.runtimeLiveness.acquireGeneration();
     void this.executeGenerative(run, input);
   }
@@ -789,7 +799,36 @@ export class ConversationGenerationRunService {
       this.publishDone(run.runId);
       this.runtimeLiveness.releaseGeneration();
       run.resolveSettlement();
+      this.publishRunSettlement(run);
     }
+  }
+
+  private publishRunSettlement(run: ConversationGenerationRun): void {
+    if (run.settlementNotified) return;
+    run.settlementNotified = true;
+    if (!run.conversationId || !this.runSettlementBus || !this.isTerminalStatus(run.status)) return;
+    try {
+      this.runSettlementBus.publish({
+        conversationId: run.conversationId,
+        runId: run.runId,
+        status: run.status as ConversationRunSettlementStatus,
+        errorCode: run.errorCode ?? null,
+        toolActivity: this.runHadToolActivity(run),
+        startedAt: run.startedAt,
+        completedAt: run.completedAt ?? new Date().toISOString(),
+      });
+    } catch (error) {
+      this.logger.warn(`error=runId="${run.runId}", goal settlement publication failed: ${this.errorMessage(error)}`);
+    }
+  }
+
+  private isTerminalStatus(status: ConversationGenerationStatus): boolean {
+    return status === 'completed' || status === 'error' || status === 'cancelled';
+  }
+
+  private runHadToolActivity(run: ConversationGenerationRun): boolean {
+    if (run.stepCount > 0 || run.effectCount > 0) return true;
+    return run.events.some((event) => event.type === 'tool-call' || event.type === 'tool-result' || event.type === 'tool-error');
   }
 
   private executeClosed(run: ConversationGenerationRun, session: ClosedConversationExecutionSession): void {
@@ -798,10 +837,12 @@ export class ConversationGenerationRunService {
     const closedCheckpoints = this.closedCheckpoints;
     run.status = 'running';
     run.waitingRequestId = undefined;
-    void this.runRepo.update(run.runId, {
-      status: 'running',
-      waitingRequestId: null,
-    });
+    void this.runRepo
+      .update(run.runId, {
+        status: 'running',
+        waitingRequestId: null,
+      })
+      .catch((error) => this.logger.error({ error }, 'Failed to persist conversation run state'));
     this.runtimeLiveness.acquireGeneration();
     void this.executeClosedRun(run, session, closedExecutor, closedCheckpoints);
   }
@@ -962,6 +1003,7 @@ export class ConversationGenerationRunService {
       this.deactivate(run);
       this.publishDone(run.runId);
       run.resolveSettlement();
+      this.publishRunSettlement(run);
     }
   }
 
@@ -983,7 +1025,7 @@ export class ConversationGenerationRunService {
     const conversationId = chunk.conversationId as UUID;
     run.conversationId = conversationId;
     this.activeByConversationId.set(conversationId, run.runId);
-    void this.runRepo.update(run.runId, { conversationId });
+    void this.runRepo.update(run.runId, { conversationId }).catch((error) => this.logger.error({ error }, 'Failed to persist conversation id for run'));
     this.resolveConversationWaiters(run);
   }
 
@@ -1053,7 +1095,16 @@ export class ConversationGenerationRunService {
         this.closedSessions.delete(run.runId);
         run.resolveSettlement();
         this.publishDone(run.runId);
-      } else await run.settlement;
+      } else {
+        const settled = await Promise.race([
+          run.settlement.then(() => true),
+          new Promise<boolean>((resolve) => {
+            const timer = setTimeout(() => resolve(false), 15_000);
+            timer.unref?.();
+          }),
+        ]);
+        if (!settled) this.logger.warn(`runId="${run.runId}" did not settle after abort; forcing cancellation`);
+      }
       this.deactivate(run);
       await this.persistRunState(run);
     }

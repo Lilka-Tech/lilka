@@ -1,8 +1,8 @@
-import { isDeepStrictEqual } from 'node:util';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { establishLocalSession } from './quality-smoke.mjs';
-import { teamModelScenario, assertTeamDatabaseOracle } from './team-quality-smoke.mjs';
+import { assertTeamDatabaseOracle, teamModelScenario } from './team-quality-smoke.mjs';
 
 export const DIALOGUE_TEXT = Object.freeze({
   prompt: 'DIALOGUE_PARENT_REQUEST',

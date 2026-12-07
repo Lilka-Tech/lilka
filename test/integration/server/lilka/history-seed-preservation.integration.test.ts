@@ -155,7 +155,7 @@ it('does not flag unchanged agency steps because of terminal nodes or presentati
           },
         ],
       } as any,
-      {} as any,
+      { execute: async (input: any) => ({ id: 'created-agency', steps: [], ...input }) } as any,
       { findSequenceByAgency: async () => steps, update } as any,
       {} as any,
       {
@@ -167,10 +167,7 @@ it('does not flag unchanged agency steps because of terminal nodes or presentati
           },
         ],
       } as any,
-      {} as any,
-      { execute: async () => [] } as any,
-      {} as any,
-      {} as any,
+      { execute: async (input: any) => ({ id: 'created-trigger', ...input }) } as any,
       { execute: async () => ({ id: projectId }) } as any,
       db,
     );

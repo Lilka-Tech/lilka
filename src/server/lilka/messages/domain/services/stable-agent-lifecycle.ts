@@ -61,7 +61,7 @@ export interface StableLifecycleEvent {
   parentRunId?: string;
   conversationId?: string;
   taskId?: string;
-  trigger?: 'conversation' | 'child' | 'manual' | 'schedule' | 'event';
+  trigger?: 'conversation' | 'child' | 'manual' | 'schedule' | 'event' | 'goal';
   triggerId?: string;
   fallback?: boolean;
   signal?: AbortSignal;

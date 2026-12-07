@@ -69,7 +69,6 @@ function createUseCase() {
       },
     },
     {
-      legacyEventAliases: async () => ({}),
       getOrCreateHarnessRef: async (_projectId: string, type: string, id: string) => `${type}:${id}`,
     },
     { find: async () => [] },

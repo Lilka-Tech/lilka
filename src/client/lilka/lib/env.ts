@@ -3,6 +3,7 @@ import { z } from 'zod';
 const envSchema = z.object({
   VITE_TRPC_URL: z.string().url().optional(),
   VITE_API_URL: z.string().min(1).optional(),
+  VITE_CODING_AGENTS_URL: z.string().min(1).optional(),
   VITE_GOOGLE_CLIENT_ID: z.string().min(1).optional(),
 });
 

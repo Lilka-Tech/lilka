@@ -9,19 +9,6 @@ import { UpdateToolUseCase } from '../../domain/use-cases/update-tool.use-case';
 import { ToolRegistryAdapter as ToolRegistry } from '../adapters/tool-registry.adapter';
 import { isRuntimeCatalogTool } from '../tools/runtime';
 
-const LEGACY_EMBEDDED_BROWSER_TOOL_NAMES = [
-  'browser_navigate',
-  'browser_click',
-  'browser_type',
-  'browser_scroll',
-  'browser_screenshot',
-  'browser_get_html',
-  'browser_new_tab',
-  'browser_close_tab',
-  'browser_list_tabs',
-  'browser_render_html',
-] as const;
-
 @Injectable()
 export class ToolMetadataSyncSeed {
   constructor(
@@ -37,10 +24,6 @@ export class ToolMetadataSyncSeed {
 
   async sync(): Promise<void> {
     const groupCache = new Map<string, string>();
-
-    await this.removePersistedTools(LEGACY_EMBEDDED_BROWSER_TOOL_NAMES);
-    const persistedTools = await this.queryToolsUseCase.execute({});
-    await Promise.all(persistedTools.filter((tool) => tool.name.startsWith('browse_')).map((tool) => this.deleteToolUseCase.execute(tool.id)));
 
     for (const tool of this.toolRegistry.values()) {
       if (tool.persist === false) {
@@ -122,9 +105,5 @@ export class ToolMetadataSyncSeed {
   private async removePersistedTool(name: string): Promise<void> {
     const existing = await this.queryToolsUseCase.execute({ name });
     await Promise.all(existing.map((tool) => this.deleteToolUseCase.execute(tool.id)));
-  }
-
-  private async removePersistedTools(names: readonly string[]): Promise<void> {
-    await Promise.all(names.map((name) => this.removePersistedTool(name)));
   }
 }

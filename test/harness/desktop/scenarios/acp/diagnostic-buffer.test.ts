@@ -49,7 +49,7 @@ test('SC25 ring wrap preserves byte order for many differently sized writes', ()
   const buffer = new AcpDiagnosticBuffer(127);
   let all = '';
   for (let index = 0; index < 1000; index++) {
-    const chunk = `${index}:` + String.fromCharCode(65 + index % 26).repeat(index % 149);
+    const chunk = `${index}:` + String.fromCharCode(65 + (index % 26)).repeat(index % 149);
     all += chunk;
     buffer.append(chunk);
     expect(buffer.snapshot().text).toBe(all.slice(-127));

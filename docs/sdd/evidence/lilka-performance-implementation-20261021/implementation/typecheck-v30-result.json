@@ -1,7 +1,0 @@
-{
-  "candidate": "V30",
-  "status": "passed",
-  "command": "tsc --noEmit --incremental false --pretty false",
-  "sourceFingerprint": "3ca389020f1c5e40b42d6d14490dafa6593ccda5193a93479d36709138fa0581",
-  "exitCode": 0
-}

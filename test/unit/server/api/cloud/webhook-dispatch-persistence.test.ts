@@ -7,9 +7,9 @@ import {
   CloudDeploymentRevisionEntity,
   CloudRunEntity,
   CloudRunOutboxEntity,
-} from '@/server/api/cloud/domain/entities/cloud-execution.entity';
-import { CloudKillSwitchEntity } from '@/server/api/cloud/domain/entities/operations.entity';
-import { TypeOrmCloudRunDispatcher } from '@/server/api/cloud/outbound/typeorm-cloud-control-plane.adapter';
+} from '@/server/apps/coding-agents/cloud/domain/entities/cloud-execution.entity';
+import { CloudKillSwitchEntity } from '@/server/apps/coding-agents/cloud/domain/entities/operations.entity';
+import { TypeOrmCloudRunDispatcher } from '@/server/apps/coding-agents/cloud/outbound/typeorm-cloud-control-plane.adapter';
 
 test('webhook dispatcher persists project-bound runs and outbox with portable SQLite readiness and idempotency', async () => {
   const db = await new DataSource({

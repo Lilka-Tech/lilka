@@ -1,15 +1,15 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { EntitlementPolicy } from '@/server/api/billing/domain/services/entitlement.policy';
-import type { CloudProjectFileStorePort } from '@/server/api/cloud/domain/cloud-project-file.port';
-import type { CloudProjectFileRepository } from '@/server/api/cloud/domain/repositories/cloud-project-file.repository';
-import type { CloudProjectFileService, PushResult } from '@/server/api/cloud/domain/services/cloud-project-file.service';
-import type { CloudProjectAuditEvent, CloudProjectAuditPort } from '@/server/api/cloud/domain/use-cases/cloud-project-audit.port';
-import { DeleteProjectFilesUseCase } from '@/server/api/cloud/domain/use-cases/delete-project-files.use-case';
-import { PublishProjectFilesUseCase } from '@/server/api/cloud/domain/use-cases/publish-project-files.use-case';
-import { PullProjectFilesUseCase } from '@/server/api/cloud/domain/use-cases/pull-project-files.use-case';
-import { PushProjectFilesUseCase } from '@/server/api/cloud/domain/use-cases/push-project-files.use-case';
 import type { ProjectMembershipService } from '@/server/api/projects/domain/services/project-membership.service';
+import type { CloudProjectFileStorePort } from '@/server/apps/coding-agents/cloud/domain/cloud-project-file.port';
+import type { CloudProjectFileRepository } from '@/server/apps/coding-agents/cloud/domain/repositories/cloud-project-file.repository';
+import type { CloudProjectFileService, PushResult } from '@/server/apps/coding-agents/cloud/domain/services/cloud-project-file.service';
+import type { CloudProjectAuditEvent, CloudProjectAuditPort } from '@/server/apps/coding-agents/cloud/domain/use-cases/cloud-project-audit.port';
+import { DeleteProjectFilesUseCase } from '@/server/apps/coding-agents/cloud/domain/use-cases/delete-project-files.use-case';
+import { PublishProjectFilesUseCase } from '@/server/apps/coding-agents/cloud/domain/use-cases/publish-project-files.use-case';
+import { PullProjectFilesUseCase } from '@/server/apps/coding-agents/cloud/domain/use-cases/pull-project-files.use-case';
+import { PushProjectFilesUseCase } from '@/server/apps/coding-agents/cloud/domain/use-cases/push-project-files.use-case';
 
 // Spec anchors: CLOUD-02 (publish exige Pro), CLOUD-04 (secrets nunca como arquivo),
 // CLOUD-07/08 (push aceito/conflito), CLOUD-13 (delete pelo Manager), CLOUD-14 (auditoria),

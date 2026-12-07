@@ -195,11 +195,6 @@ describe('WorkspaceToolsMappers.mapMcpSummary', () => {
     expect(summary).toEqual({ id: 'mcp-2', name: 'brave', transport: McpTransport.STREAMABLE_HTTP, url: 'https://mcp.brave.com' });
     expect(summary).not.toHaveProperty('command');
   });
-
-  it('normalizes the legacy "sse" transport to streamable-http', () => {
-    const summary = mappers.mapMcpSummary({ id: 'mcp-3', name: 'legacy', transport: 'sse', command: null, url: 'https://mcp.legacy.com' } as any);
-    expect(summary.transport).toBe(McpTransport.STREAMABLE_HTTP);
-  });
 });
 
 describe('WorkspaceToolsMappers.mapTriggerSummary', () => {

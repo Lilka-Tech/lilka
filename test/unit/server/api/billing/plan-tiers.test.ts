@@ -9,9 +9,6 @@ import { UsageEventEntity } from '@/server/api/billing/domain/entities/usage-eve
 import { UsageMeterExportEntity } from '@/server/api/billing/domain/entities/usage-meter-export.entity';
 import { TypeOrmBillingRepository } from '@/server/api/billing/outbound/adapters/typeorm-billing.repository';
 
-// Tier model: Plus grants cloud execution only; Pro is a superset that also manages secrets and
-// sharing (project_secrets + cloud_sharing). Free grants nothing.
-
 async function newRepository() {
   const dataSource = new DataSource({
     type: 'sqlite',
@@ -32,81 +29,93 @@ async function newRepository() {
   return { dataSource, repository };
 }
 
-describe('Billing plan tiers (Plus / Pro)', () => {
-  it('seeds a Plus plan that grants cloud execution but NOT secrets or sharing', async () => {
-    const { dataSource, repository } = await newRepository();
-    try {
-      await repository.currentPlan('tenant-none'); // triggers ensurePlans()
-      const plus = await dataSource.getRepository(BillingPlanEntity).findOneByOrFail({ code: 'plus' });
-
-      expect(plus.capabilities).toEqual(['cloud_runs']);
-      expect(plus.capabilities).not.toContain('webhooks');
-      expect(plus.capabilities).not.toContain('project_secrets');
-      expect(plus.capabilities).not.toContain('cloud_sharing');
-    } finally {
-      await dataSource.destroy();
-    }
-  });
-
-  it('seeds a Pro plan that is a superset: cloud_runs + project_secrets + cloud_sharing', async () => {
+describe('Billing plan tiers (Personal / Organization / Enterprise)', () => {
+  it('seeds Personal with no paid capabilities', async () => {
     const { dataSource, repository } = await newRepository();
     try {
       await repository.currentPlan('tenant-none');
-      const pro = await dataSource.getRepository(BillingPlanEntity).findOneByOrFail({ code: 'pro' });
-
-      expect(pro.capabilities).toContain('cloud_runs');
-      expect(pro.capabilities).toContain('webhooks');
-      expect(pro.capabilities).toContain('project_secrets');
-      expect(pro.capabilities).toContain('cloud_sharing');
+      const free = await dataSource.getRepository(BillingPlanEntity).findOneByOrFail({ code: 'free' });
+      expect(free.capabilities).toEqual([]);
     } finally {
       await dataSource.destroy();
     }
   });
 
-  it('resolves a Plus subscriber to the Plus plan without secret capabilities', async () => {
+  it('seeds Organization with cloud runs, coding-agents app, secrets and sharing', async () => {
+    const { dataSource, repository } = await newRepository();
+    try {
+      await repository.currentPlan('tenant-none');
+      const team = await dataSource.getRepository(BillingPlanEntity).findOneByOrFail({ code: 'team' });
+      expect(team.capabilities).toContain('cloud_runs');
+      expect(team.capabilities).toContain('app:coding-agents');
+      expect(team.capabilities).toContain('project_secrets');
+      expect(team.capabilities).toContain('cloud_sharing');
+    } finally {
+      await dataSource.destroy();
+    }
+  });
+
+  it('seeds Enterprise as the superset with SSO, audit and dedicated runner', async () => {
+    const { dataSource, repository } = await newRepository();
+    try {
+      await repository.currentPlan('tenant-none');
+      const enterprise = await dataSource.getRepository(BillingPlanEntity).findOneByOrFail({ code: 'enterprise' });
+      for (const capability of ['cloud_runs', 'app:coding-agents', 'project_secrets', 'cloud_sharing', 'sso', 'audit', 'dedicated_runner']) {
+        expect(enterprise.capabilities).toContain(capability);
+      }
+    } finally {
+      await dataSource.destroy();
+    }
+  });
+
+  it('persists subscription quantity and resolves the organization plan', async () => {
     const { dataSource, repository } = await newRepository();
     try {
       await repository.upsertProviderSubscription({
-        tenantId: 'tenant-plus',
-        providerSubscriptionId: 'sub_plus',
-        planCode: 'plus',
+        tenantId: 'tenant-team',
+        providerSubscriptionId: 'sub_team',
+        planCode: 'team',
         status: 'active',
         providerCreatedAt: new Date(),
+        quantity: 7,
       });
-
-      const plan = await repository.currentPlan('tenant-plus');
-
-      expect(plan.code).toBe('plus');
-      expect(plan.capabilities).toContain('cloud_runs');
-      expect(plan.capabilities).not.toContain('project_secrets');
+      const plan = await repository.currentPlan('tenant-team');
+      expect(plan.code).toBe('team');
+      expect(plan.capabilities).toContain('app:coding-agents');
+      const subscription = await dataSource.getRepository(BillingSubscriptionEntity).findOneByOrFail({ tenantId: 'tenant-team' });
+      expect(subscription.quantity).toBe(7);
     } finally {
       await dataSource.destroy();
     }
   });
-});
 
-it('projects legacy persisted Plus and Pro capabilities onto the contract without rewriting limits or deleting rows', async () => {
-  const { dataSource, repository } = await newRepository();
-  try {
-    for (const code of ['plus', 'pro']) {
-      await repository.upsertProviderSubscription({
-        tenantId: `legacy-${code}`,
-        providerSubscriptionId: `sub-legacy-${code}`,
-        planCode: code,
-        status: 'active',
-        providerCreatedAt: new Date(),
-      });
-      const rows = dataSource.getRepository(BillingPlanEntity);
-      const before = await rows.findOneByOrFail({ code });
-      const legacy = code === 'plus' ? ['cloud_runs', 'webhooks', 'project_secrets'] : ['cloud_runs'];
-      await rows.update(before.id, { capabilities: legacy });
-      const projected = await repository.currentPlan(`legacy-${code}`);
-      expect(projected.id).toBe(before.id);
-      expect(projected.limits).toEqual(before.limits);
-      expect(projected.capabilities).toEqual(code === 'plus' ? ['cloud_runs'] : ['cloud_runs', 'webhooks', 'project_secrets', 'cloud_sharing']);
-      expect((await rows.findOneByOrFail({ id: before.id })).capabilities).toEqual(legacy);
+  it('projects legacy plus/pro rows onto the current contract without deleting them', async () => {
+    const { dataSource, repository } = await newRepository();
+    try {
+      for (const code of ['plus', 'pro']) {
+        const plans = dataSource.getRepository(BillingPlanEntity);
+        const plan = await plans.save({
+          code,
+          version: 1,
+          name: code,
+          capabilities: JSON.stringify(['cloud_runs']),
+          limits: JSON.stringify({ webhookEndpoints: 0, monthlyTriggers: 0, concurrentRuns: 0, monthlyComputeMs: 0, monthlyBudgetCents: 0 }),
+          active: true,
+        });
+        await repository.upsertProviderSubscription({
+          tenantId: `legacy-${code}`,
+          providerSubscriptionId: `sub-legacy-${code}`,
+          planCode: code,
+          status: 'active',
+          providerCreatedAt: new Date(),
+        });
+        const before = plan;
+        const projected = await repository.currentPlan(`legacy-${code}`);
+        expect(projected.id).toBe(before.id);
+        expect(projected.capabilities).toContain('cloud_runs');
+      }
+    } finally {
+      await dataSource.destroy();
     }
-  } finally {
-    await dataSource.destroy();
-  }
+  });
 });

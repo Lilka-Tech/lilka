@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
-import { CallbackService } from '@/server/api/cloud/domain/services/callback.service';
-import { CloudKillSwitchService } from '@/server/api/cloud/domain/services/cloud-kill-switch.service';
-import { CloudOperationsService } from '@/server/api/cloud/domain/services/cloud-operations.service';
-import { WebhookSecurityService } from '@/server/api/cloud/domain/services/webhook-security.service';
+import { CallbackService } from '@/server/apps/coding-agents/cloud/domain/services/callback.service';
+import { CloudKillSwitchService } from '@/server/apps/coding-agents/cloud/domain/services/cloud-kill-switch.service';
+import { CloudOperationsService } from '@/server/apps/coding-agents/cloud/domain/services/cloud-operations.service';
+import { WebhookSecurityService } from '@/server/apps/coding-agents/cloud/domain/services/webhook-security.service';
 
 describe('cloud callbacks', () => {
   const originalFetch = globalThis.fetch;

@@ -246,7 +246,14 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
               </Button>
             </>
           ) : (
-            <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(true)} disabled={busy} style={{ color: 'var(--lk-err)' }}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={uiText('chat.delete.8e7c13')}
+              onClick={() => setConfirmDelete(true)}
+              disabled={busy}
+              style={{ color: 'var(--lk-err)' }}
+            >
               <Icon name="Trash" size="sm" />
             </Button>
           )}

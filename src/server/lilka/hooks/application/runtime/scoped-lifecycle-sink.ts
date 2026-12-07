@@ -5,7 +5,6 @@ import { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversa
 import { IMPROVEMENT_MANAGER_AGENT_ID } from '@/server/shared/constants/improvement-manager.constants';
 import type { HookEventName } from '@/server/shared/hooks';
 import { HookConfigurationRepository } from '../../domain/hook-configuration.repository';
-import type { HookDecisionEvaluationService } from '../../domain/services/hook-decision-evaluation.service';
 import { IdleSkillReviewService } from '../../domain/services/idle-skill-review.service';
 import { EffectiveHookPlanResolver, type HookPlanDefinition } from '../planning/effective-hook-plan-resolver';
 import { type ActionExecutionResult, HookRuntimeCoordinator, type HookRuntimeEvent, type RuntimeAction } from './hook-runtime-coordinator';
@@ -42,8 +41,6 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     private readonly onBoundary?: (event: SinkLifecycleEvent) => void | Promise<void>,
     private readonly ensureProject?: (projectId: string) => Promise<void>,
     private readonly runDiagnostics?: GenerationRunHookDiagnosticsService,
-    // Legacy positional compatibility only; Hooks never invoke a probabilistic decision engine.
-    _legacyDecisionEvaluation?: HookDecisionEvaluationService,
     private readonly idleReviews?: IdleSkillReviewService,
   ) {
     this.repository = new HookConfigurationRepository(dataSource);

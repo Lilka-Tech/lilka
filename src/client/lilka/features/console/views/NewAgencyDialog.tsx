@@ -1,7 +1,8 @@
-import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type FormEvent, useId, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { INPUT_CLASS, inputStyle, TEXTAREA_CLASS } from '@/client/lilka/components/molecules/inputStyle';
+import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
@@ -10,41 +11,6 @@ export interface NewAgencyDialogProps {
   onCreated?: (agencyId: string) => void;
   scopeProjectId?: string | null;
 }
-
-const backdropStyle: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  background: 'oklch(0.2 0.002 240 / 0.45)',
-  display: 'grid',
-  placeItems: 'center',
-  padding: 16,
-  overflow: 'auto',
-  zIndex: 1200,
-};
-
-const modalStyle: CSSProperties = {
-  width: 'min(480px, calc(100vw - 32px))',
-  maxHeight: 'calc(100dvh - 32px)',
-  minHeight: 0,
-  background: 'var(--lk-panel-solid)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 10,
-  boxShadow: 'var(--lk-sh-pop)',
-  display: 'flex',
-  flexDirection: 'column',
-  position: 'relative',
-  zIndex: 1,
-  overflow: 'hidden',
-};
-
-const backdropButtonStyle: CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  border: 0,
-  background: 'transparent',
-  cursor: 'default',
-  padding: 0,
-};
 
 const fieldStyle: CSSProperties = {
   display: 'flex',
@@ -83,75 +49,6 @@ const dialogButtonStyle: CSSProperties = {
   minHeight: 32,
 };
 
-const modalBodyStyle: CSSProperties = {
-  flex: '1 1 auto',
-  minHeight: 0,
-  overflowY: 'auto',
-  padding: 16,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12,
-};
-
-const modalHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  padding: '14px 16px',
-  borderBottom: '1px solid var(--lk-border)',
-};
-
-const modalTitleStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  fontWeight: 600,
-  fontSize: 13,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const modalFooterStyle: CSSProperties = {
-  padding: 12,
-  borderTop: '1px solid var(--lk-border)',
-  display: 'flex',
-  gap: 8,
-  justifyContent: 'flex-end',
-  flexWrap: 'wrap',
-};
-
-const getFocusableElements = (container: HTMLElement) =>
-  Array.from(
-    container.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ),
-  ).filter((element) => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true');
-
-const focusFirstDialogControl = (container: HTMLElement | null, preferred?: HTMLElement | null) => {
-  if (!container) return;
-  const focusTarget = preferred ?? getFocusableElements(container)[0];
-  focusTarget?.focus();
-};
-
-const trapDialogFocus = (event: ReactKeyboardEvent<HTMLElement>, container: HTMLElement | null) => {
-  if (event.key !== 'Tab' || !container) return;
-  const focusableElements = getFocusableElements(container);
-  if (focusableElements.length === 0) {
-    event.preventDefault();
-    return;
-  }
-  const firstElement = focusableElements[0];
-  const lastElement = focusableElements.at(-1);
-  if (!lastElement) return;
-  if (event.shiftKey && document.activeElement === firstElement) {
-    event.preventDefault();
-    lastElement.focus();
-  } else if (!event.shiftKey && document.activeElement === lastElement) {
-    event.preventDefault();
-    firstElement.focus();
-  }
-};
-
 /**
  * NewAgencyDialog — minimal form backing `agencyRouter.createAgency`.
  * `name` + `description` are both required by the DTO (min 1). On success we
@@ -163,10 +60,9 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLFormElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const descriptionInputRef = useRef<HTMLTextAreaElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const formId = useId();
 
   const createAgency = trpc.agencyRouter.createAgency.useMutation({
     onSuccess: (agency) => {
@@ -178,16 +74,6 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
       setErrorMessage(err.message ?? uiText('console.failed.to.create.the.agency.d4c090'));
     },
   });
-
-  useEffect(() => {
-    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const frame = requestAnimationFrame(() => focusFirstDialogControl(dialogRef.current, nameInputRef.current));
-    return () => {
-      cancelAnimationFrame(frame);
-      previousFocusRef.current?.focus();
-      previousFocusRef.current = null;
-    };
-  }, []);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -215,120 +101,83 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
   const busy = createAgency.isPending;
 
   return (
-    <div style={backdropStyle}>
-      <button
-        type="button"
-        aria-label={uiText('console.close.agency.creation.dialog.9a4606')}
-        aria-hidden="true"
-        tabIndex={-1}
-        onClick={() => !busy && onClose()}
-        disabled={busy}
-        style={backdropButtonStyle}
-      />
-      <form
-        ref={dialogRef}
-        onSubmit={handleSubmit}
-        noValidate
-        style={modalStyle}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="new-agency-dialog-title"
-        aria-describedby={errorMessage ? 'new-agency-dialog-description new-agency-dialog-error' : 'new-agency-dialog-description'}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && !busy) {
-            event.preventDefault();
-            onClose();
-            return;
-          }
-          trapDialogFocus(event, dialogRef.current);
-        }}
-      >
-        <div style={modalHeaderStyle}>
+    <Dialog
+      open
+      onClose={onClose}
+      pending={busy}
+      width={480}
+      title={
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
           <Icon name="Agency" size="sm" aria-hidden="true" />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div id="new-agency-dialog-title" style={modalTitleStyle}>
-              {uiText('agencies.new.agency.e28757')}
-            </div>
-            <div id="new-agency-dialog-description" style={{ marginTop: 3, fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
-              {uiText('console.define.the.agency.s.name.and.operational.purpose.7cce71')}
-            </div>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            aria-label={uiText('console.close.agency.creation.dialog.9a4606')}
-            onClick={onClose}
-            disabled={busy}
-            type="button"
-            style={dialogButtonStyle}
-          >
-            <Icon name="X" size="sm" aria-hidden="true" />
-          </Button>
-        </div>
-
-        <div style={modalBodyStyle}>
-          <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>{uiText('account.name.13030d')}</span>
-            <input
-              ref={nameInputRef}
-              className={INPUT_CLASS}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={uiText('components.e.g.market.research.87bf8f')}
-              aria-describedby={errorMessage ? 'new-agency-dialog-error' : 'new-agency-dialog-description'}
-              aria-invalid={errorMessage && !name.trim() ? true : undefined}
-              disabled={busy}
-              required
-              style={dialogInputStyle}
-            />
-          </label>
-          <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>{uiText('components.description.469768')}</span>
-            <textarea
-              ref={descriptionInputRef}
-              className={TEXTAREA_CLASS}
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={uiText('console.e.g.coordinates.research.analysis.and.technical.review.ff59bd')}
-              aria-describedby={errorMessage ? 'new-agency-dialog-error' : 'new-agency-dialog-description'}
-              aria-invalid={errorMessage && !description.trim() ? true : undefined}
-              disabled={busy}
-              required
-              style={dialogTextareaStyle}
-            />
-          </label>
-
-          {errorMessage && (
-            <div
-              id="new-agency-dialog-error"
-              role="alert"
-              style={{
-                color: 'var(--lk-err)',
-                background: 'var(--lk-err-soft)',
-                border: '1px solid color-mix(in oklab, var(--lk-err) 35%, transparent)',
-                borderRadius: 8,
-                padding: 10,
-                fontSize: 12,
-                lineHeight: 1.45,
-                overflowWrap: 'anywhere',
-              }}
-            >
-              {errorMessage}
-            </div>
-          )}
-        </div>
-
-        <div style={modalFooterStyle}>
+          {uiText('agencies.new.agency.e28757')}
+        </span>
+      }
+      description={uiText('console.define.the.agency.s.name.and.operational.purpose.7cce71')}
+      describedById={errorMessage ? 'new-agency-dialog-error' : undefined}
+      initialFocusRef={nameInputRef}
+      footer={
+        <>
           <Button size="sm" onClick={onClose} disabled={busy} type="button" style={dialogButtonStyle}>
             {uiText('components.cancel.c111e0')}
           </Button>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} disabled={busy} type="submit" style={dialogButtonStyle}>
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} disabled={busy} type="submit" form={formId} style={dialogButtonStyle}>
             {busy ? uiText('components.creating.b7fa87') : uiText('agencies.create.agency.d8e173')}
           </Button>
-        </div>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <label style={fieldStyle}>
+          <span style={fieldLabelStyle}>{uiText('account.name.13030d')}</span>
+          <input
+            ref={nameInputRef}
+            className={INPUT_CLASS}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={uiText('components.e.g.market.research.87bf8f')}
+            aria-describedby={errorMessage ? 'new-agency-dialog-error' : undefined}
+            aria-invalid={errorMessage && !name.trim() ? true : undefined}
+            disabled={busy}
+            required
+            style={dialogInputStyle}
+          />
+        </label>
+        <label style={fieldStyle}>
+          <span style={fieldLabelStyle}>{uiText('components.description.469768')}</span>
+          <textarea
+            ref={descriptionInputRef}
+            className={TEXTAREA_CLASS}
+            rows={3}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={uiText('console.e.g.coordinates.research.analysis.and.technical.review.ff59bd')}
+            aria-describedby={errorMessage ? 'new-agency-dialog-error' : undefined}
+            aria-invalid={errorMessage && !description.trim() ? true : undefined}
+            disabled={busy}
+            required
+            style={dialogTextareaStyle}
+          />
+        </label>
+
+        {errorMessage && (
+          <div
+            id="new-agency-dialog-error"
+            role="alert"
+            style={{
+              color: 'var(--lk-err)',
+              background: 'var(--lk-err-soft)',
+              border: '1px solid color-mix(in oklab, var(--lk-err) 35%, transparent)',
+              borderRadius: 8,
+              padding: 10,
+              fontSize: 12,
+              lineHeight: 1.45,
+              overflowWrap: 'anywhere',
+            }}
+          >
+            {errorMessage}
+          </div>
+        )}
       </form>
-    </div>
+    </Dialog>
   );
 }

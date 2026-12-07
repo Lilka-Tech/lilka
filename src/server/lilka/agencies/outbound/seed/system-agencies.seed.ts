@@ -10,10 +10,7 @@ import { recordCurationSeedReview } from '@/server/lilka/memories/domain/service
 import { EnsureDefaultProjectUseCase } from '@/server/lilka/projects/domain/use-cases/ensure-default-project.use-case';
 import type { CurationStage } from '@/server/lilka/steps/domain/curation-stage';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
-import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
 import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
-import { DeleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/delete-trigger.use-case';
-import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
 import { isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
 import {
   MEMORY_EXTRACT_STEP_DESCRIPTION,
@@ -22,11 +19,8 @@ import {
   MEMORY_NOTIFICATION_STEP_DESCRIPTION,
   MEMORY_REVIEW_STEP_DESCRIPTION,
   NOTIFICATION_STEP_NAME,
-  SELF_IMPROVEMENT_AGENCY_ID,
-  SELF_IMPROVEMENT_AGENCY_NAME,
 } from '@/server/shared/constants/system-agency.constants';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
-import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { CreateAgencyUseCase } from '../../domain/use-cases/create-agency.use-case';
 import { QueryAgenciesUseCase } from '../../domain/use-cases/query-agencies.use-case';
 
@@ -76,11 +70,6 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
   },
 ];
 
-export function isLegacyImprovementCronTrigger(trigger: { type: TriggerType; agencyId: string | null; name: string | null; isActive: boolean }): boolean {
-  if (trigger.type !== TriggerType.CRON || trigger.agencyId || !trigger.isActive) return false;
-  return (trigger.name?.toLowerCase() ?? '').includes('improvement manager');
-}
-
 @Injectable()
 export class SystemAgenciesSeed {
   constructor(
@@ -92,9 +81,6 @@ export class SystemAgenciesSeed {
     private readonly agencyRepository: AgencyRepository,
     private readonly queryAgentsUseCase: QueryAgentsUseCase,
     private readonly createTriggerUseCase: CreateTriggerUseCase,
-    private readonly queryTriggersUseCase: QueryTriggersUseCase,
-    private readonly changeTriggerStatusUseCase: ChangeTriggerStatusUseCase,
-    private readonly deleteTriggerUseCase: DeleteTriggerUseCase,
     private readonly ensureDefaultProjectUseCase: EnsureDefaultProjectUseCase,
     @Optional() @InjectDataSource() private readonly db?: DataSource,
   ) {}
@@ -104,7 +90,6 @@ export class SystemAgenciesSeed {
     const [allAgencies, allAgents] = await Promise.all([this.queryAgenciesUseCase.execute(), this.queryAgentsUseCase.execute()]);
     const defaultAgencies = allAgencies.filter((agency) => agency.projectId === defaultProject.id);
     await this.seedForProject(defaultProject.id, true, defaultAgencies, allAgents);
-    await this.repairTaskDevelopmentRoutes(defaultAgencies);
   }
 
   /**
@@ -130,7 +115,6 @@ export class SystemAgenciesSeed {
       const existing =
         (isDefaultProject ? agencies.find((agency) => agency.id === definition.id) : undefined) ?? agencies.find((agency) => agency.name === definition.name);
       if (existing) {
-        if (definition.name === MEMORY_EXTRACTION_AGENCY_NAME) await this.removeLegacyInvestigativeSteps(existing.id, definition);
         if (isDefaultProject && (definition.name === 'Chronicle Curation' || definition.name === MEMORY_EXTRACTION_AGENCY_NAME)) {
           if (this.db) {
             const steps = (await this.stepRepository.findSequenceByAgency(existing.id)).filter((step) => !step.parentId && !isTerminalStepKind(step.stepKind));
@@ -146,54 +130,13 @@ export class SystemAgenciesSeed {
                 .sort((a, b) => a.name.localeCompare(b.name)),
             });
           }
-          if (definition.name === MEMORY_EXTRACTION_AGENCY_NAME) await this.removeSeededMemoryTriggers(projectId, existing.id);
           continue;
         }
         await this.ensureAgencyStructure(existing, agent.id, definition);
-        if (definition.name === MEMORY_EXTRACTION_AGENCY_NAME) {
-          await this.removeSeededMemoryTriggers(projectId, existing.id);
-        }
         continue;
       }
 
       await this.seedAgency(projectId, agent.id, definition, isDefaultProject);
-    }
-    if (isDefaultProject) {
-      const selfImprovement = agencies.find((agency) => agency.name === SELF_IMPROVEMENT_AGENCY_NAME || agency.id === SELF_IMPROVEMENT_AGENCY_ID);
-      if (selfImprovement) await this.reconcileLegacyImprovementCronTriggers(selfImprovement.id);
-    }
-  }
-
-  /**
-   * Task Development was originally imported before its forward routes were
-   * represented in the marketplace package. Fill only missing links so a
-   * user's intentional routing is never overwritten.
-   */
-  private async repairTaskDevelopmentRoutes(agencies: AgencyEntity[]): Promise<void> {
-    const taskDevelopmentAgencies = agencies.filter((agency) => agency.name === 'Task Development');
-    for (const agency of taskDevelopmentAgencies) {
-      const steps = await this.stepRepository.findSequenceByAgency(agency.id);
-      const byName = new Map(steps.filter((step) => !step.parentId).map((step) => [step.name, step]));
-      const routes = [
-        ['Gather Context', 'Plan Implementation'],
-        ['Plan Implementation', 'Implement Plan'],
-        ['Implement Plan', 'Review Delivery'],
-      ] as const;
-      for (const [sourceName, targetName] of routes) {
-        const source = byName.get(sourceName);
-        const target = byName.get(targetName);
-        if (!source || !target || (source.allowedNextStepIds?.length ?? 0) > 0) continue;
-        await this.stepRepository.update({ id: source.id, allowedNextStepIds: [target.id] });
-      }
-
-      const review = byName.get('Review Delivery');
-      const finalStep = steps.find((step) => step.stepKind === 'final');
-      if (review && finalStep && !(review.allowedNextStepIds ?? []).includes(finalStep.id)) {
-        await this.stepRepository.update({
-          id: review.id,
-          allowedNextStepIds: [...(review.allowedNextStepIds ?? []), finalStep.id],
-        });
-      }
     }
   }
 
@@ -272,24 +215,6 @@ export class SystemAgenciesSeed {
     this.logger.info(`Reconciled ${definition.steps.length} steps for system agency "${definition.name}"`);
   }
 
-  private async removeSeededMemoryTriggers(projectId: string, agencyId: string): Promise<void> {
-    const triggers = await this.queryTriggersUseCase.execute(projectId);
-    for (const trigger of triggers) {
-      if (trigger.agencyId !== agencyId || trigger.type !== TriggerType.CRON || trigger.name !== `${MEMORY_EXTRACTION_AGENCY_NAME} (daily)`) continue;
-      await this.deleteTriggerUseCase.execute(projectId, trigger.id);
-      this.logger.info({ triggerId: trigger.id }, 'Removed legacy auto-seeded memory trigger');
-    }
-  }
-
-  private async removeLegacyInvestigativeSteps(agencyId: string, definition: SystemAgencyDefinition): Promise<void> {
-    const steps = await this.stepRepository.findSequenceByAgency(agencyId);
-    const legacy = steps.filter((step) => !step.parentId && step.curationStage === 'investigative');
-    if (!legacy.length) return;
-    for (const step of legacy) await this.stepRepository.delete(step.id);
-    await this.wireSeedSteps(agencyId, definition);
-    this.logger.info({ agencyId, removed: legacy.length }, 'Removed legacy investigative-memory curation steps');
-  }
-
   private async wireSeedSteps(agencyId: string, definition: SystemAgencyDefinition): Promise<void> {
     const steps = await this.stepRepository.findSequenceByAgency(agencyId);
     const executable = definition.steps
@@ -301,22 +226,5 @@ export class SystemAgenciesSeed {
       await this.stepRepository.update({ id: step.id, allowedNextStepIds: next ? [next.id] : [] });
     }
     if (executable[0]) await this.agencyRepository.update(agencyId as never, { entryStepId: executable[0].id });
-  }
-
-  /**
-   * Self-improvement now runs from the lilkagent `session_end` hook. Pause any pre-existing cron
-   * (the old seeded daily trigger and orphan Improvement Manager crons) so reviews do not run twice.
-   */
-  private async reconcileLegacyImprovementCronTriggers(selfImprovementAgencyId: string): Promise<void> {
-    const agency = (await this.queryAgenciesUseCase.execute()).find((item) => item.id === selfImprovementAgencyId);
-    if (!agency?.projectId) return;
-    const triggers = await this.queryTriggersUseCase.execute(agency.projectId);
-
-    for (const trigger of triggers) {
-      const ownsSelfImprovementCron = trigger.type === TriggerType.CRON && trigger.agencyId === selfImprovementAgencyId && trigger.isActive;
-      if (!ownsSelfImprovementCron && !isLegacyImprovementCronTrigger(trigger)) continue;
-      await this.changeTriggerStatusUseCase.execute(agency.projectId, trigger.id, false);
-      this.logger.info(`Deactivated superseded improvement cron trigger "${trigger.name ?? trigger.id}"`);
-    }
   }
 }

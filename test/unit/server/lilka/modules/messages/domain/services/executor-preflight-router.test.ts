@@ -5,7 +5,7 @@ const agentId = '00000000-0000-4000-8000-000000000501';
 function fixture(agent: any) {
   const start = mock(async () => ({ runId: 'qa-run' }));
   const router = Object.assign(Object.create(MessageRouter.prototype), {
-    logger: { debug() {} },
+    logger: { debug() {}, info() {}, warn() {}, error() {} },
     agents: { queryAgentById: async () => agent },
     conversationGenerationRuns: { start },
     _conversations: { findConversationById: async () => ({ projectId: 'project-a' }), findConversationMetadataById: async () => ({ projectId: 'project-a' }) },

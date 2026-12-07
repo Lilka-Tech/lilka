@@ -35,7 +35,7 @@ const tableStyle: CSSProperties = { borderCollapse: 'collapse', fontFamily: 'var
 const headCellStyle: CSSProperties = {
   position: 'sticky',
   top: 0,
-  zIndex: 2,
+  zIndex: 'var(--lk-z-sticky)',
   background: 'var(--lk-bg-3)',
   color: 'var(--lk-fg-3)',
   border: '1px solid var(--lk-border)',
@@ -53,6 +53,7 @@ const rowHeadStyle: CSSProperties = {
   fontWeight: 600,
   position: 'sticky',
   left: 0,
+  zIndex: 'var(--lk-z-sticky)',
 };
 const cellStyle: CSSProperties = { border: '1px solid var(--lk-border)', padding: 0, minWidth: 80, maxWidth: 360 };
 const cellTextStyle: CSSProperties = { padding: '3px 8px', whiteSpace: 'pre', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--lk-fg-2)' };
@@ -60,7 +61,6 @@ const inputStyle: CSSProperties = {
   width: '100%',
   minWidth: 80,
   border: 0,
-  outline: 'none',
   background: 'transparent',
   color: 'var(--lk-fg)',
   fontFamily: 'var(--lk-ff-mono)',
@@ -288,7 +288,7 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
           <table style={tableStyle}>
             <thead>
               <tr>
-                <th style={{ ...headCellStyle, left: 0, zIndex: 3, minWidth: 44 }} scope="col">
+                <th style={{ ...headCellStyle, left: 0, zIndex: 'calc(var(--lk-z-sticky) + 1)', minWidth: 44 }} scope="col">
                   #
                 </th>
                 {columns.map((col) => (

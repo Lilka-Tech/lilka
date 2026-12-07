@@ -81,13 +81,12 @@ class FakeGithub {
       output = { data: { createCommitOnBranch: { commit: { oid: 'c'.repeat(40) } } } };
     } else if (path === 'user') output = { login: 'author' };
     else if (path === 'repos/author/packages') output = { full_name: 'author/packages', default_branch: 'main', private: false, permissions: { push: true } };
-    else if (path === 'repos/Lilka-Tech/lilka-marketplace') output = { full_name: 'Lilka-Tech/lilka-marketplace', default_branch: 'main', private: false };
-    else if (path === 'repos/author/lilka-marketplace')
-      output = { full_name: 'author/lilka-marketplace', default_branch: 'main', parent: { full_name: 'Lilka-Tech/lilka-marketplace' } };
-    else if (path.includes('/contents/catalog/entries/')) {
+    else if (path === 'repos/Lilka-Tech/lilka') output = { full_name: 'Lilka-Tech/lilka', default_branch: 'main', private: false };
+    else if (path === 'repos/author/lilka') output = { full_name: 'author/lilka', default_branch: 'main', parent: { full_name: 'Lilka-Tech/lilka' } };
+    else if (path.includes('/contents/src/assets/marketplace/catalog/entries/')) {
       if (!this.registryEntry) throw new GithubRequestError(404, 'No reference yet');
       output = { content: Buffer.from(JSON.stringify(this.registryEntry)).toString('base64') };
-    } else if (path.includes('/contents/catalog/')) output = { content: Buffer.from(JSON.stringify(catalog)).toString('base64') };
+    } else if (path.includes('/contents/src/assets/marketplace/catalog/')) output = { content: Buffer.from(JSON.stringify(catalog)).toString('base64') };
     else if (path.includes('/git/ref/heads/lilka/')) {
       if (!this.branchExists) throw new GithubRequestError(404, 'Missing ref');
       output = { object: { sha: 'c'.repeat(40) } };
@@ -109,11 +108,11 @@ class FakeGithub {
     } else if (path.includes('/git/refs/') && method === 'PATCH') {
       if (this.conflictUpdate && path.startsWith('repos/author/packages/')) throw new GithubRequestError(422, 'Concurrent update');
       output = {};
-    } else if (path.includes('/pulls?')) output = this.openPr ? [{ html_url: 'https://github.com/Lilka-Tech/lilka-marketplace/pull/10' }] : [];
+    } else if (path.includes('/pulls?')) output = this.openPr ? [{ html_url: 'https://github.com/Lilka-Tech/lilka/pull/10' }] : [];
     else if (path.endsWith('/pulls') && method === 'POST') {
       if (this.failProposal) throw new GithubRequestError(422, 'PR rejected');
       this.openPr = true;
-      output = { html_url: 'https://github.com/Lilka-Tech/lilka-marketplace/pull/10' };
+      output = { html_url: 'https://github.com/Lilka-Tech/lilka/pull/10' };
     } else throw new Error(`${method} ${path}`);
     return output as T;
   }
@@ -128,12 +127,10 @@ describe('free Git publication', () => {
       expect(result.status).toBe('proposed');
       expect(result.catalogEntry.source.repo).toBe('packages');
       expect(result.catalogEntry.source.ref).toMatch(/^[a-f0-9]{40}$/);
-      const catalogTree = gh.calls.find(
-        (call) => call.path === 'graphql' && call.body.variables.input.branch.repositoryNameWithOwner === 'author/lilka-marketplace',
-      )!;
+      const catalogTree = gh.calls.find((call) => call.path === 'graphql' && call.body.variables.input.branch.repositoryNameWithOwner === 'author/lilka')!;
       expect(
         catalogTree.body.variables.input.fileChanges.additions.every(
-          (file: any) => file.path.startsWith('catalog/') && !Buffer.from(file.contents, 'base64').toString().includes('A user prompt.'),
+          (file: any) => file.path.startsWith('src/assets/marketplace/catalog/') && !Buffer.from(file.contents, 'base64').toString().includes('A user prompt.'),
         ),
       ).toBe(true);
       expect(gh.calls.filter((call) => call.path === 'graphql').every((call) => /^[a-f0-9]{40}$/.test(call.body.variables.input.expectedHeadOid))).toBe(true);
@@ -156,13 +153,13 @@ describe('free Git publication', () => {
     await publisher.publish(input());
     const commit = gh.calls
       .slice(before)
-      .find((call) => call.path === 'graphql' && call.body.variables.input.branch.repositoryNameWithOwner === 'author/lilka-marketplace');
+      .find((call) => call.path === 'graphql' && call.body.variables.input.branch.repositoryNameWithOwner === 'author/lilka');
     expect(commit).toBeDefined();
     const catalog = JSON.parse(Buffer.from(commit!.body.variables.input.fileChanges.additions[0].contents, 'base64').toString());
     expect(catalog.id).toBe(first.catalogEntry.id);
     expect(catalog.digest).toBe(first.catalogEntry.digest);
     expect(commit!.body.variables.input.fileChanges.additions).toHaveLength(1);
-    expect(commit!.body.variables.input.fileChanges.additions[0].path).toMatch(/^catalog\/entries\/[a-f0-9]{64}\.json$/);
+    expect(commit!.body.variables.input.fileChanges.additions[0].path).toMatch(/^src\/assets\/marketplace\/catalog\/entries\/[a-f0-9]{64}\.json$/);
     expect(JSON.stringify(commit!.body.variables.input.fileChanges)).not.toContain('other/existing');
     expect(gh.calls.slice(before).some((call) => call.path.endsWith('/pulls') && call.method === 'POST')).toBe(false);
   });
@@ -173,9 +170,9 @@ describe('free Git publication', () => {
     gh.registryEntry = first.catalogEntry;
     const before = gh.calls.length;
     expect((await publisher.publish(input())).status).toBe('alreadyPublished');
-    expect(
-      gh.calls.slice(before).some((call) => call.path === 'graphql' && call.body.variables.input.branch.repositoryNameWithOwner === 'author/lilka-marketplace'),
-    ).toBe(false);
+    expect(gh.calls.slice(before).some((call) => call.path === 'graphql' && call.body.variables.input.branch.repositoryNameWithOwner === 'author/lilka')).toBe(
+      false,
+    );
     gh.registryEntry = { ...first.catalogEntry, digest: 'sha256:' + 'f'.repeat(64) };
     await expect(publisher.publish(input())).rejects.toThrow('different content');
   });

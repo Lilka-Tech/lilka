@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { assertBoundedReplayText, boundedReplayPayload } from './bounded-replay.mjs';
+
 test('bounded replay deterministic corpus exceeds real ring while individual journal parts fit', () => {
   const { a, b, c, chunks } = boundedReplayPayload();
   expect(Buffer.byteLength(b)).toBeGreaterThan(256 * 1024);

@@ -173,79 +173,79 @@ describe('ToolDiscoveryService', () => {
   const allPermissions = ['file_read', 'file_write', 'git_status', 'run_shell', 'list_agencies'];
   const destructiveGitPermissions = [...allPermissions, 'git_reset_hard'];
 
-  describe('search', () => {
-    it('finds tools by name keyword', () => {
+  describe('search', async () => {
+    it('finds tools by name keyword', async () => {
       const service = createService();
-      const results = service.search('file', false, allPermissions);
+      const results = await service.search('file', false, allPermissions);
       expect(results).toHaveLength(2);
       expect(results.map((r: any) => r.name)).toContain('file_read');
       expect(results.map((r: any) => r.name)).toContain('file_write');
     });
 
-    it('finds tools by description keyword', () => {
+    it('finds tools by description keyword', async () => {
       const service = createService();
-      const results = service.search('repository', false, allPermissions);
+      const results = await service.search('repository', false, allPermissions);
       expect(results).toHaveLength(1);
       expect(results[0].name).toBe('git_status');
     });
 
-    it('returns name + description without schema by default', () => {
+    it('returns name + description without schema by default', async () => {
       const service = createService();
-      const results = service.search('file_read', false, allPermissions);
+      const results = await service.search('file_read', false, allPermissions);
       expect(results[0]).toHaveProperty('name');
       expect(results[0]).toHaveProperty('description');
       expect(results[0]).not.toHaveProperty('parameters');
     });
 
-    it('returns schema when include_schema is true', () => {
+    it('returns schema when include_schema is true', async () => {
       const service = createService();
-      const results = service.search('file_read', true, allPermissions);
+      const results = await service.search('file_read', true, allPermissions);
       expect(results[0]).toHaveProperty('parameters');
       expect(results[0].parameters).toHaveProperty('properties');
     });
 
-    it('filters by agent permissions', () => {
+    it('filters by agent permissions', async () => {
       const service = createService();
-      const results = service.search('file', false, ['file_read']);
+      const results = await service.search('file', false, ['file_read']);
       expect(results).toHaveLength(1);
       expect(results[0].name).toBe('file_read');
     });
 
-    it('includes destructive git tools when permission is granted', () => {
+    it('includes destructive git tools when permission is granted', async () => {
       const service = createService();
-      const results = service.search('', false, destructiveGitPermissions);
+      const results = await service.search('', false, destructiveGitPermissions);
 
       expect(results.map((result) => result.name)).toContain('git_reset_hard');
     });
 
-    it('returns empty array when no match', () => {
+    it('returns empty array when no match', async () => {
       const service = createService();
-      const results = service.search('nonexistent_xyz', false, allPermissions);
+      const results = await service.search('nonexistent_xyz', false, allPermissions);
       expect(results).toHaveLength(0);
     });
 
-    it('is case-insensitive', () => {
+    it('is case-insensitive', async () => {
       const service = createService();
-      const results = service.search('FILE', false, allPermissions);
+      const results = await service.search('FILE', false, allPermissions);
       expect(results).toHaveLength(2);
     });
 
-    it('matches multiple query terms (AND logic, ranked by relevance)', () => {
+    it('matches multiple query terms (AND logic, ranked by relevance)', async () => {
       const service = createService();
-      const results = service.search('file read', false, allPermissions);
+      const results = await service.search('file read', false, allPermissions);
       // AND logic: all terms must match — only file_read matches both "file" and "read"
       expect(results).toHaveLength(1);
       expect(results[0].name).toBe('file_read');
     });
 
-    it('includes workspace tools in results', () => {
+    it('includes workspace tools in results', async () => {
       const service = createService();
-      const results = service.search('agencies', false, allPermissions);
+      const results = await service.search('agencies', false, allPermissions);
       expect(results).toHaveLength(1);
       expect(results[0].name).toBe('list_agencies');
     });
 
-    it('discovers skill catalog tools through discovery search', () => {
+    it('discovers skill catalog tools through discovery search', async () => {
       const skillTool = {
         name: 'search_skills',
         description: 'Search installed and remote skills by keyword',
@@ -268,22 +268,60 @@ describe('ToolDiscoveryService', () => {
         mockMcpToolClient,
       );
 
-      const results = service.search('skill', true, [...allPermissions, 'search_skills']);
+      const results = await service.search('skill', true, [...allPermissions, 'search_skills']);
 
       expect(results.map((result) => result.name)).toContain('search_skills');
       expect(results.find((result) => result.name === 'search_skills')?.parameters).toHaveProperty('properties');
     });
 
-    it('does not expose MCP tools through general search', () => {
+    it('exposes attached MCP tools through general search', async () => {
       const service = createService();
-      const results = service.search('fetch', false, ['fetch_fetch']);
+      const results = await service.search('fetch', false, [], { permittedMcpNames: ['fetch'] });
 
-      expect(results).toHaveLength(0);
+      expect(results).toHaveLength(1);
+      expect(results[0].name).toBe('fetch_fetch');
     });
 
-    it('returns all permitted tools when query is empty', () => {
+    it('matches hyphenated MCP server names against normalized MCP tool prefixes', async () => {
       const service = createService();
-      const results = service.search('', false, allPermissions);
+      const results = await service.search('free-web-search', true, [], { permittedMcpNames: ['free-web-search'] });
+
+      expect(results).toHaveLength(1);
+      expect(results[0].name).toBe('free_web_search_search');
+      expect(results[0].parameters).toHaveProperty('properties');
+    });
+
+    it('surfaces the attached MCP catalog when the query contains only MCP noise words', async () => {
+      const service = createService();
+      const results = await service.search('mcp server', false, [], { permittedMcpNames: ['fetch'] });
+
+      expect(results.map((result) => result.name)).toContain('fetch_fetch');
+    });
+
+    it('merges native and MCP tools and keeps native tools first on empty search', async () => {
+      const service = createService();
+      const results = await service.search('', false, ['file_read'], { permittedMcpNames: ['fetch'] });
+
+      expect(results.map((result) => result.name)).toEqual(['file_read', 'fetch_fetch']);
+    });
+
+    it('hides MCP tools shadowed by a permitted native tool with the same name', async () => {
+      const shadowRegistry = {
+        ...mockRegistry,
+        get: (name: string) => (name === 'fetch_fetch' ? { ...registryTools.fetch_fetch, group: 'system' } : mockRegistry.get(name)),
+        values: () => [...Object.values(registryTools).filter((tool) => tool.name !== 'fetch_fetch'), { ...registryTools.fetch_fetch, group: 'system' }],
+      } as any;
+      const service = new ToolDiscoveryService(createPinoLoggerMock() as any, shadowRegistry, mockDispatcher, mockMcpToolClient);
+
+      const results = await service.search('fetch', false, ['fetch_fetch'], { permittedMcpNames: ['fetch'] });
+
+      expect(results).toHaveLength(1);
+      expect(results[0].name).toBe('fetch_fetch');
+    });
+
+    it('returns all permitted tools when query is empty', async () => {
+      const service = createService();
+      const results = await service.search('', false, allPermissions);
       expect(results).toHaveLength(5);
       const names = results.map((r: any) => r.name);
       expect(names).toContain('file_read');
@@ -293,9 +331,9 @@ describe('ToolDiscoveryService', () => {
       expect(names).toContain('list_agencies');
     });
 
-    it('returns all permitted tools when query is whitespace-only', () => {
+    it('returns all permitted tools when query is whitespace-only', async () => {
       const service = createService();
-      const results = service.search('   ', false, allPermissions);
+      const results = await service.search('   ', false, allPermissions);
       expect(results).toHaveLength(5);
       const names = results.map((r: any) => r.name);
       expect(names).toContain('file_read');
@@ -305,9 +343,9 @@ describe('ToolDiscoveryService', () => {
       expect(names).toContain('list_agencies');
     });
 
-    it('returns empty array when empty query but no permissions', () => {
+    it('returns empty array when empty query but no permissions', async () => {
       const service = createService();
-      const results = service.search('', false, []);
+      const results = await service.search('', false, []);
       expect(results).toHaveLength(0);
     });
   });
@@ -436,11 +474,62 @@ describe('ToolDiscoveryService', () => {
       expect(result.error).toContain('Validation error');
     });
 
-    it('does not execute MCP tools through general execution', async () => {
+    it('executes MCP tools through the same execute path when the server is attached', async () => {
       const service = createService();
-      const result = (await service.execute('fetch_fetch', { url: 'https://example.com' }, ['fetch_fetch'])) as { error: string };
+      const result = await service.execute('fetch_fetch', { url: 'https://example.com' }, [], undefined, [], { permittedMcpNames: ['fetch'] });
 
-      expect(result.error).toContain('execute_mcp');
+      expect(result).toEqual([{ type: 'text', text: 'fetched https://example.com' }]);
+    });
+
+    it('denies MCP tools from unattached servers through the same execute path', async () => {
+      const service = createService();
+      const result = (await service.execute('fetch_fetch', { url: 'https://example.com' }, [], undefined, [], { permittedMcpNames: [] })) as {
+        error: string;
+      };
+
+      expect(result.error).toContain('not available');
+    });
+
+    it('validates arguments for MCP tools before executing', async () => {
+      const service = createService();
+      const result = (await service.execute('fetch_fetch', {}, [], undefined, [], { permittedMcpNames: ['fetch'] })) as {
+        error: string;
+      };
+
+      expect(result.error).toContain('Validation error');
+    });
+
+    it('keeps native discovery working when the MCP catalog fails', async () => {
+      const failingMcpClient = {
+        ...mockMcpToolClient,
+        listTools: async () => {
+          throw new Error('mcp catalog unavailable');
+        },
+      };
+      const service = new ToolDiscoveryService(createPinoLoggerMock() as any, mockRegistry, mockDispatcher, failingMcpClient as any);
+
+      const results = await service.search('file', false, allPermissions, { permittedMcpNames: ['fetch'] });
+
+      expect(results.map((result) => result.name)).toEqual(['file_read', 'file_write']);
+    });
+
+    it('passes the owning MCP id when executing a discovered tool', async () => {
+      const calls: Array<{ name: string; mcpId?: string }> = [];
+      const client = {
+        listTools: async () => [
+          { ...registryTools.fetch_fetch, mcpId: 'mcp-fetch', mcpName: 'fetch' },
+          { ...registryTools.free_web_search_search, mcpId: 'mcp-free', mcpName: 'free-web-search' },
+        ],
+        executeTool: async (name: string, _args: Record<string, unknown>, _signal?: AbortSignal, mcpId?: string) => {
+          calls.push({ name, mcpId });
+          return { ok: true };
+        },
+      };
+      const service = new ToolDiscoveryService(createPinoLoggerMock() as any, mockRegistry, mockDispatcher, client as any);
+
+      await service.execute('fetch_fetch', { url: 'https://example.com' }, [], undefined, [], { permittedMcpNames: ['fetch', 'free-web-search'] });
+
+      expect(calls).toEqual([{ name: 'fetch_fetch', mcpId: 'mcp-fetch' }]);
     });
 
     it('returns execution error when tool throws', async () => {

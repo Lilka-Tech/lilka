@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { TenantApiKeyEntity } from '@server/api/marketplace/domain/entities/api-key.entity';
-import { ApiKeyService } from '@server/api/marketplace/domain/services/api-key.service';
+import { TenantApiKeyEntity } from '@server/marketplace/marketplace/domain/entities/api-key.entity';
+import { ApiKeyService } from '@server/marketplace/marketplace/domain/services/api-key.service';
 import { DataSource } from 'typeorm';
 
 describe('ApiKeyService', () => {

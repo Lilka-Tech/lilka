@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { assignShards } from '../../../scripts/ci/balance-shards.mjs';
+import { assignShards } from '../../../src/infrastructure/repo/scripts/ci/balance-shards.mjs';
 
 test('balances known durations and assigns every batch once', () => {
   const batches = ['a', 'b', 'c', 'd', 'new'].map((id) => ({ id }));

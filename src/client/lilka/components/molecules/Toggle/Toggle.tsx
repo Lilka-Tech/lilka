@@ -10,8 +10,7 @@ export interface ToggleProps {
 }
 
 /**
- * Toggle — 44x44 switch target with a 30x18 visual pill and 14x14 thumb.
- * Mirrors mock `Toggle` (agent-config.jsx:338-352).
+ * Toggle — 32x32 switch target with a 28x16 visual pill and 12x12 thumb.
  *
  * The thumb/track slide is disabled under `prefers-reduced-motion` (transition
  * set to `none`), so state changes are instant without motion. Controlled
@@ -28,8 +27,8 @@ export function Toggle({ on, onChange, disabled, label, helpText, ariaLabel }: T
       disabled={disabled}
       onClick={() => !disabled && onChange?.(!on)}
       style={{
-        width: 44,
-        height: 44,
+        width: 32,
+        height: 32,
         borderRadius: 999,
         background: 'transparent',
         position: 'relative',
@@ -45,8 +44,8 @@ export function Toggle({ on, onChange, disabled, label, helpText, ariaLabel }: T
       <span
         aria-hidden="true"
         style={{
-          width: 30,
-          height: 18,
+          width: 28,
+          height: 16,
           borderRadius: 999,
           background: on ? 'var(--lk-accent)' : 'var(--lk-border-strong)',
           position: 'relative',
@@ -58,8 +57,8 @@ export function Toggle({ on, onChange, disabled, label, helpText, ariaLabel }: T
             position: 'absolute',
             top: 2,
             left: on ? 14 : 2,
-            width: 14,
-            height: 14,
+            width: 12,
+            height: 12,
             borderRadius: 999,
             background: '#fff',
             transition: reduced ? 'none' : 'left .15s',

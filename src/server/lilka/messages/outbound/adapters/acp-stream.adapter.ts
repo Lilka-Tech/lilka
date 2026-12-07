@@ -91,6 +91,12 @@ import { AcpStructuredPublicationBridge } from './acp-structured-publication.bri
 import { AcpToolInputTracker } from './acp-tool-input-tracker';
 import { AcpWorkspaceBridge } from './acp-workspace-bridge';
 
+/** Native terminal waits must never suspend a run forever. */
+function terminalWaitTimeoutMs(): number {
+  const configured = Number(process.env.LILKA_ACP_TERMINAL_WAIT_TIMEOUT_MS);
+  return Number.isFinite(configured) && configured > 0 ? configured : 300_000;
+}
+
 type JsonRpcRequest = {
   jsonrpc: '2.0';
   id: number;
@@ -1233,6 +1239,7 @@ export class AcpStreamAdapter {
       terminals,
       toolAfterPlan,
       generationRunId: params.generationRunId,
+      abortSignal,
       toolInputTracker,
       enqueueToolInput,
     };
@@ -2079,15 +2086,31 @@ export class AcpStreamAdapter {
     const handle = this.getTerminal(params, context);
     if (handle.exitStatus) return Promise.resolve(handle.exitStatus);
 
-    return new Promise((resolve) => {
-      handle.child.once('exit', (code, signal) => {
-        const exitStatus: AcpTerminalExitStatus = {
-          exitCode: code,
-          signal: signal ?? null,
-        };
+    const timeoutMs = terminalWaitTimeoutMs();
+    return new Promise((resolve, reject) => {
+      const cleanup = () => {
+        clearTimeout(timer);
+        handle.child.removeListener('exit', onExit);
+        context.abortSignal?.removeEventListener('abort', onAbort);
+      };
+      const onExit = (code: number | null, signal: NodeJS.Signals | null) => {
+        const exitStatus: AcpTerminalExitStatus = { exitCode: code, signal: signal ?? null };
         handle.exitStatus = exitStatus;
+        cleanup();
         resolve(exitStatus);
-      });
+      };
+      const onAbort = () => {
+        cleanup();
+        reject(new Error('ACP_TERMINAL_WAIT_ABORTED'));
+      };
+      const timer = setTimeout(() => {
+        cleanup();
+        reject(new Error('ACP_TERMINAL_WAIT_TIMEOUT'));
+      }, timeoutMs);
+      timer.unref?.();
+      handle.child.once('exit', onExit);
+      if (context.abortSignal?.aborted) onAbort();
+      else context.abortSignal?.addEventListener('abort', onAbort, { once: true });
     });
   }
 

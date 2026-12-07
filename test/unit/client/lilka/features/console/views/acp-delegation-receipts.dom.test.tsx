@@ -66,12 +66,13 @@ it('requires confirmation, cancels without writes, resets account context and su
     expect(button).toBeTruthy();
     await act(async () => button!.click());
   };
+  const dialogOpen = () => element.querySelector<HTMLDialogElement>('[role=dialog]')?.open ?? false;
   try {
     await render();
     expect(element.textContent).toContain('run-marker');
     expect(element.textContent).toContain('target-marker');
     await click('qa.acp.receipts.close');
-    expect(element.querySelector('[role=dialog]')).toBeTruthy();
+    expect(dialogOpen()).toBe(true);
     await click('qa.acp.receipts.cancel');
     expect(writes).toHaveLength(0);
     await click('qa.acp.receipts.next');
@@ -80,7 +81,7 @@ it('requires confirmation, cancels without writes, resets account context and su
     expect(inputs.at(-1).cursor).toBeUndefined();
     await click('qa.acp.receipts.close');
     await render('B');
-    expect(element.querySelector('[role=dialog]')).toBeNull();
+    expect(dialogOpen()).toBe(false);
     expect(inputs.at(-1)).toMatchObject({ projectId: 'B', cursor: undefined });
     await click('qa.acp.receipts.close');
     await click('qa.acp.receipts.confirm');

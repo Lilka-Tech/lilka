@@ -2,7 +2,6 @@ import { lstat, readFile, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PORTABLE_ROOT_FORMAT_VERSION, PORTABLE_WORKSPACE_DIRECTORY, type PortableProjectLocation, type ResolvedPortableRoot } from './portable-root.types';
-import { discardAbandonedLegacyMigrationArtifacts } from './portable-v0.helpers';
 
 async function existingCanonicalPath(path: string): Promise<string> {
   const absolute = resolve(path);
@@ -39,8 +38,6 @@ export class PortableRootResolver {
     const projectRoot = await existingCanonicalPath(workspaceInput);
     if (isFilesystemRoot(projectRoot)) throw new Error('The filesystem root cannot be a project workspace');
 
-    await discardAbandonedLegacyMigrationArtifacts(projectRoot);
-
     const dedicatedInput = project.harnessRepositoryPath?.trim();
     const mode = dedicatedInput ? 'dedicated' : 'workspace';
     const requestedRoot = dedicatedInput
@@ -74,7 +71,6 @@ export class PortableRootResolver {
       projectRoot,
       repositoryRoot: mode === 'dedicated' && !isInside(projectRoot, root) ? root : projectRoot,
       ownershipBoundary: root,
-      legacyRoot: null,
       formatVersion: PORTABLE_ROOT_FORMAT_VERSION,
       migrationState: migrationIncomplete ? 'incomplete' : manifestExists ? 'migrated' : 'not-required',
     };

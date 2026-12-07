@@ -30,8 +30,8 @@ export interface ActionMenuProps<Action extends string> {
   ariaLabel?: string;
 }
 
-const MENU_BACKDROP_Z_INDEX = 89;
-const MENU_PANEL_Z_INDEX = 90;
+const MENU_BACKDROP_Z_INDEX: CSSProperties['zIndex'] = 'var(--lk-z-dropdown)';
+const MENU_PANEL_Z_INDEX: CSSProperties['zIndex'] = 'var(--lk-z-dropdown)';
 
 const menuStyle: CSSProperties = {
   position: 'fixed',

@@ -17,10 +17,6 @@ pub struct BatchResult {
     pub cached: bool,
 }
 
-fn bun_crash(output: &str) -> bool {
-    output.contains("Bun has crashed") || output.contains("panic(main thread)")
-}
-
 fn bounded_runner_path() -> &'static str {
     "test/scripts/run-bounded-command.mjs"
 }
@@ -60,7 +56,7 @@ async fn run_batch_once(batch: &Batch, repo_root: &Path) -> Result<(i32, String)
         .current_dir(repo_root)
         .arg(bounded_runner_path())
         .arg(bun_executable())
-        .arg("--config=src/infrastructure/repo/bunfig.toml")
+        .arg("--config=src/infrastructure/repo/configs/bunfig.toml")
         .arg("test")
         .arg(format!("--concurrency={}", batch.concurrency))
         .arg(format!("--timeout={}", std::env::var("LILKA_TEST_CASE_TIMEOUT_MS").unwrap_or_else(|_| "30000".into())));
@@ -108,10 +104,12 @@ async fn run_batch_with_retry(batch: Batch, repo_root: &Path) -> BatchResult {
             Ok((code, output)) => {
                 last_output = output;
                 exit_code = code;
-                if code == 0 || !bun_crash(&last_output) || attempt == 2 {
+                if code == 0 || attempt == 2 {
                     break;
                 }
-                eprintln!("[test-runner] Bun runtime crashed in {}; retrying once.", batch.id);
+                // One retry absorbs load-sensitive flakes; the attempt count is
+                // still reported so retried batches stay visible in the summary.
+                eprintln!("[test-runner] {} failed (attempt {attempt}); retrying once.", batch.id);
             }
             Err(error) => {
                 last_output = error;

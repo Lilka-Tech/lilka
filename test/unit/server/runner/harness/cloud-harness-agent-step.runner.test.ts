@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { runCloudAgentStepWithTools } from '@/server/runner/harness/kernel/cloud-harness-agent-step.runner';
+import { runCloudAgentStepWithTools } from '@/server/apps/coding-agents/runner/harness/kernel/cloud-harness-agent-step.runner';
 
 describe('runCloudAgentStepWithTools', () => {
   it('executes toolCalls across rounds and redacts secrets from follow-up prompts', async () => {

@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { MarketplaceController } from '@/server/api/marketplace/inbound/marketplace.controller';
+import { MarketplaceController } from '@/server/marketplace/marketplace/inbound/marketplace.controller';
 
 test('seller registration cannot override authenticated ownership or provider-managed state', async () => {
   const upsertSeller = mock(async (input: unknown) => input);

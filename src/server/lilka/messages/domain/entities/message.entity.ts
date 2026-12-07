@@ -132,11 +132,8 @@ export class MessageEntity {
   @Column({ type: 'datetime', nullable: true })
   persistedAt?: Date | null;
 
-  @Column({ type: 'varchar', default: 'legacy' })
-  lifecycleStatus!: 'accepted' | 'generating' | 'completed' | 'failed' | 'cancelled' | 'legacy';
-
-  @Column({ nullable: true })
-  legacyTimestampPrecision?: string | null;
+  @Column({ type: 'varchar', default: 'completed' })
+  lifecycleStatus!: 'accepted' | 'generating' | 'completed' | 'failed' | 'cancelled';
 
   @CreateDateColumn()
   createdAt!: Date;

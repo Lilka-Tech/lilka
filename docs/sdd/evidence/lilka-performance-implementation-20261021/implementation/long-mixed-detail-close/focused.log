@@ -1,3 +1,0 @@
-PASSED test/harness/desktop/scenarios/long-mixed-details.test.ts (3 pass, 0 fail) 1234ms
-PASSED test/unit/client/lilka/features/chat/message-durable-details.dom.test.tsx (1 pass, 0 fail) 1228ms
-{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/scenarios/long-mixed-details.test.ts","passed":3,"failed":0,"artifacts":"/private/tmp/lilka-quality-dzJsnZ/artifacts"},{"status":"passed","file":"test/unit/client/lilka/features/chat/message-durable-details.dom.test.tsx","passed":1,"failed":0,"artifacts":"/private/tmp/lilka-quality-xhfQX3/artifacts"}]}

@@ -1,6 +1,7 @@
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import './decision-graph.css';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { t as uiText } from '@/client/lilka/i18n';
 import type {
   DecisionGraphArgSource,
@@ -393,6 +394,7 @@ const newNode = (kind: 'decision' | 'terminal'): DecisionGraphNode => {
  * exactly one `decision` (the step) plus `terminal` end states; the toolbar only adds those.
  */
 export function DecisionGraphEditor({ graph, onChange, errors = [], preview = false, availableTools, agentRuntime = false, onResetToDefault }: Props) {
+  const [pendingReset, setPendingReset] = useState(false);
   const terminalCount = graph.nodes.filter((node) => node.kind === 'terminal').length;
   const canRemoveNode = (node: DecisionGraphNode) => {
     if (!agentRuntime || preview) return !preview;
@@ -571,19 +573,24 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
               onSetEntry={preview ? () => undefined : () => bump({ entryNodeId: node.id })}
               onRoute={routeAnswer}
               onToggleRoute={setRouteEnabled}
-              onResetToDefault={
-                onResetToDefault
-                  ? () => {
-                      if (window.confirm(uiText('decisionFlow.resetEngineConfirm'))) onResetToDefault();
-                    }
-                  : undefined
-              }
+              onResetToDefault={onResetToDefault && !preview ? () => setPendingReset(true) : undefined}
               onPlanFollowUpChange={
                 agentRuntime && !preview ? (decisionId, planId, mode) => bump(withPlanFollowUp(graph, decisionId, planId, mode)) : undefined
               }
             />
           ))}
       </div>
+      <ConfirmDialog
+        isOpen={pendingReset}
+        title={uiText('decisionFlow.resetEngine')}
+        message={uiText('decisionFlow.resetEngineConfirm')}
+        variant="primary"
+        onCancel={() => setPendingReset(false)}
+        onConfirm={() => {
+          setPendingReset(false);
+          onResetToDefault?.();
+        }}
+      />
     </section>
   );
 }

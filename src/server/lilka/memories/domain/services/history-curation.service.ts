@@ -128,7 +128,7 @@ export class HistoryCurationService implements OnModuleDestroy {
     const userSystemTemplate = purpose === 'memory' && memoryScope?.type === 'user' && agencyId === '00000000-0000-4000-8000-000000000101';
     if (purpose === 'memory') {
       const agency = await this.db.getRepository(AgencyEntity).findOneBy({ id: agencyId as never });
-      const owner = agency?.projectId ?? agency?.originProjectId;
+      const owner = agency?.projectId;
       if (
         !agency ||
         !memoryScope ||

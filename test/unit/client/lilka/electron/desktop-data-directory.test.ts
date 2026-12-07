@@ -21,12 +21,6 @@ test('uses the unified config root for a new installation', () => {
   expect(resolveDesktopDataDirectory('', home)).toBe(path.join(home, '.config', 'lilkatech', 'lilka'));
 });
 
-test('keeps an existing installation in ~/.lilka', () => {
-  const home = makeHome();
-  mkdirSync(path.join(home, '.lilka'));
-  expect(resolveDesktopDataDirectory('', home)).toBe(path.join(home, '.lilka'));
-});
-
 test('prefers the unified config root when both exist', () => {
   const home = makeHome();
   mkdirSync(path.join(home, '.lilka'));

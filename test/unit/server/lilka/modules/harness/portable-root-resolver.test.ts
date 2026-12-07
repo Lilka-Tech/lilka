@@ -22,7 +22,6 @@ describe('PortableRootResolver', () => {
     const canonicalWorkspace = await realpath(workspace);
     expect(result.root).toBe(join(canonicalWorkspace, '.agents'));
     expect(result.ownershipBoundary).toBe(result.root);
-    expect(result.legacyRoot).toBeNull();
     expect(result.migrationState).toBe('not-required');
   });
 

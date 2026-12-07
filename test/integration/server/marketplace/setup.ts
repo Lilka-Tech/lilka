@@ -6,7 +6,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { LoggerModule } from 'nestjs-pino';
 
-const entitiesPath = path.join(__dirname, '../../../../src/server/api/**/*.entity{.ts,.js}');
+const entitiesPaths = [
+  path.join(__dirname, '../../../../src/server/api/**/*.entity{.ts,.js}'),
+  path.join(__dirname, '../../../../src/server/marketplace/**/*.entity{.ts,.js}'),
+  path.join(__dirname, '../../../../src/server/apps/coding-agents/**/*.entity{.ts,.js}'),
+];
 
 export async function createTestApp(modules: any[] = [], overrides: Array<{ provide: unknown; useValue: unknown }> = []) {
   const builder = Test.createTestingModule({
@@ -14,7 +18,7 @@ export async function createTestApp(modules: any[] = [], overrides: Array<{ prov
       TypeOrmModule.forRoot({
         type: 'sqlite',
         database: ':memory:',
-        entities: [entitiesPath],
+        entities: entitiesPaths,
         synchronize: true,
         autoLoadEntities: false,
       }),

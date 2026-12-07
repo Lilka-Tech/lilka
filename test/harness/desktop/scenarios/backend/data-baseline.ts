@@ -19,8 +19,6 @@ import { SkillsRegistry } from '../../../../../src/server/lilka/skills/outbound/
 import { SkillRepositoryAdapter } from '../../../../../src/server/lilka/skills/outbound/adapters/skill.repository.adapter';
 import { SkillFileRepositoryAdapter } from '../../../../../src/server/lilka/skills/outbound/adapters/skill-file.repository.adapter';
 import { SkillFilesystemAdapter } from '../../../../../src/server/lilka/skills/outbound/adapters/skill-filesystem.adapter';
-import { SkillInstallationOriginMigration } from '../../../../../src/server/lilka/skills/outbound/seed/skill-installation-origin.migration';
-import { SkillScopeUniquenessMigration } from '../../../../../src/server/lilka/skills/outbound/seed/skill-scope-uniqueness.migration';
 import { fixtureUuid, makeSkillsData } from '../../fixtures/datasets/skills-data';
 
 const silent = { info() {}, warn() {}, debug() {}, error() {}, setContext() {} } as any;
@@ -66,13 +64,6 @@ export async function createDataFixture(root: string, profile: 'small' | 'repres
     logger: metrics,
   });
   try {
-    await new SkillInstallationOriginMigration(db).onModuleInit();
-    // No duplicate names exist in a new fixture; a rename would violate its deterministic seed contract.
-    await new SkillScopeUniquenessMigration(db, {
-      migrateConflictingName: async () => {
-        throw new Error('UNEXPECTED_FIXTURE_RENAME');
-      },
-    } as any).onModuleInit();
     const dataset = makeSkillsData({ profile });
     const projectId = fixtureUuid('data-baseline-project');
     await db.transaction(async (manager) => {
