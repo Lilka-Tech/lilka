@@ -2135,3 +2135,63 @@ body[data-electron="true"] [contenteditable="true"] {
   border-color: var(--lk-accent);
   box-shadow: 0 0 0 2px var(--lk-accent-ring);
 }
+
+/* =========================================================================
+   Content shell: the section navigation responds to the width the shell
+   actually has (sidebars can shrink it), not to the viewport.
+   ========================================================================= */
+.lk-content-shell {
+  container-type: inline-size;
+}
+
+.lk-content-shell-body {
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+}
+
+.lk-content-section-nav {
+  width: 180px;
+  min-width: 160px;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 6px;
+  overflow-y: auto;
+  flex-shrink: 0;
+  border-right: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+}
+
+.lk-content-section-nav button {
+  width: 100%;
+}
+
+@container (max-width: 620px) {
+  .lk-content-shell-body {
+    flex-direction: column;
+  }
+
+  .lk-content-section-nav {
+    width: 100%;
+    min-width: 0;
+    flex-direction: row;
+    align-items: center;
+    gap: 2px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 4px 6px;
+    border-right: 0;
+    border-bottom: 1px solid var(--lk-border);
+  }
+
+  .lk-content-section-nav > div {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .lk-content-section-nav button {
+    width: auto;
+    white-space: nowrap;
+  }
+}

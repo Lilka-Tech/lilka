@@ -72,21 +72,6 @@ const bodyStyle: CSSProperties = {
   flex: 1,
   minHeight: 0,
   minWidth: 0,
-  display: 'flex',
-  flexDirection: 'row',
-  overflow: 'hidden',
-};
-
-const sectionNavStyle: CSSProperties = {
-  width: 180,
-  minWidth: 160,
-  display: 'flex',
-  flexDirection: 'column',
-  padding: '8px 6px',
-  overflowY: 'auto',
-  flexShrink: 0,
-  borderRight: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
 };
 
 const sectionGroupLabelStyle: CSSProperties = {
@@ -109,7 +94,6 @@ const sectionItemStyle: CSSProperties = {
   fontSize: 12,
   fontWeight: 500,
   color: 'var(--lk-fg-3)',
-  width: '100%',
   textAlign: 'left',
   transition: 'background 0.1s, color 0.1s',
 };
@@ -200,7 +184,7 @@ export function ContentShell({
 
   return (
     <ContentLandmarkContext.Provider value={true}>
-      <div style={shellStyle} className={editorial ? styles.contentShell : undefined}>
+      <div style={shellStyle} className={editorial ? `lk-content-shell ${styles.contentShell}` : 'lk-content-shell'}>
         {/* Breadcrumb */}
         {!hideHeader && !hideBreadcrumb && !editorial && <PageBreadcrumbs segments={breadcrumbs} />}
 
@@ -238,7 +222,7 @@ export function ContentShell({
 
         {/* Body */}
         {hasSectionNav ? (
-          <div style={bodyStyle}>
+          <div className="lk-content-shell-body" style={bodyStyle}>
             <SectionNav sections={sections} activeSection={activeSection ?? ''} onSectionChange={onSectionChange} />
             <ContentRegion style={contentStyle} className={editorial ? styles.contentMain : undefined} aria-label={title}>
               {constrainWidth ? (
@@ -286,7 +270,7 @@ function SectionNav({
   const groups = groupSections(sections);
 
   return (
-    <nav style={sectionNavStyle} aria-label={uiText('components.sections.cec5a3')}>
+    <nav className="lk-content-section-nav" aria-label={uiText('components.sections.cec5a3')}>
       {groups.map(({ group, items }) => (
         <div key={group}>
           {group !== '_ungrouped' && <Text as="div" size={10} weight={700} tone="muted" style={sectionGroupLabelStyle}>{group}</Text>}
