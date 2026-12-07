@@ -47,7 +47,7 @@ export const consolePanelContentStyle: CSSProperties = {
   flexDirection: 'column',
   gap: 20,
   minWidth: 0,
-  maxWidth: 820,
+  maxWidth: 'var(--lk-content-max)',
   margin: '0 auto',
   width: '100%',
   boxSizing: 'border-box',

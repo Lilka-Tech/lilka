@@ -1,0 +1,109 @@
+.card {
+  background: var(--lk-panel);
+  border: 1px solid var(--lk-border);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: var(--lk-sh-1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: relative;
+  min-width: 0;
+  overflow: clip;
+}
+
+.actionRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  position: relative;
+}
+
+.badgeRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.badgeChip {
+  font-size: 10px;
+  min-height: 20px;
+}
+
+.titleBlock {
+  position: relative;
+  min-width: 0;
+}
+
+.title {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.sellerLine {
+  margin-top: 2px;
+}
+
+.sellerName {
+  color: var(--lk-fg-2);
+  font-weight: 500;
+}
+
+.description {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--lk-fg-2);
+  position: relative;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.previewPanel {
+  padding: 10px 12px;
+  position: relative;
+}
+
+.previewLabel {
+  font-size: 10.5px;
+  margin-bottom: 4px;
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  position: relative;
+}
+
+.downloadInfo {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.tagList {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.tagChip {
+  font-size: 10px;
+}

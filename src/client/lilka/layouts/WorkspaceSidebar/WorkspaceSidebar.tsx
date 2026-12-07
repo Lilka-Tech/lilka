@@ -115,7 +115,7 @@ function clampWidth(width: number, minWidth: number, maxWidth: number): number {
 }
 
 /** Minimum width keeps labels and search visible, including old persisted rail widths. */
-export const SIDEBAR_EXPANDED_MIN_WIDTH = 220;
+export const SIDEBAR_EXPANDED_MIN_WIDTH = 200;
 
 /** Legacy consumers keep the expanded layout at every allowed width. */
 export function isWorkSidebarRail(_width: number): boolean {
@@ -132,7 +132,7 @@ export function normalizeWorkSidebarWidth(width: number, minWidth = SIDEBAR_EXPA
  * clamps to the same ceiling and the width cannot drift between sections.
  * Slightly reduced from the previous 360 so the expanded panel stays compact.
  */
-export const WORK_SIDEBAR_MAX_WIDTH = 340;
+export const WORK_SIDEBAR_MAX_WIDTH = 320;
 
 /** Compatibility for existing sidebar consumers; narrow icon mode has been removed. */
 export const SIDEBAR_RAIL_MIN_WIDTH = SIDEBAR_EXPANDED_MIN_WIDTH;
@@ -141,7 +141,7 @@ export function WorkspaceSidebar({
   title,
   icon,
   children,
-  width: expandedWidth = 288,
+  width: expandedWidth = 240,
   minWidth = SIDEBAR_RAIL_MIN_WIDTH,
   maxWidth = 520,
   headerAccessory,

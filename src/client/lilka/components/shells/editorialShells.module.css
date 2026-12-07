@@ -1,6 +1,6 @@
 .contextNav {
-  width: 96px;
-  min-width: 96px;
+  width: var(--lk-w-rail);
+  min-width: var(--lk-w-rail);
   padding: 12px 8px;
   gap: 5px;
   background: var(--lk-bg);
@@ -41,9 +41,9 @@
 }
 
 .explorer {
-  width: 292px;
-  min-width: 252px;
-  max-width: 332px;
+  width: 240px;
+  min-width: 200px;
+  max-width: 320px;
   background: var(--lk-bg);
 }
 
@@ -219,12 +219,12 @@
 }
 
 .contentInner {
-  max-width: 980px;
+  max-width: var(--lk-content-max);
   padding: 24px;
   gap: 22px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: var(--lk-content-max)) {
   .explorer {
     width: 246px;
     min-width: 224px;

@@ -3,18 +3,17 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { t as uiText } from '@/client/lilka/i18n';
 import styles from './editorialShells.module.css';
-import { Text } from '@/client/lilka/components/ui/text';
 
 // --- Styles ---
 
 const navStyle: CSSProperties = {
-  width: 96,
-  minWidth: 96,
+  width: 56,
+  minWidth: 56,
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
   gap: 4,
-  padding: '12px 8px',
+  padding: '8px 4px',
   borderRight: '1px solid var(--lk-border)',
   background: 'var(--lk-bg)',
   overflowY: 'auto',
@@ -25,8 +24,8 @@ const itemStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
-  gap: 3,
-  padding: '10px 6px',
+  gap: 2,
+  padding: '6px 4px',
   borderRadius: 8,
   cursor: 'pointer',
   border: 'none',
@@ -42,29 +41,11 @@ const itemActiveStyle: CSSProperties = {
   boxShadow: 'inset 0 0 0 1px color-mix(in oklab, var(--lk-accent) 42%, transparent)',
 };
 
-const itemLabelStyle: CSSProperties = {
-  whiteSpace: 'normal',
-  maxWidth: '100%',
-  overflowWrap: 'normal',
-};
-
 const countStyle: CSSProperties = {
   fontSize: 9,
   fontWeight: 600,
   color: 'var(--lk-fg-3)',
   opacity: 0.7,
-};
-
-const groupLabelStyle: CSSProperties = {
-  width: '100%',
-  padding: '6px 2px 2px',
-  fontSize: 9,
-  fontWeight: 700,
-  letterSpacing: '0.07em',
-  textTransform: 'uppercase',
-  color: 'var(--lk-accent)',
-  textAlign: 'center',
-  lineHeight: 1.2,
 };
 
 const groupStyle: CSSProperties = {
@@ -130,12 +111,10 @@ export function ContextNav({
         }
         className={editorial ? `${styles.contextItem} ${isActive ? styles.contextItemActive : ''}` : undefined}
         aria-current={isActive ? 'page' : undefined}
+        aria-label={item.label}
         title={item.label}
       >
         <Icon name={item.icon as IconName} size="sm" style={{ color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
-        <Text as="span" size={10} weight={600} leading={1.2} tone={isActive ? 'accent' : 'muted'} style={itemLabelStyle} data-label>
-          {item.label}
-        </Text>
         {item.count !== undefined && item.count > 0 && (
           <span style={countStyle} className={editorial ? styles.contextCount : undefined} data-count>
             {item.count}
@@ -173,9 +152,6 @@ export function ContextNav({
       {groups
         ? groups.map((group) => (
             <div key={group.id} style={groupStyle}>
-              <span style={groupLabelStyle} data-group-label>
-                {group.label}
-              </span>
               {group.items.map(renderItem)}
             </div>
           ))

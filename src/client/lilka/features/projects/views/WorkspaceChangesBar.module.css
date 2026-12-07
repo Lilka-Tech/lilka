@@ -1,0 +1,192 @@
+.menu {
+  position: fixed;
+  min-width: 220px;
+  max-width: 360px;
+  max-height: min(460px, calc(100vh - 60px));
+  overflow-y: auto;
+  background: var(--lk-panel-solid);
+  border: 1px solid var(--lk-border-strong);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  padding: 4px 0;
+  z-index: var(--lk-z-dropdown, 1000);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 12px;
+  border: none;
+  background: transparent;
+  color: var(--lk-fg);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background 80ms ease;
+  outline: none;
+}
+
+.menuItemActive {
+  color: var(--lk-accent);
+  font-weight: 650;
+}
+
+.menuSeparator {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--lk-border);
+}
+
+.menuSectionLabel {
+  padding: 6px 12px 3px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--lk-fg-4);
+}
+
+.menuLabelSpan {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.itemIcon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.itemIconMuted {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+.itemIconSpacer {
+  width: 12px;
+  flex-shrink: 0;
+}
+
+.hint {
+  flex-shrink: 0;
+}
+
+.popoverRow {
+  min-width: 0;
+}
+
+.rowAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  transition: background 80ms ease;
+}
+
+.smallIcon {
+  width: 12px;
+  height: 12px;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  min-height: 30px;
+  padding: 3px 8px;
+  border-top: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--lk-fg-2);
+  min-width: 0;
+}
+
+.barFlush {
+  border-top: 0;
+  background: transparent;
+  padding: 0;
+  min-height: 0;
+}
+
+.barTrailing {
+  display: flex;
+  align-items: center;
+  flex: 1 1 220px;
+  min-width: 0;
+  justify-content: flex-start;
+  margin-left: 0;
+  gap: 6px;
+}
+
+.segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 200px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lk-fg-2);
+  font-family: var(--lk-ff);
+  font-size: 11.5px;
+  font-weight: 550;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background 100ms ease;
+  appearance: none;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.segmentLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.divider {
+  color: var(--lk-fg-4);
+  opacity: 0.6;
+  padding: 0 1px;
+  user-select: none;
+}
+
+.segmentIcon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+.segmentChevron {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+
+/* Icons also carry the shared .lk-i/.lk-i-sm size rules. */
+:global(.lk-i).segmentChevron {
+  width: 10px;
+  height: 10px;
+}

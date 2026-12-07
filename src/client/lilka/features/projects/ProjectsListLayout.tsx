@@ -11,7 +11,6 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { ConsoleContent } from '@/client/lilka/features/console/ConsolePage';
 import { type ConsoleSectionId, isConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
-import { MarketView } from '@/client/lilka/features/console/views/MarketView/MarketView';
 import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
 import { InboxPanel } from '@/client/lilka/features/inbox/InboxPanel';
 import { SettingsContent } from '@/client/lilka/features/settings/SettingsPage';
@@ -74,8 +73,8 @@ const layoutStyle: CSSProperties = {
 
 const sidebarStyle: CSSProperties = {
   ...glassSurfaceStyle('--lk-bg'),
-  width: 216,
-  minWidth: 216,
+  width: 240,
+  minWidth: 240,
   display: 'flex',
   flexDirection: 'column',
   borderRight: '1px solid var(--lk-border)',
@@ -308,6 +307,12 @@ export function ProjectsListLayout() {
     if (legacyVoicePath) navigate(legacyVoicePath, { replace: true });
   }, [legacyVoicePath, navigate]);
 
+  // Marketplace used to be embedded in the hub; keep old links working by
+  // redirecting them to the standalone surface.
+  useEffect(() => {
+    if (requestedView === 'marketplace') navigate('/marketplace', { replace: true });
+  }, [requestedView, navigate]);
+
   useEffect(() => {
     if (authLoading || !isAuthenticated || !isAuthEnabled || importStartedRef.current) return;
     importStartedRef.current = true;
@@ -363,6 +368,12 @@ export function ProjectsListLayout() {
 
   const selectView = useCallback(
     (next: ProjectsView) => {
+      // Marketplace is a standalone surface; the hub item links to it instead of
+      // embedding a fourth navigation column inside the hub.
+      if (next === 'marketplace') {
+        navigate('/marketplace');
+        return;
+      }
       navigate(projectsHubPath(next, next === 'settings' ? settingsSection : undefined));
     },
     [navigate, settingsSection],
@@ -431,15 +442,14 @@ export function ProjectsListLayout() {
         constrainWidth={false}
       >
         <div style={layoutStyle}>
-          <ProjectsSidebar view={view} onSelectView={selectView} />
+          {/* One rail at a time: inside a hub view the view owns its navigation. */}
+          {view === 'projects' ? <ProjectsSidebar view={view} onSelectView={selectView} /> : null}
 
           <div style={contentAreaStyle}>
             {view === 'notifications' ? (
               <Stack style={{ height: '100%', minHeight: 0 }}>
                 <InboxPanel layout="page" />
               </Stack>
-            ) : view === 'marketplace' ? (
-              <MarketView />
             ) : view === 'console' ? (
               <ConsoleContent section={consoleSection} onSectionChange={selectConsoleSection} />
             ) : view === 'settings' ? (

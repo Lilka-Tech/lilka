@@ -1,0 +1,74 @@
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border-right: 1px solid var(--lk-divider);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.cell {
+  padding: 9px 12px;
+  border-top: 1px solid var(--lk-divider);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.headCell {
+  border-top: 0;
+}
+
+.headCellLeft {
+  border-top: 0;
+  text-align: left;
+}
+
+.cellModel {
+  text-align: left;
+  white-space: normal;
+  min-width: 180px;
+}
+
+.cellStrong {
+  font-weight: 600;
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.headRow {
+  color: var(--lk-fg-3);
+  font-size: 11px;
+}
+
+.modelName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.metricLabel {
+  font-size: 10.5px;
+}
+
+.metricValue {
+  font-weight: 650;
+}
+
+.errorDetail {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

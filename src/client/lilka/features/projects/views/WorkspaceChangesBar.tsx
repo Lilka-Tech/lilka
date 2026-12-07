@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -7,6 +7,7 @@ import type { WorktreeDescriptor } from '@/server/lilka/projects/worktrees/domai
 import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './WorkspaceChangesBar.module.css';
 
 // ─── Repository / worktree shapes (subset consumed by the bar) ───────────────────
 
@@ -18,69 +19,6 @@ export interface WorkspaceRepository {
 }
 
 // ─── InlinePopover ───────────────────────────────────────────────────────────────
-
-const menuStyle: CSSProperties = {
-  position: 'fixed',
-  minWidth: 220,
-  maxWidth: 360,
-  maxHeight: 'min(460px, calc(100vh - 60px))',
-  overflowY: 'auto',
-  background: 'var(--lk-panel-solid)',
-  border: '1px solid var(--lk-border-strong)',
-  borderRadius: 10,
-  boxShadow: '0 12px 40px rgba(0,0,0,0.35)',
-  padding: '4px 0',
-  zIndex: 'var(--lk-z-dropdown, 1000)' as CSSProperties['zIndex'],
-};
-
-const menuItemStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  width: '100%',
-  padding: '7px 12px',
-  border: 'none',
-  background: 'transparent',
-  color: 'var(--lk-fg)',
-  fontSize: 12,
-  fontWeight: 500,
-  cursor: 'pointer',
-  textAlign: 'left',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  transition: 'background 80ms ease',
-  outline: 'none',
-};
-
-const menuActiveItemStyle: CSSProperties = {
-  ...menuItemStyle,
-  color: 'var(--lk-accent)',
-  fontWeight: 650,
-};
-
-const menuSeparatorStyle: CSSProperties = {
-  height: 1,
-  margin: '4px 8px',
-  background: 'var(--lk-border)',
-};
-
-const menuSectionLabelStyle: CSSProperties = {
-  padding: '6px 12px 3px',
-  fontSize: 10,
-  fontWeight: 700,
-  letterSpacing: 0.4,
-  textTransform: 'uppercase',
-  color: 'var(--lk-fg-4)',
-};
-
-const menuLabelSpanStyle: CSSProperties = {
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  flex: 1,
-  minWidth: 0,
-};
 
 /** DOM query for the focusable menu items inside an open popover. */
 const MENU_ITEM_SELECTOR = '[data-popover-item]:not([disabled])';
@@ -218,7 +156,8 @@ export function InlinePopover({ ariaLabel, trigger, children }: InlinePopoverPro
               ref={menuRef}
               role="menu"
               aria-label={ariaLabel}
-              style={{ ...menuStyle, ...pos }}
+              className={styles.menu}
+              style={pos}
               onKeyDown={onMenuKeyDown}
               onClick={(event) => {
                 // Close after an actionable menu item click bubbles up.
@@ -240,14 +179,14 @@ export function PopoverGroup({ label, children }: { label: string; children: Rea
   return (
     // biome-ignore lint/a11y/useSemanticElements: an ARIA radio/menu group is the correct semantic here, not a fieldset.
     <div role="group" aria-label={label}>
-      <div style={menuSectionLabelStyle}>{label}</div>
+      <div className={styles.menuSectionLabel}>{label}</div>
       {children}
     </div>
   );
 }
 
 export function PopoverSeparator() {
-  return <div style={menuSeparatorStyle} aria-hidden="true" />;
+  return <div className={styles.menuSeparator} aria-hidden="true" />;
 }
 
 function itemHoverBackground(active: boolean): string {
@@ -284,7 +223,8 @@ export function PopoverRadioItem({
       aria-checked={active}
       disabled={disabled}
       data-popover-close={closeOnClick ? '' : undefined}
-      style={{ ...(active ? menuActiveItemStyle : menuItemStyle), opacity: disabled ? 0.5 : 1, cursor: disabled ? 'default' : 'pointer' }}
+      className={active ? `${styles.menuItem} ${styles.menuItemActive}` : styles.menuItem}
+      style={{ opacity: disabled ? 0.5 : 1, cursor: disabled ? 'default' : 'pointer' }}
       onClick={onClick}
       onMouseEnter={(e) => {
         if (!disabled) (e.currentTarget as HTMLElement).style.background = itemHoverBackground(active);
@@ -300,21 +240,21 @@ export function PopoverRadioItem({
       }}
     >
       {active ? (
-        <Icon name="Check" size="sm" style={{ width: 12, height: 12, flexShrink: 0 }} />
+        <Icon name="Check" size="sm" className={styles.itemIcon} />
       ) : icon ? (
-        <Icon name={icon} size="sm" style={{ width: 12, height: 12, flexShrink: 0, opacity: 0.75 }} />
+        <Icon name={icon} size="sm" className={styles.itemIconMuted} />
       ) : (
-        <span style={{ width: 12, flexShrink: 0 }} />
+        <span className={styles.itemIconSpacer} />
       )}
-      <span style={menuLabelSpanStyle}>{label}</span>
-      {hint ? <Text as="span" size={10} tone="subtle" style={{ flexShrink: 0 }}>{hint}</Text> : null}
+      <span className={styles.menuLabelSpan}>{label}</span>
+      {hint ? <Text as="span" size={10} tone="subtle" className={styles.hint}>{hint}</Text> : null}
     </button>
   );
 }
 
 /** Row wrapper that lets a radio item share the line with a trailing icon action. */
 export function PopoverRow({ children }: { children: ReactNode }) {
-  return <Inline align="stretch" style={{ minWidth: 0 }}>{children}</Inline>;
+  return <Inline align="stretch" className={styles.popoverRow}>{children}</Inline>;
 }
 
 /** Compact icon-only action placed at the end of a popover row (create/delete worktree). */
@@ -342,19 +282,11 @@ export function PopoverRowAction({
       disabled={disabled}
       aria-label={label}
       title={label}
+      className={styles.rowAction}
       style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: 28,
-        flexShrink: 0,
-        border: 'none',
-        background: 'transparent',
         color,
         cursor: disabled ? 'default' : 'pointer',
         opacity: disabled ? 0.4 : 0.8,
-        outline: 'none',
-        transition: 'background 80ms ease',
       }}
       onClick={(event) => {
         event.stopPropagation();
@@ -373,7 +305,7 @@ export function PopoverRowAction({
         (e.currentTarget as HTMLElement).style.background = 'transparent';
       }}
     >
-      <Icon name={icon} size="sm" style={{ width: 12, height: 12 }} />
+      <Icon name={icon} size="sm" className={styles.smallIcon} />
     </button>
   );
 }
@@ -388,7 +320,8 @@ export function PopoverActionItem({ icon, label, onClick, disabled = false }: { 
       data-popover-item=""
       disabled={disabled}
       data-popover-close=""
-      style={{ ...menuItemStyle, opacity: disabled ? 0.5 : 1, cursor: disabled ? 'default' : 'pointer' }}
+      className={styles.menuItem}
+      style={{ opacity: disabled ? 0.5 : 1, cursor: disabled ? 'default' : 'pointer' }}
       onClick={onClick}
       onMouseEnter={(e) => {
         if (!disabled) (e.currentTarget as HTMLElement).style.background = 'var(--lk-accent-soft)';
@@ -403,74 +336,13 @@ export function PopoverActionItem({ icon, label, onClick, disabled = false }: { 
         (e.currentTarget as HTMLElement).style.background = 'transparent';
       }}
     >
-      {icon ? <Icon name={icon} size="sm" style={{ width: 12, height: 12, flexShrink: 0, opacity: 0.75 }} /> : <span style={{ width: 12, flexShrink: 0 }} />}
-      <span style={menuLabelSpanStyle}>{label}</span>
+      {icon ? <Icon name={icon} size="sm" className={styles.itemIconMuted} /> : <span className={styles.itemIconSpacer} />}
+      <span className={styles.menuLabelSpan}>{label}</span>
     </button>
   );
 }
 
 // ─── Bar helpers ─────────────────────────────────────────────────────────────────
-
-const barStyle: CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  gap: 3,
-  minHeight: 30,
-  padding: '3px 8px',
-  borderTop: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  flexShrink: 0,
-  fontSize: 11.5,
-  color: 'var(--lk-fg-2)',
-  minWidth: 0,
-};
-
-const barTrailingStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  flex: '1 1 220px',
-  minWidth: 0,
-  justifyContent: 'flex-start',
-  marginLeft: 0,
-  gap: 6,
-};
-
-const segmentBaseStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 4,
-  maxWidth: 200,
-  height: 28,
-  padding: '0 8px',
-  border: 0,
-  borderRadius: 6,
-  background: 'transparent',
-  color: 'var(--lk-fg-2)',
-  fontFamily: 'var(--lk-ff)',
-  fontSize: 11.5,
-  fontWeight: 550,
-  cursor: 'pointer',
-  overflow: 'hidden',
-  transition: 'background 100ms ease',
-  appearance: 'none',
-  boxSizing: 'border-box',
-  flexShrink: 0,
-};
-
-const segmentLabelStyle: CSSProperties = {
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  minWidth: 0,
-};
-
-const dividerStyle: CSSProperties = {
-  color: 'var(--lk-fg-4)',
-  opacity: 0.6,
-  padding: '0 1px',
-  userSelect: 'none',
-};
 
 /** Inline segment button that opens a popover; mirrors Zed's status-line entries. */
 function BarSegment({
@@ -499,7 +371,8 @@ function BarSegment({
       ref={triggerRef}
       type="button"
       data-segment={segment}
-      style={{ ...segmentBaseStyle, background: open || hover || focus ? 'var(--lk-accent-soft)' : 'transparent' }}
+      className={styles.segment}
+      style={{ background: open || hover || focus ? 'var(--lk-accent-soft)' : 'transparent' }}
       onClick={onClick}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
@@ -510,9 +383,9 @@ function BarSegment({
       aria-label={`${ariaLabel}: ${label}`}
       title={title ?? label}
     >
-      <Icon name={icon} size="sm" style={{ width: 12, height: 12, flexShrink: 0, opacity: 0.8 }} />
-      <span style={segmentLabelStyle}>{label}</span>
-      <Icon name="Chev" size="sm" style={{ width: 10, height: 10, flexShrink: 0, opacity: 0.6 }} />
+      <Icon name={icon} size="sm" className={styles.segmentIcon} />
+      <span className={styles.segmentLabel}>{label}</span>
+      <Icon name="Chev" size="sm" className={styles.segmentChevron} />
     </button>
   );
 }
@@ -679,7 +552,7 @@ export function WorkspaceChangesBar({
   return (
     // biome-ignore lint/a11y/useSemanticElements: role="group" labels this cluster of controls; no native element fits.
     <div
-      style={flushTitleBand ? { ...barStyle, borderTop: 0, background: 'transparent', padding: 0, minHeight: 0 } : barStyle}
+      className={flushTitleBand ? `${styles.bar} ${styles.barFlush}` : styles.bar}
       role="group"
       aria-label={uiText('projects.worktree.repository.and.workspace.2f9e32')}
     >
@@ -711,7 +584,7 @@ export function WorkspaceChangesBar({
               ))}
             </PopoverGroup>
           </InlinePopover>
-          <span style={dividerStyle} aria-hidden="true">
+          <span className={styles.divider} aria-hidden="true">
             /
           </span>
         </>
@@ -765,7 +638,7 @@ export function WorkspaceChangesBar({
         </InlinePopover>
       ) : null}
 
-      {trailingToolbar ? <div style={barTrailingStyle}>{trailingToolbar}</div> : null}
+      {trailingToolbar ? <div className={styles.barTrailing}>{trailingToolbar}</div> : null}
     </div>
   );
 }

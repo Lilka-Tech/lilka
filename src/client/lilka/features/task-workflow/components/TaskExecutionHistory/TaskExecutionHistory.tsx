@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { JournalTranscriptDetails } from '@/client/lilka/features/chat/components/MessagesList/JournalTranscriptDetails';
@@ -19,6 +19,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { TaskActivityTimeline } from './TaskActivityTimeline';
 import { Grid } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './TaskExecutionHistory.module.css';
 
 type CommentItem = {
   id: string;
@@ -329,7 +330,7 @@ export function TaskExecutionHistory({
   const tabs: ActivityTab[] = ['comments', 'live', 'actions'];
 
   return (
-    <div style={historyRootStyle}>
+    <div className={styles.root}>
       {task && !isCloudTask && (
         <MessageDurableDetails
           kind="task-row"
@@ -339,7 +340,7 @@ export function TaskExecutionHistory({
         />
       )}
       {task && (
-        <div role="tablist" aria-label={uiText('task-workflow.task.details.f8bc13')} style={tabListStyle}>
+        <div role="tablist" aria-label={uiText('task-workflow.task.details.f8bc13')} className={styles.tabList}>
           {tabs.map((tab) => (
             <button
               key={tab}
@@ -347,7 +348,7 @@ export function TaskExecutionHistory({
               role="tab"
               aria-selected={activityTab === tab}
               onClick={() => setActivityTab(tab)}
-              style={{ ...tabStyle, ...(activityTab === tab ? activeTabStyle : {}) }}
+              className={activityTab === tab ? `${styles.tab} ${styles.tabActive}` : styles.tab}
             >
               {tabLabels[tab]}
             </button>
@@ -356,41 +357,41 @@ export function TaskExecutionHistory({
       )}
 
       {activityTab === 'live' && (
-        <div style={fullTabStyle}>
-          {liveExecution ?? <div style={emptyStateStyle}>{uiText('task-workflow.no.records.available.for.this.execution.b10e11')}</div>}
+        <div className={styles.fullTab}>
+          {liveExecution ?? <div className={styles.emptyState}>{uiText('task-workflow.no.records.available.for.this.execution.b10e11')}</div>}
         </div>
       )}
       {task && activityTab === 'comments' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className={styles.commentsColumn}>
           {(task.attachments ?? []).map((attachment) => {
             const filename = attachment.path.split(/[\\/]/).pop() || attachment.path;
             return (
-              <div key={`${attachment.path}-${attachment.mimeType ?? ''}`} style={attachmentStyle}>
+              <div key={`${attachment.path}-${attachment.mimeType ?? ''}`} className={styles.attachment}>
                 <Icon name="Paperclip" size="sm" />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--lk-fg-3)', textTransform: 'uppercase' }}>
+                <div className={styles.attachmentBody}>
+                  <div className={styles.attachmentLabel}>
                     {uiText('components.attachment.707a79')}
                   </div>
-                  <Text as="div" size={13} tone="default" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{filename}</Text>
+                  <Text as="div" size={13} tone="default" className={styles.ellipsis}>{filename}</Text>
                 </div>
               </div>
             );
           })}
           {(isCloudTask ? cloudCommentsLoading : commentsQuery.isLoading) && (
-            <div style={mutedTextStyle}>{uiText('task-workflow.loading.comments.43cd1d')}</div>
+            <div className={styles.mutedText}>{uiText('task-workflow.loading.comments.43cd1d')}</div>
           )}
           {(isCloudTask ? cloudCommentsError : commentsQuery.error?.message) && (
-            <div role="alert" style={errorStyle}>
+            <div role="alert" className={styles.error}>
               {uiText('task-workflow.could.not.load.comments.1774d3')} {isCloudTask ? cloudCommentsError : commentsQuery.error?.message}
             </div>
           )}
           {!isCloudTask && commentsQuery.data?.nextCursor && (
-            <div style={mutedTextStyle}>{uiText('task-workflow.showing.the.100.most.recent.comments.earlier.comments.are.c2c41e')}</div>
+            <div className={styles.mutedText}>{uiText('task-workflow.showing.the.100.most.recent.comments.earlier.comments.are.c2c41e')}</div>
           )}
           {!(isCloudTask ? cloudCommentsLoading : commentsQuery.isLoading) &&
             !(isCloudTask ? cloudCommentsError : commentsQuery.error) &&
             (task.attachments?.length ?? 0) === 0 &&
-            activityItems.length === 0 && <div style={emptyStateStyle}>{uiText('task-workflow.no.comments.or.agent.routing.yet.a1b047')}</div>}
+            activityItems.length === 0 && <div className={styles.emptyState}>{uiText('task-workflow.no.comments.or.agent.routing.yet.a1b047')}</div>}
           {commentTimeline.map((entry) =>
             entry.kind === 'step-group' ? (
               <StepCommentGroupPanel key={entry.group.key} group={entry.group} records={records} />
@@ -404,7 +405,7 @@ export function TaskExecutionHistory({
       {activityTab === 'actions' && (
         <>
           {historyError && (
-            <div role="alert" style={errorStyle}>
+            <div role="alert" className={styles.error}>
               {uiText('task-workflow.could.not.load.detailed.activity.448f7f')} {historyError}
             </div>
           )}
@@ -448,7 +449,7 @@ export function TaskExecutionHistory({
                 ))}
             </>
           )}
-          {!task && records.length === 0 && <div style={emptyStateStyle}>{emptyText}</div>}
+          {!task && records.length === 0 && <div className={styles.emptyState}>{emptyText}</div>}
           {task && <TaskRelationChain task={task} relatedTasks={relatedTasks} agencyName={agencyName} onSelectTask={onSelectTask} />}
         </>
       )}
@@ -480,15 +481,15 @@ function SendTaskCard({ handoff, records }: { handoff: SendTaskHandoffItem; reco
       (!handoff.executionScope?.stepVisitId || record.visitId === handoff.executionScope.stepVisitId),
   );
   return (
-    <article style={sendTaskStyle}>
-      <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+    <article className={styles.sendTaskCard}>
+      <div className={styles.cardMeta}>
         {execution?.stepName ? `${execution.stepName} · ` : ''}
         {uiText('components.attempt.e7a939')} {handoff.attempt ?? execution?.attempt ?? 1} · send_task · {formatCommentCreatedAt(handoff.createdAt)}
       </div>
-      <div style={{ marginTop: 6, fontSize: 13.5, fontWeight: 600, color: 'var(--lk-fg)' }}>
+      <div className={styles.cardTitle}>
         {handoff.fromAgentName} → {handoff.toAgentName}
       </div>
-      <div style={{ marginTop: 6, fontSize: 13.5, lineHeight: 1.55, color: 'var(--lk-fg)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+      <div className={styles.cardBody}>
         {handoff.instruction}
       </div>
     </article>
@@ -503,17 +504,17 @@ function CommentCard({ comment, records }: { comment: CommentItem; records: Step
       (!comment.executionScope?.stepVisitId || record.visitId === comment.executionScope.stepVisitId),
   );
   return (
-    <article style={commentStyle}>
-      <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+    <article className={styles.commentCard}>
+      <div className={styles.cardMeta}>
         {execution?.stepName ? `${execution.stepName} · ` : ''}
         {uiText('components.attempt.e7a939')} {comment.attempt ?? execution?.attempt ?? 1} · {comment.authorName ?? uiText('components.agent.354b2d')} ·{' '}
         {formatCommentCreatedAt(comment.createdAt)}
       </div>
-      <div style={{ marginTop: 6, fontSize: 13.5, lineHeight: 1.55, color: 'var(--lk-fg)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+      <div className={styles.cardBody}>
         {comment.body}
       </div>
       {comment.evidence?.length ? (
-        <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--lk-fg-2)' }}>
+        <div className={styles.cardEvidence}>
           {uiText('task-workflow.evidence.ee01ae')} {comment.evidence.map((item) => item.label ?? `${item.kind}: ${item.ref}`).join(' · ')}
         </div>
       ) : null}
@@ -533,8 +534,8 @@ function StepCommentGroupPanel({ group, records, nested = false }: { group: Step
 
   if (nested) {
     return (
-      <div style={subagencyStepStyle}>
-        <div style={stepGroupLabelStyle}>
+      <div className={styles.subagencyStep}>
+        <div className={styles.stepGroupLabel}>
           {title} · {subtitle}
         </div>
         {body}
@@ -543,10 +544,10 @@ function StepCommentGroupPanel({ group, records, nested = false }: { group: Step
   }
 
   return (
-    <section style={stepGroupStyle}>
+    <section className={styles.stepGroup}>
       <Text as="div" size={12} weight={700} tone="default">{title}</Text>
-      <div style={{ marginTop: 2, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{subtitle}</div>
-      <div style={{ marginTop: 10, paddingLeft: 10, borderLeft: '2px solid var(--lk-border-strong)' }}>{body}</div>
+      <div className={styles.groupSubtitle}>{subtitle}</div>
+      <div className={styles.groupBodyIndent}>{body}</div>
     </section>
   );
 }
@@ -554,14 +555,14 @@ function StepCommentGroupPanel({ group, records, nested = false }: { group: Step
 function SubagencyCommentGroup({ group, records }: { group: CommentGroup; records: StepExecutionRecord[] }) {
   const children = buildSubagencyGroupChildren(group, records);
   return (
-    <section style={subagencyGroupStyle}>
+    <section className={styles.subagencyGroup}>
       <Text as="div" size={12} weight={700} tone="default">
         {uiText('task-workflow.subagency.908f2e')} {group.agencyName}
       </Text>
-      <div style={{ marginTop: 2, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+      <div className={styles.groupSubtitle}>
         {group.wrapperStepName} {uiText('components.attempt.e156a6')} {group.wrapperAttempt}
       </div>
-      <Grid gap={8} style={{ marginTop: 10 }}>
+      <Grid gap={8} className={styles.childrenGrid}>
         {children.map((entry) =>
           entry.kind === 'step-group' ? (
             <StepCommentGroupPanel key={entry.stepGroup.key} group={entry.stepGroup} records={records} nested />
@@ -574,73 +575,3 @@ function SubagencyCommentGroup({ group, records }: { group: CommentGroup; record
   );
 }
 
-const tabListStyle: CSSProperties = {
-  display: 'flex',
-  gap: 4,
-  padding: 4,
-  border: '1px solid var(--lk-border-strong)',
-  borderRadius: 9,
-  background: 'var(--lk-bg-2)',
-  width: 'fit-content',
-  maxWidth: '100%',
-  flexWrap: 'wrap',
-};
-const tabStyle: CSSProperties = {
-  minHeight: 34,
-  padding: '0 13px',
-  border: 0,
-  borderRadius: 6,
-  background: 'transparent',
-  color: 'var(--lk-fg-2)',
-  fontSize: 12.5,
-  fontWeight: 600,
-  cursor: 'pointer',
-};
-const attachmentStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 9,
-  minWidth: 0,
-  padding: '9px 11px',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-};
-const activeTabStyle: CSSProperties = {
-  background: 'var(--lk-panel)',
-  color: 'var(--lk-fg)',
-  boxShadow: '0 1px 3px color-mix(in oklab, var(--lk-fg) 12%, transparent)',
-};
-const historyRootStyle: CSSProperties = { display: 'flex', flex: 1, minHeight: 0, height: '100%', flexDirection: 'column', gap: 14 };
-const fullTabStyle: CSSProperties = { display: 'flex', flex: 1, minHeight: 420, overflow: 'hidden' };
-const mutedTextStyle: CSSProperties = { color: 'var(--lk-fg-2)', fontSize: 13 };
-const emptyStateStyle: CSSProperties = { padding: 16, border: '1px solid var(--lk-border-strong)', borderRadius: 8, color: 'var(--lk-fg-2)', fontSize: 13 };
-const commentStyle: CSSProperties = { padding: 12, border: '1px solid var(--lk-border-strong)', borderRadius: 8, background: 'var(--lk-panel)' };
-const sendTaskStyle: CSSProperties = {
-  padding: 12,
-  border: '1px solid color-mix(in oklab, var(--lk-accent) 35%, var(--lk-border-strong))',
-  borderRadius: 8,
-  background: 'color-mix(in oklab, var(--lk-accent) 5%, var(--lk-panel))',
-};
-const stepGroupStyle: CSSProperties = {
-  padding: 12,
-  border: '1px solid var(--lk-border-strong)',
-  borderRadius: 9,
-  background: 'var(--lk-panel)',
-};
-const stepGroupLabelStyle: CSSProperties = { fontSize: 11.5, fontWeight: 600, color: 'var(--lk-fg-2)' };
-const subagencyGroupStyle: CSSProperties = {
-  padding: 12,
-  border: '1px solid var(--lk-accent)',
-  borderRadius: 9,
-  background: 'color-mix(in oklab, var(--lk-accent) 6%, var(--lk-panel))',
-};
-const subagencyStepStyle: CSSProperties = { display: 'grid', gap: 6, paddingLeft: 10, borderLeft: '2px solid var(--lk-border-strong)' };
-const errorStyle: CSSProperties = {
-  padding: '10px 12px',
-  border: '1px solid var(--lk-err)',
-  borderRadius: 7,
-  background: 'var(--lk-err-soft)',
-  color: 'var(--lk-err)',
-  fontSize: 13,
-};

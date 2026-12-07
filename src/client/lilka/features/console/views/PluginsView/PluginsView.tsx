@@ -106,7 +106,7 @@ export function PluginsView() {
       description={uiText('console.import.native.codex.and.claude.packages.from.a.folder.d08b6e')}
       icon="Box"
     >
-      <section style={{ display: 'grid', gap: 16, maxWidth: 1040 }}>
+      <section style={{ display: 'grid', gap: 16, maxWidth: 'var(--lk-content-max)' }}>
         <article style={panelStyle}>
           <strong>{uiText('console.import.plugin.f99a11')}</strong>
           <Grid gap={8}>

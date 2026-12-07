@@ -1,9 +1,9 @@
-import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle/Toggle';
 import { Text } from '@/client/lilka/components/ui/text';
 import { ActionMenu, type ActionMenuItem } from '@/client/lilka/features/chat/components/ActionMenu/ActionMenu';
 import { t as uiText } from '@/client/lilka/i18n';
+import styles from './SubagentTopBar.module.css';
 
 /** Top bar for a side chat: a back-to-list action, a dropdown to switch between
  * the parent's other subagents/side chats (with a per-item "generating" dot and a
@@ -46,9 +46,9 @@ export function SubagentTopBar({
       action: sibling.id,
       label: sibling.title,
       icon: sibling.generating ? (
-        <span role="img" aria-label={uiText('subagents.generating')} data-testid="subagent-generating-dot" style={generatingDotStyle} />
+        <span role="img" aria-label={uiText('subagents.generating')} data-testid="subagent-generating-dot" className={styles.generatingDot} />
       ) : (
-        <Icon name="Chat" size="sm" style={{ width: 13, height: 13, color: 'var(--lk-fg-4)' }} />
+        <Icon name="Chat" size="sm" className={styles.menuChatIcon} />
       ),
     })),
     ...(onCreateSibling
@@ -56,7 +56,7 @@ export function SubagentTopBar({
           {
             action: NewSideChat,
             label: uiText('work.newSideChat'),
-            icon: <Icon name="Plus" size="sm" style={{ width: 13, height: 13 }} />,
+            icon: <Icon name="Plus" size="sm" className={styles.menuPlusIcon} />,
             separatorBefore: otherSiblings.length > 0,
             disabled: Boolean(creatingSibling),
           } as ActionMenuItem<string>,
@@ -68,15 +68,7 @@ export function SubagentTopBar({
   return (
     <div
       data-testid="subagent-topbar"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        padding: '5px 10px',
-        borderBottom: '1px solid var(--lk-border)',
-        flexShrink: 0,
-        minHeight: 34,
-      }}
+      className={styles.topBar}
     >
       {onBack ? (
         <button
@@ -84,28 +76,16 @@ export function SubagentTopBar({
           onClick={onBack}
           aria-label={uiText('sideChats.backToList')}
           title={uiText('sideChats.backToList')}
-          style={{
-            display: 'grid',
-            placeItems: 'center',
-            width: 26,
-            height: 26,
-            flexShrink: 0,
-            padding: 0,
-            border: '1px solid var(--lk-border)',
-            borderRadius: 6,
-            background: 'var(--lk-bg-2)',
-            color: 'var(--lk-fg-2)',
-            cursor: 'pointer',
-          }}
+          className={styles.iconButton}
         >
-          <Icon name="ChevL" size="sm" style={{ width: 14, height: 14 }} />
+          <Icon name="ChevL" size="sm" className={styles.icon14} />
         </button>
       ) : null}
 
       <Text
         data-testid="subagent-title"
         title={title}
-        as="span" size={12} weight={600} style={{ minWidth: 0, maxWidth: '48%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+        as="span" size={12} weight={600} className={styles.title}
       >
         {title}
       </Text>
@@ -114,17 +94,12 @@ export function SubagentTopBar({
           data-testid="subagent-context-toggle"
           data-shared={shared ? 'true' : 'false'}
           title={locked ? uiText('sideChats.contextLocked') : uiText('sideChats.sendMainContext')}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            color: locked ? 'var(--lk-fg-4)' : 'var(--lk-fg-2)',
-            fontSize: 11.5,
-          }}
+          className={styles.contextToggle}
+          style={{ color: locked ? 'var(--lk-fg-4)' : 'var(--lk-fg-2)' }}
         >
-          <Icon name="Layers" size="sm" style={{ width: 13, height: 13, flexShrink: 0, color: shared && !locked ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
+          <Icon name="Layers" size="sm" className={styles.layersIcon} style={{ color: shared && !locked ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
           <span>{uiText('sideChats.sendMainContext')}</span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', margin: '-10px -8px', flexShrink: 0 }}>
+          <span className={styles.toggleWrap}>
             <Toggle on={shared} disabled={locked || pending} ariaLabel={uiText('sideChats.sendMainContext')} onChange={(next) => onToggleContext(next)} />
           </span>
         </div>
@@ -132,15 +107,15 @@ export function SubagentTopBar({
         <Text
           data-testid="subagent-history-access"
           data-shared={shared ? 'true' : 'false'}
-          as="span" size={11} tone="subtle" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          as="span" size={11} tone="subtle" className={styles.historyAccess}
           title={label}
         >
-          <Icon name="Layers" size="sm" style={{ width: 11, height: 11, flexShrink: 0, color: shared ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
+          <Icon name="Layers" size="sm" className={styles.historyIcon} style={{ color: shared ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
           <span>{label}</span>
         </Text>
       )}
 
-      <div style={{ flex: 1 }} />
+      <div className={styles.spacer} />
 
       {showSwitcher ? (
         <ActionMenu<string>
@@ -159,21 +134,9 @@ export function SubagentTopBar({
               aria-haspopup="menu"
               aria-expanded={open}
               onClick={toggle}
-              style={{
-                display: 'grid',
-                placeItems: 'center',
-                width: 26,
-                height: 26,
-                flexShrink: 0,
-                padding: 0,
-                border: '1px solid var(--lk-border)',
-                borderRadius: 6,
-                background: 'var(--lk-bg-2)',
-                color: 'var(--lk-fg-2)',
-                cursor: 'pointer',
-              }}
+              className={styles.iconButton}
             >
-              <Icon name="Chev" size="sm" style={{ width: 14, height: 14 }} />
+              <Icon name="Chev" size="sm" className={styles.icon14} />
             </button>
           )}
         />
@@ -181,11 +144,3 @@ export function SubagentTopBar({
     </div>
   );
 }
-
-const generatingDotStyle: CSSProperties = {
-  width: 8,
-  height: 8,
-  borderRadius: '50%',
-  background: 'var(--lk-accent)',
-  flexShrink: 0,
-};

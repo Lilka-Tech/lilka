@@ -114,7 +114,7 @@ const contentStyle: CSSProperties = {
 
 const contentInnerStyle: CSSProperties = {
   width: '100%',
-  maxWidth: 900,
+  maxWidth: 'var(--lk-content-max)',
   marginInline: 'auto',
   padding: 16,
   display: 'flex',

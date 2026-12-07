@@ -13,6 +13,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ManagedProjectSecretsPanel } from './ManagedProjectSecretsPanel';
 import { Grid, Inline } from '@/client/lilka/components/ui/layout';
+import styles from './HarnessSecretsContent.module.css';
 
 /** Project-scoped secrets managed directly in `.agents/.env`, plus optional Lilka Cloud team secrets. */
 export function HarnessSecretsContent() {
@@ -119,12 +120,7 @@ function ScopedHarnessSecrets() {
         }
       >
         {envInfo?.data?.envPath ? (
-          <div
-            className={editorialStyles.scopePath}
-            style={{ padding: '7px 10px', borderRadius: 'var(--lk-r-sm)', background: 'var(--lk-bg)', border: '1px solid var(--lk-border-soft)' }}
-          >
-            {envInfo.data.envPath}
-          </div>
+          <div className={`${editorialStyles.scopePath} ${styles.scopePath}`}>{envInfo.data.envPath}</div>
         ) : null}
 
         {envInfo?.data?.missingKeys && envInfo.data.missingKeys.length > 0 ? (
@@ -135,22 +131,7 @@ function ScopedHarnessSecrets() {
             </InlineStatus>
             <Inline gap={6} align="stretch" wrap>
               {envInfo.data.missingKeys.map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setName(key)}
-                  style={{
-                    fontSize: 11,
-                    fontFamily: 'var(--lk-font-mono)',
-                    padding: '3px 9px',
-                    borderRadius: 999,
-                    border: '1px solid color-mix(in srgb, var(--lk-warn) 45%, var(--lk-border))',
-                    background: 'var(--lk-warn-bg)',
-                    color: 'var(--lk-warn)',
-                    cursor: 'pointer',
-                    fontWeight: 600,
-                  }}
-                >
+                <button key={key} type="button" onClick={() => setName(key)} className={styles.missingKeyButton}>
                   + {key}
                 </button>
               ))}
@@ -159,7 +140,7 @@ function ScopedHarnessSecrets() {
         ) : null}
 
         <Inline onSubmit={submit} as="form" gap={10} align="end" wrap>
-          <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+          <div className={styles.fieldName}>
             <FormField
               label={uiText('secrets.name')}
               aria-label={uiText('secrets.projectPersonal.name')}
@@ -170,7 +151,7 @@ function ScopedHarnessSecrets() {
               spellCheck={false}
             />
           </div>
-          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+          <div className={styles.fieldValue}>
             <FormField
               label={uiText('secrets.value')}
               aria-label={uiText('secrets.projectPersonal.value')}
@@ -179,7 +160,7 @@ function ScopedHarnessSecrets() {
               onChange={(event) => setValue(event.target.value)}
             />
           </div>
-          <Button type="submit" variant="primary" size="sm" style={{ height: 34 }} disabled={upsertProject.isPending || !name.trim() || !value}>
+          <Button type="submit" variant="primary" size="sm" className={styles.submitButton} disabled={upsertProject.isPending || !name.trim() || !value}>
             {isUpdating ? 'Atualizar' : uiText('secrets.create')}
           </Button>
         </Inline>
@@ -197,28 +178,24 @@ function ScopedHarnessSecrets() {
         <>
           <EditorialPanel eyebrow="Variáveis Armazenadas" title={uiText('harness.secrets.activeTitle')} flush>
             {projectSecrets.data?.length === 0 ? (
-              <div style={{ padding: 16 }}>
+              <div className={styles.emptyState}>
                 <InlineStatus compact>{uiText('secrets.harness.empty.scope.a1d6e9')}</InlineStatus>
               </div>
             ) : (
-              <ul className={editorialStyles.rowList} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              <ul className={`${editorialStyles.rowList} ${styles.secretsList}`}>
                 {(projectSecrets.data ?? []).map((secret) => (
-                  <li key={secret.id} className={editorialStyles.rowItem} style={{ flexWrap: 'wrap' }}>
-                    <div className={editorialStyles.rowItemText} style={{ flex: '1 1 220px' }}>
-                      <code className={editorialStyles.mono} style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)', overflowWrap: 'anywhere' }}>
-                        {secret.name}
-                      </code>
-                      <code className={editorialStyles.rowItemMono} style={{ overflowWrap: 'anywhere' }}>
-                        {revealed[secret.id] ?? uiText('secrets.masked')}
-                      </code>
+                  <li key={secret.id} className={`${editorialStyles.rowItem} ${styles.secretRow}`}>
+                    <div className={`${editorialStyles.rowItemText} ${styles.secretMain}`}>
+                      <code className={`${editorialStyles.mono} ${styles.secretName}`}>{secret.name}</code>
+                      <code className={`${editorialStyles.rowItemMono} ${styles.secretValue}`}>{revealed[secret.id] ?? uiText('secrets.masked')}</code>
                     </div>
                     <div className={editorialStyles.inlineActions}>
                       <Button type="button" size="sm" variant="ghost" onClick={() => void toggleReveal(secret.id)}>
-                        {revealed[secret.id] ? <Icon name="EyeOff" style={{ width: 13, height: 13 }} /> : <Icon name="Eye" style={{ width: 13, height: 13 }} />}
+                        {revealed[secret.id] ? <Icon name="EyeOff" className={styles.iconSmall} /> : <Icon name="Eye" className={styles.iconSmall} />}
                         {revealed[secret.id] ? uiText('secrets.hide') : uiText('secrets.reveal')}
                       </Button>
                       <Button type="button" size="sm" variant="ghost" onClick={() => void copySecret(secret.id)} title={uiText('harness.secrets.copyValue')}>
-                        <Icon name="Copy" style={{ width: 13, height: 13 }} /> {copiedId === secret.id ? 'Copiado' : 'Copiar'}
+                        <Icon name="Copy" className={styles.iconSmall} /> {copiedId === secret.id ? 'Copiado' : 'Copiar'}
                       </Button>
                       <Button
                         type="button"
@@ -229,7 +206,7 @@ function ScopedHarnessSecrets() {
                           setValue('');
                         }}
                       >
-                        <Icon name="Pencil" style={{ width: 13, height: 13 }} /> {uiText('common.edit')}
+                        <Icon name="Pencil" className={styles.iconSmall} /> {uiText('common.edit')}
                       </Button>
                       <Button
                         type="button"
@@ -238,7 +215,7 @@ function ScopedHarnessSecrets() {
                         disabled={revokeProject.isPending}
                         onClick={() => revokeProject.mutate({ projectId: localProjectId, secretId: secret.id })}
                       >
-                        <Icon name="Trash" style={{ width: 13, height: 13 }} /> {uiText('secrets.revoke')}
+                        <Icon name="Trash" className={styles.iconSmall} /> {uiText('secrets.revoke')}
                       </Button>
                     </div>
                   </li>
@@ -263,9 +240,9 @@ function ScopedHarnessSecrets() {
         </InlineStatus>
       ) : null}
       {!canShare ? (
-        <p style={{ margin: 0, width: '100%', fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.5 }}>
+        <p className={styles.sharingNote}>
           {uiText('secrets.harness.sharing.needs.cloud.plan.f2b8d4')}{' '}
-          <Link to={subscriptionPath} style={{ color: 'var(--lk-accent)', textDecoration: 'underline' }}>
+          <Link to={subscriptionPath} className={styles.subscriptionLink}>
             {uiText('secrets.harness.open.subscription.c3a9f7')}
           </Link>
         </p>

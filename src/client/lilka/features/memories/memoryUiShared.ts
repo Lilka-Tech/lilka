@@ -28,7 +28,7 @@ export const memoryContentStyle: CSSProperties = {
   flexDirection: 'column',
   gap: 14,
   minWidth: 0,
-  maxWidth: 820,
+  maxWidth: 960,
   margin: '0 auto',
   width: '100%',
   boxSizing: 'border-box',

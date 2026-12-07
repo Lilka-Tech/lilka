@@ -261,3 +261,100 @@
     display: none;
   }
 }
+
+.detailChip {
+  font-size: 10px;
+  min-height: 20px;
+}
+
+.detailChipTight {
+  font-size: 10px;
+}
+
+.heroSeller {
+  color: var(--lk-fg-2);
+  font-weight: 600;
+}
+
+.destinationText {
+  margin-top: 6px;
+}
+
+.toolList {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.toolItem {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toolName {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lk-fg);
+}
+
+.toolBadge {
+  font-size: 9.5px;
+  min-height: 16px;
+}
+
+.toolDescription {
+  font-size: 11.5px;
+}
+
+.versionText {
+  margin-top: 8px;
+}
+
+.tagRow {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  min-width: 0;
+}
+
+.tagChip {
+  font-size: 10px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detailMeta {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.previewSection {
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--lk-bg);
+}
+
+.appearanceSection {
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--lk-bg);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.appearanceIcon {
+  color: var(--lk-accent);
+}

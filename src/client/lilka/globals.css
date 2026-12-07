@@ -174,6 +174,12 @@
     --radius-lg: var(--lk-r-lg);
     --radius-full: 999px;
 
+    /* Layout widths: one scale for rails, explorers, side panels and content. */
+    --lk-w-rail: 56px;
+    --lk-w-explorer: 240px;
+    --lk-w-side-panel: 340px;
+    --lk-content-max: 960px;
+
     --shadow-sm: var(--lk-sh-1);
     --shadow-md: var(--lk-sh-2);
     --shadow-lg: var(--lk-sh-3);
@@ -822,7 +828,7 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
 }
 
 body[data-electron="true"][data-project-workspace="true"] {
-  --lk-right-sidebar-w: 360px;
+  --lk-right-sidebar-w: var(--lk-w-side-panel);
   --lk-titlebar-h: 40px;
   /* hiddenInset traffic lights (~x:16 + 3 buttons); keep chrome to the right. */
   --lk-titlebar-traffic-inset: 78px;
@@ -887,7 +893,7 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
   bottom: 0;
   /* Fase 5: Work has no left content sidebar — the glass starts at the left edge. */
   left: 0;
-  right: var(--lk-right-sidebar-w, 360px);
+  right: var(--lk-right-sidebar-w, var(--lk-w-side-panel));
   background: var(--lk-bg-2);
   -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
   backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
@@ -935,7 +941,7 @@ body[data-electron="true"] .lk-electron-titlebar__center {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  max-width: min(560px, calc(100vw - 360px));
+  max-width: min(560px, calc(100vw - var(--lk-w-side-panel)));
   padding: 0 8px;
   pointer-events: auto;
   -webkit-app-region: no-drag;
@@ -2151,8 +2157,8 @@ body[data-electron="true"] [contenteditable="true"] {
 }
 
 .lk-content-section-nav {
-  width: 180px;
-  min-width: 160px;
+  width: var(--lk-w-explorer);
+  min-width: 200px;
   display: flex;
   flex-direction: column;
   padding: 8px 6px;
@@ -2194,4 +2200,49 @@ body[data-electron="true"] [contenteditable="true"] {
     width: auto;
     white-space: nowrap;
   }
+}
+
+/* Secondary work-panel views behind one "more" menu. */
+.lk-work-aux-more {
+  position: relative;
+  margin-top: auto;
+}
+
+.lk-work-aux-more__menu {
+  position: absolute;
+  left: calc(100% + 6px);
+  bottom: 0;
+  z-index: var(--lk-z-dropdown);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 168px;
+  padding: 4px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md);
+  background: var(--lk-panel-solid);
+  box-shadow: var(--lk-sh-pop);
+}
+
+.lk-work-aux-more__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--lk-r-xs);
+  background: transparent;
+  color: var(--lk-fg-2);
+  font-family: var(--lk-ff);
+  font-size: 11.5px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.lk-work-aux-more__item:hover,
+.lk-work-aux-more__item:focus-visible {
+  background: var(--lk-bg-3);
+  color: var(--lk-fg);
 }

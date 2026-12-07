@@ -53,8 +53,8 @@
   position: relative;
   z-index: 2;
   display: flex;
-  width: 268px;
-  min-width: 238px;
+  width: 240px;
+  min-width: 200px;
   background: var(--lk-bg);
 }
 
@@ -136,7 +136,7 @@
 }
 
 .contentInner {
-  max-width: 980px;
+  max-width: var(--lk-content-max);
   gap: 16px;
 }
 
@@ -271,9 +271,9 @@
 .workshopExplorer {
   display: flex;
   flex-direction: column;
-  width: 292px;
-  min-width: 252px;
-  max-width: 332px;
+  width: 240px;
+  min-width: 200px;
+  max-width: 320px;
   background: var(--lk-bg);
   overflow: hidden;
 }
@@ -371,7 +371,7 @@
     inset 0 0 0 1px var(--lk-border);
 }
 
-@media (max-width: 900px) {
+@media (max-width: var(--lk-content-max)) {
   .workshopTypes {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

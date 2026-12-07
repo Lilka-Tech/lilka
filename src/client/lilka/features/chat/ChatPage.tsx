@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
@@ -69,6 +69,7 @@ import { useUnreadCompletions } from './hooks/useUnreadCompletions';
 import { ensureProjectOpeningConversation, resolveProjectOpeningIntent, shouldBindProjectConversation } from './projectOpeningConversation';
 import { resolveLinkedConversation, shouldWaitForLinkedConversation } from './resolve-linked-conversation';
 import { uploadAttachments } from './uploadAttachments';
+import styles from './ChatPage.module.css';
 
 const mainClassName = 'flex-1 flex flex-col min-w-0 min-height-0';
 const paneChromeClassName = 'flex-1 flex flex-col min-h-0 min-w-0 relative';
@@ -1022,7 +1023,7 @@ export function ChatPage({
             as="nav"
             aria-label={uiText('work.threads')}
             data-chat-conversation-index
-            style={{ flex: 1, minWidth: 0, minHeight: 0 }}
+            className={styles.fillNav}
           >
             {body}
           </Stack>
@@ -1132,7 +1133,7 @@ export function ChatPage({
   return (
     <WorkspaceShellOrFrame embedded={embeddedInWorkShell}>
       {!hideContextNav && <ChatContextNav activeCategory={chatCategory} onCategoryChange={setInternalChatCategory} counts={categoryCounts} />}
-      <div data-work-surface="chat" style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex' }}>
+      <div data-work-surface="chat" className={styles.workSurface}>
         {conversationListPlacement === 'left' ? (
           <SidebarSlide hidden={leftSidebarHidden} side="left" fluidWidth>
             {renderSidebar()}
@@ -1249,23 +1250,17 @@ export function NewChatWorktreeBasePicker({
   if (!selectedRepository) return null;
 
   return (
-    <div style={{ display: 'grid', gap: 8, minWidth: 0 }}>
+    <div className={styles.pickerRoot}>
       {repositories.length > 1 ? (
         <Text
-          as="label" tone="muted" style={{
-            display: 'grid',
-            gap: 4,
-            minWidth: 0,
-            fontSize: 10.5
-          }}
+          as="label" tone="muted" className={styles.pickerLabel}
         >
           {uiText('chat.repository.074421')}
           <select
-            className="lk-select lk-control-compact"
+            className={`lk-select lk-control-compact ${styles.pickerSelect}`}
             aria-label={uiText('chat.repository.for.the.new.worktree.2798fa')}
             value={selectedRepository.repositoryPath}
             onChange={(event) => setSelectedRepositoryPath(event.target.value)}
-            style={{ fontSize: 11.5 }}
           >
             {repositories.map((repository) => (
               <option key={repository.repositoryPath} value={repository.repositoryPath}>
@@ -1280,17 +1275,12 @@ export function NewChatWorktreeBasePicker({
         </Text>
       ) : null}
       <Text
-        as="label" tone="muted" style={{
-          display: 'grid',
-          gap: 4,
-          minWidth: 0,
-          fontSize: 10.5
-        }}
+        as="label" tone="muted" className={styles.pickerLabel}
       >
         {uiText('components.base.branch.1a0c3c')}
         {repositories.length === 1 ? ` · ${selectedRepository.repositoryRelativePath}` : ''}
         <select
-          className="lk-select lk-control-compact"
+          className={`lk-select lk-control-compact ${styles.pickerSelect}`}
           aria-label={uiText('chat.base.branch.for.9d246a', {
             value0: selectedRepository.repositoryRelativePath,
           })}
@@ -1301,7 +1291,6 @@ export function NewChatWorktreeBasePicker({
               [selectedRepository.repositoryPath]: `__new__:${event.target.value}`,
             })
           }
-          style={{ fontSize: 11.5 }}
         >
           {selectedRepository.branches.map((branch) => (
             <option key={branch} value={branch}>
@@ -1311,16 +1300,11 @@ export function NewChatWorktreeBasePicker({
         </select>
       </Text>
       <Text
-        as="label" tone="muted" style={{
-          display: 'grid',
-          gap: 4,
-          minWidth: 0,
-          fontSize: 10.5
-        }}
+        as="label" tone="muted" className={styles.pickerLabel}
       >
         {uiText('chat.branch.name.5528c2')}
         <input
-          className="lk-input"
+          className={`lk-input ${styles.branchInput}`}
           aria-label={uiText('chat.branch.name.for.163c65', {
             value0: selectedRepository.repositoryRelativePath,
           })}
@@ -1336,11 +1320,6 @@ export function NewChatWorktreeBasePicker({
             })
           }
           style={{
-            width: '100%',
-            height: 30,
-            padding: '2px 8px',
-            fontSize: 11.5,
-            boxSizing: 'border-box',
             border: branchNameInvalid ? '1px solid var(--lk-err)' : undefined,
           }}
         />
@@ -1374,15 +1353,6 @@ export function NewChatWorktreeBasePicker({
     </div>
   );
 }
-
-const activityOverlayStyle: CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  zIndex: 'var(--lk-z-dropdown)',
-  display: 'flex',
-  flexDirection: 'column',
-  background: 'var(--lk-bg)',
-};
 
 export type ChatWorkspaceRepository = {
   repositoryPath: string;
@@ -1460,29 +1430,14 @@ function OptimisticSendingPane({ text, attachmentCount }: { text: string; attach
   // pixel-identical across the swap.
   const body = text || (attachmentCount > 0 ? uiText('chat.attachment.s.8f6131', { value0: attachmentCount }) : '');
   return (
-    <Stack className="lk-conversation-reading" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+    <Stack className={`lk-conversation-reading ${styles.optimisticRoot}`}>
       <section
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          overflowX: 'hidden',
-          minHeight: 0,
-          minWidth: 0,
-          padding: '32px clamp(16px, 4vw, 48px)',
-          display: 'flex',
-          justifyContent: 'center',
-        }}
+        className={styles.optimisticScroller}
         aria-label={uiText('chat.conversation.messages.0c3607')}
       >
         <div
-          style={{
-            width: '100%',
-            maxWidth: CHAT_CONTENT_MAX_WIDTH,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 'var(--lk-chat-message-gap, 22px)',
-            minWidth: 0,
-          }}
+          className={styles.optimisticList}
+          style={{ maxWidth: CHAT_CONTENT_MAX_WIDTH }}
         >
           <Stack gap={6}>
             <UserMsg text={body} />
@@ -1522,15 +1477,6 @@ interface ActiveChatPaneProps {
     onImportAgent?: () => void;
   };
 }
-
-const chatColumnStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  minWidth: 0,
-  minHeight: 0,
-  position: 'relative',
-};
 
 /**
  * ActiveChatPane — agent conversations stream through `useConversationStream`.
@@ -1785,12 +1731,7 @@ export function ActiveChatPane({
   if (isAgencyConversation && conversationTargetId) {
     return (
       <Stack
-        className={paneChromeClassName}
-        style={{
-          height: '100%',
-          minHeight: 0,
-          position: 'relative',
-        }}
+        className={`${paneChromeClassName} ${styles.paneChrome}`}
       >
         <AgencyConversationExecutionPanel
           agencyId={conversationTargetId}
@@ -1801,7 +1742,7 @@ export function ActiveChatPane({
           projectId={projectScope?.projectId ?? null}
         />
         {activityOpen && projectId && (
-          <div style={activityOverlayStyle}>
+          <div className={styles.activityOverlay}>
             <ConversationActivity
               projectId={projectId}
               conversationId={conversation.id}
@@ -1999,13 +1940,9 @@ function ActiveChatPaneWithChanges({
   const setLocalWorkspaceReady = useCallback((ready: boolean) => setLocalWorkspaceReadyFor(ready ? conversation.id : null), [conversation.id]);
   const workspaceBlocked = requiresLocalWorkspace && localWorkspaceReadyFor !== conversation.id;
   const chatContent = (
-    <div style={chatColumnStyle}>
+    <div className={styles.chatColumn}>
       <Stack
-        style={{
-          flex: 1,
-          minHeight: 0,
-          position: 'relative',
-        }}
+        className={styles.chatStack}
       >
         {isLoading && (
           <p role="status" className="px-5 py-2 text-sm text-center">
@@ -2166,7 +2103,7 @@ function ActiveChatPaneWithChanges({
         />
 
         {activityOpen && projectId && (
-          <div style={activityOverlayStyle}>
+          <div className={styles.activityOverlay}>
             <ConversationActivity
               projectId={projectId}
               conversationId={conversation.id}
@@ -2183,12 +2120,7 @@ function ActiveChatPaneWithChanges({
 
   return (
     <Stack
-      className={paneChromeClassName}
-      style={{
-        height: '100%',
-        minHeight: 0,
-        position: 'relative',
-      }}
+      className={`${paneChromeClassName} ${styles.paneChrome}`}
     >
       {chatContent}
     </Stack>
@@ -2249,23 +2181,13 @@ export function EmptyState({
 
   return (
     <Stack
-      className={paneChromeClassName}
-      style={{
-        height: '100%',
-        minHeight: 0,
-        position: 'relative',
-      }}
+      className={`${paneChromeClassName} ${styles.paneChrome}`}
     >
       {pendingSend ? (
         <OptimisticSendingPane text={pendingSend.text} attachmentCount={pendingSend.attachments.length} />
       ) : (
         <div
-          className={emptyStateClassName}
-          style={{
-            flex: 1,
-            minHeight: 0,
-            overflowY: 'auto',
-          }}
+          className={`${emptyStateClassName} ${styles.emptyScroller}`}
           aria-hidden="true"
         />
       )}

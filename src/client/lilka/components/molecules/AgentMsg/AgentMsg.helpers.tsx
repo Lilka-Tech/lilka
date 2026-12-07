@@ -121,12 +121,12 @@ export function buildMarkdownComponents(compact: boolean, surface: MarkdownRende
       </p>
     ),
     ul: ({ children }) => (
-      <ul className={listClass} style={{ fontSize: scaled(baseFont), listStyleType: 'disc' }}>
+      <ul className={cx(listClass, styles.listDisc)} style={{ fontSize: scaled(baseFont) }}>
         {children}
       </ul>
     ),
     ol: ({ children, start }) => (
-      <ol start={start} className={listClass} style={{ fontSize: scaled(baseFont), listStyleType: 'decimal' }}>
+      <ol start={start} className={cx(listClass, styles.listDecimal)} style={{ fontSize: scaled(baseFont) }}>
         {children}
       </ol>
     ),
@@ -196,7 +196,7 @@ export function buildMarkdownComponents(compact: boolean, surface: MarkdownRende
       const isBlock = Boolean(language);
       if (isBlock && isFlowDiagramText(text, language)) {
         return (
-          <code className={cx(codeBlockClass, styles.codeBlockFlow)} style={{ border: 0, background: 'transparent', fontSize: scaled(baseFont - 1) }}>
+          <code className={cx(codeBlockClass, styles.codeBlockFlow)} style={{ fontSize: scaled(baseFont - 1) }}>
             <FlowDiagram source={text} compact={compact} />
           </code>
         );
@@ -250,20 +250,19 @@ function FlowDiagram({ source, compact }: { source: string; compact: boolean }) 
 
   return (
     <span data-flow-diagram="" className={styles.flowDiagram}>
-      <span className={styles.flowNodes} style={{ gap: compact ? 3 : 4 }}>
+      <span className={`${styles.flowNodes}${compact ? ` ${styles.flowNodesCompact}` : ''}`}>
         {nodes.map((node, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: parsed diagram nodes are static within a rendered markdown block
           <span key={`${node}-${index}`} className={styles.flowNodeRow}>
             <span
               data-flow-node=""
-              className={styles.flowNode}
-              style={{ maxWidth: 440, padding: compact ? '5px 9px' : '6px 10px', fontSize: compact ? 11.5 : 12 }}
+              className={`${styles.flowNode}${compact ? ` ${styles.flowNodeCompact}` : ''}`}
               title={node}
             >
               {node}
             </span>
             {index < nodes.length - 1 && (
-              <span aria-hidden="true" className={styles.flowArrow} style={{ fontSize: compact ? 13 : 14 }}>
+              <span aria-hidden="true" className={`${styles.flowArrow}${compact ? ` ${styles.flowArrowCompact}` : ''}`}>
                 ↓
               </span>
             )}
