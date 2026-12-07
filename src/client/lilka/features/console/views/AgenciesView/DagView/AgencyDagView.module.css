@@ -1,0 +1,320 @@
+.input {
+  width: 100%;
+  height: 32px;
+  box-sizing: border-box;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  font-family: var(--lk-ff);
+  font-size: 12px;
+  padding: 0 9px;
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--lk-fg-2);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.labelSpaced {
+  margin-top: 7px;
+}
+
+.labelEnd {
+  justify-content: end;
+}
+
+.segment {
+  height: 30px;
+  border-radius: 6px;
+  font: 700 11px var(--lk-ff);
+  cursor: pointer;
+}
+
+.stepCard {
+  position: absolute;
+  min-height: 92px;
+  padding: 13px 14px;
+  box-sizing: border-box;
+  background: var(--lk-panel-solid);
+  border-radius: 10px;
+}
+
+.stepCardButton {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--lk-ff);
+}
+
+.stepKindLabel {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.stepName {
+  display: block;
+  margin-top: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stepDescription {
+  display: block;
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inputConnector {
+  position: absolute;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 99px;
+  border: 2px solid var(--lk-panel);
+  background: var(--lk-accent);
+  box-sizing: border-box;
+}
+
+.outputConnector {
+  position: absolute;
+  right: -8px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 99px;
+  border: 2px solid var(--lk-panel);
+  background: var(--lk-accent);
+  cursor: crosshair;
+}
+
+.modalFooterActions {
+  margin-right: auto;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.modalBody {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.kindGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr;
+  gap: 8px;
+}
+
+.parallelBox {
+  padding: 10px;
+  border: 1px solid var(--lk-accent);
+  border-radius: 7px;
+  background: var(--lk-accent-soft);
+}
+
+.parallelTitle {
+  display: block;
+}
+
+.parallelHint {
+  display: block;
+  margin-top: 3px;
+}
+
+.parallelList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 9px;
+  max-height: 245px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 3px;
+}
+
+.taskGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 8px;
+}
+
+.removeTaskButton {
+  margin-top: 6px;
+}
+
+.addTaskButton {
+  margin-top: 8px;
+}
+
+.retriesGrid {
+  display: grid;
+  grid-template-columns: 106px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.monitorNode {
+  position: absolute;
+  box-sizing: border-box;
+  z-index: 1;
+  background: var(--lk-panel-solid);
+  border-radius: 10px;
+  box-shadow: var(--lk-sh-1);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.monitorHeader {
+  height: 80px;
+  padding: 13px 14px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.monitorKindLabel {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.monitorNameRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.monitorStepName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monitorStepDescription {
+  display: block;
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monitorTaskList {
+  height: 128px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+}
+
+.root {
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.toolbar {
+  height: 48px;
+  min-width: 0;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.toolbarTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toolbarHint {
+  margin-left: 8px;
+}
+
+.toolbarActions {
+  flex-shrink: 0;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.zoomButton {
+  border: 0;
+  background: transparent;
+  color: var(--lk-fg-3);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+.canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.flowContent {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+  transform-origin: top left;
+}
+
+.edgesSvg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: visible;
+  pointer-events: auto;
+}
+
+.edgeHitArea {
+  cursor: pointer;
+  pointer-events: stroke;
+}
+
+.removeEdgeButton {
+  position: absolute;
+  z-index: 10;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--lk-accent);
+  border-radius: 99px;
+  background: var(--lk-panel-solid);
+  color: var(--lk-accent);
+  cursor: pointer;
+  font: 600 18px/1 var(--lk-ff);
+  box-shadow: 0 1px 4px color-mix(in oklab, var(--lk-bg) 75%, transparent);
+}

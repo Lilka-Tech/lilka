@@ -10,6 +10,7 @@ import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console
 import { t as uiText } from '@/client/lilka/i18n';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './RunColumn.module.css';
 
 export interface StepExecutionCardData {
   presentationDeferred?: boolean;
@@ -74,84 +75,10 @@ const STATUS_DOT: Record<StatusKind, DotStatus> = {
   skipped: 'idle',
 };
 
-const columnStyle: CSSProperties = {
-  width: 'min(300px, calc(100vw - 48px))',
-  flexShrink: 0,
-  background: 'var(--lk-bg-2)',
-  borderRadius: 10,
-  border: '1px solid var(--lk-border)',
-  display: 'flex',
-  flexDirection: 'column',
-  maxHeight: '100%',
-  minHeight: 0,
-  minWidth: 0,
-};
-
-const monitorColumnStyle: CSSProperties = {
-  ...columnStyle,
-  width: 'min(280px, calc(100vw - 48px))',
-  background: 'var(--lk-panel)',
-  border: '1px solid color-mix(in srgb, var(--lk-border) 70%, var(--lk-fg) 12%)',
-  boxShadow: '0 1px 0 color-mix(in srgb, var(--lk-fg) 6%, transparent), var(--lk-sh-2)',
-};
-
-const headerStyle: CSSProperties = {
-  padding: '12px 12px 10px',
-  borderBottom: '1px solid var(--lk-border)',
-};
-
-const monitorHeaderStyle: CSSProperties = {
-  padding: '11px 12px 10px',
-  borderBottom: '1px solid color-mix(in srgb, var(--lk-border) 82%, var(--lk-fg) 8%)',
-};
-
-const bodyStyle: CSSProperties = {
-  padding: 10,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 8,
-  overflowY: 'auto',
-  minHeight: 0,
-};
-
-const monitorBodyStyle: CSSProperties = {
-  ...bodyStyle,
-  padding: '6px 10px 8px',
-  gap: 4,
-  minHeight: 72,
-};
-
 export const MONITOR_TASK_ROW_HEIGHT = 40;
 export const MONITOR_TASK_GAP = 4;
 export const MONITOR_VISIBLE_TASK_COUNT = 3;
 export const MONITOR_TASK_LIST_HEIGHT = MONITOR_VISIBLE_TASK_COUNT * MONITOR_TASK_ROW_HEIGHT + (MONITOR_VISIBLE_TASK_COUNT - 1) * MONITOR_TASK_GAP;
-
-const previewStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 6,
-  background: 'var(--lk-bg-2)',
-  padding: '6px 7px',
-  display: 'grid',
-  gap: 3,
-};
-
-const previewLabelStyle: CSSProperties = {
-  fontSize: 10,
-  lineHeight: 1.3,
-  color: 'var(--lk-fg-4)',
-  fontWeight: 650,
-};
-
-const previewCodeStyle: CSSProperties = {
-  maxHeight: 74,
-  overflow: 'hidden',
-  whiteSpace: 'pre-wrap',
-  overflowWrap: 'anywhere',
-  fontFamily: 'var(--lk-ff-mono)',
-  fontSize: 10.5,
-  lineHeight: 1.45,
-  color: 'var(--lk-fg-2)',
-};
 
 function executionCountLabel(count: number): string {
   return count === 1 ? uiText('console.1.run.c8c6ae') : uiText('console.runs.bb6ba1', { value0: count });
@@ -164,38 +91,13 @@ function buildAgentStepTooltip(agentName: string | null, agentDescription: strin
   return uiText('console.no.agent.assigned.to.this.step.639839');
 }
 
-const infoButtonStyle: CSSProperties = {
-  display: 'grid',
-  placeItems: 'center',
-  width: 22,
-  height: 22,
-  borderRadius: 999,
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-  color: 'var(--lk-fg-3)',
-  cursor: 'help',
-  flexShrink: 0,
-  padding: 0,
-};
-
 function CloudExecutionBadge() {
   return (
     <Text
-      as="span" weight={700} tone="accent" style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 3,
-        fontSize: 9.5,
-        letterSpacing: 0.2,
-        textTransform: 'uppercase',
-        border: '1px solid color-mix(in srgb, var(--lk-accent) 40%, var(--lk-border))',
-        borderRadius: 999,
-        padding: '1px 6px',
-        flexShrink: 0,
-      }}
+      as="span" weight={700} tone="accent" className={styles.cloudBadge}
       title="Lilka Cloud"
     >
-      <Icon name="Web" size="sm" style={{ width: 10, height: 10 }} />
+      <Icon name="Web" size="sm" className={styles.cloudBadgeIcon} />
       Cloud
     </Text>
   );
@@ -211,10 +113,10 @@ function AgentStepInfoButton({ agentName, agentDescription }: { agentName: strin
         aria-label={
           agentName ? uiText('console.description.of.agent.0b4618', { value0: agentName }) : uiText('console.description.of.this.step.s.agent.938897')
         }
-        style={infoButtonStyle}
+        className={styles.infoButton}
         onClick={(event) => event.stopPropagation()}
       >
-        <Icon name="Book" size="sm" style={{ width: 12, height: 12 }} />
+        <Icon name="Book" size="sm" className={styles.infoIcon} />
       </button>
     </Tooltip>
   );
@@ -227,20 +129,13 @@ export function RunColumn({ data, variant = 'full', columnRef, onOpenExecution, 
   const titleId = `run-column-title-${data.stepId}`;
 
   return (
-    <section ref={columnRef} style={isMonitor ? monitorColumnStyle : columnStyle} aria-labelledby={titleId}>
+    <section ref={columnRef} className={isMonitor ? `${styles.column} ${styles.monitorColumn}` : styles.column} aria-labelledby={titleId}>
       {isMonitor ? (
-        <div style={monitorHeaderStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+        <div className={styles.monitorHeader}>
+          <div className={styles.monitorHeaderRow}>
             <Text
               id={titleId}
-              as="div" weight={700} tone="default" style={{
-                flex: 1,
-                minWidth: 0,
-                fontSize: 12.5,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
+              as="div" weight={700} tone="default" className={styles.monitorTitle}
               title={data.stepName}
             >
               {data.stepName}
@@ -249,65 +144,37 @@ export function RunColumn({ data, variant = 'full', columnRef, onOpenExecution, 
           </div>
         </div>
       ) : (
-        <div style={headerStyle}>
+        <div className={styles.header}>
           <Inline align="center" gap={8}>
             <Text
               aria-hidden="true"
-              as="div" size={13} style={{
-                width: 26,
-                height: 26,
-                borderRadius: 6,
-                background: color,
-                color: '#fff',
-                display: 'grid',
-                placeItems: 'center',
-                fontFamily: 'var(--lk-ff-mono)',
-                flexShrink: 0,
-              }}
+              as="div" size={13} className={styles.avatar} style={{ background: color }}
             >
               {avatar}
             </Text>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+            <div className={styles.titleColumn}>
+              <div className={styles.titleRow}>
                 <Text
                   id={titleId}
-                  as="div" size={13} style={{
-                    flex: 1,
-                    minWidth: 0,
-                    fontWeight: 650,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
+                  as="div" size={13} className={styles.title}
                   title={data.stepName}
                 >
                   {data.stepName}
                 </Text>
                 <AgentStepInfoButton agentName={data.agentName} agentDescription={data.agentDescription} />
               </div>
-              <Text as="div" tone="muted" style={{
-                fontSize: 10.5,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}>
+              <Text as="div" tone="muted" className={styles.agentName}>
                 {data.agentName ?? uiText('chat.no.agent.8262a9')}
               </Text>
             </div>
           </Inline>
-          <Text as="div" tone="muted" style={{
-            marginTop: 8,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            fontSize: 10.5,
-          }}>
+          <Text as="div" tone="muted" className={styles.executionCount}>
             <Icon name="List" size="sm" />
             <span>{executionCountLabel(data.executions.length)}</span>
           </Text>
         </div>
       )}
-      <div style={isMonitor ? monitorBodyStyle : bodyStyle}>
+      <div className={isMonitor ? `${styles.body} ${styles.monitorBody}` : styles.body}>
         {data.executions.length === 0 ? (
           isMonitor ? null : (
             <EmptyState
@@ -347,21 +214,6 @@ export interface ExecutionCardProps {
   isActionPending?: boolean;
 }
 
-const groupMemberRowStyle: CSSProperties = {
-  width: '100%',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '7px 8px',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 6,
-  background: 'var(--lk-bg-2)',
-  color: 'inherit',
-  cursor: 'pointer',
-  textAlign: 'left',
-  fontFamily: 'inherit',
-};
-
 function GroupMembersSection({
   members,
   onOpenMember,
@@ -375,7 +227,7 @@ function GroupMembersSection({
 
   return (
     <Stack gap={6}>
-      <Text as="div" size={10} weight={700} tone="muted" style={{ letterSpacing: 0.3, textTransform: 'uppercase' }}>
+      <Text as="div" size={10} weight={700} tone="muted" className={styles.groupMembersTitle}>
         {uiText('components.tasks.in.the.same.workspace.42ce91')}
         {members.length})
       </Text>
@@ -383,7 +235,7 @@ function GroupMembersSection({
         <button
           key={member.key}
           type="button"
-          style={groupMemberRowStyle}
+          className={styles.groupMemberRow}
           disabled={!onOpenMember}
           aria-label={uiText('console.open.task.63b931', { value0: member.taskLabel })}
           onClick={(event) => {
@@ -403,12 +255,12 @@ function GroupMembersSection({
         >
           <Dot status={STATUS_DOT[member.status]} ariaLabel={`Status ${member.status}`} />
           <span
-            style={{ flex: 1, minWidth: 0, fontSize: 11.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+            className={styles.groupMemberLabel}
             title={member.taskLabel}
           >
             {member.taskLabel}
           </span>
-          <Text as="span" size={10} tone="subtle" style={{ whiteSpace: 'nowrap' }}>{member.stepName}</Text>
+          <Text as="span" size={10} tone="subtle" className={styles.groupMemberStep}>{member.stepName}</Text>
         </button>
       ))}
     </Stack>
@@ -444,18 +296,9 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
   if (isMonitor) {
     return (
       <div
+        className={styles.monitorCard}
         style={{
-          width: '100%',
-          minHeight: MONITOR_TASK_ROW_HEIGHT,
-          flexShrink: 0,
           border: `1px solid ${monitorExecutionBorder(data.status)}`,
-          borderRadius: 8,
-          background: 'var(--lk-bg)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 4,
-          padding: '6px 8px',
-          boxSizing: 'border-box',
         }}
       >
         <button
@@ -463,27 +306,18 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
           onClick={onOpen}
           aria-label={openLabel}
           disabled={!onOpen}
+          className={styles.monitorCardButton}
           style={{
-            width: '100%',
-            border: 0,
-            background: 'transparent',
-            color: 'inherit',
-            padding: 0,
             cursor: onOpen ? 'pointer' : 'default',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            textAlign: 'left',
-            fontFamily: 'inherit',
           }}
         >
           <Dot status={STATUS_DOT[data.status]} ariaLabel={`Status ${data.status}`} />
           <span
-            style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+            className={styles.taskLabel}
             title={data.taskLabel}
           >
             {data.taskLabel}
-            {data.presentationDeferred && <small style={{ display: 'block' }}>{uiText('chat.history.detail.open')}</small>}
+            {data.presentationDeferred && <small className={styles.deferredHint}>{uiText('chat.history.detail.open')}</small>}
           </span>
           {data.executionVenue === 'cloud' ? <CloudExecutionBadge /> : null}
         </button>
@@ -495,13 +329,9 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
   return (
     <div
       aria-busy={isActionPending || undefined}
+      className={styles.card}
       style={{
-        width: '100%',
-        background: 'var(--lk-panel)',
         border: `1px solid ${data.status === 'error' ? 'var(--lk-err)' : 'var(--lk-border)'}`,
-        borderRadius: 8,
-        display: 'flex',
-        flexDirection: 'column',
         boxShadow: data.status === 'running' ? '0 0 0 3px var(--lk-run-soft)' : 'var(--lk-sh-1)',
       }}
     >
@@ -510,33 +340,19 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
         onClick={onOpen}
         aria-label={openLabel}
         disabled={!onOpen}
+        className={styles.cardButton}
         style={{
-          border: 0,
-          background: 'transparent',
-          color: 'inherit',
-          padding: 10,
-          width: '100%',
           cursor: onOpen ? 'pointer' : 'default',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 8,
-          textAlign: 'left',
-          fontFamily: 'inherit',
         }}
       >
         <Inline align="center" gap={8}>
           <Dot status={STATUS_DOT[data.status]} ariaLabel={`Status ${data.status}`} />
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={data.taskLabel}>
+          <div className={styles.titleColumn}>
+            <div className={styles.taskTitle} title={data.taskLabel}>
               {data.taskLabel}
-              {data.presentationDeferred && <small style={{ display: 'block' }}>{uiText('chat.history.detail.open')}</small>}
+              {data.presentationDeferred && <small className={styles.deferredHint}>{uiText('chat.history.detail.open')}</small>}
             </div>
-            <Text className="lk-mono" as="div" tone="subtle" style={{
-              fontSize: 10.5,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}>
+            <Text as="div" tone="subtle" className={`lk-mono ${styles.shortIdLine}`}>
               {data.shortId} · {data.startedLabel}
               {data.attempt && data.attempt > 1 ? uiText('console.attempt.2863a4', { value0: data.attempt }) : ''}
             </Text>
@@ -545,20 +361,15 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
           <StatusChip status={data.status} />
         </Inline>
 
-        <Text as="div" tone="muted" style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          fontSize: 10.5,
-        }}>
+        <Text as="div" tone="muted" className={styles.validationLine}>
           <Icon name={data.validationStatus === 'approved' ? 'Check' : data.validationStatus === 'changes_requested' ? 'Flag' : 'Eye'} size="sm" />
-          <span style={{ whiteSpace: 'nowrap' }}>{validationLabel}</span>
+          <span className={styles.nowrap}>{validationLabel}</span>
         </Text>
 
         {preview && !data.error && (
-          <div style={previewStyle}>
-            <div style={previewLabelStyle}>{previewLabel}</div>
-            <div style={previewCodeStyle}>{preview}</div>
+          <div className={styles.preview}>
+            <div className={styles.previewLabel}>{previewLabel}</div>
+            <div className={styles.previewCode}>{preview}</div>
           </div>
         )}
 
@@ -576,11 +387,7 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
           >
             <span
               title={data.error}
-              style={{
-                overflow: 'hidden',
-                overflowWrap: 'anywhere',
-                whiteSpace: 'pre-wrap',
-              }}
+              className={styles.errorText}
             >
               {data.error}
             </span>
@@ -589,13 +396,13 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
       </button>
 
       {data.groupMembers && data.groupMembers.length > 0 && (
-        <div style={{ padding: '0 10px 8px' }}>
+        <div className={styles.groupMembersFooter}>
           <GroupMembersSection members={data.groupMembers} onOpenMember={onOpenMember} parent={data} />
         </div>
       )}
 
       {(canCancel || canRetry) && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '0 10px 10px' }}>
+        <div className={styles.actions}>
           {(canCancel || canRetry) && (
             <Inline wrap gap={6} align="stretch">
               {canCancel && onCancel && (
@@ -603,7 +410,7 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
                   variant="ghost"
                   size="sm"
                   leftIcon={<Icon name="X" size="sm" />}
-                  style={{ flex: '1 1 120px', minWidth: 0 }}
+                  className={styles.actionButton}
                   onClick={(event) => {
                     event.stopPropagation();
                     onCancel(data.taskId);
@@ -619,7 +426,7 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
                   variant="ghost"
                   size="sm"
                   leftIcon={<Icon name="Refresh" size="sm" />}
-                  style={{ flex: '1 1 120px', minWidth: 0 }}
+                  className={styles.actionButton}
                   onClick={(event) => {
                     event.stopPropagation();
                     onRetry(data.taskId);
@@ -694,22 +501,7 @@ export function TaskLaunchFlyAnimation({ text, from, to, onDone }: TaskLaunchFly
   return (
     <div style={style} aria-hidden="true">
       <div
-        style={{
-          border: '1px solid var(--lk-border)',
-          borderRadius: 8,
-          background: 'var(--lk-panel)',
-          boxShadow: 'var(--lk-sh-2)',
-          padding: '8px 10px',
-          fontSize: 12,
-          lineHeight: 1.4,
-          color: 'var(--lk-fg)',
-          overflow: 'hidden',
-          display: '-webkit-box',
-          // biome-ignore lint/style/useNamingConvention: CSS vendor prefix
-          WebkitLineClamp: 3,
-          // biome-ignore lint/style/useNamingConvention: CSS vendor prefix
-          WebkitBoxOrient: 'vertical',
-        }}
+        className={styles.flyCard}
       >
         {text}
       </div>

@@ -10,6 +10,7 @@ export interface InlineStatusProps {
   icon?: IconName;
   role?: 'status' | 'alert' | 'note';
   compact?: boolean;
+  className?: string;
   style?: CSSProperties;
 }
 
@@ -40,7 +41,7 @@ const toneConfig: Record<InlineStatusTone, { icon: IconName; fg: string; bg: str
   },
 };
 
-export function InlineStatus({ tone = 'info', title, children, icon, role, compact = false, style }: InlineStatusProps) {
+export function InlineStatus({ tone = 'info', title, children, icon, role, compact = false, className, style }: InlineStatusProps) {
   const config = toneConfig[tone];
   const statusRole = role ?? (tone === 'error' ? 'alert' : 'status');
 
@@ -48,6 +49,7 @@ export function InlineStatus({ tone = 'info', title, children, icon, role, compa
     <div
       role={statusRole}
       aria-live={statusRole === 'alert' ? 'assertive' : 'polite'}
+      className={className}
       style={{
         display: 'flex',
         alignItems: 'flex-start',

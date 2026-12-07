@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CognitiveOperationDetails, cognitiveEventPresentation } from '@/client/lilka/components/molecules/CognitiveOperationDetails';
@@ -7,6 +7,7 @@ import { Text } from '@/client/lilka/components/ui/text';
 import { HookExecutionInspection } from '@/client/lilka/features/hooks';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import styles from './ConversationDebugger.module.css';
 
 type DebugEvent = {
   id: string;
@@ -94,8 +95,6 @@ function useDocumentVisible(): boolean {
   }, []);
   return visible;
 }
-
-const mono: CSSProperties = { fontFamily: 'var(--lk-ff-mono)', fontSize: 10.5 };
 
 export function ConversationDebugger({ projectId, conversationId, taskId, executionId, compact = false, onClose }: ConversationDebuggerProps) {
   const [search, setSearch] = useState('');
@@ -254,21 +253,14 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
   return (
     <Stack
       as="section"
-      style={{
-        minHeight: 0,
-        height: '100%',
-        border: '1px solid var(--lk-border)',
-        borderRadius: 8,
-        overflow: 'hidden',
-        background: 'var(--lk-bg)',
-      }}
+      className={styles.root}
     >
-      <header style={{ display: 'flex', gap: 7, alignItems: 'center', padding: 8, borderBottom: '1px solid var(--lk-border)', flexWrap: 'wrap' }}>
+      <header className={styles.header}>
         <Icon name="Console" size="sm" />
         <Text as="strong" size={12}>{uiText('conversation-debugger.conversation.inspector.21d51c')}</Text>
         {!executionId && discoveredRuns.length > 0 && (
           <select
-            className="lk-select lk-control-compact"
+            className={`lk-select lk-control-compact ${styles.runSelect}`}
             aria-label={uiText('conversation-debugger.inspected.run.b1e21d')}
             value={activeExecutionId ?? ''}
             onChange={(event) => {
@@ -279,15 +271,6 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
               setCanLoadOlder(false);
               setRecoveryNotice(null);
               processedPageRef.current = null;
-            }}
-            style={{
-              height: 28,
-              maxWidth: 190,
-              border: '1px solid var(--lk-border)',
-              borderRadius: 6,
-              background: 'var(--lk-bg-2)',
-              color: 'var(--lk-fg)',
-              fontSize: 11,
             }}
           >
             {discoveredRuns.map((run, index) => (
@@ -308,24 +291,13 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder={uiText('conversation-debugger.search.type.tool.id.or.json.e5ef5c')}
-          style={{
-            flex: '1 1 210px',
-            minWidth: 140,
-            height: 28,
-            border: '1px solid var(--lk-border)',
-            borderRadius: 6,
-            background: 'var(--lk-bg-2)',
-            color: 'var(--lk-fg)',
-            padding: '0 9px',
-            fontSize: 11,
-          }}
+          className={styles.searchInput}
         />
         <select
-          className="lk-select lk-control-compact"
+          className={`lk-select lk-control-compact ${styles.categorySelect}`}
           aria-label={uiText('components.filter.category.e12a4a')}
           value={category}
           onChange={(event) => setCategory(event.target.value)}
-          style={{ height: 28, border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-bg-2)', color: 'var(--lk-fg)', fontSize: 11 }}
         >
           <option value="all">{uiText('components.all.b3bafc')}</option>
           <option value="message">{uiText('conversation-debugger.messages.d3b297')}</option>
@@ -350,7 +322,7 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
           </Button>
         )}
       </header>
-      <div role="status" aria-live="polite" style={{ padding: '5px 9px', borderBottom: '1px solid var(--lk-divider)', color: 'var(--lk-fg-3)', ...mono }}>
+      <div role="status" aria-live="polite" className={styles.statusBar}>
         {visible.length} / {page.data?.totalCount ?? events.length} {uiText('components.filtered.events.e971e9')}{' '}
         {page.data?.execution.status ?? (page.isLoading ? uiText('conversation-debugger.loading.5821e6') : uiText('console.unavailable.e451e5'))} · watermark #
         {page.data?.latestSequence ?? 0}
@@ -358,27 +330,23 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
       </div>
       <HookExecutionInspection projectId={projectId} />
       {recoveryNotice && (
-        <Text role="alert" as="div" size={11} style={{ padding: '6px 9px', color: 'var(--lk-warn)' }}>
+        <Text role="alert" as="div" size={11} className={styles.recoveryNotice}>
           {recoveryNotice}
         </Text>
       )}
       {page.isError && (
-        <Text role="alert" as="div" size={12} tone="err" style={{ padding: 12 }}>
+        <Text role="alert" as="div" size={12} tone="err" className={styles.errorNotice}>
           {page.error.message}
         </Text>
       )}
       {!page.isLoading && !page.data && (
-        <Text as="div" size={12} tone="muted" style={{ padding: 16 }}>
+        <Text as="div" size={12} tone="muted" className={styles.emptyNotice}>
           {uiText('conversation-debugger.no.persisted.journal.was.found.for.this.run.c2f369')}
         </Text>
       )}
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: compact ? 'minmax(0, 1fr)' : 'minmax(280px, 42%) minmax(0, 1fr)',
-          minHeight: 0,
-          flex: 1,
-        }}
+        className={styles.layout}
+        style={{ gridTemplateColumns: compact ? 'minmax(0, 1fr)' : 'minmax(280px, 42%) minmax(0, 1fr)' }}
       >
         <div
           ref={viewportRef}
@@ -386,11 +354,9 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
             setScrollTop(event.currentTarget.scrollTop);
             if (event.currentTarget.scrollTop + event.currentTarget.clientHeight < event.currentTarget.scrollHeight - ROW_HEIGHT) setFollow(false);
           }}
+          className={styles.viewport}
           style={{
-            overflow: 'auto',
             height: viewportHeight,
-            borderRight: '1px solid var(--lk-border)',
-            position: 'relative',
             display: compact && selected ? 'none' : 'block',
           }}
           role="listbox"
@@ -423,7 +389,7 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
               {uiText('components.load.earlier.events.027648')}
             </Button>
           )}
-          <div style={{ height: visible.length * ROW_HEIGHT, position: 'relative' }}>
+          <div className={styles.virtualSizer} style={{ height: visible.length * ROW_HEIGHT }}>
             {rendered.map((event, index) => {
               const previous = visible[start + index - 1];
               const delta = previous ? Math.max(0, new Date(event.occurredAt).getTime() - new Date(previous.occurredAt).getTime()) : null;
@@ -436,32 +402,22 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                   aria-selected={selected?.id === event.id}
                   tabIndex={-1}
                   onClick={() => setSelectedId(event.id)}
+                  className={styles.eventRow}
                   style={{
-                    position: 'absolute',
                     top: (start + index) * ROW_HEIGHT,
-                    left: 0,
-                    right: 0,
-                    height: ROW_HEIGHT,
-                    border: 0,
-                    borderBottom: '1px solid var(--lk-divider)',
                     background: selected?.id === event.id ? 'var(--lk-bg-3)' : 'transparent',
-                    color: 'var(--lk-fg)',
-                    textAlign: 'left',
-                    padding: '6px 9px',
-                    cursor: 'pointer',
-                    overflow: 'hidden',
                   }}
                 >
                   <Inline gap={6} align="baseline">
-                    <span style={{ ...mono, color: 'var(--lk-fg-4)' }}>#{event.sequence}</span>
-                    <span style={{ ...mono, color: 'var(--lk-fg-3)' }}>{formatTime(event.occurredAt)}</span>
-                    {delta !== null && <span style={{ ...mono, color: 'var(--lk-fg-4)' }}>+{delta}ms</span>}
-                    <Text as="span" tone="accent" style={{ marginLeft: 'auto', fontSize: 9 }}>{categoryFor(event.type)}</Text>
+                    <span className={styles.eventSequence}>#{event.sequence}</span>
+                    <span className={styles.eventTime}>{formatTime(event.occurredAt)}</span>
+                    {delta !== null && <span className={styles.eventDelta}>+{delta}ms</span>}
+                    <Text as="span" tone="accent" className={styles.eventCategory}>{categoryFor(event.type)}</Text>
                   </Inline>
-                  <div style={{ fontSize: 11.5, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div className={styles.eventTitle}>
                     {cognitiveEventPresentation(event)?.title ?? event.type}
                   </div>
-                  <Text as="div" size={10} tone="muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <Text as="div" size={10} tone="muted" className={styles.eventSummary}>
                     {summaryOf(event)}
                   </Text>
                 </button>
@@ -469,7 +425,7 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
             })}
           </div>
         </div>
-        <div style={{ minWidth: 0, height: viewportHeight, overflow: 'auto', padding: 12 }}>
+        <div className={styles.detailPane} style={{ height: viewportHeight }}>
           {!selected && (
             <Text as="div" size={12} tone="muted">
               {uiText('conversation-debugger.select.an.event.to.inspect.its.request.response.reasoning.69fbf6')}
@@ -484,27 +440,27 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
               )}
               <Inline gap={8} align="center" wrap>
                 <Text as="strong" size={13}>{cognitiveEventPresentation(selected)?.title ?? selected.type}</Text>
-                <span style={{ ...mono, color: 'var(--lk-fg-3)' }}>#{selected.sequence}</span>
+                <span className={styles.detailSequence}>#{selected.sequence}</span>
                 {selected.status && <Text as="span" size={10} tone="accent">{selected.status}</Text>}
               </Inline>
               <CognitiveOperationDetails event={selected} />
-              <dl style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '5px 10px', margin: '12px 0', fontSize: 11 }}>
+              <dl className={styles.detailGrid}>
                 <dt>{uiText('components.occurred.d3918e')}</dt>
-                <dd style={{ margin: 0 }}>{formatTime(selected.occurredAt)}</dd>
+                <dd className={styles.dd}>{formatTime(selected.occurredAt)}</dd>
                 <dt>{uiText('components.persisted.048ac5')}</dt>
-                <dd style={{ margin: 0 }}>
+                <dd className={styles.dd}>
                   {selected.ingestedAt ? formatTime(selected.ingestedAt) : uiText('conversation-debugger.unavailable.legacy.907d1c')}
                 </dd>
                 <dt>Model call</dt>
-                <dd style={{ margin: 0, ...mono }}>{selected.modelCallId ?? '—'}</dd>
+                <dd className={styles.ddMono}>{selected.modelCallId ?? '—'}</dd>
                 <dt>Tool call</dt>
-                <dd style={{ margin: 0, ...mono }}>{selected.toolCallId ?? '—'}</dd>
+                <dd className={styles.ddMono}>{selected.toolCallId ?? '—'}</dd>
                 <dt>Step</dt>
-                <dd style={{ margin: 0, ...mono }}>{selected.stepId ?? '—'}</dd>
+                <dd className={styles.ddMono}>{selected.stepId ?? '—'}</dd>
                 <dt>{uiText('components.parent.span.05200b')}</dt>
-                <dd style={{ margin: 0, ...mono }}>{selected.parentSpanId ?? '—'}</dd>
+                <dd className={styles.ddMono}>{selected.parentSpanId ?? '—'}</dd>
               </dl>
-              <Inline align="center" justify="between" style={{ marginBottom: 6 }}>
+              <Inline align="center" justify="between" className={styles.rawJsonHeader}>
                 <Text as="strong" size={11}>{uiText('components.redacted.raw.json.ea2bdb')}</Text>
                 <Button variant="ghost" size="sm" onClick={() => void navigator.clipboard.writeText(JSON.stringify(selected, null, 2))}>
                   {uiText('components.copy.885410')}
@@ -515,16 +471,16 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                   {uiText('conversation-debugger.loading.body.and.causality.68c97e')}
                 </Text>
               )}
-              <section aria-label="Request" style={{ marginBottom: 12 }}>
+              <section aria-label="Request" className={styles.section}>
                 <Text as="strong" size={11}>Request</Text>
-                <pre style={{ ...mono, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                <pre className={styles.preBlock}>
                   {JSON.stringify({ payload: selected.payload, modelCall: detail.data?.modelCall }, null, 2)}
                 </pre>
               </section>
               {detail.data?.responseBatch && (
-                <section aria-label={uiText('components.concrete.response.d291bf')} style={{ marginBottom: 12 }}>
+                <section aria-label={uiText('components.concrete.response.d291bf')} className={styles.section}>
                   <Text as="strong" size={11}>Response parts · {detail.data.responseBatch.bodyState}</Text>
-                  <div style={{ ...mono, color: 'var(--lk-fg-3)', margin: '5px 0' }}>
+                  <div className={styles.responseMeta}>
                     {uiText('conversation-debugger.indexes.4a343a')} {detail.data.responseBatch.partIndexStart}–{detail.data.responseBatch.partIndexEnd} ·{' '}
                     {detail.data.responseBatch.byteLength} bytes · digest {detail.data.responseBatch.digest.slice(0, 12)}…
                   </div>
@@ -537,60 +493,38 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                       {uiText('conversation-debugger.digest.and.metadata.remain.auditable.f77760')}
                     </Text>
                   ) : (
-                    <pre
-                      style={{
-                        margin: 0,
-                        maxHeight: 260,
-                        overflow: 'auto',
-                        padding: 10,
-                        borderRadius: 7,
-                        background: 'var(--lk-bg-2)',
-                        border: '1px solid var(--lk-border)',
-                        whiteSpace: 'pre-wrap',
-                        overflowWrap: 'anywhere',
-                        ...mono,
-                      }}
-                    >
+                    <pre className={styles.responseBodyPre}>
                       {JSON.stringify(detail.data.responseBatch.body, null, 2)}
                     </pre>
                   )}
                 </section>
               )}
-              <section aria-label={uiText('components.context.007861')} style={{ marginBottom: 12 }}>
+              <section aria-label={uiText('components.context.007861')} className={styles.section}>
                 <Text as="strong" size={11}>{uiText('conversation-debugger.context.and.compression.b67e93')}</Text>
-                <pre style={{ ...mono, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                <pre className={styles.preBlock}>
                   {JSON.stringify({ checkpoint: detail.data?.checkpoint, snapshot: detail.data?.snapshot }, null, 2)}
                 </pre>
               </section>
-              <section aria-label={uiText('components.causality.fc5c18')} style={{ marginBottom: 12 }}>
+              <section aria-label={uiText('components.causality.fc5c18')} className={styles.section}>
                 <Text as="strong" size={11}>{uiText('components.causality.fc5c18')}</Text>
                 <CognitiveOperationDetails event={selected} />
-                <dl style={{ display: 'grid', gridTemplateColumns: '90px 1fr', gap: 4, fontSize: 11 }}>
+                <dl className={styles.causalityGrid}>
                   <dt>Span</dt>
-                  <dd style={{ margin: 0, ...mono }}>{selected.spanId ?? '—'}</dd>
+                  <dd className={styles.ddMono}>{selected.spanId ?? '—'}</dd>
                   <dt>{uiText('components.parent.span.05200b')}</dt>
-                  <dd style={{ margin: 0, ...mono }}>{selected.parentSpanId ?? '—'}</dd>
+                  <dd className={styles.ddMono}>{selected.parentSpanId ?? '—'}</dd>
                   <dt>Model call</dt>
-                  <dd style={{ margin: 0, ...mono }}>{selected.modelCallId ?? '—'}</dd>
+                  <dd className={styles.ddMono}>{selected.modelCallId ?? '—'}</dd>
                   <dt>Tool call</dt>
-                  <dd style={{ margin: 0, ...mono }}>{selected.toolCallId ?? '—'}</dd>
+                  <dd className={styles.ddMono}>{selected.toolCallId ?? '—'}</dd>
                 </dl>
               </section>
               <details>
-                <summary style={{ fontSize: 11, cursor: 'pointer', marginBottom: 6 }}>
+                <summary className={styles.envelopeSummary}>
                   {uiText('components.envelope.model.call.checkpoint.and.snapshot.30b542')}
                 </summary>
                 <pre
-                  style={{
-                    margin: 0,
-                    padding: 10,
-                    borderRadius: 7,
-                    background: 'var(--lk-bg-2)',
-                    border: '1px solid var(--lk-border)',
-                    whiteSpace: 'pre-wrap',
-                    overflowWrap: 'anywhere',
-                    ...mono,
-                  }}
+                  className={styles.envelopePre}
                 >
                   {JSON.stringify(
                     { event: selected, modelCall: detail.data?.modelCall, checkpoint: detail.data?.checkpoint, snapshot: detail.data?.snapshot },

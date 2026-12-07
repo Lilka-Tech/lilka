@@ -1,0 +1,234 @@
+.root {
+  min-height: 0;
+  height: 100%;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--lk-bg);
+}
+
+.header {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 8px;
+  border-bottom: 1px solid var(--lk-border);
+  flex-wrap: wrap;
+}
+
+/* The selects also carry the shared .lk-select classes; nesting under the
+   header and repeating the interactive states keeps these overrides ahead of
+   the shared control rules (the inline style used to win over every state). */
+.header select.runSelect,
+.header select.runSelect:hover:not(:disabled),
+.header select.runSelect:focus-visible {
+  height: 28px;
+  max-width: 190px;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  font-size: 11px;
+}
+
+.searchInput {
+  flex: 1 1 210px;
+  min-width: 140px;
+  height: 28px;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.header select.categorySelect,
+.header select.categorySelect:hover:not(:disabled),
+.header select.categorySelect:focus-visible {
+  height: 28px;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  font-size: 11px;
+}
+
+.statusBar {
+  padding: 5px 9px;
+  border-bottom: 1px solid var(--lk-divider);
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+}
+
+.recoveryNotice {
+  padding: 6px 9px;
+  color: var(--lk-warn);
+}
+
+.errorNotice {
+  padding: 12px;
+}
+
+.emptyNotice {
+  padding: 16px;
+}
+
+.layout {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+}
+
+.viewport {
+  overflow: auto;
+  border-right: 1px solid var(--lk-border);
+  position: relative;
+}
+
+.virtualSizer {
+  position: relative;
+}
+
+.eventRow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 52px;
+  border: 0;
+  border-bottom: 1px solid var(--lk-divider);
+  color: var(--lk-fg);
+  text-align: left;
+  padding: 6px 9px;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.eventSequence {
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+  color: var(--lk-fg-4);
+}
+
+.eventTime {
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+  color: var(--lk-fg-3);
+}
+
+.eventDelta {
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+  color: var(--lk-fg-4);
+}
+
+.eventCategory {
+  margin-left: auto;
+  font-size: 9px;
+}
+
+.eventTitle {
+  font-size: 11.5px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eventSummary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detailPane {
+  min-width: 0;
+  overflow: auto;
+  padding: 12px;
+}
+
+.detailSequence {
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+  color: var(--lk-fg-3);
+}
+
+.detailGrid {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 5px 10px;
+  margin: 12px 0;
+  font-size: 11px;
+}
+
+.dd {
+  margin: 0;
+}
+
+.ddMono {
+  margin: 0;
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+}
+
+.rawJsonHeader {
+  margin-bottom: 6px;
+}
+
+.section {
+  margin-bottom: 12px;
+}
+
+.preBlock {
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.responseMeta {
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+  color: var(--lk-fg-3);
+  margin: 5px 0;
+}
+
+.responseBodyPre {
+  margin: 0;
+  max-height: 260px;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 7px;
+  background: var(--lk-bg-2);
+  border: 1px solid var(--lk-border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+}
+
+.causalityGrid {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.envelopeSummary {
+  font-size: 11px;
+  cursor: pointer;
+  margin-bottom: 6px;
+}
+
+.envelopePre {
+  margin: 0;
+  padding: 10px;
+  border-radius: 7px;
+  background: var(--lk-bg-2);
+  border: 1px solid var(--lk-border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+}

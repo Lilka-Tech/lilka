@@ -1,0 +1,241 @@
+.manager {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.fieldLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  font-weight: 600;
+  min-width: 0;
+}
+
+.fieldLabelGrid {
+  display: grid;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  font-weight: 600;
+  min-width: 0;
+}
+
+.colorInput {
+  width: 44px;
+  flex: 0 0 44px;
+  padding: 2px;
+  cursor: pointer;
+  min-width: 0;
+  height: 32px;
+  min-height: 32px;
+  border-radius: 6px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  color: var(--lk-fg);
+  font-family: var(--lk-ff);
+  font-size: 12px;
+}
+
+.colorFieldControl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.colorTextInput {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  min-height: 32px;
+  border-radius: 6px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  color: var(--lk-fg);
+  padding: 0 8px;
+  font-family: var(--lk-ff-mono);
+  text-transform: uppercase;
+  font-size: 12px;
+}
+
+.listBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  min-width: 0;
+}
+
+.actionRow {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.actionRowFull {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.helperText {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--lk-fg-3);
+  overflow-wrap: anywhere;
+}
+
+.wrapAnywhere {
+  overflow-wrap: anywhere;
+}
+
+.fieldGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr));
+  gap: 10px;
+}
+
+.renameForm {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.renameError {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rangeInput {
+  width: 100%;
+  min-height: 44px;
+}
+
+.themePreview {
+  width: 34px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--lk-border);
+  overflow: hidden;
+  flex: 0 0 34px;
+}
+
+.themePreviewBar {
+  height: 7px;
+}
+
+.themePreviewRow {
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+}
+
+.themePreviewLine {
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.themePreviewLineAccent {
+  width: 6px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.previewSurface {
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.previewGrid {
+  display: grid;
+  grid-template-columns: minmax(58px, 76px) minmax(0, 1fr);
+  min-height: 156px;
+  min-width: 0;
+}
+
+.previewSidebar {
+  padding: 10px;
+}
+
+.previewAccentBar {
+  height: 8px;
+  border-radius: 4px;
+  margin-bottom: 10px;
+}
+
+.previewFgBar {
+  height: 6px;
+  border-radius: 3px;
+  opacity: 0.62;
+  margin-bottom: 6px;
+}
+
+.previewFgBarShort {
+  height: 6px;
+  border-radius: 3px;
+  opacity: 0.38;
+  width: 72%;
+}
+
+.previewMain {
+  padding: 12px;
+  min-width: 0;
+}
+
+.previewPanel {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.previewHeader {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  min-width: 0;
+}
+
+.previewDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.previewFileName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.previewCode {
+  padding: 10px;
+  overflow: hidden;
+}
+
+.codeRow {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+}
+
+.codeLineNumber {
+  text-align: right;
+  padding-right: 8px;
+}
+
+.codeLineText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
