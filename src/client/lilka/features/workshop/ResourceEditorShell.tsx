@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { PageBreadcrumbs, PageHeader } from '@/client/lilka/components/shells/pageHeader';
 import { t as uiText } from '@/client/lilka/i18n';
 import responsiveStyles from './ResourceEditorShell.module.css';
 import type { ResourceSectionDef, SaveStatus, WorkshopResourceType } from './workshop.types';
@@ -16,67 +17,6 @@ const shellStyle: CSSProperties = {
   flexDirection: 'column',
   overflow: 'hidden',
   background: 'var(--lk-bg-2)',
-};
-
-const breadcrumbStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 4,
-  padding: '8px 20px',
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  flexShrink: 0,
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-};
-
-const breadcrumbSepStyle: CSSProperties = {
-  opacity: 0.5,
-};
-
-const headerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'flex-start',
-  justifyContent: 'space-between',
-  gap: 16,
-  padding: '16px 20px 12px',
-  flexShrink: 0,
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-};
-
-const headerLeftStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 2,
-  minWidth: 0,
-  flex: 1,
-};
-
-const headerNameStyle: CSSProperties = {
-  fontSize: 16,
-  fontWeight: 700,
-  color: 'var(--lk-fg)',
-  lineHeight: 1.3,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const headerDescStyle: CSSProperties = {
-  fontSize: 12,
-  color: 'var(--lk-fg-3)',
-  lineHeight: 1.4,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const headerRightStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  flexShrink: 0,
 };
 
 const saveStatusStyle: CSSProperties = {
@@ -103,7 +43,7 @@ const sectionNavStyle: CSSProperties = {
   minWidth: 160,
   display: 'flex',
   flexDirection: 'column',
-  padding: '12px 8px',
+  padding: '8px 6px',
   overflowY: 'auto',
   flexShrink: 0,
   borderRight: '1px solid var(--lk-border)',
@@ -116,7 +56,7 @@ const sectionGroupLabelStyle: CSSProperties = {
   color: 'var(--lk-fg-3)',
   textTransform: 'uppercase',
   letterSpacing: 0.5,
-  padding: '8px 10px 4px',
+  padding: '6px 8px 2px',
   marginTop: 4,
 };
 
@@ -124,7 +64,7 @@ const sectionItemStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 8,
-  padding: '7px 10px',
+  padding: '5px 8px',
   borderRadius: 6,
   borderWidth: 1,
   borderStyle: 'solid',
@@ -207,35 +147,26 @@ export function ResourceEditorShell({
 
   return (
     <div className={responsiveStyles.shell} style={shellStyle}>
-      {!hideBreadcrumb && (
-        <nav style={breadcrumbStyle} aria-label="Breadcrumb">
-          <span>Workshop</span>
-          <span style={breadcrumbSepStyle}>›</span>
-          <span>{typeConfig.label}</span>
-          <span style={breadcrumbSepStyle}>›</span>
-          <span style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{resourceName || uiText('components.unnamed.54e5aa')}</span>
-        </nav>
-      )}
+      {!hideBreadcrumb && <PageBreadcrumbs segments={['Workshop', typeConfig.label, resourceName || uiText('components.unnamed.54e5aa')]} />}
 
-      {/* Header */}
-      <header style={headerStyle}>
-        <div style={headerLeftStyle}>
-          <h1 style={headerNameStyle}>{resourceName || uiText('components.unnamed.54e5aa')}</h1>
-          {resourceDescription && <p style={headerDescStyle}>{resourceDescription}</p>}
-        </div>
-        <div style={headerRightStyle}>
-          {readOnly ? (
-            <span style={readOnlyBadgeStyle}>
-              <Icon name="Lock" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
-              {readOnlyLabel}
-            </span>
-          ) : !hideProjectContext ? (
-            <span style={readOnlyBadgeStyle}>{uiText('workshop.editing.in.project.493642')}</span>
-          ) : null}
-          {saveStatus && <SaveStatusIndicator status={saveStatus} />}
-          {headerActions}
-        </div>
-      </header>
+      <PageHeader
+        title={resourceName || uiText('components.unnamed.54e5aa')}
+        description={resourceDescription}
+        actions={
+          <>
+            {readOnly ? (
+              <span style={readOnlyBadgeStyle}>
+                <Icon name="Lock" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
+                {readOnlyLabel}
+              </span>
+            ) : !hideProjectContext ? (
+              <span style={readOnlyBadgeStyle}>{uiText('workshop.editing.in.project.493642')}</span>
+            ) : null}
+            {saveStatus && <SaveStatusIndicator status={saveStatus} />}
+            {headerActions}
+          </>
+        }
+      />
 
       {/* Body: section nav + content */}
       <div className={responsiveStyles.body} style={bodyStyle} data-resource-editor-body>

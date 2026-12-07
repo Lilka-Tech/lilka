@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
-import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
+import { useAppToast } from '@/client/lilka/components/molecules/Toast/ToastProvider';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -286,7 +286,7 @@ function ProjectsSidebar({ view, onSelectView }: { view: ProjectsView; onSelectV
 export function ProjectsListLayout() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { toast, showSuccess, showError, hideToast } = useToast();
+  const toast = useAppToast();
   const { isAuthenticated, isLoading: authLoading, isAuthEnabled } = useAuth();
   const utils = trpc.useUtils();
   const importStartedRef = useRef(false);
@@ -385,7 +385,7 @@ export function ProjectsListLayout() {
         create.mutate(values, {
           onSuccess: (created) => {
             const discovery = created.harnessDiscovery;
-            showSuccess(
+            toast.success(
               discovery?.status === 'pending_review'
                 ? uiText('projects.project.created.harness.detected.at.review.the.import.5991a1', { value0: discovery.harnessPath })
                 : discovery?.status === 'invalid'
@@ -400,13 +400,13 @@ export function ProjectsListLayout() {
             } else openProject(created.id);
           },
           onError: (err) => {
-            showError(err.message ?? uiText('projects.failed.to.create.project.4674e3'));
+            toast.error(err.message ?? uiText('projects.failed.to.create.project.4674e3'));
             reject(err);
           },
         }),
       );
     },
-    [create, openProject, showError, showSuccess, navigate],
+    [create, openProject, toast, navigate],
   );
 
   return (
@@ -528,7 +528,6 @@ export function ProjectsListLayout() {
         </div>
 
         {createOpen && <NewProjectDialog onSubmit={handleNewProject} onClose={() => setCreateOpen(false)} />}
-        <ToastRenderer toast={toast} hideToast={hideToast} />
       </ContentShell>
     </WorkspaceShell>
   );

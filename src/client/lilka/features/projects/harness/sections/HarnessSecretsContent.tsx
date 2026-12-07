@@ -1,7 +1,7 @@
-import { Copy, Eye, EyeOff, Pencil, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { EditorialBadge, EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
@@ -213,11 +213,11 @@ function ScopedHarnessSecrets() {
                     </div>
                     <div className={editorialStyles.inlineActions}>
                       <Button type="button" size="sm" variant="ghost" onClick={() => void toggleReveal(secret.id)}>
-                        {revealed[secret.id] ? <EyeOff size={13} /> : <Eye size={13} />}
+                        {revealed[secret.id] ? <Icon name="EyeOff" style={{ width: 13, height: 13 }} /> : <Icon name="Eye" style={{ width: 13, height: 13 }} />}
                         {revealed[secret.id] ? uiText('secrets.hide') : uiText('secrets.reveal')}
                       </Button>
                       <Button type="button" size="sm" variant="ghost" onClick={() => void copySecret(secret.id)} title={uiText('harness.secrets.copyValue')}>
-                        <Copy size={13} /> {copiedId === secret.id ? 'Copiado' : 'Copiar'}
+                        <Icon name="Copy" style={{ width: 13, height: 13 }} /> {copiedId === secret.id ? 'Copiado' : 'Copiar'}
                       </Button>
                       <Button
                         type="button"
@@ -228,7 +228,7 @@ function ScopedHarnessSecrets() {
                           setValue('');
                         }}
                       >
-                        <Pencil size={13} /> {uiText('common.edit')}
+                        <Icon name="Pencil" style={{ width: 13, height: 13 }} /> {uiText('common.edit')}
                       </Button>
                       <Button
                         type="button"
@@ -237,7 +237,7 @@ function ScopedHarnessSecrets() {
                         disabled={revokeProject.isPending}
                         onClick={() => revokeProject.mutate({ projectId: localProjectId, secretId: secret.id })}
                       >
-                        <Trash2 size={13} /> {uiText('secrets.revoke')}
+                        <Icon name="Trash" style={{ width: 13, height: 13 }} /> {uiText('secrets.revoke')}
                       </Button>
                     </div>
                   </li>

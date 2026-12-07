@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { Skeleton } from '@/client/lilka/components/ui/skeleton';
 import { ActionMenu, type ActionMenuItem } from '@/client/lilka/features/chat/components/ActionMenu';
 import type { ChatAction } from '@/client/lilka/features/chat/components/ChatActionsMenu';
 import { isPlaceholderConversation } from '@/client/lilka/features/chat/conversationPresentation';
@@ -109,19 +110,11 @@ const railFooterStyle: CSSProperties = {
   background: 'var(--lk-bg-2)',
 };
 
-const conversationSkeletonRowStyle: CSSProperties = {
-  height: 34,
-  borderRadius: 'var(--lk-r-md)',
-  background: 'linear-gradient(90deg, var(--lk-bg-3) 0%, var(--lk-border) 50%, var(--lk-bg-3) 100%)',
-  backgroundSize: '200% 100%',
-  animation: 'lk-streaming-shimmer 1.2s ease-in-out infinite',
-};
-
 function ConversationListSkeleton({ rows = 8 }: { rows?: number }) {
   return (
     <div role="status" aria-busy="true" aria-label={uiText('ui.loading.efa64f')} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       {Array.from({ length: rows }, (_, index) => (
-        <div key={index} style={{ ...conversationSkeletonRowStyle, width: index % 3 === 0 ? '88%' : '100%' }} />
+        <Skeleton key={index} height={34} radius="var(--lk-r-md)" width={index % 3 === 0 ? '88%' : '100%'} />
       ))}
     </div>
   );

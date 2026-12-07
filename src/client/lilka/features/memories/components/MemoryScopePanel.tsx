@@ -1,4 +1,3 @@
-import { Brain } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';

@@ -1,4 +1,3 @@
-import { FileText, Loader2, Save, Sparkles } from 'lucide-react';
 import { type CSSProperties, useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -102,7 +101,7 @@ function RecordingTranscriptDrawer({ recordingId, projectId, onSaved }: { record
           disabled={!dirty || saveMutation.isPending}
           onClick={() => saveMutation.mutate({ id: recordingId, projectId, content: draft })}
         >
-          <Save size={12} /> {uiText('common.save')}
+          <Icon name="Save" size="sm" /> {uiText('common.save')}
         </Button>
       }
     >
@@ -353,7 +352,8 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
                       }}
                       title={uiText('projects.recordings.transcribeHint')}
                     >
-                      {isTranscribing ? <Loader2 size={13} /> : <Sparkles size={13} />} {rec.hasTranscript ? 'Retranscrever' : 'Transcrever'}
+                      {isTranscribing ? <Icon name="Loader" style={{ width: 13, height: 13 }} /> : <Icon name="Sparkles" style={{ width: 13, height: 13 }} />}{' '}
+                      {rec.hasTranscript ? 'Retranscrever' : 'Transcrever'}
                     </Button>
                     <Button
                       variant={isTranscriptOpen ? 'primary' : 'ghost'}
@@ -361,7 +361,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
                       onClick={() => setTranscriptOpenId(isTranscriptOpen ? null : rec.id)}
                       title={uiText('projects.recordings.openTranscriptTitle')}
                     >
-                      <FileText size={13} /> {uiText('projects.recordings.transcript')}
+                      <Icon name="FileText" style={{ width: 13, height: 13 }} /> {uiText('projects.recordings.transcript')}
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => void sendToChat(rec)} title={uiText('projects.send.to.chat.6313a8')}>
                       <Icon name="Chat" size="sm" /> Chat

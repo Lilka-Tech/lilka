@@ -20,35 +20,10 @@
   position: relative;
 }
 
-.card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    105deg,
-    transparent 0%,
-    transparent 40%,
-    color-mix(in oklab, var(--lk-accent) 14%, transparent) 50%,
-    transparent 60%,
-    transparent 100%
-  );
-  background-size: 200% 100%;
-  animation: lkCatalogSkeletonSweep 1.8s ease-in-out infinite;
-  pointer-events: none;
-}
-
 .header {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-}
-
-.icon {
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: color-mix(in oklab, var(--lk-fg) 7%, var(--lk-bg-2));
 }
 
 .body {
@@ -63,70 +38,4 @@
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.line {
-  border-radius: 6px;
-  background: color-mix(in oklab, var(--lk-fg) 8%, var(--lk-bg-2));
-}
-
-.title {
-  flex: 1;
-  height: 12px;
-  max-width: 72%;
-}
-
-.badge {
-  width: 52px;
-  height: 18px;
-  flex-shrink: 0;
-  border-radius: 999px;
-}
-
-.meta {
-  height: 10px;
-  width: 46%;
-}
-
-.desc {
-  height: 10px;
-  width: 100%;
-}
-
-.descShort {
-  height: 10px;
-  width: 78%;
-}
-
-.searchSkeleton {
-  height: 34px;
-  border-radius: var(--lk-r-sm);
-  border: 1px solid var(--lk-border);
-  background: var(--lk-bg-2);
-  position: relative;
-  overflow: hidden;
-}
-
-.searchSkeleton::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    105deg,
-    transparent 0%,
-    transparent 40%,
-    color-mix(in oklab, var(--lk-accent) 10%, transparent) 50%,
-    transparent 60%,
-    transparent 100%
-  );
-  background-size: 200% 100%;
-  animation: lkCatalogSkeletonSweep 1.8s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card::after,
-  .searchSkeleton::after {
-    animation: none;
-    opacity: 0;
-  }
 }

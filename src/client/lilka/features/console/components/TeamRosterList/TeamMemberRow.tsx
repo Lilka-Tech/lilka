@@ -41,8 +41,8 @@ const avatarStyle: CSSProperties = {
   fontSize: 16,
   fontWeight: 600,
   lineHeight: 1,
-  color: '#fff',
-  border: '1px solid rgba(0,0,0,0.05)',
+  color: 'var(--lk-on-accent)',
+  border: '1px solid color-mix(in oklab, var(--lk-fg) 5%, transparent)',
 };
 
 const contentStyle: CSSProperties = {
@@ -120,8 +120,8 @@ export function TeamMemberRow({ id, name, description, agentId, subAgencyId, kin
       onClick={onClick}
       style={{
         ...rowStyle,
-        background: active ? 'oklch(0.95 0.03 300)' : 'transparent', // Lilac Wash
-        borderColor: active ? 'oklch(0.58 0.16 300)' : 'transparent', // Workbench Lilac
+        background: active ? 'var(--lk-accent-soft)' : 'transparent', // Lilac Wash
+        borderColor: active ? 'var(--lk-accent)' : 'transparent', // Workbench Lilac
         boxShadow: !active ? 'none' : 'none', // Placeholder for hover if needed
       }}
       className="group"
@@ -136,7 +136,7 @@ export function TeamMemberRow({ id, name, description, agentId, subAgencyId, kin
       </div>
       <div style={contentStyle}>
         <div style={headerStyle}>
-          <span style={{ ...nameStyle, color: active ? 'oklch(0.58 0.16 300)' : 'var(--lk-fg)' }}>{name}</span>
+          <span style={{ ...nameStyle, color: active ? 'var(--lk-accent)' : 'var(--lk-fg)' }}>{name}</span>
           <span style={stepIdStyle}>{id}</span>
         </div>
         {description && <div style={subtitleStyle}>{description}</div>}

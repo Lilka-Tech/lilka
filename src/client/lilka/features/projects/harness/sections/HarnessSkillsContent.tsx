@@ -1,7 +1,7 @@
-import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { FormSelect } from '@/client/lilka/components/molecules/FormField/FormSelect';
 import { EditorialBadge, EditorialListItem, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
@@ -72,7 +72,7 @@ export function HarnessSkillsContent() {
             <EditorialBadge mono>{skills.length}</EditorialBadge>
           </div>
           <Button size="sm" variant="primary" onClick={startCreate}>
-            <Plus size={13} /> {uiText('ui.new.b73f28')}
+            <Icon name="Plus" style={{ width: 13, height: 13 }} /> {uiText('ui.new.b73f28')}
           </Button>
         </div>
 

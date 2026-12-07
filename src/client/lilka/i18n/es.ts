@@ -6651,5 +6651,6 @@ export const es: Record<string, Message> = {
   'commandPalette.hint.run': 'ejecutar',
   'commandPalette.hint.esc': 'esc',
   'commandPalette.hint.close': 'cerrar',
+  'components.breadcrumb.label': 'Ruta de navegación',
   'settings.customModels.delete.title': 'Eliminar modelo personalizado',
 };

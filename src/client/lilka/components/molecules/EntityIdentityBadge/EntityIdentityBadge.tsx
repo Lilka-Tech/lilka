@@ -30,15 +30,15 @@ const EMPTY_ENTITY_NAME = uiText('components.unnamed.5f460d');
 export function entityIdentityColor(kind: EntityIdentityKind): { background: string; foreground: string; border: string } {
   if (kind === 'agency') {
     return {
-      background: 'oklch(0.9 0.08 185)',
-      foreground: 'oklch(0.36 0.12 185)',
-      border: 'oklch(0.78 0.1 185)',
+      background: 'var(--lk-info-soft)',
+      foreground: 'var(--lk-info)',
+      border: 'var(--lk-info)',
     };
   }
   return {
-    background: 'oklch(0.9 0.08 285)',
-    foreground: 'oklch(0.38 0.14 285)',
-    border: 'oklch(0.78 0.1 285)',
+    background: 'var(--lk-accent-soft)',
+    foreground: 'var(--lk-accent)',
+    border: 'var(--lk-accent-ring)',
   };
 }
 

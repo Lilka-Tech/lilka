@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Skeleton } from '@/client/lilka/components/ui/skeleton';
 import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/lib/projectWorkspaceStorage';
@@ -31,12 +32,12 @@ function NotificationListSkeleton({ rows = 4 }: { rows?: number }) {
     <div className={styles.listContainer} aria-hidden="true">
       {Array.from({ length: rows }, (_, index) => (
         <div key={index} className={styles.skeletonRow}>
-          <div className={`${styles.skeletonBlock} ${styles.skeletonIcon}`} />
+          <Skeleton width={28} height={28} radius="var(--lk-r-sm)" />
           <div className={styles.skeletonContent}>
-            <div className={`${styles.skeletonBlock} ${styles.skeletonTitle}`} />
-            <div className={`${styles.skeletonBlock} ${styles.skeletonLine}`} />
+            <Skeleton width="72%" height={12} />
+            <Skeleton width="48%" height={10} />
           </div>
-          <div className={`${styles.skeletonBlock} ${styles.skeletonMeta}`} />
+          <Skeleton width={28} height={10} style={{ marginTop: 2 }} />
         </div>
       ))}
     </div>

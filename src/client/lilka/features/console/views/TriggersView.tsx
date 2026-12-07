@@ -1,4 +1,3 @@
-import { Bolt } from 'lucide-react';
 import type React from 'react';
 import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -488,7 +487,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
             )}
             {triggers.length === 0 && !isCreating && !triggersQuery.isLoading && !triggersQuery.isError ? (
               <EmptyState
-                icon={Bolt}
+                icon="Bolt"
                 title={uiText('console.no.triggers.94ae70')}
                 description={uiText('console.create.a.trigger.to.start.agencies.when.files.change.613b68')}
                 actions={[{ label: uiText('console.new.trigger.caa770'), variant: 'primary', onClick: guardedStartCreate }]}
@@ -973,7 +972,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
         ) : (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, background: 'var(--lk-bg-2)' }}>
             <EmptyState
-              icon={Bolt}
+              icon="Bolt"
               title={uiText('components.choose.or.create.a.trigger.140de9')}
               description={uiText('console.the.editor.shows.the.agency.status.and.trigger.condition.e1a99f')}
               actions={[{ label: uiText('console.new.trigger.caa770'), variant: 'primary', onClick: guardedStartCreate }]}

@@ -8,9 +8,11 @@ export interface ToastProps {
   type?: 'error' | 'success' | 'info';
   duration?: number;
   onClose: () => void;
+  /** Renders inside a viewport instead of fixing itself to the corner. */
+  inline?: boolean;
 }
 
-export const Toast: React.FC<ToastProps> = ({ message, type = 'info', duration = 5000, onClose }) => {
+export const Toast: React.FC<ToastProps> = ({ message, type = 'info', duration = 5000, onClose, inline = false }) => {
   const [isVisible, setIsVisible] = useState(true);
   const autoCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -55,13 +57,13 @@ export const Toast: React.FC<ToastProps> = ({ message, type = 'info', duration =
   return (
     <div
       style={{
-        position: 'fixed',
-        right: 16,
-        bottom: 16,
-        zIndex: 'var(--lk-z-toast)',
+        position: inline ? 'relative' : 'fixed',
+        right: inline ? undefined : 16,
+        bottom: inline ? undefined : 16,
+        zIndex: inline ? undefined : 'var(--lk-z-toast)',
         boxSizing: 'border-box',
-        minWidth: 'min(260px, calc(100vw - 32px))',
-        maxWidth: 'min(420px, calc(100vw - 32px))',
+        minWidth: inline ? undefined : 'min(260px, calc(100vw - 32px))',
+        maxWidth: inline ? '100%' : 'min(420px, calc(100vw - 32px))',
         padding: '10px 12px',
         border: `1px solid color-mix(in oklab, ${currentTone.border} 42%, var(--lk-border))`,
         borderRadius: 'var(--lk-r-md)',
@@ -77,19 +79,19 @@ export const Toast: React.FC<ToastProps> = ({ message, type = 'info', duration =
       aria-live={ariaLive}
     >
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
-        <span style={{ display: 'grid', minWidth: 20, height: 44, placeItems: 'center' }} aria-hidden="true">
+        <span style={{ display: 'grid', minWidth: 18, height: 24, placeItems: 'center' }} aria-hidden="true">
           <Icon name={currentTone.icon} size="sm" />
         </span>
-        <span style={{ minWidth: 0, paddingBlock: 11, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{message}</span>
+        <span style={{ minWidth: 0, paddingBlock: 4, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{message}</span>
         <button
           type="button"
           onClick={dismiss}
           aria-label={closeLabel}
           style={{
             marginLeft: 'auto',
-            minWidth: 44,
-            width: 44,
-            height: 44,
+            minWidth: 24,
+            width: 24,
+            height: 24,
             border: 0,
             borderRadius: 'var(--lk-r-sm)',
             background: 'transparent',

@@ -33,13 +33,6 @@ export interface DialogProps {
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-const WIDTH_BY_SIZE: Record<Exclude<NonNullable<DialogProps['size']>, 'custom'>, number> = {
-  sm: 400,
-  md: 520,
-  lg: 680,
-  xl: 920,
-};
-
 /**
  * The single modal primitive. Built on the native `<dialog>` element so focus
  * trapping, Escape, inert background content and top-layer stacking are owned
@@ -86,7 +79,11 @@ export function Dialog({
     if (!dialog) return;
     if (open && !dialog.open) {
       dialog.showModal();
-      const target = initialFocusRefLatest.current?.current ?? dialog.querySelector<HTMLElement>(`[data-autofocus], ${FOCUSABLE}`) ?? dialog;
+      // Prefer a control in the body over the header close button, so opening a
+      // form dialog lands the caret on the first field.
+      const body = dialog.querySelector<HTMLElement>('[data-dialog-body]');
+      const target =
+        initialFocusRefLatest.current?.current ?? body?.querySelector<HTMLElement>(FOCUSABLE) ?? dialog.querySelector<HTMLElement>(FOCUSABLE) ?? dialog;
       target.focus();
     } else if (!open && dialog.open) {
       dialog.close();
@@ -167,15 +164,14 @@ export function Dialog({
               )}
             </header>
           ) : null}
-          {children != null ? <div className={cn(styles.body, bodyClassName, !title && !bodyClassName && styles.bodyBare)}>{children}</div> : null}
+          {children != null ? (
+            <div data-dialog-body className={cn(styles.body, bodyClassName, !title && !bodyClassName && styles.bodyBare)}>
+              {children}
+            </div>
+          ) : null}
           {footer ? <footer className={styles.footer}>{footer}</footer> : null}
         </div>
       ) : null}
     </dialog>
   );
-}
-
-/** Standard dialog footer: cancel first, then the primary action. */
-export function DialogActions({ children }: { children: ReactNode }) {
-  return <>{children}</>;
 }

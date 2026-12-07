@@ -1,3 +1,4 @@
+import { Skeleton } from '@/client/lilka/components/ui/skeleton';
 import { consoleCatalogToolbarStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import styles from './ConsoleCatalogGrid.module.css';
 
@@ -5,17 +6,17 @@ function CatalogSkeletonCard({ variant }: { variant: number }) {
   return (
     <div className={styles.card} aria-hidden="true">
       <div className={styles.header}>
-        <div className={styles.icon} />
+        <Skeleton width={28} height={28} radius={8} />
         <div className={styles.body}>
           <div className={styles.titleRow}>
-            <div className={`${styles.line} ${styles.title}`} style={variant % 3 === 0 ? { maxWidth: '58%' } : undefined} />
-            <div className={`${styles.line} ${styles.badge}`} />
+            <Skeleton height={12} radius={6} style={{ flex: 1, maxWidth: variant % 3 === 0 ? '58%' : '72%' }} />
+            <Skeleton width={52} height={18} radius={999} />
           </div>
-          <div className={`${styles.line} ${styles.meta}`} />
+          <Skeleton height={10} radius={6} width="46%" />
         </div>
       </div>
-      <div className={`${styles.line} ${styles.desc}`} />
-      {variant % 2 === 0 ? <div className={`${styles.line} ${styles.descShort}`} /> : null}
+      <Skeleton height={10} radius={6} />
+      {variant % 2 === 0 ? <Skeleton height={10} radius={6} width="78%" /> : null}
     </div>
   );
 }
@@ -33,7 +34,7 @@ export function ConsoleCatalogGridSkeleton({
     <div role="status" aria-busy="true" aria-label={ariaLabel} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {showSearch ? (
         <div style={consoleCatalogToolbarStyle}>
-          <div className={styles.searchSkeleton} style={{ flex: '1 1 240px' }} />
+          <Skeleton height={34} radius="var(--lk-r-sm)" style={{ flex: '1 1 240px' }} />
         </div>
       ) : null}
       <div className={styles.grid}>

@@ -2,7 +2,7 @@ import { type CSSProperties, useCallback, useEffect, useRef, useState } from 're
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { ProjectForm, type ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
-import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
+import { useAppToast } from '@/client/lilka/components/molecules/Toast/ToastProvider';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -81,7 +81,7 @@ const editBodyStyle: CSSProperties = {
  */
 export function ProjectActionsMenu({ project, onDeleted, align = 'right', size = 'sm', ariaLabel }: ProjectActionsMenuProps) {
   const { update, remove } = useProjects();
-  const { toast, showSuccess, showError, hideToast } = useToast();
+  const toast = useAppToast();
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -117,13 +117,13 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
         {
           onSuccess: () => {
             setEditOpen(false);
-            showSuccess(uiText('projects.project.updated.4d29d0'));
+            toast.success(uiText('projects.project.updated.4d29d0'));
           },
-          onError: (err) => showError(err.message ?? uiText('projects.failed.to.update.project.145765')),
+          onError: (err) => toast.error(err.message ?? uiText('projects.failed.to.update.project.145765')),
         },
       );
     },
-    [project.id, update, showError, showSuccess],
+    [project.id, update, toast],
   );
 
   const handleConfirmDelete = useCallback(() => {
@@ -134,10 +134,10 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
           setConfirmOpen(false);
           onDeleted?.(project.id);
         },
-        onError: (err) => showError(err.message ?? uiText('projects.failed.to.delete.project.a658ab')),
+        onError: (err) => toast.error(err.message ?? uiText('projects.failed.to.delete.project.a658ab')),
       },
     );
-  }, [project.id, remove, onDeleted, showError]);
+  }, [project.id, remove, onDeleted, toast]);
 
   const triggerSize = size === 'md' ? 32 : 28;
 
@@ -227,8 +227,6 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
         onConfirm={handleConfirmDelete}
         onCancel={() => setConfirmOpen(false)}
       />
-
-      <ToastRenderer toast={toast} hideToast={hideToast} />
     </div>
   );
 }
