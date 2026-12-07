@@ -12,6 +12,7 @@ import { AppearanceThemeSeed } from './outbound/seed/appearance-theme.seed';
 import { ClaudeCodeDarkAppearanceThemeData } from './outbound/seed/claude-code-dark-appearance-theme.data';
 import { ClaudeCodeLightAppearanceThemeData } from './outbound/seed/claude-code-light-appearance-theme.data';
 import { DefaultAppearanceThemeData } from './outbound/seed/default-appearance-theme.data';
+import { LilkaDarkAppearanceThemeData } from './outbound/seed/lilka-dark-theme.data';
 import { SolarizedAppearanceThemeData } from './outbound/seed/lilka-dark-appearance-theme.data';
 import { LilkaLightAppearanceThemeData } from './outbound/seed/lilka-light-appearance-theme.data';
 import { LilkaMediumLightAppearanceThemeData } from './outbound/seed/lilka-medium-light-appearance-theme.data';
@@ -27,6 +28,7 @@ import { LilkaMediumLightAppearanceThemeData } from './outbound/seed/lilka-mediu
     DeleteAppearanceThemeUseCase,
     SaveAppearanceThemeUseCase,
     DefaultAppearanceThemeData,
+    LilkaDarkAppearanceThemeData,
     SolarizedAppearanceThemeData,
     LilkaLightAppearanceThemeData,
     LilkaMediumLightAppearanceThemeData,

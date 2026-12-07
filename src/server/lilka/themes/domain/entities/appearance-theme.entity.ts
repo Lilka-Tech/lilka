@@ -10,6 +10,7 @@ import { NullableJsonObjectSchema } from '@/server/shared/zod/zod.schema';
 @Index('idx_appearance_theme_marketplace_unique', ['marketplaceId'], { unique: true, where: '"marketplaceId" IS NOT NULL' })
 export class AppearanceThemeEntity {
   static readonly DEFAULT_NAME = 'Lilka Default';
+  static readonly DARK_NAME = 'Lilka Dark';
   static readonly LIGHT_NAME = 'Lilka Light';
   static readonly MEDIUM_LIGHT_NAME = 'Lilka Medium Light';
   static readonly SOLARIZED_NAME = 'Solarized';

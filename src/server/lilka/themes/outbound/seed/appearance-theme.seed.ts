@@ -5,6 +5,7 @@ import { AppearanceThemeRepository } from '../../domain/repositories/appearance-
 import { ClaudeCodeDarkAppearanceThemeData } from './claude-code-dark-appearance-theme.data';
 import { ClaudeCodeLightAppearanceThemeData } from './claude-code-light-appearance-theme.data';
 import { DefaultAppearanceThemeData } from './default-appearance-theme.data';
+import { LilkaDarkAppearanceThemeData } from './lilka-dark-theme.data';
 import { SolarizedAppearanceThemeData } from './lilka-dark-appearance-theme.data';
 import { LilkaLightAppearanceThemeData } from './lilka-light-appearance-theme.data';
 import { LilkaMediumLightAppearanceThemeData } from './lilka-medium-light-appearance-theme.data';
@@ -19,6 +20,7 @@ export class AppearanceThemeSeed {
   constructor(
     private readonly themeRepository: AppearanceThemeRepository,
     private readonly defaultThemeData: DefaultAppearanceThemeData,
+    private readonly lilkaDarkThemeData: LilkaDarkAppearanceThemeData,
     private readonly solarizedThemeData: SolarizedAppearanceThemeData,
     private readonly lightThemeData: LilkaLightAppearanceThemeData,
     private readonly mediumLightThemeData: LilkaMediumLightAppearanceThemeData,
@@ -28,6 +30,7 @@ export class AppearanceThemeSeed {
 
   async runPostListenBootstrap(): Promise<void> {
     const defaultTheme = await this.upsertTheme(this.defaultThemeData);
+    await this.upsertTheme(this.lilkaDarkThemeData);
     await this.upsertTheme(this.solarizedThemeData);
     await this.upsertTheme(this.lightThemeData);
     await this.upsertTheme(this.mediumLightThemeData);

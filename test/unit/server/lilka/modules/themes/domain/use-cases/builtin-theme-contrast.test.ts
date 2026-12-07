@@ -1,6 +1,7 @@
 import { expect, it } from 'bun:test';
 import { DefaultAppearanceThemeData } from '@/server/lilka/themes/outbound/seed/default-appearance-theme.data';
 import { SolarizedAppearanceThemeData } from '@/server/lilka/themes/outbound/seed/lilka-dark-appearance-theme.data';
+import { LilkaDarkAppearanceThemeData } from '@/server/lilka/themes/outbound/seed/lilka-dark-theme.data';
 import { LilkaLightAppearanceThemeData } from '@/server/lilka/themes/outbound/seed/lilka-light-appearance-theme.data';
 import { LilkaMediumLightAppearanceThemeData } from '@/server/lilka/themes/outbound/seed/lilka-medium-light-appearance-theme.data';
 
@@ -12,6 +13,7 @@ function luminance(hex: string) {
 }
 for (const source of [
   new DefaultAppearanceThemeData(),
+  new LilkaDarkAppearanceThemeData(),
   new SolarizedAppearanceThemeData(),
   new LilkaLightAppearanceThemeData(),
   new LilkaMediumLightAppearanceThemeData(),
