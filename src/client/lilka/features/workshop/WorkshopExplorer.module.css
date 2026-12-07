@@ -1,0 +1,206 @@
+.searchWrap {
+  padding: 0 14px 10px;
+  flex-shrink: 0;
+}
+
+.searchField {
+  position: relative;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--lk-fg-3);
+}
+
+.searchInput {
+  padding-left: 30px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.itemName {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemMeta {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemBadgeRow {
+  display: flex;
+  gap: 4px;
+  margin-top: 3px;
+  flex-wrap: wrap;
+}
+
+.contextMenu {
+  position: fixed;
+  z-index: var(--lk-z-dropdown);
+  background: var(--lk-panel-solid);
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  box-shadow: var(--lk-sh-2);
+  padding: 4px;
+  min-width: 140px;
+}
+
+.contextMenuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lk-error);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: var(--lk-ff);
+  text-align: left;
+}
+
+.contextMenuItem:disabled {
+  color: var(--lk-fg-3);
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.dialogDesc {
+  font-size: 12px;
+  color: var(--lk-fg-3);
+  line-height: 1.4;
+}
+
+.dialogBtnBase {
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  font-family: var(--lk-ff);
+}
+
+.dialogCancelBtn {
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  border: 1px solid var(--lk-border);
+}
+
+.dialogDeleteBtn {
+  background: var(--lk-error);
+  color: #fff;
+}
+
+.dialogError {
+  font-size: 12px;
+  color: var(--lk-err);
+  line-height: 1.4;
+}
+
+.footerIconButton {
+  height: 28px;
+  width: 28px;
+}
+
+.stateLoading {
+  padding: 20px;
+  text-align: center;
+}
+
+.stateMessage {
+  padding: 12px;
+}
+
+.toolListRoot {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.scopeRow {
+  display: flex;
+  gap: 4px;
+  padding: 0 14px 8px;
+  flex-shrink: 0;
+}
+
+.scopeButton {
+  flex: 1;
+  padding: 4px 6px;
+  font-size: 11px;
+  border-radius: 6px;
+  border: 1px solid var(--lk-border);
+  cursor: pointer;
+}
+
+.scopeButton[data-active='true'] {
+  font-weight: 600;
+  background: var(--lk-accent-soft);
+  color: var(--lk-fg);
+}
+
+.scopeButton[data-active='false'] {
+  font-weight: 500;
+  background: transparent;
+  color: var(--lk-fg-3);
+}
+
+.packBucket {
+  margin-bottom: 8px;
+}
+
+.packTools {
+  padding-left: 10px;
+}
+
+.standaloneLabel {
+  padding: 6px 10px 2px;
+  letter-spacing: 0.04em;
+}
+
+.resourceRow {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.resourceButton {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rowAction {
+  border: 0;
+  background: transparent;
+  color: var(--lk-fg-3);
+  cursor: pointer;
+  padding: 0 6px;
+}
+
+.dependencyList {
+  max-height: 240px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}

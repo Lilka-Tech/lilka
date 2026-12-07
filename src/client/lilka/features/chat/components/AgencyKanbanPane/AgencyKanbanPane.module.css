@@ -1,0 +1,259 @@
+.root {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  background: var(--lk-bg);
+}
+
+.header {
+  min-height: 52px;
+  padding: 8px clamp(12px, 4vw, 20px);
+  border-bottom: 1px solid var(--lk-border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.headerTitle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.headerVersion {
+  font-family: var(--lk-ff-mono);
+  flex-shrink: 0;
+}
+
+.headerMeta {
+  font-size: 10.5px;
+  flex-shrink: 0;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.metricsBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px clamp(12px, 4vw, 20px);
+  border-bottom: 1px solid var(--lk-border);
+  align-items: center;
+}
+
+.kanban {
+  flex: 1;
+  display: flex;
+  gap: 14px;
+  padding: clamp(12px, 4vw, 20px);
+  overflow-x: auto;
+  min-height: 0;
+  background: var(--lk-bg);
+}
+
+.kanbanStatus {
+  margin: auto;
+  font-size: 12.5px;
+}
+
+.drawerBackdrop {
+  position: absolute;
+  inset: 0;
+  background: oklch(0.2 0.01 300 / 0.35);
+  display: flex;
+  justify-content: flex-end;
+  z-index: var(--lk-z-modal);
+}
+
+.drawer {
+  width: 560px;
+  max-width: 95vw;
+  height: 100%;
+  background: var(--lk-panel);
+  border-left: 1px solid var(--lk-border);
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--lk-sh-pop);
+  position: relative;
+  z-index: 1;
+}
+
+.paneBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--lk-bg);
+}
+
+.taskPaneBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--lk-bg);
+  padding: clamp(12px, 4vw, 20px);
+}
+
+.taskFormWrap {
+  max-width: 760px;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.backdropButton {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+  padding: 0;
+}
+
+.codeBlock {
+  min-width: 0;
+  min-height: 120px;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: var(--lk-ff-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--lk-fg-2);
+  background: var(--lk-bg-2);
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.paneTabsBar {
+  display: flex;
+  align-items: center;
+  padding: 0 clamp(10px, 3vw, 18px);
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  gap: 4px;
+  min-height: 48px;
+  min-width: 0;
+  overflow-x: auto;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+}
+
+.paneTabButton {
+  height: 38px;
+  min-height: 38px;
+  padding: 0 12px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-family: var(--lk-ff);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.paneTabButton[data-active='true'] {
+  border-bottom: 2px solid var(--lk-accent);
+  color: var(--lk-fg);
+  font-weight: 600;
+}
+
+.paneTabButton[data-active='false'] {
+  border-bottom: 2px solid transparent;
+  color: var(--lk-fg-3);
+  font-weight: 500;
+}
+
+.tabSpacer {
+  flex: 1 1 20px;
+}
+
+.settingsTabBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  min-height: 48px;
+  box-sizing: border-box;
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.settingsRoot {
+  height: 100%;
+  min-height: 0;
+}
+
+.settingsBody {
+  flex: 1;
+  min-height: 0;
+}
+
+.metric {
+  min-width: 54px;
+}
+
+.metricLabel {
+  font-size: 10.5px;
+}
+
+.drawerHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--lk-border);
+  min-width: 0;
+}
+
+.drawerHeaderText {
+  min-width: 0;
+  flex: 1;
+}
+
+.wrapAnywhere {
+  overflow-wrap: anywhere;
+}
+
+.drawerBody {
+  flex: 1;
+  overflow-y: auto;
+  padding: clamp(12px, 3vw, 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.validationGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.drawerFooter {
+  border-top: 1px solid var(--lk-border);
+}
+
+.sectionTitle {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0;
+  margin-bottom: 6px;
+}

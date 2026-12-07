@@ -6,9 +6,9 @@ import path from 'node:path';
 // When a migration lowers them, update the constant in the same commit.
 // Anything that would raise them must use a token, a layout primitive
 // (components/ui/layout.tsx) or a CSS module instead.
-const INLINE_STYLE_BUDGET = 2035;
-const INLINE_DECLARATION_BUDGET = 6508;
-const COLOR_LITERAL_BUDGET = 118;
+const INLINE_STYLE_BUDGET = 1811;
+const INLINE_DECLARATION_BUDGET = 5613;
+const COLOR_LITERAL_BUDGET = 110;
 
 const CLIENT_ROOT = path.resolve(import.meta.dir, '../../../../src/client/lilka');
 

@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Dot } from '@/client/lilka/components/atoms/Dot';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -31,157 +31,7 @@ import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-
-/* ------------------------------------------------------------------ */
-/*  Styles                                                             */
-/* ------------------------------------------------------------------ */
-
-const rootStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  minHeight: 0,
-  minWidth: 0,
-  position: 'relative',
-  background: 'var(--lk-bg)',
-};
-
-const headerStyle: CSSProperties = {
-  minHeight: 52,
-  padding: '8px clamp(12px, 4vw, 20px)',
-  borderBottom: '1px solid var(--lk-border)',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  boxSizing: 'border-box',
-  minWidth: 0,
-};
-
-const metricsBarStyle: CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '10px 14px',
-  padding: '12px clamp(12px, 4vw, 20px)',
-  borderBottom: '1px solid var(--lk-border)',
-  alignItems: 'center',
-};
-
-const kanbanStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  gap: 14,
-  padding: 'clamp(12px, 4vw, 20px)',
-  overflowX: 'auto',
-  minHeight: 0,
-  background: 'var(--lk-bg)',
-};
-
-const drawerBackdropStyle: CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  background: 'oklch(0.2 0.01 300 / 0.35)',
-  display: 'flex',
-  justifyContent: 'flex-end',
-  zIndex: 'var(--lk-z-modal)',
-};
-
-const drawerStyle: CSSProperties = {
-  width: 560,
-  maxWidth: '95vw',
-  height: '100%',
-  background: 'var(--lk-panel)',
-  borderLeft: '1px solid var(--lk-border)',
-  display: 'flex',
-  flexDirection: 'column',
-  boxShadow: 'var(--lk-sh-pop)',
-  position: 'relative',
-  zIndex: 1,
-};
-
-const paneBodyStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  overflow: 'auto',
-  background: 'var(--lk-bg)',
-};
-
-const backdropButtonStyle: CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  border: 0,
-  background: 'transparent',
-  cursor: 'default',
-  padding: 0,
-};
-
-const codeBlockStyle: CSSProperties = {
-  minWidth: 0,
-  minHeight: 120,
-  maxHeight: 220,
-  overflow: 'auto',
-  whiteSpace: 'pre-wrap',
-  fontFamily: 'var(--lk-ff-mono)',
-  fontSize: 11.5,
-  lineHeight: 1.55,
-  color: 'var(--lk-fg-2)',
-  background: 'var(--lk-bg-2)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  padding: 10,
-};
-
-/* ------------------------------------------------------------------ */
-/*  Tab bar styles                                                     */
-/* ------------------------------------------------------------------ */
-
-const paneTabsBarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  padding: '0 clamp(10px, 3vw, 18px)',
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-  gap: 4,
-  minHeight: 48,
-  minWidth: 0,
-  overflowX: 'auto',
-  flexWrap: 'wrap',
-  boxSizing: 'border-box',
-};
-
-const paneTabBtnBase: CSSProperties = {
-  height: 38,
-  minHeight: 38,
-  padding: '0 12px',
-  background: 'transparent',
-  border: 0,
-  borderRadius: 0,
-  cursor: 'pointer',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: 6,
-  whiteSpace: 'nowrap',
-  fontFamily: 'var(--lk-ff)',
-  fontSize: 12,
-  flexShrink: 0,
-};
-
-const settingsTabBarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 4,
-  padding: '0 16px',
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-  minHeight: 48,
-  boxSizing: 'border-box',
-  overflowX: 'auto',
-  minWidth: 0,
-};
-
-const settingsTabButtonStyle: CSSProperties = {
-  ...paneTabBtnBase,
-};
+import styles from './AgencyKanbanPane.module.css';
 
 /* ------------------------------------------------------------------ */
 /*  AgencyPaneTab type + persistence                                   */
@@ -333,32 +183,26 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
   };
 
   return (
-    <div style={rootStyle}>
+    <div className={styles.root}>
       {/* Header */}
-      <div style={headerStyle}>
+      <div className={styles.header}>
         {isSidebarCollapsed && (
           <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label={uiText('chat.open.list.6a38b8')}>
             <Icon name="Menu" size="sm" />
           </Button>
         )}
         <Text
-          as="span" size={13} weight={600} tone="default" style={{
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            minWidth: 0,
-            maxWidth: '100%'
-          }}
+          as="span" size={13} weight={600} tone="default" className={styles.headerTitle}
         >
           {agencyName || uiText('components.agency.0a20ba')}
         </Text>
-        <Text as="span" size={11} tone="muted" style={{ fontFamily: 'var(--lk-ff-mono)', flexShrink: 0 }}>{currentVersionLabel}</Text>
-        <Text as="span" tone="muted" style={{ fontSize: 10.5, flexShrink: 0 }}>{getAgencyWorkflowMeta({ steps })}</Text>
-        <div style={{ flex: 1 }} />
+        <Text as="span" size={11} tone="muted" className={styles.headerVersion}>{currentVersionLabel}</Text>
+        <Text as="span" tone="muted" className={styles.headerMeta}>{getAgencyWorkflowMeta({ steps })}</Text>
+        <div className={styles.spacer} />
       </div>
 
       {/* Tab bar */}
-      <div style={paneTabsBarStyle} role="tablist" aria-label={uiText('chat.toggle.agency.view.e529d7')}>
+      <div className={styles.paneTabsBar} role="tablist" aria-label={uiText('chat.toggle.agency.view.e529d7')}>
         {PANE_TABS.map((t) => {
           const active = paneTab === t.id;
           return (
@@ -368,19 +212,15 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
               role="tab"
               aria-selected={active}
               onClick={() => handlePaneTabChange(t.id)}
-              style={{
-                ...paneTabBtnBase,
-                borderBottom: active ? '2px solid var(--lk-accent)' : '2px solid transparent',
-                color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                fontWeight: active ? 600 : 500,
-              }}
+              className={styles.paneTabButton}
+              data-active={active}
             >
               <Icon name={t.icon} size="sm" />
               {t.label}
             </button>
           );
         })}
-        <div style={{ flex: '1 1 20px' }} />
+        <div className={styles.tabSpacer} />
         <Button
           variant={paneTab === 'task' ? 'primary' : 'default'}
           size="sm"
@@ -399,21 +239,21 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
       {paneTab === 'kanban' && (
         <>
           {/* Metrics bar */}
-          <div style={metricsBarStyle}>
+          <div className={styles.metricsBar}>
             <Metric label={uiText('chat.running.5e1461')} value={running} dot="run" />
             <Metric label={uiText('chat.completed.aca53c')} value={done} dot="ok" />
             <Metric label={uiText('components.errors.009530')} value={errored} dot="err" />
             <Metric label={uiText('components.steps.b63cd9')} value={steps.length} />
-            <div style={{ flex: 1 }} />
+            <div className={styles.spacer} />
           </div>
 
           {/* Kanban columns */}
-          <div style={kanbanStyle}>
+          <div className={styles.kanban}>
             {isLoading && steps.length === 0 && (
-              <Text as="div" tone="muted" style={{ margin: 'auto', fontSize: 12.5 }}>{uiText('components.loading.bca482')}</Text>
+              <Text as="div" tone="muted" className={styles.kanbanStatus}>{uiText('components.loading.bca482')}</Text>
             )}
             {!isLoading && steps.length === 0 && (
-              <Text as="div" tone="muted" style={{ margin: 'auto', fontSize: 12.5 }}>{uiText('chat.no.steps.defined.for.this.agency.351094')}</Text>
+              <Text as="div" tone="muted" className={styles.kanbanStatus}>{uiText('chat.no.steps.defined.for.this.agency.351094')}</Text>
             )}
             {columns.map((column) => (
               <RunColumn
@@ -435,8 +275,8 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
       {paneTab === 'flow' && <EditorTab agencyId={agencyId} />}
 
       {paneTab === 'task' && (
-        <div style={{ ...paneBodyStyle, padding: 'clamp(12px, 4vw, 20px)' }}>
-          <div style={{ maxWidth: 760, margin: '0 auto', minWidth: 0 }}>
+        <div className={styles.taskPaneBody}>
+          <div className={styles.taskFormWrap}>
             <AgencyTaskCreateForm
               agencyId={agencyId}
               onCreated={(task, options) => {
@@ -453,7 +293,7 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
       )}
 
       {paneTab === 'config' && (
-        <div style={paneBodyStyle}>
+        <div className={styles.paneBody}>
           <AgencySettingsPane agencyId={agencyId} onClose={() => handlePaneTabChange('kanban')} />
         </div>
       )}
@@ -507,8 +347,8 @@ function AgencySettingsPane({ agencyId, onClose }: { agencyId: string; onClose: 
   const [tab, setTab] = useState<AgencySettingsTab>('details');
 
   return (
-    <Stack style={{ height: '100%', minHeight: 0 }}>
-      <div style={settingsTabBarStyle} role="tablist" aria-label={uiText('chat.agency.settings.82fd69')}>
+    <Stack className={styles.settingsRoot}>
+      <div className={styles.settingsTabBar} role="tablist" aria-label={uiText('chat.agency.settings.82fd69')}>
         {AGENCY_SETTINGS_TABS.map((item) => {
           const active = tab === item.id;
           return (
@@ -518,12 +358,8 @@ function AgencySettingsPane({ agencyId, onClose }: { agencyId: string; onClose: 
               role="tab"
               aria-selected={active}
               onClick={() => setTab(item.id)}
-              style={{
-                ...settingsTabButtonStyle,
-                borderBottom: active ? '2px solid var(--lk-accent)' : '2px solid transparent',
-                color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                fontWeight: active ? 600 : 500,
-              }}
+              className={styles.paneTabButton}
+              data-active={active}
             >
               <Icon name={item.icon} size="sm" />
               {item.label}
@@ -531,7 +367,7 @@ function AgencySettingsPane({ agencyId, onClose }: { agencyId: string; onClose: 
           );
         })}
       </div>
-      <Stack style={{ flex: 1, minHeight: 0 }} role="tabpanel">
+      <Stack className={styles.settingsBody} role="tabpanel">
         {tab === 'details' && <AgencyConfigPanel agencyId={agencyId} onClose={onClose} />}
         {tab === 'versions' && <VersionsTab agencyId={agencyId} />}
         {tab === 'json' && <JsonPanel agencyId={agencyId} onClose={onClose} />}
@@ -549,8 +385,8 @@ interface MetricProps {
 
 function Metric({ label, value, dot, mono }: MetricProps) {
   return (
-    <Stack gap={2} style={{ minWidth: 54 }}>
-      <Text as="div" tone="muted" style={{ fontSize: 10.5 }}>{label}</Text>
+    <Stack gap={2} className={styles.metric}>
+      <Text as="div" tone="muted" className={styles.metricLabel}>{label}</Text>
       <Inline gap={6} align="center">
         {dot && <Dot status={dot} aria-hidden />}
         <Text
@@ -631,26 +467,26 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
   }, [onClose]);
 
   return (
-    <div style={drawerBackdropStyle}>
-      <button type="button" aria-label={uiText('chat.close.execution.details.896c8e')} onClick={onClose} style={backdropButtonStyle} />
-      <div style={drawerStyle} role="dialog" aria-modal="true" aria-label={uiText('chat.step.execution.details.627296')}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)', minWidth: 0 }}>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <Text as="div" size={13} weight={600} style={{ overflowWrap: 'anywhere' }}>{context.card.taskLabel}</Text>
-            <Text className="lk-mono" as="div" size={11} tone="muted" style={{ overflowWrap: 'anywhere' }}>
+    <div className={styles.drawerBackdrop}>
+      <button type="button" aria-label={uiText('chat.close.execution.details.896c8e')} onClick={onClose} className={styles.backdropButton} />
+      <div className={styles.drawer} role="dialog" aria-modal="true" aria-label={uiText('chat.step.execution.details.627296')}>
+        <div className={styles.drawerHeader}>
+          <div className={styles.drawerHeaderText}>
+            <Text as="div" size={13} weight={600} className={styles.wrapAnywhere}>{context.card.taskLabel}</Text>
+            <Text className={`lk-mono ${styles.wrapAnywhere}`} as="div" size={11} tone="muted">
               {context.card.shortId} {uiText('components.current.step.3fea51')} {context.card.stepName}
             </Text>
           </div>
           <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label={uiText('components.close.7b2006')} />
         </div>
 
-        <div style={{ flex: 1, overflowY: 'auto', padding: 'clamp(12px, 3vw, 16px)', display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+        <div className={styles.drawerBody}>
           <Section title="Input">
-            <div style={codeBlockStyle}>{context.card.input || uiText('chat.no.input.recorded.for.this.step.d61a5e')}</div>
+            <div className={styles.codeBlock}>{context.card.input || uiText('chat.no.input.recorded.for.this.step.d61a5e')}</div>
           </Section>
 
           <Section title="Output">
-            <div style={codeBlockStyle}>{context.card.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}</div>
+            <div className={styles.codeBlock}>{context.card.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}</div>
           </Section>
 
           <Section title={isCloudTask ? uiText('console.comments.6fe305') : uiText('chat.step.history.54e29f')}>
@@ -668,7 +504,7 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
 
           {!isCloudTask && (
             <Section title={uiText('chat.validation.a5089c')}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 8, minWidth: 0 }}>
+              <div className={styles.validationGrid}>
                 <select
                   className="lk-select lk-control-compact"
                   aria-label={uiText('chat.validation.a5089c')}
@@ -691,7 +527,7 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
           )}
         </div>
 
-        <Inline padding={12} gap={8} justify="end" wrap align="stretch" style={{ borderTop: '1px solid var(--lk-border)' }}>
+        <Inline padding={12} gap={8} justify="end" wrap align="stretch" className={styles.drawerFooter}>
           <Button
             size="sm"
             leftIcon={<Icon name="Copy" size="sm" />}
@@ -723,7 +559,7 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <Text as="div" weight={600} tone="subtle" style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0, marginBottom: 6 }}>{title}</Text>
+      <Text as="div" weight={600} tone="subtle" className={styles.sectionTitle}>{title}</Text>
       {children}
     </div>
   );

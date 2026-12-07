@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
@@ -19,6 +19,7 @@ import { useAppearanceIcons } from './useAppearanceIcons';
 import { useAppearanceThemes } from './useAppearanceThemes';
 import { Stack, Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './AppearanceView.module.css';
 
 type AppearanceTabId = 'themes' | 'icons';
 
@@ -26,80 +27,6 @@ const TABS: TopBarTabDef[] = [
   { id: 'themes', label: 'Themes', icon: 'Settings' },
   { id: 'icons', label: 'Icons', icon: 'File' },
 ];
-
-const responsiveManagerGridStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 20,
-  minWidth: 0,
-};
-
-const fieldLabelStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 6,
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  fontWeight: 600,
-  minWidth: 0,
-};
-
-const inputStyle: CSSProperties = {
-  width: '100%',
-  minWidth: 0,
-  height: 32,
-  minHeight: 32,
-  borderRadius: 6,
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-  color: 'var(--lk-fg)',
-  padding: '0 8px',
-  fontFamily: 'var(--lk-ff)',
-  fontSize: 12,
-};
-
-const colorInputStyle: CSSProperties = {
-  ...inputStyle,
-  width: 44,
-  flex: '0 0 44px',
-  padding: 2,
-  cursor: 'pointer',
-};
-
-const colorFieldControlStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  minWidth: 0,
-};
-
-const colorTextInputStyle: CSSProperties = {
-  ...inputStyle,
-  fontFamily: 'var(--lk-ff-mono)',
-  textTransform: 'uppercase',
-};
-
-const listBodyStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 8,
-  padding: 12,
-  minWidth: 0,
-};
-
-const actionRowStyle: CSSProperties = {
-  display: 'flex',
-  justifyContent: 'flex-end',
-  gap: 6,
-  flexWrap: 'wrap',
-};
-
-const helperTextStyle: CSSProperties = {
-  fontSize: 11.5,
-  lineHeight: 1.45,
-  color: 'var(--lk-fg-3)',
-  overflowWrap: 'anywhere',
-};
 
 export function AppearanceView() {
   const [tab, setTab] = useState<AppearanceTabId>('themes');
@@ -140,14 +67,14 @@ export function ThemeManager() {
   };
 
   return (
-    <div style={responsiveManagerGridStyle}>
+    <div className={styles.manager}>
       <Card
         title={uiText('console.available.themes.e6e09c')}
         subtitle={uiText('console.installed.items.025314', { value0: availableThemes.length })}
         right={<Chip>{availableThemes.length}</Chip>}
         pad={false}
       >
-        <div style={listBodyStyle}>
+        <div className={styles.listBody}>
           <Button
             variant="primary"
             onClick={() => {
@@ -254,14 +181,14 @@ export function IconThemeManager() {
   const [editingIcon, setEditingIcon] = useState<{ id: string; name: string } | null>(null);
 
   return (
-    <div style={responsiveManagerGridStyle}>
+    <div className={styles.manager}>
       <CollapsibleCard
         defaultExpanded={false}
         title={uiText('console.available.icons.4953f6')}
         subtitle={uiText('console.installed.packages.9b0eee', { value0: availableIconThemes.length })}
         right={<Chip>{availableIconThemes.length}</Chip>}
       >
-        <div style={listBodyStyle}>
+        <div className={styles.listBody}>
           {errorMessage ? (
             <InlineStatus tone="error" icon="X" compact>
               {uiText('console.could.not.update.appearance.435069')} {errorMessage}
@@ -366,7 +293,7 @@ function themeToGridItem(
       </>
     ),
     footer: (
-      <div style={actionRowStyle}>
+      <div className={styles.actionRow}>
         {!NATIVE_THEME_NAMES.some((name) => name === theme.label) && (
           <>
             <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onEdit(theme.id)}>
@@ -414,7 +341,7 @@ function iconThemeToGridItem(
       </>
     ),
     footer: (
-      <div style={{ ...actionRowStyle, width: '100%' }}>
+      <div className={styles.actionRowFull}>
         {renameForm ||
           (!NATIVE_ICON_NAMES.some((name) => name === theme.label) ? (
             <Button size="sm" variant="ghost" disabled={disabled} onClick={onRename}>
@@ -450,22 +377,22 @@ export function IconThemeRenameForm({
   const [name, setName] = useState(initialName);
   return (
     <form
-      style={{ width: '100%', minWidth: 0, display: 'grid', gap: 8 }}
+      className={styles.renameForm}
       onSubmit={(event) => {
         event.preventDefault();
         if (name.trim() && !busy) onSave(name.trim());
       }}
     >
-      <label style={{ ...fieldLabelStyle, display: 'grid', gap: 6 }}>
+      <label className={styles.fieldLabelGrid}>
         {uiText('console.new.icon.pack.name.a9aa9b')}
         <input autoFocus maxLength={120} value={name} disabled={busy} onChange={(event) => setName(event.target.value)} />
       </label>
       {errorMessage ? (
-        <Text role="alert" as="p" tone="err" style={{ margin: 0, overflowWrap: 'anywhere' }}>
+        <Text role="alert" as="p" tone="err" className={styles.renameError}>
           {errorMessage}
         </Text>
       ) : null}
-      <div style={actionRowStyle}>
+      <div className={styles.actionRow}>
         <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
           {uiText('components.cancel.c111e0')}
         </Button>
@@ -482,11 +409,11 @@ function ThemePreview({ theme }: { theme: ColorThemeManifest }) {
   const fg = theme.preview?.foreground ?? theme.tokens?.['--lk-fg'] ?? '#f8f8f2';
   const accent = theme.preview?.accent ?? theme.tokens?.['--lk-accent'] ?? '#bd93f9';
   return (
-    <div style={{ width: 34, height: 26, borderRadius: 6, border: '1px solid var(--lk-border)', overflow: 'hidden', flex: '0 0 34px', background: bg }}>
-      <div style={{ height: 7, background: accent }} />
-      <div style={{ display: 'flex', gap: 3, padding: 4 }}>
-        <span style={{ width: 10, height: 3, borderRadius: 2, background: fg }} />
-        <span style={{ width: 6, height: 3, borderRadius: 2, background: accent }} />
+    <div className={styles.themePreview} style={{ background: bg }}>
+      <div className={styles.themePreviewBar} style={{ background: accent }} />
+      <div className={styles.themePreviewRow}>
+        <span className={styles.themePreviewLine} style={{ background: fg }} />
+        <span className={styles.themePreviewLineAccent} style={{ background: accent }} />
       </div>
     </div>
   );
@@ -512,17 +439,17 @@ function ThemeSurfaceEditorBody({
 
   return (
     <Stack gap={20}>
-      <div style={helperTextStyle}>{uiText('console.edit.the.local.theme.to.save.for.code.and.c7af17')}</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
-        <label style={fieldLabelStyle}>
+      <div className={styles.helperText}>{uiText('console.edit.the.local.theme.to.save.for.code.and.c7af17')}</div>
+      <div className={styles.fieldGrid}>
+        <label className={styles.fieldLabel}>
           {uiText('console.theme.name.d1d3b9')}
           <input value={draft.name} onChange={(event) => update('name', event.target.value)} placeholder="One Dark Modern" />
         </label>
-        <label style={fieldLabelStyle}>
+        <label className={styles.fieldLabel}>
           {uiText('console.version.eb428e')}
           <input value={draft.semver} onChange={(event) => update('semver', event.target.value)} placeholder="1.0.0" />
         </label>
-        <label style={fieldLabelStyle}>
+        <label className={styles.fieldLabel}>
           {uiText('components.mode.0efb19')}
           <select
             className="lk-select lk-control-compact"
@@ -535,7 +462,7 @@ function ThemeSurfaceEditorBody({
         </label>
       </div>
 
-      <label style={fieldLabelStyle}>
+      <label className={styles.fieldLabel}>
         {uiText('components.description.469768')}
         <input
           value={draft.description}
@@ -544,13 +471,13 @@ function ThemeSurfaceEditorBody({
         />
       </label>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
+      <div className={styles.fieldGrid}>
         <ColorField label={uiText('components.background.159a83')} value={draft.background} onChange={(value) => update('background', value)} />
         <ColorField label="Panel" value={draft.panel} onChange={(value) => update('panel', value)} />
         <ColorField label={uiText('components.text.6eeba6')} value={draft.foreground} onChange={(value) => update('foreground', value)} />
         <ColorField label="Accent" value={draft.accent} onChange={(value) => update('accent', value)} />
         <ColorField label={uiText('components.border.b903e2')} value={draft.border} onChange={(value) => update('border', value)} />
-        <label style={fieldLabelStyle}>
+        <label className={styles.fieldLabel}>
           {uiText('components.image.fit.b28f16')}
           <select
             className="lk-select lk-control-compact"
@@ -564,13 +491,13 @@ function ThemeSurfaceEditorBody({
         </label>
       </div>
 
-      <label style={fieldLabelStyle}>
+      <label className={styles.fieldLabel}>
         {uiText('components.background.image.167b6f')}
         <input value={draft.backgroundImage} onChange={(event) => update('backgroundImage', event.target.value)} placeholder="https://host/imagem.png" />
       </label>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
-        <label style={fieldLabelStyle}>
+      <div className={styles.fieldGrid}>
+        <label className={styles.fieldLabel}>
           {uiText('components.texture.fa191d')}
           <select
             className="lk-select lk-control-compact"
@@ -583,7 +510,7 @@ function ThemeSurfaceEditorBody({
             <option value="diagonal">Diagonal</option>
           </select>
         </label>
-        <label style={fieldLabelStyle}>
+        <label className={styles.fieldLabel}>
           {uiText('components.opacity.7c0996')}
           <input
             type="range"
@@ -592,12 +519,12 @@ function ThemeSurfaceEditorBody({
             step={0.02}
             value={draft.textureOpacity}
             onChange={(event) => update('textureOpacity', Number(event.target.value))}
-            style={{ width: '100%', minHeight: 44 }}
+            className={styles.rangeInput}
           />
         </label>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
+      <div className={styles.fieldGrid}>
         <ColorField label={uiText('console.selection.9e6cea')} value={draft.editorSelection} onChange={(value) => update('editorSelection', value)} />
         <ColorField
           label={uiText('components.active.line.c75a4a')}
@@ -626,22 +553,22 @@ function ThemeSurfaceEditorBody({
 
 function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
-    <label style={fieldLabelStyle}>
+    <label className={styles.fieldLabel}>
       {label}
-      <span style={colorFieldControlStyle}>
+      <span className={styles.colorFieldControl}>
         <input
           type="color"
           value={toColorInputValue(value)}
           onChange={(event) => onChange(event.target.value)}
           aria-label={uiText('console.in.color.picker.00e862', { value0: label })}
-          style={colorInputStyle}
+          className={styles.colorInput}
         />
         <input
           value={value}
           onChange={(event) => onChange(event.target.value)}
           aria-label={uiText('console.as.hexadecimal.22c594', { value0: label })}
           spellCheck={false}
-          style={colorTextInputStyle}
+          className={styles.colorTextInput}
         />
       </span>
     </label>
@@ -660,62 +587,55 @@ function ThemeSurfacePreview({ draft, editorColors }: { draft: ThemeDraft; edito
 
   return (
     <div
+      className={styles.previewSurface}
       style={{
-        border: '1px solid var(--lk-border)',
-        borderRadius: 8,
-        overflow: 'hidden',
-        minWidth: 0,
         backgroundColor: draft.background,
         backgroundImage: [texture, imageBackground].filter(Boolean).join(', ') || undefined,
         backgroundSize: [texture ? texture.size : null, imageBackground ? draft.backgroundFit : null].filter(Boolean).join(', ') || undefined,
         color: draft.foreground,
       }}
     >
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(58px, 76px) minmax(0, 1fr)', minHeight: 156, minWidth: 0 }}>
-        <div style={{ background: colorMix(draft.background, draft.panel, 0.45), borderRight: `1px solid ${draft.border}`, padding: 10 }}>
-          <div style={{ height: 8, borderRadius: 4, background: draft.accent, marginBottom: 10 }} />
-          <div style={{ height: 6, borderRadius: 3, background: draft.foreground, opacity: 0.62, marginBottom: 6 }} />
-          <div style={{ height: 6, borderRadius: 3, background: draft.foreground, opacity: 0.38, width: '72%' }} />
+      <div className={styles.previewGrid}>
+        <div className={styles.previewSidebar} style={{ background: colorMix(draft.background, draft.panel, 0.45), borderRight: `1px solid ${draft.border}` }}>
+          <div className={styles.previewAccentBar} style={{ background: draft.accent }} />
+          <div className={styles.previewFgBar} style={{ background: draft.foreground }} />
+          <div className={styles.previewFgBarShort} style={{ background: draft.foreground }} />
         </div>
-        <div style={{ padding: 12, minWidth: 0 }}>
-          <div style={{ background: draft.panel, border: `1px solid ${draft.border}`, borderRadius: 8, overflow: 'hidden' }}>
+        <div className={styles.previewMain}>
+          <div className={styles.previewPanel} style={{ background: draft.panel, border: `1px solid ${draft.border}` }}>
             <div
-              style={{ height: 24, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', borderBottom: `1px solid ${draft.border}`, minWidth: 0 }}
+              className={styles.previewHeader}
+              style={{ borderBottom: `1px solid ${draft.border}` }}
             >
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: draft.accent }} />
-              <Text as="span" size={11} style={{
+              <span className={styles.previewDot} style={{ background: draft.accent }} />
+              <Text as="span" size={11} className={styles.previewFileName} style={{
                 color: draft.foreground,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
               }}>theme.ts</Text>
             </div>
             <Text
-              className="lk-mono"
+              className={`lk-mono ${styles.previewCode}`}
               as="div" size={11} style={{
                 background: editorColors['editor.background'],
                 color: editorColors['editor.foreground'],
-                padding: 10,
-                overflow: 'hidden',
               }}
             >
               <CodeLine n="1" text="const theme = {" muted={draft.foreground} />
-              <div style={{ display: 'grid', gridTemplateColumns: '22px 1fr', background: editorColors['editor.lineHighlightBackground'] }}>
-                <span style={{ color: colorMix(draft.background, draft.foreground, 0.44), textAlign: 'right', paddingRight: 8 }}>2</span>
-                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              <div className={styles.codeRow} style={{ background: editorColors['editor.lineHighlightBackground'] }}>
+                <span className={styles.codeLineNumber} style={{ color: colorMix(draft.background, draft.foreground, 0.44) }}>2</span>
+                <span className={styles.codeLineText}>
                   <span style={{ color: draft.accent }}>background</span>: "{draft.background}",
                 </span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '22px 1fr' }}>
-                <span style={{ color: colorMix(draft.background, draft.foreground, 0.44), textAlign: 'right', paddingRight: 8 }}>3</span>
-                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              <div className={styles.codeRow}>
+                <span className={styles.codeLineNumber} style={{ color: colorMix(draft.background, draft.foreground, 0.44) }}>3</span>
+                <span className={styles.codeLineText}>
                   <span style={{ background: editorColors['editor.selectionBackground'], color: draft.foreground }}>editor highlights</span>
                   <span style={{ color: editorColors['editorCursor.foreground'] }}> |</span>
                 </span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '22px 1fr' }}>
-                <span style={{ color: colorMix(draft.background, draft.foreground, 0.44), textAlign: 'right', paddingRight: 8 }}>4</span>
-                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              <div className={styles.codeRow}>
+                <span className={styles.codeLineNumber} style={{ color: colorMix(draft.background, draft.foreground, 0.44) }}>4</span>
+                <span className={styles.codeLineText}>
                   match: <span style={{ background: editorColors['editor.findMatchBackground'], color: draft.background }}>texture</span>
                 </span>
               </div>
@@ -729,9 +649,9 @@ function ThemeSurfacePreview({ draft, editorColors }: { draft: ThemeDraft; edito
 
 function CodeLine({ n, text, muted }: { n: string; text: string; muted: string }) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '22px 1fr' }}>
-      <span style={{ color: muted, opacity: 0.44, textAlign: 'right', paddingRight: 8 }}>{n}</span>
-      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{text}</span>
+    <div className={styles.codeRow}>
+      <span className={styles.codeLineNumber} style={{ color: muted, opacity: 0.44 }}>{n}</span>
+      <span className={styles.codeLineText}>{text}</span>
     </div>
   );
 }
@@ -774,7 +694,7 @@ function colorMix(base: string, target: string, amount: number): string {
 
 function SmallMutedText({ children, role }: { children: ReactNode; role?: 'status' | 'note' }) {
   return (
-    <Text role={role} as="div" size={12} tone="muted" leading={1.45} style={{ overflowWrap: 'anywhere' }}>
+    <Text role={role} as="div" size={12} tone="muted" leading={1.45} className={styles.wrapAnywhere}>
       {children}
     </Text>
   );

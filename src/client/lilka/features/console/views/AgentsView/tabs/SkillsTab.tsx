@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
@@ -21,6 +20,7 @@ import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import { AcpDelegationReceiptsPanel } from './AcpDelegationReceiptsPanel';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './SkillsTab.module.css';
 
 export interface SkillsTabProps {
   agent: AgentResponse;
@@ -137,91 +137,12 @@ export function buildPermissions(
   ];
 }
 
-const rootStyle: CSSProperties = {
-  padding: '20px clamp(16px, 4vw, 28px)',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 14,
-  minWidth: 0,
-  maxWidth: 820,
-  margin: '0 auto',
-  width: '100%',
-  boxSizing: 'border-box',
-};
-
 const tabSectionsCss = `
 .lk-agent-tab-sections > * {
   flex-shrink: 0;
   min-width: 0;
 }
 `;
-
-const textWrapStyle: CSSProperties = {
-  minWidth: 0,
-  overflowWrap: 'anywhere',
-  wordBreak: 'break-word',
-};
-
-const cardContentStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 10,
-  minWidth: 0,
-};
-
-const sectionHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '10px 2px 2px',
-  minWidth: 0,
-};
-
-const sectionHeaderButtonStyle: CSSProperties = {
-  ...sectionHeaderStyle,
-  minHeight: 40,
-  width: '100%',
-  border: 0,
-  background: 'transparent',
-  color: 'var(--lk-fg)',
-  cursor: 'pointer',
-  textAlign: 'left',
-  fontFamily: 'var(--lk-ff)',
-};
-
-const itemStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'flex-start',
-  gap: 10,
-  padding: 12,
-  borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-  border: '1px solid var(--lk-border)',
-  minWidth: 0,
-  overflow: 'hidden',
-  color: 'var(--lk-fg)',
-};
-
-const searchRowStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) auto',
-  gap: 8,
-  alignItems: 'end',
-  minWidth: 0,
-};
-
-const searchLabelStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 4,
-  minWidth: 0,
-};
-
-const searchLabelTextStyle: CSSProperties = {
-  fontSize: 11,
-  fontWeight: 600,
-  color: 'var(--lk-fg-2)',
-};
 
 const skillsTabCss = `
 .lk-agent-capability-secondary {
@@ -613,7 +534,7 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
   };
 
   return (
-    <div className="lk-agent-tab-sections" style={rootStyle}>
+    <div className={`lk-agent-tab-sections ${styles.root}`}>
       <style>{skillsTabCss}</style>
       <style>{tabSectionsCss}</style>
 
@@ -643,7 +564,7 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
           </Inline>
         }
       >
-        <div style={cardContentStyle}>
+        <div className={styles.cardContent}>
           <CatalogSearch
             label={uiText('console.search.tools.24757a')}
             value={toolSearch}
@@ -708,7 +629,7 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
         subtitle={uiText('console.external.servers.enabled.for.this.agent.e91a40')}
         right={<Chip className="lk-mono">{selectedMcpIds.size}</Chip>}
       >
-        <div style={cardContentStyle}>
+        <div className={styles.cardContent}>
           <CatalogSearch
             label={uiText('console.search.mcp.servers.ca9629')}
             value={mcpSearch}
@@ -783,16 +704,9 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
           </Inline>
         }
       >
-        <div style={cardContentStyle}>
+        <div className={styles.cardContent}>
           {creatingSkill && agent.scopeProjectId ? (
-            <div
-              style={{
-                border: '1px solid var(--lk-border)',
-                borderRadius: 8,
-                padding: 12,
-                background: 'var(--lk-bg-1)',
-              }}
-            >
+            <div className={styles.skillCreateBox}>
               <SkillEditorPanel
                 skill={null}
                 groups={skillGroupsQuery.data ?? []}
@@ -877,7 +791,7 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
           </Chip>
         }
       >
-        <div style={cardContentStyle}>
+        <div className={styles.cardContent}>
           {pluginsQuery.isLoading || pluginBindingsQuery.isLoading ? (
             <InlineStatus compact>{uiText('console.loading.plugins.and.bindings.20a26c')}</InlineStatus>
           ) : null}
@@ -888,12 +802,7 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
             return (
               <section
                 key={plugin.id}
-                style={{
-                  ...itemStyle,
-                  alignItems: 'stretch',
-                  flexDirection: 'column',
-                  gap: 10,
-                }}
+                className={`${styles.item} ${styles.pluginCard}`}
               >
                 <Inline
                   align="center" gap={8} wrap
@@ -908,7 +817,7 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
                     {ready ? uiText('console.trusted.and.active.773469') : plugin.status}
                   </Text>
                 </Inline>
-                <Text className="lk-mono" as="div" tone="muted" style={{ fontSize: 10.5 }}>
+                <Text className={`lk-mono ${styles.pluginNamespace}`} as="div" tone="muted">
                   {plugin.namespace} · {plugin.digest.slice(0, 12)}
                 </Text>
                 {missingSecrets.length ? (
@@ -922,13 +831,7 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
                   return (
                     <div
                       key={component.id ?? component.ref}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 10,
-                        paddingTop: 8,
-                        borderTop: '1px solid var(--lk-border)',
-                      }}
+                      className={styles.pluginComponentRow}
                     >
                       <Toggle
                         on={binding?.active ?? false}
@@ -942,7 +845,7 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
                         }}
                         ariaLabel={`${binding?.active ? uiText('console.disable.79db9f') : uiText('console.enable.dbb3d0')} ${component.namespace}`}
                       />
-                      <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className={styles.grow}>
                         <Inline
                           gap={8} align="center" wrap
                         >
@@ -950,7 +853,7 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
                           <Chip className="lk-mono">{component.kind}</Chip>
                         </Inline>
                         <Text as="div" size={11} tone="muted">{component.description || component.ref}</Text>
-                        {binding?.degradedReason ? <Text as="div" size={11} style={{ color: 'var(--lk-warn)' }}>{binding.degradedReason}</Text> : null}
+                        {binding?.degradedReason ? <Text as="div" size={11} className={styles.warnText}>{binding.degradedReason}</Text> : null}
                       </div>
                     </div>
                   );
@@ -982,7 +885,7 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
         title={uiText('console.execution.modes.0c20ce')}
         subtitle={uiText('console.how.permitted.tools.skills.and.mcps.reach.the.llm.344884')}
       >
-        <div style={{ ...cardContentStyle, gap: 16 }}>
+        <div className={styles.executionModesContent}>
           {acpAgent ? null : (
             <ToolExecutionModePicker
               value={toolExecutionMode}
@@ -1017,9 +920,9 @@ function CatalogSearch({
   onClear: () => void;
 }) {
   return (
-    <div className="lk-agent-capability-search" style={searchRowStyle}>
-      <label style={searchLabelStyle}>
-        <span style={searchLabelTextStyle}>{label}</span>
+    <div className={`lk-agent-capability-search ${styles.searchRow}`}>
+      <label className={styles.searchLabel}>
+        <span className={styles.searchLabelText}>{label}</span>
         <input
           aria-label={label}
           value={value}
@@ -1050,10 +953,8 @@ function McpItem({
   const endpoint = transport === 'stdio' ? [mcp.command, ...(mcp.args ?? [])].filter(Boolean).join(' ') : (mcp.url ?? '');
   return (
     <div
-      style={{
-        ...itemStyle,
-        borderColor: selected ? 'var(--lk-accent)' : 'var(--lk-border)',
-      }}
+      className={styles.item}
+      style={{ borderColor: selected ? 'var(--lk-accent)' : 'var(--lk-border)' }}
     >
       <Toggle
         on={selected}
@@ -1061,31 +962,17 @@ function McpItem({
         onChange={(checked) => onToggle(mcp.id, checked)}
         ariaLabel={uiText('console.toggle.mcp.cb1e9f', { value0: mcp.name })}
       />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            minWidth: 0,
-            flexWrap: 'wrap',
-          }}
-        >
-          <div title={mcp.name} style={{ ...textWrapStyle, fontSize: 12.5, fontWeight: 600 }}>
+      <div className={styles.grow}>
+        <div className={styles.titleRow}>
+          <div title={mcp.name} className={styles.itemTitle}>
             {mcp.name}
           </div>
           <Chip className="lk-mono">{transport}</Chip>
           {mcp.originCapabilityId ? <Chip className="lk-mono">{uiText('components.native.plugin.ef1143')}</Chip> : null}
         </div>
         <div
-          className="lk-mono lk-agent-capability-secondary"
+          className={`lk-mono lk-agent-capability-secondary ${styles.itemMeta}`}
           title={endpoint || uiText('console.no.endpoint.configured.813a25')}
-          style={{
-            ...textWrapStyle,
-            fontSize: 11,
-            color: 'var(--lk-fg-3)',
-            lineHeight: 1.4,
-          }}
         >
           {endpoint || uiText('console.no.endpoint.configured.813a25')}
         </div>
@@ -1111,16 +998,11 @@ function SkillSection({
 }) {
   return (
     <Stack gap={8}>
-      <div style={sectionHeaderStyle}>
-        <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+      <div className={styles.sectionHeader}>
+        <Icon name="Sparkles" size="sm" className={styles.mutedIcon} />
         <span
           title={section.title}
-          style={{
-            ...textWrapStyle,
-            fontSize: 11,
-            fontWeight: 700,
-            color: 'var(--lk-fg-2)',
-          }}
+          className={styles.sectionTitle}
         >
           {section.title}
         </span>
@@ -1129,10 +1011,8 @@ function SkillSection({
       {section.items.map((skill) => (
         <div
           key={skill.id}
-          style={{
-            ...itemStyle,
-            borderColor: selected.has(skill.id) ? 'var(--lk-accent)' : 'var(--lk-border)',
-          }}
+          className={styles.item}
+          style={{ borderColor: selected.has(skill.id) ? 'var(--lk-accent)' : 'var(--lk-border)' }}
         >
           <Toggle
             on={selected.has(skill.id)}
@@ -1142,19 +1022,13 @@ function SkillSection({
               value0: `${skill.name} — ${`${skill.sourceType} ${skill.installationOrigin} ${uiText(skill.projectId ? 'harness.implementation.scope.project' : 'harness.implementation.scope.global')} ${skill.id.slice(0, 8)}`}`,
             })}
           />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div title={skill.name} style={{ ...textWrapStyle, fontSize: 12.5, fontWeight: 600 }}>
+          <div className={styles.grow}>
+            <div title={skill.name} className={styles.itemTitle}>
               {skill.name}
             </div>
             <div
-              className="lk-agent-capability-secondary"
+              className={`lk-agent-capability-secondary ${styles.skillMeta}`}
               title={skill.description}
-              style={{
-                ...textWrapStyle,
-                fontSize: 11.5,
-                color: 'var(--lk-fg-3)',
-                lineHeight: 1.4,
-              }}
             >
               {skill.description}
               <div>
@@ -1200,28 +1074,18 @@ export function ToolSection({
 
   return (
     <Stack gap={8}>
-      <div style={{ ...sectionHeaderStyle, paddingRight: 0 }}>
+      <div className={`${styles.sectionHeader} ${styles.sectionHeaderTight}`}>
         <button
           type="button"
-          style={{
-            ...sectionHeaderButtonStyle,
-            flex: 1,
-            minWidth: 0,
-            padding: 0,
-          }}
+          className={`${styles.sectionHeaderButton} ${styles.toolGroupButton}`}
           aria-expanded={!collapsed}
           onClick={onGroupToggle}
         >
-          <Icon name={collapsed ? 'ChevR' : 'Chev'} size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
-          <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+          <Icon name={collapsed ? 'ChevR' : 'Chev'} size="sm" className={styles.mutedIcon} />
+          <Icon name="Tool" size="sm" className={styles.mutedIcon} />
           <span
             title={section.title}
-            style={{
-              ...textWrapStyle,
-              fontSize: 11,
-              fontWeight: 700,
-              color: 'var(--lk-fg-2)',
-            }}
+            className={styles.sectionTitle}
           >
             {section.title}
           </span>
@@ -1247,16 +1111,8 @@ export function ToolSection({
             return (
               <Text
                 key={tool.key}
-                as="div" tone="default" style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '8px 10px',
-                  borderRadius: 8,
-                  background: 'var(--lk-bg-2)',
-                  border: '1px solid',
+                as="div" tone="default" className={styles.toolItem} style={{
                   borderColor: isNotInstalled ? 'var(--lk-warning)' : tool.effective ? 'var(--lk-accent)' : 'var(--lk-border)',
-                  minWidth: 0,
                 }}
               >
                 {tool.selectable || selected.has(tool.id) ? (
@@ -1269,17 +1125,11 @@ export function ToolSection({
                     })}
                   />
                 ) : (
-                  <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+                  <Icon name="Tool" size="sm" className={styles.mutedIcon} />
                 )}
                 <div
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 6,
-                    alignItems: 'flex-start',
-                  }}
+                  className={styles.toolItemBody}
+                  style={{ flexDirection: 'column' }}
                 >
                   <Text
                     className="lk-mono"
@@ -1290,11 +1140,7 @@ export function ToolSection({
                   </Text>
                   {scopeTag ? (
                     <Text
-                      as="span" size={10} tone="muted" style={{
-                        padding: '1px 5px',
-                        borderRadius: 4,
-                        border: '1px solid var(--lk-border)',
-                      }}
+                      as="span" size={10} tone="muted" className={styles.scopeBadge}
                     >
                       {scopeTag}
                     </Text>
@@ -1302,28 +1148,14 @@ export function ToolSection({
                   {tool.reasonCode?.startsWith('ACP_') ? <Text as="span" size={11} tone="muted">{tool.reason}</Text> : null}
                   {isNotInstalled ? (
                     <Text
-                      as="span" size={11} style={{
-                        color: 'var(--lk-warning-fg, var(--lk-warning))',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        flexWrap: 'wrap',
-                      }}
+                      as="span" size={11} className={styles.notInstalledText}
                     >
                       {uiText('skills.tools.notInstalled')}
                       {onOpenMarketplace ? (
                         <button
                           type="button"
                           onClick={onOpenMarketplace}
-                          style={{
-                            border: 0,
-                            background: 'transparent',
-                            color: 'var(--lk-accent)',
-                            cursor: 'pointer',
-                            padding: 0,
-                            fontSize: 11,
-                            textDecoration: 'underline',
-                          }}
+                          className={styles.marketplaceLink}
                         >
                           {uiText('common.marketplace')}
                         </button>
@@ -1382,26 +1214,17 @@ function ToolExecutionModePicker({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+    <div className={styles.modePicker}>
       <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 2,
-          minWidth: 0,
-        }}
+        className={styles.modeHeading}
       >
-        <Text as="div" weight={600} tone="default" style={{ fontSize: 12.5 }}>{uiText('console.tool.execution.mode.d2c4f9')}</Text>
-        <Text as="div" tone="muted" leading={1.45} style={{ fontSize: 11.5 }}>
+        <Text as="div" weight={600} tone="default" className={styles.modeTitle}>{uiText('console.tool.execution.mode.d2c4f9')}</Text>
+        <Text as="div" tone="muted" leading={1.45} className={styles.modeDescription}>
           {uiText('console.controls.whether.tools.can.run.in.the.background.or.51e18c')}
         </Text>
       </div>
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))',
-          gap: 8,
-        }}
+        className={styles.modeGrid}
         role="radiogroup"
         aria-label={uiText('console.tool.execution.mode.d2c4f9')}
       >
@@ -1427,29 +1250,13 @@ function ToolExecutionModePicker({
                   moveSelection(-1);
                 }
               }}
-              style={{
-                minHeight: 56,
-                padding: '10px 12px',
-                borderRadius: 8,
-                border: '1px solid',
-                borderColor: active ? 'var(--lk-accent)' : 'var(--lk-border)',
-                background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
-                cursor: disabled ? 'not-allowed' : 'pointer',
-                textAlign: 'left',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 4,
-                minWidth: 0,
-                color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                opacity: disabled ? 0.65 : 1,
-              }}
+              className={styles.modeOption}
+              data-active={active}
+              data-disabled={disabled}
             >
               <span
-                style={{
-                  fontSize: 12.5,
-                  fontWeight: 600,
-                  color: active ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
-                }}
+                className={styles.modeOptionLabel}
+                data-active={active}
               >
                 {option.label}
               </span>

@@ -1,0 +1,187 @@
+.panel {
+  display: grid;
+  gap: 28px;
+  margin-top: 12px;
+  padding: 24px;
+  border: 1px solid color-mix(in srgb, var(--lk-border) 72%, transparent);
+  border-radius: 18px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--lk-bg-2) 92%, #18283a 8%), var(--lk-bg-1));
+  box-shadow: 0 18px 50px rgb(0 0 0 / 12%);
+}
+
+.featureCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  min-height: 118px;
+  padding: 20px;
+  border: 1px solid color-mix(in srgb, var(--lk-border) 72%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--lk-bg-2) 88%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 3%);
+}
+
+.switch {
+  outline-offset: 3px;
+  border-radius: 999px;
+  position: relative;
+  display: inline-flex;
+  width: 48px;
+  height: 28px;
+  flex: 0 0 auto;
+}
+
+.switchInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.switchTrack {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  transition: background 160ms ease, box-shadow 160ms ease;
+}
+
+.switchThumb {
+  position: absolute;
+  top: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 7px rgb(0 0 0 / 30%);
+  transition: left 160ms ease;
+}
+
+.header {
+  display: grid;
+  gap: 7px;
+}
+
+.badge {
+  width: fit-content;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lk-accent) 10%, transparent);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.title {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+.description {
+  margin: 0;
+  max-width: 680px;
+  color: var(--lk-fg-3);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.featureGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.featureBody {
+  display: grid;
+  gap: 7px;
+}
+
+.featureGlyph {
+  color: var(--lk-accent);
+  font-size: 19px;
+  line-height: 1;
+}
+
+.featureCopy {
+  margin: 0;
+  max-width: 330px;
+  color: var(--lk-fg-3);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.chroniclesSection {
+  display: grid;
+  gap: 14px;
+}
+
+.recentHelp {
+  margin: 0;
+  color: var(--lk-fg-3);
+  font-size: 11.5px;
+}
+
+.shownCount {
+  color: var(--lk-fg-3);
+  font-size: 10.5px;
+}
+
+.chronicleList {
+  display: grid;
+  gap: 9px;
+}
+
+.chronicleCard {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--lk-border) 72%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--lk-bg-2) 80%, transparent);
+}
+
+.chronicleDate {
+  color: var(--lk-accent);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.chronicleSummary {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--lk-fg-1);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.chronicleSources {
+  color: var(--lk-fg-3);
+  font-size: 10.5px;
+}
+
+.emptyGrid {
+  place-items: center;
+  min-height: 150px;
+  border: 1px dashed color-mix(in srgb, var(--lk-border) 82%, transparent);
+  border-radius: 16px;
+  color: var(--lk-fg-3);
+  background: color-mix(in srgb, var(--lk-bg-2) 45%, transparent);
+  text-align: center;
+}
+
+.emptyContent {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  max-width: 390px;
+}
+
+.emptyGlyph {
+  color: var(--lk-accent);
+  font-size: 24px;
+}
+
+.emptyText {
+  font-size: 12px;
+  line-height: 1.55;
+}

@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -20,109 +19,7 @@ import { WorkshopImportDialog } from './WorkshopImportDialog';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
 import { Grid } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
-
-const searchWrapStyle: CSSProperties = {
-  padding: '0 14px 10px',
-  flexShrink: 0,
-};
-
-const searchIconStyle: CSSProperties = {
-  position: 'absolute',
-  left: 8,
-  top: '50%',
-  transform: 'translateY(-50%)',
-  pointerEvents: 'none',
-  color: 'var(--lk-fg-3)',
-};
-
-const itemNameStyle: CSSProperties = {
-  fontSize: 13,
-  fontWeight: 600,
-  lineHeight: 1.35,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const itemMetaStyle: CSSProperties = {
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  lineHeight: 1.3,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const itemBadgeRowStyle: CSSProperties = {
-  display: 'flex',
-  gap: 4,
-  marginTop: 3,
-  flexWrap: 'wrap',
-};
-
-const contextMenuStyle: CSSProperties = {
-  position: 'fixed',
-  zIndex: 'var(--lk-z-dropdown)' as CSSProperties['zIndex'],
-  background: 'var(--lk-panel-solid)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  boxShadow: 'var(--lk-sh-2)',
-  padding: '4px',
-  minWidth: 140,
-};
-
-const contextMenuItemStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  width: '100%',
-  padding: '8px 12px',
-  border: 'none',
-  borderRadius: 6,
-  background: 'transparent',
-  color: 'var(--lk-error)',
-  fontSize: 12,
-  fontWeight: 500,
-  cursor: 'pointer',
-  fontFamily: 'var(--lk-ff)',
-  textAlign: 'left',
-};
-
-const contextMenuItemDisabledStyle: CSSProperties = {
-  ...contextMenuItemStyle,
-  color: 'var(--lk-fg-3)',
-  cursor: 'not-allowed',
-  opacity: 0.5,
-};
-
-const dialogDescStyle: CSSProperties = {
-  fontSize: 12,
-  color: 'var(--lk-fg-3)',
-  lineHeight: 1.4,
-};
-
-const dialogBtnBaseStyle: CSSProperties = {
-  padding: '8px 16px',
-  borderRadius: 6,
-  fontSize: 12,
-  fontWeight: 600,
-  cursor: 'pointer',
-  border: 'none',
-  fontFamily: 'var(--lk-ff)',
-};
-
-const dialogCancelBtnStyle: CSSProperties = {
-  ...dialogBtnBaseStyle,
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg)',
-  border: '1px solid var(--lk-border)',
-};
-
-const dialogDeleteBtnStyle: CSSProperties = {
-  ...dialogBtnBaseStyle,
-  background: 'var(--lk-error)',
-  color: '#fff',
-};
+import styles from './WorkshopExplorer.module.css';
 
 type ContextMenuState = {
   x: number;
@@ -489,9 +386,9 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
         </nav>
       ) : null}
 
-      <div style={searchWrapStyle}>
-        <div style={{ position: 'relative' }}>
-          <span style={searchIconStyle}>
+      <div className={styles.searchWrap}>
+        <div className={styles.searchField}>
+          <span className={styles.searchIcon}>
             <Icon name="Search" size="sm" />
           </span>
           <input
@@ -501,8 +398,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
             })}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={{ paddingLeft: 30, boxSizing: 'border-box', width: '100%' }}
-            className={harnessStyles.workshopSearch}
+            className={`${harnessStyles.workshopSearch} ${styles.searchInput}`}
             aria-label={uiText('workshop.search.8a4181', {
               value0: typeConfig.label.toLowerCase(),
             })}
@@ -529,7 +425,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
             aria-label={uiText('workshop.import.57eba6', {
               value0: typeConfig.labelSingular.toLowerCase(),
             })}
-            style={{ height: 28, width: 28 }}
+            className={styles.footerIconButton}
           >
             <Icon name="FolderImport" size="sm" />
           </Button>
@@ -543,7 +439,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
               onClick={() => navigate('/console/market')}
               aria-label={uiText('workshop.openMarketplace')}
               title={uiText('workshop.openMarketplace')}
-              style={{ height: 28, width: 28 }}
+              className={styles.footerIconButton}
             >
               <Icon name="Market" size="sm" />
             </Button>
@@ -555,7 +451,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
               aria-label={uiText('workshop.restoreDefaultTools')}
               title={uiText('workshop.restoreDefaultTools')}
               disabled={restoreDefaultTools.isPending}
-              style={{ height: 28, width: 28 }}
+              className={styles.footerIconButton}
             >
               <Icon name="Refresh" size="sm" />
             </Button>
@@ -567,7 +463,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
               aria-label={uiText('workshop.create.tool.pack.85fdd4')}
               title={uiText('workshop.create.tool.pack.85fdd4')}
               disabled={saveToolPack.isPending}
-              style={{ height: 28, width: 28 }}
+              className={styles.footerIconButton}
             >
               <Icon name="Tool" size="sm" />
             </Button>
@@ -582,7 +478,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
             value0: typeConfig.labelSingular,
           })}
           disabled={createAgency.isPending || createCommand.isPending}
-          style={{ height: 28, width: 28 }}
+          className={styles.footerIconButton}
         >
           <Icon name="Plus" size="sm" />
         </Button>
@@ -797,7 +693,7 @@ function ToolExplorerList({
 
   if (scopedQuery.isLoading)
     return (
-      <div style={{ padding: 20, textAlign: 'center' }}>
+      <div className={styles.stateLoading}>
         <InlineStatus icon="Refresh" compact>
           {uiText('components.loading.9e0a40')}
         </InlineStatus>
@@ -805,7 +701,7 @@ function ToolExplorerList({
     );
   if (scopedQuery.isError)
     return (
-      <div style={{ padding: 12 }}>
+      <div className={styles.stateMessage}>
         <EmptyState
           icon="X"
           title={uiText('connectors.error.8dba36')}
@@ -820,8 +716,8 @@ function ToolExplorerList({
   const hasAny = grouped.packBuckets.length > 0 || grouped.standalone.length > 0;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <div style={{ display: 'flex', gap: 4, padding: '0 14px 8px', flexShrink: 0 }}>
+    <div className={styles.toolListRoot}>
+      <div className={styles.scopeRow}>
         {(
           [
             { id: 'all', label: 'Todas' },
@@ -833,17 +729,8 @@ function ToolExplorerList({
             key={tab.id}
             type="button"
             onClick={() => setScopeFilter(tab.id)}
-            style={{
-              flex: 1,
-              padding: '4px 6px',
-              fontSize: 11,
-              fontWeight: scopeFilter === tab.id ? 600 : 500,
-              borderRadius: 6,
-              border: '1px solid var(--lk-border)',
-              background: scopeFilter === tab.id ? 'var(--lk-accent-soft)' : 'transparent',
-              color: scopeFilter === tab.id ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-              cursor: 'pointer',
-            }}
+            className={styles.scopeButton}
+            data-active={scopeFilter === tab.id}
           >
             {tab.label}
           </button>
@@ -851,7 +738,7 @@ function ToolExplorerList({
       </div>
 
       {!hasAny ? (
-        <div style={{ padding: 12 }}>
+        <div className={styles.stateMessage}>
           <EmptyState icon="Tool" title={uiText('workshop.no.tools.1b1707')} description={uiText('workshop.noToolsInScope')} density="panel" />
         </div>
       ) : (
@@ -859,7 +746,7 @@ function ToolExplorerList({
           {grouped.packBuckets.map((bucket) => {
             const packId = encodeDotAgentsPackId(bucket.scope, bucket.slug);
             return (
-              <div key={bucket.key} style={{ marginBottom: 8 }}>
+              <div key={bucket.key} className={styles.packBucket}>
                 <ResourceListItem
                   id={packId}
                   name={bucket.name}
@@ -872,7 +759,7 @@ function ToolExplorerList({
                   ]}
                   onContextMenu={(event) => onContextMenu(event, packId, bucket.name, false)}
                 />
-                <div style={{ paddingLeft: 10 }}>
+                <div className={styles.packTools}>
                   {bucket.tools.map((tool) => {
                     const def = tool.definition as Record<string, unknown>;
                     const toolId = encodeDotAgentsToolId(tool.scope, tool.packSlug, tool.slug);
@@ -903,7 +790,7 @@ function ToolExplorerList({
           {grouped.standalone.length > 0 ? (
             <div>
               <Text
-                as="div" size={10} weight={700} tone="muted" style={{ padding: '6px 10px 2px', letterSpacing: '0.04em' }}
+                as="div" size={10} weight={700} tone="muted" className={styles.standaloneLabel}
               >
                 {uiText('workshop.standaloneTools')}
               </Text>
@@ -960,7 +847,7 @@ function AgentExplorerList({
 
   if (agentsQuery.isLoading) {
     return (
-      <div style={{ padding: 20, textAlign: 'center' }}>
+      <div className={styles.stateLoading}>
         <InlineStatus icon="Refresh" compact>
           {uiText('components.loading.9e0a40')}
         </InlineStatus>
@@ -970,7 +857,7 @@ function AgentExplorerList({
 
   if (agentsQuery.isError) {
     return (
-      <div style={{ padding: 12 }}>
+      <div className={styles.stateMessage}>
         <EmptyState
           icon="X"
           title={uiText('connectors.error.8dba36')}
@@ -985,7 +872,7 @@ function AgentExplorerList({
 
   if (agents.length === 0) {
     return (
-      <div style={{ padding: 12 }}>
+      <div className={styles.stateMessage}>
         <EmptyState
           icon="Agents"
           title={search ? uiText('code.no.results.44deb7') : uiText('components.no.agents.437fc6')}
@@ -1045,7 +932,7 @@ function AgencyExplorerList({
 
   if (agenciesQuery.isLoading) {
     return (
-      <div style={{ padding: 20, textAlign: 'center' }}>
+      <div className={styles.stateLoading}>
         <InlineStatus icon="Refresh" compact>
           {uiText('components.loading.9e0a40')}
         </InlineStatus>
@@ -1055,7 +942,7 @@ function AgencyExplorerList({
 
   if (agenciesQuery.isError) {
     return (
-      <div style={{ padding: 12 }}>
+      <div className={styles.stateMessage}>
         <EmptyState
           icon="X"
           title={uiText('connectors.error.8dba36')}
@@ -1070,7 +957,7 @@ function AgencyExplorerList({
 
   if (agencies.length === 0) {
     return (
-      <div style={{ padding: 12 }}>
+      <div className={styles.stateMessage}>
         <EmptyState
           icon="Agency"
           title={search ? uiText('code.no.results.44deb7') : uiText('components.no.agencies.0cc9ab')}
@@ -1130,7 +1017,7 @@ function CommandExplorerList({
 
   if (commandsQuery.isLoading) {
     return (
-      <div style={{ padding: 20, textAlign: 'center' }}>
+      <div className={styles.stateLoading}>
         <InlineStatus icon="Refresh" compact>
           {uiText('components.loading.9e0a40')}
         </InlineStatus>
@@ -1140,7 +1027,7 @@ function CommandExplorerList({
 
   if (commandsQuery.isError) {
     return (
-      <div style={{ padding: 12 }}>
+      <div className={styles.stateMessage}>
         <EmptyState
           icon="X"
           title={uiText('connectors.error.8dba36')}
@@ -1155,7 +1042,7 @@ function CommandExplorerList({
 
   if (commands.length === 0) {
     return (
-      <div style={{ padding: 12 }}>
+      <div className={styles.stateMessage}>
         <EmptyState
           icon="Terminal"
           title={search ? uiText('code.no.results.44deb7') : uiText('workshop.no.commands.72d3a6')}
@@ -1196,19 +1083,18 @@ interface ResourceListItemProps {
 
 function ResourceListItem({ id, name, description, isActive, onSelect, badges, onContextMenu }: ResourceListItemProps) {
   return (
-    <div style={{ display: 'flex', alignItems: 'stretch', minWidth: 0 }}>
+    <div className={styles.resourceRow}>
       <button
         type="button"
         aria-pressed={isActive}
         onClick={() => onSelect(id)}
         onContextMenu={onContextMenu}
-        style={{ flex: 1, minWidth: 0, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 3 }}
-        className={`${harnessStyles.workshopItem} ${isActive ? harnessStyles.workshopItemActive : ''}`}
+        className={`${harnessStyles.workshopItem} ${isActive ? harnessStyles.workshopItemActive : ''} ${styles.resourceButton}`}
       >
-        <span style={itemNameStyle}>{name || uiText('components.unnamed.54e5aa')}</span>
-        {description && <span style={itemMetaStyle}>{description}</span>}
+        <span className={styles.itemName}>{name || uiText('components.unnamed.54e5aa')}</span>
+        {description && <span className={styles.itemMeta}>{description}</span>}
         {badges.length > 0 && (
-          <span style={itemBadgeRowStyle}>
+          <span className={styles.itemBadgeRow}>
             {badges.map((badge) => (
               <EditorialBadge key={badge.label} tone={badge.tone ?? 'neutral'}>
                 {badge.label}
@@ -1223,13 +1109,7 @@ function ResourceListItem({ id, name, description, isActive, onSelect, badges, o
           aria-label={uiText('harness.implementation.actions', { name })}
           title={uiText('harness.implementation.actions', { name })}
           onClick={onContextMenu}
-          style={{
-            border: 0,
-            background: 'transparent',
-            color: 'var(--lk-fg-3)',
-            cursor: 'pointer',
-            padding: '0 6px',
-          }}
+          className={styles.rowAction}
         >
           ⋯
         </button>
@@ -1271,11 +1151,11 @@ function ExplorerContextMenu({
   }, [onClose]);
 
   return (
-    <div ref={menuRef} role="menu" aria-label={uiText('components.delete.ee4f5a')} style={{ ...contextMenuStyle, left: x, top: y }}>
+    <div ref={menuRef} role="menu" aria-label={uiText('components.delete.ee4f5a')} className={styles.contextMenu} style={{ left: x, top: y }}>
       <button
         type="button"
         role="menuitem"
-        style={isProtected ? contextMenuItemDisabledStyle : contextMenuItemStyle}
+        className={styles.contextMenuItem}
         disabled={isProtected}
         onClick={isProtected ? undefined : onDelete}
         onMouseOver={(e) => {
@@ -1348,17 +1228,22 @@ function DeleteConfirmDialog({
       }
       footer={
         <>
-          <button type="button" style={dialogCancelBtnStyle} onClick={onCancel} disabled={isPending}>
+          <button type="button" className={`${styles.dialogBtnBase} ${styles.dialogCancelBtn}`} onClick={onCancel} disabled={isPending}>
             {uiText('components.cancel.c111e0')}
           </button>
-          <button type="button" style={dialogDeleteBtnStyle} onClick={onConfirm} disabled={isPending || checkingDependencies || Boolean(dependencyError)}>
+          <button
+            type="button"
+            className={`${styles.dialogBtnBase} ${styles.dialogDeleteBtn}`}
+            onClick={onConfirm}
+            disabled={isPending || checkingDependencies || Boolean(dependencyError)}
+          >
             {isPending ? uiText('workshop.validating.dependencies.d96398') : uiText('components.delete.ee4f5a')}
           </button>
         </>
       }
     >
       <Grid gap={12}>
-        <span style={dialogDescStyle}>
+        <span className={styles.dialogDesc}>
           {type === 'tools'
             ? uiText('workshop.identity.version.and.digest.are.immutable.removal.without.force.8931d2')
             : uiText('workshop.removal.is.blocked.when.workflows.tasks.or.triggers.depend.236a07')}
@@ -1376,11 +1261,7 @@ function DeleteConfirmDialog({
           <div
             role="group"
             aria-label={uiText('workshop.removal.dependencies.e1f421')}
-            style={{
-              maxHeight: 240,
-              overflowY: 'auto',
-              overflowWrap: 'anywhere',
-            }}
+            className={styles.dependencyList}
           >
             {dependencyRows.map((row) => (
               <div key={row.ref}>
@@ -1410,7 +1291,7 @@ function DeleteConfirmDialog({
             ))}
           </div>
         ) : null}
-        {errorMessage ? <span style={{ ...dialogDescStyle, color: 'var(--lk-err)' }}>{errorMessage}</span> : null}
+        {errorMessage ? <span className={styles.dialogError}>{errorMessage}</span> : null}
       </Grid>
     </Dialog>
   );
