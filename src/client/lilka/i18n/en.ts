@@ -2565,5 +2565,6 @@ export const en: Record<string, Message> = {
   'commandPalette.hint.run': 'run',
   'commandPalette.hint.esc': 'esc',
   'commandPalette.hint.close': 'close',
+  'components.breadcrumb.label': 'Breadcrumb',
   'settings.customModels.delete.title': 'Remove custom model',
 };

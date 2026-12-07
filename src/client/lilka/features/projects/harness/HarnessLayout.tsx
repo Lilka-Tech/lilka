@@ -1,6 +1,6 @@
 import { type CSSProperties, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
+import { useAppToast } from '@/client/lilka/components/molecules/Toast/ToastProvider';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { HarnessKnowledgeContent } from '@/client/lilka/features/projects/harness/sections/HarnessKnowledgeContent';
 import { AgencyEditorShell } from '@/client/lilka/features/workshop/editors/agencies/AgencyEditorShell';
@@ -71,7 +71,7 @@ const HARNESS_RESPONSIVE_CSS = `
 `;
 
 export function HarnessLayout() {
-  const { toast, showSuccess, showInfo, showError, hideToast } = useToast();
+  const { success: showSuccess, info: showInfo, error: showError } = useAppToast();
 
   return (
     <main style={rootStyle} aria-label={uiText('harness.name')}>
@@ -92,7 +92,6 @@ export function HarnessLayout() {
         <Route path="workshop/:resourceType/:resourceId/:section" element={<HarnessWorkshopShell toast={{ showSuccess, showInfo, showError }} />} />
         <Route path="*" element={<HarnessRedirect to="resources/agents" />} />
       </Routes>
-      <ToastRenderer toast={toast} hideToast={hideToast} />
     </main>
   );
 }

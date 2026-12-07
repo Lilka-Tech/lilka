@@ -7,10 +7,10 @@ import { trpc } from '@/client/lilka/service';
 type GoalStatus = 'active' | 'paused' | 'blocked' | 'completed' | 'stopped';
 
 const STATUS_STYLES: Record<GoalStatus, CSSProperties> = {
-  active: { background: 'oklch(0.92 0.06 145)', color: 'oklch(0.35 0.1 145)' },
-  paused: { background: 'oklch(0.92 0.08 85)', color: 'oklch(0.4 0.12 85)' },
-  blocked: { background: 'oklch(0.92 0.06 25)', color: 'oklch(0.4 0.12 25)' },
-  completed: { background: 'oklch(0.92 0.06 145)', color: 'oklch(0.35 0.1 145)' },
+  active: { background: 'var(--lk-ok-soft)', color: 'var(--lk-ok)' },
+  paused: { background: 'var(--lk-run-soft)', color: 'var(--lk-run)' },
+  blocked: { background: 'var(--lk-err-soft)', color: 'var(--lk-err)' },
+  completed: { background: 'var(--lk-ok-soft)', color: 'var(--lk-ok)' },
   stopped: { background: 'var(--lk-bg-2)', color: 'var(--lk-fg-3)' },
 };
 
@@ -86,7 +86,7 @@ export function GoalBar({ conversationId, isGenerating = false }: GoalBarProps) 
         </span>
         <span style={metaStyle}>{uiText('goal.turns', { value0: String(goal.turns) })}</span>
         {goal.pauseReason && <span style={metaStyle}>· {goal.pauseReason}</span>}
-        {update.isError && <span style={{ ...metaStyle, color: 'var(--lk-err, #b42318)' }}>{update.error.message}</span>}
+        {update.isError && <span style={{ ...metaStyle, color: 'var(--lk-err)' }}>{update.error.message}</span>}
         <div style={actionsStyle}>
           {(status === 'active' || status === 'paused' || status === 'blocked') && (
             <Button size="sm" variant="ghost" disabled={pending} onClick={() => setStatus(status === 'active' ? 'paused' : 'active')}>

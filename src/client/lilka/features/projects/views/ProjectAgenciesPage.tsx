@@ -16,7 +16,6 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
-import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
 import { ResourceListItem } from '@/client/lilka/components/shells/ResourceExplorer';
 import { WorkspaceShellOrFrame } from '@/client/lilka/components/shells/WorkspaceShell';
@@ -146,7 +145,6 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { projectId, scope, isProjectLoading, isEntitiesLoading } = useActiveProject();
-  const { toast, hideToast } = useToast();
   const { agenciesSidebarHidden, workLeftSidebarHidden, sidebarWidths, setSidebarWidth } = useWorkspaceChrome();
   const { mode } = useAppMode();
   // Inside the project work layout (hideContextNav), the unified left-sidebar
@@ -567,8 +565,6 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
           ) : null}
         </section>
       </main>
-
-      <ToastRenderer toast={toast} hideToast={hideToast} />
     </WorkspaceShellOrFrame>
   );
 }

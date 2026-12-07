@@ -745,15 +745,6 @@ body {
   height: 100%;
 }
 
-@keyframes lkCatalogSkeletonSweep {
-  0% {
-    background-position: 120% 0;
-  }
-  100% {
-    background-position: -40% 0;
-  }
-}
-
 /* Single-line generation status phrase: a sweeping shimmer (Claude Code / Codex
    style) with a gentle crossfade when the phrase changes. Motion is disabled in
    reduced-motion mode via the data-motion attribute and the global media guard,

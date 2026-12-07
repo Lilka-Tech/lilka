@@ -590,13 +590,13 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
               height: 44,
               borderRadius: 10,
               background: color,
-              color: '#fff',
+              color: 'var(--lk-on-accent)',
               display: 'grid',
               placeItems: 'center',
               fontSize: 24,
               fontFamily: 'var(--lk-ff-mono)',
               flexShrink: 0,
-              border: '1px solid rgba(0,0,0,0.05)',
+              border: '1px solid color-mix(in oklab, var(--lk-fg) 5%, transparent)',
             }}
           >
             {avatar}
@@ -623,9 +623,9 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                   onClick={() => changeKind(kind)}
                   style={{
                     ...typeButtonStyle,
-                    background: stepKind === kind ? 'oklch(0.95 0.03 300)' : typeButtonStyle.background,
-                    color: stepKind === kind ? 'oklch(0.58 0.16 300)' : typeButtonStyle.color,
-                    borderColor: stepKind === kind ? 'oklch(0.58 0.16 300)' : 'var(--lk-border)',
+                    background: stepKind === kind ? 'var(--lk-accent-soft)' : typeButtonStyle.background,
+                    color: stepKind === kind ? 'var(--lk-accent)' : typeButtonStyle.color,
+                    borderColor: stepKind === kind ? 'var(--lk-accent)' : 'var(--lk-border)',
                   }}
                 >
                   {stepKindLabel(kind)}

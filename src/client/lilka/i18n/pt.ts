@@ -6616,5 +6616,6 @@ export const pt: Record<string, Message> = {
   'commandPalette.hint.run': 'executar',
   'commandPalette.hint.esc': 'esc',
   'commandPalette.hint.close': 'fechar',
+  'components.breadcrumb.label': 'Navegação estrutural',
   'settings.customModels.delete.title': 'Remover modelo personalizado',
 };

@@ -3,6 +3,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { t as uiText } from '@/client/lilka/i18n';
 import styles from './editorialShells.module.css';
+import { PageBreadcrumbs, PageHeader } from './pageHeader';
 
 const ContentLandmarkContext = createContext(false);
 
@@ -16,18 +17,6 @@ const shellStyle: CSSProperties = {
   flexDirection: 'column',
   overflow: 'hidden',
   background: 'transparent',
-};
-
-const breadcrumbStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 4,
-  padding: '4px 16px',
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  flexShrink: 0,
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
 };
 
 const breadcrumbSepStyle: CSSProperties = {
@@ -217,44 +206,32 @@ export function ContentShell({
     <ContentLandmarkContext.Provider value={true}>
       <div style={shellStyle} className={editorial ? styles.contentShell : undefined}>
         {/* Breadcrumb */}
-        {!hideHeader && !hideBreadcrumb && !editorial && (
-          <nav style={breadcrumbStyle} aria-label="Breadcrumb">
-            {breadcrumbs.map((segment, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: breadcrumb segments may repeat, index ensures uniqueness
-              <span key={i}>
-                {i > 0 && <span style={breadcrumbSepStyle}> › </span>}
-                <span style={i === breadcrumbs.length - 1 ? { color: 'var(--lk-fg-2)', fontWeight: 600 } : undefined}>{segment}</span>
-              </span>
-            ))}
-          </nav>
-        )}
+        {!hideHeader && !hideBreadcrumb && !editorial && <PageBreadcrumbs segments={breadcrumbs} />}
 
         {/* Header */}
-        {!hideHeader && (
-          <header
-            style={editorial ? { ...headerStyle, padding: undefined, background: undefined } : headerStyle}
-            className={editorial ? styles.contentHeader : undefined}
-          >
+        {!hideHeader && !editorial && (
+          <PageHeader icon={icon as IconName | undefined} title={title} description={description ?? undefined} actions={headerActions} />
+        )}
+        {!hideHeader && editorial && (
+          <header style={{ ...headerStyle, padding: undefined, background: undefined }} className={styles.contentHeader}>
             <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
-              {editorial && (
-                <nav className={styles.contentContext} aria-label="Breadcrumb">
-                  {breadcrumbs.map((segment, i) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: breadcrumb segments may repeat, index keeps each occurrence addressable
-                    <span key={`${segment}-${i}`}>
-                      {i > 0 ? <span style={breadcrumbSepStyle}> › </span> : null}
-                      <span>{segment}</span>
-                    </span>
-                  ))}
-                </nav>
-              )}
+              <nav className={styles.contentContext} aria-label="Breadcrumb">
+                {breadcrumbs.map((segment, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: breadcrumb segments may repeat, index keeps each occurrence addressable
+                  <span key={`${segment}-${i}`}>
+                    {i > 0 ? <span style={breadcrumbSepStyle}> › </span> : null}
+                    <span>{segment}</span>
+                  </span>
+                ))}
+              </nav>
               <div style={headerLeftStyle}>
                 {icon && <Icon name={icon as IconName} size="md" style={{ flexShrink: 0, color: 'var(--lk-fg-2)' }} />}
-                <h1 style={editorial ? { ...headerNameStyle, fontSize: undefined } : headerNameStyle} className={editorial ? styles.contentTitle : undefined}>
+                <h1 style={{ ...headerNameStyle, fontSize: undefined }} className={styles.contentTitle}>
                   {title}
                 </h1>
               </div>
               {description && (
-                <p style={headerDescStyle} className={editorial ? styles.contentDescription : undefined}>
+                <p style={headerDescStyle} className={styles.contentDescription}>
                   {description}
                 </p>
               )}

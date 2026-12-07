@@ -1,6 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { PageBreadcrumbs, PageHeader } from '@/client/lilka/components/shells/pageHeader';
 import { t as uiText } from '@/client/lilka/i18n';
 import styles from './HarnessEditorial.module.css';
 import { HARNESS_CATEGORIES, type HarnessCategory, type HarnessSectionDef } from './harness.types';
@@ -13,68 +12,6 @@ const shellStyle: CSSProperties = {
   flexDirection: 'column',
   overflow: 'hidden',
   background: 'var(--lk-bg-2)',
-};
-
-const _breadcrumbStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 4,
-  padding: '8px 20px',
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  flexShrink: 0,
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-};
-
-const breadcrumbSepStyle: CSSProperties = {
-  opacity: 0.5,
-};
-
-const headerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'flex-start',
-  justifyContent: 'space-between',
-  gap: 16,
-  padding: '16px 20px 12px',
-  flexShrink: 0,
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-};
-
-const headerLeftStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  minWidth: 0,
-  flex: 1,
-};
-
-const headerNameStyle: CSSProperties = {
-  fontSize: 16,
-  fontWeight: 700,
-  color: 'var(--lk-fg)',
-  lineHeight: 1.3,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const headerDescStyle: CSSProperties = {
-  fontSize: 12,
-  color: 'var(--lk-fg-3)',
-  lineHeight: 1.4,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  marginTop: 2,
-};
-
-const headerRightStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  flexShrink: 0,
 };
 
 const contentStyle: CSSProperties = {
@@ -131,42 +68,37 @@ export function HarnessContentShell({
 
   return (
     <div style={shellStyle} className={styles.shell}>
-      <header style={{ ...headerStyle, padding: undefined, background: undefined }} className={styles.header}>
-        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
-          <nav className={styles.context} aria-label="Breadcrumb">
-            <span>Harness</span>
-            <span style={breadcrumbSepStyle}>›</span>
-            <span>{categoryConfig?.label ?? category}</span>
-            <span style={breadcrumbSepStyle}>›</span>
-            <span>{section.label}</span>
-          </nav>
-          <div style={headerLeftStyle}>
-            <Icon name={section.icon as IconName} size="md" style={{ flexShrink: 0, color: 'var(--lk-fg-2)' }} />
-            <h1 style={{ ...headerNameStyle, fontSize: undefined }} className={styles.title}>
-              {section.label}
-            </h1>
-          </div>
-          {description && <p style={headerDescStyle}>{description}</p>}
-          {sectionOptions.length > 1 && onSectionSelect ? (
-            <select
-              className={`${styles.mobileSectionSelect} ${showSectionPicker ? styles.sectionPickerVisible : ''} lk-select lk-control-compact`}
-              value={section.id}
-              onChange={(event) => {
-                const target = sectionOptions.find((option) => option.id === event.target.value);
-                if (target) onSectionSelect(target);
-              }}
-              aria-label={uiText('projects.select.section.of.eae7b8', { value0: categoryConfig?.label ?? category })}
-            >
-              {sectionOptions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          ) : null}
-        </div>
-        {headerActions && <div style={headerRightStyle}>{headerActions}</div>}
-      </header>
+      <PageHeader
+        beforeTitle={
+          <PageBreadcrumbs
+            segments={['Harness', categoryConfig?.label ?? category, section.label]}
+            style={{ padding: 0, border: 0, background: 'transparent' }}
+          />
+        }
+        icon={section.icon as Parameters<typeof PageHeader>[0]['icon']}
+        title={section.label}
+        description={description}
+        actions={headerActions}
+        className={styles.header}
+      >
+        {sectionOptions.length > 1 && onSectionSelect ? (
+          <select
+            className={`${styles.mobileSectionSelect} ${showSectionPicker ? styles.sectionPickerVisible : ''} lk-select lk-control-compact`}
+            value={section.id}
+            onChange={(event) => {
+              const target = sectionOptions.find((option) => option.id === event.target.value);
+              if (target) onSectionSelect(target);
+            }}
+            aria-label={uiText('projects.select.section.of.eae7b8', { value0: categoryConfig?.label ?? category })}
+          >
+            {sectionOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        ) : null}
+      </PageHeader>
 
       {/* Content */}
       {flush ? (

@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { FeatureErrorBoundary } from '@/client/lilka/components/molecules/FeatureErrorBoundary';
+import { ToastProvider } from '@/client/lilka/components/molecules/Toast/ToastProvider';
 import { APP_MODES, type AppMode, AppModeProvider, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
 import { WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChromeContext';
@@ -225,126 +226,128 @@ function AppShellRoutes() {
 
   return (
     <CommandPaletteProvider>
-      <DefaultCommandPaletteCommands />
-      <AppStartupRedirect />
-      <ModeRouteSync />
-      <RecordingNavigationGuard />
-      {recordingModalOpen ? <RecordingSetupModal onClose={() => setRecordingModalOpen(false)} /> : null}
-      <InboxModal isOpen={inboxModalOpen} onClose={() => setInboxModalOpen(false)} />
-      <div className="lk-shell" style={shellStyle}>
-        <AutoUpdateNotice />
-        <AppModeRail />
-        <div style={routeContainerStyle}>
-          <Routes>
-            {/* Projects — the central hub */}
-            <Route
-              path="/projects"
-              element={
-                <FeatureErrorBoundary feature="Projects">
-                  <Suspense fallback={<RouteFallback title={uiText('components.opening.projects.186996')} />}>
-                    <ProjectsPage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
-            <Route
-              path="/projects/:projectId/*"
-              element={
-                <FeatureErrorBoundary feature="Project Workspace">
-                  <Suspense fallback={<RouteFallback title={uiText('layouts.opening.project.workspace.204e49')} />}>
-                    <ProjectWorkspaceLayout />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
+      <ToastProvider>
+        <DefaultCommandPaletteCommands />
+        <AppStartupRedirect />
+        <ModeRouteSync />
+        <RecordingNavigationGuard />
+        {recordingModalOpen ? <RecordingSetupModal onClose={() => setRecordingModalOpen(false)} /> : null}
+        <InboxModal isOpen={inboxModalOpen} onClose={() => setInboxModalOpen(false)} />
+        <div className="lk-shell" style={shellStyle}>
+          <AutoUpdateNotice />
+          <AppModeRail />
+          <div style={routeContainerStyle}>
+            <Routes>
+              {/* Projects — the central hub */}
+              <Route
+                path="/projects"
+                element={
+                  <FeatureErrorBoundary feature="Projects">
+                    <Suspense fallback={<RouteFallback title={uiText('components.opening.projects.186996')} />}>
+                      <ProjectsPage />
+                    </Suspense>
+                  </FeatureErrorBoundary>
+                }
+              />
+              <Route
+                path="/projects/:projectId/*"
+                element={
+                  <FeatureErrorBoundary feature="Project Workspace">
+                    <Suspense fallback={<RouteFallback title={uiText('layouts.opening.project.workspace.204e49')} />}>
+                      <ProjectWorkspaceLayout />
+                    </Suspense>
+                  </FeatureErrorBoundary>
+                }
+              />
 
-            {/* Console now lives inside the projects hub (?view=console). Old routes redirect. */}
-            <Route path="/console/:category/:section" element={<LegacyConsoleRedirect />} />
-            <Route path="/console/*" element={<Navigate to={projectsHubPath('console')} replace />} />
-            <Route path="/settings/:section" element={<LegacySettingsRedirect />} />
-            <Route path="/settings" element={<Navigate to={personalSettingsPath('account')} replace />} />
-            <Route
-              path="/marketplace/*"
-              element={
-                <FeatureErrorBoundary feature="Marketplace">
-                  <Suspense fallback={<RouteFallback title={uiText('components.opening.marketplace.3afd23')} />}>
-                    <MarketPage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
-            <Route
-              path="/logs/*"
-              element={
-                <FeatureErrorBoundary feature="Logs">
-                  <Suspense fallback={<RouteFallback title={uiText('components.opening.logs.f6b764')} />}>
-                    <LogsPage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
-            <Route
-              path="/inbox"
-              element={
-                <FeatureErrorBoundary feature="Inbox">
-                  <InboxPage />
-                </FeatureErrorBoundary>
-              }
-            />
-            <Route path="/workshop/*" element={<Navigate to="/projects" replace />} />
-            <Route
-              path="/connectors/*"
-              element={
-                <FeatureErrorBoundary feature="Connectors">
-                  <Suspense fallback={<RouteFallback title={uiText('components.opening.connectors.ae07cf')} />}>
-                    <ConnectorsPage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
-            {/* Lilka Cloud console retired — managed from the harness Subscription settings section. */}
-            <Route path="/cloud" element={<Navigate to="/projects" replace />} />
-            <Route path="/cloud/*" element={<Navigate to="/projects" replace />} />
-            <Route
-              path="/login"
-              element={
-                <FeatureErrorBoundary feature="Login">
-                  <LoginPage />
-                </FeatureErrorBoundary>
-              }
-            />
+              {/* Console now lives inside the projects hub (?view=console). Old routes redirect. */}
+              <Route path="/console/:category/:section" element={<LegacyConsoleRedirect />} />
+              <Route path="/console/*" element={<Navigate to={projectsHubPath('console')} replace />} />
+              <Route path="/settings/:section" element={<LegacySettingsRedirect />} />
+              <Route path="/settings" element={<Navigate to={personalSettingsPath('account')} replace />} />
+              <Route
+                path="/marketplace/*"
+                element={
+                  <FeatureErrorBoundary feature="Marketplace">
+                    <Suspense fallback={<RouteFallback title={uiText('components.opening.marketplace.3afd23')} />}>
+                      <MarketPage />
+                    </Suspense>
+                  </FeatureErrorBoundary>
+                }
+              />
+              <Route
+                path="/logs/*"
+                element={
+                  <FeatureErrorBoundary feature="Logs">
+                    <Suspense fallback={<RouteFallback title={uiText('components.opening.logs.f6b764')} />}>
+                      <LogsPage />
+                    </Suspense>
+                  </FeatureErrorBoundary>
+                }
+              />
+              <Route
+                path="/inbox"
+                element={
+                  <FeatureErrorBoundary feature="Inbox">
+                    <InboxPage />
+                  </FeatureErrorBoundary>
+                }
+              />
+              <Route path="/workshop/*" element={<Navigate to="/projects" replace />} />
+              <Route
+                path="/connectors/*"
+                element={
+                  <FeatureErrorBoundary feature="Connectors">
+                    <Suspense fallback={<RouteFallback title={uiText('components.opening.connectors.ae07cf')} />}>
+                      <ConnectorsPage />
+                    </Suspense>
+                  </FeatureErrorBoundary>
+                }
+              />
+              {/* Lilka Cloud console retired — managed from the harness Subscription settings section. */}
+              <Route path="/cloud" element={<Navigate to="/projects" replace />} />
+              <Route path="/cloud/*" element={<Navigate to="/projects" replace />} />
+              <Route
+                path="/login"
+                element={
+                  <FeatureErrorBoundary feature="Login">
+                    <LoginPage />
+                  </FeatureErrorBoundary>
+                }
+              />
 
-            {/* Shared conversation */}
-            <Route
-              path="/share/:token"
-              element={
-                <Suspense fallback={<RouteFallback title={uiText('layouts.opening.shared.conversation.2d419f')} />}>
-                  <SharedConversationPage />
-                </Suspense>
-              }
-            />
+              {/* Shared conversation */}
+              <Route
+                path="/share/:token"
+                element={
+                  <Suspense fallback={<RouteFallback title={uiText('layouts.opening.shared.conversation.2d419f')} />}>
+                    <SharedConversationPage />
+                  </Suspense>
+                }
+              />
 
-            {/* Legacy redirects — all work routes redirect to projects */}
-            <Route path="/chat/*" element={<Navigate to="/projects" replace />} />
-            <Route path="/code/*" element={<Navigate to="/projects" replace />} />
-            <Route path="/cowork/*" element={<Navigate to="/projects" replace />} />
-            <Route path="/agents/*" element={<Navigate to="/projects" replace />} />
-            <Route path="/agencies/*" element={<Navigate to="/projects" replace />} />
-            <Route path="/agent-stack/*" element={<Navigate to="/console" replace />} />
-            <Route path="/vault/*" element={<Navigate to="/console" replace />} />
-            <Route path="/market/*" element={<Navigate to="/marketplace" replace />} />
-            <Route path="/studio/*" element={<Navigate to="/projects" replace />} />
-            <Route path="/scout/*" element={<Navigate to="/projects" replace />} />
-            <Route path="/forge/*" element={<Navigate to="/projects" replace />} />
-            <Route path="/foundation" element={<Navigate to="/console" replace />} />
-            <Route path="/molecules" element={<Navigate to="/console" replace />} />
-            <Route path="/prompts/*" element={<Navigate to="/console" replace />} />
-            <Route path="/browser/*" element={<Navigate to="/console" replace />} />
-            <Route path="/" element={<Navigate to="/projects" replace />} />
-            <Route path="*" element={<Navigate to="/projects" replace />} />
-          </Routes>
+              {/* Legacy redirects — all work routes redirect to projects */}
+              <Route path="/chat/*" element={<Navigate to="/projects" replace />} />
+              <Route path="/code/*" element={<Navigate to="/projects" replace />} />
+              <Route path="/cowork/*" element={<Navigate to="/projects" replace />} />
+              <Route path="/agents/*" element={<Navigate to="/projects" replace />} />
+              <Route path="/agencies/*" element={<Navigate to="/projects" replace />} />
+              <Route path="/agent-stack/*" element={<Navigate to="/console" replace />} />
+              <Route path="/vault/*" element={<Navigate to="/console" replace />} />
+              <Route path="/market/*" element={<Navigate to="/marketplace" replace />} />
+              <Route path="/studio/*" element={<Navigate to="/projects" replace />} />
+              <Route path="/scout/*" element={<Navigate to="/projects" replace />} />
+              <Route path="/forge/*" element={<Navigate to="/projects" replace />} />
+              <Route path="/foundation" element={<Navigate to="/console" replace />} />
+              <Route path="/molecules" element={<Navigate to="/console" replace />} />
+              <Route path="/prompts/*" element={<Navigate to="/console" replace />} />
+              <Route path="/browser/*" element={<Navigate to="/console" replace />} />
+              <Route path="/" element={<Navigate to="/projects" replace />} />
+              <Route path="*" element={<Navigate to="/projects" replace />} />
+            </Routes>
+          </div>
         </div>
-      </div>
+      </ToastProvider>
     </CommandPaletteProvider>
   );
 }

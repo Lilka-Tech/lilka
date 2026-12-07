@@ -1,7 +1,7 @@
-import { Pencil, Plus, Terminal, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { EditorialBadge, EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
@@ -60,7 +60,8 @@ export function HarnessCommandsContent() {
         description={uiText('projects.create.a.reusable.shortcut.for.this.project.s.agents.ef2a95')}
         actions={
           <Button size="sm" variant="primary" disabled={!draft.name.trim() || !draft.description.trim() || create.isPending} onClick={handleCreate}>
-            <Plus size={13} /> {create.isPending ? uiText('components.creating.64356c') : uiText('projects.create.command.1538a5')}
+            <Icon name="Plus" style={{ width: 13, height: 13 }} />{' '}
+            {create.isPending ? uiText('components.creating.64356c') : uiText('projects.create.command.1538a5')}
           </Button>
         }
       >
@@ -112,7 +113,7 @@ export function HarnessCommandsContent() {
         />
       ) : commands.length === 0 ? (
         <EmptyState
-          icon={Terminal}
+          icon="Terminal"
           title={uiText('projects.no.commands.in.this.project.cdc5f7')}
           description={uiText('projects.use.the.form.above.to.create.this.project.s.dd53bb')}
           density="panel"
@@ -151,7 +152,7 @@ export function HarnessCommandsContent() {
                   ) : (
                     <div className={editorialStyles.rowItemText} style={{ flex: '1 1 240px' }}>
                       <div className={editorialStyles.panelTitleRow}>
-                        <Terminal size={13} style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+                        <Icon name="Terminal" style={{ width: 13, height: 13, color: 'var(--lk-fg-3)', flexShrink: 0 }} />
                         <span className={editorialStyles.rowItemTitle}>/{command.name}</span>
                       </div>
                       <span style={{ fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>{command.description}</span>
@@ -190,10 +191,10 @@ export function HarnessCommandsContent() {
                           {uiText('harness.implementation.ui.24')}
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => setEditing(command)}>
-                          <Pencil size={13} /> {uiText('chat.edit.2b5f23')}
+                          <Icon name="Pencil" style={{ width: 13, height: 13 }} /> {uiText('chat.edit.2b5f23')}
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => setPendingDelete(command)} disabled={remove.isPending}>
-                          <Trash2 size={13} /> {uiText('chat.delete.8e7c13')}
+                          <Icon name="Trash" style={{ width: 13, height: 13 }} /> {uiText('chat.delete.8e7c13')}
                         </Button>
                       </>
                     )}

@@ -1,4 +1,3 @@
-import { Sparkles } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -315,7 +314,7 @@ function ImprovementsWorkspace({
 
             {!isLoading && proposals.length === 0 ? (
               <EmptyState
-                icon={Sparkles}
+                icon="Sparkles"
                 title={uiText('console.no.proposals.cfa64a')}
                 description={uiText('console.when.improvement.manager.submits.a.proposal.for.review.it.12955f')}
                 density="inline"

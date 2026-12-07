@@ -35,5 +35,8 @@ for (const surface of SURFACES) {
     expect(result.unlabeledButtons).toEqual([]);
     expect(result.unlabeledControls).toEqual([]);
     expect(result.mislabelledDialogs).toEqual([]);
+    // Visual regression of the same surface: chrome, spacing and type scale.
+    const name = surface.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'projects';
+    await expect(page).toHaveScreenshot(`surface-${name}.png`, { animations: 'disabled', maxDiffPixelRatio: 0.02 });
   });
 }

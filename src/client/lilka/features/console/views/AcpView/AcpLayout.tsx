@@ -1,4 +1,3 @@
-import { Cpu } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -277,7 +276,7 @@ export function AcpLayout() {
         )}
         {showEmptyState ? (
           <EmptyState
-            icon={Cpu}
+            icon="Model"
             title={uiText('components.configure.an.acp.provider.0dfc8b')}
             description={uiText('console.choose.an.agent.from.the.official.registry.claude.codex.0f91d2')}
             density="fill"

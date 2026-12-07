@@ -102,8 +102,8 @@ function LiveProgressPane({ lane, compact = false, fill = false }: { lane: LiveP
         flex: fill ? 1 : undefined,
         minHeight: fill ? 0 : undefined,
         flexDirection: 'column',
-        border: '1px solid color-mix(in oklab, #f4f4f5 15%, transparent)',
-        background: '#111114',
+        border: '1px solid color-mix(in oklab, var(--lk-fg) 15%, transparent)',
+        background: 'var(--lk-bg-solid)',
         borderRadius: 8,
         overflow: 'hidden',
         minWidth: 0,
@@ -117,8 +117,8 @@ function LiveProgressPane({ lane, compact = false, fill = false }: { lane: LiveP
           minWidth: 0,
           padding: compact ? '7px 9px' : '8px 10px',
           borderBottom: '1px solid var(--lk-border)',
-          background: '#18181c',
-          color: '#f4f4f5',
+          background: 'var(--lk-bg-2-solid)',
+          color: 'var(--lk-fg)',
         }}
       >
         <span
@@ -154,7 +154,7 @@ function LiveProgressPane({ lane, compact = false, fill = false }: { lane: LiveP
           fontFamily: 'var(--lk-ff-mono)',
           fontSize: compact ? 11 : 11.5,
           lineHeight: 1.65,
-          color: '#f4f4f5',
+          color: 'var(--lk-fg)',
         }}
       >
         {lane.lines.length === 0 ? (
@@ -257,8 +257,8 @@ const consoleShellStyle: CSSProperties = {
   flexDirection: 'column',
   overflow: 'hidden',
   borderRadius: 9,
-  background: '#111114',
-  color: '#f4f4f5',
+  background: 'var(--lk-bg-solid)',
+  color: 'var(--lk-fg)',
 };
 const consoleStatusStyle: CSSProperties = {
   display: 'flex',
@@ -266,8 +266,8 @@ const consoleStatusStyle: CSSProperties = {
   gap: 8,
   minHeight: 36,
   padding: '0 12px',
-  borderBottom: '1px solid color-mix(in oklab, #f4f4f5 14%, transparent)',
-  background: '#18181c',
+  borderBottom: '1px solid color-mix(in oklab, var(--lk-fg) 14%, transparent)',
+  background: 'var(--lk-bg-2-solid)',
   fontFamily: 'var(--lk-ff-mono)',
   fontSize: 11.5,
   fontWeight: 600,

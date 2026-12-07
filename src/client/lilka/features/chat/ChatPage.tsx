@@ -7,7 +7,7 @@ import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog
 import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/GlobalWorkspaceNotice';
 import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
 import { StreamingIndicator } from '@/client/lilka/components/molecules/StreamingIndicator/StreamingIndicator';
-import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
+import { useAppToast } from '@/client/lilka/components/molecules/Toast/ToastProvider';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg/UserMsg';
 import { WorkspaceShellOrFrame } from '@/client/lilka/components/shells/WorkspaceShell';
 import { resolveLocalApiUrl } from '@/client/lilka/config';
@@ -385,7 +385,7 @@ export function ChatPage({
   const isLoadingSidebarConversations = projectScope ? isLoadingProjectConversations : isLoadingGlobalConversations;
   const isFetchingConversations = projectScope ? isFetchingProject : isFetchingGlobal;
   const conversationsError = projectScope ? projectConversationsError : globalConversationsError;
-  const { toast, showInfo, showError, showSuccess, hideToast } = useToast();
+  const toast = useAppToast();
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, {
     enabled: !projectScope && isWorkspaceSurfaceActive,
     staleTime: CHAT_REFERENCE_DATA_STALE_TIME_MS,
@@ -414,19 +414,19 @@ export function ChatPage({
     (agentId: string) => {
       setSelectedAgentId(agentId);
       setNewAgentOpen(false);
-      showSuccess(uiText('agents.agent.created.1fabf1'));
+      toast.success(uiText('agents.agent.created.1fabf1'));
       void utils.agentRouter.queryAgents.invalidate();
     },
-    [setSelectedAgentId, showSuccess, utils.agentRouter.queryAgents],
+    [setSelectedAgentId, toast, utils.agentRouter.queryAgents],
   );
   const handleAgentImported = useCallback(
     (agentId: string) => {
       setSelectedAgentId(agentId);
       setImportAgentOpen(false);
-      showSuccess(uiText('chat.agent.imported.29443c'));
+      toast.success(uiText('chat.agent.imported.29443c'));
       void utils.agentRouter.queryAgents.invalidate();
     },
-    [setSelectedAgentId, showSuccess, utils.agentRouter.queryAgents],
+    [setSelectedAgentId, toast, utils.agentRouter.queryAgents],
   );
   const chatWorktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery(
     {
@@ -707,13 +707,13 @@ export function ChatPage({
       .catch((error) => {
         if (!disposed) {
           setFailedAgentBinding(active.id);
-          showError(error instanceof Error ? error.message : String(error));
+          toast.error(error instanceof Error ? error.message : String(error));
         }
       });
     return () => {
       disposed = true;
     };
-  }, [active, agents, failedAgentBinding, projectScope, selectedAgentId, showError, utils]);
+  }, [active, agents, failedAgentBinding, projectScope, selectedAgentId, toast, utils]);
 
   useEffect(() => {
     if (activeKind === ConversationKind.AGENT && activeTargetId) {
@@ -728,14 +728,14 @@ export function ChatPage({
     async (agentId: string, text: string, attachments: ChatComposerAttachment[], command?: CommandInvocation) => {
       const selectedAgent = agents.find((agent) => agent.id === agentId) ?? null;
       if (!selectedAgent) {
-        showError(uiText('chat.the.selected.agent.is.unavailable.c765fe'));
+        toast.error(uiText('chat.the.selected.agent.is.unavailable.c765fe'));
         return;
       }
 
-      const uploaded = await uploadAttachments(attachments, showError);
+      const uploaded = await uploadAttachments(attachments, toast.error);
       if (attachments.length > 0 && uploaded.length === 0 && text.trim().length === 0) return;
       if (uploaded.length < attachments.length) {
-        showInfo(
+        toast.info(
           uiText('chat.attachment.s.failed.to.upload.a10a5e', {
             value0: attachments.length - uploaded.length,
           }),
@@ -787,20 +787,19 @@ export function ChatPage({
       setActiveConversationId,
       setIsDraftOpen,
       setPendingInitialSend,
-      showError,
-      showInfo,
+      toast,
     ],
   );
 
   const handleStartDraftSend = useCallback(
     async (text: string, attachments: ChatComposerAttachment[], target?: AgentAgencyPickerValue | null, command?: CommandInvocation) => {
       if (!target || target.kind !== 'agent') {
-        showError(uiText('chat.choose.an.agent.to.start.the.conversation.9842d3'));
+        toast.error(uiText('chat.choose.an.agent.to.start.the.conversation.9842d3'));
         return;
       }
       await startAgentConversation(target.id, text, attachments, command);
     },
-    [showError, startAgentConversation],
+    [toast, startAgentConversation],
   );
 
   const handleStartAgentDraft = useCallback(() => {
@@ -884,12 +883,12 @@ export function ChatPage({
       {
         onSuccess: () => {
           if (activeConversationId === target.id) setActiveConversationId(null);
-          showInfo(uiText('chat.conversation.deleted.057296'));
+          toast.info(uiText('chat.conversation.deleted.057296'));
         },
-        onError: (err) => showError(err.message ?? uiText('chat.could.not.delete.the.conversation.466186')),
+        onError: (err) => toast.error(err.message ?? uiText('chat.could.not.delete.the.conversation.466186')),
       },
     );
-  }, [activeConversationId, deleteConversationTarget, remove, setActiveConversationId, showError, showInfo]);
+  }, [activeConversationId, deleteConversationTarget, remove, setActiveConversationId, toast]);
 
   const handleImportMarkdownConfirm = useCallback(
     (payload: ImportChatMarkdownPayload) => {
@@ -911,7 +910,7 @@ export function ChatPage({
             setImportChatError(null);
             setCreatedConversation(created as unknown as ClientConversationListItem);
             handleSelectConversation(created.id);
-            showSuccess(uiText('chat.importMarkdown.success'));
+            toast.success(uiText('chat.importMarkdown.success'));
           },
           onError: (err) => {
             setImportChatError(err.message ?? uiText('chat.importMarkdown.errorFailed'));
@@ -919,7 +918,7 @@ export function ChatPage({
         },
       );
     },
-    [handleSelectConversation, importMarkdown, projectScope, showSuccess],
+    [handleSelectConversation, importMarkdown, projectScope, toast],
   );
 
   const handleRenameConfirm = (nextTitle: string) => {
@@ -930,7 +929,7 @@ export function ChatPage({
       {
         onSuccess: () => {
           setRenameTarget(null);
-          showSuccess(uiText('chat.conversation.renamed.937495'));
+          toast.success(uiText('chat.conversation.renamed.937495'));
         },
         onError: (err) => setRenameError(err.message ?? uiText('chat.could.not.rename.371508')),
       },
@@ -1094,9 +1093,9 @@ export function ChatPage({
           key={active.id}
           conversation={active}
           surfaceActive={isWorkspaceSurfaceActive}
-          onToastInfo={showInfo}
-          onToastError={showError}
-          onToastSuccess={showSuccess}
+          onToastInfo={toast.info}
+          onToastError={toast.error}
+          onToastSuccess={toast.success}
           onManageAgent={handleManageAgent}
           selectedAgentId={selectedAgentId}
           onSelectedAgentChange={setSelectedAgentId}
@@ -1161,12 +1160,11 @@ export function ChatPage({
           </SidebarSlide>
         ) : null}
       </div>
-      <ToastRenderer toast={toast} hideToast={hideToast} />
       <ShareDialog
         isOpen={Boolean(shareConversationId)}
         conversationId={shareConversationId ?? ''}
         onClose={() => setShareConversationId(null)}
-        onToast={showSuccess}
+        onToast={toast.success}
       />
       <RenameDialog
         isOpen={Boolean(renameTarget)}
