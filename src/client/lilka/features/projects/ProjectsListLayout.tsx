@@ -32,6 +32,7 @@ import { trpc } from '@/client/lilka/service';
 import { NewProjectDialog } from './components/NewProjectDialog';
 import { projectSyncOrchestrator } from './sync/ProjectSyncOrchestrator';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type ProjectsView = ProjectsHubView;
 
@@ -212,20 +213,21 @@ function ProjectCard({
             {name}
           </span>
           {isDefaultProject && (
-            <span
+            <Text
+              as="span"
+              size={12}
+              tone="muted"
+              leading={1.4}
               style={{
                 display: 'block',
                 marginTop: 2,
-                color: 'var(--lk-fg-3)',
-                fontSize: 12,
-                lineHeight: 1.4,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
               }}
             >
               Default Project
-            </span>
+            </Text>
           )}
         </span>
       </button>

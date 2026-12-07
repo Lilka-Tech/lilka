@@ -5,6 +5,8 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ListingSummary } from './types';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type FeatureCardItem = ListingSummary & {
   installed?: boolean;
@@ -97,10 +99,14 @@ export function FeatureCard({ item, onOpen, onInstall }: FeatureCardProps) {
         <Chip style={{ fontSize: 10, minHeight: 20 }}>{uiText('components.highlight.c8ddc1')}</Chip>
       </div>
       <div style={{ position: 'relative', minWidth: 0 }}>
-        <h3 style={{ fontSize: 15, fontWeight: 650, overflowWrap: 'anywhere', lineHeight: 1.3, margin: 0 }}>{item.title}</h3>
-        <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 2 }}>
+        <Text as="h3" size={15} leading={1.3} style={{
+          fontWeight: 650,
+          overflowWrap: 'anywhere',
+          margin: 0,
+        }}>{item.title}</Text>
+        <Text as="div" size={12} tone="muted" style={{ marginTop: 2 }}>
           {uiText('components.by.0e4434')} <b style={{ color: 'var(--lk-fg-2)', fontWeight: 500 }}>{seller}</b>
-        </div>
+        </Text>
       </div>
       <div
         style={{
@@ -121,12 +127,19 @@ export function FeatureCard({ item, onOpen, onInstall }: FeatureCardProps) {
         {item.description}
       </div>
       {item.type === 'agency' && (
-        <div style={{ padding: '10px 12px', background: 'var(--lk-bg-2)', borderRadius: 8, border: '1px solid var(--lk-border)', position: 'relative' }}>
-          <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', marginBottom: 4, fontWeight: 500 }}>{uiText('components.workflow.preview.8947dc')}</div>
-          <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('console.open.the.preview.to.inspect.the.steps.declared.by.66b110')}</span>
-        </div>
+        <Panel as="div" tone="muted" radius={8} style={{ padding: '10px 12px', position: 'relative' }}>
+          <Text as="div" weight={500} tone="muted" style={{ fontSize: 10.5, marginBottom: 4 }}>{uiText('components.workflow.preview.8947dc')}</Text>
+          <Text as="span" size={11} tone="muted">{uiText('console.open.the.preview.to.inspect.the.steps.declared.by.66b110')}</Text>
+        </Panel>
       )}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--lk-fg-2)', position: 'relative' }}>
+      <Text as="div" tone="secondary" style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        flexWrap: 'wrap',
+        fontSize: 11.5,
+        position: 'relative',
+      }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
           <Icon name="Download" size="sm" /> {item.downloadCount} {uiText('console.installs.0853da')}
         </span>
@@ -138,7 +151,7 @@ export function FeatureCard({ item, onOpen, onInstall }: FeatureCardProps) {
             </Chip>
           ))}
         </div>
-      </div>
+      </Text>
       <div style={actionRowStyle}>
         {item.active ? (
           <Chip tone="ok">{uiText('components.active.8263fd')}</Chip>

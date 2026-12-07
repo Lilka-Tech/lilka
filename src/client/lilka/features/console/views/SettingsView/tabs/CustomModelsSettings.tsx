@@ -11,6 +11,7 @@ import { isCustomModelStepEligible } from './custom-model-options';
 import { isRouterDraftValid, RouterModelEditor } from './RouterModelEditor';
 import { createRouterConfig, type RouterConfig } from './router-model-options';
 import { Stack, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type Step = { type: 'model' | 'acp'; id: string; credentialId?: string };
 type CustomModel = {
@@ -130,7 +131,7 @@ export function CustomModelsSettings() {
       <Inline align="center" gap={8}>
         <div style={{ flex: 1 }}>
           <strong>{uiText('settings.customModels.title')}</strong>
-          <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('settings.customModels.description')}</div>
+          <Text as="div" size={12} tone="muted">{uiText('settings.customModels.description')}</Text>
         </div>
         <Button
           size="sm"
@@ -150,7 +151,7 @@ export function CustomModelsSettings() {
       {models.isLoading ? (
         <div>{uiText('settings.customModels.loading')}</div>
       ) : customList.length === 0 ? (
-        <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('settings.customModels.empty')}</div>
+        <Text as="div" size={12} tone="muted">{uiText('settings.customModels.empty')}</Text>
       ) : (
         customList.map((model) => (
           <div
@@ -166,7 +167,7 @@ export function CustomModelsSettings() {
           >
             <div style={{ flex: 1 }}>
               <strong>{model.name}</strong>
-              <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
+              <Text as="div" size={12} tone="muted">
                 {isLilkaFreeModel(model) && !model.executionSequence?.length
                   ? 'Seleção automática de recursos gratuitos. Edite para definir sua própria sequência.'
                   : null}
@@ -184,7 +185,7 @@ export function CustomModelsSettings() {
                       return `${target?.name ?? 'Modelo indisponível'} (${step.credentialId ? (credential?.name ?? 'chave indisponível') : 'chave principal'})`;
                     })
                     .join(' → ')}
-              </div>
+              </Text>
             </div>
             <Button
               size="sm"
@@ -288,7 +289,7 @@ export function CustomModelsSettings() {
                   key={index}
                   wrap gap={8} align="center"
                 >
-                  <span style={{ fontSize: 12 }}>{index === 0 ? '1. Principal' : `${index + 1}. Alternativa`}</span>
+                  <Text as="span" size={12}>{index === 0 ? '1. Principal' : `${index + 1}. Alternativa`}</Text>
                   <select
                     className={INPUT_CLASS}
                     style={{ width: 'auto' }}

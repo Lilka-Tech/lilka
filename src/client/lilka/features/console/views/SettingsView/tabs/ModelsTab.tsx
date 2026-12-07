@@ -22,6 +22,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { CustomModelsSettings } from './CustomModelsSettings';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type ModelGroup = {
   key: string;
@@ -245,8 +246,8 @@ export function ModelsTab() {
       />
       <Inline align="center" gap={8}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontWeight: 600, fontSize: 13 }}>{uiText('console.available.models.2751d3')}</div>
-          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+          <Text as="div" size={13} weight={600}>{uiText('console.available.models.2751d3')}</Text>
+          <Text as="div" tone="muted" style={{ fontSize: 11.5 }}>
             {uiText('components.syncs.configured.providers.and.connected.oauth.accounts.including.chatgpt.3c7161')}
             {lastSyncAt ? (
               <>
@@ -255,7 +256,7 @@ export function ModelsTab() {
                 {lastSyncSynced != null ? ` · ${formatSyncSummary(lastSyncSynced, lastSyncFailedCount ?? 0)}` : null}
               </>
             ) : null}
-          </div>
+          </Text>
         </div>
         <Button variant="default" size="sm" onClick={() => syncAll.mutate()} disabled={syncAll.isPending} leftIcon={<Icon name="Refresh" size="sm" />}>
           {syncAll.isPending ? uiText('components.syncing.b2c304') : uiText('components.sync.e32f49')}
@@ -291,9 +292,9 @@ export function ModelsTab() {
       />
       {selectedPricingModel ? (
         <div style={addModelGridStyle}>
-          <div style={{ gridColumn: '1 / -1', fontSize: 12, fontWeight: 600 }}>
+          <Text as="div" size={12} weight={600} style={{ gridColumn: '1 / -1' }}>
             {uiText('console.edit.model.f12ef3')} {selectedPricingModel.name}
-          </div>
+          </Text>
           <label style={{ ...fieldLabelStyle, gridColumn: '1 / -1' }}>
             <span style={fieldLabelTextStyle}>{uiText('console.model.name.077fcb')}</span>
             <input

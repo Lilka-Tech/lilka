@@ -9,6 +9,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { openExternalUrl } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
 import { Inline, Grid } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const cardStyle: CSSProperties = {
   padding: 12,
@@ -65,7 +66,7 @@ export function LilkaFreeWizard() {
         <Icon name="Model" size="sm" aria-hidden />
         <div style={{ flex: 1 }}>
           <strong>{uiText('lilkaFree.name')}</strong>
-          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('lilkaFree.automaticDefaults')}</div>
+          <Text as="div" size={12} tone="muted">{uiText('lilkaFree.automaticDefaults')}</Text>
         </div>
         <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
           {uiText(configured ? 'qa.free.manage' : 'lilkaFree.setup')}
@@ -227,7 +228,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
             <p style={{ margin: 0 }}>{uiText('lilkaFree.guidedIntro')}</p>
             <div style={cardStyle}>
               <strong>{uiText('lilkaFree.acpAgents')}</strong>
-              <p style={{ margin: 0, fontSize: 13 }}>{uiText('lilkaFree.acpHelp')}</p>
+              <Text as="p" size={13} style={{ margin: 0 }}>{uiText('lilkaFree.acpHelp')}</Text>
               {setup.data.acps.map((agent) => (
                 <Inline key={agent.registryId} align="center" gap={8} wrap>
                   <span style={{ flex: 1, minWidth: 120 }}>{agent.name}</span>
@@ -408,9 +409,9 @@ function ApiKeyInput({
         if (apiKey.trim() && !saving) void onSave(apiKey.trim());
       }}
     >
-      <span style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('lilkaFree.keyProgress', { current: index + 1, total })}</span>
+      <Text as="span" size={12} tone="muted">{uiText('lilkaFree.keyProgress', { current: index + 1, total })}</Text>
       <strong>{step.displayName}</strong>
-      <p style={{ margin: 0, fontSize: 13 }}>{uiText('lilkaFree.apiKeysHelp')}</p>
+      <Text as="p" size={13} style={{ margin: 0 }}>{uiText('lilkaFree.apiKeysHelp')}</Text>
       <Button variant="ghost" size="sm" disabled={saving} onClick={() => openExternalUrl(step.keyCreationUrl)}>
         {uiText('lilkaFree.openSite')}
       </Button>

@@ -5,6 +5,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface ExecutionContextTabProps {
   step: StepResponse;
@@ -68,7 +69,7 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
                 style={{ padding: 12, borderRadius: 8, background: 'var(--lk-bg)', border: '1px solid var(--lk-border)' }}
                 data-instruction-source={instruction.source}
               >
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)', marginBottom: 6 }}>{instruction.source}</div>
+                <Text as="div" size={12} weight={600} tone="default" style={{ marginBottom: 6 }}>{instruction.source}</Text>
                 <pre style={{ fontSize: 11.5, color: 'var(--lk-fg-2)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0 }}>{instruction.content}</pre>
               </div>
             ))}
@@ -84,7 +85,7 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
             [uiText('memories.project.memory.98a4a4'), projectMemory],
           ].map(([label, memory]) => (
             <div key={label as string} style={{ padding: 12, borderRadius: 8, background: 'var(--lk-bg)', border: '1px solid var(--lk-border)' }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)', marginBottom: 6 }}>{label as string}</div>
+              <Text as="div" size={12} weight={600} tone="default" style={{ marginBottom: 6 }}>{label as string}</Text>
               <pre style={{ fontSize: 11.5, color: 'var(--lk-fg-2)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0 }}>
                 {(memory as { content?: string } | undefined)?.content ?? uiText('task-workflow.not.included.in.this.execution.b9bb76')}
               </pre>
@@ -118,12 +119,12 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
       <section>
         <h3 style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)', marginBottom: 8 }}>{uiText('task-workflow.available.tools.681d9c')}</h3>
         {tools.length === 0 ? (
-          <p style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('task-workflow.no.tools.available.f38934')}</p>
+          <Text as="p" size={12} tone="muted">{uiText('task-workflow.no.tools.available.f38934')}</Text>
         ) : (
           <Stack gap={8}>
             {tools.map((t) => (
               <div key={t.name} style={{ padding: 12, borderRadius: 8, background: 'var(--lk-bg)', border: '1px solid var(--lk-border)' }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)', marginBottom: 4 }}>{t.name}</div>
+                <Text as="div" size={12} weight={600} tone="default" style={{ marginBottom: 4 }}>{t.name}</Text>
                 <div style={{ fontSize: 11.5, color: 'var(--lk-fg-2)', marginBottom: 8 }}>{t.description}</div>
                 <pre
                   style={{ fontSize: 11, color: 'var(--lk-fg-3)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0, fontFamily: 'var(--lk-ff-mono)' }}

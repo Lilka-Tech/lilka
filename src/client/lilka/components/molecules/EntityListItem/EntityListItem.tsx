@@ -4,6 +4,7 @@ import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
 import { cn } from '@/client/lilka/lib/utils';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface EntityListItemProps {
   fallbackIcon?: IconName;
@@ -45,9 +46,6 @@ const avatarStyle: CSSProperties = {
 };
 
 const nameStyle: CSSProperties = {
-  fontSize: 13,
-  fontWeight: 600,
-  lineHeight: 1.35,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
@@ -67,8 +65,6 @@ const typeTagStyle: CSSProperties = {
 };
 
 const metaStyle: CSSProperties = {
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
@@ -116,10 +112,10 @@ export function EntityListItem({ fallbackIcon, showAvatar = true, name, typeLabe
       )}
       <div style={{ flex: 1, minWidth: 0 }}>
         <Inline gap={6} align="baseline" style={{ minWidth: 0 }}>
-          <span style={{ ...nameStyle, flex: 1, minWidth: 0 }}>{safeName}</span>
+          <Text as="span" size={13} weight={600} leading={1.35} style={{ ...nameStyle, flex: 1, minWidth: 0 }}>{safeName}</Text>
           {safeTypeLabel && <span style={typeTagStyle}>{safeTypeLabel}</span>}
         </Inline>
-        {safeMeta && <div style={metaStyle}>{safeMeta}</div>}
+        {safeMeta && <Text as="div" size={11} tone="muted" style={metaStyle}>{safeMeta}</Text>}
       </div>
     </button>
   );

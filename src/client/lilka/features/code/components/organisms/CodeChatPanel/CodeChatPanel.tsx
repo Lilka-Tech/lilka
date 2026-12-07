@@ -14,6 +14,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { resolveChatAgentSelection } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from '@/client/lilka/features/chat/components/ChatComposer';
 import { GoalBar } from '@/client/lilka/features/chat/components/GoalBar';
@@ -518,13 +519,13 @@ export function CodeChatPanel({
         <>
           <div style={centeredHintStyle}>
             {resolveError ? (
-              <p role="alert" style={{ maxWidth: 280, fontSize: 12, color: 'var(--lk-err)', textAlign: 'center', lineHeight: 1.5 }}>
+              <Text role="alert" as="p" size={12} tone="err" leading={1.5} style={{ maxWidth: 280, textAlign: 'center' }}>
                 {resolveError}
-              </p>
+              </Text>
             ) : isResolving ? (
-              <p style={{ maxWidth: 280, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center', lineHeight: 1.5 }}>
+              <Text as="p" size={12} tone="muted" leading={1.5} style={{ maxWidth: 280, textAlign: 'center' }}>
                 {uiText('code.preparing.conversation.28c7f7')}
-              </p>
+              </Text>
             ) : (
               <img src={lilkaLogo} alt="Lilka" style={{ width: 72, height: 72, borderRadius: 16, boxShadow: 'var(--lk-sh-2)', opacity: 0.9 }} />
             )}
@@ -703,24 +704,21 @@ function ActiveAgentChat({
 
       {isGenerating && (
         <div role="status" style={streamingRowStyle}>
-          <span
-            style={{
+          <Text
+            as="span" size={11} weight={600} tone="run" style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
               padding: '2px 8px',
               borderRadius: 999,
-              background: 'var(--lk-run-soft)',
-              color: 'var(--lk-run)',
-              fontSize: 11,
-              fontWeight: 600,
+              background: 'var(--lk-run-soft)'
             }}
           >
             <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--lk-run)', animation: 'lk-pulse 1s ease-in-out infinite' }} />
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {agentName} {uiText('components.running.bb3647')}
             </span>
-          </span>
+          </Text>
         </div>
       )}
 

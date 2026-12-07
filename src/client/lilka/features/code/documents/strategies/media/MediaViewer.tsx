@@ -2,6 +2,7 @@ import { type CSSProperties } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerProps } from '../../types';
 import { buildWorkspaceAssetUrl } from '../../useWorkspaceAssetUrl';
@@ -36,7 +37,7 @@ export function MediaViewer({ ctx }: DocumentViewerProps) {
     <div style={wrapStyle}>
       <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.media.tools.35114f')}>
         <Icon name={isVideo ? 'Film' : 'Music'} size="sm" />
-        <span style={{ fontSize: 12, color: 'var(--lk-fg-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ctx.descriptor.name}</span>
+        <Text as="span" size={12} tone="secondary" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ctx.descriptor.name}</Text>
         <div style={{ flex: 1 }} />
         <Button type="button" variant="ghost" size="sm" onClick={() => ctx.ai.attachToChat(ctx.descriptor.path)}>
           <Icon name="Sparkles" size="sm" /> {uiText('chat.add.to.chat.a253ae')}

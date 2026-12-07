@@ -2,6 +2,8 @@ import type { CSSProperties } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const rootStyle: CSSProperties = {
   padding: 24,
@@ -43,22 +45,17 @@ export function AgencyVariablesSection({ agency, onNavigate }: AgencyVariablesSe
 
   return (
     <div style={rootStyle}>
-      <h2 style={{ fontSize: 14, fontWeight: 700, color: 'var(--lk-fg-2)', margin: 0 }}>
+      <Text as="h2" size={14} weight={700} tone="secondary" style={{ margin: 0 }}>
         {uiText('workshop.variables.7aa87c')} {entries.length}
-      </h2>
+      </Text>
       {entries.map(([key, value]) => (
-        <div
+        <Panel
           key={key}
-          style={{
-            border: '1px solid var(--lk-border)',
-            borderRadius: 8,
-            background: 'var(--lk-panel)',
-            padding: '12px 16px',
-          }}
+          as="div" radius={8} style={{ padding: '12px 16px' }}
         >
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)' }}>{key}</div>
-          <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 2 }}>{typeof value === 'string' ? value : JSON.stringify(value)}</div>
-        </div>
+          <Text as="div" size={12} weight={600} tone="default">{key}</Text>
+          <Text as="div" size={11} tone="muted" style={{ marginTop: 2 }}>{typeof value === 'string' ? value : JSON.stringify(value)}</Text>
+        </Panel>
       ))}
     </div>
   );

@@ -1,0 +1,30 @@
+/* Surface primitive: one bordered container, token-driven. */
+
+.panel {
+  min-width: 0;
+  background: var(--lk-panel);
+  border: 1px solid var(--lk-border);
+}
+
+.panel[data-radius='4'] { border-radius: 4px; }
+.panel[data-radius='6'] { border-radius: 6px; }
+.panel[data-radius='8'] { border-radius: 8px; }
+.panel[data-radius='10'] { border-radius: 10px; }
+.panel[data-radius='12'] { border-radius: 12px; }
+
+.toneMuted { background: var(--lk-bg-2); }
+.toneSolid { background: var(--lk-panel-solid); }
+
+.elevated { box-shadow: var(--lk-sh-1); }
+
+[data-padding='0'] { padding: 0; }
+[data-padding='2'] { padding: 2px; }
+[data-padding='4'] { padding: 4px; }
+[data-padding='6'] { padding: 6px; }
+[data-padding='8'] { padding: 8px; }
+[data-padding='10'] { padding: 10px; }
+[data-padding='12'] { padding: 12px; }
+[data-padding='16'] { padding: 16px; }
+[data-padding='20'] { padding: 20px; }
+[data-padding='24'] { padding: 24px; }
+[data-padding='32'] { padding: 32px; }

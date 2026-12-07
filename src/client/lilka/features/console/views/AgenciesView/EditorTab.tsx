@@ -6,6 +6,7 @@ import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { AgencyDagView } from './DagView';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const rootStyle: CSSProperties = { flex: 1, height: '100%', display: 'flex', minHeight: 0, minWidth: 0, width: '100%', background: 'var(--lk-bg)' };
 
@@ -58,9 +59,9 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
   return (
     <div style={{ ...rootStyle, position: 'relative' }}>
       {connectionError ? (
-        <div
+        <Text
           role="alert"
-          style={{
+          as="div" tone="err" style={{
             position: 'absolute',
             top: 12,
             left: '50%',
@@ -69,12 +70,11 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
             borderRadius: 7,
             border: '1px solid var(--lk-err)',
             background: 'var(--lk-panel)',
-            color: 'var(--lk-err)',
             fontSize: 12.5,
           }}
         >
           {connectionError}
-        </div>
+        </Text>
       ) : null}
       <AgencyDagView
         steps={steps}

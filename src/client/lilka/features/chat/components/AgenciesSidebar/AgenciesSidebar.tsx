@@ -6,6 +6,7 @@ import { ToggleFilterChip } from '@/client/lilka/components/molecules/ToggleFilt
 import { Stagger } from '@/client/lilka/components/motion';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { getAgencyStepCount, getAgencyWorkflowMeta } from '@/client/lilka/features/agencies/agencyPresentation';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
@@ -105,7 +106,7 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, isLo
         </Stagger>
 
         {isLoading && filtered.length === 0 && (
-          <div style={{ padding: 14, fontSize: 11, color: 'var(--lk-fg-3)', textAlign: 'center' }}>{uiText('components.loading.bca482')}</div>
+          <Text as="div" size={11} tone="muted" style={{ padding: 14, textAlign: 'center' }}>{uiText('components.loading.bca482')}</Text>
         )}
 
         {!isLoading && filtered.length === 0 && <EmptyState icon="Agency" density="inline" title={emptyListMessage(variant, hasFilters)} role="status" />}

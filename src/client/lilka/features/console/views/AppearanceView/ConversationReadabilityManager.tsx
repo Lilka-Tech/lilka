@@ -7,6 +7,7 @@ import {
 } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export function ConversationReadabilityManager() {
   const { preference, apply } = useConversationReadability();
@@ -15,7 +16,11 @@ export function ConversationReadabilityManager() {
   useEffect(() => setDraft(preference), [preference]);
   const changed = JSON.stringify(draft) !== JSON.stringify(preference);
   return (
-    <div style={{ display: 'grid', gap: 16, minWidth: 0, color: 'var(--lk-fg)' }}>
+    <Text as="div" tone="default" style={{
+      display: 'grid',
+      gap: 16,
+      minWidth: 0,
+    }}>
       <p>{uiText('console.personal.reading.preferences.the.preview.applies.to.the.conversation.4aa6f0')}</p>
       <Inline wrap gap={16} align="stretch">
         <label style={{ display: 'grid', gap: 6, minWidth: 0 }}>
@@ -96,6 +101,6 @@ export function ConversationReadabilityManager() {
         </Button>
       </Inline>
       {feedback && <p role="status">{feedback}</p>}
-    </div>
+    </Text>
   );
 }

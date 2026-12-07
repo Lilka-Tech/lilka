@@ -5,6 +5,7 @@ import { INPUT_CLASS, inputStyle, TEXTAREA_CLASS } from '@/client/lilka/componen
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface NewAgencyDialogProps {
   onClose: () => void;
@@ -160,22 +161,19 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
         </label>
 
         {errorMessage && (
-          <div
+          <Text
             id="new-agency-dialog-error"
             role="alert"
-            style={{
-              color: 'var(--lk-err)',
+            as="div" size={12} tone="err" leading={1.45} style={{
               background: 'var(--lk-err-soft)',
               border: '1px solid color-mix(in oklab, var(--lk-err) 35%, transparent)',
               borderRadius: 8,
               padding: 10,
-              fontSize: 12,
-              lineHeight: 1.45,
               overflowWrap: 'anywhere',
             }}
           >
             {errorMessage}
-          </div>
+          </Text>
         )}
       </form>
     </Dialog>

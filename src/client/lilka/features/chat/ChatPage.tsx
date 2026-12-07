@@ -11,6 +11,7 @@ import { useAppToast } from '@/client/lilka/components/molecules/Toast/ToastProv
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg/UserMsg';
 import { WorkspaceShellOrFrame } from '@/client/lilka/components/shells/WorkspaceShell';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { resolveLocalApiUrl } from '@/client/lilka/config';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { useBackground } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
@@ -1250,13 +1251,12 @@ export function NewChatWorktreeBasePicker({
   return (
     <div style={{ display: 'grid', gap: 8, minWidth: 0 }}>
       {repositories.length > 1 ? (
-        <label
-          style={{
+        <Text
+          as="label" tone="muted" style={{
             display: 'grid',
             gap: 4,
             minWidth: 0,
-            color: 'var(--lk-fg-3)',
-            fontSize: 10.5,
+            fontSize: 10.5
           }}
         >
           {uiText('chat.repository.074421')}
@@ -1277,15 +1277,14 @@ export function NewChatWorktreeBasePicker({
               </option>
             ))}
           </select>
-        </label>
+        </Text>
       ) : null}
-      <label
-        style={{
+      <Text
+        as="label" tone="muted" style={{
           display: 'grid',
           gap: 4,
           minWidth: 0,
-          color: 'var(--lk-fg-3)',
-          fontSize: 10.5,
+          fontSize: 10.5
         }}
       >
         {uiText('components.base.branch.1a0c3c')}
@@ -1310,14 +1309,13 @@ export function NewChatWorktreeBasePicker({
             </option>
           ))}
         </select>
-      </label>
-      <label
-        style={{
+      </Text>
+      <Text
+        as="label" tone="muted" style={{
           display: 'grid',
           gap: 4,
           minWidth: 0,
-          color: 'var(--lk-fg-3)',
-          fontSize: 10.5,
+          fontSize: 10.5
         }}
       >
         {uiText('chat.branch.name.5528c2')}
@@ -1347,31 +1345,31 @@ export function NewChatWorktreeBasePicker({
           }}
         />
         {branchNameInvalid ? (
-          <span id="lk-worktree-branch-hint" role="alert" style={{ color: 'var(--lk-err)', fontSize: 10, lineHeight: 1.35 }}>
+          <Text id="lk-worktree-branch-hint" role="alert" as="span" size={10} tone="err" leading={1.35}>
             {uiText('chat.invalid.git.branch.name.use.letters.numbers.hyphens.or.f129af')}
-          </span>
+          </Text>
         ) : branchNameNormalized ? (
-          <span id="lk-worktree-branch-hint" style={{ color: 'var(--lk-fg-3)', fontSize: 10, lineHeight: 1.35 }}>
+          <Text id="lk-worktree-branch-hint" as="span" size={10} tone="muted" leading={1.35}>
             {uiText('chat.will.be.created.as.3513f8')}
             {sanitizedBranchName}”.
-          </span>
+          </Text>
         ) : rawBranchName.trim().length === 0 ? (
-          <span id="lk-worktree-branch-hint" style={{ color: 'var(--lk-fg-3)', fontSize: 10, lineHeight: 1.35 }}>
+          <Text id="lk-worktree-branch-hint" as="span" size={10} tone="muted" leading={1.35}>
             {uiText('chat.leave.blank.to.generate.a.managed.name.automatically.d613be')}
-          </span>
+          </Text>
         ) : (
           <span id="lk-worktree-branch-hint" />
         )}
-      </label>
+      </Text>
       {repositories.length > 1 ? (
-        <span style={{ color: 'var(--lk-fg-3)', fontSize: 10, lineHeight: 1.35 }}>
+        <Text as="span" size={10} tone="muted" leading={1.35}>
           {repositories.length} {uiText('chat.repositories.will.be.isolated.select.another.repository.above.to.781c19')}
-        </span>
+        </Text>
       ) : null}
       {invalidOtherRepos.length > 0 ? (
-        <span role="alert" style={{ color: 'var(--lk-err)', fontSize: 10, lineHeight: 1.35 }}>
+        <Text role="alert" as="span" size={10} tone="err" leading={1.35}>
           {uiText('chat.invalid.branch.name.in.62c2ee')} {invalidOtherRepos.map((repository) => repository.repositoryRelativePath).join(', ')}.
-        </span>
+        </Text>
       ) : null}
     </div>
   );

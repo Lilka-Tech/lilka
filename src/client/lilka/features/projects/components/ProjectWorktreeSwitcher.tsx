@@ -8,6 +8,7 @@ import { trpc } from '@/client/lilka/service';
 import type { WorkspaceSelection, WorkspaceSelectionMember, WorktreeDescriptor } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 import { repositoryFolderLabel, resolveWorkspaceRepository, workspaceRepositoryFolderLabel } from '../projectGitWorkspace';
 import { selectProjectWorkspace, toWorkspaceSelectionInput } from '../views/workspace-selection-input';
+import { Text } from '@/client/lilka/components/ui/text';
 
 interface ProjectWorktreeSwitcherProps {
   projectId: string;
@@ -340,9 +341,9 @@ export function ProjectWorktreeSwitcher({ projectId, projectName }: ProjectWorkt
         ? createPortal(
             <div ref={menuRef} role="menu" style={{ ...menuStyle, top: menuPos.top, left: menuPos.left }} aria-label={menuAriaLabel}>
               {setWorkspace.error ? (
-                <p role="alert" style={{ padding: '4px 12px', color: 'var(--lk-err)', fontSize: 12 }}>
+                <Text as="p" role="alert" size={12} tone="err" style={{ padding: '4px 12px' }}>
                   {setWorkspace.error.message}
-                </p>
+                </Text>
               ) : null}
               {activeRepository ? renderRepositoryGroup(activeRepository) : null}
             </div>,

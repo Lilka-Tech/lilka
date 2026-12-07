@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Reveal } from '@/client/lilka/components/motion';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface CardProps {
@@ -43,7 +44,7 @@ export function Card({ title, subtitle, right, pad = true, children }: CardProps
           }}
         >
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, overflowWrap: 'anywhere', textWrap: 'pretty' }}>{title}</div>
+            <Text as="div" size={13} weight={600} style={{ overflowWrap: 'anywhere', textWrap: 'pretty' }}>{title}</Text>
             {subtitle && (
               <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2, lineHeight: 1.45, overflowWrap: 'anywhere', textWrap: 'pretty' }}>
                 {subtitle}
@@ -130,7 +131,7 @@ export function CollapsibleCard({ defaultExpanded = true, right, children, pad =
           />
         </button>
         <button type="button" onClick={toggleExpanded} style={titleButtonStyle}>
-          {title ? <div style={{ fontSize: 13, fontWeight: 600, overflowWrap: 'anywhere', textWrap: 'pretty' }}>{title}</div> : null}
+          {title ? <Text as="div" size={13} weight={600} style={{ overflowWrap: 'anywhere', textWrap: 'pretty' }}>{title}</Text> : null}
           {subtitle ? (
             <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: title ? 2 : 0, lineHeight: 1.45, overflowWrap: 'anywhere', textWrap: 'pretty' }}>
               {subtitle}

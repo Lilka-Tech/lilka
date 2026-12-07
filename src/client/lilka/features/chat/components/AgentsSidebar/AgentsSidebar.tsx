@@ -7,6 +7,7 @@ import { ToggleFilterChip } from '@/client/lilka/components/molecules/ToggleFilt
 import { Stagger } from '@/client/lilka/components/motion';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import {
   type AgentSidebarGroupId,
@@ -184,7 +185,7 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
         })}
 
         {isLoading && filteredCount === 0 && (
-          <div style={{ padding: 14, fontSize: 11, color: 'var(--lk-fg-3)', textAlign: 'center' }}>{uiText('components.loading.bca482')}</div>
+          <Text as="div" size={11} tone="muted" style={{ padding: 14, textAlign: 'center' }}>{uiText('components.loading.bca482')}</Text>
         )}
 
         {!isLoading && filteredCount === 0 && (

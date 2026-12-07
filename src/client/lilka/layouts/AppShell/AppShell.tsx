@@ -2,6 +2,9 @@ import type { CSSProperties } from 'react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { FeatureErrorBoundary } from '@/client/lilka/components/molecules/FeatureErrorBoundary';
+import { Skeleton } from '@/client/lilka/components/ui/skeleton';
+import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { ToastProvider } from '@/client/lilka/components/molecules/Toast/ToastProvider';
 import { APP_MODES, type AppMode, AppModeProvider, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
@@ -62,48 +65,23 @@ const routeContainerStyle: CSSProperties = {
 const fallbackStyle: CSSProperties = {
   flex: 1,
   minHeight: 0,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 32,
   background: 'var(--lk-bg)',
-  color: 'var(--lk-fg-3)',
-  fontSize: 12,
 };
 
 function RouteFallback({ title, message = uiText('components.preparing.the.requested.page.9baf31') }: { title: string; message?: string }) {
   return (
-    <div style={fallbackStyle} aria-live="polite" aria-busy="true">
-      <div
-        style={{
-          width: 'min(420px, 100%)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 12,
-        }}
-      >
-        <div style={{ color: 'var(--lk-fg)', fontSize: 13, fontWeight: 600 }}>{title}</div>
-        <div>{message}</div>
-        <div
-          style={{
-            height: 8,
-            borderRadius: 999,
-            background: 'var(--lk-border)',
-            opacity: 0.65,
-            width: '100%',
-          }}
-        />
-        <div
-          style={{
-            height: 8,
-            borderRadius: 999,
-            background: 'var(--lk-border)',
-            opacity: 0.65,
-            width: '72%',
-          }}
-        />
-      </div>
-    </div>
+    <Stack align="center" justify="center" padding={32} style={fallbackStyle} aria-live="polite" aria-busy="true">
+      <Stack gap={12} style={{ width: 'min(420px, 100%)' }}>
+        <Text size={13} weight={600}>
+          {title}
+        </Text>
+        <Text size={12} tone="muted">
+          {message}
+        </Text>
+        <Skeleton height={8} radius={999} style={{ opacity: 0.65 }} />
+        <Skeleton height={8} radius={999} width="72%" style={{ opacity: 0.65 }} />
+      </Stack>
+    </Stack>
   );
 }
 

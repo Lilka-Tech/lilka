@@ -9,6 +9,7 @@ import { MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runt
 import { MemoryMigrationConflicts } from './MemoryMigrationConflicts';
 import { MemoryTree } from './MemoryTree';
 import { Grid } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type Target = { scopeType: MemoryStoreScopeType; projectId: string | null };
 export function NativeMemoryPanel({ target, editable }: { target: Target; editable: boolean }) {
@@ -213,10 +214,10 @@ export function NativeMemoryPanel({ target, editable }: { target: Target; editab
           }
         }}
       />
-      <div style={{ fontSize: 12, overflowWrap: 'anywhere' }}>
+      <Text as="div" size={12} style={{ overflowWrap: 'anywhere' }}>
         {t('memory.native.copy')}:{' '}
         {status.data?.root ?? (status.data && !status.data.enabled ? t('memory.native.copyDisabled') : t('memory.native.unavailable'))}
-      </div>
+      </Text>
       <InlineStatus>
         {status.data
           ? status.data.enabled

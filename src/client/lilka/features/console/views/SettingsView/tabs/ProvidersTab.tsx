@@ -15,6 +15,7 @@ import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-m
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { providerDiagnosticCopy } from './provider-diagnostic-copy';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type AuthFieldTarget = 'header' | 'query' | 'body';
 
@@ -428,10 +429,10 @@ export function ProvidersTab() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div>
-        <div style={{ fontWeight: 600, fontSize: 13 }}>Providers</div>
-        <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
+        <Text as="div" size={13} weight={600}>Providers</Text>
+        <Text as="div" tone="muted" leading={1.45} style={{ fontSize: 11.5 }}>
           {uiText('console.configure.endpoints.keys.and.authentication.fields.for.built.in.c677f8')}
-        </div>
+        </Text>
       </div>
       <ConfirmDialog
         isOpen={Boolean(pendingProviderDelete)}
@@ -594,7 +595,7 @@ function ProviderForm({
 
   return (
     <div style={shellStyle}>
-      {title ? <div style={{ fontSize: 12, fontWeight: 600 }}>{title}</div> : null}
+      {title ? <Text as="div" size={12} weight={600}>{title}</Text> : null}
       <div
         style={{
           display: 'grid',
@@ -661,7 +662,7 @@ function ProviderForm({
         }}
       >
         <legend>{uiText('settings.providers.additionalKeys.title')}</legend>
-        <p style={{ fontSize: 12 }}>{uiText('settings.providers.additionalKeys.help')}</p>
+        <Text as="p" size={12}>{uiText('settings.providers.additionalKeys.help')}</Text>
         {draft.credentials.map((credential) => (
           <div
             key={credential.id}
@@ -721,7 +722,7 @@ function ProviderForm({
         <Inline
           align="center" justify="between" gap={8} wrap
         >
-          <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('console.authentication.fields.5f143d')}</div>
+          <Text as="div" weight={600} tone="secondary" style={{ fontSize: 11.5 }}>{uiText('console.authentication.fields.5f143d')}</Text>
           <Button
             variant="ghost"
             size="sm"
@@ -819,19 +820,14 @@ function ProviderForm({
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-      <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{label}</span>
+      <Text as="span" size={11} weight={600} tone="secondary">{label}</Text>
       {children}
       {hint ? (
-        <span
-          style={{
-            fontSize: 10.5,
-            lineHeight: 1.35,
-            color: 'var(--lk-fg-3)',
-            overflowWrap: 'anywhere',
-          }}
+        <Text
+          as="span" tone="muted" leading={1.35} style={{ fontSize: 10.5, overflowWrap: 'anywhere' }}
         >
           {hint}
-        </span>
+        </Text>
       ) : null}
     </div>
   );

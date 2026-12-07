@@ -6,6 +6,7 @@ import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto
 import { type AgentIoProfile, AgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
 import '@/client/lilka/features/hooks/scoped-hooks.css';
 import { Grid } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export const AGENT_IO_PROFILE_DOCS_HREF = 'https://github.com/Lilka-Tech/lilka/blob/main/docs/sdd/adr-specialized-agents-v2-m1.md';
 
@@ -89,21 +90,21 @@ export function AgentIoProfileSection({ agent, readOnly = false, onChange }: Age
 
   return (
     <CollapsibleCard defaultExpanded={Boolean(agent.ioProfile)} title={uiText('agents.ioProfile.sectionTitle')} subtitle={uiText('agents.ioProfile.subtitle')}>
-      <p style={{ fontSize: 12, color: 'var(--lk-fg-2)', lineHeight: 1.45, margin: 0 }}>
+      <Text as="p" size={12} tone="secondary" leading={1.45} style={{ margin: 0 }}>
         {uiText('agents.ioProfile.intro')}{' '}
         <a href={AGENT_IO_PROFILE_DOCS_HREF} target="_blank" rel="noopener noreferrer">
           {uiText('agents.ioProfile.docsLink')}
         </a>
-      </p>
+      </Text>
 
       {previewContract ? <AgentOutputContractHint contract={previewContract} /> : null}
 
       {!agent.ioProfile && !text.trim() ? <p className="lk-hook-editor__help">{uiText('agents.ioProfile.empty')}</p> : null}
 
       <Grid as="label" gap={6}>
-        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+        <Text as="span" size={11} weight={600} tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
           {uiText('agents.ioProfile.jsonLabel')}
-        </span>
+        </Text>
         <textarea
           aria-label={uiText('agents.ioProfile.jsonLabel')}
           readOnly={readOnly}

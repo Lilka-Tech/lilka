@@ -4,6 +4,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { logger } from '@/client/lilka/lib/logger';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 interface Props {
   feature: string;
@@ -59,9 +60,9 @@ export class FeatureErrorBoundary extends React.Component<Props, State> {
           >
             <Icon name="Flag" size="sm" />
           </div>
-          <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>
+          <Text as="p" size={13} weight={600} style={{ margin: 0 }}>
             {this.props.feature} {uiText('components.encountered.an.error.27d249')}
-          </p>
+          </Text>
           <pre
             style={{
               width: '100%',

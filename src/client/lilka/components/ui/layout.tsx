@@ -11,7 +11,7 @@ import styles from './layout.module.css';
  * through these primitives or a feature CSS module.
  */
 
-export const SPACE_VALUES = [0, 2, 4, 6, 8, 10, 12, 16, 20, 24] as const;
+export const SPACE_VALUES = [0, 2, 4, 6, 8, 10, 12, 16, 20, 24, 32] as const;
 export type Space = (typeof SPACE_VALUES)[number];
 
 export type Align = 'start' | 'center' | 'end' | 'stretch' | 'baseline';

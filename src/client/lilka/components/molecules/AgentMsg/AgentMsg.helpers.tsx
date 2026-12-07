@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { Components } from 'react-markdown';
 import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
+import { Text } from '@/client/lilka/components/ui/text';
 import type { ActionSurfaceActivity } from '@/client/lilka/utils/action-surface-activity';
 import type { CognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import { serializeToolPayload } from '@/client/lilka/utils/tool-payload';
@@ -224,7 +225,7 @@ export function buildMarkdownComponents(compact: boolean, surface: MarkdownRende
     ),
     thead: ({ children }) => <thead style={{ background: 'var(--lk-bg-2)' }}>{children}</thead>,
     th: ({ children }) => <th style={{ ...tableCell, color: 'var(--lk-fg)', fontWeight: 650, textAlign: 'left', whiteSpace: 'normal' }}>{children}</th>,
-    td: ({ children }) => <td style={{ ...tableCell, color: 'var(--lk-fg-2)' }}>{children}</td>,
+    td: ({ children }) => <Text as="td" tone="secondary" style={tableCell}>{children}</Text>,
     tr: ({ children }) => <tr>{children}</tr>,
     code: ({ children, className }) => {
       const language = extractCodeLanguage(className);

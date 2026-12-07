@@ -5,6 +5,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const rootStyle: CSSProperties = {
   padding: 24,
@@ -71,9 +72,9 @@ export function AgencyParticipantsSection({ agency }: AgencyParticipantsSectionP
 
   return (
     <div style={rootStyle}>
-      <h2 style={{ fontSize: 14, fontWeight: 700, color: 'var(--lk-fg-2)', margin: 0 }}>
+      <Text as="h2" size={14} weight={700} tone="secondary" style={{ margin: 0 }}>
         {uiText('components.participants.da5613')} {participants.length}
-      </h2>
+      </Text>
       {participants.map((agent) => (
         <button
           key={agent.id}

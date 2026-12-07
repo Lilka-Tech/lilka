@@ -1,4 +1,5 @@
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
 import { cn } from '@/client/lilka/lib/utils';
@@ -121,18 +122,19 @@ export function ConvItem({
       }}
     >
       {inWorktree ? <Icon name="Branch" size="sm" aria-hidden style={{ flexShrink: 0, color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} /> : null}
-      <span
+      <Text
+        as="span"
         className="lk-conv-item__title"
+        size={12}
+        weight={active || unread ? 600 : 500}
         style={{
           flex: 1,
           minWidth: 0,
-          fontSize: 12,
-          fontWeight: active || unread ? 600 : 500,
           fontStyle: muted && !active ? 'italic' : 'normal',
         }}
       >
         {safeTitle}
-      </span>
+      </Text>
       {activityLabel && (
         <span className="lk-conversation-status" data-generating={generating} data-unread={!generating && unread} title={activityLabel} aria-hidden="true">
           <span className="lk-conversation-status__dot" aria-hidden />

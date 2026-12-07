@@ -9,6 +9,7 @@ import { useDesktopSources } from '../hooks/useDesktopSources';
 import { useMediaDevices } from '../hooks/useMediaDevices';
 import { globalRecordingSessionManager } from '../state/globalRecordingSessionManager';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const bodyStyle: CSSProperties = {
   display: 'flex',
@@ -211,9 +212,9 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
           <section>
             <div style={sectionLabelStyle}>{uiText('components.screens.and.windows.4a343a')}</div>
             {sources.loading ? (
-              <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>{uiText('projects.loading.available.sources.fc0b6f')}</div>
+              <Text as="div" size={12} tone="muted" style={{ padding: 8 }}>{uiText('projects.loading.available.sources.fc0b6f')}</Text>
             ) : desktopSources.error || !desktopSources.hasAccess || sources.sources.length === 0 ? (
-              <div role={desktopSources.error ? 'alert' : 'status'} style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>
+              <Text as="div" role={desktopSources.error ? 'alert' : 'status'} size={12} tone="muted" style={{ padding: 8 }}>
                 <p>
                   {uiText(
                     desktopSources.error ? 'recording.sources.error' : !desktopSources.hasAccess ? 'recording.sources.denied' : 'recording.sources.empty',
@@ -222,7 +223,7 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
                 <Button type="button" variant="ghost" size="sm" onClick={() => void desktopSources.refresh()}>
                   {uiText('recording.sources.retry')}
                 </Button>
-              </div>
+              </Text>
             ) : (
               <div style={gridStyle}>
                 {sources.sources.map((source) => {
@@ -246,9 +247,9 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
         ) : (
           <section>
             <div style={sectionLabelStyle}>{uiText('components.screen.dd2f48')}</div>
-            <div style={{ fontSize: 12, color: 'var(--lk-fg-2)', padding: '8px 0' }}>
+            <Text as="div" size={12} tone="secondary" style={{ padding: '8px 0' }}>
               {uiText('projects.the.browser.will.ask.you.to.select.a.screen.f62f92')}
-            </div>
+            </Text>
           </section>
         )}
 
@@ -260,7 +261,7 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
               <Icon name="Music" size="sm" /> {uiText('components.allow.microphone.access.09a134')}
             </Button>
           ) : audioDevices.length === 0 ? (
-            <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>{uiText('projects.no.microphone.found.dd8734')}</div>
+            <Text as="div" size={12} tone="muted" style={{ padding: 8 }}>{uiText('projects.no.microphone.found.dd8734')}</Text>
           ) : (
             <Stack gap={6}>
               {audioDevices.map((device) => {

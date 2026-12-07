@@ -10,6 +10,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type Command = { id: string; name: string; description: string; inputTemplate?: string | null };
 
@@ -155,7 +156,7 @@ export function HarnessCommandsContent() {
                         <Icon name="Terminal" style={{ width: 13, height: 13, color: 'var(--lk-fg-3)', flexShrink: 0 }} />
                         <span className={editorialStyles.rowItemTitle}>/{command.name}</span>
                       </div>
-                      <span style={{ fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>{command.description}</span>
+                      <Text as="span" size={12} tone="muted" leading={1.45}>{command.description}</Text>
                     </div>
                   )}
                   <div className={editorialStyles.inlineActions}>

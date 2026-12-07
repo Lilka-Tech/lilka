@@ -29,6 +29,7 @@ import {
   personalSettingsPath,
 } from './settings-navigation';
 import { Grid, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 /** Legacy `/settings/:section` URLs redirect into the projects hub. */
 export function SettingsPage() {
@@ -254,27 +255,25 @@ function AccountProfileHero({ name, email, badge, cloudAccount }: { name: string
   return (
     <EditorialPanel>
       <Inline align="center" gap={16}>
-        <div
+        <Text
           aria-hidden
-          style={{
+          as="div" size={15} weight={700} style={{
             width: 48,
             height: 48,
             flexShrink: 0,
             borderRadius: '50%',
             display: 'grid',
             placeItems: 'center',
-            fontSize: 15,
-            fontWeight: 700,
             letterSpacing: '0.02em',
             color: 'var(--lk-accent-fg, #fff)',
             background: 'var(--lk-accent)',
           }}
         >
           {profileInitials(name)}
-        </div>
+        </Text>
         <div style={{ minWidth: 0, flex: 1, display: 'grid', gap: 4 }}>
-          <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: 'var(--lk-fg)' }}>{label}</div>
-          {email ? <div style={{ fontSize: 12.5, lineHeight: 1.4, color: 'var(--lk-fg-3)', wordBreak: 'break-word' }}>{email}</div> : null}
+          <Text as="div" size={15} weight={600} tone="default" leading={1.3}>{label}</Text>
+          {email ? <Text as="div" tone="muted" leading={1.4} style={{ fontSize: 12.5, wordBreak: 'break-word' }}>{email}</Text> : null}
           <div>
             <EditorialBadge tone={cloudAccount ? 'ok' : 'neutral'}>{badge}</EditorialBadge>
           </div>
@@ -381,9 +380,9 @@ function AccountSettings() {
               onError={() => setError(uiText('account.google.sign.in.was.cancelled.or.is.unavailable.e9d43f'))}
             />
             {error ? (
-              <p role="alert" style={{ margin: 0, fontSize: 12, color: 'var(--lk-err)' }}>
+              <Text role="alert" as="p" size={12} tone="err" style={{ margin: 0 }}>
                 {error}
-              </p>
+              </Text>
             ) : null}
           </EditorialPanel>
         ) : null}

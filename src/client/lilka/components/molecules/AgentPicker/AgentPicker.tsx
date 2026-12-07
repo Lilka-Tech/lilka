@@ -8,6 +8,8 @@ import { buildEntry, type PickerEntry } from '../AgentAgencyPicker/AgentAgencyPi
 import { EntityIdentityBadge } from '../EntityIdentityBadge';
 import { inputStyle } from '../inputStyle';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export type AgentPickerItem = {
   id: string;
@@ -193,7 +195,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
             </span>
           </>
         ) : (
-          <span style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('components.agent.354b2d')}</span>
+          <Text as="span" size={12} tone="muted">{uiText('components.agent.354b2d')}</Text>
         )}
         <Icon
           name="Chev"
@@ -218,7 +220,8 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
               aria-label={uiText('components.close.agent.picker.37aff8')}
               style={{ position: 'fixed', inset: 0, zIndex: PICKER_BACKDROP_Z_INDEX, background: 'transparent', border: 0, padding: 0, cursor: 'default' }}
             />
-            <div
+            <Panel
+              as="div"
               role="listbox"
               aria-label={uiText('components.agents.9930c6')}
               onKeyDown={(event) => {
@@ -228,14 +231,13 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
                   triggerRef.current?.focus();
                 }
               }}
+              tone="solid"
+              radius={10}
+              padding={6}
               style={{
                 ...floatingStyle,
                 visibility: floatingStyle ? 'visible' : 'hidden',
-                background: 'var(--lk-panel-solid)',
-                border: '1px solid var(--lk-border)',
-                borderRadius: 10,
                 boxShadow: 'var(--lk-sh-pop, var(--lk-sh-3))',
-                padding: 6,
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 4,
@@ -293,7 +295,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
                   );
                 })}
               </div>
-            </div>
+            </Panel>
           </>,
           document.body,
         )}

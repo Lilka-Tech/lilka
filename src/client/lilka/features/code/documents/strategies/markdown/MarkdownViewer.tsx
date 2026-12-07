@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { buildMarkdownComponents } from '@/client/lilka/components/molecules/AgentMsg/AgentMsg.helpers';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { PlainTextMonacoEditor } from '../../components/PlainTextMonacoEditor';
 import type { DocumentViewerProps } from '../../types';
@@ -149,7 +150,7 @@ export function MarkdownViewer({ ctx }: DocumentViewerProps) {
                 {previewContent}
               </ReactMarkdown>
             ) : (
-              <span style={{ color: 'var(--lk-fg-3)', fontSize: 14, lineHeight: 1.6 }}>{uiText('code.empty.document.click.edit.to.get.started.d98ac5')}</span>
+              <Text as="span" size={14} tone="muted" leading={1.6}>{uiText('code.empty.document.click.edit.to.get.started.d98ac5')}</Text>
             )}
           </div>
         ) : (

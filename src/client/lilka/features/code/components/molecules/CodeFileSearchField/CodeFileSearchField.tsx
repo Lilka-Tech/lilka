@@ -2,6 +2,7 @@ import { useProject } from '@client/lilka/features/code/contexts/ProjectContext'
 import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle as sharedInputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useDebouncedCallback } from '@/client/lilka/hooks';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -174,15 +175,15 @@ export function CodeFileSearchField({ onOpenFile, compact = false }: CodeFileSea
       />
       {showDropdown && (
         <div role="listbox" aria-label={uiText('code.files.found.946db2')} style={dropdownStyle}>
-          {searchQuery.isLoading && <div style={{ padding: '8px 10px', fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('components.searching.cc798c')}</div>}
+          {searchQuery.isLoading && <Text as="div" size={11} tone="muted" style={{ padding: '8px 10px' }}>{uiText('components.searching.cc798c')}</Text>}
           {!searchQuery.isLoading && fileResults.length === 0 && (
-            <div style={{ padding: '8px 10px', fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('code.no.files.found.1a3dd6')}</div>
+            <Text as="div" size={11} tone="muted" style={{ padding: '8px 10px' }}>{uiText('code.no.files.found.1a3dd6')}</Text>
           )}
           {fileResults.map(({ filePath, hits }) => (
             <button key={filePath} type="button" role="option" onClick={() => selectFile(filePath)} style={resultButtonStyle} title={filePath}>
               <Icon name="File" size="sm" style={{ flexShrink: 0, color: 'var(--lk-fg-4)' }} />
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{basename(filePath)}</span>
-              <span style={{ flexShrink: 0, fontSize: 10, color: 'var(--lk-fg-4)' }}>{hits}</span>
+              <Text as="span" size={10} tone="subtle" style={{ flexShrink: 0 }}>{hits}</Text>
             </button>
           ))}
         </div>

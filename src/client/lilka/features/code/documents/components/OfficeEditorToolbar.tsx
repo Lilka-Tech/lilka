@@ -2,6 +2,7 @@ import { type CSSProperties } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { OfficeEditorMode } from '../useOfficeDocumentEditor';
 
@@ -37,9 +38,9 @@ export function OfficeEditorToolbar({ name, icon, editable, mode, onRead, onEdit
   return (
     <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.document.tools.e17b14')}>
       <Icon name={icon} size="sm" style={{ color: 'var(--lk-fg-2)' }} />
-      <span style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }} title={name}>
+      <Text as="span" size={13} weight={600} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }} title={name}>
         {name}
-      </span>
+      </Text>
       <div style={{ display: 'inline-flex', border: '1px solid var(--lk-border)', borderRadius: 6, overflow: 'hidden' }}>
         <Button type="button" variant="ghost" size="sm" style={toggleStyle(mode === 'read')} onClick={onRead} aria-pressed={mode === 'read'}>
           <Icon name="Eye" size="sm" /> {uiText('components.read.a8af6d')}

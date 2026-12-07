@@ -6,6 +6,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { DrawerShell } from '@/client/lilka/features/chat/components/DrawerShell';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface JsonDrawerProps {
   agencyId: string;
@@ -75,9 +76,9 @@ export function JsonPanel({ agencyId }: JsonDrawerProps) {
           flexWrap: 'wrap',
         }}
       >
-        <span style={{ minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.45 }}>
+        <Text as="span" size={12} tone="muted" leading={1.45} style={{ minWidth: 0 }}>
           {uiText('console.read.only.snapshot.of.the.current.agency.and.its.490b46')}
-        </span>
+        </Text>
         <Button size="sm" leftIcon={<Icon name="Copy" size="sm" />} onClick={handleCopy} disabled={!json || agencyQuery.isLoading || stepsQuery.isLoading}>
           {copied ? uiText('components.snapshot.copied.ecda94') : uiText('console.copy.snapshot.1316c6')}
         </Button>

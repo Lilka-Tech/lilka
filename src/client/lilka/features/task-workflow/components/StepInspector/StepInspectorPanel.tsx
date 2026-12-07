@@ -7,6 +7,7 @@ import { ExecutionContextTab } from './ExecutionContextTab';
 import { RerunTab } from './RerunTab';
 import { StepTimeline } from './StepTimeline';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface StepInspectorPanelProps {
   step: StepResponse | null;
@@ -23,9 +24,9 @@ export function StepInspectorPanel({ step, onClose }: StepInspectorPanelProps) {
       style={{ flex: 1, background: 'var(--lk-panel)', borderLeft: '1px solid var(--lk-border)', width: 400, minWidth: 400, overflow: 'hidden' }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid var(--lk-border)' }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <Text as="div" size={13} weight={700} tone="default" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {step.name}
-        </div>
+        </Text>
         <button
           type="button"
           onClick={onClose}

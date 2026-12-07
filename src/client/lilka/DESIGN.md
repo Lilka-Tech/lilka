@@ -75,11 +75,14 @@ Rules:
   native `<dialog>`: focus trap, Escape, inert background and top layer come from
   the browser. Never re-implement an overlay, focus trap or z-index for a modal.
   Give every dialog an accessible name (title or `ariaLabel`).
+- `components/ui/layout.tsx` (`Stack`, `Inline`, `Grid`) owns static layout.
+- `components/ui/text.tsx` (`Text`) owns the readable type scale and semantic
+  tones; `components/ui/panel.tsx` (`Panel`) owns bordered surfaces.
 - `components/ui/EmptyState` and `InlineStatus` are the state vocabulary;
   `components/ui/Skeleton` is the loading placeholder. Menus use `role="menu"`
   with roving focus; tabs use `role="tablist"`.
 - Icons come from `components/atoms/Icon` (`iconMap`). Do not import icon sets
-  directly in features.
+  directly in features (`test/unit/client/lilka/icon-imports.test.ts` enforces it).
 
 ## Interaction
 

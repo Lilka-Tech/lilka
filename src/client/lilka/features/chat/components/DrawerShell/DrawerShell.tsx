@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useId, useRef } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface DrawerShellProps {
@@ -72,9 +73,9 @@ export function DrawerShell({ title, icon, ariaLabel, closeBackdropLabel, onClos
       <div ref={panelRef} style={panelStyle} role="dialog" aria-modal="true" aria-label={ariaLabel} aria-labelledby={titleId} tabIndex={-1}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)', minWidth: 0 }}>
           <Icon name={icon} size="sm" />
-          <div id={titleId} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, fontSize: 13 }}>
+          <Text id={titleId} as="div" size={13} weight={600} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {title}
-          </div>
+          </Text>
           <div style={{ flex: 1 }} />
           {actions}
           <Button

@@ -6,6 +6,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import type { WorktreeDescriptor } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 // ─── Repository / worktree shapes (subset consumed by the bar) ───────────────────
 
@@ -306,7 +307,7 @@ export function PopoverRadioItem({
         <span style={{ width: 12, flexShrink: 0 }} />
       )}
       <span style={menuLabelSpanStyle}>{label}</span>
-      {hint ? <span style={{ flexShrink: 0, fontSize: 10, color: 'var(--lk-fg-4)' }}>{hint}</span> : null}
+      {hint ? <Text as="span" size={10} tone="subtle" style={{ flexShrink: 0 }}>{hint}</Text> : null}
     </button>
   );
 }

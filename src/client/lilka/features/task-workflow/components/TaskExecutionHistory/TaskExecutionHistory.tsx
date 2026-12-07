@@ -18,6 +18,7 @@ import { codingAgentsTrpc, trpc } from '@/client/lilka/service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { TaskActivityTimeline } from './TaskActivityTimeline';
 import { Grid } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type CommentItem = {
   id: string;
@@ -370,7 +371,7 @@ export function TaskExecutionHistory({
                   <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--lk-fg-3)', textTransform: 'uppercase' }}>
                     {uiText('components.attachment.707a79')}
                   </div>
-                  <div style={{ fontSize: 13, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{filename}</div>
+                  <Text as="div" size={13} tone="default" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{filename}</Text>
                 </div>
               </div>
             );
@@ -543,7 +544,7 @@ function StepCommentGroupPanel({ group, records, nested = false }: { group: Step
 
   return (
     <section style={stepGroupStyle}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--lk-fg)' }}>{title}</div>
+      <Text as="div" size={12} weight={700} tone="default">{title}</Text>
       <div style={{ marginTop: 2, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{subtitle}</div>
       <div style={{ marginTop: 10, paddingLeft: 10, borderLeft: '2px solid var(--lk-border-strong)' }}>{body}</div>
     </section>
@@ -554,9 +555,9 @@ function SubagencyCommentGroup({ group, records }: { group: CommentGroup; record
   const children = buildSubagencyGroupChildren(group, records);
   return (
     <section style={subagencyGroupStyle}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--lk-fg)' }}>
+      <Text as="div" size={12} weight={700} tone="default">
         {uiText('task-workflow.subagency.908f2e')} {group.agencyName}
-      </div>
+      </Text>
       <div style={{ marginTop: 2, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
         {group.wrapperStepName} {uiText('components.attempt.e156a6')} {group.wrapperAttempt}
       </div>

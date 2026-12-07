@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle/Toggle';
+import { Text } from '@/client/lilka/components/ui/text';
 import { ActionMenu, type ActionMenuItem } from '@/client/lilka/features/chat/components/ActionMenu/ActionMenu';
 import { t as uiText } from '@/client/lilka/i18n';
 
@@ -101,13 +102,13 @@ export function SubagentTopBar({
         </button>
       ) : null}
 
-      <span
+      <Text
         data-testid="subagent-title"
         title={title}
-        style={{ minWidth: 0, maxWidth: '48%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, fontSize: 12 }}
+        as="span" size={12} weight={600} style={{ minWidth: 0, maxWidth: '48%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
       >
         {title}
-      </span>
+      </Text>
       {editableContext ? (
         <div
           data-testid="subagent-context-toggle"
@@ -128,15 +129,15 @@ export function SubagentTopBar({
           </span>
         </div>
       ) : (
-        <span
+        <Text
           data-testid="subagent-history-access"
           data-shared={shared ? 'true' : 'false'}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--lk-fg-4)', fontSize: 11 }}
+          as="span" size={11} tone="subtle" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           title={label}
         >
           <Icon name="Layers" size="sm" style={{ width: 11, height: 11, flexShrink: 0, color: shared ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
           <span>{label}</span>
-        </span>
+        </Text>
       )}
 
       <div style={{ flex: 1 }} />

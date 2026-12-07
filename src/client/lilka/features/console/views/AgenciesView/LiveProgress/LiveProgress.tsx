@@ -8,6 +8,7 @@ import {
   type LiveProgressRecord,
   stringifyProgressPayload,
 } from './LiveProgress.helpers';
+import { Text } from '@/client/lilka/components/ui/text';
 
 interface LiveProgressProps {
   lines: LiveProgressLine[];
@@ -109,8 +110,8 @@ function LiveProgressPane({ lane, compact = false, fill = false }: { lane: LiveP
         minWidth: 0,
       }}
     >
-      <div
-        style={{
+      <Text
+        as="div" tone="default" style={{
           display: 'flex',
           alignItems: 'center',
           gap: 8,
@@ -118,7 +119,6 @@ function LiveProgressPane({ lane, compact = false, fill = false }: { lane: LiveP
           padding: compact ? '7px 9px' : '8px 10px',
           borderBottom: '1px solid var(--lk-border)',
           background: 'var(--lk-bg-2-solid)',
-          color: 'var(--lk-fg)',
         }}
       >
         <span
@@ -136,14 +136,14 @@ function LiveProgressPane({ lane, compact = false, fill = false }: { lane: LiveP
           {lane.title}
         </span>
         {lane.subtitle && (
-          <span style={{ flexShrink: 0, color: 'var(--lk-fg-4)', fontSize: 10.5 }} title={lane.subtitle}>
+          <Text as="span" tone="subtle" style={{ flexShrink: 0, fontSize: 10.5 }} title={lane.subtitle}>
             {lane.subtitle}
-          </span>
+          </Text>
         )}
-      </div>
-      <div
+      </Text>
+      <Text
         ref={scrollRef}
-        style={{
+        as="div" tone="default" style={{
           flex: fill ? 1 : undefined,
           minHeight: compact ? 150 : fill ? 300 : 190,
           maxHeight: compact ? 220 : fill ? 'none' : 280,
@@ -154,15 +154,14 @@ function LiveProgressPane({ lane, compact = false, fill = false }: { lane: LiveP
           fontFamily: 'var(--lk-ff-mono)',
           fontSize: compact ? 11 : 11.5,
           lineHeight: 1.65,
-          color: 'var(--lk-fg)',
         }}
       >
         {lane.lines.length === 0 ? (
-          <span style={{ color: 'var(--lk-fg-3)' }}>{uiText('components.waiting.for.events.from.this.branch.b0a474')}</span>
+          <Text as="span" tone="muted">{uiText('components.waiting.for.events.from.this.branch.b0a474')}</Text>
         ) : (
           lane.lines.map((line) => <LiveProgressSegment key={line.id} line={line} />)
         )}
-      </div>
+      </Text>
     </div>
   );
 }
@@ -171,54 +170,58 @@ function LiveProgressSegment({ line }: { line: LiveProgressLine }) {
   const label = line.stepName ? `${line.stepName}${line.attempt ? uiText('console.attempt.2863a4', { value0: line.attempt }) : ''}` : undefined;
   if (line.kind === 'reasoning') {
     return (
-      <div style={{ color: 'var(--lk-fg-3)', fontStyle: 'italic', overflowWrap: 'anywhere' }}>
+      <Text as="div" tone="muted" style={{ fontStyle: 'italic', overflowWrap: 'anywhere' }}>
         <span style={progressSegmentLabelStyle}>Think</span>
         {line.text || '...'}
-      </div>
+      </Text>
     );
   }
   if (line.kind === 'text-delta') {
-    return <div style={{ fontFamily: 'var(--lk-ff)', fontSize: 12, color: 'var(--lk-fg)', marginBottom: 4, overflowWrap: 'anywhere' }}>{line.text ?? ''}</div>;
+    return <Text as="div" size={12} tone="default" style={{
+      fontFamily: 'var(--lk-ff)',
+      marginBottom: 4,
+      overflowWrap: 'anywhere',
+    }}>{line.text ?? ''}</Text>;
   }
   if (line.kind === 'tool-call') {
     return (
-      <div style={{ color: 'var(--lk-info)', overflowWrap: 'anywhere' }}>
+      <Text as="div" tone="info" style={{ overflowWrap: 'anywhere' }}>
         <span style={progressSegmentLabelStyle}>Tool call</span>
         {line.toolName ?? 'tool'}
-        {line.payload !== undefined && <span style={{ color: 'var(--lk-fg-3)' }}> {stringifyProgressPayload(line.payload)}</span>}
-      </div>
+        {line.payload !== undefined && <Text as="span" tone="muted"> {stringifyProgressPayload(line.payload)}</Text>}
+      </Text>
     );
   }
   if (line.kind === 'tool-result') {
     return (
-      <div style={{ color: 'var(--lk-fg-2)', overflowWrap: 'anywhere' }}>
+      <Text as="div" tone="secondary" style={{ overflowWrap: 'anywhere' }}>
         <span style={progressSegmentLabelStyle}>Tool output</span>
         {stringifyProgressPayload(line.payload ?? line.text ?? '')}
-      </div>
+      </Text>
     );
   }
   if (line.kind === 'tool-error') {
     return (
-      <div style={{ color: 'var(--lk-err)', overflowWrap: 'anywhere' }}>
+      <Text as="div" tone="err" style={{ overflowWrap: 'anywhere' }}>
         <span style={progressSegmentLabelStyle}>Tool error</span>
         {line.toolName ?? 'tool'} {stringifyProgressPayload(line.payload ?? line.text ?? '')}
-      </div>
+      </Text>
     );
   }
   if (line.kind === 'step-start') {
     return (
-      <div style={{ color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
+      <Text as="div" tone="muted" style={{ overflowWrap: 'anywhere' }}>
         <span style={progressSegmentLabelStyle}>Step</span>
         {label ? uiText('console.started.31a4dc', { value0: label }) : uiText('components.started.d0519f')}
-      </div>
+      </Text>
     );
   }
   if (line.kind === 'step-done') {
     return (
-      <div style={{ color: 'var(--lk-ok)', overflowWrap: 'anywhere' }}>
+      <Text as="div" tone="ok" style={{ overflowWrap: 'anywhere' }}>
         <span style={progressSegmentLabelStyle}>Step</span>
         {label ? uiText('console.completed.96eab9', { value0: label }) : uiText('console.completed.dbeb4d')}
-      </div>
+      </Text>
     );
   }
   if (line.kind === 'quality-gate-result') {
@@ -231,10 +234,10 @@ function LiveProgressSegment({ line }: { line: LiveProgressLine }) {
     );
   }
   return (
-    <div style={{ color: 'var(--lk-err)', overflowWrap: 'anywhere' }}>
+    <Text as="div" tone="err" style={{ overflowWrap: 'anywhere' }}>
       <span style={progressSegmentLabelStyle}>{uiText('connectors.error.8dba36')}</span>
       {line.text ?? uiText('console.run.error.d1f9c6')}
-    </div>
+    </Text>
   );
 }
 

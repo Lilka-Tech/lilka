@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerProps } from '../../types';
 
@@ -20,9 +21,9 @@ export function HtmlBrowserViewer({ ctx }: DocumentViewerProps) {
   return (
     <div style={rootStyle}>
       <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.html.preview.e46116')}>
-        <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
+        <Text as="span" size={12} tone="muted">
           <Icon name="Web" size="sm" /> {uiText('components.browser.d4fd11')}
-        </span>
+        </Text>
         <div style={{ flex: 1 }} />
         <Button type="button" variant="ghost" size="sm" onClick={ctx.requestOpenAsText}>
           <Icon name="CodeM" size="sm" /> {uiText('code.open.as.text.8222e3')}

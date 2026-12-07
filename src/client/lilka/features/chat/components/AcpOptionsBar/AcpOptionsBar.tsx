@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { Text } from '@/client/lilka/components/ui/text';
 import type { AcpWarmSessionStatus } from '@/client/lilka/hooks/useAcpWarmSession';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
@@ -255,9 +256,9 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
         </button>
       )}
       {optionError && (
-        <span role="alert" style={{ color: 'var(--lk-err)' }}>
+        <Text role="alert" as="span" tone="err">
           {optionError}
-        </span>
+        </Text>
       )}
       {(status === 'error' || status === 'unsupported') && (
         <span role="status" style={{ color: status === 'error' ? 'var(--lk-err)' : 'var(--lk-fg-3)' }}>

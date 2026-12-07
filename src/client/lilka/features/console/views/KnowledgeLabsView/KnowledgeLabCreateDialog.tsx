@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 interface KnowledgeLabCreateDialogProps {
   onClose: () => void;
@@ -66,16 +67,12 @@ export function KnowledgeLabCreateDialog({ onClose, onCreate, isPending, error }
       footer={
         <div style={{ ...btnRowStyle, width: '100%' }}>
           {error ? (
-            <div
+            <Text
               role="alert"
-              style={{
-                marginRight: 'auto',
-                color: 'var(--lk-fg-danger)',
-                fontSize: 12,
-              }}
+              as="div" size={12} style={{ marginRight: 'auto', color: 'var(--lk-fg-danger)' }}
             >
               {error}
-            </div>
+            </Text>
           ) : null}
           <button type="button" style={btnStyle(false)} onClick={onClose} disabled={isPending}>
             Cancel
@@ -116,9 +113,9 @@ export function KnowledgeLabCreateDialog({ onClose, onCreate, isPending, error }
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g., Project Architecture Research"
           />
-          <div id="knowledge-lab-create-name-help" style={{ marginTop: 6, fontSize: 12, color: 'var(--lk-fg-3)' }}>
+          <Text id="knowledge-lab-create-name-help" as="div" size={12} tone="muted" style={{ marginTop: 6 }}>
             {uiText('console.enter.a.unique.name.for.this.project.the.name.c279d3')}
-          </div>
+          </Text>
         </div>
 
         <div>

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface RowProps {
@@ -25,8 +26,12 @@ export function Row({ label, children }: RowProps) {
         minHeight: 44,
       }}
     >
-      <div
+      <Text
+        as="div"
         title={normalizedLabel}
+        size={12}
+        weight={500}
+        tone="secondary"
         style={{
           flex: '0 1 140px',
           minWidth: 96,
@@ -34,13 +39,10 @@ export function Row({ label, children }: RowProps) {
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
-          fontSize: 12,
-          color: 'var(--lk-fg-2)',
-          fontWeight: 500,
         }}
       >
         {normalizedLabel}
-      </div>
+      </Text>
       <div style={{ flex: '1 1 220px', minWidth: 0, maxWidth: '100%' }}>{children}</div>
     </div>
   );

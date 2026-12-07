@@ -17,6 +17,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { SubagentActivityView } from './SubagentActivityView';
 import type { SubagentTabViewMode } from './SubagentTab';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
 
 const panelStyle: CSSProperties = {
   flex: 1,
@@ -168,22 +169,22 @@ function SubagentStartingShell({ failed, starting, onCreate }: { failed: boolean
         ) : null}
       </Inline>
       <div style={{ padding: '10px 12px', borderTop: '1px solid var(--lk-border)' }}>
-        <div
+        <Panel
+          as="div"
           aria-hidden
+          radius={10}
+          tone="muted"
           style={{
             display: 'flex',
             alignItems: 'center',
             height: 40,
             padding: '0 12px',
-            borderRadius: 10,
-            border: '1px solid var(--lk-border)',
-            background: 'var(--lk-bg-2)',
             color: 'var(--lk-fg-4)',
             fontSize: 13,
           }}
         >
           {uiText('sideChats.composer.placeholder')}
-        </div>
+        </Panel>
       </div>
     </Stack>
   );

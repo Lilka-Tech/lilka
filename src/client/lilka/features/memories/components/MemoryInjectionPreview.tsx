@@ -6,6 +6,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { memoryCardStyle, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const previewStyle: CSSProperties = {
   marginTop: 10,
@@ -48,9 +49,9 @@ export function MemoryInjectionPreview({ projectId, title = uiText('memories.pre
       <Inline gap={8} align="center" wrap>
         <div style={{ flex: '1 1 180px', minWidth: 0 }}>
           <div style={memorySectionTitleStyle}>{title}</div>
-          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 4 }}>
+          <Text as="div" size={12} tone="muted" style={{ marginTop: 4 }}>
             {uiText('memories.text.injected.into.the.system.prompt.when.these.scopes.6bca94')}
-          </div>
+          </Text>
         </div>
         <Button size="sm" variant="ghost" onClick={() => setExpanded((value) => !value)}>
           {expanded ? uiText('components.hide.4f5841') : uiText('memories.show.preview.b656f8')}

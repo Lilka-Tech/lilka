@@ -10,6 +10,7 @@ import { trpc } from '@/client/lilka/service';
 import { AGENT_COPY_PREVIEW } from '@/client/lilka/utils/agentPresentation';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { WorkshopResourceType } from './workshop.types';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface WorkshopImportDialogProps {
   resourceType: 'agents' | 'agencies';
@@ -233,10 +234,14 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
     >
       {resourceType === 'agents' && selectedId && selectedAgentProjectSkills.length > 0 ? (
         <div style={{ padding: '0 12px 12px', display: 'grid', gap: 7 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{uiText('ui.project.skill.dependencies.60055c')}</div>
-          <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{uiText('ui.selected.skills.will.be.cloned.or.reused.i.6f3bc2')}</div>
+          <Text as="div" size={11} weight={700} tone="secondary">{uiText('ui.project.skill.dependencies.60055c')}</Text>
+          <Text as="div" tone="muted" style={{ fontSize: 10.5 }}>{uiText('ui.selected.skills.will.be.cloned.or.reused.i.6f3bc2')}</Text>
           {selectedAgentProjectSkills.map((skill) => (
-            <label key={skill.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--lk-fg)' }}>
+            <Text key={skill.id} as="label" size={12} tone="default" style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}>
               <input
                 type="checkbox"
                 checked={selectedProjectSkillIds.has(skill.id as UUID)}
@@ -250,7 +255,7 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
                 }}
               />
               <span>{skill.name}</span>
-            </label>
+            </Text>
           ))}
         </div>
       ) : null}
@@ -275,16 +280,20 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
           </div>
         )}
         {hasError && (
-          <div style={{ padding: 16, color: 'var(--lk-error)', fontSize: 12, textAlign: 'center' }}>
+          <Text as="div" size={12} style={{
+            padding: 16,
+            color: 'var(--lk-error)',
+            textAlign: 'center',
+          }}>
             {uiText('workshop.failed.to.load.3466a2')} {resourceType === 'agents' ? uiText('workshop.agents.fa8286') : uiText('workshop.agencies.9cdebe')}.
-          </div>
+          </Text>
         )}
         {!isLoading && !hasError && filteredItems.length === 0 && (
-          <div style={{ padding: 16, color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center' }}>
+          <Text as="div" size={12} tone="muted" style={{ padding: 16, textAlign: 'center' }}>
             {search.trim()
               ? uiText('workshop.no.results.for.this.search.091cae')
               : uiText('workshop.no.available.to.import.fb4f33', { value0: resourceLabel(resourceType) })}
-          </div>
+          </Text>
         )}
         {filteredItems.map((item) => (
           <button

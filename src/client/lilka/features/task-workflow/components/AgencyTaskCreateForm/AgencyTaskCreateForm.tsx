@@ -14,6 +14,8 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type StartMode = 'auto' | 'manual' | 'dependency';
 
@@ -398,21 +400,16 @@ function AgencyTaskCreateFormContent({
       </label>
 
       {sidebarDock ? (
-        <section
+        <Panel
+          as="section"
           aria-label={uiText('task-workflow.configure.execution.and.attachments.a0b790')}
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 12,
-            padding: 14,
-            background: 'var(--lk-panel-solid)',
-            border: '1px solid var(--lk-border)',
-            borderRadius: 10,
-          }}
+          radius={10}
+          tone="solid"
+          style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 14 }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)' }}>
+          <Text as="div" size={13} weight={700} tone="default" style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
             <Icon name="Settings" size="sm" /> {uiText('task-workflow.execution.and.attachments.2a72cd')}
-          </div>
+          </Text>
           {attachments.length > 0 && (
             <Inline gap={6} align="stretch" wrap>
               {attachments.map((attachment) => (
@@ -476,9 +473,9 @@ function AgencyTaskCreateFormContent({
                     style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0, maxWidth: 220 }}
                   >
                     {worktrees.repositories.length > 1 ? (
-                      <span style={{ maxWidth: 70, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 10, color: 'var(--lk-fg-3)' }}>
+                      <Text as="span" size={10} tone="muted" style={{ maxWidth: 70, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {repository.repositoryRelativePath}
-                      </span>
+                      </Text>
                     ) : null}
                     <select
                       className="lk-select lk-control-compact"
@@ -548,7 +545,7 @@ function AgencyTaskCreateFormContent({
               </div>
             ) : null}
           </div>
-        </section>
+        </Panel>
       ) : isInlineDock ? (
         <details
           style={{
@@ -695,9 +692,11 @@ function AgencyTaskCreateFormContent({
               </Button>
               {workspaceAdvancedOpen
                 ? worktrees.repositories.map((repository) => (
-                    <label
+                    <Text
+                      as="label"
                       key={repository.repositoryPath}
-                      style={{ display: 'grid', gridTemplateColumns: 'minmax(70px, 1fr) minmax(150px, 2fr)', gap: 6, alignItems: 'center', fontSize: 11 }}
+                      size={11}
+                      style={{ display: 'grid', gridTemplateColumns: 'minmax(70px, 1fr) minmax(150px, 2fr)', gap: 6, alignItems: 'center' }}
                     >
                       <span>{repository.repositoryRelativePath}</span>
                       <select
@@ -711,7 +710,7 @@ function AgencyTaskCreateFormContent({
                           </option>
                         ))}
                       </select>
-                    </label>
+                    </Text>
                   ))
                 : null}
             </>
@@ -910,16 +909,11 @@ function AdvancedTaskOptions({
   compact?: boolean;
 }) {
   return (
-    <section
-      style={{
-        border: '1px solid var(--lk-border)',
-        borderRadius: 8,
-        background: 'var(--lk-bg-2)',
-        padding: compact ? 9 : 11,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: compact ? 9 : 12,
-      }}
+    <Panel
+      as="section"
+      radius={8}
+      tone="muted"
+      style={{ padding: compact ? 9 : 11, display: 'flex', flexDirection: 'column', gap: compact ? 9 : 12 }}
     >
       <div>
         <div style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--lk-fg)' }}>{uiText('task-workflow.execution.settings.2f903f')}</div>
@@ -1020,7 +1014,7 @@ function AdvancedTaskOptions({
           </select>
         </Field>
       </div>
-    </section>
+    </Panel>
   );
 }
 
@@ -1064,7 +1058,7 @@ function Metric({ label, value }: { label: string; value: number }) {
     <Stack
       align="end" style={{ minWidth: 34 }}
     >
-      <span style={{ fontSize: 10, color: 'var(--lk-fg-4)' }}>{label}</span>
+      <Text as="span" size={10} tone="subtle">{label}</Text>
       <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--lk-fg)' }}>{value}</span>
     </Stack>
   );

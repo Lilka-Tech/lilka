@@ -9,6 +9,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console/utils/agency-ui.helpers';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface StepExecutionCardData {
   presentationDeferred?: boolean;
@@ -179,16 +180,14 @@ const infoButtonStyle: CSSProperties = {
 
 function CloudExecutionBadge() {
   return (
-    <span
-      style={{
+    <Text
+      as="span" weight={700} tone="accent" style={{
         display: 'inline-flex',
         alignItems: 'center',
         gap: 3,
         fontSize: 9.5,
-        fontWeight: 700,
         letterSpacing: 0.2,
         textTransform: 'uppercase',
-        color: 'var(--lk-accent)',
         border: '1px solid color-mix(in srgb, var(--lk-accent) 40%, var(--lk-border))',
         borderRadius: 999,
         padding: '1px 6px',
@@ -198,7 +197,7 @@ function CloudExecutionBadge() {
     >
       <Icon name="Web" size="sm" style={{ width: 10, height: 10 }} />
       Cloud
-    </span>
+    </Text>
   );
 }
 
@@ -232,31 +231,29 @@ export function RunColumn({ data, variant = 'full', columnRef, onOpenExecution, 
       {isMonitor ? (
         <div style={monitorHeaderStyle}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-            <div
+            <Text
               id={titleId}
-              style={{
+              as="div" weight={700} tone="default" style={{
                 flex: 1,
                 minWidth: 0,
                 fontSize: 12.5,
-                fontWeight: 700,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
-                color: 'var(--lk-fg)',
               }}
               title={data.stepName}
             >
               {data.stepName}
-            </div>
+            </Text>
             <AgentStepInfoButton agentName={data.agentName} agentDescription={data.agentDescription} />
           </div>
         </div>
       ) : (
         <div style={headerStyle}>
           <Inline align="center" gap={8}>
-            <div
+            <Text
               aria-hidden="true"
-              style={{
+              as="div" size={13} style={{
                 width: 26,
                 height: 26,
                 borderRadius: 6,
@@ -264,33 +261,50 @@ export function RunColumn({ data, variant = 'full', columnRef, onOpenExecution, 
                 color: '#fff',
                 display: 'grid',
                 placeItems: 'center',
-                fontSize: 13,
                 fontFamily: 'var(--lk-ff-mono)',
                 flexShrink: 0,
               }}
             >
               {avatar}
-            </div>
+            </Text>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                <div
+                <Text
                   id={titleId}
-                  style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                  as="div" size={13} style={{
+                    flex: 1,
+                    minWidth: 0,
+                    fontWeight: 650,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
                   title={data.stepName}
                 >
                   {data.stepName}
-                </div>
+                </Text>
                 <AgentStepInfoButton agentName={data.agentName} agentDescription={data.agentDescription} />
               </div>
-              <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <Text as="div" tone="muted" style={{
+                fontSize: 10.5,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}>
                 {data.agentName ?? uiText('chat.no.agent.8262a9')}
-              </div>
+              </Text>
             </div>
           </Inline>
-          <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+          <Text as="div" tone="muted" style={{
+            marginTop: 8,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            fontSize: 10.5,
+          }}>
             <Icon name="List" size="sm" />
             <span>{executionCountLabel(data.executions.length)}</span>
-          </div>
+          </Text>
         </div>
       )}
       <div style={isMonitor ? monitorBodyStyle : bodyStyle}>
@@ -361,10 +375,10 @@ function GroupMembersSection({
 
   return (
     <Stack gap={6}>
-      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.3, textTransform: 'uppercase', color: 'var(--lk-fg-3)' }}>
+      <Text as="div" size={10} weight={700} tone="muted" style={{ letterSpacing: 0.3, textTransform: 'uppercase' }}>
         {uiText('components.tasks.in.the.same.workspace.42ce91')}
         {members.length})
-      </div>
+      </Text>
       {members.map((member) => (
         <button
           key={member.key}
@@ -394,7 +408,7 @@ function GroupMembersSection({
           >
             {member.taskLabel}
           </span>
-          <span style={{ fontSize: 10, color: 'var(--lk-fg-4)', whiteSpace: 'nowrap' }}>{member.stepName}</span>
+          <Text as="span" size={10} tone="subtle" style={{ whiteSpace: 'nowrap' }}>{member.stepName}</Text>
         </button>
       ))}
     </Stack>
@@ -517,19 +531,29 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
               {data.taskLabel}
               {data.presentationDeferred && <small style={{ display: 'block' }}>{uiText('chat.history.detail.open')}</small>}
             </div>
-            <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-4)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <Text className="lk-mono" as="div" tone="subtle" style={{
+              fontSize: 10.5,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}>
               {data.shortId} · {data.startedLabel}
               {data.attempt && data.attempt > 1 ? uiText('console.attempt.2863a4', { value0: data.attempt }) : ''}
-            </div>
+            </Text>
           </div>
           {data.executionVenue === 'cloud' ? <CloudExecutionBadge /> : null}
           <StatusChip status={data.status} />
         </Inline>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+        <Text as="div" tone="muted" style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          fontSize: 10.5,
+        }}>
           <Icon name={data.validationStatus === 'approved' ? 'Check' : data.validationStatus === 'changes_requested' ? 'Flag' : 'Eye'} size="sm" />
           <span style={{ whiteSpace: 'nowrap' }}>{validationLabel}</span>
-        </div>
+        </Text>
 
         {preview && !data.error && (
           <div style={previewStyle}>

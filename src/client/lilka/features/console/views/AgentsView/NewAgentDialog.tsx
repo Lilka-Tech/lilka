@@ -9,6 +9,7 @@ import { isLilkaFreeConfigured } from '@/client/lilka/utils/lilka-free-setup.cli
 import { groupModelsForPicker } from '@/client/lilka/utils/model-picker-groups';
 import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const fieldStyle: CSSProperties = {
   display: 'flex',
@@ -276,37 +277,30 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
             </select>
           ) : null}
           {backendKind === 'acp' && !acpProvidersQuery.isLoading && acpProviders.length === 0 ? (
-            <span
-              style={{
-                fontSize: 11,
-                color: 'var(--lk-fg-3)',
-                lineHeight: 1.45,
-              }}
+            <Text
+              as="span" size={11} tone="muted" leading={1.45}
             >
               {uiText('console.no.acp.provider.configured.create.one.on.the.acp.41e373')}
-            </span>
+            </Text>
           ) : null}
           {/* NOTE(Phase G — Decision Card v2): the System 1 Engine picker was removed. A System 1
               agent is created with the embedded single-Decision preset and edited in its own editor. */}
         </div>
 
         {errorMessage && (
-          <div
+          <Text
             id="new-agent-dialog-error"
             role="alert"
-            style={{
-              color: 'var(--lk-err)',
+            as="div" size={12} tone="err" leading={1.45} style={{
               background: 'var(--lk-err-soft)',
               border: '1px solid color-mix(in oklab, var(--lk-err) 35%, transparent)',
               borderRadius: 8,
               padding: 10,
-              fontSize: 12,
-              lineHeight: 1.45,
               overflowWrap: 'anywhere',
             }}
           >
             {errorMessage}
-          </div>
+          </Text>
         )}
       </Stack>
     </Dialog>

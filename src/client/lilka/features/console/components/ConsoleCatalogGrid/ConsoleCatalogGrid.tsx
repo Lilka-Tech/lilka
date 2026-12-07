@@ -22,6 +22,7 @@ import {
 import { t as uiText } from '@/client/lilka/i18n';
 import { ConsoleCatalogGridSkeleton } from './ConsoleCatalogGridSkeleton';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export type ConsoleCatalogGridItem = {
   id: string;
@@ -76,8 +77,8 @@ function renderIcon(item: ConsoleCatalogGridItem) {
   if (item.iconNode) return item.iconNode;
   if (item.icon) {
     return (
-      <span
-        style={{
+      <Text
+        as="span" tone="accent" style={{
           flexShrink: 0,
           display: 'inline-flex',
           alignItems: 'center',
@@ -87,11 +88,10 @@ function renderIcon(item: ConsoleCatalogGridItem) {
           borderRadius: 8,
           background: 'var(--lk-bg-2)',
           border: '1px solid var(--lk-border)',
-          color: 'var(--lk-accent)',
         }}
       >
         <Icon name={item.icon} size="sm" />
-      </span>
+      </Text>
     );
   }
   return null;

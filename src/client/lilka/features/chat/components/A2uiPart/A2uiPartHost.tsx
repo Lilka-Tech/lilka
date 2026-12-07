@@ -6,6 +6,7 @@ import { MessageProcessor } from '@a2ui/web_core/v0_9';
 import { basicCatalog } from '@a2ui/web_core/v0_9/basic_catalog';
 import { useCallback, useEffect, useMemo } from 'react';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
@@ -68,7 +69,7 @@ export function A2uiPartHost({ messages, conversationId, agentId, onUserMessage 
       aria-label={uiText('chat.a2ui.surfaceRegion')}
     >
       {surfaces.length === 0 ? (
-        <span style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('chat.a2ui.building')}</span>
+        <Text as="span" size={12} tone="muted">{uiText('chat.a2ui.building')}</Text>
       ) : (
         surfaces.map((surface) => (
           <div key={surface.id} className="a2ui-surface a2ui-lilka-surface">

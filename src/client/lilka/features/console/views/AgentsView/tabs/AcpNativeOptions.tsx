@@ -4,6 +4,7 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type Provider = { id: string; name: string; command: string; args?: string[]; envData?: Record<string, string> };
 interface Props {
@@ -32,7 +33,7 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
         {uiText('ui.opcoes.nativas.373f0e')}
         {provider.name}
       </div>
-      <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('ui.carregue.as.opcoes.expostas.pelo.acp.as.es.40850f')}</p>
+      <Text as="p" size={12} tone="muted" style={{ margin: 0 }}>{uiText('ui.carregue.as.opcoes.expostas.pelo.acp.as.es.40850f')}</Text>
       <Button
         variant="default"
         size="sm"
@@ -74,7 +75,7 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
                 ))}
               </select>
             )}
-            {option.description && <span style={{ color: 'var(--lk-fg-3)' }}>{option.description}</span>}
+            {option.description && <Text as="span" tone="muted">{option.description}</Text>}
           </label>
         ))}
       {data?.ok && data.modes && (

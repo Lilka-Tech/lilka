@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export interface ConversationTransitionDividerProps {
   children: ReactNode;
@@ -13,9 +14,6 @@ const rootStyle: CSSProperties = {
   gap: 10,
   width: '100%',
   margin: '6px 0',
-  color: 'var(--lk-fg-3)',
-  fontSize: 12,
-  lineHeight: 1.4,
   fontFamily: 'var(--lk-ff)',
 };
 
@@ -34,7 +32,6 @@ const contentStyle: CSSProperties = {
 };
 
 const textStyle: CSSProperties = {
-  color: 'var(--lk-fg-3)',
   whiteSpace: 'nowrap',
 };
 
@@ -46,16 +43,16 @@ const iconStyle: CSSProperties = {
 
 export function ConversationTransitionDivider({ children, ariaLabel, info }: ConversationTransitionDividerProps) {
   return (
-    <div role="note" aria-label={ariaLabel} style={rootStyle}>
+    <Text as="div" role="note" aria-label={ariaLabel} size={12} tone="muted" leading={1.4} style={rootStyle}>
       <div aria-hidden="true" style={lineStyle} />
       <div style={contentStyle}>
         <Icon name="Box" size="sm" style={iconStyle} aria-hidden="true" />
-        <span style={textStyle}>{children}</span>
+        <Text as="span" tone="muted" style={textStyle}>{children}</Text>
         <span title={info} style={iconStyle} aria-hidden={info ? undefined : true}>
           <Icon name="Info" size="sm" style={iconStyle} />
         </span>
       </div>
       <div aria-hidden="true" style={lineStyle} />
-    </div>
+    </Text>
   );
 }

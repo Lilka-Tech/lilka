@@ -5,6 +5,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import styles from './editorialShells.module.css';
 import { PageBreadcrumbs, PageHeader } from './pageHeader';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const ContentLandmarkContext = createContext(false);
 
@@ -54,9 +55,6 @@ const headerNameStyle: CSSProperties = {
 };
 
 const headerDescStyle: CSSProperties = {
-  fontSize: 12,
-  color: 'var(--lk-fg-3)',
-  lineHeight: 1.4,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
@@ -92,9 +90,6 @@ const sectionNavStyle: CSSProperties = {
 };
 
 const sectionGroupLabelStyle: CSSProperties = {
-  fontSize: 10,
-  fontWeight: 700,
-  color: 'var(--lk-fg-3)',
   textTransform: 'uppercase',
   letterSpacing: 0.5,
   padding: '8px 10px 4px',
@@ -232,9 +227,9 @@ export function ContentShell({
                 </h1>
               </div>
               {description && (
-                <p style={headerDescStyle} className={styles.contentDescription}>
+                <Text as="p" size={12} tone="muted" leading={1.4} style={headerDescStyle} className={styles.contentDescription}>
                   {description}
-                </p>
+                </Text>
               )}
             </Stack>
             {headerActions && <div style={headerRightStyle}>{headerActions}</div>}
@@ -294,7 +289,7 @@ function SectionNav({
     <nav style={sectionNavStyle} aria-label={uiText('components.sections.cec5a3')}>
       {groups.map(({ group, items }) => (
         <div key={group}>
-          {group !== '_ungrouped' && <div style={sectionGroupLabelStyle}>{group}</div>}
+          {group !== '_ungrouped' && <Text as="div" size={10} weight={700} tone="muted" style={sectionGroupLabelStyle}>{group}</Text>}
           {items.map((section) => {
             const isActive = section.id === activeSection;
             return (

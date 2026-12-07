@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 import {
   buildCronExpression,
   type CronSchedulePreset,
@@ -36,11 +38,8 @@ const panelStyle: CSSProperties = {
 const sectionLabelStyle: CSSProperties = {
   display: 'block',
   marginBottom: 8,
-  fontSize: 10,
-  fontWeight: 700,
   letterSpacing: '0.05em',
   textTransform: 'uppercase',
-  color: 'var(--lk-fg-3)',
 };
 
 const presetGroupStyle: CSSProperties = {
@@ -84,9 +83,6 @@ const timezoneRowStyle: CSSProperties = {
   alignItems: 'center',
   gap: 8,
   padding: '0 10px',
-  borderRadius: 8,
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
   minHeight: 34,
 };
 
@@ -218,7 +214,7 @@ export function CronScheduleField({
       ) : null}
 
       <div>
-        <span style={sectionLabelStyle}>{uiText('cron.schedule.frequency.a1c001')}</span>
+        <Text as="span" size={10} weight={700} tone="muted" style={sectionLabelStyle}>{uiText('cron.schedule.frequency.a1c001')}</Text>
         <div role="radiogroup" aria-label={uiText('cron.schedule.frequency.a1c001')} style={presetGroupStyle}>
           {PRESETS.map((preset) => {
             const active = activePreset === preset.value;
@@ -243,7 +239,7 @@ export function CronScheduleField({
 
       {activePreset === 'weekly' ? (
         <div>
-          <span style={sectionLabelStyle}>{uiText('cron.schedule.day.of.week.a1c007')}</span>
+          <Text as="span" size={10} weight={700} tone="muted" style={sectionLabelStyle}>{uiText('cron.schedule.day.of.week.a1c007')}</Text>
           <div role="group" aria-label={uiText('cron.schedule.day.of.week.a1c007')} style={weekdayGridStyle}>
             {WEEKDAYS.map((day) => {
               const active = selectedDays.includes(day.value);
@@ -273,7 +269,7 @@ export function CronScheduleField({
 
       {activePreset === 'monthly' ? (
         <div>
-          <span style={sectionLabelStyle}>{uiText('cron.schedule.day.of.month.a1c008')}</span>
+          <Text as="span" size={10} weight={700} tone="muted" style={sectionLabelStyle}>{uiText('cron.schedule.day.of.month.a1c008')}</Text>
           <input
             type="number"
             min={1}
@@ -289,7 +285,7 @@ export function CronScheduleField({
 
       {activePreset !== 'custom' ? (
         <div>
-          <span style={sectionLabelStyle}>{uiText('cron.schedule.time.a1c009')}</span>
+          <Text as="span" size={10} weight={700} tone="muted" style={sectionLabelStyle}>{uiText('cron.schedule.time.a1c009')}</Text>
           <div style={timeRowStyle}>
             <input
               type="text"
@@ -320,7 +316,7 @@ export function CronScheduleField({
         </div>
       ) : (
         <div>
-          <span style={sectionLabelStyle}>{uiText('console.cron.expression.required.88f0fd')}</span>
+          <Text as="span" size={10} weight={700} tone="muted" style={sectionLabelStyle}>{uiText('console.cron.expression.required.88f0fd')}</Text>
           <input
             style={{
               ...fieldStyle,
@@ -339,8 +335,8 @@ export function CronScheduleField({
 
       {showTimezone ? (
         <div>
-          <span style={sectionLabelStyle}>{uiText('projects.timezone.a1b2cf')}</span>
-          <div style={timezoneRowStyle}>
+          <Text as="span" size={10} weight={700} tone="muted" style={sectionLabelStyle}>{uiText('projects.timezone.a1b2cf')}</Text>
+          <Panel as="div" tone="muted" radius={8} style={timezoneRowStyle}>
             <Icon name="Web" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
             <input
               style={timezoneInputStyle}
@@ -350,7 +346,7 @@ export function CronScheduleField({
               disabled={disabled}
               aria-label={uiText('projects.timezone.a1b2cf')}
             />
-          </div>
+          </Panel>
         </div>
       ) : null}
     </div>

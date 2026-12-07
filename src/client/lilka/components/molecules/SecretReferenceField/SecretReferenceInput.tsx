@@ -1,5 +1,6 @@
 import { type InputHTMLAttributes, useCallback, useId, useMemo, useRef, useState } from 'react';
 import { useProjectSecretNames } from '@/client/lilka/hooks/useProjectSecretNames';
+import { Panel } from '@/client/lilka/components/ui/panel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { applySecretReferenceCompletion, detectSecretReferenceCompletion, filterSecretNameSuggestions } from '@/client/lilka/lib/secret-reference-completion';
 
@@ -13,13 +14,9 @@ const listStyle: React.CSSProperties = {
   position: 'absolute',
   zIndex: 'var(--lk-z-dropdown)',
   margin: 0,
-  padding: 4,
   listStyle: 'none',
   maxHeight: 180,
   overflowY: 'auto',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-panel-solid)',
   boxShadow: '0 8px 24px color-mix(in oklab, var(--lk-fg) 12%, transparent)',
   minWidth: 200,
   fontFamily: 'var(--lk-ff-mono, monospace)',
@@ -113,7 +110,7 @@ export function SecretReferenceInput({ projectId, extraSecretNames = [], value, 
         aria-autocomplete="list"
       />
       {open && suggestions.length > 0 ? (
-        <div id={listId} role="listbox" aria-label={uiText('components.secret.bindings.72cb2d')} style={listStyle}>
+        <Panel as="div" id={listId} role="listbox" aria-label={uiText('components.secret.bindings.72cb2d')} tone="solid" radius={8} padding={4} style={listStyle}>
           {suggestions.map((name, index) => (
             <div
               key={name}
@@ -134,7 +131,7 @@ export function SecretReferenceInput({ projectId, extraSecretNames = [], value, 
               {name}
             </div>
           ))}
-        </div>
+        </Panel>
       ) : null}
     </div>
   );

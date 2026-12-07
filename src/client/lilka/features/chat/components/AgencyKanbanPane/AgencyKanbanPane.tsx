@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { getAgencyWorkflowMeta } from '@/client/lilka/features/agencies/agencyPresentation';
 import { AgencyConfigPanel } from '@/client/lilka/features/chat/components/AgencyConfigDrawer';
 import { EditorTab } from '@/client/lilka/features/console/views/AgenciesView/EditorTab';
@@ -340,22 +341,19 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
             <Icon name="Menu" size="sm" />
           </Button>
         )}
-        <span
-          style={{
-            fontSize: 13,
-            fontWeight: 600,
-            color: 'var(--lk-fg)',
+        <Text
+          as="span" size={13} weight={600} tone="default" style={{
             whiteSpace: 'nowrap',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             minWidth: 0,
-            maxWidth: '100%',
+            maxWidth: '100%'
           }}
         >
           {agencyName || uiText('components.agency.0a20ba')}
-        </span>
-        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)', flexShrink: 0 }}>{currentVersionLabel}</span>
-        <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', flexShrink: 0 }}>{getAgencyWorkflowMeta({ steps })}</span>
+        </Text>
+        <Text as="span" size={11} tone="muted" style={{ fontFamily: 'var(--lk-ff-mono)', flexShrink: 0 }}>{currentVersionLabel}</Text>
+        <Text as="span" tone="muted" style={{ fontSize: 10.5, flexShrink: 0 }}>{getAgencyWorkflowMeta({ steps })}</Text>
         <div style={{ flex: 1 }} />
       </div>
 
@@ -412,10 +410,10 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
           {/* Kanban columns */}
           <div style={kanbanStyle}>
             {isLoading && steps.length === 0 && (
-              <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>{uiText('components.loading.bca482')}</div>
+              <Text as="div" tone="muted" style={{ margin: 'auto', fontSize: 12.5 }}>{uiText('components.loading.bca482')}</Text>
             )}
             {!isLoading && steps.length === 0 && (
-              <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>{uiText('chat.no.steps.defined.for.this.agency.351094')}</div>
+              <Text as="div" tone="muted" style={{ margin: 'auto', fontSize: 12.5 }}>{uiText('chat.no.steps.defined.for.this.agency.351094')}</Text>
             )}
             {columns.map((column) => (
               <RunColumn
@@ -552,18 +550,16 @@ interface MetricProps {
 function Metric({ label, value, dot, mono }: MetricProps) {
   return (
     <Stack gap={2} style={{ minWidth: 54 }}>
-      <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{label}</div>
+      <Text as="div" tone="muted" style={{ fontSize: 10.5 }}>{label}</Text>
       <Inline gap={6} align="center">
         {dot && <Dot status={dot} aria-hidden />}
-        <span
-          style={{
-            fontSize: 14,
-            fontWeight: 600,
-            fontFamily: mono ? 'var(--lk-ff-mono)' : 'inherit',
+        <Text
+          as="span" size={14} weight={600} style={{
+            fontFamily: mono ? 'var(--lk-ff-mono)' : 'inherit'
           }}
         >
           {value}
-        </span>
+        </Text>
       </Inline>
     </Stack>
   );
@@ -640,10 +636,10 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
       <div style={drawerStyle} role="dialog" aria-modal="true" aria-label={uiText('chat.step.execution.details.627296')}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)', minWidth: 0 }}>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontWeight: 600, fontSize: 13, overflowWrap: 'anywhere' }}>{context.card.taskLabel}</div>
-            <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
+            <Text as="div" size={13} weight={600} style={{ overflowWrap: 'anywhere' }}>{context.card.taskLabel}</Text>
+            <Text className="lk-mono" as="div" size={11} tone="muted" style={{ overflowWrap: 'anywhere' }}>
               {context.card.shortId} {uiText('components.current.step.3fea51')} {context.card.stepName}
-            </div>
+            </Text>
           </div>
           <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label={uiText('components.close.7b2006')} />
         </div>
@@ -727,7 +723,7 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0, color: 'var(--lk-fg-4)', fontWeight: 600, marginBottom: 6 }}>{title}</div>
+      <Text as="div" weight={600} tone="subtle" style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0, marginBottom: 6 }}>{title}</Text>
       {children}
     </div>
   );

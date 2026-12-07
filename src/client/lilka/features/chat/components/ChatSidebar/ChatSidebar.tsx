@@ -6,7 +6,9 @@ import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
 import { Skeleton } from '@/client/lilka/components/ui/skeleton';
+import { Text } from '@/client/lilka/components/ui/text';
 import { ActionMenu, type ActionMenuItem } from '@/client/lilka/features/chat/components/ActionMenu';
 import type { ChatAction } from '@/client/lilka/features/chat/components/ChatActionsMenu';
 import { isPlaceholderConversation } from '@/client/lilka/features/chat/conversationPresentation';
@@ -672,7 +674,7 @@ export function NewConversationButton({
       </div>
       {worktreeMenuOpen
         ? createPortal(
-            <div
+            <Panel
               ref={worktreeMenuRef}
               role="dialog"
               aria-label={t('chat.worktreeBaseTitle')}
@@ -699,7 +701,7 @@ export function NewConversationButton({
                   closeWorktreeMenu();
                 }
               }}
-              style={{
+              as="div" radius={10} padding={12} style={{
                 position: 'fixed',
                 left: worktreeMenuPosition.left,
                 top: worktreeMenuPosition.top,
@@ -708,26 +710,20 @@ export function NewConversationButton({
                 overflowY: 'auto',
                 boxSizing: 'border-box',
                 zIndex: 'var(--lk-z-dropdown)',
-                padding: 12,
-                border: '1px solid var(--lk-border)',
-                borderRadius: 10,
-                background: 'var(--lk-panel)',
                 boxShadow: 'var(--lk-sh-3)',
                 display: 'grid',
-                gap: 10,
+                gap: 10
               }}
             >
               <div style={{ display: 'grid', gap: 2 }}>
-                <strong style={{ color: 'var(--lk-fg)', fontSize: 12.5 }}>{t('chat.isolatedChatTitle')}</strong>
-                <span
-                  style={{
-                    color: 'var(--lk-fg-3)',
-                    fontSize: 10.5,
-                    lineHeight: 1.35,
+                <Text as="strong" tone="default" style={{ fontSize: 12.5 }}>{t('chat.isolatedChatTitle')}</Text>
+                <Text
+                  as="span" tone="muted" leading={1.35} style={{
+                    fontSize: 10.5
                   }}
                 >
                   {t('chat.worktreeBaseHelp')}
-                </span>
+                </Text>
               </div>
               {worktreeBasePicker}
               <Button
@@ -748,19 +744,17 @@ export function NewConversationButton({
                 {t('common.cancel')}
               </Button>
               {worktreeCreationDisabled && worktreeCreationDisabledReason ? (
-                <span
+                <Text
                   id="lk-worktree-create-reason"
                   role="alert"
-                  style={{
-                    color: 'var(--lk-err)',
-                    fontSize: 10.5,
-                    lineHeight: 1.35,
+                  as="span" tone="err" leading={1.35} style={{
+                    fontSize: 10.5
                   }}
                 >
                   {worktreeCreationDisabledReason}
-                </span>
+                </Text>
               ) : null}
-            </div>,
+            </Panel>,
             document.body,
           )
         : null}

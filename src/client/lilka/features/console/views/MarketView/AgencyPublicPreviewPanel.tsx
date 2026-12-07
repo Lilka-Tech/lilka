@@ -3,6 +3,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyPublicPreview } from '@/server/lilka/marketplace-catalog/domain/agency-public-preview';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export function AgencyPublicPreviewPanel({ catalogId, version }: { catalogId?: string; version?: string }) {
   if (!catalogId || !version) return <InlineStatus>{uiText('console.public.workflow.details.are.not.available.in.this.catalog.14d2c2')}</InlineStatus>;
@@ -44,7 +45,7 @@ export function AgencyPublicWorkflow({ preview }: { preview: AgencyPublicPreview
         <dt>{uiText('console.declared.dependencies.and.capabilities.310d68')}</dt>
         <dd style={{ margin: 0 }}>{preview.requirements.join(', ') || unavailable}</dd>
       </dl>
-      <p style={{ margin: 0, color: 'var(--lk-fg-3)' }}>{uiText('console.steps.and.relationships.declared.in.the.package.execution.may.ffcb87')}</p>
+      <Text as="p" tone="muted" style={{ margin: 0 }}>{uiText('console.steps.and.relationships.declared.in.the.package.execution.may.ffcb87')}</Text>
       {preview.steps.length ? (
         <ol style={{ margin: 0, paddingLeft: 24, display: 'grid', gap: 8 }}>
           {preview.steps.map((step, index) => (

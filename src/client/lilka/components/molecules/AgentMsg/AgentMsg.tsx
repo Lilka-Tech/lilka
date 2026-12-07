@@ -54,6 +54,8 @@ import { streamingMarkdownBlocks } from './streaming-markdown-blocks';
 import { ToolPayloadInspector } from './ToolPayloadInspector';
 import { ToolInputPresentationCache } from './tool-input-presentation-cache';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 
 export type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
 
@@ -271,18 +273,21 @@ export const AgentMsg = memo(function AgentMsg({
           key={message.key}
           style={{ marginBottom: 8, padding: '8px 12px', border: '1px solid var(--lk-border)', borderRadius: 8, overflowWrap: 'anywhere' }}
         >
-          <div style={{ fontSize: 12, color: 'var(--lk-fg-2)' }}>
+          <Text as="div" size={12} tone="secondary">
             <ConversationMessageLabel
               direction="outgoing"
               conversationId={message.targetConversationId}
               title={message.targetConversationTitle}
               projectId={projectId}
             />
-          </div>
+          </Text>
           <div style={{ whiteSpace: 'pre-wrap' }}>{message.message}</div>
           {message.deliveryReceipt && (
-            <div
-              style={{ marginTop: 6, fontSize: 12, color: 'var(--lk-fg-2)' }}
+            <Text
+              as="div"
+              size={12}
+              tone="secondary"
+              style={{ marginTop: 6 }}
               data-testid="subagent-delivery-receipt"
               data-execution-status={message.deliveryReceipt.executionStatus}
             >
@@ -291,11 +296,11 @@ export const AgentMsg = memo(function AgentMsg({
               </div>
               {message.deliveryReceipt.text && <div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{message.deliveryReceipt.text}</div>}
               {message.deliveryReceipt.error && (
-                <div role="status" style={{ whiteSpace: 'pre-wrap', marginTop: 4, color: 'var(--lk-err)' }}>
+                <Text as="div" role="status" tone="err" style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>
                   {message.deliveryReceipt.error}
-                </div>
+                </Text>
               )}
-            </div>
+            </Text>
           )}
         </div>
       ))}
@@ -313,15 +318,16 @@ export const AgentMsg = memo(function AgentMsg({
       </ConversationProgressContext.Provider>
 
       {handoff && (
-        <div
+        <Text
+          as="div"
+          size={11}
+          tone="accent"
           style={{
             marginTop: 8,
             maxWidth: '100%',
             padding: '4px 8px',
             background: 'var(--lk-accent-soft)',
-            color: 'var(--lk-accent)',
             borderRadius: 5,
-            fontSize: 11,
             display: 'inline-flex',
             alignItems: 'center',
             gap: 5,
@@ -332,7 +338,7 @@ export const AgentMsg = memo(function AgentMsg({
           <span style={{ minWidth: 0 }} dir="auto">
             {handoff}
           </span>
-        </div>
+        </Text>
       )}
 
       <GenerationMetricsView outputText={displayBody} telemetry={generationMetrics} usage={usage} duration={duration} streaming={isStreaming} />
@@ -359,9 +365,9 @@ export const AgentMsg = memo(function AgentMsg({
             <Icon name="Copy" size="sm" />
           </button>
           {copyFailed && (
-            <span role="status" style={{ fontSize: 12, color: 'var(--lk-fg-2)' }}>
+            <Text as="span" role="status" size={12} tone="secondary">
               {uiText('chat.response.copy.failed')}
-            </span>
+            </Text>
           )}
         </Inline>
       )}
@@ -597,23 +603,24 @@ function AgentPartGroups({
         }}
       >
         {groups.map((group) => (
-          <div
+          <Panel
+            as="div"
             key={group.name}
+            tone="muted"
+            radius={8}
+            padding={10}
             style={{
               flex: groups.length === 1 ? '1 1 auto' : '0 0 min(540px, 82vw)',
               minWidth: groups.length === 1 ? 0 : 320,
               maxWidth: groups.length === 1 ? '100%' : 540,
-              border: '1px solid var(--lk-border)',
-              borderRadius: 8,
-              padding: 10,
-              background: 'var(--lk-bg-2)',
             }}
           >
-            <div
+            <Text
+              as="div"
+              size={11}
+              weight={600}
+              tone="secondary"
               style={{
-                fontSize: 11,
-                fontWeight: 600,
-                color: 'var(--lk-fg-2)',
                 marginBottom: 8,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -623,7 +630,7 @@ function AgentPartGroups({
               dir="auto"
             >
               {group.name}
-            </div>
+            </Text>
             <OrderedParts
               parts={group.parts}
               compact={compact}
@@ -631,7 +638,7 @@ function AgentPartGroups({
               isStreaming={false}
               activityDisclosureKey={activityDisclosureKey ? `${activityDisclosureKey}:${group.name}` : undefined}
             />
-          </div>
+          </Panel>
         ))}
       </Inline>
       {isStreaming && <StreamingIndicator phase={phase} toolName={toolName} />}
@@ -862,15 +869,7 @@ function ActivityPart({ activity, segmentKey }: { activity: Extract<AgentMsgPart
         ? uiText('components.the.context.has.been.reduced.and.execution.will.continue.78d8c6')
         : activity.error || uiText('components.compaction.did.not.produce.usable.context.d406a2');
   return (
-    <div
-      style={{
-        border: '1px solid var(--lk-border)',
-        borderRadius: 8,
-        padding: '9px 10px',
-        background: 'var(--lk-bg-2)',
-        fontSize: 12,
-      }}
-    >
+    <Panel as="div" tone="muted" radius={8} style={{ padding: '9px 10px', fontSize: 12 }}>
       <div
         style={{
           display: 'flex',
@@ -891,7 +890,7 @@ function ActivityPart({ activity, segmentKey }: { activity: Extract<AgentMsgPart
         </span>
       </div>
       <CommentSelectableContent source={detail} segmentKey={`${segmentKey}:detail`}>
-        <div style={{ marginTop: 4, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>{detail}</div>
+        <Text as="div" tone="muted" leading={1.45} style={{ marginTop: 4 }}>{detail}</Text>
       </CommentSelectableContent>
       {activity.status === 'done' && activity.summary && (
         <details style={{ marginTop: 8 }}>
@@ -919,7 +918,7 @@ function ActivityPart({ activity, segmentKey }: { activity: Extract<AgentMsgPart
           </CommentSelectableContent>
         </details>
       )}
-    </div>
+    </Panel>
   );
 }
 
@@ -937,7 +936,7 @@ function CognitiveActivityPart({ activity }: { activity: CognitiveOperationActiv
         }}
       >
         {presentation.title}
-        <span style={{ color: 'var(--lk-fg-3)' }}> · {presentation.summary}</span>
+        <Text as="span" tone="muted"> · {presentation.summary}</Text>
       </summary>
       <div style={{ padding: '8px 0' }}>
         <CognitiveOperationDetails event={event} />
@@ -972,7 +971,7 @@ function ResponsePart({
   const displayText = stripInlineReasoningTags(text).trim();
   const blocks = useMemo(() => (isStreaming ? streamingMarkdownBlocks(displayText) : null), [displayText, isStreaming]);
   if (!displayText) {
-    return <span style={{ color: 'var(--lk-fg-3)' }}>{uiText('components.response.has.no.visible.text.b15d0b')}</span>;
+    return <Text as="span" tone="muted">{uiText('components.response.has.no.visible.text.b15d0b')}</Text>;
   }
   const body = (
     <div

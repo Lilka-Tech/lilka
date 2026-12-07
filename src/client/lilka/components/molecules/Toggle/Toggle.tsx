@@ -1,4 +1,5 @@
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
 export interface ToggleProps {
@@ -76,8 +77,8 @@ export function Toggle({ on, onChange, disabled, label, helpText, ariaLabel }: T
     <Inline gap={6}>
       {control}
       <Stack gap={2} style={{ minWidth: 0 }}>
-        {label ? <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)' }}>{label}</span> : null}
-        {helpText ? <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>{helpText}</span> : null}
+        {label ? <Text as="span" size={12} weight={600} tone="default">{label}</Text> : null}
+        {helpText ? <Text as="span" size={11} tone="muted" leading={1.35}>{helpText}</Text> : null}
       </Stack>
     </Inline>
   );

@@ -8,6 +8,7 @@ import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 import { projectWorkspacePath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 import { globalRecordingSessionManager } from '../state/globalRecordingSessionManager';
+import { Text } from '@/client/lilka/components/ui/text';
 
 function useRecordingManagerVersion() {
   return useSyncExternalStore(
@@ -147,9 +148,9 @@ export function RecordingsMenuSection({ onNavigate }: { onNavigate?: () => void 
       <div style={sectionHeaderStyle}>
         <span style={sectionTitleStyle}>{uiText('components.recordings.af7ab8')}</span>
         {activeSnapshots.length > 0 ? (
-          <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
+          <Text as="span" size={11} tone="muted">
             {activeSnapshots.length} {uiText('components.active.fbaf94')}
-          </span>
+          </Text>
         ) : null}
       </div>
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { HookExecutionInspection } from '@/client/lilka/features/hooks/inspection/HookExecutionInspection';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -208,7 +209,7 @@ export function ContextWindowControl({
               />
             )}
             {compactNow.isSuccess && compactNow.data && (
-              <div role="status" style={{ padding: '0 10px 8px', fontSize: 11 }}>
+              <Text role="status" as="div" size={11} style={{ padding: '0 10px 8px' }}>
                 {compactNow.data.status === 'no_op'
                   ? uiText('harness.compaction.noop')
                   : uiText('harness.compaction.completed', {
@@ -216,7 +217,7 @@ export function ContextWindowControl({
                       before: compactNow.data.checkpoint?.tokensBefore ?? '?',
                       after: compactNow.data.checkpoint?.tokensAfter ?? '?',
                     })}
-              </div>
+              </Text>
             )}
             {projectId && (
               <details>
@@ -225,9 +226,9 @@ export function ContextWindowControl({
               </details>
             )}
             {compactNow.error && (
-              <div role="alert" style={{ padding: '0 10px 8px', fontSize: 11, color: 'var(--lk-err)' }}>
+              <Text role="alert" as="div" size={11} tone="err" style={{ padding: '0 10px 8px' }}>
                 {compactNow.error.message}
-              </div>
+              </Text>
             )}
           </div>
         </div>

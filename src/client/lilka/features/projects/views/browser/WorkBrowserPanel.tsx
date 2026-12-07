@@ -15,6 +15,7 @@ import { type GuestProtection, guestProtectionReason, residentGuestIds } from '.
 import { createDefaultWorkBrowserTabs, createWorkBrowserTab, readWorkBrowserTabs, type WorkBrowserTab, writeWorkBrowserTabs } from './workBrowserTabsStorage';
 import { workSidePanelToolbarStyle } from './workSidePanelToolbarStyle';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const DEFAULT_START_URL = 'https://www.google.com';
 
@@ -419,9 +420,9 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
         <>
           <Stack className="lk-work-layout__workspace" style={{ minWidth: 0, minHeight: 0 }}>
             <section style={surfaceCentreStyle} data-work-surface="browser" aria-hidden={!visible}>
-              <p role="status" style={{ padding: 16, fontSize: 12, color: 'var(--lk-fg-3)' }}>
+              <Text as="p" role="status" size={12} tone="muted" style={{ padding: 16 }}>
                 {uiText('projects.work.browser.requires.project.a8c310')}
-              </p>
+              </Text>
             </section>
           </Stack>
           <SidebarSlide hidden={false} side="right" fluidWidth>
@@ -434,9 +435,9 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
     }
     return (
       <section style={panelRootStyle} aria-hidden={!visible}>
-        <p role="status" style={{ padding: 16, fontSize: 12, color: 'var(--lk-fg-3)' }}>
+        <Text as="p" role="status" size={12} tone="muted" style={{ padding: 16 }}>
           {uiText('projects.work.browser.requires.project.a8c310')}
-        </p>
+        </Text>
       </section>
     );
   }

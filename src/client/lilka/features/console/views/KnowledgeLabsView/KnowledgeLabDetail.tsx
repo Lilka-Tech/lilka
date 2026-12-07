@@ -20,6 +20,7 @@ import { KnowledgeDerivedActions } from './KnowledgeDerivedActions';
 import { KnowledgeGraphPanel } from './KnowledgeGraphPanel';
 import styles from './KnowledgeLayout.module.css';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 interface KnowledgeLabDetailProps {
   labId: string;
@@ -114,9 +115,9 @@ type Tab = 'sources' | 'notes' | 'artifacts' | 'search' | 'graph';
 
 function InlineJob({ status, stage, progress, error }: { status: string; stage: string; progress: number; error: string | null }) {
   return (
-    <div style={{ fontSize: 11, color: status === 'failed' ? 'var(--lk-fg-danger)' : 'var(--lk-fg-3)' }} title={error ?? undefined}>
+    <Text as="div" size={11} style={{ color: status === 'failed' ? 'var(--lk-fg-danger)' : 'var(--lk-fg-3)' }} title={error ?? undefined}>
       {stage}: {status} · {Math.round(progress * 100)}%{error ? ` · ${error}` : ''}
-    </div>
+    </Text>
   );
 }
 
@@ -236,7 +237,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
   const lab = labQuery.data;
 
   if (!lab) {
-    return <div style={{ padding: 20, color: 'var(--lk-fg-3)', fontSize: 13 }}>{labQuery.isLoading ? 'Loading...' : 'Lab not found'}</div>;
+    return <Text as="div" size={13} tone="muted" style={{ padding: 20 }}>{labQuery.isLoading ? 'Loading...' : 'Lab not found'}</Text>;
   }
 
   const syncableSources = lab.sources.filter((source) => source.status !== 'disabled' && source.status !== 'extracting' && source.status !== 'indexing');
@@ -285,9 +286,9 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
               <option value="archived">{uiText('components.archived.8d036b')}</option>
             </select>
             {updateMutation.error ? (
-              <div role="alert" style={{ color: 'var(--lk-fg-danger)', fontSize: 12 }}>
+              <Text role="alert" as="div" size={12} style={{ color: 'var(--lk-fg-danger)' }}>
                 {updateMutation.error.message}
-              </div>
+              </Text>
             ) : null}
             <Inline gap={8} align="stretch">
               <button
@@ -325,7 +326,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
           <>
             <div>
               <div style={headerTitleStyle}>{lab.name}</div>
-              {lab.description && <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 2 }}>{lab.description}</div>}
+              {lab.description && <Text as="div" size={12} tone="muted" style={{ marginTop: 2 }}>{lab.description}</Text>}
             </div>
             <Inline gap={8} align="stretch">
               <button
@@ -371,16 +372,16 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
             {uiText('console.delete.4d81d6')}
             {lab.name}”?
           </strong>
-          <p style={{ fontSize: 12 }}>{uiText('console.sources.notes.artifacts.the.search.index.and.bindings.will.e5260a')}</p>
+          <Text as="p" size={12}>{uiText('console.sources.notes.artifacts.the.search.index.and.bindings.will.e5260a')}</Text>
           <input
             aria-label={uiText('console.name.to.confirm.deletion.48ea32')}
             value={deleteConfirmation}
             onChange={(event) => setDeleteConfirmation(event.target.value)}
           />
           {deleteMutation.error ? (
-            <div role="alert" style={{ color: 'var(--lk-fg-danger)', fontSize: 12 }}>
+            <Text role="alert" as="div" size={12} style={{ color: 'var(--lk-fg-danger)' }}>
               {deleteMutation.error.message}
-            </div>
+            </Text>
           ) : null}
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
             <button type="button" disabled={deleteMutation.isPending} onClick={() => setConfirmingDelete(false)}>
@@ -412,17 +413,21 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
         <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--lk-border)', background: 'var(--lk-bg-2)' }}>
           <Inline wrap align="center" justify="between" gap={12}>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)' }}>{uiText('console.project.memory.ingestion.aa11bb')}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>
+              <Text as="div" size={13} weight={700} tone="default">{uiText('console.project.memory.ingestion.aa11bb')}</Text>
+              <Text as="div" tone="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
                 {uiText('console.pending.conversations.chronicles.memories.cc22dd', {
                   value0: pendingIngestionQuery.data?.conversation ?? 0,
                   value1: pendingIngestionQuery.data?.chronicle ?? 0,
                   value2: pendingIngestionQuery.data?.memory ?? 0,
                 })}
-              </div>
+              </Text>
             </div>
             <Inline align="center" gap={12}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--lk-fg-2)' }}>
+              <Text as="label" size={12} tone="secondary" style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+              }}>
                 <input
                   type="checkbox"
                   checked={lab.autoIngestConversations}
@@ -432,7 +437,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                   }
                 />
                 {uiText('console.auto.ingest.conversations.after.chat.dd33ee')}
-              </label>
+              </Text>
               <button
                 type="button"
                 style={{ ...deleteBtnStyle, color: 'var(--lk-accent)', borderColor: 'var(--lk-accent)' }}
@@ -444,18 +449,18 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
             </Inline>
           </Inline>
           {ingestHistoryMutation.data ? (
-            <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 6 }}>
+            <Text as="div" size={11} tone="muted" style={{ marginTop: 6 }}>
               {uiText('console.ingestion.result.created.updated.skipped.ff5500', {
                 value0: ingestHistoryMutation.data.created,
                 value1: ingestHistoryMutation.data.updated,
                 value2: ingestHistoryMutation.data.skipped,
               })}
-            </div>
+            </Text>
           ) : null}
           {ingestHistoryMutation.error ? (
-            <div role="alert" style={{ fontSize: 11, color: 'var(--lk-fg-danger)', marginTop: 6 }}>
+            <Text role="alert" as="div" size={11} style={{ color: 'var(--lk-fg-danger)', marginTop: 6 }}>
               {ingestHistoryMutation.error.message}
-            </div>
+            </Text>
           ) : null}
         </div>
       ) : null}
@@ -497,7 +502,12 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                 </button>
               </div>
               <div style={consoleSectionBodyStyle}>
-                <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, fontSize: 12 }}>
+                <Text as="label" size={12} style={{
+                  display: 'flex',
+                  gap: 8,
+                  alignItems: 'center',
+                  marginBottom: 12,
+                }}>
                   <span>{uiText('components.managed.upload.63a9be')}</span>
                   <input
                     type="file"
@@ -516,7 +526,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                       {uploadError}
                     </span>
                   ) : null}
-                </label>
+                </Text>
                 {uploadAttempt && !uploading ? (
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
                     <span>{uploadAttempt.file.name}</span>
@@ -613,11 +623,11 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                     {uiText('console.add.source.b52622')}
                   </button>
                   {addSourceMutation.error ? (
-                    <div style={{ gridColumn: '1 / -1', color: 'var(--lk-fg-danger)', fontSize: 11 }}>{addSourceMutation.error.message}</div>
+                    <Text as="div" size={11} style={{ gridColumn: '1 / -1', color: 'var(--lk-fg-danger)' }}>{addSourceMutation.error.message}</Text>
                   ) : null}
                 </div>
                 {lab.sources.length === 0 ? (
-                  <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('console.no.sources.yet.use.the.upload.or.the.form.d40581')}</div>
+                  <Text as="div" size={12} tone="muted">{uiText('console.no.sources.yet.use.the.upload.or.the.form.d40581')}</Text>
                 ) : (
                   lab.sources.map((source) => (
                     <div key={source.id} style={itemRowStyle}>
@@ -673,15 +683,15 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                   ))
                 )}
                 {processMutation.error ? (
-                  <div role="alert" style={{ color: 'var(--lk-fg-danger)', fontSize: 11 }}>
+                  <Text role="alert" as="div" size={11} style={{ color: 'var(--lk-fg-danger)' }}>
                     {uiText('console.could.not.process.the.source.6d490b')} {processMutation.error.message}
                     {uiText('console.try.again.from.the.source.action.40f60c')}
-                  </div>
+                  </Text>
                 ) : null}
                 {removeSourceMutation.error ? (
-                  <div role="alert" style={{ color: 'var(--lk-fg-danger)', fontSize: 11 }}>
+                  <Text role="alert" as="div" size={11} style={{ color: 'var(--lk-fg-danger)' }}>
                     {removeSourceMutation.error.message}
-                  </div>
+                  </Text>
                 ) : null}
               </div>
             </div>
@@ -695,7 +705,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
               </div>
               <div style={consoleSectionBodyStyle}>
                 {(notesQuery.data ?? []).length === 0 ? (
-                  <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>No notes yet. Agents can propose notes using the propose_knowledge_note tool.</div>
+                  <Text as="div" size={12} tone="muted">No notes yet. Agents can propose notes using the propose_knowledge_note tool.</Text>
                 ) : (
                   (notesQuery.data ?? []).map((note) => (
                     <div key={note.id} style={itemRowStyle}>
@@ -754,9 +764,9 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
               </div>
               <div style={consoleSectionBodyStyle}>
                 {lab.artifacts.length === 0 ? (
-                  <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
+                  <Text as="div" size={12} tone="muted">
                     No artifacts yet. Agents can generate artifacts using the generate_knowledge_artifact tool.
-                  </div>
+                  </Text>
                 ) : (
                   lab.artifacts.map((artifact) => (
                     <div key={artifact.id} style={itemRowStyle}>
@@ -836,18 +846,18 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                           lineHeight: 1.5,
                         }}
                       >
-                        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)', marginBottom: 4 }}>{chunk.sourceTitle}</div>
-                        <div style={{ color: 'var(--lk-fg)', whiteSpace: 'pre-wrap' }}>{chunk.content.slice(0, 400)}</div>
-                        <div style={{ marginTop: 6, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+                        <Text as="div" size={11} weight={700} tone="secondary" style={{ marginBottom: 4 }}>{chunk.sourceTitle}</Text>
+                        <Text as="div" tone="default" style={{ whiteSpace: 'pre-wrap' }}>{chunk.content.slice(0, 400)}</Text>
+                        <Text as="div" tone="muted" style={{ marginTop: 6, fontSize: 10.5 }}>
                           {searchMutation.data.degradedMode} · score {chunk.score.toFixed(4)} · {chunk.sourceId}:{chunk.sourceVersionId ?? 'legacy'}:
                           {chunk.chunkId}
-                        </div>
+                        </Text>
                       </div>
                     ))}
                   </div>
                 )}
                 {searchMutation.data?.citations.length === 0 && searchQuery.length > 1 && (
-                  <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>No results found.</div>
+                  <Text as="div" size={12} tone="muted" style={{ padding: 8 }}>No results found.</Text>
                 )}
               </div>
             </div>

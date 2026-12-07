@@ -8,6 +8,7 @@ import { historyPersonalCacheHash } from '../historyPersonalCache';
 import { HistoryCaptureControls } from './HistoryCaptureControls';
 import { HistoryOperations } from './HistoryOperations';
 import { Grid, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const panelStyle: CSSProperties = {
   display: 'grid',
@@ -128,21 +129,22 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
   return (
     <section style={panelStyle} aria-label={uiText('components.chronicles.and.computer.history.ef1eeb')}>
       <header style={{ display: 'grid', gap: 7 }}>
-        <span
+        <Text
+          as="span"
+          size={10}
+          weight={700}
+          tone="accent"
           style={{
             width: 'fit-content',
             padding: '4px 9px',
             borderRadius: 999,
-            color: 'var(--lk-accent)',
             background: 'color-mix(in srgb, var(--lk-accent) 10%, transparent)',
-            fontSize: 10,
-            fontWeight: 700,
             letterSpacing: '.08em',
             textTransform: 'uppercase',
           }}
         >
           {uiText(projectId ? 'history.controls.projectTimeline' : 'memories.history.timeline.label')}
-        </span>
+        </Text>
         <strong style={{ fontSize: 20, letterSpacing: '-0.02em' }}>{uiText('components.chronicles.and.computer.history.ef1eeb')}</strong>
         <p
           style={{
@@ -192,7 +194,7 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
                   >
                     ◉
                   </span>
-                  <strong style={{ fontSize: 14 }}>{uiText('components.computer.history.on.this.device.594c8f')}</strong>
+                  <Text as="strong" size={14}>{uiText('components.computer.history.on.this.device.594c8f')}</Text>
                   <p
                     style={{
                       margin: 0,
@@ -231,7 +233,7 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
                 >
                   ✦
                 </span>
-                <strong style={{ fontSize: 14 }}>{uiText('projects.harness.chronicles.a1b2dd')}</strong>
+                <Text as="strong" size={14}>{uiText('projects.harness.chronicles.a1b2dd')}</Text>
                 <p
                   style={{
                     margin: 0,
@@ -273,9 +275,9 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
               gap={16} align="end" justify="between"
             >
               <Grid gap={4}>
-                <strong id="personal-chronicles-title" style={{ fontSize: 15 }}>
+                <Text as="strong" id="personal-chronicles-title" size={15}>
                   {uiText('memories.history.recent.title')}
-                </strong>
+                </Text>
                 <p style={{ margin: 0, color: 'var(--lk-fg-3)', fontSize: 11.5 }}>{uiText('memories.history.recent.help')}</p>
               </Grid>
               {chronicles.length ? (
@@ -367,9 +369,9 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
                 <Button size="sm" variant="ghost" disabled={offset === 0 || query.isFetching} onClick={() => setOffset(Math.max(0, offset - 50))}>
                   {uiText('memories.previous.page.070728')}
                 </Button>
-                <span style={{ color: 'var(--lk-fg-3)', fontSize: 11 }}>
+                <Text as="span" size={11} tone="muted">
                   {uiText('memories.page.b3a7f9')} {Math.floor(offset / 50) + 1}
-                </span>
+                </Text>
                 <Button
                   size="sm"
                   variant="ghost"

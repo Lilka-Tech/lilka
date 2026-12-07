@@ -37,6 +37,7 @@
 [data-gap='16'] { gap: 16px; }
 [data-gap='20'] { gap: 20px; }
 [data-gap='24'] { gap: 24px; }
+[data-gap='32'] { gap: 32px; }
 
 /* padding */
 [data-padding='0'] { padding: 0; }
@@ -49,6 +50,7 @@
 [data-padding='16'] { padding: 16px; }
 [data-padding='20'] { padding: 20px; }
 [data-padding='24'] { padding: 24px; }
+[data-padding='32'] { padding: 32px; }
 
 /* align-items */
 [data-align='start'] { align-items: flex-start; }

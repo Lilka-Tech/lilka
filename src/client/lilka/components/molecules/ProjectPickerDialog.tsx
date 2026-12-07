@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
 
@@ -107,22 +108,22 @@ export function ProjectPickerDialog({
             style={itemStyle(selectedId === GLOBAL_SCOPE_SENTINEL)}
             aria-pressed={selectedId === GLOBAL_SCOPE_SENTINEL}
           >
-            <span style={{ fontSize: 16 }}>
+            <Text as="span" size={16}>
               <Icon name="Web" size="sm" />
-            </span>
+            </Text>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{globalLabel}</div>
-              <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <Text as="div" size={13} weight={600} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{globalLabel}</Text>
+              <Text as="div" size={11} tone="muted" style={{ marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {globalDescription}
-              </div>
+              </Text>
             </div>
           </button>
         )}
         {isLoading && (
-          <div style={{ padding: 16, color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center' }}>{uiText('components.loading.projects.38fcd6')}</div>
+          <Text as="div" size={12} tone="muted" style={{ padding: 16, textAlign: 'center' }}>{uiText('components.loading.projects.38fcd6')}</Text>
         )}
         {!isLoading && !allowGlobal && projects.length === 0 && (
-          <div style={{ padding: 16, color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center' }}>{uiText('components.no.projects.found.4156e4')}</div>
+          <Text as="div" size={12} tone="muted" style={{ padding: 16, textAlign: 'center' }}>{uiText('components.no.projects.found.4156e4')}</Text>
         )}
         {projects.map((project) => (
           <button
@@ -132,15 +133,15 @@ export function ProjectPickerDialog({
             style={itemStyle(selectedId === project.id)}
             aria-pressed={selectedId === project.id}
           >
-            <span style={{ fontSize: 16 }}>
+            <Text as="span" size={16}>
               <Icon name="Folder" size="sm" />
-            </span>
+            </Text>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{project.name}</div>
+              <Text as="div" size={13} weight={600} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{project.name}</Text>
               {project.description && (
-                <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <Text as="div" size={11} tone="muted" style={{ marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {project.description}
-                </div>
+                </Text>
               )}
             </div>
           </button>

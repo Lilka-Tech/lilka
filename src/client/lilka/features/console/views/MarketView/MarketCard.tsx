@@ -5,6 +5,8 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel } from './marketplaceTypes';
 import type { ListingSummary } from './types';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 
 type MarketCardItem = ListingSummary & {
   sourceLabel?: string;
@@ -94,9 +96,9 @@ export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps
       </div>
       <div style={{ minWidth: 0 }}>
         <h3 style={{ fontSize: 13.5, fontWeight: 650, lineHeight: 1.35, overflowWrap: 'anywhere', margin: 0 }}>{item.title}</h3>
-        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1 }}>
+        <Text as="div" size={11} tone="muted" style={{ marginTop: 1 }}>
           {uiText('components.by.0e4434')} {seller}
-        </div>
+        </Text>
       </div>
       <div
         style={{
@@ -116,26 +118,38 @@ export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps
         {item.description}
       </div>
       {!compact && item.type === 'agency' && (
-        <div style={{ padding: '8px 10px', background: 'var(--lk-bg-2)', borderRadius: 6, border: '1px solid var(--lk-border)' }}>
-          <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('console.open.the.preview.to.inspect.the.steps.declared.by.66b110')}</span>
-        </div>
+        <Panel as="div" tone="muted" radius={6} style={{ padding: '8px 10px' }}>
+          <Text as="span" size={11} tone="muted">{uiText('console.open.the.preview.to.inspect.the.steps.declared.by.66b110')}</Text>
+        </Panel>
       )}
       {!compact && (item.type === 'theme' || item.type === 'iconTheme') && (
-        <div style={{ padding: '8px 10px', background: 'var(--lk-bg-2)', borderRadius: 6, border: '1px solid var(--lk-border)', display: 'flex', gap: 6 }}>
+        <Panel as="div" tone="muted" radius={6} style={{
+          padding: '8px 10px',
+          display: 'flex',
+          gap: 6,
+        }}>
           <Icon name={kindIcon(item.type)} size="sm" style={{ color: 'var(--lk-accent)' }} />
-          <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
+          <Text as="span" size={11} tone="muted">
             {item.type === 'theme'
               ? item.themePreviewTokens
                 ? uiText('console.color.preview.available.without.applying.the.theme.ef47dc')
                 : uiText('console.visual.preview.unavailable.colors.are.not.available.locally.708e38')
               : uiText('console.icons.applied.to.the.code.explorer.7a1338')}
-          </span>
-        </div>
+          </Text>
+        </Panel>
       )}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11, color: 'var(--lk-fg-2)' }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 3, color: 'var(--lk-fg-3)' }}>
+      <Text as="div" size={11} tone="secondary" style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+      }}>
+        <Text as="span" tone="muted" style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 3,
+        }}>
           <Icon name="Download" size="sm" /> {item.downloadCount}
-        </span>
+        </Text>
         <div style={{ flex: 1 }} />
         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0 }}>
           {item.active && (
@@ -154,7 +168,7 @@ export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps
             </Chip>
           ))}
         </div>
-      </div>
+      </Text>
       <div style={actionRowStyle}>
         <Button size="sm" leftIcon={<Icon name="Eye" size="sm" />} onClick={() => onOpen?.(item)} aria-label={previewLabel}>
           Preview

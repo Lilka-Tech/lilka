@@ -5,6 +5,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 
 const summaryStyle: CSSProperties = {
   display: 'grid',
@@ -128,8 +129,8 @@ export function UsageTab() {
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div style={metricStyle}>
-      <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{label}</span>
-      <strong style={{ fontSize: 15, fontWeight: 650 }}>{value}</strong>
+      <Text as="span" tone="muted" style={{ fontSize: 10.5 }}>{label}</Text>
+      <Text as="strong" size={15} style={{ fontWeight: 650 }}>{value}</Text>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useStat
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { resolveWorkBrowserTabFavicon } from './workBrowserFavicon';
+import { Text } from '@/client/lilka/components/ui/text';
 import {
   createWorkBrowserBookmark,
   isWorkBrowserFolderNode,
@@ -195,7 +196,7 @@ export function WorkBrowserFavoritesDropdown({
       {snapshot.roots.length ? (
         <FavoriteRows key={projectId} nodes={snapshot.roots} onNavigate={handleNavigate} />
       ) : (
-        <div style={{ padding: '6px 8px', fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('projects.work.browser.favorites.empty.a8c307')}</div>
+        <Text as="div" size={12} tone="muted" style={{ padding: '6px 8px' }}>{uiText('projects.work.browser.favorites.empty.a8c307')}</Text>
       )}
       <div
         style={{

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { projectWorkspacePath } from '@/client/lilka/lib/routes';
 import { trpc } from '@/client/lilka/service';
@@ -12,8 +13,6 @@ const bannerStyle: CSSProperties = {
   padding: '6px 12px',
   borderBottom: '1px solid var(--lk-border)',
   background: 'var(--lk-bg-2)',
-  fontSize: 12,
-  color: 'var(--lk-fg-2)',
   minWidth: 0,
 };
 
@@ -39,7 +38,7 @@ export function GlobalWorkspaceNotice({ surface: _surface }: GlobalWorkspaceNoti
   const projects = projectsQuery.data ?? [];
 
   return (
-    <div style={bannerStyle} role="note">
+    <Text as="div" size={12} tone="secondary" style={bannerStyle} role="note">
       <span>{uiText('components.work.without.a.project.conversations.and.memories.will.not.142746')}</span>
       {projects.length > 0 && (
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -64,6 +63,6 @@ export function GlobalWorkspaceNotice({ surface: _surface }: GlobalWorkspaceNoti
           </select>
         </label>
       )}
-    </div>
+    </Text>
   );
 }

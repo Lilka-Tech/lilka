@@ -21,6 +21,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import { RenameDialog } from '@/client/lilka/features/chat/components/RenameDialog';
 import { createCodeEditorTabIconTargets } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/codeEditorTabIconTargets';
@@ -887,7 +888,7 @@ export function CodeEditorArea({
             }}
           >
             <Icon name="HardDrive" size="lg" style={{ color: 'var(--lk-run)' }} />
-            <strong style={{ color: 'var(--lk-fg)' }}>{uiText('code.file.too.large.for.the.editor.f7bbf3')}</strong>
+            <Text as="strong" tone="default">{uiText('code.file.too.large.for.the.editor.f7bbf3')}</Text>
             <span style={{ maxWidth: 420, fontSize: 12.5, lineHeight: 1.45 }}>
               {basename(largeTextFile.path)} {uiText('components.has.8ac2bd')} {(largeTextFile.sizeBytes / (1024 * 1024)).toFixed(1)}{' '}
               {uiText('code.mb.the.content.was.not.read.to.avoid.freezing.8c0262')}
@@ -922,7 +923,7 @@ export function CodeEditorArea({
             }}
           >
             <Icon name="CodeM" size="lg" style={{ color: 'var(--lk-accent)' }} />
-            <span style={{ color: 'var(--lk-fg)', fontSize: 15, fontWeight: 600 }}>{uiText('code.no.file.open.9e9ccf')}</span>
+            <Text as="span" size={15} weight={600} tone="default">{uiText('code.no.file.open.9e9ccf')}</Text>
             <span style={{ maxWidth: 360, lineHeight: 1.5 }}>
               {isProjectScoped
                 ? uiText('code.select.a.file.in.the.explorer.on.the.left.481515')
