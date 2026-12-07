@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
@@ -33,25 +33,25 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
             <Chip
               tone={item.type === 'agency' ? 'accent' : 'default'}
               leftIcon={<Icon name={kindIcon(item.type)} size="sm" />}
-              style={{ fontSize: 10, minHeight: 20 }}
+              className={styles.detailChip}
             >
               {kindLabel(item.type)}
             </Chip>
-            {item.sourceLabel && <Chip style={{ fontSize: 10 }}>{item.sourceLabel}</Chip>}
+            {item.sourceLabel && <Chip className={styles.detailChipTight}>{item.sourceLabel}</Chip>}
             {item.active && (
-              <Chip tone="ok" style={{ fontSize: 10 }}>
+              <Chip tone="ok" className={styles.detailChipTight}>
                 {uiText('components.active.8263fd')}
               </Chip>
             )}
             {!item.active && item.installed && (
-              <Chip tone="ok" style={{ fontSize: 10 }}>
+              <Chip tone="ok" className={styles.detailChipTight}>
                 {uiText('components.installed.256806')}
               </Chip>
             )}
           </div>
           <p className={styles.heroDescription}>{item.description}</p>
           <div className={styles.heroAuthor}>
-            {uiText('components.by.0e4434')} <b style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{seller}</b>
+            {uiText('components.by.0e4434')} <b className={styles.heroSeller}>{seller}</b>
           </div>
         </div>
         <div>
@@ -83,7 +83,7 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
       {(item.type === 'tool' || item.type === 'toolPack') && (
         <section className={styles.section}>
           <div className={styles.sectionLabel}>{uiText('marketplace.detail.destination.title')}</div>
-          <Text as="p" size={12} tone="muted" style={{ marginTop: 6 }}>
+          <Text as="p" size={12} tone="muted" className={styles.destinationText}>
             {uiText('marketplace.detail.destination.global')}{' '}
             <code>
               {uiText('paths.userAgentsTools')}
@@ -102,33 +102,14 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
       {item.officialTools && item.officialTools.length > 0 && (
         <section className={styles.section}>
           <div className={styles.sectionLabel}>{uiText('marketplace.detail.includedTools', { count: item.officialTools.length })}</div>
-          <div
-            style={{
-              display: 'grid',
-              gap: 6,
-              marginTop: 8,
-              maxHeight: 280,
-              overflowY: 'auto',
-            }}
-          >
+          <div className={styles.toolList}>
             {item.officialTools.map((tool) => (
-              <div
-                key={tool.slug}
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: 6,
-                  border: '1px solid var(--lk-border)',
-                  background: 'var(--lk-bg)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 2,
-                }}
-              >
+              <div key={tool.slug} className={styles.toolItem}>
                 <Inline align="center" gap={6}>
-                  <code style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)' }}>{tool.name}</code>
-                  {tool.readOnly && <Chip style={{ fontSize: 9.5, minHeight: 16 }}>{uiText('marketplace.detail.readOnly')}</Chip>}
+                  <code className={styles.toolName}>{tool.name}</code>
+                  {tool.readOnly && <Chip className={styles.toolBadge}>{uiText('marketplace.detail.readOnly')}</Chip>}
                 </Inline>
-                <Text as="span" tone="muted" leading={1.4} style={{ fontSize: 11.5 }}>{tool.description}</Text>
+                <Text as="span" tone="muted" leading={1.4} className={styles.toolDescription}>{tool.description}</Text>
               </div>
             ))}
           </div>
@@ -139,31 +120,14 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
       <section className={styles.section}>
         <div className={styles.sectionLabel}>{uiText('console.package.details.0d150b')}</div>
         {item.marketplaceCatalogVersion && !item.detail && (
-          <Text as="div" size={12} tone="secondary" style={{ marginTop: 8 }}>
+          <Text as="div" size={12} tone="secondary" className={styles.versionText}>
             {uiText('console.version.432333')} {item.marketplaceCatalogVersion}
           </Text>
         )}
         {item.tags.length > 0 && (
-          <div
-            style={{
-              display: 'flex',
-              gap: 5,
-              flexWrap: 'wrap',
-              marginTop: 4,
-              minWidth: 0,
-            }}
-          >
+          <div className={styles.tagRow}>
             {item.tags.map((tag) => (
-              <Chip
-                key={tag}
-                style={{
-                  fontSize: 10,
-                  maxWidth: '100%',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-                title={tag}
-              >
+              <Chip key={tag} className={styles.tagChip} title={tag}>
                 {tag}
               </Chip>
             ))}
@@ -174,13 +138,7 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
       {item.detail && (
         <section className={styles.section} aria-label={uiText('components.verified.listing.metadata.3c9223')}>
           <div className={styles.sectionLabel}>{uiText('components.listing.published.e16dcf')}</div>
-          <Text
-            as="div" size={12} tone="muted" style={{
-              display: 'grid',
-              gap: 6,
-              marginTop: 8,
-            }}
-          >
+          <Text as="div" size={12} tone="muted" className={styles.detailMeta}>
             <span>
               {uiText('console.version.432333')} {item.detail.version}
             </span>
@@ -201,32 +159,15 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
 
       {/* Flow preview for agencies */}
       {item.type === 'agency' && (
-        <section
-          style={{
-            border: '1px solid var(--lk-border)',
-            borderRadius: 8,
-            padding: 12,
-            background: 'var(--lk-bg)',
-          }}
-        >
+        <section className={styles.previewSection}>
           <AgencyPublicPreviewPanel catalogId={item.marketplaceCatalogId} version={item.marketplaceCatalogVersion} />
         </section>
       )}
 
       {/* Appearance preview */}
       {(item.type === 'theme' || item.type === 'iconTheme') && (
-        <section
-          style={{
-            border: '1px solid var(--lk-border)',
-            borderRadius: 8,
-            padding: 12,
-            background: 'var(--lk-bg)',
-            display: 'flex',
-            gap: 8,
-            alignItems: 'center',
-          }}
-        >
-          <Icon name={kindIcon(item.type)} size="sm" style={{ color: 'var(--lk-accent)' }} />
+        <section className={styles.appearanceSection}>
+          <Icon name={kindIcon(item.type)} size="sm" className={styles.appearanceIcon} />
           <Text as="span" size={12} tone="muted">
             {item.type === 'theme'
               ? item.themePreviewTokens

@@ -1,0 +1,206 @@
+.root {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--lk-bg);
+}
+
+.embedded {
+  width: 100%;
+}
+
+.split {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+}
+
+.rail {
+  border-right: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.railList {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.triggerButton {
+  width: 100%;
+  border-width: 1px;
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 8px;
+  min-height: 44px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--lk-ff);
+  color: var(--lk-fg);
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.triggerIcon {
+  margin-top: 2px;
+}
+
+.triggerBody {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.triggerName {
+  font-size: 12.5px;
+  line-height: 1.35;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.triggerChips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.triggerTarget {
+  font-size: 10.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.groupLabel {
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 4px 4px 2px;
+}
+
+.editorScroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--lk-bg-2);
+}
+
+.editorContent {
+  padding: 24px clamp(20px, 4vw, 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  max-width: 740px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.sectionBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--lk-fg-3);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.twoColumnFieldGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 180px);
+  gap: 12px;
+  min-width: 0;
+}
+
+.controlRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dangerZone {
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--lk-err) 30%, var(--lk-border));
+  background: color-mix(in srgb, var(--lk-err) 4%, var(--lk-bg));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dangerButton {
+  color: #fff;
+  background: var(--lk-err);
+  border-color: var(--lk-err);
+  flex-shrink: 0;
+}
+
+.summaryPanel {
+  display: grid;
+  gap: 12px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.summaryLine {
+  display: grid;
+  gap: 3px;
+}
+
+.summaryValue {
+  font-size: 12.5px;
+  word-break: break-word;
+}
+
+.schedulerText {
+  display: grid;
+  gap: 6px;
+}
+
+.hintText {
+  font-size: 10.5px;
+}
+
+.emptyPane {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  background: var(--lk-bg-2);
+}

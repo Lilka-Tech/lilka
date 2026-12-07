@@ -235,6 +235,10 @@
   padding-right: 8px;
 }
 
+.codeLineNumberFaded {
+  opacity: 0.44;
+}
+
 .codeLineText {
   min-width: 0;
   overflow-wrap: anywhere;

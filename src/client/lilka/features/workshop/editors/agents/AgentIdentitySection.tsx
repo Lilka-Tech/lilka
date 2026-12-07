@@ -18,7 +18,7 @@ const rootStyle: CSSProperties = {
 
 const executionWrapStyle: CSSProperties = {
   padding: '20px clamp(16px, 4vw, 28px) 0',
-  maxWidth: 820,
+  maxWidth: 'var(--lk-content-max)',
   margin: '0 auto',
   width: '100%',
   boxSizing: 'border-box',

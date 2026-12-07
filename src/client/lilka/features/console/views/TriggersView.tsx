@@ -41,6 +41,7 @@ import type { TriggerResponse } from '@/server/lilka/triggers/inbound/dtos/trigg
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { Inline, Grid } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './TriggersView.module.css';
 
 type WatchMode = 'file-edit' | 'folder-add-edit';
 
@@ -64,135 +65,10 @@ interface TriggerFormState {
 
 /* ─── Styles ─── */
 
-const rootStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  background: 'var(--lk-bg)',
-};
-
-const embeddedRootStyle: CSSProperties = {
-  ...rootStyle,
-  width: '100%',
-};
-
-const splitStyle: CSSProperties = {
-  flex: 1,
-  display: 'grid',
-  gridTemplateColumns: '280px minmax(0, 1fr)',
-  minHeight: 0,
-  minWidth: 0,
-};
-
-const railStyle: CSSProperties = {
-  borderRight: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-  display: 'flex',
-  flexDirection: 'column',
-  minHeight: 0,
-  minWidth: 0,
-};
-
-const railListStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  overflowY: 'auto',
-  padding: '12px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 14,
-};
-
-const triggerButtonStyle: CSSProperties = {
-  width: '100%',
-  borderWidth: 1,
-  borderStyle: 'solid',
-  borderColor: 'transparent',
-  borderRadius: 8,
-  minHeight: 44,
-  padding: '10px 12px',
-  display: 'flex',
-  alignItems: 'flex-start',
-  gap: 10,
-  cursor: 'pointer',
-  textAlign: 'left',
-  fontFamily: 'var(--lk-ff)',
-  color: 'var(--lk-fg)',
-  transition: 'background 0.15s, border-color 0.15s',
-};
-
-const editorScrollStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
-  overflowY: 'auto',
-  overflowX: 'hidden',
-  background: 'var(--lk-bg-2)',
-};
-
-const editorContentStyle: CSSProperties = {
-  padding: '24px clamp(20px, 4vw, 32px)',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 16,
-  minWidth: 0,
-  maxWidth: 740,
-  margin: '0 auto',
-  width: '100%',
-  boxSizing: 'border-box',
-};
-
-const sectionBodyStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12,
-};
-
-const panelStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-panel)',
-  padding: 14,
-  minWidth: 0,
-};
-
-const fieldStyle: CSSProperties = {
-  display: 'grid',
-  gap: 6,
-};
-
-const labelStyle: CSSProperties = {
-  fontSize: 11,
-  fontWeight: 700,
-  color: 'var(--lk-fg-3)',
-  textTransform: 'uppercase',
-  letterSpacing: '0.02em',
-};
-
-const twoColumnFieldGridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) minmax(140px, 180px)',
-  gap: 12,
-  minWidth: 0,
-};
-
 const triggerInputStyle: CSSProperties = {
   ...inputStyle,
   height: 40,
   minHeight: 40,
-};
-
-const dangerZoneStyle: CSSProperties = {
-  marginTop: 12,
-  padding: 16,
-  borderRadius: 8,
-  border: '1px solid color-mix(in srgb, var(--lk-err) 30%, var(--lk-border))',
-  background: 'color-mix(in srgb, var(--lk-err) 4%, var(--lk-bg))',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 12,
 };
 
 const tabSectionsCss = `
@@ -437,7 +313,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
   );
 
   return (
-    <section style={embedded ? embeddedRootStyle : rootStyle} aria-label={uiText('components.agent.stack.triggers.f91d33')}>
+    <section className={embedded ? `${styles.root} ${styles.embedded}` : styles.root} aria-label={uiText('components.agent.stack.triggers.f91d33')}>
       <style>{`
         @media (max-width: 760px) {
           .lk-triggers-split {
@@ -467,10 +343,10 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
       {embedded && headerActionsTarget ? createPortal(headerActions, headerActionsTarget) : null}
 
       {projectId ? <RemoteAdministrationPanel projectId={projectId} remoteProjectId={activeProject?.remoteId ?? null} /> : null}
-      <div className="lk-triggers-split" style={splitStyle}>
+      <div className={`lk-triggers-split ${styles.split}`}>
         {/* ─── Left rail: trigger list ─── */}
-        <aside className="lk-triggers-rail" style={railStyle} aria-label={uiText('components.trigger.list.84ef3e')}>
-          <div style={railListStyle}>
+        <aside className={`lk-triggers-rail ${styles.rail}`} aria-label={uiText('components.trigger.list.84ef3e')}>
+          <div className={styles.railList}>
             {statusMessage && (
               <InlineStatus tone="success" compact>
                 {statusMessage}
@@ -497,13 +373,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
             ) : (
               triggerGroups.map((group) => (
                 <Grid key={group.type} gap={6}>
-                  <Text
-                    as="div" size={10} weight={700} tone="muted" style={{
-                      letterSpacing: '0.05em',
-                      textTransform: 'uppercase',
-                      padding: '4px 4px 2px',
-                    }}
-                  >
+                  <Text as="div" size={10} weight={700} tone="muted" className={styles.groupLabel}>
                     {triggerTypeSectionLabel(group.type)}
                   </Text>
                   {group.triggers.map((trigger) => {
@@ -520,8 +390,8 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                         onClick={() => {
                           guardedSelectTrigger(trigger.id);
                         }}
+                        className={styles.triggerButton}
                         style={{
-                          ...triggerButtonStyle,
                           background: active ? 'var(--lk-bg-2)' : 'transparent',
                           borderColor: active ? 'var(--lk-border)' : incomplete ? 'color-mix(in srgb, var(--lk-err) 35%, var(--lk-border))' : 'transparent',
                         }}
@@ -532,27 +402,23 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                         <Icon
                           name={incomplete ? 'Flag' : triggerTypeIcon(trigger.type)}
                           size="sm"
-                          style={{ marginTop: 2, color: incomplete ? 'var(--lk-err)' : 'var(--lk-fg-3)' }}
+                          className={styles.triggerIcon}
+                          style={{ color: incomplete ? 'var(--lk-err)' : 'var(--lk-fg-3)' }}
                         />
-                        <span style={{ display: 'grid', gap: 4, minWidth: 0, flex: 1 }}>
-                          <span
-                            style={{ fontSize: 12.5, lineHeight: 1.35, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                          >
+                        <span className={styles.triggerBody}>
+                          <span className={styles.triggerName}>
                             {triggerDisplayName(trigger)}
                           </span>
-                          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <span className={styles.triggerChips}>
                             <Chip tone={trigger.isActive ? 'ok' : 'default'}>
                               {trigger.isActive ? uiText('components.active.8263fd') : uiText('components.paused.7f7e6f')}
                             </Chip>
                             {incomplete ? <Chip tone="err">{uiText('components.incomplete.94e6fb')}</Chip> : null}
                           </span>
                           <span
+                            className={styles.triggerTarget}
                             style={{
-                              fontSize: 10.5,
                               color: targetLabel === uiText('console.not.linked.300ece') ? 'var(--lk-err)' : 'var(--lk-fg-3)',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
                             }}
                           >
                             {targetLabel}
@@ -576,8 +442,8 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
 
         {/* ─── Right side: editor ─── */}
         {isCreating || selected ? (
-          <section className="lk-triggers-editor" style={editorScrollStyle} aria-label={uiText('components.trigger.editor.e6ce8c')}>
-            <div className="lk-console-tab-sections" style={editorContentStyle}>
+          <section className={`lk-triggers-editor ${styles.editorScroll}`} aria-label={uiText('components.trigger.editor.e6ce8c')}>
+            <div className={`lk-console-tab-sections ${styles.editorContent}`}>
               <style>{tabSectionsCss}</style>
 
               {/* Configuration card */}
@@ -586,8 +452,8 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                 title={isCreating ? uiText('console.new.trigger.caa770') : selectedName || 'Trigger'}
                 subtitle={uiText('console.name.type.agency.and.trigger.condition.934507')}
               >
-                <div style={sectionBodyStyle}>
-                  <div className="lk-triggers-field-grid" style={twoColumnFieldGridStyle}>
+                <div className={styles.sectionBody}>
+                  <div className={`lk-triggers-field-grid ${styles.twoColumnFieldGrid}`}>
                     <Field label={uiText('account.name.13030d')}>
                       <input
                         value={form.name}
@@ -619,7 +485,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                           <option value={TriggerType.AGENT_RESPONSE_COMPLETE}>{uiText('console.agent.response.13f446')}</option>
                         </select>
                       ) : (
-                        <div style={{ ...triggerInputStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <div className={styles.controlRow} style={triggerInputStyle}>
                           <Chip tone="info">{triggerTypeLabel(form.type)}</Chip>
                           {isSystemEventTriggerType(form.type) ? (
                             <Text as="span" size={11} tone="muted">{uiText('components.managed.by.system.55bfd9')}</Text>
@@ -629,7 +495,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                     </Field>
                   </div>
 
-                  <div className="lk-triggers-field-grid" style={twoColumnFieldGridStyle}>
+                  <div className={`lk-triggers-field-grid ${styles.twoColumnFieldGrid}`}>
                     {form.type === TriggerType.CRON && (
                       <>
                         <Field label={uiText('trigger.target.type')}>
@@ -739,12 +605,12 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                           ))}
                         </select>
                         {form.type !== TriggerType.FILE_WATCH && form.type !== TriggerType.RECORDING_COMPLETE ? (
-                          <Text as="span" tone="muted" style={{ fontSize: 10.5 }}>{requiredAgencyFieldHint(form.type)}</Text>
+                          <Text as="span" tone="muted" className={styles.hintText}>{requiredAgencyFieldHint(form.type)}</Text>
                         ) : null}
                       </Field>
                     )}
                     <Field label="Status">
-                      <div style={{ ...triggerInputStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div className={styles.controlRow} style={triggerInputStyle}>
                         <Toggle
                           on={form.isActive}
                           onChange={(checked) => setFormValue(setForm, 'isActive', checked)}
@@ -829,7 +695,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                         placeholder="30m"
                         aria-label={uiText('components.idle.time.3b6ec7')}
                       />
-                      <Text as="span" tone="muted" style={{ fontSize: 10.5 }}>{uiText('components.format.30m.minutes.2h.hours.1d.days.a6c1bc')}</Text>
+                      <Text as="span" tone="muted" className={styles.hintText}>{uiText('components.format.30m.minutes.2h.hours.1d.days.a6c1bc')}</Text>
                     </Field>
                   )}
 
@@ -851,7 +717,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                           </option>
                         ))}
                       </select>
-                      <Text as="span" tone="muted" style={{ fontSize: 10.5 }}>
+                      <Text as="span" tone="muted" className={styles.hintText}>
                         {uiText('console.the.trigger.fires.whenever.any.task.of.this.agency.d76a22')}
                       </Text>
                     </Field>
@@ -864,7 +730,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                   ) : null}
 
                   {selected?.type === TriggerType.CRON && selected.scheduler && (
-                    <Text role="status" as="div" size={12} style={{ display: 'grid', gap: 6 }}>
+                    <Text role="status" as="div" size={12} className={styles.schedulerText}>
                       <span>
                         {uiText('trigger.scheduler.next')}:{' '}
                         {!selected.isActive
@@ -922,7 +788,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                 title={uiText('console.summary.ef8d51')}
                 subtitle={uiText('console.target.condition.and.execution.status.90735e')}
               >
-                <div style={{ ...panelStyle, display: 'grid', gap: 12, border: 0, padding: 0, background: 'transparent' }}>
+                <div className={styles.summaryPanel}>
                   <SummaryLine label={uiText('console.type.6cc619')} value={triggerTypeLabel(form.type)} />
                   <SummaryLine
                     label={uiText('components.destination.bd2fd9')}
@@ -945,7 +811,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
 
               {/* Danger zone: delete at bottom */}
               {!isCreating && selected && (
-                <div style={dangerZoneStyle}>
+                <div className={styles.dangerZone}>
                   <Grid gap={2}>
                     <Text as="span" size={12} weight={600} tone="default">{uiText('console.delete.trigger.6ad03c')}</Text>
                     <Text as="span" size={11} tone="muted">{uiText('console.this.action.cannot.be.undone.the.trigger.will.be.a585a2')}</Text>
@@ -960,7 +826,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                       setStatusMessage(null);
                       setPendingDelete(selected);
                     }}
-                    style={{ color: '#fff', background: 'var(--lk-err)', borderColor: 'var(--lk-err)', flexShrink: 0 }}
+                    className={styles.dangerButton}
                   >
                     {deleteTrigger.isPending ? uiText('components.deleting.8cd49b') : uiText('chat.delete.8e7c13')}
                   </Button>
@@ -969,7 +835,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
             </div>
           </section>
         ) : (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, background: 'var(--lk-bg-2)' }}>
+          <div className={styles.emptyPane}>
             <EmptyState
               icon="Bolt"
               title={uiText('components.choose.or.create.a.trigger.140de9')}
@@ -1028,8 +894,8 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div style={fieldStyle}>
-      <span style={labelStyle}>{label}</span>
+    <div className={styles.field}>
+      <span className={styles.label}>{label}</span>
       {children}
     </div>
   );
@@ -1037,9 +903,9 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function SummaryLine({ label, value }: { label: string; value: string }) {
   return (
-    <div style={{ display: 'grid', gap: 3 }}>
-      <span style={labelStyle}>{label}</span>
-      <Text as="span" tone="default" style={{ fontSize: 12.5, wordBreak: 'break-word' }}>{value}</Text>
+    <div className={styles.summaryLine}>
+      <span className={styles.label}>{label}</span>
+      <Text as="span" tone="default" className={styles.summaryValue}>{value}</Text>
     </div>
   );
 }

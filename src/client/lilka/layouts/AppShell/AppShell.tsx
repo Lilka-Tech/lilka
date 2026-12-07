@@ -15,9 +15,6 @@ import { BackgroundProvider } from '@/client/lilka/features/appearance/backgroun
 import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
 import { CommandPaletteProvider, DefaultCommandPaletteCommands } from '@/client/lilka/features/command-palette/CommandPaletteProvider';
 import { isConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
-import { InboxModal } from '@/client/lilka/features/inbox/InboxModal';
-import { InboxPage } from '@/client/lilka/features/inbox/InboxPage';
-import { INBOX_NOTIFICATIONS_QUERY } from '@/client/lilka/features/inbox/inboxQuery';
 import { RecordingNavigationGuard } from '@/client/lilka/features/projects/components/RecordingNavigationGuard';
 import { RecordingSetupModal } from '@/client/lilka/features/projects/components/RecordingSetupModal';
 import { GlobalRecordingProvider } from '@/client/lilka/features/projects/contexts/GlobalRecordingProvider';
@@ -26,9 +23,8 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { AppStartupRedirect } from '@/client/lilka/layouts/AppShell/AppStartupRedirect';
 import { AutoUpdateNotice } from '@/client/lilka/layouts/AutoUpdateNotice/AutoUpdateNotice';
-import { OPEN_INBOX_MODAL_EVENT, OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
+import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 import { routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
-import { trpc } from '@/client/lilka/service';
 
 // Lazy factories are shared with the prefetch utility so an eager prefetch
 // (on hover/focus/idle) and the routed `lazy()` resolve the exact same module
@@ -169,13 +165,7 @@ export function AppShell() {
 
 function AppShellRoutes() {
   const [recordingModalOpen, setRecordingModalOpen] = useState(false);
-  const [inboxModalOpen, setInboxModalOpen] = useState(false);
-  const utils = trpc.useUtils();
   const location = useLocation();
-
-  useEffect(() => {
-    void utils.notificationRouter.queryNotifications.prefetch(INBOX_NOTIFICATIONS_QUERY);
-  }, [utils]);
 
   // Lilka runs as a single unified chrome (the titlebar). Mark the body so the
   // titlebar styles apply in every runtime (Electron and browser/tests alike).
@@ -193,15 +183,6 @@ function AppShellRoutes() {
     return () => window.removeEventListener(OPEN_RECORDING_MODAL_EVENT, handler);
   }, []);
 
-  useEffect(() => {
-    const handler = () => {
-      void utils.notificationRouter.queryNotifications.prefetch(INBOX_NOTIFICATIONS_QUERY);
-      setInboxModalOpen(true);
-    };
-    window.addEventListener(OPEN_INBOX_MODAL_EVENT, handler);
-    return () => window.removeEventListener(OPEN_INBOX_MODAL_EVENT, handler);
-  }, [utils]);
-
   return (
     <CommandPaletteProvider>
       <ToastProvider>
@@ -210,7 +191,6 @@ function AppShellRoutes() {
         <ModeRouteSync />
         <RecordingNavigationGuard />
         {recordingModalOpen ? <RecordingSetupModal onClose={() => setRecordingModalOpen(false)} /> : null}
-        <InboxModal isOpen={inboxModalOpen} onClose={() => setInboxModalOpen(false)} />
         <div className="lk-shell" style={shellStyle}>
           <AutoUpdateNotice />
           <AppModeRail />
@@ -260,14 +240,6 @@ function AppShellRoutes() {
                     <Suspense fallback={<RouteFallback title={uiText('components.opening.logs.f6b764')} />}>
                       <LogsPage />
                     </Suspense>
-                  </FeatureErrorBoundary>
-                }
-              />
-              <Route
-                path="/inbox"
-                element={
-                  <FeatureErrorBoundary feature="Inbox">
-                    <InboxPage />
                   </FeatureErrorBoundary>
                 }
               />

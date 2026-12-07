@@ -33,7 +33,7 @@ const contentFlushStyle: CSSProperties = {
 
 const contentInnerStyle: CSSProperties = {
   width: '100%',
-  maxWidth: 900,
+  maxWidth: 'var(--lk-content-max)',
   marginInline: 'auto',
   display: 'flex',
   flexDirection: 'column',

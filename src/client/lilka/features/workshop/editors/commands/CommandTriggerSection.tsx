@@ -10,7 +10,7 @@ const rootStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 16,
-  maxWidth: 900,
+  maxWidth: 'var(--lk-content-max)',
   margin: '0 auto',
   width: '100%',
   boxSizing: 'border-box',

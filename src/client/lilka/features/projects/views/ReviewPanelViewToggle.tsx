@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ReviewAuxiliaryView } from './workPanelTabsHostContext';
@@ -51,6 +51,30 @@ export function ReviewPanelViewToggle({
     onViewChange('files');
   };
 
+  // Secondary views live behind one "more" menu so the rail stays four items.
+  const secondary = [
+    { key: 'tasks' as const, icon: 'Agency' as IconName, label: uiText('work.agencyTasks') },
+    { key: 'browser' as const, icon: 'Web' as IconName, label: uiText('components.browser.d4fd11') },
+  ];
+  const activeSecondary = secondary.find((item) => item.key === view);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!moreRef.current?.contains(event.target as Node)) setMoreOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [moreOpen]);
+
   return (
     <div
       className="lk-work-aux-nav"
@@ -79,17 +103,50 @@ export function ReviewPanelViewToggle({
         }}
       />
 
-      <AuxiliarySegment viewKey="tasks" activeView={view} icon="Agency" label={uiText('work.agencyTasks')} onClick={() => onViewChange('tasks')} />
+      {activeSecondary ? (
+        <AuxiliarySegment
+          viewKey={activeSecondary.key}
+          activeView={view}
+          icon={activeSecondary.icon}
+          label={activeSecondary.label}
+          onClick={() => onViewChange(activeSecondary.key)}
+        />
+      ) : null}
 
-      <AuxiliarySegment
-        viewKey="browser"
-        activeView={view}
-        icon="Web"
-        label={uiText('components.browser.d4fd11')}
-        onClick={() => {
-          if (view !== 'browser') onViewChange('browser');
-        }}
-      />
+      <div className="lk-work-aux-more" ref={moreRef}>
+        <button
+          type="button"
+          className="lk-work-aux-segment__trigger"
+          aria-haspopup="menu"
+          aria-expanded={moreOpen}
+          aria-label={uiText('components.more.views.4d2f1a')}
+          title={uiText('components.more.views.4d2f1a')}
+          onClick={() => setMoreOpen((current) => !current)}
+        >
+          <Icon name="Dots" size="sm" />
+        </button>
+        {moreOpen ? (
+          <div role="menu" aria-label={uiText('components.more.views.4d2f1a')} className="lk-work-aux-more__menu">
+            {secondary
+              .filter((item) => item.key !== view)
+              .map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="menuitem"
+                  className="lk-work-aux-more__item"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    onViewChange(item.key);
+                  }}
+                >
+                  <Icon name={item.icon} size="sm" />
+                  {item.label}
+                </button>
+              ))}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

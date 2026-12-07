@@ -3,6 +3,7 @@ import { Chip, Icon, type IconName } from '@/client/lilka/components/atoms';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './TopBar.module.css';
 
 export type { IconName } from '@/client/lilka/components/atoms';
 
@@ -35,16 +36,16 @@ export interface TopBarTitleProps {
 
 export function TopBarTitle({ icon, title, subtitle, after }: TopBarTitleProps) {
   return (
-    <Inline gap={10} align="center" style={{ minWidth: 0 }}>
+    <Inline gap={10} align="center" className={styles.titleRoot}>
       <Icon name={icon} size="md" />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <Inline gap={8} align="center" wrap style={{ minWidth: 0 }}>
-          <Text as="div" size={14} weight={600} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', overflowWrap: 'anywhere' }}>
+      <div className={styles.titleBody}>
+        <Inline gap={8} align="center" wrap className={styles.titleRow}>
+          <Text as="div" size={14} weight={600} className={styles.titleText}>
             {title}
           </Text>
-          {after ? <div style={{ flex: '0 0 auto' }}>{after}</div> : null}
+          {after ? <div className={styles.titleAfter}>{after}</div> : null}
         </Inline>
-        {subtitle ? <Text as="div" size={12} tone="muted" leading={1.45} style={{ marginTop: 1, overflowWrap: 'anywhere' }}>{subtitle}</Text> : null}
+        {subtitle ? <Text as="div" size={12} tone="muted" leading={1.45} className={styles.subtitle}>{subtitle}</Text> : null}
       </div>
     </Inline>
   );
@@ -90,30 +91,17 @@ export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onT
 
   return (
     <Stack as="section"
-      className="lk-topbar"
+      className={`lk-topbar ${styles.topBar}`}
       aria-label={ariaLabel}
-      style={{
-        flexShrink: 0,
-        minWidth: 0,
-        background: 'var(--lk-bg)',
-      }}
     >
       {(title || right) && (
         <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            padding: '4px 16px',
-            minHeight: 40,
-            borderBottom: tabs && tabs.length > 0 ? 'none' : '1px solid var(--lk-border)',
-            minWidth: 0,
-            flexWrap: 'wrap',
-          }}
+          className={styles.header}
+          style={{ borderBottom: tabs && tabs.length > 0 ? 'none' : '1px solid var(--lk-border)' }}
         >
-          {title ? <div style={{ flex: '1 1 260px', minWidth: 0 }}>{titleContent}</div> : <div style={{ flex: 1, minWidth: 0 }} />}
+          {title ? <div className={styles.titleSlot}>{titleContent}</div> : <div className={styles.titlePlaceholder} />}
           {right ? (
-            <Inline gap={8} align="center" justify="end" wrap style={{ flex: '0 1 auto' }}>{right}</Inline>
+            <Inline gap={8} align="center" justify="end" wrap className={styles.rightSlot}>{right}</Inline>
           ) : null}
         </div>
       )}
@@ -123,18 +111,7 @@ export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onT
           role="tablist"
           aria-orientation="horizontal"
           aria-label={ariaLabel ? uiText('components.tabs.044cc5', { value0: ariaLabel }) : uiText('components.tabs.3cc23b')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 2,
-            padding: '0 16px',
-            borderBottom: '1px solid var(--lk-border)',
-            minWidth: 0,
-            overflowX: 'auto',
-            overflowY: 'hidden',
-            overscrollBehaviorX: 'contain',
-            scrollPaddingInline: 16,
-          }}
+          className={styles.tabList}
         >
           {tabs.map((t, i) => {
             const active = activeTab === t.id;
@@ -150,33 +127,16 @@ export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onT
                 tabIndex={active || (activeTabIndex === -1 && i === 0) ? 0 : -1}
                 onClick={() => onTabChange?.(t.id)}
                 onKeyDown={(event) => handleTabKeyDown(event, i)}
+                className={styles.tab}
                 style={{
-                  height: 30,
-                  minHeight: 30,
-                  minWidth: 28,
-                  maxWidth: 'min(240px, calc(100vw - 44px))',
-                  padding: '0 10px',
-                  background: 'transparent',
-                  border: 0,
                   borderBottom: active ? '2px solid var(--lk-accent)' : '2px solid transparent',
-                  borderRadius: 0,
                   color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                  fontSize: 12,
                   fontWeight: active ? 600 : 500,
-                  fontFamily: 'var(--lk-ff)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                  boxShadow: 'none',
-                  transition: 'color 100ms ease, border-color 100ms ease',
                 }}
               >
                 {t.icon && <Icon name={t.icon} size="sm" aria-hidden="true" />}
-                <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.label}</span>
-                {t.count != null && <Chip style={{ height: 16, fontSize: 10 }}>{t.count}</Chip>}
+                <span className={styles.tabLabel}>{t.label}</span>
+                {t.count != null && <Chip className={styles.tabCount}>{t.count}</Chip>}
               </button>
             );
           })}

@@ -1,4 +1,4 @@
-import { type CSSProperties, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
@@ -23,47 +23,12 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './AgencyTaskWorkspace.module.css';
 
 export interface AgencyTaskWorkspaceProps {
   agencyId: string;
   projectId?: string | null;
 }
-
-const rootStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  background: 'var(--lk-bg)',
-  overflow: 'hidden',
-};
-
-const formStyle: CSSProperties = {
-  margin: 12,
-  display: 'flex',
-  flexDirection: 'column',
-  minWidth: 0,
-};
-
-const ticketListStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 8,
-  padding: '0 12px 12px',
-  minWidth: 0,
-};
-
-const workflowStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  overflowY: 'auto',
-  padding: '0 12px 12px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 8,
-  minWidth: 0,
-};
 
 export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspaceProps) {
   const utils = trpc.useUtils();
@@ -93,10 +58,10 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
   const selectedStep = useMemo(() => steps.find((step) => step.id === selectedStepId) ?? null, [selectedStepId, steps]);
 
   return (
-    <section style={rootStyle} aria-label={uiText('task-workflow.agency.tasks.4892f3')}>
-      <div style={{ display: 'flex', flex: 1, minHeight: 0, minWidth: 0 }}>
-        <Stack style={{ flex: 1, minWidth: 0 }}>
-          <div style={formStyle}>
+    <section className={styles.root} aria-label={uiText('task-workflow.agency.tasks.4892f3')}>
+      <div className={styles.layout}>
+        <Stack className={styles.mainStack}>
+          <div className={styles.form}>
             <AgencyTaskCreateForm
               agencyId={agencyId}
               projectId={projectId}
@@ -109,7 +74,7 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
             />
           </div>
 
-          <div style={ticketListStyle}>
+          <div className={styles.ticketList}>
             {isLoading && tasks.length === 0 && <EmptyBlock text={uiText('task-workflow.loading.agency.tasks.b03cbe')} />}
             {!isLoading && tasks.length === 0 && <EmptyBlock text={uiText('task-workflow.no.tasks.created.for.this.agency.create.the.first.c4a6fd')} />}
             {tasks.slice(0, 5).map((task) => (
@@ -130,15 +95,15 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
           </div>
 
           {activeTask && (
-            <div style={workflowStyle}>
+            <div className={styles.workflow}>
               <Inline
-                gap={8} align="center" wrap style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontWeight: 700, textTransform: 'uppercase', minWidth: 0 }}
+                gap={8} align="center" wrap className={styles.workflowHeader}
               >
                 <Icon name="Git" size="sm" />
-                <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className={styles.workflowTitle}>
                   {uiText('components.task.workflow.1315b9')}
                 </span>
-                <Text as="span" tone="subtle" style={{ marginLeft: 'auto', fontFamily: 'var(--lk-ff-mono)', overflowWrap: 'anywhere' }}>
+                <Text as="span" tone="subtle" className={styles.workflowId}>
                   {toShortId(activeTask.id)}
                 </Text>
               </Inline>
@@ -149,14 +114,7 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                   size={12}
                   tone="err"
                   leading={1.45}
-                  style={{
-                    border: '1px solid color-mix(in oklab, var(--lk-err) 35%, var(--lk-border))',
-                    background: 'color-mix(in oklab, var(--lk-err) 10%, var(--lk-panel))',
-                    borderRadius: 8,
-                    padding: 10,
-                    whiteSpace: 'pre-wrap',
-                    overflowWrap: 'anywhere',
-                  }}
+                  className={styles.failureAlert}
                 >
                   {errorMessage ??
                     activeTask.stepExecutions?.find((record) => record.status === 'failed')?.output ??
@@ -166,8 +124,8 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
               {isCloudTask && (
                 <Grid gap={10}>
                   <div>
-                    <div style={{ fontSize: 10.5, textTransform: 'uppercase', color: 'var(--lk-fg-4)', fontWeight: 600, marginBottom: 6 }}>Output</div>
-                    <div style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--lk-ff-mono)', fontSize: 11.5, lineHeight: 1.55, color: 'var(--lk-fg-2)' }}>
+                    <div className={styles.outputHeading}>Output</div>
+                    <div className={styles.outputBody}>
                       {activeTask.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}
                     </div>
                   </div>
@@ -255,13 +213,11 @@ function AgencyTaskTicketCard({
 
   return (
     <div
+      className={styles.ticketCard}
       style={{
         border: `1px solid ${active ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-        borderRadius: 8,
         background: active ? 'var(--lk-accent-soft)' : 'var(--lk-panel)',
         boxShadow: active ? '0 0 0 2px var(--lk-accent-ring)' : `inset 0 0 0 1px color-mix(in oklab, ${currentStatusColor} 18%, transparent)`,
-        minWidth: 0,
-        overflow: 'hidden',
       }}
     >
       <button
@@ -269,35 +225,25 @@ function AgencyTaskTicketCard({
         onClick={onSelect}
         aria-pressed={active}
         aria-label={uiText('task-workflow.select.task.5dc2c5', { value0: taskLabel(task, agencyName || uiText('components.task.839905')) })}
-        style={{
-          width: '100%',
-          minHeight: 44,
-          padding: 10,
-          border: 0,
-          background: 'transparent',
-          color: 'inherit',
-          textAlign: 'left',
-          fontFamily: 'var(--lk-ff)',
-          cursor: 'pointer',
-        }}
+        className={styles.ticketButton}
       >
         <Inline gap={8} align="start">
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)', lineHeight: 1.35, overflowWrap: 'anywhere' }}>
+          <div className={styles.ticketMain}>
+            <div className={styles.ticketTitle}>
               {taskLabel(task, agencyName || uiText('components.task.839905'))}
             </div>
-            <Inline gap={6} align="center" wrap style={{ marginTop: 5, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
-              <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(task.id)}</span>
+            <Inline gap={6} align="center" wrap className={styles.ticketMeta}>
+              <span className={styles.mono}>{toShortId(task.id)}</span>
               <span>{toStartedLabel(task.createdAt)}</span>
             </Inline>
           </div>
-          <span style={{ flexShrink: 0 }}>
+          <span className={styles.statusChipWrap}>
             <StatusChip status={status} />
           </span>
         </Inline>
       </button>
       {(canCancel || canRetry) && (
-        <div style={{ display: 'flex', gap: 6, padding: '0 10px 10px', flexWrap: 'wrap' }}>
+        <div className={styles.ticketActions}>
           {canCancel && (
             <Button
               variant="ghost"
@@ -333,13 +279,7 @@ function EmptyBlock({ text }: { text: string }) {
       size={12}
       tone="muted"
       leading={1.45}
-      style={{
-        padding: 14,
-        border: '1px dashed var(--lk-border)',
-        borderRadius: 8,
-        textAlign: 'center',
-        overflowWrap: 'anywhere',
-      }}
+      className={styles.emptyBlock}
     >
       {text}
     </Text>

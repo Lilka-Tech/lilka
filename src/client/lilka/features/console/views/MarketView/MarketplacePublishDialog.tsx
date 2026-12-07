@@ -13,6 +13,7 @@ import { trpc } from '@/client/lilka/service';
 import { buildAgencyPublication, buildAgentPublication, buildSkillPublicationContent } from './marketplace-publication-artifacts';
 import { Inline, Grid } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './MarketplacePublishDialog.module.css';
 
 export interface MarketplacePublishDialogProps {
   initialTheme?: { id: string; name: string; description: string; semver: string };
@@ -40,63 +41,6 @@ type AppearanceIconEntityLike = {
 };
 
 const SEMVER_REGEX = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-const labelStyle: CSSProperties = {
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  textTransform: 'uppercase',
-  letterSpacing: 0.6,
-  fontWeight: 600,
-  overflowWrap: 'anywhere',
-};
-
-const fieldStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 6,
-  minWidth: 0,
-};
-
-const fieldsetStyle: CSSProperties = {
-  border: 0,
-  margin: 0,
-  padding: 0,
-  minWidth: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 6,
-};
-
-const fieldHelpStyle: CSSProperties = {
-  fontSize: 11.5,
-  color: 'var(--lk-fg-3)',
-  lineHeight: 1.45,
-  overflowWrap: 'anywhere',
-};
-
-const fieldErrorStyle: CSSProperties = {
-  fontSize: 11.5,
-  color: 'var(--lk-err)',
-  lineHeight: 1.45,
-  overflowWrap: 'anywhere',
-};
-
-const typeTabsStyle: CSSProperties = {
-  display: 'flex',
-  gap: 2,
-  flexWrap: 'wrap',
-  background: 'var(--lk-bg-2)',
-  padding: 2,
-  borderRadius: 6,
-  border: '1px solid var(--lk-border)',
-  alignSelf: 'flex-start',
-  minWidth: 0,
-};
-
-const modalBodyStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 14,
-};
 
 const controlStyle: CSSProperties = {
   ...inputStyle,
@@ -386,7 +330,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
       width={720}
       describedById={describedBy}
       title={
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+        <span className={styles.dialogTitle}>
           <Icon name="Plus" size="sm" aria-hidden="true" />
           {uiText('components.publish.to.marketplace.2df24a')}
         </span>
@@ -412,16 +356,16 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
           void handleSubmit();
         }}
       >
-        <div id="marketplace-publish-description" style={{ marginBottom: 14, ...fieldHelpStyle }}>
+        <div id="marketplace-publish-description" className={styles.formIntro}>
           {uiText('console.choose.an.artifact.review.its.public.details.and.submit.55685b')}
         </div>
 
-        <div style={modalBodyStyle}>
-          <fieldset style={fieldsetStyle} disabled={busy}>
-            <legend id="marketplace-publish-type-label" style={labelStyle}>
+        <div className={styles.modalBody}>
+          <fieldset className={styles.fieldset} disabled={busy}>
+            <legend id="marketplace-publish-type-label" className={styles.label}>
               {uiText('console.listing.type.682bd0')}
             </legend>
-            <div style={typeTabsStyle}>
+            <div className={styles.typeTabs}>
               {typeOptions.map((opt) => {
                 const active = opt.id === type;
                 return (
@@ -436,24 +380,14 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                     aria-pressed={active}
                     aria-label={uiText('console.publish.9d4a38', { value0: opt.label.toLowerCase() })}
                     disabled={busy}
+                    className={styles.typeTab}
                     style={{
-                      alignItems: 'center',
-                      display: 'flex',
-                      justifyContent: 'center',
-                      minHeight: 44,
-                      padding: '8px 12px',
-                      borderRadius: 4,
                       background: active ? 'var(--lk-panel)' : 'transparent',
-                      border: 0,
                       color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                      fontSize: 11.5,
                       fontWeight: active ? 600 : 500,
-                      lineHeight: 1.25,
-                      textAlign: 'center',
                       cursor: busy ? 'not-allowed' : 'pointer',
                       opacity: busy ? 0.55 : 1,
                       boxShadow: active ? 'var(--lk-sh-1)' : 'none',
-                      whiteSpace: 'normal',
                     }}
                   >
                     {opt.label}
@@ -478,8 +412,8 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
             </InlineStatus>
           ) : null}
           {(!(type === 'tool' || type === 'toolPack') || priceMinor === 0) && (
-            <fieldset style={fieldsetStyle} disabled={busy || Boolean(publication)}>
-              <legend style={labelStyle}>{uiText('marketplace.publication.repository')}</legend>
+            <fieldset className={styles.fieldset} disabled={busy || Boolean(publication)}>
+              <legend className={styles.label}>{uiText('marketplace.publication.repository')}</legend>
               <select
                 className="lk-select lk-control-compact"
                 aria-label={uiText('marketplace.publication.repository')}
@@ -494,13 +428,13 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                   </option>
                 ))}
               </select>
-              <span style={fieldHelpStyle}>{uiText('marketplace.publication.repositoryHelp')}</span>
+              <span className={styles.fieldHelp}>{uiText('marketplace.publication.repositoryHelp')}</span>
               {repositories.isError && (
                 <InlineStatus tone="error">
                   {uiText('marketplace.publication.githubHelp')} {repositories.error.message}
                 </InlineStatus>
               )}
-              <label style={fieldStyle}>
+              <label className={styles.field}>
                 <span>{uiText('marketplace.publication.path')}</span>
                 <input
                   value={packagePath}
@@ -515,12 +449,12 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
           <InlineStatus compact>{uiText('console.choose.the.resource.and.version.to.publish.on.the.51d72e')}</InlineStatus>
 
           <Inline gap={10} wrap align="stretch">
-            <fieldset style={{ ...fieldsetStyle, flex: '1 1 260px' }}>
-              <legend id="marketplace-publish-artifact-label" style={labelStyle}>
+            <fieldset className={`${styles.fieldset} ${styles.fieldsetArtifact}`}>
+              <legend id="marketplace-publish-artifact-label" className={styles.label}>
                 {artifactLabel(type)} {uiText('components.to.package.58101a')}
               </legend>
               {(type === 'theme' || type === 'iconTheme') && (
-                <div style={typeTabsStyle}>
+                <div className={styles.typeTabs}>
                   {[
                     { id: 'new' as const, label: uiText('console.create.new.02c457') },
                     { id: 'existing' as const, label: uiText('components.existing.1d4cce') },
@@ -542,24 +476,14 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                             : uiText('console.use.existing.f5d832', { value0: artifactLabel(type).toLowerCase() })
                         }
                         disabled={busy}
+                        className={styles.typeTab}
                         style={{
-                          alignItems: 'center',
-                          display: 'flex',
-                          justifyContent: 'center',
-                          minHeight: 44,
-                          padding: '8px 12px',
-                          borderRadius: 4,
                           background: active ? 'var(--lk-panel)' : 'transparent',
-                          border: 0,
                           color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                          fontSize: 11.5,
                           fontWeight: active ? 600 : 500,
-                          lineHeight: 1.25,
-                          textAlign: 'center',
                           cursor: busy ? 'not-allowed' : 'pointer',
                           opacity: busy ? 0.55 : 1,
                           boxShadow: active ? 'var(--lk-sh-1)' : 'none',
-                          whiteSpace: 'normal',
                         }}
                       >
                         {opt.label}
@@ -617,9 +541,9 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                   ))}
                 </select>
               ) : type === 'theme' || type === 'iconTheme' ? (
-                <div style={fieldHelpStyle}>{uiText('console.fill.in.the.fields.below.to.generate.the.artifact.236726')}</div>
+                <div className={styles.fieldHelp}>{uiText('console.fill.in.the.fields.below.to.generate.the.artifact.236726')}</div>
               ) : type === 'plugin' ? (
-                <label style={fieldStyle}>
+                <label className={styles.field}>
                   <span>{uiText('marketplace.publication.pluginFiles')}</span>
                   <input
                     type="file"
@@ -721,8 +645,8 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                       </option>
                     ))}
                   </select>
-                  <label style={fieldStyle}>
-                    <span style={labelStyle}>{uiText('console.price.in.cents.0.free.51cb3c')}</span>
+                  <label className={styles.field}>
+                    <span className={styles.label}>{uiText('console.price.in.cents.0.free.51cb3c')}</span>
                     <input
                       type="number"
                       min={0}
@@ -732,8 +656,8 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                       style={controlStyle}
                     />
                   </label>
-                  <label style={fieldStyle}>
-                    <span style={labelStyle}>{uiText('console.license.2bd557')}</span>
+                  <label className={styles.field}>
+                    <span className={styles.label}>{uiText('console.license.2bd557')}</span>
                     <input
                       value={licenseCode}
                       onChange={(event) => setLicenseCode(event.target.value)}
@@ -742,13 +666,9 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                       required
                       style={controlStyle}
                     />
-                    <span style={fieldHelpStyle}>{uiText('components.spdx.identifier.or.proprietary.6caa11')}</span>
+                    <span className={styles.fieldHelp}>{uiText('components.spdx.identifier.or.proprietary.6caa11')}</span>
                   </label>
-                  <Text as="label" size={12} tone="secondary" style={{
-                    display: 'flex',
-                    gap: 8,
-                    alignItems: 'flex-start',
-                  }}>
+                  <Text as="label" size={12} tone="secondary" className={styles.attestRow}>
                     <input type="checkbox" checked={redistributionAttested} onChange={(event) => setRedistributionAttested(event.target.checked)} required />
 
                     {uiText('console.i.confirm.that.i.have.permission.to.redistribute.this.0e504c')}
@@ -769,13 +689,13 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                 />
               )}
               {showEntityError && (
-                <div id="marketplace-publish-entity-error" role="alert" style={fieldErrorStyle}>
+                <div id="marketplace-publish-entity-error" role="alert" className={styles.fieldError}>
                   {uiText('components.select.the.8011e6')} {artifactLabel(type).toLowerCase()} {uiText('console.to.be.packaged.a1820e')}
                 </div>
               )}
             </fieldset>
-            <label style={{ ...fieldStyle, flex: '1 1 130px' }}>
-              <span style={labelStyle}>{uiText('console.version.eb428e')}</span>
+            <label className={`${styles.field} ${styles.fieldGrow130}`}>
+              <span className={styles.label}>{uiText('console.version.eb428e')}</span>
               <input
                 value={semver}
                 onChange={(e) => {
@@ -790,11 +710,11 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                 required
                 style={{ ...controlStyle, fontFamily: 'var(--lk-ff-mono)' }}
               />
-              <span id="marketplace-publish-semver-help" style={fieldHelpStyle}>
+              <span id="marketplace-publish-semver-help" className={styles.fieldHelp}>
                 {uiText('console.use.three.dot.separated.numbers.such.as.1.0.2eb5b1')}
               </span>
               {showSemverError && (
-                <span id="marketplace-publish-semver-error" role="alert" style={fieldErrorStyle}>
+                <span id="marketplace-publish-semver-error" role="alert" className={styles.fieldError}>
                   {uiText('console.use.a.version.such.as.1.0.0.or.f8294d')}
                 </span>
               )}
@@ -802,22 +722,16 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
           </Inline>
 
           {type === 'theme' && visualMode === 'new' && (
-            <fieldset style={fieldsetStyle} disabled={busy}>
-              <legend style={labelStyle}>{uiText('components.theme.tokens.4bda34')}</legend>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 96px), 1fr))',
-                  gap: 10,
-                }}
-              >
+            <fieldset className={styles.fieldset} disabled={busy}>
+              <legend className={styles.label}>{uiText('components.theme.tokens.4bda34')}</legend>
+              <div className={styles.tokenGrid}>
                 <ColorField label={uiText('components.background.159a83')} value={themeBackground} onChange={setThemeBackground} disabled={busy} />
                 <ColorField label={uiText('console.panel.78b1d5')} value={themePanel} onChange={setThemePanel} disabled={busy} />
                 <ColorField label={uiText('components.text.6eeba6')} value={themeForeground} onChange={setThemeForeground} disabled={busy} />
                 <ColorField label={uiText('components.accent.574225')} value={themeAccent} onChange={setThemeAccent} disabled={busy} />
                 <ColorField label={uiText('components.border.b903e2')} value={themeBorder} onChange={setThemeBorder} disabled={busy} />
-                <label style={fieldStyle}>
-                  <span style={labelStyle}>{uiText('components.mode.0efb19')}</span>
+                <label className={styles.field}>
+                  <span className={styles.label}>{uiText('components.mode.0efb19')}</span>
                   <select
                     className="lk-select lk-control-compact"
                     value={themeModeHint}
@@ -834,15 +748,9 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
           )}
 
           {type === 'iconTheme' && visualMode === 'new' && (
-            <fieldset style={fieldsetStyle} disabled={busy}>
-              <legend style={labelStyle}>{uiText('console.icon.theme.svgs.147f33')}</legend>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
-                  gap: 10,
-                }}
-              >
+            <fieldset className={styles.fieldset} disabled={busy}>
+              <legend className={styles.label}>{uiText('console.icon.theme.svgs.147f33')}</legend>
+              <div className={styles.iconGrid}>
                 <SvgField label={uiText('components.folder.ea6752')} value={folderSvg} onChange={setFolderSvg} disabled={busy} />
                 <SvgField label={uiText('components.file.aaf389')} value={fileSvg} onChange={setFileSvg} disabled={busy} />
                 <SvgField label=".ts/.tsx" value={typescriptSvg} onChange={setTypescriptSvg} disabled={busy} />
@@ -851,8 +759,8 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
             </fieldset>
           )}
 
-          <label style={fieldStyle}>
-            <span style={labelStyle}>{uiText('console.public.listing.title.1695a2')}</span>
+          <label className={styles.field}>
+            <span className={styles.label}>{uiText('console.public.listing.title.1695a2')}</span>
             <input
               value={title}
               onChange={(e) => {
@@ -868,14 +776,14 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
               style={controlStyle}
             />
             {showTitleError && (
-              <span id="marketplace-publish-title-error" role="alert" style={fieldErrorStyle}>
+              <span id="marketplace-publish-title-error" role="alert" className={styles.fieldError}>
                 {uiText('console.enter.the.public.listing.title.c133b7')}
               </span>
             )}
           </label>
 
-          <label style={fieldStyle}>
-            <span style={labelStyle}>{uiText('console.public.description.4c74e2')}</span>
+          <label className={styles.field}>
+            <span className={styles.label}>{uiText('console.public.description.4c74e2')}</span>
             <textarea
               rows={3}
               value={description}
@@ -903,15 +811,15 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
               }}
             />
             {showDescriptionError && (
-              <span id="marketplace-publish-description-error" role="alert" style={fieldErrorStyle}>
+              <span id="marketplace-publish-description-error" role="alert" className={styles.fieldError}>
                 {uiText('console.describe.what.this.listing.provides.to.users.who.install.1cbdc2')}
               </span>
             )}
           </label>
 
           <Inline gap={10} wrap align="stretch">
-            <label style={{ ...fieldStyle, flex: '1 1 220px' }}>
-              <span style={labelStyle}>{uiText('console.tags.up.to.10.comma.separated.5ecba5')}</span>
+            <label className={`${styles.field} ${styles.fieldGrow220}`}>
+              <span className={styles.label}>{uiText('console.tags.up.to.10.comma.separated.5ecba5')}</span>
               <input
                 value={tagsRaw}
                 onChange={(e) => setTagsRaw(e.target.value)}
@@ -920,7 +828,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                 aria-describedby="marketplace-publish-tags-help"
                 style={controlStyle}
               />
-              <span id="marketplace-publish-tags-help" style={fieldHelpStyle}>
+              <span id="marketplace-publish-tags-help" className={styles.fieldHelp}>
                 {uiText('console.the.first.ten.valid.tags.will.be.submitted.ed1b77')}
               </span>
             </label>
@@ -1028,8 +936,8 @@ function EntityPicker({
 
 function ColorField({ label, value, onChange, disabled = false }: { label: string; value: string; onChange: (value: string) => void; disabled?: boolean }) {
   return (
-    <label style={fieldStyle}>
-      <span style={labelStyle}>{label}</span>
+    <label className={styles.field}>
+      <span className={styles.label}>{label}</span>
       <input type="color" value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} style={{ ...controlStyle, padding: 4 }} />
     </label>
   );
@@ -1037,8 +945,8 @@ function ColorField({ label, value, onChange, disabled = false }: { label: strin
 
 function SvgField({ label, value, onChange, disabled = false }: { label: string; value: string; onChange: (value: string) => void; disabled?: boolean }) {
   return (
-    <label style={fieldStyle}>
-      <span style={labelStyle}>{label}</span>
+    <label className={styles.field}>
+      <span className={styles.label}>{label}</span>
       <textarea
         rows={4}
         value={value}

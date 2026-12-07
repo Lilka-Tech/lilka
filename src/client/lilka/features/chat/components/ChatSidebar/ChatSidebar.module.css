@@ -1,0 +1,136 @@
+.sectionHeader {
+  font-size: 11.5px;
+  color: var(--lk-fg-3);
+  font-weight: 600;
+  padding: 8px 8px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list {
+  padding: 6px 8px 10px;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.railList {
+  padding: 8px 0 10px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.footer {
+  flex-shrink: 0;
+  border-top: 1px solid var(--lk-border);
+  padding: 10px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  background: var(--lk-bg-2);
+}
+
+.railFooter {
+  flex-shrink: 0;
+  border-top: 1px solid var(--lk-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: var(--lk-bg-2);
+}
+
+/* The global rail rule sets `padding: 10px 0 12px`; the original inline style
+   was `10px 0`. The extra attribute + class outranks it. */
+:global(.lk-chat-sidebar-footer[data-rail='true']).railFooter {
+  padding: 10px 0;
+}
+
+.header {
+  flex-shrink: 0;
+}
+
+.sectionItems {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.searchWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--lk-fg-3);
+}
+
+.conversationRow {
+  min-width: 0;
+}
+
+.importButton {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+
+.newChatFieldset {
+  position: relative;
+  flex-shrink: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.newChatFieldset[data-rail] {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.worktreeMenu {
+  position: fixed;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  z-index: var(--lk-z-dropdown);
+  box-shadow: var(--lk-sh-3);
+  display: grid;
+  gap: 10px;
+}
+
+.worktreeMenuHeader {
+  display: grid;
+  gap: 2px;
+}
+
+.worktreeMenuTitle {
+  font-size: 12.5px;
+}
+
+.worktreeMenuHint {
+  font-size: 10.5px;
+}
+
+.worktreeCreateButton {
+  width: 100%;
+  justify-content: center;
+}

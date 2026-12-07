@@ -6653,4 +6653,5 @@ export const es: Record<string, Message> = {
   'commandPalette.hint.close': 'cerrar',
   'components.breadcrumb.label': 'Ruta de navegación',
   'settings.customModels.delete.title': 'Eliminar modelo personalizado',
+  'components.more.views': 'Más vistas',
 };

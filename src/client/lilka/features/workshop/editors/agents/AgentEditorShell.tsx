@@ -116,7 +116,7 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
 function AgentEditorSection(props: { agent: AgentResponse; section: string; onSectionChange: (s: string) => void; projectId?: string }) {
   if (props.section === 'hooks') {
     return (
-      <div style={{ padding: '20px clamp(16px, 4vw, 28px)', maxWidth: 920, margin: '0 auto' }}>
+      <div style={{ padding: '20px clamp(16px, 4vw, 28px)', maxWidth: 'var(--lk-content-max)', margin: '0 auto' }}>
         <ScopedHookConfiguration owner={{ type: 'agent', id: props.agent.id }} inheritedScopes={props.projectId ? ['user', 'project'] : ['user']} />
       </div>
     );

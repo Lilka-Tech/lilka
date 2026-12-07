@@ -11,8 +11,8 @@ import { Text } from '@/client/lilka/components/ui/text';
 // --- Styles ---
 
 const explorerStyle: CSSProperties = {
-  width: 280,
-  minWidth: 240,
+  width: 240,
+  minWidth: 200,
   maxWidth: 320,
   display: 'flex',
   flexDirection: 'column',

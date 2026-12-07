@@ -1,0 +1,92 @@
+.compactButton {
+  min-height: 34px;
+  height: 34px;
+}
+
+.saveButton {
+  height: 28px;
+  font-size: 11px;
+}
+
+/* .lk-btn.lk-sm is more specific than one module class. */
+:global(.lk-btn.lk-sm).saveButton {
+  height: 28px;
+  font-size: 11px;
+}
+
+.flexField {
+  flex: 1;
+  min-width: 0;
+}
+
+.folderButton {
+  min-height: 34px;
+  height: 34px;
+  width: 34px;
+  margin-bottom: 22px;
+}
+
+.helperText {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--lk-fg-3);
+}
+
+.scopePath {
+  padding: 7px 10px;
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-bg);
+  border: 1px solid var(--lk-border-soft);
+}
+
+.sectionHeading {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lk-fg);
+}
+
+.marginless {
+  margin: 0;
+}
+
+.panelTitleRow {
+  justify-content: space-between;
+}
+
+.borderedList {
+  border: 1px solid var(--lk-border-soft);
+  border-radius: var(--lk-r-md);
+}
+
+.discoveredHeading {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--lk-fg-2);
+}
+
+.fieldName {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.fieldPath {
+  flex: 2 1 220px;
+  min-width: 0;
+}
+
+.dangerButton {
+  min-height: 34px;
+  height: 34px;
+  color: #fff;
+  background: var(--lk-err);
+  border-color: var(--lk-err);
+}
+
+/* Also beat .lk-btn:hover's background. */
+:global(.lk-btn.lk-sm).dangerButton {
+  min-height: 34px;
+  height: 34px;
+  color: #fff;
+  background: var(--lk-err);
+  border-color: var(--lk-err);
+}

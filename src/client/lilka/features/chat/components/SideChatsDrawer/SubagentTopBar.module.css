@@ -1,0 +1,117 @@
+.topBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--lk-border);
+  flex-shrink: 0;
+  min-height: 34px;
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+  cursor: pointer;
+}
+
+.icon14 {
+  width: 14px;
+  height: 14px;
+}
+
+.title {
+  min-width: 0;
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contextToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.layersIcon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.toggleWrap {
+  display: inline-flex;
+  align-items: center;
+  margin: -10px -8px;
+  flex-shrink: 0;
+}
+
+.historyAccess {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.historyIcon {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.generatingDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--lk-accent);
+  flex-shrink: 0;
+}
+
+.menuChatIcon {
+  width: 13px;
+  height: 13px;
+  color: var(--lk-fg-4);
+}
+
+.menuPlusIcon {
+  width: 13px;
+  height: 13px;
+}
+
+/* Icons also carry the shared .lk-i/.lk-i-sm size rules; these sizes differ. */
+:global(.lk-i).icon14 {
+  width: 14px;
+  height: 14px;
+}
+
+:global(.lk-i).layersIcon {
+  width: 13px;
+  height: 13px;
+}
+
+:global(.lk-i).historyIcon {
+  width: 11px;
+  height: 11px;
+}
+
+:global(.lk-i).menuChatIcon {
+  width: 13px;
+  height: 13px;
+}
+
+:global(.lk-i).menuPlusIcon {
+  width: 13px;
+  height: 13px;
+}

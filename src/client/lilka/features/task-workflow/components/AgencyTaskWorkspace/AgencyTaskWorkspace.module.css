@@ -1,0 +1,153 @@
+.root {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--lk-bg);
+  overflow: hidden;
+}
+
+.layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.mainStack {
+  flex: 1;
+  min-width: 0;
+}
+
+.form {
+  margin: 12px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ticketList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px 12px;
+  min-width: 0;
+}
+
+.workflow {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.workflowHeader {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  font-weight: 700;
+  text-transform: uppercase;
+  min-width: 0;
+}
+
+.workflowTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflowId {
+  margin-left: auto;
+  font-family: var(--lk-ff-mono);
+  overflow-wrap: anywhere;
+}
+
+.failureAlert {
+  border: 1px solid color-mix(in oklab, var(--lk-err) 35%, var(--lk-border));
+  background: color-mix(in oklab, var(--lk-err) 10%, var(--lk-panel));
+  border-radius: 8px;
+  padding: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.outputHeading {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  color: var(--lk-fg-4);
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.outputBody {
+  white-space: pre-wrap;
+  font-family: var(--lk-ff-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--lk-fg-2);
+}
+
+.ticketCard {
+  border-radius: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ticketButton {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-family: var(--lk-ff);
+  cursor: pointer;
+}
+
+.ticketMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.ticketTitle {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--lk-fg);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.ticketMeta {
+  margin-top: 5px;
+  font-size: 10.5px;
+  color: var(--lk-fg-3);
+}
+
+.mono {
+  font-family: var(--lk-ff-mono);
+}
+
+.statusChipWrap {
+  flex-shrink: 0;
+}
+
+.ticketActions {
+  display: flex;
+  gap: 6px;
+  padding: 0 10px 10px;
+  flex-wrap: wrap;
+}
+
+.emptyBlock {
+  padding: 14px;
+  border: 1px dashed var(--lk-border);
+  border-radius: 8px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

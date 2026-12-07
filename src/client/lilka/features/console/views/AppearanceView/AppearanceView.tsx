@@ -650,7 +650,7 @@ function ThemeSurfacePreview({ draft, editorColors }: { draft: ThemeDraft; edito
 function CodeLine({ n, text, muted }: { n: string; text: string; muted: string }) {
   return (
     <div className={styles.codeRow}>
-      <span className={styles.codeLineNumber} style={{ color: muted, opacity: 0.44 }}>{n}</span>
+      <span className={`${styles.codeLineNumber} ${styles.codeLineNumberFaded}`} style={{ color: muted }}>{n}</span>
       <span className={styles.codeLineText}>{text}</span>
     </div>
   );

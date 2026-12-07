@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -17,11 +17,11 @@ import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './HarnessGeneralContent.module.css';
 
 type FormSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
 const AUTO_SAVE_DELAY_MS = 800;
-const compactButtonStyle: CSSProperties = { minHeight: 34, height: 34 };
 
 type HarnessGeneralContentProps = {
   headerActionsTarget?: HTMLElement | null;
@@ -239,7 +239,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
 
   const headerActions = useMemo(
     () => (
-      <Button variant="ghost" size="sm" onClick={flushSave} disabled={saveStatus !== 'dirty' && saveStatus !== 'error'} style={{ height: 28, fontSize: 11 }}>
+      <Button variant="ghost" size="sm" onClick={flushSave} disabled={saveStatus !== 'dirty' && saveStatus !== 'error'} className={styles.saveButton}>
         <Icon name="Check" size="sm" />
         {saveLabel}
       </Button>
@@ -324,7 +324,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
         </div>
 
         <Inline gap={8} align="end">
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div className={styles.flexField}>
             <FormField
               id={`${fieldPrefix}-localFolderPath`}
               label={uiText('components.local.folder.d596fa')}
@@ -342,7 +342,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
             variant="default"
             size="sm"
             iconOnly
-            style={{ ...compactButtonStyle, width: 34, marginBottom: 22 }}
+            className={styles.folderButton}
             onClick={() => setFolderPickerOpen(true)}
             aria-label={uiText('components.choose.folder.7753c1')}
           >
@@ -366,7 +366,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
             maxLength={500}
             rows={3}
           />
-          <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{uiText('projects.optional.up.to.500.characters.4a8b1e')}</p>
+          <p className={styles.helperText}>{uiText('projects.optional.up.to.500.characters.4a8b1e')}</p>
         </Grid>
 
         {saveStatus === 'error' ? (
@@ -448,10 +448,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
           ) : null}
 
           {harnessStatus.data?.harnessPath ? (
-            <div
-              className={editorialStyles.scopePath}
-              style={{ padding: '7px 10px', borderRadius: 'var(--lk-r-sm)', background: 'var(--lk-bg)', border: '1px solid var(--lk-border-soft)' }}
-            >
+            <div className={`${editorialStyles.scopePath} ${styles.scopePath}`}>
               {harnessStatus.data.harnessMode === 'dedicated' ? 'Pasta de Controle: ' : `${uiText('projects.harness.embedded.in.project.9311fe')}: `}
               {harnessStatus.data.harnessPath}
             </div>
@@ -479,8 +476,8 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
           <hr className={editorialStyles.divider} />
 
           <Grid gap={10}>
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('harness.general.controlFolder.heading')}</div>
-            <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>
+            <div className={styles.sectionHeading}>{uiText('harness.general.controlFolder.heading')}</div>
+            <Text as="p" size={12} tone="muted" leading={1.5} className={styles.marginless}>
               {uiText('harness.general.controlFolder.help.prefix')} <code>{uiText('paths.dotAgents')}</code>{' '}
               {uiText('harness.general.controlFolder.help.suffix')}
             </Text>
@@ -504,7 +501,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
             ) : null}
 
             <Inline gap={8} align="end">
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div className={styles.flexField}>
                 <FormField
                   id={`${fieldPrefix}-harness-repo`}
                   label={uiText('harness.general.controlFolder.pathLabel')}
@@ -513,7 +510,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                   onChange={(event) => setHarnessRepoPath(event.target.value)}
                 />
               </div>
-              <Button size="sm" variant="default" style={compactButtonStyle} onClick={() => setHarnessRepoPickerOpen(true)}>
+              <Button size="sm" variant="default" className={styles.compactButton} onClick={() => setHarnessRepoPickerOpen(true)}>
                 {uiText('components.choose.dbbdb9')}
               </Button>
             </Inline>
@@ -530,7 +527,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                   <Button
                     size="sm"
                     variant="accent"
-                    style={compactButtonStyle}
+                    className={styles.compactButton}
                     disabled={
                       project.harnessSharingEnabled || setHarnessRepository.isPending || harnessRepoPath.trim() === (project?.harnessRepositoryPath ?? '')
                     }
@@ -543,7 +540,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                   <Button
                     size="sm"
                     variant="default"
-                    style={compactButtonStyle}
+                    className={styles.compactButton}
                     disabled={project.harnessSharingEnabled || setHarnessRepository.isPending}
                     onClick={() => {
                       setHarnessRepoPath('');
@@ -572,11 +569,11 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
             <>
               <hr className={editorialStyles.divider} />
               <Grid gap={10}>
-                <div className={editorialStyles.panelTitleRow} style={{ justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('harness.general.subprojects.title')}</span>
+                <div className={`${editorialStyles.panelTitleRow} ${styles.panelTitleRow}`}>
+                  <span className={styles.sectionHeading}>{uiText('harness.general.subprojects.title')}</span>
                   <EditorialBadge mono>{uiText('harness.general.subprojects.count', { count: registeredSubprojects.length })}</EditorialBadge>
                 </div>
-                <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>
+                <Text as="p" size={12} tone="muted" leading={1.5} className={styles.marginless}>
                   {uiText('harness.general.subprojects.help.prefix')}
                   <code>{uiText('paths.agentsMd')}</code>, <code>{uiText('paths.domains')}</code>, <code>{uiText('paths.facts')}</code>,{' '}
                   <code>{uiText('paths.chronicles')}</code>, <code>{uiText('paths.work')}</code>
@@ -586,7 +583,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                 </Text>
 
                 {registeredSubprojects.length > 0 ? (
-                  <div className={editorialStyles.rowList} style={{ border: '1px solid var(--lk-border-soft)', borderRadius: 'var(--lk-r-md)' }}>
+                  <div className={`${editorialStyles.rowList} ${styles.borderedList}`}>
                     {registeredSubprojects.map((sub) => (
                       <div key={sub.relativePath} className={editorialStyles.rowItem}>
                         <div className={editorialStyles.rowItemText}>
@@ -605,8 +602,8 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
 
                 {discoveredUnregisteredSubprojects.length > 0 ? (
                   <Grid gap={6}>
-                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('harness.general.subprojects.discovered')}</span>
-                    <div className={editorialStyles.rowList} style={{ border: '1px solid var(--lk-border-soft)', borderRadius: 'var(--lk-r-md)' }}>
+                    <span className={styles.discoveredHeading}>{uiText('harness.general.subprojects.discovered')}</span>
+                    <div className={`${editorialStyles.rowList} ${styles.borderedList}`}>
                       {discoveredUnregisteredSubprojects.map((candidate) => (
                         <div key={candidate.relativePath} className={editorialStyles.rowItem}>
                           <div className={editorialStyles.rowItemText}>
@@ -628,7 +625,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                 ) : null}
 
                 <Inline gap={8} align="end" wrap>
-                  <div style={{ flex: '1 1 160px', minWidth: 0 }}>
+                  <div className={styles.fieldName}>
                     <FormField
                       label={uiText('common.name')}
                       placeholder={uiText('harness.general.subprojects.namePlaceholder')}
@@ -636,7 +633,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                       onChange={(e) => setNewSubprojectName(e.target.value)}
                     />
                   </div>
-                  <div style={{ flex: '2 1 220px', minWidth: 0 }}>
+                  <div className={styles.fieldPath}>
                     <FormField
                       label={uiText('harness.general.subprojects.pathLabel')}
                       placeholder={uiText('harness.general.subprojects.pathPlaceholder')}
@@ -647,7 +644,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                   <Button
                     size="sm"
                     variant="default"
-                    style={compactButtonStyle}
+                    className={styles.compactButton}
                     disabled={updateMutation.isPending || !newSubprojectRelPath.trim()}
                     onClick={() => handleAddSubproject(newSubprojectName, newSubprojectRelPath)}
                   >
@@ -678,7 +675,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
               variant="default"
               size="sm"
               onClick={() => setConfirmDeleteOpen(true)}
-              style={{ ...compactButtonStyle, color: '#fff', background: 'var(--lk-err)', borderColor: 'var(--lk-err)' }}
+              className={styles.dangerButton}
             >
               {uiText('projects.delete.project.05e1fb')}
             </Button>

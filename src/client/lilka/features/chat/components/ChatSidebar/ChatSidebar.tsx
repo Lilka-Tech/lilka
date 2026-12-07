@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -16,6 +16,7 @@ import { t, UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { SIDEBAR_RAIL_MIN_WIDTH, useSidebarRail, WORK_SIDEBAR_MAX_WIDTH } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
+import styles from './ChatSidebar.module.css';
 
 export type ConversationRowAction = Extract<ChatAction, 'share' | 'rename' | 'delete' | 'manage-agent' | 'inspect' | 'export-json' | 'export-md'>;
 
@@ -52,65 +53,6 @@ type ConversationSection = {
   key: string;
   label: string;
   items: ConversationListItemResponse[];
-};
-
-const sectionHeaderStyle: CSSProperties = {
-  fontSize: 11.5,
-  color: 'var(--lk-fg-3)',
-  fontWeight: 600,
-  padding: '8px 8px 6px',
-  whiteSpace: 'nowrap',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-};
-
-const sidebarControlStyle: CSSProperties = {
-  ...inputStyle,
-  fontSize: 12,
-};
-
-const listStyle: CSSProperties = {
-  padding: '6px 8px 10px',
-  overflowY: 'auto',
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 2,
-};
-
-const footerStyle: CSSProperties = {
-  flexShrink: 0,
-  borderTop: '1px solid var(--lk-border)',
-  padding: 10,
-  display: 'flex',
-  flexDirection: 'row',
-  alignItems: 'center',
-  gap: 8,
-  background: 'var(--lk-bg-2)',
-};
-
-// Rail mode: the list becomes a centered stack of dots and the footer keeps only
-// the round new-conversation button.
-const railListStyle: CSSProperties = {
-  padding: '8px 0 10px',
-  overflowY: 'auto',
-  overflowX: 'hidden',
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: 4,
-};
-
-const railFooterStyle: CSSProperties = {
-  flexShrink: 0,
-  borderTop: '1px solid var(--lk-border)',
-  padding: '10px 0',
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: 8,
-  background: 'var(--lk-bg-2)',
 };
 
 function ConversationListSkeleton({ rows = 8 }: { rows?: number }) {
@@ -335,11 +277,11 @@ function ConversationRow({
 
   return (
     <li
-      className="lk-conversation-row"
+      className={`lk-conversation-row ${styles.conversationRow}`}
       data-selected={isActive}
       data-running={Boolean(generating)}
       data-rail={rail ? 'true' : undefined}
-      style={{ minWidth: 0, paddingLeft: renderThreadChildren && !rail ? 20 : undefined }}
+      style={{ paddingLeft: renderThreadChildren && !rail ? 20 : undefined }}
     >
       <ConvItem
         id={conversation.id}
@@ -431,32 +373,18 @@ export function ChatConversationList({
 
   return (
     <>
-      {header ? <div style={{ flexShrink: 0 }}>{header}</div> : null}
-      <div className="lk-chat-sidebar-list" style={rail ? railListStyle : listStyle} aria-live="polite">
+      {header ? <div className={styles.header}>{header}</div> : null}
+      <div className={`lk-chat-sidebar-list ${rail ? styles.railList : styles.list}`} aria-live="polite">
         {isLoadingInitial && !rail ? <ConversationListSkeleton /> : null}
         {!isLoadingInitial &&
           sections.map((section, sectionIndex) => (
             <section key={section.key} aria-label={section.label}>
               {!rail && (
-                <div
-                  style={{
-                    ...sectionHeaderStyle,
-                    paddingTop: sectionIndex > 0 ? 14 : 8,
-                  }}
-                >
+                <div className={styles.sectionHeader} style={{ paddingTop: sectionIndex > 0 ? 14 : 8 }}>
                   {section.label}
                 </div>
               )}
-              <ul
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: rail ? 4 : 2,
-                  margin: 0,
-                  padding: 0,
-                  listStyle: 'none',
-                }}
-              >
+              <ul className={styles.sectionItems} style={{ gap: rail ? 4 : 2 }}>
                 {section.items.map((conversation) => (
                   <ConversationRow
                     key={conversation.id}
@@ -486,32 +414,19 @@ export function ChatConversationList({
         )}
       </div>
 
-      <div className="lk-chat-sidebar-footer" data-rail={rail ? 'true' : undefined} style={rail ? railFooterStyle : footerStyle}>
+      <div className={`lk-chat-sidebar-footer ${rail ? styles.railFooter : styles.footer}`} data-rail={rail ? 'true' : undefined}>
         {!rail && (
-          <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+          <div className={styles.searchWrap}>
             <Icon
               name="Search"
               size="sm"
-              style={{
-                position: 'absolute',
-                left: 10,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: 'var(--lk-fg-3)',
-              }}
+              className={styles.searchIcon}
             />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={uiText('work.searchThreads')}
-              style={{
-                ...sidebarControlStyle,
-                paddingLeft: 32,
-                height: 34,
-                paddingBlock: 0,
-                width: '100%',
-                boxSizing: 'border-box',
-              }}
+              style={{ ...inputStyle, paddingLeft: 32, height: 34 }}
               aria-label={uiText('work.searchThreads')}
             />
           </div>
@@ -526,7 +441,7 @@ export function ChatConversationList({
             aria-label={uiText('chat.importMarkdown.button')}
             title={uiText('chat.importMarkdown.button')}
             onClick={onImportConversation}
-            style={{ width: 34, height: 34, flexShrink: 0 }}
+            className={styles.importButton}
           >
             <Icon name="FolderImport" size="sm" aria-hidden="true" />
           </Button>
@@ -626,17 +541,8 @@ export function NewConversationButton({
     <fieldset
       ref={anchorRef}
       aria-label={t('work.newThread')}
-      style={{
-        position: 'relative',
-        flexShrink: 0,
-        minWidth: 0,
-        margin: 0,
-        padding: 0,
-        border: 0,
-        width: rail ? '100%' : undefined,
-        display: rail ? 'flex' : undefined,
-        justifyContent: rail ? 'center' : undefined,
-      }}
+      data-rail={rail ? 'true' : undefined}
+      className={styles.newChatFieldset}
       onBlurCapture={(event) => {
         const nextTarget = event.relatedTarget as Node | null;
         if (nextTarget && !event.currentTarget.contains(nextTarget) && !worktreeMenuRef.current?.contains(nextTarget)) setWorktreeMenuOpen(false);
@@ -701,26 +607,16 @@ export function NewConversationButton({
                   closeWorktreeMenu();
                 }
               }}
-              as="div" radius={10} padding={12} style={{
-                position: 'fixed',
+              as="div" radius={10} padding={12} className={styles.worktreeMenu} style={{
                 left: worktreeMenuPosition.left,
                 top: worktreeMenuPosition.top,
                 width: worktreeMenuPosition.width,
-                maxHeight: 'calc(100vh - 24px)',
-                overflowY: 'auto',
-                boxSizing: 'border-box',
-                zIndex: 'var(--lk-z-dropdown)',
-                boxShadow: 'var(--lk-sh-3)',
-                display: 'grid',
-                gap: 10
               }}
             >
-              <div style={{ display: 'grid', gap: 2 }}>
-                <Text as="strong" tone="default" style={{ fontSize: 12.5 }}>{t('chat.isolatedChatTitle')}</Text>
+              <div className={styles.worktreeMenuHeader}>
+                <Text as="strong" tone="default" className={styles.worktreeMenuTitle}>{t('chat.isolatedChatTitle')}</Text>
                 <Text
-                  as="span" tone="muted" leading={1.35} style={{
-                    fontSize: 10.5
-                  }}
+                  as="span" tone="muted" leading={1.35} className={styles.worktreeMenuHint}
                 >
                   {t('chat.worktreeBaseHelp')}
                 </Text>
@@ -736,7 +632,7 @@ export function NewConversationButton({
                 disabled={worktreeCreationDisabled}
                 title={worktreeCreationDisabled ? worktreeCreationDisabledReason : undefined}
                 aria-describedby={worktreeCreationDisabled && worktreeCreationDisabledReason ? 'lk-worktree-create-reason' : undefined}
-                style={{ width: '100%', justifyContent: 'center' }}
+                className={styles.worktreeCreateButton}
               >
                 {t('chat.createInWorktree')}
               </Button>
@@ -747,9 +643,7 @@ export function NewConversationButton({
                 <Text
                   id="lk-worktree-create-reason"
                   role="alert"
-                  as="span" tone="err" leading={1.35} style={{
-                    fontSize: 10.5
-                  }}
+                  as="span" tone="err" leading={1.35} className={styles.worktreeMenuHint}
                 >
                   {worktreeCreationDisabledReason}
                 </Text>

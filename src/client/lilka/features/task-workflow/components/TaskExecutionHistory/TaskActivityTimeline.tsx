@@ -1,4 +1,4 @@
-import { type CSSProperties, createContext, type ReactNode, useContext, useMemo, useRef, useState } from 'react';
+import { createContext, type ReactNode, useContext, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ActionSurfaceDetails } from '@/client/lilka/components/molecules/ActionSurfaceDetails';
@@ -26,6 +26,7 @@ import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
 import { collectPresentationSecrets, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
 import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './TaskActivityTimeline.module.css';
 
 type TraceEvent = {
   id: string;
@@ -1071,7 +1072,7 @@ export function expandResponsePartBatches(
         kind: 'system',
         title: eventLabel(part.type.replace(/-/g, '.')),
         preview: asText(payload.summary ?? payload.error),
-        content: Object.keys(payload).length ? <pre style={payloadStyle}>{JSON.stringify(payload, null, 2)}</pre> : undefined,
+        content: Object.keys(payload).length ? <pre className={styles.payload}>{JSON.stringify(payload, null, 2)}</pre> : undefined,
       });
     }
   }
@@ -1126,7 +1127,7 @@ export function buildTimeline(
       kind: 'step',
       title: uiText('task-workflow.mission.received.1679f9'),
       preview: originalTaskInput.slice(0, 180),
-      content: <pre style={payloadStyle}>{originalTaskInput}</pre>,
+      content: <pre className={styles.payload}>{originalTaskInput}</pre>,
     });
 
   const skipWorkflowOnly = new Set(['task.started', 'task.completed', 'task.terminal']);
@@ -1194,7 +1195,7 @@ export function buildTimeline(
         attention: typeof payload.error === 'string' && Boolean(payload.error),
         title: eventLabel(event.type),
         preview: modelDecisionPreview(payload),
-        content: <pre style={payloadStyle}>{JSON.stringify(payload, null, 2)}</pre>,
+        content: <pre className={styles.payload}>{JSON.stringify(payload, null, 2)}</pre>,
       });
       continue;
     }
@@ -1238,15 +1239,15 @@ export function buildTimeline(
       content:
         isCompactionCompleted && compactionSummary ? (
           <details>
-            <summary style={rawSummaryStyle}>
+            <summary className={styles.rawSummary}>
               {fallbackUsed ? uiText('components.fallback.context.used.174808') : uiText('components.context.summarized.by.the.model.88a33c')}
             </summary>
-            <pre style={payloadStyle}>{compactionSummary}</pre>
+            <pre className={styles.payload}>{compactionSummary}</pre>
           </details>
         ) : snapshot ? (
-          <pre style={payloadStyle}>{JSON.stringify(snapshot.context, null, 2)}</pre>
+          <pre className={styles.payload}>{JSON.stringify(snapshot.context, null, 2)}</pre>
         ) : Object.keys(payload).length ? (
-          <pre style={payloadStyle}>{JSON.stringify(payload, null, 2)}</pre>
+          <pre className={styles.payload}>{JSON.stringify(payload, null, 2)}</pre>
         ) : undefined,
       defaultOpen: isModel,
     });
@@ -1308,8 +1309,8 @@ export function buildTimeline(
         <Grid gap={10}>
           {parts.length > 0 && <AgentMsgPartsList parts={parts} compact={false} />}
           <details>
-            <summary style={rawSummaryStyle}>{uiText('components.view.full.entity.1526f8')}</summary>
-            <pre style={payloadStyle}>{JSON.stringify(body, null, 2)}</pre>
+            <summary className={styles.rawSummary}>{uiText('components.view.full.entity.1526f8')}</summary>
+            <pre className={styles.payload}>{JSON.stringify(body, null, 2)}</pre>
           </details>
         </Grid>
       ),
@@ -1400,16 +1401,16 @@ export function TaskActivityTimeline({
   );
   const traceError = traceQueries.find((query) => query.isError)?.error;
   if ((runsQuery.isLoading || traceQueries.some((query) => query.isLoading)) && messages.length === 0)
-    return <div style={emptyStyle}>{uiText('conversation-debugger.loading.agent.activity.d573b2')}</div>;
+    return <div className={styles.empty}>{uiText('conversation-debugger.loading.agent.activity.d573b2')}</div>;
   if (runsQuery.isError)
     return (
-      <div style={{ ...emptyStyle, color: 'var(--lk-err)' }}>
+      <div className={`${styles.empty} ${styles.emptyError}`}>
         {uiText('task-workflow.could.not.list.journals.7c7f30')} {runsQuery.error.message}
       </div>
     );
   if (traceError)
     return (
-      <div style={{ ...emptyStyle, color: 'var(--lk-err)' }}>
+      <div className={`${styles.empty} ${styles.emptyError}`}>
         {uiText('task-workflow.could.not.load.journal.70c4aa')} {traceError.message}
       </div>
     );
@@ -1493,12 +1494,12 @@ export function AgentActivityTimeline({
         ].map((key) => [key, open]),
       ),
     );
-  if (items.length === 0) return <div style={emptyStyle}>{uiText('task-workflow.no.detailed.activity.was.recorded.835fe9')}</div>;
+  if (items.length === 0) return <div className={styles.empty}>{uiText('task-workflow.no.detailed.activity.was.recorded.835fe9')}</div>;
   return (
     <ToolPresentationSecretsContext.Provider value={presentationSecrets}>
       <TimelineMetrics.Provider value={{ records, messages }}>
         <TimelinePresentationKey.Provider value={prefix}>
-          <div ref={root} style={{ display: 'grid', gap: showToolbar ? 8 : 0 }}>
+          <div ref={root} className={styles.timelineRoot} style={{ gap: showToolbar ? 8 : 0 }}>
             {showToolbar && (
               <>
                 <Inline gap={8} align="stretch" wrap>
@@ -1521,7 +1522,7 @@ export function AgentActivityTimeline({
               </>
             )}
             {!grouped ? (
-              <div style={flatTimelineStyle}>
+              <div className={styles.flatTimeline}>
                 {items.map((item) => (
                   <TimelineRow key={item.id} item={item} />
                 ))}
@@ -1575,25 +1576,25 @@ function ActivityGroupPanel({ group, nested = false }: { group: ActivityGroup; n
   );
   const [open, setOpen] = useTimelineDisclosure(`group:${group.key}`, preference?.mode === 'detailed');
   return (
-    <div style={{ display: 'grid', gap: 7 }}>
+    <div className={styles.groupWrap}>
       <details
         open={open}
         onToggle={(event) => {
           if (event.currentTarget.open !== open) setOpen(event.currentTarget.open);
         }}
-        style={{ ...groupStyle, ...(nested ? nestedGroupStyle : {}) }}
+        className={nested ? `${styles.group} ${styles.nestedGroup}` : styles.group}
       >
-        <summary style={groupSummaryStyle}>
-          <span style={{ display: 'grid', gap: 2, minWidth: 0 }}>
+        <summary className={styles.groupSummary}>
+          <span className={styles.groupSummaryText}>
             <strong style={{ fontSize: nested ? 13 : 13.5 }}>{group.title}</strong>
-            <span style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+            <span className={styles.groupSubtitle}>
               {group.executionSummary ? `${group.executionSummary} · ` : ''}
               {group.subtitle} · {countActivityGroupActions(group)} {uiText('task-workflow.actions.b6c286')}
             </span>
           </span>
           <Icon name="Chev" size="sm" />
         </summary>
-        <div style={groupBodyStyle}>
+        <div className={styles.groupBody}>
           {group.items.map((item) => (
             <TimelineRow key={item.id} item={item} />
           ))}
@@ -1627,27 +1628,27 @@ function SubagencyActivityGroupPanel({ group, nested = false }: { group: Subagen
   const children = buildSubagencyActivityChildren(group);
   const errors = (value: SubagencyActivityGroup): TimelineItem[] => [...value.groups.flatMap(attentionItems), ...value.children.flatMap(errors)];
   return (
-    <div style={{ display: 'grid', gap: 7 }}>
+    <div className={styles.groupWrap}>
       <details
         open={open}
         onToggle={(event) => {
           if (event.currentTarget.open !== open) setOpen(event.currentTarget.open);
         }}
-        style={{ ...subagencyActivityGroupStyle, ...(nested ? nestedGroupStyle : {}) }}
+        className={nested ? `${styles.subagencyGroup} ${styles.nestedGroup}` : styles.subagencyGroup}
       >
-        <summary style={groupSummaryStyle}>
-          <span style={{ display: 'grid', gap: 2, minWidth: 0 }}>
+        <summary className={styles.groupSummary}>
+          <span className={styles.groupSummaryText}>
             <strong style={{ fontSize: nested ? 13 : 13.5 }}>
               {uiText('task-workflow.subagency.908f2e')} {group.agencyName}
             </strong>
-            <span style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+            <span className={styles.groupSubtitle}>
               {group.wrapperStepName} {uiText('components.attempt.e156a6')} {group.wrapperAttempt} · {countSubagencyActivityActions(group)}{' '}
               {uiText('task-workflow.actions.b6c286')}
             </span>
           </span>
           <Icon name="Chev" size="sm" />
         </summary>
-        <div style={groupBodyStyle}>
+        <div className={styles.groupBody}>
           {children.map((entry) =>
             entry.kind === 'group' ? (
               <ActivityGroupPanel key={entry.group.key} group={entry.group} nested />
@@ -1669,13 +1670,12 @@ function TimelineRow({ item }: { item: TimelineItem }) {
     `item:${item.id}`,
     Boolean(item.attention || item.kind === 'error' || (item.defaultOpen && item.kind === 'message') || preference?.mode === 'detailed'),
   );
-  if (item.isResponse)
-    return (
-      <section aria-label={uiText('components.response.recorded.5e70cf')} style={rowStyle}>
-        <div style={rowSummaryStyle}>
+  if (item.isResponse)    return (
+      <section aria-label={uiText('components.response.recorded.5e70cf')} className={styles.row}>
+        <div className={styles.rowSummary}>
           <strong>{item.kind === 'tool' ? redactPresentationText(item.title, secrets) : item.title}</strong>
         </div>
-        <div style={rowBodyStyle}>{item.content}</div>
+        <div className={styles.rowBody}>{item.content}</div>
       </section>
     );
   return (
@@ -1684,23 +1684,23 @@ function TimelineRow({ item }: { item: TimelineItem }) {
       onToggle={(event) => {
         if (event.currentTarget.open !== open) setOpen(event.currentTarget.open);
       }}
-      style={rowStyle}
+      className={styles.row}
     >
-      <summary style={rowSummaryStyle} data-tool-error={item.kind === 'tool' && Boolean(item.attention) && !item.awaitingConfirmation}>
-        <span aria-hidden="true" style={{ width: 8, height: 8, marginTop: 5, borderRadius: 999, flexShrink: 0, background: kindTone[item.kind] }} />
+      <summary className={styles.rowSummary} data-tool-error={item.kind === 'tool' && Boolean(item.attention) && !item.awaitingConfirmation}>
+        <span aria-hidden="true" className={styles.rowMarker} style={{ background: kindTone[item.kind] }} />
         <Icon name={item.kind === 'tool' ? 'Console' : item.kind === 'message' ? 'Chat' : item.kind === 'error' ? 'Activity' : 'Play'} size="sm" />
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+        <span className={styles.rowMain}>
+          <span className={styles.rowTitleLine}>
             <Text as="strong" size={13}>{item.kind === 'tool' ? redactPresentationText(item.title, secrets) : item.title}</Text>
             {item.subtitle && <span>{item.subtitle}</span>}
-            <Text as="span" size={11} tone="muted" style={{ fontFamily: 'var(--lk-ff-mono)' }}>{formatTimestamp(item.occurredAt)}</Text>
+            <Text as="span" size={11} tone="muted" className={styles.mono}>{formatTimestamp(item.occurredAt)}</Text>
           </span>
-          {item.preview && <span style={previewStyle}>{redactPresentationText(item.preview, secrets)}</span>}
+          {item.preview && <span className={styles.preview}>{redactPresentationText(item.preview, secrets)}</span>}
         </span>
         {item.content && <Icon name="Chev" size="sm" />}
       </summary>
       {item.content && (
-        <div style={rowBodyStyle}>
+        <div className={styles.rowBody}>
           <ExecutionDisclosureDefaultContext.Provider value={open}>
             <ExecutionDisclosureContext.Provider value={prefix ? `${prefix}:item:${item.id}:content` : undefined}>
               {item.content}
@@ -1711,45 +1711,3 @@ function TimelineRow({ item }: { item: TimelineItem }) {
     </details>
   );
 }
-
-const payloadStyle: CSSProperties = {
-  margin: 0,
-  padding: 12,
-  maxHeight: 520,
-  overflow: 'auto',
-  whiteSpace: 'pre-wrap',
-  overflowWrap: 'anywhere',
-  borderRadius: 7,
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg-2)',
-  fontFamily: 'var(--lk-ff-mono)',
-  fontSize: 12,
-  lineHeight: 1.55,
-};
-const rawSummaryStyle: CSSProperties = { cursor: 'pointer', color: 'var(--lk-fg-2)', fontSize: 12, fontWeight: 600 };
-const groupStyle: CSSProperties = { border: '1px solid var(--lk-border-strong)', borderRadius: 10, background: 'var(--lk-panel)', overflow: 'hidden' };
-const subagencyActivityGroupStyle: CSSProperties = {
-  border: '1px solid var(--lk-accent)',
-  borderRadius: 10,
-  background: 'color-mix(in oklab, var(--lk-accent) 6%, var(--lk-panel))',
-  overflow: 'hidden',
-};
-const groupSummaryStyle: CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  gap: 12,
-  padding: '12px 14px',
-  cursor: 'pointer',
-  listStyle: 'none',
-  background: 'var(--lk-bg-2)',
-};
-const groupBodyStyle: CSSProperties = { display: 'grid', gap: 7, padding: 10, borderTop: '1px solid var(--lk-border)' };
-const nestedGroupStyle: CSSProperties = { borderColor: 'var(--lk-border)', background: 'var(--lk-bg)' };
-const _nestedGroupsStyle: CSSProperties = { display: 'grid', gap: 8, paddingTop: 4 };
-const flatTimelineStyle: CSSProperties = { display: 'grid', gap: 7 };
-const rowStyle: CSSProperties = { border: '1px solid var(--lk-border)', borderRadius: 8, background: 'var(--lk-panel)', overflow: 'hidden' };
-const rowSummaryStyle: CSSProperties = { display: 'flex', alignItems: 'flex-start', gap: 9, padding: '10px 11px', cursor: 'pointer', listStyle: 'none' };
-const previewStyle: CSSProperties = { display: 'block', marginTop: 3, color: 'var(--lk-fg-2)', fontSize: 12, lineHeight: 1.45, overflowWrap: 'anywhere' };
-const rowBodyStyle: CSSProperties = { padding: 11, borderTop: '1px solid var(--lk-border)' };
-const emptyStyle: CSSProperties = { padding: 16, border: '1px solid var(--lk-border-strong)', borderRadius: 8, color: 'var(--lk-fg-2)', fontSize: 13 };

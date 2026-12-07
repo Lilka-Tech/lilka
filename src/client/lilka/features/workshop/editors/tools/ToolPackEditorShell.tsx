@@ -11,6 +11,7 @@ import { trpc } from '@/client/lilka/service';
 import { type DotAgentsScope, encodeDotAgentsToolId, parseDotAgentsPackId } from './dotagentsToolId';
 import { Inline, Grid } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import styles from './ToolPackEditorShell.module.css';
 
 export function ToolPackEditorShell({
   packRef,
@@ -121,7 +122,7 @@ function DotAgentsToolPackEditor({
 
   if (scopedQuery.isLoading) {
     return (
-      <section style={panelStyle}>
+      <section className={styles.panel}>
         <InlineStatus icon="Refresh">{uiText('workshop.loading.pack.4e8ac9')}</InlineStatus>
       </section>
     );
@@ -129,7 +130,7 @@ function DotAgentsToolPackEditor({
 
   if (!pack && memberTools.length === 0) {
     return (
-      <section style={panelStyle}>
+      <section className={styles.panel}>
         <InlineStatus>{uiText('workshop.toolPack.notFoundInDotAgents')}</InlineStatus>
       </section>
     );
@@ -173,15 +174,15 @@ function DotAgentsToolPackEditor({
   const busy = savePack.isPending || deletePack.isPending;
 
   return (
-    <section style={panelStyle}>
-      <header style={headerStyle}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+    <section className={styles.panel}>
+      <header className={styles.header}>
+        <div className={styles.headerText}>
           <Inline align="center" gap={8} wrap>
-            <Text as="h2" size={16} weight={600} style={{ margin: 0 }}>{String(draftDef.name ?? slug)}</Text>
+            <Text as="h2" size={16} weight={600} className={styles.heading}>{String(draftDef.name ?? slug)}</Text>
             <EditorialBadge tone={scope === 'project' ? 'ok' : 'accent'}>{scope === 'project' ? 'Projeto (.agents)' : 'Global (~/.agents)'}</EditorialBadge>
             <EditorialBadge mono>{uiText('workshop.toolPack.toolCount', { count: memberTools.length })}</EditorialBadge>
           </Inline>
-          <span style={mutedStyle} className="lk-mono">
+          <span className={`lk-mono ${styles.muted}`}>
             {pack?.absolutePath ?? `.agents/tools/${slug}/pack.yaml`}
           </span>
         </div>
@@ -199,7 +200,7 @@ function DotAgentsToolPackEditor({
                 size="sm"
                 onClick={() => deletePack.mutate({ scope, projectId: scope === 'project' ? projectId : null, slug })}
                 disabled={busy}
-                style={{ color: 'var(--lk-err)' }}
+                className={styles.dangerText}
               >
                 {deletePack.isPending ? 'Removendo...' : 'Remover pack e tools'}
               </Button>
@@ -211,7 +212,7 @@ function DotAgentsToolPackEditor({
               aria-label={uiText('common.remove')}
               onClick={() => setConfirmDelete(true)}
               disabled={busy}
-              style={{ color: 'var(--lk-err)' }}
+              className={styles.dangerText}
             >
               <Icon name="Trash" size="sm" />
             </Button>
@@ -219,7 +220,7 @@ function DotAgentsToolPackEditor({
         </Inline>
       </header>
 
-      <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
+      <div className={styles.modeRow}>
         <Button size="sm" variant={mode === 'guided' ? 'primary' : 'ghost'} onClick={() => setMode('guided')}>
           {uiText('common.metadata')}
         </Button>
@@ -229,19 +230,19 @@ function DotAgentsToolPackEditor({
       </div>
 
       {yamlError ? (
-        <InlineStatus tone="error" style={{ marginBottom: 12 }}>
+        <InlineStatus tone="error" className={styles.yamlError}>
           {yamlError}
         </InlineStatus>
       ) : null}
 
-      <section style={sectionStyle}>
+      <section className={styles.section}>
         {mode === 'yaml' ? (
-          <Text as="label" size={13} style={{ display: 'grid', gap: 6 }}>
+          <Text as="label" size={13} className={styles.fieldLabel}>
             {uiText('paths.packYaml')}
             <textarea
               aria-label={uiText('paths.packYaml')}
               spellCheck={false}
-              style={{ ...editorStyle, minHeight: 260 }}
+              className={`${styles.editor} ${styles.yamlEditor}`}
               value={rawYaml}
               onChange={(event) => {
                 setRawYaml(event.target.value);
@@ -251,20 +252,20 @@ function DotAgentsToolPackEditor({
           </Text>
         ) : (
           <Grid gap={12}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-              <label style={labelStyle}>
+            <div className={styles.metadataGrid}>
+              <label className={styles.label}>
                 {uiText('common.name')}
                 <input style={inputStyle} value={String(draftDef.name ?? '')} onChange={(e) => updateField({ name: e.target.value })} />
               </label>
-              <label style={labelStyle}>
+              <label className={styles.label}>
                 {uiText('common.icon')}
                 <input style={inputStyle} value={String(draftDef.icon ?? '')} onChange={(e) => updateField({ icon: e.target.value || undefined })} />
               </label>
-              <label style={labelStyle}>
+              <label className={styles.label}>
                 {uiText('common.version')}
                 <input style={inputStyle} value={String(draftDef.version ?? '1.0.0')} onChange={(e) => updateField({ version: e.target.value || undefined })} />
               </label>
-              <label style={labelStyle}>
+              <label className={styles.label}>
                 {uiText('common.tags')}
                 <input
                   style={inputStyle}
@@ -281,10 +282,10 @@ function DotAgentsToolPackEditor({
               </label>
             </div>
             <Toggle on={enabled} onChange={(next) => updateField({ enabled: next })} label={uiText('workshop.toolPack.enabled')} ariaLabel="Habilitar pack" />
-            <label style={labelStyle}>
+            <label className={styles.label}>
               {uiText('common.description')}
               <textarea
-                style={{ ...editorStyle, minHeight: 80, fontFamily: 'var(--lk-ff)' }}
+                className={`${styles.editor} ${styles.descriptionEditor}`}
                 value={String(draftDef.description ?? '')}
                 onChange={(e) => updateField({ description: e.target.value })}
               />
@@ -292,26 +293,26 @@ function DotAgentsToolPackEditor({
           </Grid>
         )}
 
-        <div style={{ marginTop: 8 }}>
-          <Text as="h3" size={13} weight={600} style={{ margin: '0 0 8px' }}>{uiText('workshop.toolPack.toolsInPack', { count: memberTools.length })}</Text>
+        <div className={styles.toolsSection}>
+          <Text as="h3" size={13} weight={600} className={styles.toolsHeading}>{uiText('workshop.toolPack.toolsInPack', { count: memberTools.length })}</Text>
           <Grid gap={8}>
             {memberTools.map((tool) => {
               const def = tool.definition as Record<string, unknown>;
               const toolEnabled = def.enabled !== false;
               const toolLabel = String(def.display_name ?? def.name ?? tool.slug);
               return (
-                <article key={`${tool.scope}:${tool.slug}`} style={cardStyle}>
-                  <div style={{ minWidth: 0, flex: 1 }}>
+                <article key={`${tool.scope}:${tool.slug}`} className={styles.card}>
+                  <div className={styles.cardMain}>
                     <Inline align="center" gap={6} wrap>
-                      <strong className="lk-mono" style={{ fontSize: 12.5 }}>
+                      <strong className={`lk-mono ${styles.cardTitle}`}>
                         {toolLabel}
                       </strong>
                       <EditorialBadge mono>{String(def.kind ?? 'builtin')}</EditorialBadge>
                       {!toolEnabled ? <EditorialBadge tone="warn">{uiText('common.off')}</EditorialBadge> : null}
                     </Inline>
-                    <div style={mutedStyle}>{String(def.description ?? '')}</div>
+                    <div className={styles.muted}>{String(def.description ?? '')}</div>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                  <div className={styles.cardActions}>
                     {onSelectResource ? (
                       <Button size="sm" variant="ghost" onClick={() => onSelectResource(encodeDotAgentsToolId(tool.scope, tool.packSlug, tool.slug))}>
                         {uiText('common.edit')}
@@ -381,16 +382,16 @@ function LegacyToolPackEditorShell({
   });
   if (!pack)
     return (
-      <section style={panelStyle}>
+      <section className={styles.panel}>
         <InlineStatus icon="Refresh">{uiText('workshop.loading.pack.4e8ac9')}</InlineStatus>
       </section>
     );
   return (
-    <section style={panelStyle}>
-      <header style={headerStyle}>
+    <section className={styles.panel}>
+      <header className={styles.header}>
         <div>
-          <h2 style={{ margin: 0 }}>{pack.name}</h2>
-          <span style={mutedStyle}>
+          <h2 className={styles.heading}>{pack.name}</h2>
+          <span className={styles.muted}>
             {pack.version} · {pack.status} · {pack.digest.slice(0, 12)}
           </span>
         </div>
@@ -406,13 +407,13 @@ function LegacyToolPackEditorShell({
           {uiText('workshop.save.revision.9316f0')}
         </Button>
       </header>
-      <section style={sectionStyle}>
-        <p style={mutedStyle}>{uiText('workshop.the.pack.and.its.digest.remain.intact.tools.can.60ead4')}</p>
+      <section className={styles.section}>
+        <p className={styles.muted}>{uiText('workshop.the.pack.and.its.digest.remain.intact.tools.can.60ead4')}</p>
         {tools.map((tool) => (
-          <article key={tool.ref ?? tool.id} style={cardStyle}>
+          <article key={tool.ref ?? tool.id} className={styles.card}>
             <div>
               <strong>{tool.displayName ?? tool.name}</strong>
-              <div style={mutedStyle}>
+              <div className={styles.muted}>
                 {tool.runtimeName} · {tool.status}
               </div>
             </div>
@@ -430,12 +431,12 @@ function LegacyToolPackEditorShell({
             </Button>
           </article>
         ))}
-        <Text as="label" size={13} style={{ display: 'grid', gap: 6 }}>
+        <Text as="label" size={13} className={styles.fieldLabel}>
           {uiText('components.pack.manifest.941d53')}
           <textarea
             aria-label={uiText('workshop.pack.json.definition.9f9f7d')}
             spellCheck={false}
-            style={editorStyle}
+            className={styles.editor}
             value={definition}
             onChange={(event) => setDefinition(event.target.value)}
           />
@@ -444,47 +445,3 @@ function LegacyToolPackEditorShell({
     </section>
   );
 }
-
-const panelStyle: React.CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  overflow: 'auto',
-  padding: 24,
-  background: 'var(--lk-bg)',
-};
-const headerStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 16,
-  flexWrap: 'wrap',
-  marginBottom: 18,
-};
-const sectionStyle: React.CSSProperties = { display: 'grid', gap: 12 };
-const labelStyle: React.CSSProperties = { display: 'grid', gap: 6, fontSize: 12.5, fontWeight: 500 };
-const mutedStyle: React.CSSProperties = {
-  color: 'var(--lk-fg-3)',
-  fontSize: 12,
-};
-const cardStyle: React.CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  gap: 12,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  padding: 12,
-  background: 'var(--lk-bg-2)',
-};
-const editorStyle: React.CSSProperties = {
-  width: '100%',
-  boxSizing: 'border-box',
-  minHeight: 480,
-  resize: 'vertical',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg)',
-  padding: 12,
-  fontFamily: 'var(--lk-ff-mono)',
-};

@@ -149,8 +149,8 @@ function ResizableWorkSidePanelBody({ children, resizeAriaLabel, storageKey }: {
 function readPanelWidth(storageKey: string): number {
   try {
     const stored = Number(localStorage.getItem(storageKey));
-    return Number.isFinite(stored) && stored >= CHANGES_PANEL_MIN_WIDTH ? stored : 360;
+    return Number.isFinite(stored) && stored >= CHANGES_PANEL_MIN_WIDTH ? stored : 340;
   } catch {
-    return 360;
+    return 340;
   }
 }

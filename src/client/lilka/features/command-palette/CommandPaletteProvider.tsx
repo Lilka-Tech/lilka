@@ -22,9 +22,9 @@ const isEditable = (target: EventTarget | null): boolean => {
 
 const shortcutModifier = () => (typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac') ? '⌘' : 'Ctrl');
 
-export function CommandPaletteProvider({ children, commands = [] }: { children: ReactNode; commands?: PaletteCommand[] }) {
+export function CommandPaletteProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [registered, setRegistered] = useState<PaletteCommand[]>(commands);
+  const [registered, setRegistered] = useState<PaletteCommand[]>([]);
   const registry = useRef(new Map<string, PaletteCommand>());
 
   const open = useCallback(() => setIsOpen(true), []);
@@ -39,11 +39,6 @@ export function CommandPaletteProvider({ children, commands = [] }: { children: 
       setRegistered([...registry.current.values()]);
     };
   }, []);
-
-  useEffect(() => {
-    for (const command of commands) registry.current.set(command.id, command);
-    setRegistered([...registry.current.values()]);
-  }, [commands]);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {

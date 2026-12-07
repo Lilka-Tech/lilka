@@ -1,0 +1,149 @@
+.payload {
+  margin: 0;
+  padding: 12px;
+  max-height: 520px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 7px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+  font-family: var(--lk-ff-mono);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.rawSummary {
+  cursor: pointer;
+  color: var(--lk-fg-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.group {
+  border: 1px solid var(--lk-border-strong);
+  border-radius: 10px;
+  background: var(--lk-panel);
+  overflow: hidden;
+}
+
+.subagencyGroup {
+  border: 1px solid var(--lk-accent);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--lk-accent) 6%, var(--lk-panel));
+  overflow: hidden;
+}
+
+.groupSummary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+  background: var(--lk-bg-2);
+}
+
+.groupBody {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  border-top: 1px solid var(--lk-border);
+}
+
+.nestedGroup {
+  border-color: var(--lk-border);
+  background: var(--lk-bg);
+}
+
+.flatTimeline {
+  display: grid;
+  gap: 7px;
+}
+
+.row {
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-panel);
+  overflow: hidden;
+}
+
+.rowSummary {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 11px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.preview {
+  display: block;
+  margin-top: 3px;
+  color: var(--lk-fg-2);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.rowBody {
+  padding: 11px;
+  border-top: 1px solid var(--lk-border);
+}
+
+.empty {
+  padding: 16px;
+  border: 1px solid var(--lk-border-strong);
+  border-radius: 8px;
+  color: var(--lk-fg-2);
+  font-size: 13px;
+}
+
+.emptyError {
+  color: var(--lk-err);
+}
+
+.groupWrap {
+  display: grid;
+  gap: 7px;
+}
+
+.groupSummaryText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.groupSubtitle {
+  font-size: 11.5px;
+  color: var(--lk-fg-3);
+}
+
+.timelineRoot {
+  display: grid;
+}
+
+.rowMarker {
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.rowMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.rowTitleLine {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mono {
+  font-family: var(--lk-ff-mono);
+}

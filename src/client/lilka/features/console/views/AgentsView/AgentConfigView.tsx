@@ -62,7 +62,7 @@ export function AgentConfigView({ agent, onOpenSkills, onRequestDelete, isDeleti
         {tab === 'config' && <ConfigTab agent={agent} actions={configActions} />}
         {tab === 'skills' && <SkillsTab agent={agent} onOpenSkills={onOpenSkills} />}
         {tab === 'hooks' && (
-          <div style={{ padding: '20px clamp(16px, 4vw, 28px)', maxWidth: 920, margin: '0 auto' }}>
+          <div style={{ padding: '20px clamp(16px, 4vw, 28px)', maxWidth: 'var(--lk-content-max)', margin: '0 auto' }}>
             <ScopedHookConfiguration owner={{ type: 'agent', id: agent.id }} inheritedScopes={agent.scopeProjectId ? ['user', 'project'] : ['user']} />
           </div>
         )}
