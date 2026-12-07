@@ -5,6 +5,7 @@ import { ProjectForm, type ProjectFormValues } from '@/client/lilka/components/m
 import { useAppToast } from '@/client/lilka/components/molecules/Toast/ToastProvider';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
+import { focusFirstMenuItem, rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface ProjectActionsMenuProject {
@@ -141,6 +142,10 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
 
   const triggerSize = size === 'md' ? 32 : 28;
 
+  useEffect(() => {
+    if (menuOpen) focusFirstMenuItem(containerRef.current?.querySelector('[role="menu"]') ?? null);
+  }, [menuOpen]);
+
   return (
     <div ref={containerRef} style={{ position: 'relative', display: 'inline-flex' }}>
       <button
@@ -159,7 +164,18 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
       </button>
 
       {menuOpen && (
-        <div role="menu" aria-label={uiText('projects.actions.for.project.32f79b', { value0: project.name })} style={{ ...menuStyle, [align]: 0 }}>
+        <div
+          role="menu"
+          aria-label={uiText('projects.actions.for.project.32f79b', { value0: project.name })}
+          style={{ ...menuStyle, [align]: 0 }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              setMenuOpen(false);
+              return;
+            }
+            rovingFocusOnKeyDown(event);
+          }}
+        >
           {project.workspaceKind !== 'home' ? (
             <button
               type="button"
