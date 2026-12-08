@@ -1,8 +1,8 @@
 import { type KeyboardEvent, type ReactNode, useId, useRef } from 'react';
 import { Chip, Icon, type IconName } from '@/client/lilka/components/atoms';
-import { t as uiText } from '@/client/lilka/i18n';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './TopBar.module.css';
 
 export type { IconName } from '@/client/lilka/components/atoms';
@@ -45,7 +45,11 @@ export function TopBarTitle({ icon, title, subtitle, after }: TopBarTitleProps) 
           </Text>
           {after ? <div className={styles.titleAfter}>{after}</div> : null}
         </Inline>
-        {subtitle ? <Text as="div" size={12} tone="muted" leading={1.45} className={styles.subtitle}>{subtitle}</Text> : null}
+        {subtitle ? (
+          <Text as="div" size={12} tone="muted" leading={1.45} className={styles.subtitle}>
+            {subtitle}
+          </Text>
+        ) : null}
       </div>
     </Inline>
   );
@@ -90,18 +94,14 @@ export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onT
   };
 
   return (
-    <Stack as="section"
-      className={`lk-topbar ${styles.topBar}`}
-      aria-label={ariaLabel}
-    >
+    <Stack as="section" className={`lk-topbar ${styles.topBar}`} aria-label={ariaLabel}>
       {(title || right) && (
-        <div
-          className={styles.header}
-          style={{ borderBottom: tabs && tabs.length > 0 ? 'none' : '1px solid var(--lk-border)' }}
-        >
+        <div className={styles.header} style={{ borderBottom: tabs && tabs.length > 0 ? 'none' : '1px solid var(--lk-border)' }}>
           {title ? <div className={styles.titleSlot}>{titleContent}</div> : <div className={styles.titlePlaceholder} />}
           {right ? (
-            <Inline gap={8} align="center" justify="end" wrap className={styles.rightSlot}>{right}</Inline>
+            <Inline gap={8} align="center" justify="end" wrap className={styles.rightSlot}>
+              {right}
+            </Inline>
           ) : null}
         </div>
       )}

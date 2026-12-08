@@ -61,6 +61,77 @@
   width: 100%;
 }
 
+/* Labeled rail used by master/detail surfaces (e.g. Marketplace), matching the
+   project harness section explorer: icon + name + count on compact rows. */
+.explorerNav {
+  width: 216px;
+  min-width: 216px;
+  padding: 8px 10px;
+  align-items: stretch;
+  gap: 2px;
+  background: var(--lk-bg);
+}
+
+.explorerGroup {
+  align-items: stretch;
+  gap: 2px;
+}
+
+.explorerItem {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 38px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--lk-fg-2);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.explorerItem:hover {
+  background: var(--lk-bg-2);
+}
+
+.explorerItemActive {
+  background: var(--lk-accent-soft);
+  color: var(--lk-accent);
+  box-shadow: none;
+}
+
+.explorerLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Narrow windows: collapse the labeled rail back to icons so content keeps room. */
+@media (max-width: 1180px) {
+  .explorerNav {
+    width: 56px;
+    min-width: 56px;
+    padding: 8px 4px;
+    align-items: center;
+  }
+
+  .explorerItem {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 44px;
+    padding: 6px 4px;
+    text-align: center;
+  }
+
+  .explorerLabel {
+    display: none;
+  }
+}
+
 .running {
   display: inline-flex;
   color: var(--lk-run);

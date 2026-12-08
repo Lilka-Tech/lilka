@@ -7,6 +7,8 @@ import { Row } from '@/client/lilka/components/molecules/Row';
 import { Slider } from '@/client/lilka/components/molecules/Slider';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -15,11 +17,9 @@ import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { AgentIoProfileSection } from './AgentIoProfileSection';
+import styles from './ConfigTab.module.css';
 import { KnowledgeLabBindings } from './KnowledgeLabBindings';
 import { SaveStatusLabel } from './SaveStatusLabel';
-import { Grid, Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
-import styles from './ConfigTab.module.css';
 
 export interface ConfigTabProps {
   agent: AgentResponse;
@@ -32,7 +32,6 @@ export interface ConfigTabProps {
     onDelete: () => void;
   };
 }
-
 
 const tabSectionsCss = `
 .lk-agent-tab-sections > * {
@@ -167,8 +166,12 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                   opacity: disabled ? 0.55 : 1,
                 }}
               >
-                <Text as="span" size={13} weight={700}>{option.label}</Text>
-                <Text as="span" tone="secondary" leading={1.4} className={styles.optionDescription}>{option.description}</Text>
+                <Text as="span" size={13} weight={700}>
+                  {option.label}
+                </Text>
+                <Text as="span" tone="secondary" leading={1.4} className={styles.optionDescription}>
+                  {option.description}
+                </Text>
               </button>
             );
           })}

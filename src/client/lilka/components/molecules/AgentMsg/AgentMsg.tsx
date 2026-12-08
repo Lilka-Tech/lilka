@@ -19,6 +19,9 @@ import { AcpUserPromptCard } from '@/client/lilka/components/molecules/AcpUserPr
 import { ActionSurfaceDetails } from '@/client/lilka/components/molecules/ActionSurfaceDetails';
 import { CognitiveOperationDetails, cognitiveEventPresentation } from '@/client/lilka/components/molecules/CognitiveOperationDetails';
 import { ConversationMessageLabel } from '@/client/lilka/components/molecules/ConversationMessageLabel';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
@@ -36,6 +39,7 @@ import { messageContentToText, type RenderableMessageContent } from '../MessageC
 import { StreamingIndicator, type StreamingPhase } from '../StreamingIndicator';
 import { resolveStreamingStatusPhrases } from '../StreamingIndicator/streaming-status-phrases';
 import { type AgentMsgPart, type AgentMsgToolCall, buildMarkdownComponents } from './AgentMsg.helpers';
+import styles from './AgentMsg.module.css';
 import { CodeModeHtmlPreview, parseHtmlRenderMarker } from './CodeModeHtmlPreview';
 import {
   coalesceActionSurfaceText,
@@ -53,10 +57,6 @@ import { OperationalResultView, parseOperationalResult } from './OperationalResu
 import { streamingMarkdownBlocks } from './streaming-markdown-blocks';
 import { ToolPayloadInspector } from './ToolPayloadInspector';
 import { ToolInputPresentationCache } from './tool-input-presentation-cache';
-import styles from './AgentMsg.module.css';
-import { Inline, Stack } from '@/client/lilka/components/ui/layout';
-import { Panel } from '@/client/lilka/components/ui/panel';
-import { Text } from '@/client/lilka/components/ui/text';
 
 export type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
 
@@ -348,11 +348,7 @@ export const AgentMsg = memo(function AgentMsg({
 
   if (hideIdentity) {
     return (
-      <article
-        className={`lk-agent-response ${styles.responseHiddenIdentity}`}
-        aria-label={uiText('components.assistant.response.bb6c47')}
-        style={readability}
-      >
+      <article className={`lk-agent-response ${styles.responseHiddenIdentity}`} aria-label={uiText('components.assistant.response.bb6c47')} style={readability}>
         <div className={styles.responseContent}>{content}</div>
       </article>
     );
@@ -534,15 +530,7 @@ function AgentPartGroups({
               maxWidth: groups.length === 1 ? '100%' : 540,
             }}
           >
-            <Text
-              as="div"
-              size={11}
-              weight={600}
-              tone="secondary"
-              className={styles.groupTitle}
-              title={group.name}
-              dir="auto"
-            >
+            <Text as="div" size={11} weight={600} tone="secondary" className={styles.groupTitle} title={group.name} dir="auto">
               {group.name}
             </Text>
             <OrderedParts
@@ -741,7 +729,9 @@ function ActivityPart({ activity, segmentKey }: { activity: Extract<AgentMsgPart
         </span>
       </div>
       <CommentSelectableContent source={detail} segmentKey={`${segmentKey}:detail`}>
-        <Text as="div" tone="muted" leading={1.45} className={styles.compactionDetail}>{detail}</Text>
+        <Text as="div" tone="muted" leading={1.45} className={styles.compactionDetail}>
+          {detail}
+        </Text>
       </CommentSelectableContent>
       {activity.status === 'done' && activity.summary && (
         <details className={styles.compactionSummaryDetails}>
@@ -749,9 +739,7 @@ function ActivityPart({ activity, segmentKey }: { activity: Extract<AgentMsgPart
             {activity.fallbackUsed ? uiText('components.fallback.context.used.174808') : uiText('components.context.summarized.by.the.model.88a33c')}
           </summary>
           <CommentSelectableContent source={activity.summary} segmentKey={`${segmentKey}:summary`}>
-            <pre className={styles.compactionSummaryText}>
-              {activity.summary}
-            </pre>
+            <pre className={styles.compactionSummaryText}>{activity.summary}</pre>
           </CommentSelectableContent>
         </details>
       )}
@@ -766,12 +754,12 @@ function CognitiveActivityPart({ activity }: { activity: CognitiveOperationActiv
   if (!presentation) return null;
   return (
     <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className={styles.cognitiveDetails}>
-      <summary
-        className={styles.cognitiveSummary}
-        style={{ color: presentation.attention ? 'var(--lk-err)' : 'var(--lk-fg-2)' }}
-      >
+      <summary className={styles.cognitiveSummary} style={{ color: presentation.attention ? 'var(--lk-err)' : 'var(--lk-fg-2)' }}>
         {presentation.title}
-        <Text as="span" tone="muted"> · {presentation.summary}</Text>
+        <Text as="span" tone="muted">
+          {' '}
+          · {presentation.summary}
+        </Text>
       </summary>
       <div className={styles.cognitiveBody}>
         <CognitiveOperationDetails event={event} />
@@ -806,14 +794,14 @@ function ResponsePart({
   const displayText = stripInlineReasoningTags(text).trim();
   const blocks = useMemo(() => (isStreaming ? streamingMarkdownBlocks(displayText) : null), [displayText, isStreaming]);
   if (!displayText) {
-    return <Text as="span" tone="muted">{uiText('components.response.has.no.visible.text.b15d0b')}</Text>;
+    return (
+      <Text as="span" tone="muted">
+        {uiText('components.response.has.no.visible.text.b15d0b')}
+      </Text>
+    );
   }
   const body = (
-    <div
-      className={styles.responseBody}
-      style={{ fontSize: `calc(${compact ? 12 : 13}px * var(--lk-chat-font-scale, 1))` }}
-      dir="auto"
-    >
+    <div className={styles.responseBody} style={{ fontSize: `calc(${compact ? 12 : 13}px * var(--lk-chat-font-scale, 1))` }} dir="auto">
       {isStreaming ? (
         <>
           {blocks?.completed.map((content, index) => (
@@ -896,9 +884,7 @@ function friendlyToolName(toolCall: AgentMsgToolCall): string {
 }
 
 function ToolCallDetailRail() {
-  return (
-    <div aria-hidden="true" className={styles.detailRail} />
-  );
+  return <div aria-hidden="true" className={styles.detailRail} />;
 }
 
 function ToolCallDetailPayloads({

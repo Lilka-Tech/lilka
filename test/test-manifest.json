@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-07T13:13:44.693Z",
-  "totalFiles": 1507,
-  "totalBatches": 1379,
+  "generatedAt": "2026-12-08T02:14:18.940Z",
+  "totalFiles": 1490,
+  "totalBatches": 1362,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -1672,6 +1672,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/components/atoms/tooltip.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/components/atoms/tooltip.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/components/atoms/tooltip.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/components/atoms/Typography/Typography.test.tsx",
       "tier": "pure",
       "mode": "file",
@@ -2020,6 +2032,30 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/components/ui/layout.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/components/ui/layout.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/components/ui/layout.dom.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/components/ui/text-panel.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/components/ui/text-panel.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/components/ui/text-panel.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/console/custom-model-options.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -2248,30 +2284,6 @@
       ]
     },
     {
-      "id": "pure:file:test/unit/client/lilka/electron/cursor-overlay-bridge.test.ts",
-      "tier": "pure",
-      "mode": "file",
-      "paths": [
-        "test/unit/client/lilka/electron/cursor-overlay-bridge.test.ts"
-      ],
-      "concurrency": 8,
-      "files": [
-        "test/unit/client/lilka/electron/cursor-overlay-bridge.test.ts"
-      ]
-    },
-    {
-      "id": "pure:file:test/unit/client/lilka/electron/cursor-overlay.test.ts",
-      "tier": "pure",
-      "mode": "file",
-      "paths": [
-        "test/unit/client/lilka/electron/cursor-overlay.test.ts"
-      ],
-      "concurrency": 8,
-      "files": [
-        "test/unit/client/lilka/electron/cursor-overlay.test.ts"
-      ]
-    },
-    {
       "id": "pure:file:test/unit/client/lilka/electron/desktop-config.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -2377,18 +2389,6 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/electron/resolve-electron-companion-path.test.ts"
-      ]
-    },
-    {
-      "id": "pure:file:test/unit/client/lilka/electron/system-permission-status.test.ts",
-      "tier": "pure",
-      "mode": "file",
-      "paths": [
-        "test/unit/client/lilka/electron/system-permission-status.test.ts"
-      ],
-      "concurrency": 8,
-      "files": [
-        "test/unit/client/lilka/electron/system-permission-status.test.ts"
       ]
     },
     {
@@ -2593,18 +2593,6 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/appearance/static-backgrounds.dom.test.tsx"
-      ]
-    },
-    {
-      "id": "pure:file:test/unit/client/lilka/features/billing/HarnessSubscriptionContent.dom.test.tsx",
-      "tier": "pure",
-      "mode": "file",
-      "paths": [
-        "test/unit/client/lilka/features/billing/HarnessSubscriptionContent.dom.test.tsx"
-      ],
-      "concurrency": 8,
-      "files": [
-        "test/unit/client/lilka/features/billing/HarnessSubscriptionContent.dom.test.tsx"
       ]
     },
     {
@@ -4048,18 +4036,6 @@
       ]
     },
     {
-      "id": "pure:file:test/unit/client/lilka/features/console/skills-global-groups.dom.test.tsx",
-      "tier": "pure",
-      "mode": "file",
-      "paths": [
-        "test/unit/client/lilka/features/console/skills-global-groups.dom.test.tsx"
-      ],
-      "concurrency": 8,
-      "files": [
-        "test/unit/client/lilka/features/console/skills-global-groups.dom.test.tsx"
-      ]
-    },
-    {
       "id": "pure:file:test/unit/client/lilka/features/console/transcription-health.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -4960,18 +4936,6 @@
       ]
     },
     {
-      "id": "pure:file:test/unit/client/lilka/features/projects/harness/HarnessSubscriptionContent.dom.test.tsx",
-      "tier": "pure",
-      "mode": "file",
-      "paths": [
-        "test/unit/client/lilka/features/projects/harness/HarnessSubscriptionContent.dom.test.tsx"
-      ],
-      "concurrency": 8,
-      "files": [
-        "test/unit/client/lilka/features/projects/harness/HarnessSubscriptionContent.dom.test.tsx"
-      ]
-    },
-    {
       "id": "pure:file:test/unit/client/lilka/features/projects/harness/RemoteAdministrationPanel.dom.test.tsx",
       "tier": "pure",
       "mode": "file",
@@ -5824,6 +5788,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/hooks/roving-focus.dom.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/hooks/roving-focus.dom.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/hooks/roving-focus.dom.test.ts"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/hooks/shared-generation-activity.manager.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -6001,6 +5977,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/i18n/i18n.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/icon-imports.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/icon-imports.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/icon-imports.test.ts"
       ]
     },
     {
@@ -6217,6 +6205,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/service/server.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/style-budget.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/style-budget.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/style-budget.test.ts"
       ]
     },
     {
@@ -6675,18 +6675,6 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/cascade/cascade.integration.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/integration/server/lilka/computer-use/mac-calculator-ax.integration.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/integration/server/lilka/computer-use/mac-calculator-ax.integration.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/integration/server/lilka/computer-use/mac-calculator-ax.integration.test.ts"
       ]
     },
     {
@@ -9414,18 +9402,6 @@
       ]
     },
     {
-      "id": "sqlite:file:test/unit/server/lilka/modules/agents/outbound/seed/agents.seed.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/agents/outbound/seed/agents.seed.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/agents/outbound/seed/agents.seed.test.ts"
-      ]
-    },
-    {
       "id": "sqlite:file:test/unit/server/lilka/modules/agents/outbound/seed/improvement-manager-agent.seed.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -10383,6 +10359,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/marketplace-catalog/marketplace-installation-ledger.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/marketplace-catalog/marketplace-local-catalog.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/marketplace-catalog/marketplace-local-catalog.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/marketplace-catalog/marketplace-local-catalog.test.ts"
       ]
     },
     {
@@ -15486,18 +15474,6 @@
       ]
     },
     {
-      "id": "sqlite:file:test/unit/server/lilka/tools/inbound/routers/app-permission.router.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/tools/inbound/routers/app-permission.router.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/tools/inbound/routers/app-permission.router.test.ts"
-      ]
-    },
-    {
       "id": "sqlite:file:test/unit/server/lilka/tools/inbound/routers/custom-tool-error-mapping.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -15579,18 +15555,6 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/tools/outbound/adapters/bash.adapter.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/adapters/cursor-overlay-http.adapter.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/tools/outbound/adapters/cursor-overlay-http.adapter.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/tools/outbound/adapters/cursor-overlay-http.adapter.test.ts"
       ]
     },
     {
@@ -15711,174 +15675,6 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/tools/outbound/tools/register-tool.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/tools/system/computer-use/ax-snapshot.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/ax-snapshot.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/ax-snapshot.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.overlay-integration.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.overlay-integration.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.overlay-integration.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.permissions.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.permissions.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.permissions.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.platform.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.platform.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.platform.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.targeted-tools.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.targeted-tools.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.targeted-tools.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.tools.screenshot.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.tools.screenshot.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.tools.screenshot.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.tools.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.tools.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/computer-use.tools.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/tools/system/computer-use/input-strategy.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/input-strategy.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/input-strategy.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/tools/system/computer-use/mac-accessibility-diagnostics.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/mac-accessibility-diagnostics.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/mac-accessibility-diagnostics.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/tools/system/computer-use/mac-input-loader.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/mac-input-loader.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/mac-input-loader.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/tools/system/computer-use/native-key-map.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/native-key-map.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/native-key-map.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/tools/system/computer-use/optional-cursor-dependency.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/optional-cursor-dependency.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/optional-cursor-dependency.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/tools/system/computer-use/service-factory-strategy.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/service-factory-strategy.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/service-factory-strategy.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/tools/system/computer-use/targeted-mac-strategy.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/targeted-mac-strategy.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/tools/outbound/tools/system/computer-use/targeted-mac-strategy.test.ts"
       ]
     },
     {

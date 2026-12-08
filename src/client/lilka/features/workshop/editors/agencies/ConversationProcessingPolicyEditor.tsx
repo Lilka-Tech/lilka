@@ -3,9 +3,9 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { type ConversationProcessingPolicy, ConversationProcessingPolicySchema } from '@/server/shared/types/conversation-processing';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './ConversationProcessingPolicyEditor.module.css';
 
 const copy = (key: string) => uiText(`processing.${key}`);
@@ -58,7 +58,9 @@ export function ConversationProcessingPolicyEditor({
         </Text>
       ) : null}
       <Toggle label={copy('enabled')} on={draft.enabled} onChange={(enabled) => setDraft({ ...draft, enabled })} />
-      <Text as="p" tone="muted" className={styles.marginless}>{copy('triggerHelp')}</Text>
+      <Text as="p" tone="muted" className={styles.marginless}>
+        {copy('triggerHelp')}
+      </Text>
       {picker(copy('decisionAgent'), draft.decisionAgentId, agents, (decisionAgentId) => setDraft({ ...draft, decisionAgentId }))}
       {picker(copy('draftingAgent'), draft.draftingAgentId, agents, (draftingAgentId) => setDraft({ ...draft, draftingAgentId }))}
       {!draft.decisionAgentId ? <InlineStatus tone="warning">{copy('missingDecision')}</InlineStatus> : null}

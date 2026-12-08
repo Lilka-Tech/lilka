@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
-import { cn } from '@/client/lilka/lib/utils';
 import { rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
+import { cn } from '@/client/lilka/lib/utils';
 import styles from './EditorialSurface.module.css';
 
 export function EditorialPanel({

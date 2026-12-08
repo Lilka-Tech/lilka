@@ -10,7 +10,6 @@ import { trpc } from '@/client/lilka/service';
 import { AGENT_COPY_PREVIEW, describeAgentCopy } from '@/client/lilka/utils/agentPresentation';
 import styles from './IntelligenceDetailPanel.module.css';
 
-
 export type CatalogEntityType = 'agent' | 'agency' | 'command' | 'custom-tool' | 'skill';
 
 export interface CatalogItem {
@@ -55,14 +54,6 @@ function typeIcon(type: CatalogEntityType) {
       return 'Sparkles' as const;
   }
 }
-
-
-
-
-
-
-
-
 
 export interface IntelligenceDetailPanelProps {
   item: CatalogItem;

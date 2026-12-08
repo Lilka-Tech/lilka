@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import YAML from 'yaml';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type DotAgentsScope, encodeDotAgentsToolId, parseDotAgentsPackId } from './dotagentsToolId';
-import { Inline, Grid } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './ToolPackEditorShell.module.css';
 
 export function ToolPackEditorShell({
@@ -178,13 +178,13 @@ function DotAgentsToolPackEditor({
       <header className={styles.header}>
         <div className={styles.headerText}>
           <Inline align="center" gap={8} wrap>
-            <Text as="h2" size={16} weight={600} className={styles.heading}>{String(draftDef.name ?? slug)}</Text>
+            <Text as="h2" size={16} weight={600} className={styles.heading}>
+              {String(draftDef.name ?? slug)}
+            </Text>
             <Chip tone={scope === 'project' ? 'ok' : 'accent'}>{scope === 'project' ? 'Projeto (.agents)' : 'Global (~/.agents)'}</Chip>
             <Chip className="lk-mono">{uiText('workshop.toolPack.toolCount', { count: memberTools.length })}</Chip>
           </Inline>
-          <span className={`lk-mono ${styles.muted}`}>
-            {pack?.absolutePath ?? `.agents/tools/${slug}/pack.yaml`}
-          </span>
+          <span className={`lk-mono ${styles.muted}`}>{pack?.absolutePath ?? `.agents/tools/${slug}/pack.yaml`}</span>
         </div>
         <Inline gap={8} align="center" wrap>
           <Button variant="primary" size="sm" onClick={handleSave} disabled={busy || !isDirty}>
@@ -294,7 +294,9 @@ function DotAgentsToolPackEditor({
         )}
 
         <div className={styles.toolsSection}>
-          <Text as="h3" size={13} weight={600} className={styles.toolsHeading}>{uiText('workshop.toolPack.toolsInPack', { count: memberTools.length })}</Text>
+          <Text as="h3" size={13} weight={600} className={styles.toolsHeading}>
+            {uiText('workshop.toolPack.toolsInPack', { count: memberTools.length })}
+          </Text>
           <Grid gap={8}>
             {memberTools.map((tool) => {
               const def = tool.definition as Record<string, unknown>;
@@ -304,9 +306,7 @@ function DotAgentsToolPackEditor({
                 <article key={`${tool.scope}:${tool.slug}`} className={styles.card}>
                   <div className={styles.cardMain}>
                     <Inline align="center" gap={6} wrap>
-                      <strong className={`lk-mono ${styles.cardTitle}`}>
-                        {toolLabel}
-                      </strong>
+                      <strong className={`lk-mono ${styles.cardTitle}`}>{toolLabel}</strong>
                       <Chip className="lk-mono">{String(def.kind ?? 'builtin')}</Chip>
                       {!toolEnabled ? <Chip tone="run">{uiText('common.off')}</Chip> : null}
                     </Inline>

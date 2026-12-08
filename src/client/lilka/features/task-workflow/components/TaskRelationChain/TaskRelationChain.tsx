@@ -1,9 +1,9 @@
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
-import { mapTaskStatus, type TaskLike, taskLabel, toShortId } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import { t as uiText } from '@/client/lilka/i18n';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { mapTaskStatus, type TaskLike, taskLabel, toShortId } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './TaskRelationChain.module.css';
 
 export interface TaskRelationChainProps {
@@ -32,10 +32,10 @@ function TaskChainRow({
   const content = (
     <>
       <div className={styles.rowContent}>
-        <Text as="div" size={10} weight={700} tone="muted" className={styles.label}>{label}</Text>
-        <div className={styles.taskName}>
-          {taskLabel(relatedTask, agencyName ?? uiText('components.task.839905'))}
-        </div>
+        <Text as="div" size={10} weight={700} tone="muted" className={styles.label}>
+          {label}
+        </Text>
+        <div className={styles.taskName}>{taskLabel(relatedTask, agencyName ?? uiText('components.task.839905'))}</div>
         <Inline gap={6} align="center" wrap className={styles.meta}>
           <span className={styles.mono}>{toShortId(relatedTask.id)}</span>
         </Inline>
@@ -46,11 +46,7 @@ function TaskChainRow({
 
   if (onSelect) {
     return (
-      <button
-        type="button"
-        onClick={() => onSelect(relatedTask.id)}
-        className={styles.rowButton}
-      >
+      <button type="button" onClick={() => onSelect(relatedTask.id)} className={styles.rowButton}>
         {content}
       </button>
     );

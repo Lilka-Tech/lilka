@@ -1,10 +1,10 @@
 import React, { type ReactNode } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { t as uiText } from '@/client/lilka/i18n';
-import { logger } from '@/client/lilka/lib/logger';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
+import { logger } from '@/client/lilka/lib/logger';
 import styles from './GlobalErrorBoundary.module.css';
 
 interface Props {
@@ -34,12 +34,7 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
     if (this.state.hasError) {
       return (
         <main aria-labelledby="global-error-title" className={styles.fatal}>
-          <Stack as="section"
-            gap={12}
-            padding={24}
-            align="center"
-            className={styles.card}
-          >
+          <Stack as="section" gap={12} padding={24} align="center" className={styles.card}>
             <div className={styles.iconBadge}>
               <Icon name="Flag" size="md" />
             </div>
@@ -49,9 +44,7 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
             <Text as="p" size={13} leading={1.5} tone="secondary" className={styles.tight}>
               {uiText('components.reload.the.workspace.to.restore.the.interface.if.the.d00460')}
             </Text>
-            <pre className={styles.detail}>
-              {this.state.error?.message}
-            </pre>
+            <pre className={styles.detail}>{this.state.error?.message}</pre>
             <Button variant="primary" size="sm" leftIcon={<Icon name="Refresh" size="sm" />} onClick={() => window.location.reload()}>
               {uiText('components.reload.workspace.6ec9b3')}
             </Button>

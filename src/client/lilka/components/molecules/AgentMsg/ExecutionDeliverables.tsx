@@ -4,9 +4,9 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { executionDeliverables, recordedFileInsideProject } from '@/client/lilka/utils/execution-deliverables';
 import { redactPresentationText, redactPresentationValue } from '@/shared/helpers/presentation-redaction.helper';
 import type { AgentMsgPart } from './AgentMsg.helpers';
+import styles from './ExecutionDeliverables.module.css';
 import { ToolPayloadInspector } from './ToolPayloadInspector';
 import { ToolPresentationSecretsContext } from './tool-presentation-secrets-context';
-import styles from './ExecutionDeliverables.module.css';
 
 export function ExecutionDeliverables({
   parts,
@@ -51,10 +51,7 @@ export function ExecutionDeliverables({
     }
   };
   return (
-    <section
-      aria-label={uiText('ui.entregaveis.desta.execucao.15d4b4')}
-      className={styles.section}
-    >
+    <section aria-label={uiText('ui.entregaveis.desta.execucao.15d4b4')} className={styles.section}>
       <strong>{uiText('ui.entregaveis.desta.execucao.532b3a')}</strong>
       <span>
         {pending ? 'Resultado parcial · há pendências.' : 'Execução concluída.'}{' '}

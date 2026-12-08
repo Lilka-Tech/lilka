@@ -3,13 +3,13 @@ import { Link } from 'react-router-dom';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Stack } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 import { findProjectsUsingAgency } from '@/client/lilka/features/agencies/agencyPresentation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { projectWorkspacePath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
-import { Stack } from '@/client/lilka/components/ui/layout';
-import { Panel } from '@/client/lilka/components/ui/panel';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './AgencyHarnessUsageCard.module.css';
 
 export interface AgencyHarnessUsageCardProps {
@@ -48,37 +48,36 @@ export function AgencyHarnessUsageCard({ agencyId }: AgencyHarnessUsageCardProps
       {!isLoading && !hasError && !empty ? (
         <Stack gap={12}>
           <Stack gap={6}>
-            <Text as="div" size={11} weight={700} tone="secondary">{uiText('console.projects.harness.1b4830')}</Text>
+            <Text as="div" size={11} weight={700} tone="secondary">
+              {uiText('console.projects.harness.1b4830')}
+            </Text>
             {linkedProjects.length === 0 ? (
               <Text as="div" tone="muted" leading={1.45} className={styles.mutedSmall}>
                 {uiText('console.no.projects.have.linked.this.agency.its.global.record.450ae9')}
               </Text>
             ) : (
               linkedProjects.map((project) => (
-                <Link
-                  key={project.id}
-                  to={`${projectWorkspacePath(project.id, 'harness')}`}
-                  className={styles.projectLink}
-                >
+                <Link key={project.id} to={`${projectWorkspacePath(project.id, 'harness')}`} className={styles.projectLink}>
                   <div className={styles.projectName}>{project.name}</div>
-                  <Text as="div" tone="muted" className={styles.projectHint}>{uiText('console.open.project.harness.0f591b')}</Text>
+                  <Text as="div" tone="muted" className={styles.projectHint}>
+                    {uiText('console.open.project.harness.0f591b')}
+                  </Text>
                 </Link>
               ))
             )}
           </Stack>
 
           <Stack gap={6}>
-            <Text as="div" size={11} weight={700} tone="secondary">{uiText('components.recent.conversations.7e61e4')}</Text>
+            <Text as="div" size={11} weight={700} tone="secondary">
+              {uiText('components.recent.conversations.7e61e4')}
+            </Text>
             {agencyConversations.length === 0 ? (
               <Text as="div" tone="muted" leading={1.45} className={styles.mutedSmall}>
                 {uiText('console.no.agency.conversations.recorded.for.this.workflow.8356f4')}
               </Text>
             ) : (
               agencyConversations.map((conversation) => (
-                <Panel
-                  key={conversation.id}
-                  as="div" tone="muted" radius={6} className={styles.conversationPanel}
-                >
+                <Panel key={conversation.id} as="div" tone="muted" radius={6} className={styles.conversationPanel}>
                   <div className={styles.conversationTitle}>{conversation.title}</div>
                   <Text as="div" tone="muted" className={styles.conversationSurface}>
                     {conversation.surface === 'code' || conversation.surface === 'cowork' ? 'Cowork' : 'Chat'}

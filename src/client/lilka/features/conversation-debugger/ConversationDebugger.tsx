@@ -251,13 +251,12 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
   };
 
   return (
-    <Stack
-      as="section"
-      className={styles.root}
-    >
+    <Stack as="section" className={styles.root}>
       <header className={styles.header}>
         <Icon name="Console" size="sm" />
-        <Text as="strong" size={12}>{uiText('conversation-debugger.conversation.inspector.21d51c')}</Text>
+        <Text as="strong" size={12}>
+          {uiText('conversation-debugger.conversation.inspector.21d51c')}
+        </Text>
         {!executionId && discoveredRuns.length > 0 && (
           <select
             className={`lk-select lk-control-compact ${styles.runSelect}`}
@@ -344,10 +343,7 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
           {uiText('conversation-debugger.no.persisted.journal.was.found.for.this.run.c2f369')}
         </Text>
       )}
-      <div
-        className={styles.layout}
-        style={{ gridTemplateColumns: compact ? 'minmax(0, 1fr)' : 'minmax(280px, 42%) minmax(0, 1fr)' }}
-      >
+      <div className={styles.layout} style={{ gridTemplateColumns: compact ? 'minmax(0, 1fr)' : 'minmax(280px, 42%) minmax(0, 1fr)' }}>
         <div
           ref={viewportRef}
           onScroll={(event) => {
@@ -412,11 +408,11 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                     <span className={styles.eventSequence}>#{event.sequence}</span>
                     <span className={styles.eventTime}>{formatTime(event.occurredAt)}</span>
                     {delta !== null && <span className={styles.eventDelta}>+{delta}ms</span>}
-                    <Text as="span" tone="accent" className={styles.eventCategory}>{categoryFor(event.type)}</Text>
+                    <Text as="span" tone="accent" className={styles.eventCategory}>
+                      {categoryFor(event.type)}
+                    </Text>
                   </Inline>
-                  <div className={styles.eventTitle}>
-                    {cognitiveEventPresentation(event)?.title ?? event.type}
-                  </div>
+                  <div className={styles.eventTitle}>{cognitiveEventPresentation(event)?.title ?? event.type}</div>
                   <Text as="div" size={10} tone="muted" className={styles.eventSummary}>
                     {summaryOf(event)}
                   </Text>
@@ -439,9 +435,15 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                 </Button>
               )}
               <Inline gap={8} align="center" wrap>
-                <Text as="strong" size={13}>{cognitiveEventPresentation(selected)?.title ?? selected.type}</Text>
+                <Text as="strong" size={13}>
+                  {cognitiveEventPresentation(selected)?.title ?? selected.type}
+                </Text>
                 <span className={styles.detailSequence}>#{selected.sequence}</span>
-                {selected.status && <Text as="span" size={10} tone="accent">{selected.status}</Text>}
+                {selected.status && (
+                  <Text as="span" size={10} tone="accent">
+                    {selected.status}
+                  </Text>
+                )}
               </Inline>
               <CognitiveOperationDetails event={selected} />
               <dl className={styles.detailGrid}>
@@ -461,7 +463,9 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                 <dd className={styles.ddMono}>{selected.parentSpanId ?? '—'}</dd>
               </dl>
               <Inline align="center" justify="between" className={styles.rawJsonHeader}>
-                <Text as="strong" size={11}>{uiText('components.redacted.raw.json.ea2bdb')}</Text>
+                <Text as="strong" size={11}>
+                  {uiText('components.redacted.raw.json.ea2bdb')}
+                </Text>
                 <Button variant="ghost" size="sm" onClick={() => void navigator.clipboard.writeText(JSON.stringify(selected, null, 2))}>
                   {uiText('components.copy.885410')}
                 </Button>
@@ -472,14 +476,16 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                 </Text>
               )}
               <section aria-label={uiText('aria.request')} className={styles.section}>
-                <Text as="strong" size={11}>Request</Text>
-                <pre className={styles.preBlock}>
-                  {JSON.stringify({ payload: selected.payload, modelCall: detail.data?.modelCall }, null, 2)}
-                </pre>
+                <Text as="strong" size={11}>
+                  Request
+                </Text>
+                <pre className={styles.preBlock}>{JSON.stringify({ payload: selected.payload, modelCall: detail.data?.modelCall }, null, 2)}</pre>
               </section>
               {detail.data?.responseBatch && (
                 <section aria-label={uiText('components.concrete.response.d291bf')} className={styles.section}>
-                  <Text as="strong" size={11}>Response parts · {detail.data.responseBatch.bodyState}</Text>
+                  <Text as="strong" size={11}>
+                    Response parts · {detail.data.responseBatch.bodyState}
+                  </Text>
                   <div className={styles.responseMeta}>
                     {uiText('conversation-debugger.indexes.4a343a')} {detail.data.responseBatch.partIndexStart}–{detail.data.responseBatch.partIndexEnd} ·{' '}
                     {detail.data.responseBatch.byteLength} bytes · digest {detail.data.responseBatch.digest.slice(0, 12)}…
@@ -493,20 +499,20 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                       {uiText('conversation-debugger.digest.and.metadata.remain.auditable.f77760')}
                     </Text>
                   ) : (
-                    <pre className={styles.responseBodyPre}>
-                      {JSON.stringify(detail.data.responseBatch.body, null, 2)}
-                    </pre>
+                    <pre className={styles.responseBodyPre}>{JSON.stringify(detail.data.responseBatch.body, null, 2)}</pre>
                   )}
                 </section>
               )}
               <section aria-label={uiText('components.context.007861')} className={styles.section}>
-                <Text as="strong" size={11}>{uiText('conversation-debugger.context.and.compression.b67e93')}</Text>
-                <pre className={styles.preBlock}>
-                  {JSON.stringify({ checkpoint: detail.data?.checkpoint, snapshot: detail.data?.snapshot }, null, 2)}
-                </pre>
+                <Text as="strong" size={11}>
+                  {uiText('conversation-debugger.context.and.compression.b67e93')}
+                </Text>
+                <pre className={styles.preBlock}>{JSON.stringify({ checkpoint: detail.data?.checkpoint, snapshot: detail.data?.snapshot }, null, 2)}</pre>
               </section>
               <section aria-label={uiText('components.causality.fc5c18')} className={styles.section}>
-                <Text as="strong" size={11}>{uiText('components.causality.fc5c18')}</Text>
+                <Text as="strong" size={11}>
+                  {uiText('components.causality.fc5c18')}
+                </Text>
                 <CognitiveOperationDetails event={selected} />
                 <dl className={styles.causalityGrid}>
                   <dt>Span</dt>
@@ -520,12 +526,8 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                 </dl>
               </section>
               <details>
-                <summary className={styles.envelopeSummary}>
-                  {uiText('components.envelope.model.call.checkpoint.and.snapshot.30b542')}
-                </summary>
-                <pre
-                  className={styles.envelopePre}
-                >
+                <summary className={styles.envelopeSummary}>{uiText('components.envelope.model.call.checkpoint.and.snapshot.30b542')}</summary>
+                <pre className={styles.envelopePre}>
                   {JSON.stringify(
                     { event: selected, modelCall: detail.data?.modelCall, checkpoint: detail.data?.checkpoint, snapshot: detail.data?.snapshot },
                     null,

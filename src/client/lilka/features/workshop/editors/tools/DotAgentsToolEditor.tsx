@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import YAML from 'yaml';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { t as uiText } from '@/client/lilka/i18n';
-import { trpc } from '@/client/lilka/service';
-import { type DotAgentsScope, encodeDotAgentsToolId } from './dotagentsToolId';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
+import { trpc } from '@/client/lilka/service';
 import styles from './DotAgentsToolEditor.module.css';
+import { type DotAgentsScope, encodeDotAgentsToolId } from './dotagentsToolId';
 
 export interface ScopedDotAgentsToolItem {
   slug: string;
@@ -40,15 +40,35 @@ interface DotAgentsToolEditorProps {
   embedded?: boolean;
 }
 
+type EditorMode = 'guided' | 'yaml' | 'code';
+
+function sourceTemplate(slug: string): string {
+  return `/**
+ * Implementação da tool "${slug}".
+ *
+ * Este arquivo fica ao lado do YAML em .agents/tools/ e mostra como a tool é
+ * configurada. O runtime chama a função exportada com os parâmetros validados
+ * pelo JSON Schema declarado em ${slug}.yaml.
+ */
+export default async function run(input: Record<string, unknown>): Promise<unknown> {
+  const value = String(input.value ?? '');
+  return { ok: true, value };
+}
+`;
+}
+
 export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDeleted, embedded = false }: DotAgentsToolEditorProps) {
   const utils = trpc.useUtils();
-  const [mode, setMode] = useState<'guided' | 'yaml'>('guided');
+  const [mode, setMode] = useState<EditorMode>('guided');
   const [draftDef, setDraftDef] = useState<Record<string, unknown>>(() => structuredClone(tool.definition));
   const [rawYaml, setRawYaml] = useState<string>(() => tool.yaml);
   const [paramsText, setParamsText] = useState<string>(() => JSON.stringify(tool.definition.parameters ?? {}, null, 2));
   const [paramsError, setParamsError] = useState<string | null>(null);
   const [yamlError, setYamlError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [sourceFiles, setSourceFiles] = useState<Record<string, string>>(() => ({ ...tool.sourceFiles }));
+  const [removedSourceFiles, setRemovedSourceFiles] = useState<string[]>([]);
+  const [newFileName, setNewFileName] = useState('');
 
   const toolKey = `${tool.scope}:${tool.packSlug ?? '_'}:${tool.slug}:${tool.yaml}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `toolKey` is the identity fingerprint; keying on object identity would discard in-progress edits
@@ -59,7 +79,10 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
     setParamsError(null);
     setYamlError(null);
     setConfirmDelete(false);
-  }, [toolKey, tool.definition, tool.yaml]);
+    setSourceFiles({ ...tool.sourceFiles });
+    setRemovedSourceFiles([]);
+    setNewFileName('');
+  }, [toolKey, tool.definition, tool.yaml, tool.sourceFiles]);
 
   const invalidateAll = () => {
     void utils.toolRouter.listScopedTools.invalidate();
@@ -98,9 +121,10 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
   });
 
   const isDirty = useMemo(() => {
+    if (JSON.stringify(sourceFiles) !== JSON.stringify(tool.sourceFiles ?? {}) || removedSourceFiles.length > 0) return true;
     if (mode === 'yaml') return rawYaml.trim() !== tool.yaml.trim();
     return JSON.stringify(draftDef) !== JSON.stringify(tool.definition);
-  }, [draftDef, mode, rawYaml, tool.definition, tool.yaml]);
+  }, [draftDef, mode, rawYaml, removedSourceFiles, sourceFiles, tool.definition, tool.sourceFiles, tool.yaml]);
 
   const updateField = (patch: Record<string, unknown>) => {
     setDraftDef((current) => {
@@ -110,14 +134,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
     });
   };
 
-  const handleModeSwitch = (nextMode: 'guided' | 'yaml') => {
-    if (nextMode === mode) return;
-    if (nextMode === 'yaml') {
-      setRawYaml(YAML.stringify(draftDef));
-      setYamlError(null);
-      setMode('yaml');
-      return;
-    }
+  const applyYamlToGuided = () => {
     try {
       const parsed = YAML.parse(rawYaml);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -132,6 +149,19 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
       setMode('guided');
     } catch (error) {
       setYamlError(error instanceof Error ? error.message : 'YAML inválido.');
+    }
+  };
+
+  const handleModeSwitch = (nextMode: EditorMode) => {
+    if (nextMode === mode) return;
+    if (nextMode === 'yaml') {
+      setRawYaml(YAML.stringify(draftDef));
+      setYamlError(null);
+      setMode('yaml');
+    } else if (nextMode === 'code') {
+      setMode('code');
+    } else {
+      applyYamlToGuided();
     }
   };
 
@@ -167,7 +197,8 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
       slug: tool.slug,
       packSlug: packValue ?? null,
       definition: defToSave,
-      sourceFiles: tool.sourceFiles,
+      sourceFiles: Object.keys(sourceFiles).length > 0 ? sourceFiles : undefined,
+      removeSourceFiles: removedSourceFiles.length > 0 ? removedSourceFiles : undefined,
     });
   };
 
@@ -181,7 +212,8 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
       slug: tool.slug,
       packSlug: packValue ?? null,
       definition: defToSave,
-      sourceFiles: tool.sourceFiles,
+      sourceFiles: Object.keys(sourceFiles).length > 0 ? sourceFiles : undefined,
+      removeSourceFiles: removedSourceFiles.length > 0 ? removedSourceFiles : undefined,
     });
   };
 
@@ -208,10 +240,10 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
       <header className={styles.header}>
         <div className={styles.headerText}>
           <Inline align="center" gap={8} wrap>
-            <Text as="h2" size={16} weight={600} className={styles.title}>{displayName}</Text>
-            <Chip tone={tool.scope === 'project' ? 'ok' : 'accent'}>
-              {tool.scope === 'project' ? 'Projeto (.agents)' : 'Global (~/.agents)'}
-            </Chip>
+            <Text as="h2" size={16} weight={600} className={styles.title}>
+              {displayName}
+            </Text>
+            <Chip tone={tool.scope === 'project' ? 'ok' : 'accent'}>{tool.scope === 'project' ? 'Projeto (.agents)' : 'Global (~/.agents)'}</Chip>
             <Chip className="lk-mono">{kind}</Chip>
             {tool.overridesGlobal ? <Chip tone="accent">{uiText('workshop.tool.overridesGlobal')}</Chip> : null}
             {tool.overriddenByProject ? <Chip tone="run">{uiText('workshop.tool.overriddenByProject')}</Chip> : null}
@@ -219,9 +251,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
           </Inline>
           <div className={styles.pathRow} title={tool.absolutePath}>
             <Icon name="File" size="sm" />
-            <span className={`lk-mono ${styles.pathText}`}>
-              {tool.absolutePath || tool.relativePath}
-            </span>
+            <span className={`lk-mono ${styles.pathText}`}>{tool.absolutePath || tool.relativePath}</span>
           </div>
           {handler ? (
             <div className={styles.muted}>
@@ -277,8 +307,15 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
           <Button size="sm" variant={mode === 'yaml' ? 'primary' : 'ghost'} onClick={() => handleModeSwitch('yaml')}>
             {uiText('workshop.tool.rawYaml')}
           </Button>
+          <Button size="sm" variant={mode === 'code' ? 'primary' : 'ghost'} onClick={() => handleModeSwitch('code')}>
+            {uiText('workshop.tool.code')}
+          </Button>
         </Inline>
-        {isDirty ? <Text as="span" size={11} className={styles.unsaved}>{uiText('workshop.tool.unsavedChanges')}</Text> : null}
+        {isDirty ? (
+          <Text as="span" size={11} className={styles.unsaved}>
+            {uiText('workshop.tool.unsavedChanges')}
+          </Text>
+        ) : null}
       </div>
 
       {yamlError ? (
@@ -287,7 +324,79 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
         </InlineStatus>
       ) : null}
 
-      {mode === 'yaml' ? (
+      {mode === 'code' ? (
+        <div className={styles.section}>
+          <Text as="p" size={12} tone="muted" style={{ margin: 0 }}>
+            {uiText('workshop.tool.codeHelp', { slug: tool.slug })}
+          </Text>
+          {Object.keys(sourceFiles).length === 0 ? (
+            <Text as="p" size={12} tone="muted" style={{ margin: 0 }}>
+              {uiText('workshop.tool.codeEmpty')}
+            </Text>
+          ) : null}
+          {Object.entries(sourceFiles).map(([name, content]) => (
+            <div key={name} className={styles.sourceCard}>
+              <div className={styles.sourceHeader}>
+                <span className={styles.sourceName}>{name}</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className={styles.danger}
+                  onClick={() => {
+                    setSourceFiles((current) => {
+                      const next = { ...current };
+                      delete next[name];
+                      return next;
+                    });
+                    if ((tool.sourceFiles ?? {})[name] !== undefined)
+                      setRemovedSourceFiles((current) => (current.includes(name) ? current : [...current, name]));
+                  }}
+                >
+                  <Icon name="Trash" size="sm" />
+                </Button>
+              </div>
+              <textarea
+                aria-label={name}
+                spellCheck={false}
+                className={styles.editor}
+                value={content}
+                onChange={(event) => setSourceFiles((current) => ({ ...current, [name]: event.target.value }))}
+              />
+            </div>
+          ))}
+          <div className={styles.addRow}>
+            <input
+              style={{ ...inputStyle, maxWidth: 260 }}
+              value={newFileName}
+              placeholder={`${tool.slug}.ts`}
+              aria-label={uiText('workshop.tool.codeFileName')}
+              onChange={(event) => setNewFileName(event.target.value)}
+            />
+            <Button
+              size="sm"
+              variant="default"
+              disabled={Boolean(sourceFiles[newFileName.trim()])}
+              onClick={() => {
+                const name = newFileName.trim() || `${tool.slug}.ts`;
+                if (name !== tool.slug && !name.startsWith(`${tool.slug}.`) && !name.startsWith(`${tool.slug}-`)) {
+                  toast.showError(uiText('workshop.tool.codeInvalidName', { slug: tool.slug }));
+                  return;
+                }
+                if (!/\.(ts|mts|js|mjs|py|sh|md|json)$/i.test(name)) {
+                  toast.showError(uiText('workshop.tool.codeInvalidExtension'));
+                  return;
+                }
+                if (sourceFiles[name] !== undefined) return;
+                setSourceFiles((current) => ({ ...current, [name]: sourceTemplate(tool.slug) }));
+                setRemovedSourceFiles((current) => current.filter((item) => item !== name));
+                setNewFileName('');
+              }}
+            >
+              {uiText('workshop.tool.codeAdd')}
+            </Button>
+          </div>
+        </div>
+      ) : mode === 'yaml' ? (
         <label className={styles.label}>
           <span>{uiText('workshop.tool.manifestTitle')}</span>
           <textarea
@@ -376,7 +485,11 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
 
           <label className={styles.label}>
             <span>{uiText('workshop.tool.parameters')}</span>
-            {paramsError ? <Text as="span" size={11} tone="err">{paramsError}</Text> : null}
+            {paramsError ? (
+              <Text as="span" size={11} tone="err">
+                {paramsError}
+              </Text>
+            ) : null}
             <textarea
               aria-label={uiText('workshop.tool.parametersLabel')}
               spellCheck={false}

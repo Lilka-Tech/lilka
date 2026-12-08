@@ -1,13 +1,13 @@
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessMetricIconColors, harnessMetricIconStyle, harnessMetricValueStyle } from '../../harnessUiShared';
 import styles from '../HarnessEditorial.module.css';
-import { Text } from '@/client/lilka/components/ui/text';
 
 const HARNESS_SCOPE_SURFACES: Array<{ label: string; icon: IconName }> = [
   { label: 'Broker', icon: 'Chat' },
@@ -85,7 +85,9 @@ function MetricCard({ icon, label, value }: { icon: keyof typeof harnessMetricIc
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
           <circle cx="7" cy="7" r="5" stroke={color} strokeWidth="1.3" fill="none" />
         </svg>
-        <Text as="div" size={11} tone="muted">{label}</Text>
+        <Text as="div" size={11} tone="muted">
+          {label}
+        </Text>
       </div>
       <div style={harnessMetricValueStyle}>{value}</div>
     </div>

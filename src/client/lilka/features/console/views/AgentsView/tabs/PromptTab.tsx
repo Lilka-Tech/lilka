@@ -4,13 +4,12 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
-import { SaveStatusLabel } from './SaveStatusLabel';
 import styles from './PromptTab.module.css';
+import { SaveStatusLabel } from './SaveStatusLabel';
 
 export interface PromptTabProps {
   agent: AgentResponse;
 }
-
 
 const promptEditorCss = `
 .lk-agent-prompt-card-wrap {

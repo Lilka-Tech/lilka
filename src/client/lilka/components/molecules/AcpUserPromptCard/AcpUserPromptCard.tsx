@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/components/molecules/AcpUserPromptCard/acpUserPrompt.types';
-import { t as uiText } from '@/client/lilka/i18n';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './AcpUserPromptCard.module.css';
 
 export interface AcpUserPromptCardProps {
@@ -48,17 +48,14 @@ export function AcpUserPromptCard({ prompt, disabled = false, onSubmit }: AcpUse
   const title = prompt.title ?? uiText('components.agent.question.15dfdd');
 
   return (
-    <form
-      aria-label={prompt.title ?? uiText('components.agent.question.15dfdd')}
-      className={styles.card}
-    >
-      <div
-        className={styles.header}
-      >
+    <form aria-label={prompt.title ?? uiText('components.agent.question.15dfdd')} className={styles.card}>
+      <div className={styles.header}>
         <Text as="span" size={10} weight={700} tone="muted" className={styles.eyebrow}>
           {uiText('components.agent.question.15dfdd')}
         </Text>
-        <Text as="div" size={13} weight={600} tone="default" leading={1.4} className={styles.title}>{title}</Text>
+        <Text as="div" size={13} weight={600} tone="default" leading={1.4} className={styles.title}>
+          {title}
+        </Text>
       </div>
       <Stack gap={16} padding={16} className={styles.content}>
         {prompt.questions.map((question) => (
@@ -71,7 +68,12 @@ export function AcpUserPromptCard({ prompt, disabled = false, onSubmit }: AcpUse
                 return (
                   <label
                     key={option.id}
-                    className={styles.option} style={{ border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`, background: selected ? 'color-mix(in oklab, var(--lk-accent) 12%, var(--lk-bg-2))' : 'var(--lk-bg-2)', cursor: disabled ? 'not-allowed' : 'pointer' }}
+                    className={styles.option}
+                    style={{
+                      border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
+                      background: selected ? 'color-mix(in oklab, var(--lk-accent) 12%, var(--lk-bg-2))' : 'var(--lk-bg-2)',
+                      cursor: disabled ? 'not-allowed' : 'pointer',
+                    }}
                   >
                     <input
                       type={inputType}

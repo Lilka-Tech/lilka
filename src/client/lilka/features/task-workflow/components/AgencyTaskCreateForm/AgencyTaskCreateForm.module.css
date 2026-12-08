@@ -51,13 +51,13 @@
   overflow-wrap: anywhere;
 }
 
-.modeButton[data-active='true'] {
+.modeButton[data-active="true"] {
   border-color: var(--lk-accent);
   background: var(--lk-accent-soft);
   color: var(--lk-fg);
 }
 
-.modeButton[data-disabled='true'] {
+.modeButton[data-disabled="true"] {
   cursor: not-allowed;
   opacity: 0.72;
 }
@@ -134,13 +134,13 @@
   font-weight: 600;
 }
 
-.worktreeSwitch[data-checked='true'] {
+.worktreeSwitch[data-checked="true"] {
   border-color: var(--lk-accent);
   background: var(--lk-accent-soft);
   color: var(--lk-fg);
 }
 
-.worktreeSwitch[data-disabled='true'] {
+.worktreeSwitch[data-disabled="true"] {
   cursor: not-allowed;
 }
 
@@ -160,7 +160,7 @@
   justify-content: flex-start;
 }
 
-.switchTrack[data-checked='true'] {
+.switchTrack[data-checked="true"] {
   background: var(--lk-accent);
   justify-content: flex-end;
 }
@@ -262,7 +262,7 @@
   background: var(--lk-bg-2);
 }
 
-.worktreeCard[data-checked='true'] {
+.worktreeCard[data-checked="true"] {
   background: color-mix(in oklab, var(--lk-accent) 7%, var(--lk-bg-2));
 }
 
@@ -279,7 +279,7 @@
   cursor: pointer;
 }
 
-.worktreeToggle[data-disabled='true'] {
+.worktreeToggle[data-disabled="true"] {
   cursor: not-allowed;
 }
 
@@ -288,7 +288,7 @@
   flex-shrink: 0;
 }
 
-.worktreeIcon[data-checked='true'] {
+.worktreeIcon[data-checked="true"] {
   color: var(--lk-accent);
 }
 
@@ -322,7 +322,7 @@
   flex-shrink: 0;
 }
 
-.worktreeTrack[data-checked='true'] {
+.worktreeTrack[data-checked="true"] {
   background: var(--lk-accent);
   justify-content: flex-end;
 }
@@ -400,7 +400,7 @@
   padding: 11px;
 }
 
-.advancedPanel[data-compact='true'] {
+.advancedPanel[data-compact="true"] {
   gap: 9px;
   padding: 9px;
 }

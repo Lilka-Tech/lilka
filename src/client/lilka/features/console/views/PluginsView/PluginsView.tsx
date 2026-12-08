@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import styles from './PluginsView.module.css';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
-import { t as uiText } from '@/client/lilka/i18n';
-import { trpc } from '@/client/lilka/service';
 import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
+import { trpc } from '@/client/lilka/service';
+import styles from './PluginsView.module.css';
 
 export function PluginsView() {
   const [sourcePath, setSourcePath] = useState('');

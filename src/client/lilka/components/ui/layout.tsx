@@ -60,18 +60,7 @@ export function Stack({ as: Comp = 'div', gap, padding, align, justify, classNam
 }
 
 /** Horizontal flex container; centers items by default. */
-export function Inline({
-  as: Comp = 'div',
-  gap,
-  padding,
-  align = 'center',
-  justify,
-  wrap = false,
-  className,
-  style,
-  children,
-  ...rest
-}: InlineProps) {
+export function Inline({ as: Comp = 'div', gap, padding, align = 'center', justify, wrap = false, className, style, children, ...rest }: InlineProps) {
   return (
     <Comp
       className={cn(styles.inline, className)}

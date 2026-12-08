@@ -33,9 +33,9 @@ import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
+import styles from './CodeExplorer.module.css';
 import { type CodeExplorerGridBreadcrumb, CodeExplorerGridView } from './CodeExplorerGridView';
 import { CodeExplorerTreeSkeleton } from './CodeExplorerLoadingSkeleton';
-import styles from './CodeExplorer.module.css';
 
 const TREE_ROW_BASE_PADDING = 4;
 const TREE_ROW_INDENT = 12;
@@ -181,9 +181,7 @@ function FileRow({
             size={treeMetrics.iconSize}
             color={iconColorForStatus(gitStatus, accent ? 'var(--lk-accent)' : 'var(--lk-fg-3)')}
           />
-          <span className={styles.nodeName}>
-            {node.name}
-          </span>
+          <span className={styles.nodeName}>{node.name}</span>
           <GitStatusTrailing status={gitStatus} />
         </button>
         {children.map((child) => (

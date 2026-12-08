@@ -10,7 +10,10 @@
   min-height: 48px;
   text-align: left;
   font-family: var(--lk-ff);
-  transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
+  transition:
+    background 0.12s,
+    border-color 0.12s,
+    box-shadow 0.12s;
   border: 1px solid transparent;
   box-shadow: none;
 }

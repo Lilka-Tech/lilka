@@ -17,14 +17,7 @@ export function Row({ label, children }: RowProps) {
 
   return (
     <div className={styles.row}>
-      <Text
-        as="div"
-        title={normalizedLabel}
-        size={12}
-        weight={500}
-        tone="secondary"
-        className={styles.label}
-      >
+      <Text as="div" title={normalizedLabel} size={12} weight={500} tone="secondary" className={styles.label}>
         {normalizedLabel}
       </Text>
       <div className={styles.content}>{children}</div>

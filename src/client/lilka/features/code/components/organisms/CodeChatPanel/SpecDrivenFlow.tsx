@@ -31,7 +31,9 @@ const COLORS = {
 export function SpecDrivenFlow({ steps }: SpecDrivenFlowProps) {
   return (
     <div className={styles.root}>
-      <Text as="div" size={10} tone="muted" className={styles.label}>{uiText('code.agency.flow.647248')}</Text>
+      <Text as="div" size={10} tone="muted" className={styles.label}>
+        {uiText('code.agency.flow.647248')}
+      </Text>
       <Inline gap={4} align="center" wrap className={styles.flow}>
         {steps.map((step, i) => {
           const palette = COLORS[step.status];

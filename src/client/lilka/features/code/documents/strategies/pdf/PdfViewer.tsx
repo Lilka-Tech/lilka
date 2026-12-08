@@ -153,9 +153,7 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
           >
             <Icon name="Minus" size="sm" />
           </Button>
-          <Text
-            as="span" size={12} tone="secondary" className={styles.zoomLabel}
-          >
+          <Text as="span" size={12} tone="secondary" className={styles.zoomLabel}>
             {Math.round(scale * 100)}%
           </Text>
           <Button
@@ -193,22 +191,13 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
 
       <div className={styles.content}>
         {loading && (
-          <Inline
-            align="center"
-            justify="center"
-            className={styles.loadingState}
-          >
+          <Inline align="center" justify="center" className={styles.loadingState}>
             {uiText('code.loading.pdf.30c0da')}
           </Inline>
         )}
 
         {error && !loading && (
-          <Stack
-            gap={12}
-            align="center"
-            justify="center"
-            className={styles.errorState}
-          >
+          <Stack gap={12} align="center" justify="center" className={styles.errorState}>
             <span>
               {uiText('code.error.loading.pdf.7d5b12')} {error}
             </span>
@@ -222,11 +211,7 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
         {!loading && !error && (
           <Stack gap={16} align="center">
             {pageNumbers.map((pageNumber) => (
-              <canvas
-                key={pageNumber}
-                ref={(el) => registerCanvas(pageNumber, el)}
-                className={styles.pageCanvas}
-              />
+              <canvas key={pageNumber} ref={(el) => registerCanvas(pageNumber, el)} className={styles.pageCanvas} />
             ))}
           </Stack>
         )}

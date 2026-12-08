@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { historyPersonalCacheHash } from '../historyPersonalCache';
 import { HistoryCaptureControls } from './HistoryCaptureControls';
 import { HistoryOperations } from './HistoryOperations';
-import { Grid, Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './HistoryPanel.module.css';
 
 function FeatureSwitch({ checked, disabled, label, onChange }: { checked: boolean; disabled: boolean; label: string; onChange: (checked: boolean) => void }) {
@@ -91,21 +91,11 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
   return (
     <section className={styles.panel} aria-label={uiText('components.chronicles.and.computer.history.ef1eeb')}>
       <header className={styles.header}>
-        <Text
-          as="span"
-          size={10}
-          weight={700}
-          tone="accent"
-          className={styles.badge}
-        >
+        <Text as="span" size={10} weight={700} tone="accent" className={styles.badge}>
           {uiText(projectId ? 'history.controls.projectTimeline' : 'memories.history.timeline.label')}
         </Text>
         <strong className={styles.title}>{uiText('components.chronicles.and.computer.history.ef1eeb')}</strong>
-        <p
-          className={styles.description}
-        >
-          {uiText('memories.history.simple.description')}
-        </p>
+        <p className={styles.description}>{uiText('memories.history.simple.description')}</p>
       </header>
 
       {query.isLoading ? <InlineStatus>{uiText('memories.loading.settings.3be2d1')}</InlineStatus> : null}
@@ -123,24 +113,17 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
             {uiText('history.controls.disclosure')}
           </label>
           {!projectId ? <HistoryCaptureControls editable={editable} /> : null}
-          <div
-            className={styles.featureGrid}
-          >
+          <div className={styles.featureGrid}>
             {!projectId ? (
               <article className={styles.featureCard}>
                 <div className={styles.featureBody}>
-                  <span
-                    className={styles.featureGlyph}
-                    aria-hidden="true"
-                  >
+                  <span className={styles.featureGlyph} aria-hidden="true">
                     ◉
                   </span>
-                  <Text as="strong" size={14}>{uiText('components.computer.history.on.this.device.594c8f')}</Text>
-                  <p
-                    className={styles.featureCopy}
-                  >
-                    {uiText('memories.history.computer.help')}
-                  </p>
+                  <Text as="strong" size={14}>
+                    {uiText('components.computer.history.on.this.device.594c8f')}
+                  </Text>
+                  <p className={styles.featureCopy}>{uiText('memories.history.computer.help')}</p>
                 </div>
                 <FeatureSwitch
                   checked={setting.policy.enabled}
@@ -158,16 +141,13 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
 
             <article className={styles.featureCard}>
               <div className={styles.featureBody}>
-                <span
-                  className={styles.featureGlyph}
-                  aria-hidden="true"
-                >
+                <span className={styles.featureGlyph} aria-hidden="true">
                   ✦
                 </span>
-                <Text as="strong" size={14}>{uiText('projects.harness.chronicles.a1b2dd')}</Text>
-                <p
-                  className={styles.featureCopy}
-                >
+                <Text as="strong" size={14}>
+                  {uiText('projects.harness.chronicles.a1b2dd')}
+                </Text>
+                <p className={styles.featureCopy}>
                   {projectId ? uiText('memories.history.chronicles.project.help') : uiText('memories.history.chronicles.personal.help')}
                 </p>
               </div>
@@ -196,9 +176,7 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
           />
 
           <section aria-labelledby="personal-chronicles-title" className={styles.chroniclesSection}>
-            <Inline
-              gap={16} align="end" justify="between"
-            >
+            <Inline gap={16} align="end" justify="between">
               <Grid gap={4}>
                 <Text as="strong" id="personal-chronicles-title" size={15}>
                   {uiText('memories.history.recent.title')}
@@ -217,21 +195,10 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
             {chronicles.length ? (
               <div className={styles.chronicleList}>
                 {chronicles.map((item) => (
-                  <article
-                    key={item.id}
-                    className={styles.chronicleCard}
-                  >
-                    <time
-                      className={styles.chronicleDate}
-                    >
-                      {item.localDate}
-                    </time>
+                  <article key={item.id} className={styles.chronicleCard}>
+                    <time className={styles.chronicleDate}>{item.localDate}</time>
                     <Grid gap={6}>
-                      <p
-                        className={styles.chronicleSummary}
-                      >
-                        {item.summary}
-                      </p>
+                      <p className={styles.chronicleSummary}>{item.summary}</p>
                       <small className={styles.chronicleSources}>
                         {item.sources.length} {uiText('components.sources.task.638b79')} {item.taskId}
                       </small>
@@ -240,13 +207,8 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
                 ))}
               </div>
             ) : (
-              <Grid
-                padding={24}
-                className={styles.emptyGrid}
-              >
-                <div
-                  className={styles.emptyContent}
-                >
+              <Grid padding={24} className={styles.emptyGrid}>
+                <div className={styles.emptyContent}>
                   <span className={styles.emptyGlyph} aria-hidden="true">
                     ✦
                   </span>
@@ -256,10 +218,7 @@ function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; edita
             )}
 
             {offset > 0 || query.data?.nextOffset != null ? (
-              <Inline
-                as="nav" gap={10} align="center" justify="center"
-                aria-label={uiText('memories.history.recent.title')}
-              >
+              <Inline as="nav" gap={10} align="center" justify="center" aria-label={uiText('memories.history.recent.title')}>
                 <Button size="sm" variant="ghost" disabled={offset === 0 || query.isFetching} onClick={() => setOffset(Math.max(0, offset - 50))}>
                   {uiText('memories.previous.page.070728')}
                 </Button>

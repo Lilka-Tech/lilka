@@ -192,13 +192,15 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
             <Icon name="Menu" size="sm" />
           </Button>
         )}
-        <Text
-          as="span" size={13} weight={600} tone="default" className={styles.headerTitle}
-        >
+        <Text as="span" size={13} weight={600} tone="default" className={styles.headerTitle}>
           {agencyName || uiText('components.agency.0a20ba')}
         </Text>
-        <Text as="span" size={11} tone="muted" className={styles.headerVersion}>{currentVersionLabel}</Text>
-        <Text as="span" tone="muted" className={styles.headerMeta}>{getAgencyWorkflowMeta({ steps })}</Text>
+        <Text as="span" size={11} tone="muted" className={styles.headerVersion}>
+          {currentVersionLabel}
+        </Text>
+        <Text as="span" tone="muted" className={styles.headerMeta}>
+          {getAgencyWorkflowMeta({ steps })}
+        </Text>
         <div className={styles.spacer} />
       </div>
 
@@ -256,10 +258,14 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
           {/* Kanban columns */}
           <div className={styles.kanban}>
             {isLoading && steps.length === 0 && (
-              <Text as="div" tone="muted" className={styles.kanbanStatus}>{uiText('components.loading.bca482')}</Text>
+              <Text as="div" tone="muted" className={styles.kanbanStatus}>
+                {uiText('components.loading.bca482')}
+              </Text>
             )}
             {!isLoading && steps.length === 0 && (
-              <Text as="div" tone="muted" className={styles.kanbanStatus}>{uiText('chat.no.steps.defined.for.this.agency.351094')}</Text>
+              <Text as="div" tone="muted" className={styles.kanbanStatus}>
+                {uiText('chat.no.steps.defined.for.this.agency.351094')}
+              </Text>
             )}
             {columns.map((column) => (
               <RunColumn
@@ -397,12 +403,17 @@ interface MetricProps {
 function Metric({ label, value, dot, mono }: MetricProps) {
   return (
     <Stack gap={2} className={styles.metric}>
-      <Text as="div" tone="muted" className={styles.metricLabel}>{label}</Text>
+      <Text as="div" tone="muted" className={styles.metricLabel}>
+        {label}
+      </Text>
       <Inline gap={6} align="center">
         {dot && <Dot status={dot} aria-hidden />}
         <Text
-          as="span" size={14} weight={600} style={{
-            fontFamily: mono ? 'var(--lk-ff-mono)' : 'inherit'
+          as="span"
+          size={14}
+          weight={600}
+          style={{
+            fontFamily: mono ? 'var(--lk-ff-mono)' : 'inherit',
           }}
         >
           {value}
@@ -483,7 +494,9 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
       <div className={styles.drawer} role="dialog" aria-modal="true" aria-label={uiText('chat.step.execution.details.627296')}>
         <div className={styles.drawerHeader}>
           <div className={styles.drawerHeaderText}>
-            <Text as="div" size={13} weight={600} className={styles.wrapAnywhere}>{context.card.taskLabel}</Text>
+            <Text as="div" size={13} weight={600} className={styles.wrapAnywhere}>
+              {context.card.taskLabel}
+            </Text>
             <Text className={`lk-mono ${styles.wrapAnywhere}`} as="div" size={11} tone="muted">
               {context.card.shortId} {uiText('components.current.step.3fea51')} {context.card.stepName}
             </Text>
@@ -570,7 +583,9 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <Text as="div" weight={600} tone="subtle" className={styles.sectionTitle}>{title}</Text>
+      <Text as="div" weight={600} tone="subtle" className={styles.sectionTitle}>
+        {title}
+      </Text>
       {children}
     </div>
   );

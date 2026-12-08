@@ -100,7 +100,9 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, isLo
         </Stagger>
 
         {isLoading && filtered.length === 0 && (
-          <Text as="div" size={11} tone="muted" className={styles.loadingText}>{uiText('components.loading.bca482')}</Text>
+          <Text as="div" size={11} tone="muted" className={styles.loadingText}>
+            {uiText('components.loading.bca482')}
+          </Text>
         )}
 
         {!isLoading && filtered.length === 0 && <EmptyState icon="Agency" density="inline" title={emptyListMessage(variant, hasFilters)} role="status" />}

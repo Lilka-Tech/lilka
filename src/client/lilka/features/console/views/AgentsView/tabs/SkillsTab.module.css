@@ -258,24 +258,24 @@
   min-width: 0;
 }
 
-.modeOption[data-active='true'] {
+.modeOption[data-active="true"] {
   border-color: var(--lk-accent);
   background: var(--lk-accent-soft);
   color: var(--lk-fg);
 }
 
-.modeOption[data-active='false'] {
+.modeOption[data-active="false"] {
   border-color: var(--lk-border);
   background: var(--lk-bg-2);
   color: var(--lk-fg-3);
 }
 
-.modeOption[data-disabled='true'] {
+.modeOption[data-disabled="true"] {
   cursor: not-allowed;
   opacity: 0.65;
 }
 
-.modeOption[data-disabled='false'] {
+.modeOption[data-disabled="false"] {
   cursor: pointer;
   opacity: 1;
 }
@@ -285,11 +285,11 @@
   font-weight: 600;
 }
 
-.modeOptionLabel[data-active='true'] {
+.modeOptionLabel[data-active="true"] {
   color: var(--lk-fg);
 }
 
-.modeOptionLabel[data-active='false'] {
+.modeOptionLabel[data-active="false"] {
   color: var(--lk-fg-2);
 }
 

@@ -71,7 +71,7 @@ export function projectHarnessPath(projectId: string, options?: { section?: stri
   if (options?.section) {
     const sectionMap: Record<string, string> = {
       'harness-overview': 'resources/agents',
-      'harness-sharing-boundary': 'settings/general',
+      'harness-sharing-boundary': 'resources/general',
       'harness-agents': 'resources/agents',
       'harness-agencies': 'resources/agencies',
       'harness-tasks': 'resources/tasks',
@@ -81,8 +81,8 @@ export function projectHarnessPath(projectId: string, options?: { section?: stri
       'harness-browser': 'resources/browser',
       'harness-triggers': 'resources/triggers',
       'harness-improvements': 'resources/improvements',
-      'harness-settings': 'settings/general',
-      'harness-team': 'settings/general',
+      'harness-settings': 'resources/general',
+      'harness-team': 'resources/general',
     };
     sectionPath = sectionMap[options.section] ?? options.section;
   }

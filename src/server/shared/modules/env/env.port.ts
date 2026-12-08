@@ -28,9 +28,6 @@ const validationSchema = z.object({
   LILKA_AI_HISTORY_MAX_MESSAGES: z.coerce.number().int().min(0).default(40),
   LILKA_AI_HISTORY_CONTEXT_RESERVE_TOKENS: z.coerce.number().int().min(0).default(1024),
   LILKA_MCP_STDIO_ALLOWLIST: z.string().default('bun,bunx,node,npx'),
-  // Computer Use (desktop control). Disabled by default; the Electron main
-  // process sets the overlay bridge host/port/token when the feature is on.
-  LILKA_COMPUTER_USE_ENABLED: booleanFromEnv.default(false),
   LILKA_CURSOR_OVERLAY_HOST: z.string().default('127.0.0.1'),
   LILKA_CURSOR_OVERLAY_PORT: z.coerce.number().int().min(0).max(65_535).default(0),
   LILKA_CURSOR_OVERLAY_TOKEN: z.string().default(''),
@@ -43,6 +40,6 @@ export function validateEnvironment(config: Record<string, unknown>): Record<str
 
 export const EnvModule = ConfigModule.forRoot({
   isGlobal,
-  envFilePath: 'src/infrastructure/deploy/env/.env',
+  envFilePath: 'src/infrastructure/env/.env',
   validate: validateEnvironment,
 });

@@ -15,7 +15,9 @@
   width: min(280px, calc(100vw - 48px));
   background: var(--lk-panel);
   border: 1px solid color-mix(in srgb, var(--lk-border) 70%, var(--lk-fg) 12%);
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--lk-fg) 6%, transparent), var(--lk-sh-2);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--lk-fg) 6%, transparent),
+    var(--lk-sh-2);
 }
 
 .header {

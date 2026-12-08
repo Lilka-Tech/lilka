@@ -3,20 +3,14 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { INPUT_CLASS, TEXTAREA_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
+import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { isLilkaFreeConfigured } from '@/client/lilka/utils/lilka-free-setup.client';
 import { groupModelsForPicker } from '@/client/lilka/utils/model-picker-groups';
 import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
-import { Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './NewAgentDialog.module.css';
-
-
-
-
-
-
 
 export interface NewAgentDialogProps {
   onClose: () => void;
@@ -132,7 +126,15 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
           <Button size="sm" onClick={onClose} disabled={busy} type="button" className={styles.dialogButton}>
             {uiText('components.cancel.c111e0')}
           </Button>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} type="submit" form={formId} disabled={busy} className={styles.dialogButton}>
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<Icon name="Plus" size="sm" />}
+            type="submit"
+            form={formId}
+            disabled={busy}
+            className={styles.dialogButton}
+          >
             {busy ? uiText('console.creating.agent.257286') : uiText('agents.create.agent.ba3b25')}
           </Button>
         </>
@@ -205,7 +207,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
               value={selectedModelId}
               onChange={(event) => setSelectedModelId(event.target.value)}
               disabled={busy}
-                aria-label={uiText('projects.select.a.model.a1b2c4')}
+              aria-label={uiText('projects.select.a.model.a1b2c4')}
             >
               <option value="">{uiText('projects.select.a.model.a1b2c4')}</option>
               {modelGroups.map((group) => (
@@ -225,7 +227,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
               value={selectedAcpProviderId}
               onChange={(event) => setSelectedAcpProviderId(event.target.value)}
               disabled={busy}
-                aria-label={uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}
+              aria-label={uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}
             >
               <option value="">{uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}</option>
               {acpProviders.map((provider) => (
@@ -236,9 +238,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
             </select>
           ) : null}
           {backendKind === 'acp' && !acpProvidersQuery.isLoading && acpProviders.length === 0 ? (
-            <Text
-              as="span" size={11} tone="muted" leading={1.45}
-            >
+            <Text as="span" size={11} tone="muted" leading={1.45}>
               {uiText('console.no.acp.provider.configured.create.one.on.the.acp.41e373')}
             </Text>
           ) : null}
@@ -247,11 +247,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
         </div>
 
         {errorMessage && (
-          <Text
-            id="new-agent-dialog-error"
-            role="alert"
-            as="div" size={12} tone="err" leading={1.45} className={styles.error}
-          >
+          <Text id="new-agent-dialog-error" role="alert" as="div" size={12} tone="err" leading={1.45} className={styles.error}>
             {errorMessage}
           </Text>
         )}

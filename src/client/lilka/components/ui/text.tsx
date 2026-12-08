@@ -71,19 +71,7 @@ const LEADING_CLASS: Record<TextLeading, string> = {
   1.6: styles.leading16,
 };
 
-export function Text({
-  as: Comp = 'span',
-  size,
-  weight,
-  tone,
-  leading,
-  mono = false,
-  truncate = false,
-  className,
-  style,
-  children,
-  ...rest
-}: TextProps) {
+export function Text({ as: Comp = 'span', size, weight, tone, leading, mono = false, truncate = false, className, style, children, ...rest }: TextProps) {
   return (
     <Comp
       className={cn(

@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
-import { t as uiText } from '@/client/lilka/i18n';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './KnowledgeLabCreateDialog.module.css';
 
 interface KnowledgeLabCreateDialogProps {
@@ -11,10 +11,6 @@ interface KnowledgeLabCreateDialogProps {
   isPending: boolean;
   error: string | null;
 }
-
-
-
-
 
 export function KnowledgeLabCreateDialog({ onClose, onCreate, isPending, error }: KnowledgeLabCreateDialogProps) {
   const [name, setName] = useState('');
@@ -31,10 +27,7 @@ export function KnowledgeLabCreateDialog({ onClose, onCreate, isPending, error }
       footer={
         <div className={`${styles.btnRow} ${styles.fullWidth}`}>
           {error ? (
-            <Text
-              role="alert"
-              as="div" size={12} className={styles.errorText}
-            >
+            <Text role="alert" as="div" size={12} className={styles.errorText}>
               {error}
             </Text>
           ) : null}

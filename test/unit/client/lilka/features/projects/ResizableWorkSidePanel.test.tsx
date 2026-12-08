@@ -44,18 +44,18 @@ describe('side panel resize scheduling', () => {
       for (let x = 999; x >= 900; x--) document.dispatchEvent(new browser.PointerEvent('pointermove', { bubbles: true, clientX: x }) as unknown as Event);
     });
     expect(frames.size).toBe(1);
-    expect(separator.getAttribute('aria-valuenow')).toBe('360');
-    expect(localStorage.getItem('test-review-width')).toBe('360');
+    expect(separator.getAttribute('aria-valuenow')).toBe('340');
+    expect(localStorage.getItem('test-review-width')).toBe('340');
     await act(async () => {
       for (const [id, callback] of frames) {
         frames.delete(id);
         callback(16);
       }
     });
-    expect(panel.style.width).toBe('460px');
-    expect(document.body.style.getPropertyValue('--lk-right-sidebar-w')).toBe('460px');
+    expect(panel.style.width).toBe('440px');
+    expect(document.body.style.getPropertyValue('--lk-right-sidebar-w')).toBe('440px');
     await act(async () => document.dispatchEvent(new browser.PointerEvent('pointerup', { bubbles: true, clientX: 900 }) as unknown as Event));
-    expect(separator.getAttribute('aria-valuenow')).toBe('460');
-    expect(localStorage.getItem('test-review-width')).toBe('460');
+    expect(separator.getAttribute('aria-valuenow')).toBe('440');
+    expect(localStorage.getItem('test-review-width')).toBe('440');
   });
 });

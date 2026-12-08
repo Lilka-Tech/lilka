@@ -99,13 +99,12 @@ export function CognitiveOperationDetails({ event }: { event: CognitiveEvent }) 
   const presentation = cognitiveEventPresentation(event);
   if (!presentation) return null;
   return (
-    <dl
-      aria-label={copy('details')}
-      className={styles.details}
-    >
+    <dl aria-label={copy('details')} className={styles.details}>
       {presentation.fields.map((field) => (
         <Fragment key={field.key}>
-          <Text as="dt" tone="muted">{field.label}</Text>
+          <Text as="dt" tone="muted">
+            {field.label}
+          </Text>
           <dd className={styles.value}>{field.value}</dd>
         </Fragment>
       ))}

@@ -1,8 +1,8 @@
+import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ConversationMessageContentPart } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { Icon } from '../../atoms/Icon';
-import { Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './MessageContent.module.css';
 
 export type RenderableMessageContent = string | ConversationMessageContentPart[];
@@ -62,14 +62,7 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
         const media = part as MediaPart;
         const key = `${media.type}-${media.url ?? media.attachmentId ?? media.path ?? mediaName(media)}`;
         if (isImagePart(media) && media.dataUrl) {
-          return (
-            <img
-              key={key}
-              src={media.dataUrl}
-              alt={mediaName(media)}
-              className={styles.mediaImage}
-            />
-          );
+          return <img key={key} src={media.dataUrl} alt={mediaName(media)} className={styles.mediaImage} />;
         }
         const type = mediaType(media);
         const sizeLabel = typeof media.size === 'number' ? ` · ${(media.size / 1024).toFixed(1)} KB` : '';

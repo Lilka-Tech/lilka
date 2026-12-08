@@ -221,14 +221,13 @@
 .compactNavigation [role="alert"] {
   color: var(--lk-danger, #ef4444);
 }
-@container marketplace (max-width: 1200px) {
+@container marketplace (max-width: 980px) {
   .workspace [data-context-nav] {
     width: 80px !important;
     min-width: 80px !important;
   }
   .workspace [data-context-nav] [data-label] {
-    white-space: normal;
-    overflow-wrap: anywhere;
+    display: none;
   }
   .workspace [data-context-nav] [data-count] {
     display: none;

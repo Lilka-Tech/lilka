@@ -66,27 +66,14 @@ export function SubagentTopBar({
   const showSwitcher = menuItems.length > 0 && (onSelectSibling || onCreateSibling);
 
   return (
-    <div
-      data-testid="subagent-topbar"
-      className={styles.topBar}
-    >
+    <div data-testid="subagent-topbar" className={styles.topBar}>
       {onBack ? (
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label={uiText('sideChats.backToList')}
-          title={uiText('sideChats.backToList')}
-          className={styles.iconButton}
-        >
+        <button type="button" onClick={onBack} aria-label={uiText('sideChats.backToList')} title={uiText('sideChats.backToList')} className={styles.iconButton}>
           <Icon name="ChevL" size="sm" className={styles.icon14} />
         </button>
       ) : null}
 
-      <Text
-        data-testid="subagent-title"
-        title={title}
-        as="span" size={12} weight={600} className={styles.title}
-      >
+      <Text data-testid="subagent-title" title={title} as="span" size={12} weight={600} className={styles.title}>
         {title}
       </Text>
       {editableContext ? (
@@ -107,7 +94,10 @@ export function SubagentTopBar({
         <Text
           data-testid="subagent-history-access"
           data-shared={shared ? 'true' : 'false'}
-          as="span" size={11} tone="subtle" className={styles.historyAccess}
+          as="span"
+          size={11}
+          tone="subtle"
+          className={styles.historyAccess}
           title={label}
         >
           <Icon name="Layers" size="sm" className={styles.historyIcon} style={{ color: shared ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />

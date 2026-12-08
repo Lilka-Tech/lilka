@@ -1,26 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
-import { focusFirstMenuItem, rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Grid } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import harnessStyles from '@/client/lilka/features/projects/harness/HarnessEditorial.module.css';
+import { focusFirstMenuItem, rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { describeAgentCopy } from '@/client/lilka/utils/agentPresentation';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { encodeDotAgentsPackId, encodeDotAgentsToolId, parseDotAgentsPackId, parseDotAgentsToolId } from './editors/tools/dotagentsToolId';
+import styles from './WorkshopExplorer.module.css';
 import { WorkshopImportDialog } from './WorkshopImportDialog';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
-import { Grid } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
-import styles from './WorkshopExplorer.module.css';
 
 type ContextMenuState = {
   x: number;
@@ -726,13 +726,7 @@ function ToolExplorerList({
             { id: 'project', label: 'Projeto' },
           ] as const
         ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setScopeFilter(tab.id)}
-            className={styles.scopeButton}
-            data-active={scopeFilter === tab.id}
-          >
+          <button key={tab.id} type="button" onClick={() => setScopeFilter(tab.id)} className={styles.scopeButton} data-active={scopeFilter === tab.id}>
             {tab.label}
           </button>
         ))}
@@ -790,9 +784,7 @@ function ToolExplorerList({
 
           {grouped.standalone.length > 0 ? (
             <div>
-              <Text
-                as="div" size={10} weight={700} tone="muted" className={styles.standaloneLabel}
-              >
+              <Text as="div" size={10} weight={700} tone="muted" className={styles.standaloneLabel}>
                 {uiText('workshop.standaloneTools')}
               </Text>
               {grouped.standalone.map((tool) => {
@@ -840,7 +832,9 @@ function AgentExplorerList({
 }) {
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId }, { staleTime: 30_000 });
   const agents = useMemo(() => {
-    const all = agentsQuery.data ?? [];
+    // System agents are hook engines, not user resources: they never belong in
+    // the workshop list or its pickers.
+    const all = (agentsQuery.data ?? []).filter((agent) => agent.type !== 'system');
     if (!search.trim()) return all;
     const term = search.toLowerCase();
     return all.filter((a) => a.name.toLowerCase().includes(term) || (a.description ?? '').toLowerCase().includes(term));
@@ -1267,11 +1261,7 @@ function DeleteConfirmDialog({
           </div>
         ) : null}
         {isTool && !checkingDependencies && !dependencyError ? (
-          <div
-            role="group"
-            aria-label={uiText('workshop.removal.dependencies.e1f421')}
-            className={styles.dependencyList}
-          >
+          <div role="group" aria-label={uiText('workshop.removal.dependencies.e1f421')} className={styles.dependencyList}>
             {dependencyRows.map((row) => (
               <div key={row.ref}>
                 <strong>{row.name}</strong>

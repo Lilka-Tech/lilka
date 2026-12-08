@@ -112,7 +112,15 @@ function CommandPalette({ commands }: { commands: PaletteCommand[] }) {
   let lastGroup: string | null = null;
 
   return (
-    <Dialog open={isOpen} onClose={close} ariaLabel={uiText('commandPalette.title')} hideClose width={560} bodyClassName={styles.body} initialFocusRef={inputRef}>
+    <Dialog
+      open={isOpen}
+      onClose={close}
+      ariaLabel={uiText('commandPalette.title')}
+      hideClose
+      width={560}
+      bodyClassName={styles.body}
+      initialFocusRef={inputRef}
+    >
       <div className={styles.searchRow}>
         <Icon name="Search" size="sm" aria-hidden="true" />
         <input
@@ -208,11 +216,41 @@ export function DefaultCommandPaletteCommands() {
       navigate(path);
     };
     return [
-      { id: 'nav.projects', label: uiText('commandPalette.nav.projects'), group: uiText('commandPalette.group.navigate'), icon: 'FolderOpen', run: go('/projects', 'projects') },
-      { id: 'nav.console', label: uiText('commandPalette.nav.console'), group: uiText('commandPalette.group.navigate'), icon: 'Box', run: go(appModePath('console'), 'console') },
-      { id: 'nav.settings', label: uiText('commandPalette.nav.settings'), group: uiText('commandPalette.group.navigate'), icon: 'Settings', run: go(appModePath('settings'), 'settings') },
-      { id: 'nav.inbox', label: uiText('commandPalette.nav.inbox'), group: uiText('commandPalette.group.navigate'), icon: 'Bell', run: go(projectsHubPath('notifications'), 'inbox') },
-      { id: 'nav.marketplace', label: uiText('commandPalette.nav.marketplace'), group: uiText('commandPalette.group.navigate'), icon: 'Market', run: go(appModePath('marketplace'), 'marketplace') },
+      {
+        id: 'nav.projects',
+        label: uiText('commandPalette.nav.projects'),
+        group: uiText('commandPalette.group.navigate'),
+        icon: 'FolderOpen',
+        run: go('/projects', 'projects'),
+      },
+      {
+        id: 'nav.console',
+        label: uiText('commandPalette.nav.console'),
+        group: uiText('commandPalette.group.navigate'),
+        icon: 'Box',
+        run: go(appModePath('console'), 'console'),
+      },
+      {
+        id: 'nav.settings',
+        label: uiText('commandPalette.nav.settings'),
+        group: uiText('commandPalette.group.navigate'),
+        icon: 'Settings',
+        run: go(appModePath('settings'), 'settings'),
+      },
+      {
+        id: 'nav.inbox',
+        label: uiText('commandPalette.nav.inbox'),
+        group: uiText('commandPalette.group.navigate'),
+        icon: 'Bell',
+        run: go(projectsHubPath('notifications'), 'inbox'),
+      },
+      {
+        id: 'nav.marketplace',
+        label: uiText('commandPalette.nav.marketplace'),
+        group: uiText('commandPalette.group.navigate'),
+        icon: 'Market',
+        run: go(appModePath('marketplace'), 'marketplace'),
+      },
       { id: 'nav.logs', label: uiText('commandPalette.nav.logs'), group: uiText('commandPalette.group.navigate'), icon: 'List', run: go('/logs') },
       {
         id: 'appearance.toggle',
@@ -221,9 +259,20 @@ export function DefaultCommandPaletteCommands() {
         icon: theme === 'dark' ? 'Sun' : 'Moon',
         run: toggleTheme,
       },
-      { id: 'appearance.open', label: uiText('commandPalette.appearance.open'), group: uiText('commandPalette.group.appearance'), icon: 'Palette', run: go(personalSettingsPath('appearance'), 'settings') },
-      { id: 'settings.account', label: uiText('commandPalette.settings.account'), group: uiText('commandPalette.group.appearance'), icon: 'User', run: go(personalSettingsPath('account'), 'settings') },
-      { id: 'settings.memory', label: uiText('commandPalette.settings.memory'), group: uiText('commandPalette.group.appearance'), icon: 'Brain', run: go(personalSettingsPath('memory'), 'settings') },
+      {
+        id: 'appearance.open',
+        label: uiText('commandPalette.appearance.open'),
+        group: uiText('commandPalette.group.appearance'),
+        icon: 'Palette',
+        run: go(personalSettingsPath('appearance'), 'settings'),
+      },
+      {
+        id: 'settings.account',
+        label: uiText('commandPalette.settings.account'),
+        group: uiText('commandPalette.group.appearance'),
+        icon: 'User',
+        run: go(personalSettingsPath('account'), 'settings'),
+      },
     ];
   }, [navigate, setMode, theme, toggleTheme]);
 

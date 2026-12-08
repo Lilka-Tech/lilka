@@ -175,7 +175,7 @@ async function scriptHook(page: Page, route: string, owner: 'project' | 'agent',
   await expect(page.locator(`[data-hook-event-panel="${event}"]`)).toBeVisible();
   await expect(page.getByRole('textbox', { name: / args$/ }).last()).toHaveValue(JSON.stringify(args));
 }
-async function compressionHook(page: Page, route: string, owner: 'project' | 'user') {
+async function compressionHook(page: Page, route: string, owner: 'project' | 'user' | 'agent') {
   await page.goto(route);
   await page.getByRole('combobox', { name: 'When the Hook runs', exact: true }).selectOption('context_compression_before');
   await expect(page.locator('[data-hook-event-panel="context_compression_before"]')).toBeVisible();
@@ -249,15 +249,11 @@ test('UI creates, edits and executes the QA agency with subagency, parallel agen
     const final = graph.find((step) => step.name === 'Completed')!;
 
     const skill = await createAuditSkill(page, project.id);
-    const projectHooks = `/projects/${project.id}/harness/settings/hooks`;
-    for (const event of scriptEvents) await scriptHook(page, projectHooks, 'project', event, skill, [event, 'project']);
-    await compressionHook(page, projectHooks, 'project');
-    await scriptHook(page, `/projects/${project.id}/harness/workshop/agents/${agents[0]}/hooks`, 'agent', 'user_message_after', skill, [
-      'user_message_after',
-      'agent',
-    ]);
-    await compressionHook(page, '/settings/hooks', 'user');
-    await page.goto(projectHooks);
+    // Hooks are Agent-scoped: the Agent editor is the only Hook surface.
+    const agentHooks = `/projects/${project.id}/harness/workshop/agents/${agents[0]}/hooks`;
+    for (const event of scriptEvents) await scriptHook(page, agentHooks, 'agent', event, skill, [event, 'agent']);
+    await compressionHook(page, agentHooks, 'agent');
+    await page.goto(agentHooks);
     for (const event of ['run_cancel', 'subagent_start', 'subagent_stop', 'turn_interrupt']) {
       await page.getByRole('combobox', { name: 'When the Hook runs', exact: true }).selectOption(event);
       await expect(page.locator(`[data-hook-event-panel="${event}"]`)).toBeVisible();
@@ -265,7 +261,7 @@ test('UI creates, edits and executes the QA agency with subagency, parallel agen
       await expect(page.getByRole('alert')).toContainText('does not change the run');
     }
     const saved = await query<Array<{ event: string; actions: Array<{ kind: string; config: unknown }> }>>('hookConfigurationRouter.listHooks', {
-      owner: { type: 'project', id: project.id },
+      owner: { type: 'agent', id: agents[0] },
     });
     expect(saved.map((hook) => hook.event)).toEqual(expect.arrayContaining([...scriptEvents, 'context_compression_before']));
 
@@ -282,8 +278,7 @@ test('UI creates, edits and executes the QA agency with subagency, parallel agen
       .split('\n')
       .map((line) => JSON.parse(line));
     for (const event of ['session_start', 'session_end', 'user_message_before', 'user_message_after', 'agent_message_before', 'agent_message_after'])
-      expect(audit.some((item) => item.event === event && item.scope === 'project')).toBe(true);
-    expect(audit.some((item) => item.event === 'user_message_after' && item.scope === 'agent')).toBe(true);
+      expect(audit.some((item) => item.event === event && item.scope === 'agent')).toBe(true);
     expect(audit.every((item) => item.cwd === workspace && item.package === 'lilka-qa-workspace')).toBe(true);
 
     await agencyApi.registerStepFixture(prepare, sendTaskResponse('QA checklist', delegate));
@@ -404,26 +399,26 @@ test('parallel project steps complete with persisted session Hooks', async ({ pa
       await prerequisite('projectRouter.linkAgent', { projectId: project.id, agentId });
     await prerequisite('projectRouter.linkAgency', { projectId: project.id, agencyId: seed.agencyId });
     const skill = await createAuditSkill(page, project.id);
-    await scriptHook(page, `/projects/${project.id}/harness/settings/hooks`, 'project', 'session_start', skill, ['session_start', 'project']);
+    const agentHooks = `/projects/${project.id}/harness/workshop/agents/${seed.agentIds.A}/hooks`;
+    await scriptHook(page, agentHooks, 'agent', 'session_start', skill, ['session_start', 'agent']);
     const [template] = await query<Array<{ actions: Array<{ config: Record<string, unknown>; failurePolicy: unknown }> }>>(
       'hookConfigurationRouter.listHooks',
-      { owner: { type: 'project', id: project.id } },
+      { owner: { type: 'agent', id: seed.agentIds.A } },
     );
     for (const event of scriptEvents.filter((event) => event !== 'session_start')) {
       await prerequisite('hookConfigurationRouter.createHook', {
         draft: {
-          owner: { type: 'project', id: project.id },
+          owner: { type: 'agent', id: seed.agentIds.A },
           event,
           resolution: 'compose',
           enabled: true,
           order: 0,
           condition: null,
-          actions: [{ config: { ...template.actions[0].config, args: [event, 'project'] }, failurePolicy: template.actions[0].failurePolicy }],
+          actions: [{ config: { ...template.actions[0].config, args: [event, 'agent'] }, failurePolicy: template.actions[0].failurePolicy }],
         },
       });
     }
-    await compressionHook(page, `/projects/${project.id}/harness/settings/hooks`, 'project');
-    await compressionHook(page, '/settings/hooks', 'user');
+    await compressionHook(page, agentHooks, 'agent');
     await agencyApi.registerStepFixture(inner.stepIds.Inspect, sendTaskResponse('Child PASS', inner.stepIds.Finalizado, 'concluído'));
     await agencyApi.registerStepFixture(seed.stepIds.Prepare, sendTaskResponse('Prepared', seed.stepIds.Delegate));
     await agencyApi.registerStepFixture(seed.stepIds.One, textResponse('One PASS'));

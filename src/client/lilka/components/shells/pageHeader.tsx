@@ -111,9 +111,15 @@ export function PageHeader({ icon, title, description, actions, beforeTitle, chi
         {beforeTitle}
         <div style={pageTitleRowStyle}>
           {icon ? <Icon name={icon} size="md" className={styles.headerIcon} aria-hidden="true" /> : null}
-          <Text as="h1" size={14} weight={600} tone="default" leading={1.3} style={pageTitleStyle}>{title}</Text>
+          <Text as="h1" size={14} weight={600} tone="default" leading={1.3} style={pageTitleStyle}>
+            {title}
+          </Text>
         </div>
-        {description ? <Text as="p" size={12} tone="muted" leading={1.4} style={pageDescriptionStyle}>{description}</Text> : null}
+        {description ? (
+          <Text as="p" size={12} tone="muted" leading={1.4} style={pageDescriptionStyle}>
+            {description}
+          </Text>
+        ) : null}
         {children}
       </div>
       {actions ? <div style={pageHeaderActionsStyle}>{actions}</div> : null}

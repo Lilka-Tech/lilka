@@ -27,7 +27,7 @@
   font-family: var(--lk-ff);
 }
 
-.tab[data-active='true'] {
+.tab[data-active="true"] {
   color: var(--lk-fg);
   border-bottom-color: var(--lk-accent);
 }
@@ -98,12 +98,12 @@
   color: var(--lk-fg-3);
 }
 
-.badge[data-status='indexed'] {
+.badge[data-status="indexed"] {
   background: var(--lk-bg-success, #e8f5e9);
   color: var(--lk-fg-success, #2e7d32);
 }
 
-.badge[data-status='failed'] {
+.badge[data-status="failed"] {
   background: var(--lk-bg-danger, #fbe9e7);
   color: var(--lk-fg-danger, #c62828);
 }

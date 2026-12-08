@@ -48,6 +48,7 @@ import { ConversationSurface } from '@/server/shared/enums/conversations/convers
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { sanitizeGitBranchName, suggestBranchNameFromTitle } from '@/server/shared/helpers/git-branch.helper';
 import { useWorkspaceSurfaceActive } from '../projects/contexts/WorkspaceSurfaceActivityContext';
+import styles from './ChatPage.module.css';
 import { CHAT_CONTENT_MAX_WIDTH } from './chatLayout';
 import { AgencyConversationExecutionPanel } from './components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
 import type { ChatAction } from './components/ChatActionsMenu';
@@ -69,7 +70,6 @@ import { useUnreadCompletions } from './hooks/useUnreadCompletions';
 import { ensureProjectOpeningConversation, resolveProjectOpeningIntent, shouldBindProjectConversation } from './projectOpeningConversation';
 import { resolveLinkedConversation, shouldWaitForLinkedConversation } from './resolve-linked-conversation';
 import { uploadAttachments } from './uploadAttachments';
-import styles from './ChatPage.module.css';
 
 const mainClassName = 'flex-1 flex flex-col min-w-0 min-height-0';
 const paneChromeClassName = 'flex-1 flex flex-col min-h-0 min-w-0 relative';
@@ -82,6 +82,7 @@ type ChatAgent = {
   id: string;
   name: string;
   description?: string | null;
+  type?: string;
   acpProvider?: {
     id: string;
     name: string;
@@ -394,7 +395,8 @@ export function ChatPage({
     staleTime: CHAT_REFERENCE_DATA_STALE_TIME_MS,
   });
   const agents = useMemo(() => {
-    const globalAgents = (agentsQuery.data ?? []) as ChatAgent[];
+    // System agents are internal hook engines and are never chat targets.
+    const globalAgents = ((agentsQuery.data ?? []) as ChatAgent[]).filter((agent) => agent.type !== 'system');
     if (!projectScope) return globalAgents;
     return projectScope.linkedAgents as ChatAgent[];
   }, [agentsQuery.data, projectScope]);
@@ -1019,12 +1021,7 @@ export function ChatPage({
       }
       return (
         <ResizableWorkSidePanel resizeAriaLabel={uiText('work.resizeThreadsPanel')} storageKey={CHAT_INDEX_PANEL_WIDTH_KEY}>
-          <Stack
-            as="nav"
-            aria-label={uiText('work.threads')}
-            data-chat-conversation-index
-            className={styles.fillNav}
-          >
+          <Stack as="nav" aria-label={uiText('work.threads')} data-chat-conversation-index className={styles.fillNav}>
             {body}
           </Stack>
         </ResizableWorkSidePanel>
@@ -1131,7 +1128,7 @@ export function ChatPage({
   const mainColumnClassName = projectScope ? mainClassName : `${mainClassName} flex flex-col min-h-0`;
 
   return (
-    <WorkspaceShellOrFrame embedded={embeddedInWorkShell}>
+    <WorkspaceShellOrFrame embedded={embeddedInWorkShell} surface="work">
       {!hideContextNav && <ChatContextNav activeCategory={chatCategory} onCategoryChange={setInternalChatCategory} counts={categoryCounts} />}
       <div data-work-surface="chat" className={styles.workSurface}>
         {conversationListPlacement === 'left' ? (
@@ -1252,9 +1249,7 @@ export function NewChatWorktreeBasePicker({
   return (
     <div className={styles.pickerRoot}>
       {repositories.length > 1 ? (
-        <Text
-          as="label" tone="muted" className={styles.pickerLabel}
-        >
+        <Text as="label" tone="muted" className={styles.pickerLabel}>
           {uiText('chat.repository.074421')}
           <select
             className={`lk-select lk-control-compact ${styles.pickerSelect}`}
@@ -1274,9 +1269,7 @@ export function NewChatWorktreeBasePicker({
           </select>
         </Text>
       ) : null}
-      <Text
-        as="label" tone="muted" className={styles.pickerLabel}
-      >
+      <Text as="label" tone="muted" className={styles.pickerLabel}>
         {uiText('components.base.branch.1a0c3c')}
         {repositories.length === 1 ? ` · ${selectedRepository.repositoryRelativePath}` : ''}
         <select
@@ -1299,9 +1292,7 @@ export function NewChatWorktreeBasePicker({
           ))}
         </select>
       </Text>
-      <Text
-        as="label" tone="muted" className={styles.pickerLabel}
-      >
+      <Text as="label" tone="muted" className={styles.pickerLabel}>
         {uiText('chat.branch.name.5528c2')}
         <input
           className={`lk-input ${styles.branchInput}`}
@@ -1431,14 +1422,8 @@ function OptimisticSendingPane({ text, attachmentCount }: { text: string; attach
   const body = text || (attachmentCount > 0 ? uiText('chat.attachment.s.8f6131', { value0: attachmentCount }) : '');
   return (
     <Stack className={`lk-conversation-reading ${styles.optimisticRoot}`}>
-      <section
-        className={styles.optimisticScroller}
-        aria-label={uiText('chat.conversation.messages.0c3607')}
-      >
-        <div
-          className={styles.optimisticList}
-          style={{ maxWidth: CHAT_CONTENT_MAX_WIDTH }}
-        >
+      <section className={styles.optimisticScroller} aria-label={uiText('chat.conversation.messages.0c3607')}>
+        <div className={styles.optimisticList} style={{ maxWidth: CHAT_CONTENT_MAX_WIDTH }}>
           <Stack gap={6}>
             <UserMsg text={body} />
           </Stack>
@@ -1730,9 +1715,7 @@ export function ActiveChatPane({
 
   if (isAgencyConversation && conversationTargetId) {
     return (
-      <Stack
-        className={`${paneChromeClassName} ${styles.paneChrome}`}
-      >
+      <Stack className={`${paneChromeClassName} ${styles.paneChrome}`}>
         <AgencyConversationExecutionPanel
           agencyId={conversationTargetId}
           agencyName={resolvedTargetName}
@@ -1941,9 +1924,7 @@ function ActiveChatPaneWithChanges({
   const workspaceBlocked = requiresLocalWorkspace && localWorkspaceReadyFor !== conversation.id;
   const chatContent = (
     <div className={styles.chatColumn}>
-      <Stack
-        className={styles.chatStack}
-      >
+      <Stack className={styles.chatStack}>
         {isLoading && (
           <p role="status" className="px-5 py-2 text-sm text-center">
             {uiText('chat.history.loading')}
@@ -2118,13 +2099,7 @@ function ActiveChatPaneWithChanges({
     </div>
   );
 
-  return (
-    <Stack
-      className={`${paneChromeClassName} ${styles.paneChrome}`}
-    >
-      {chatContent}
-    </Stack>
-  );
+  return <Stack className={`${paneChromeClassName} ${styles.paneChrome}`}>{chatContent}</Stack>;
 }
 
 interface EmptyStateProps {
@@ -2180,16 +2155,11 @@ export function EmptyState({
   });
 
   return (
-    <Stack
-      className={`${paneChromeClassName} ${styles.paneChrome}`}
-    >
+    <Stack className={`${paneChromeClassName} ${styles.paneChrome}`}>
       {pendingSend ? (
         <OptimisticSendingPane text={pendingSend.text} attachmentCount={pendingSend.attachments.length} />
       ) : (
-        <div
-          className={`${emptyStateClassName} ${styles.emptyScroller}`}
-          aria-hidden="true"
-        />
+        <div className={`${emptyStateClassName} ${styles.emptyScroller}`} aria-hidden="true" />
       )}
 
       <ChatComposer

@@ -34,6 +34,12 @@ const definition = (
   ...overrides,
 });
 
+/**
+ * One preset per distinct visual family. The static CSS renderer collapses
+ * several effect names into the same drawing, so keeping them all only produced
+ * near-identical cards in Appearance settings. Each family below differs in
+ * pattern, density, opacity and color usage.
+ */
 export const BUILTIN_BACKGROUND_PRESETS: readonly Preset[] = [
   {
     name: 'Sem efeito',
@@ -44,101 +50,34 @@ export const BUILTIN_BACKGROUND_PRESETS: readonly Preset[] = [
     name: DEFAULT_ACTIVE_BACKGROUND_NAME,
     description: 'Fundo pessoal padrão do Lilka — pontos sutis nas cores do tema ativo.',
     definition: definition('dots', 'static', 'css', themeColors(3), {
-      opacity: 0.16,
-      scale: 18,
+      opacity: 0.14,
+      scale: 16,
       speed: 0,
     }),
   },
   {
-    name: 'Pontos sutis',
-    description: 'Uma malha discreta de pontos.',
-    definition: definition('dots', 'static', 'css', ['var(--lk-accent)'], { opacity: 0.16, scale: 18, speed: 0 }),
-  },
-  {
     name: 'Grade técnica',
-    description: 'Grade regular para o workspace.',
-    definition: definition('grid', 'static', 'css', ['var(--lk-accent)'], { opacity: 0.11, speed: 0 }),
+    description: 'Grade regular e mais aberta para o workspace.',
+    definition: definition('grid', 'static', 'css', themeColors(2), { opacity: 0.09, scale: 32, speed: 0 }),
   },
   {
     name: 'Linhas',
-    description: 'Linhas horizontais suaves.',
-    definition: definition('lines', 'static', 'css', ['var(--lk-accent)'], { opacity: 0.12, scale: 20, speed: 0 }),
+    description: 'Linhas horizontais espaçadas.',
+    definition: definition('lines', 'static', 'css', ['var(--lk-accent-2)'], { opacity: 0.12, scale: 22, speed: 0 }),
   },
   {
     name: 'Noise',
-    description: 'Textura granular de baixa intensidade.',
-    definition: definition('noise', 'static', 'css', ['var(--lk-accent)'], { opacity: 0.08, scale: 32, speed: 0 }),
+    description: 'Textura granular fina de baixa intensidade.',
+    definition: definition('noise', 'static', 'css', ['var(--lk-accent)'], { opacity: 0.07, scale: 28, speed: 0 }),
   },
   {
-    name: 'Aurora (React Bits)',
-    description: 'Faixas WebGL suaves do catálogo React Bits.',
-    definition: definition('rb-aurora', 'ambient', 'react-bits', themeColors(3), {
-      opacity: 0.38,
+    name: 'Aurora',
+    description: 'Gradiente ambiente amplo nas cores do tema, com posição própria por superfície.',
+    definition: definition('aurora', 'ambient', 'css', themeColors(3), {
+      opacity: 0.28,
+      scale: 64,
       speed: 0.18,
       intensity: 0.55,
-    }),
-  },
-  {
-    name: 'Soft Aurora (React Bits)',
-    description: 'Aurora mais difusa, reage ao ponteiro.',
-    definition: definition('rb-soft-aurora', 'ambient', 'react-bits', themeColors(3), {
-      opacity: 0.45,
-      reactive: true,
-      intensity: 0.6,
-      speed: 0.2,
-    }),
-  },
-  {
-    name: 'Partículas WebGL (React Bits)',
-    description: 'Campo de partículas 3D leve com hover opcional.',
-    definition: definition('rb-particles', 'ambient', 'react-bits', themeColors(3), {
-      opacity: 0.32,
-      reactive: true,
-      intensity: 0.5,
-      scale: 36,
-      speed: 0.2,
-    }),
-  },
-  {
-    name: 'Plasma (React Bits)',
-    description: 'Plasma fluido com brilho reativo.',
-    definition: definition('rb-plasma', 'ambient', 'react-bits', ['var(--lk-accent)'], {
-      opacity: 0.5,
-      reactive: true,
-      speed: 0.28,
-    }),
-  },
-  {
-    name: 'Grainient (React Bits)',
-    description: 'Gradiente granulado em movimento lento.',
-    definition: definition('rb-grainient', 'ambient', 'react-bits', themeColors(3), {
-      opacity: 0.55,
-      intensity: 0.65,
-      speed: 0.15,
-    }),
-  },
-  {
-    name: 'Raios (React Bits)',
-    description: 'Feixes de luz volumétricos a partir do topo.',
-    definition: definition('rb-light-rays', 'ambient', 'react-bits', ['var(--lk-accent)'], {
-      opacity: 0.28,
-      reactive: true,
-      intensity: 0.7,
-      speed: 0.22,
-    }),
-  },
-  {
-    name: 'Ondas (React Bits)',
-    description: 'Linhas onduladas em canvas 2D.',
-    definition: definition('rb-waves', 'ambient', 'react-bits', ['var(--lk-accent)'], { opacity: 0.22, scale: 28, speed: 0.2 }),
-  },
-  {
-    name: 'Threads (React Bits)',
-    description: 'Fios luminosos WebGL; segue o mouse quando reativo.',
-    definition: definition('rb-threads', 'ambient', 'react-bits', ['var(--lk-accent)'], {
-      opacity: 0.35,
-      reactive: true,
-      speed: 0.25,
     }),
   },
 ] as const;

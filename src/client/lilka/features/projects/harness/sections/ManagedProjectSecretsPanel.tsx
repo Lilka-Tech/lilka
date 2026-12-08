@@ -1,12 +1,12 @@
 import { hashKey } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { useSubscription } from '@/client/lilka/features/billing/useSubscription';
 import { useProjectMembership } from '@/client/lilka/features/projects/hooks/useProjectMembership';
 import { t } from '@/client/lilka/i18n';
 import { apiTrpc } from '@/client/lilka/service';
-import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 
 /** Remote values travel only through the authenticated API, never through agent/tool arguments. */
 export function ManagedProjectSecretsPanel({ remoteProjectId }: { remoteProjectId: string }) {
@@ -84,7 +84,10 @@ function ScopedManagedSecrets({ remoteProjectId, principal, tenantId }: { remote
     <Grid
       className="lk-managed-secrets"
       aria-label={t('remote.secrets.title')}
-      as="section" columns={1} gap={12} style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0, overflowWrap: 'anywhere' }}
+      as="section"
+      columns={1}
+      gap={12}
+      style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0, overflowWrap: 'anywhere' }}
     >
       <style>{`
         .lk-managed-secrets form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; min-width: 0; }
@@ -147,7 +150,10 @@ function ScopedManagedSecrets({ remoteProjectId, principal, tenantId }: { remote
               setName('');
             });
           }}
-          as="form" gap={8} align="stretch" wrap
+          as="form"
+          gap={8}
+          align="stretch"
+          wrap
         >
           <label>
             {t('secrets.name')}

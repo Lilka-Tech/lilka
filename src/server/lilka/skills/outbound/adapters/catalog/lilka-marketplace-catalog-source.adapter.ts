@@ -6,6 +6,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import { MarketplaceCatalogEntrySchema, resolveMarketplaceCatalogEntry } from '@/server/lilka/marketplace-catalog/domain/marketplace-catalog.schema';
 import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
+import { resolveMarketplaceCatalogSource } from '@/server/shared/marketplace/marketplace-catalog-source';
 import { MARKETPLACE_SKILLS_INDEX_URL } from '@/server/shared/marketplace/marketplace-repository.constants';
 import type { SkillCatalogSearchOptions, SkillCatalogSourceContract } from '../../../domain/contracts/skill-catalog-source.contract';
 import { RemoteSkillImportService } from '../../../domain/services/remote-skill-import.service';
@@ -43,7 +44,6 @@ type EntryV1 = z.infer<typeof EntryV1Schema>;
 @Injectable()
 export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceContract {
   readonly source = 'lilka-marketplace' as const;
-  private readonly indexUrl = process.env.LILKA_MARKETPLACE_INDEX_URL ?? MARKETPLACE_SKILLS_INDEX_URL;
   private readonly cachePath = path.join(resolveLilkaDataDirectory(), 'marketplace-cache', 'skills.json');
 
   constructor(
@@ -104,13 +104,20 @@ export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceC
   }
 
   private async loadIndex(): Promise<Array<EntryV1 & { downloads?: number }>> {
+    const { url: indexUrl, localRoot } = await resolveMarketplaceCatalogSource(MARKETPLACE_SKILLS_INDEX_URL, 'skills');
+    // Development reads the catalog from this repository instead of the branch.
+    if (localRoot) {
+      const body = await fs.promises.readFile(path.join(localRoot, 'catalog', 'skills.json'), 'utf8');
+      const index = IndexSchema.parse(JSON.parse(body));
+      return index.entries.map((entry) => this.normalizeEntry(entry));
+    }
     await fs.promises.mkdir(path.dirname(this.cachePath), { recursive: true });
     const cached = await this.readCache();
     try {
-      const resolvedUrl = await resolveMarketplaceCatalogRevision(this.indexUrl);
+      const resolvedUrl = await resolveMarketplaceCatalogRevision(indexUrl);
       const response = await fetch(resolvedUrl, {
         signal: AbortSignal.timeout(15_000),
-        headers: resolvedUrl === this.indexUrl && cached?.etag ? { 'if-none-match': cached.etag } : undefined,
+        headers: resolvedUrl === indexUrl && cached?.etag ? { 'if-none-match': cached.etag } : undefined,
       });
       if (response.status === 304 && cached) return cached.entries;
       if (!response.ok) throw new Error(`HTTP ${response.status}`);

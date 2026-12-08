@@ -2,12 +2,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { ResourceExplorer, ResourceListItem } from '@/client/lilka/components/shells/ResourceExplorer';
 import { editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { Text } from '@/client/lilka/components/ui/text';
 import { KnowledgeLabCreateDialog } from '@/client/lilka/features/console/views/KnowledgeLabsView/KnowledgeLabCreateDialog';
 import { KnowledgeLabDetail } from '@/client/lilka/features/console/views/KnowledgeLabsView/KnowledgeLabDetail';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './HarnessKnowledgeContent.module.css';
 
 type LabSummary = {
@@ -133,9 +133,13 @@ export function HarnessKnowledgeContent() {
           {selectedLab ? (
             <div className={`${editorialStyles.paneBody} ${styles.paneBodyPadded}`}>
               <div className={styles.detailHeader}>
-                <Text as="h2" size={15} weight={700} tone="default" className={styles.title}>{selectedLab.name}</Text>
+                <Text as="h2" size={15} weight={700} tone="default" className={styles.title}>
+                  {selectedLab.name}
+                </Text>
                 {selectedLab.description ? (
-                  <Text as="p" size={12} tone="muted" leading={1.45} className={styles.description}>{selectedLab.description}</Text>
+                  <Text as="p" size={12} tone="muted" leading={1.45} className={styles.description}>
+                    {selectedLab.description}
+                  </Text>
                 ) : (
                   <Text as="p" size={12} tone="muted" leading={1.45} className={styles.description}>
                     {uiText('components.manage.this.knowledge.lab.s.sources.notes.and.artifacts.1457ef')}

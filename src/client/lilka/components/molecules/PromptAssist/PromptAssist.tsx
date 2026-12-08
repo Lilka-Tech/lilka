@@ -225,7 +225,13 @@ export function PromptAssistPanel({
   const activeOptionId = activeIndex >= 0 && activeIndex < options.length ? `${optionIdPrefix}-${activeIndex}` : undefined;
   if (options.length === 0) return null;
   return (
-    <div className={styles.panel} role="listbox" aria-label={uiText('components.prompt.suggestions.621a42')} aria-activedescendant={activeOptionId} tabIndex={-1}>
+    <div
+      className={styles.panel}
+      role="listbox"
+      aria-label={uiText('components.prompt.suggestions.621a42')}
+      aria-activedescendant={activeOptionId}
+      tabIndex={-1}
+    >
       {options.map((option, index) => {
         const description = option.description ? `, ${option.description}` : '';
         const isActive = index === activeIndex;
@@ -245,15 +251,15 @@ export function PromptAssistPanel({
               if (isDisabled) return;
               onSelect(option);
             }}
-            className={styles.item} style={{ background: isActive && !isDisabled ? 'var(--lk-accent-soft)' : 'transparent', color: isActive && !isDisabled ? 'var(--lk-accent)' : 'var(--lk-fg)', cursor: isDisabled ? 'default' : 'pointer' }}
+            className={styles.item}
+            style={{
+              background: isActive && !isDisabled ? 'var(--lk-accent-soft)' : 'transparent',
+              color: isActive && !isDisabled ? 'var(--lk-accent)' : 'var(--lk-fg)',
+              cursor: isDisabled ? 'default' : 'pointer',
+            }}
           >
             {option.kind === 'file' ? (
-              <FileSystemIconGlyph
-                icon={option.icon}
-                resolvedIcon={option.resolvedIcon}
-                isDirectory={option.isDirectory ?? false}
-                color="var(--lk-accent)"
-              />
+              <FileSystemIconGlyph icon={option.icon} resolvedIcon={option.resolvedIcon} isDirectory={option.isDirectory ?? false} color="var(--lk-accent)" />
             ) : (
               <Icon name={iconForKind(option.kind)} size="sm" className={styles.accentIcon} />
             )}
@@ -262,10 +268,7 @@ export function PromptAssistPanel({
                 {option.label}
               </Text>
               {option.description && (
-                <span
-                  dir="auto"
-                  className={styles.optionDescription} style={{ color: isActive && !isDisabled ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }}
-                >
+                <span dir="auto" className={styles.optionDescription} style={{ color: isActive && !isDisabled ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }}>
                   {option.description}
                 </span>
               )}

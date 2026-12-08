@@ -37,10 +37,7 @@ export function Toggle({ on, onChange, disabled, label, helpText, ariaLabel }: T
         className={styles.track}
         style={{ background: on ? 'var(--lk-accent)' : 'var(--lk-border-strong)', transition: reduced ? 'none' : 'background .15s' }}
       >
-        <span
-          className={styles.thumb}
-          style={{ left: on ? 14 : 2, transition: reduced ? 'none' : 'left .15s' }}
-        />
+        <span className={styles.thumb} style={{ left: on ? 14 : 2, transition: reduced ? 'none' : 'left .15s' }} />
       </span>
     </button>
   );
@@ -51,8 +48,16 @@ export function Toggle({ on, onChange, disabled, label, helpText, ariaLabel }: T
     <Inline gap={6}>
       {control}
       <Stack gap={2} className={styles.labelStack}>
-        {label ? <Text as="span" size={12} weight={600} tone="default">{label}</Text> : null}
-        {helpText ? <Text as="span" size={11} tone="muted" leading={1.35}>{helpText}</Text> : null}
+        {label ? (
+          <Text as="span" size={12} weight={600} tone="default">
+            {label}
+          </Text>
+        ) : null}
+        {helpText ? (
+          <Text as="span" size={11} tone="muted" leading={1.35}>
+            {helpText}
+          </Text>
+        ) : null}
       </Stack>
     </Inline>
   );

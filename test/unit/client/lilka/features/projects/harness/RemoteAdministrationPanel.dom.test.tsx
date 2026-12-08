@@ -119,11 +119,8 @@ it('uses authenticated desktop administration without credential arguments, resp
     calls.length = 0;
     await render();
     expect(calls).toEqual([]);
-    const details = host.querySelector('details')!;
-    await act(async () => {
-      details.open = true;
-      details.dispatchEvent(new browser.Event('toggle'));
-    });
+    const header = [...host.querySelectorAll('button')].find((item) => item.textContent?.includes('Cloud execution and webhooks'))!;
+    await act(async () => header.click());
     await flush();
     await click('Credential maintenance');
     expect(host.textContent).toContain('Cleanup failures');

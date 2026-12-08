@@ -1,12 +1,12 @@
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { t as uiText } from '@/client/lilka/i18n';
-import { marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel } from './marketplaceTypes';
-import type { ListingSummary } from './types';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './MarketCard.module.css';
+import { marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel } from './marketplaceTypes';
+import type { ListingSummary } from './types';
 
 type MarketCardItem = ListingSummary & {
   sourceLabel?: string;
@@ -59,11 +59,7 @@ export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps
   return (
     <article className={styles.card} aria-label={uiText('console.marketplace.item.12f59d', { value0: item.title })}>
       <div className={styles.header}>
-        <Chip
-          tone={item.type === 'agency' ? 'accent' : 'default'}
-          leftIcon={<Icon name={kindIcon(item.type)} size="sm" />}
-          className={styles.typeChip}
-        >
+        <Chip tone={item.type === 'agency' ? 'accent' : 'default'} leftIcon={<Icon name={kindIcon(item.type)} size="sm" />} className={styles.typeChip}>
           {kindLabel(item.type)}
         </Chip>
         <div className={styles.spacer} />
@@ -87,7 +83,9 @@ export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps
       </div>
       {!compact && item.type === 'agency' && (
         <Panel as="div" tone="muted" radius={6} className={styles.panelNote}>
-          <Text as="span" size={11} tone="muted">{uiText('console.open.the.preview.to.inspect.the.steps.declared.by.66b110')}</Text>
+          <Text as="span" size={11} tone="muted">
+            {uiText('console.open.the.preview.to.inspect.the.steps.declared.by.66b110')}
+          </Text>
         </Panel>
       )}
       {!compact && (item.type === 'theme' || item.type === 'iconTheme') && (

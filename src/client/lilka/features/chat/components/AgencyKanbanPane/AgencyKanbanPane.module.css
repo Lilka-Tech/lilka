@@ -165,13 +165,13 @@
   flex-shrink: 0;
 }
 
-.paneTabButton[data-active='true'] {
+.paneTabButton[data-active="true"] {
   border-bottom: 2px solid var(--lk-accent);
   color: var(--lk-fg);
   font-weight: 600;
 }
 
-.paneTabButton[data-active='false'] {
+.paneTabButton[data-active="false"] {
   border-bottom: 2px solid transparent;
   color: var(--lk-fg-3);
   font-weight: 500;

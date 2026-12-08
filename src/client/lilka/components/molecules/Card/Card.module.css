@@ -76,7 +76,7 @@
 }
 
 .chevronIcon {
-  transition: transform .15s ease;
+  transition: transform 0.15s ease;
 }
 
 .titleButton {

@@ -1,10 +1,10 @@
 import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle as sharedInputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { WorkBrowserFavoritesDropdown } from './WorkBrowserFavoritesDropdown';
 import { collectWorkBrowserBookmarkEntries, readWorkBrowserFavorites, type WorkBrowserFavoritesSnapshot } from './workBrowserFavoritesStorage';
-import { Inline } from '@/client/lilka/components/ui/layout';
 
 const compactIconButtonStyle: CSSProperties = {
   width: 26,

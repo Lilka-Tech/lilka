@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import shellStyles from './editorialShells.module.css';
 import styles from './ResourceExplorer.module.css';
-import { Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 
 // --- Types ---
 
@@ -59,7 +59,13 @@ export function ResourceExplorer({
       data-resource-explorer
     >
       <div className={editorial ? `${styles.headerBase} ${shellStyles.explorerHeader}` : `${styles.headerBase} ${styles.header}`}>
-        <Text as="span" size={12} weight={700} tone="secondary" className={editorial ? `${styles.headerTitle} ${shellStyles.explorerTitle}` : styles.headerTitle}>
+        <Text
+          as="span"
+          size={12}
+          weight={700}
+          tone="secondary"
+          className={editorial ? `${styles.headerTitle} ${shellStyles.explorerTitle}` : styles.headerTitle}
+        >
           {icon && <Icon name={icon as IconName} size="sm" />}
           {title}
           {count !== undefined && (
@@ -168,7 +174,11 @@ export function ResourceListItem({ id, name, description, isActive, onSelect, ba
 
             {name || uiText('components.unnamed.54e5aa')}
           </Text>
-          {description && <Text as="span" size={11} tone="muted" leading={1.3} className={styles.itemMeta}>{description}</Text>}
+          {description && (
+            <Text as="span" size={11} tone="muted" leading={1.3} className={styles.itemMeta}>
+              {description}
+            </Text>
+          )}
         </>
       )}
       {!editorial && (badges?.length || trailing) && (

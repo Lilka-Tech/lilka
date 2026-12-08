@@ -1,17 +1,17 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
-import { Text } from '@/client/lilka/components/ui/text';
 
 type Command = { id: string; name: string; description: string; inputTemplate?: string | null };
 
@@ -122,12 +122,7 @@ export function HarnessCommandsContent() {
         />
       ) : null}
       {!commandsQuery.isLoading && commands.length > 0 ? (
-        <EditorialPanel
-          eyebrow="Atalhos Registrados"
-          title={uiText('harness.commands.title')}
-          badge={<Chip className="lk-mono">{commands.length}</Chip>}
-          flush
-        >
+        <EditorialPanel eyebrow="Atalhos Registrados" title={uiText('harness.commands.title')} badge={<Chip className="lk-mono">{commands.length}</Chip>} flush>
           <div className={editorialStyles.rowList}>
             {commands.map((command) => {
               const isEditing = editing?.id === command.id;
@@ -157,7 +152,9 @@ export function HarnessCommandsContent() {
                         <Icon name="Terminal" style={{ width: 13, height: 13, color: 'var(--lk-fg-3)', flexShrink: 0 }} />
                         <span className={editorialStyles.rowItemTitle}>/{command.name}</span>
                       </div>
-                      <Text as="span" size={12} tone="muted" leading={1.45}>{command.description}</Text>
+                      <Text as="span" size={12} tone="muted" leading={1.45}>
+                        {command.description}
+                      </Text>
                     </div>
                   )}
                   <div className={editorialStyles.inlineActions}>

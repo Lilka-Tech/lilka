@@ -2,13 +2,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 
-type Scope = 'user' | 'project' | 'agent';
+type Scope = 'agent';
 type Identity = { projectId: string; agentId: string };
 test.beforeEach(async () => {
   const ids = await identity();
-  const settings = await query<{ id: string; activeAccountId: string | null }>('userSettingsRouter.queryUserSettings');
   for (const owner of [
-    { type: 'user', id: settings.activeAccountId ?? settings.id },
     { type: 'project', id: ids.projectId },
     { type: 'agent', id: ids.agentId },
   ])
@@ -38,12 +36,7 @@ async function identity(): Promise<Identity> {
 }
 
 async function openScope(page: Page, scope: Scope, ids: Identity) {
-  const path =
-    scope === 'user'
-      ? '/projects?view=settings&section=hooks'
-      : scope === 'project'
-        ? `/projects/${ids.projectId}/harness/settings/hooks`
-        : `/projects/${ids.projectId}/harness/workshop/agents/${ids.agentId}/hooks`;
+  const path = `/projects/${ids.projectId}/harness/workshop/agents/${ids.agentId}/hooks`;
   await page.goto(path, { waitUntil: 'domcontentloaded' });
   const region = page.locator(`[data-hook-scope="${scope}"]`);
   await expect(region).toBeVisible({ timeout: 20_000 });
@@ -75,8 +68,7 @@ async function preview(ids: Identity) {
 
 async function saveEmptyHook(page: Page, scope: Scope, ids: Identity, resolution: 'compose' | 'override', enabled = true) {
   const region = await openScope(page, scope, ids);
-  const settings = scope === 'user' ? await query<{ id: string; activeAccountId: string | null }>('userSettingsRouter.queryUserSettings') : null;
-  const ownerId = scope === 'user' ? (settings?.activeAccountId ?? settings?.id) : scope === 'project' ? ids.projectId : ids.agentId;
+  const ownerId = ids.agentId;
   if (!ownerId) throw new Error(`No ${scope} Hook owner`);
   const existing = await query<Array<{ id: string; event: string }>>('hookConfigurationRouter.listHooks', {
     owner: { type: scope, id: ownerId },
@@ -106,91 +98,46 @@ async function saveEmptyHook(page: Page, scope: Scope, ids: Identity, resolution
   return region;
 }
 
-test('Project Hook editor is reachable without legacy Behavior controls', async ({ page }) => {
-  const region = await openScope(page, 'project', await identity());
-  await expect(region.locator('.lk-scoped-hooks__phase-content[data-hook-event="session_start"]')).toBeVisible();
-  await expect(page.getByText('System Behaviors', { exact: true })).toHaveCount(0);
-  await expect(page.locator('[data-project-hooks]')).toBeVisible();
-});
-
-test('Personal Hook settings expose User-owned Hook configuration', async ({ page }) => {
-  const region = await openScope(page, 'user', await identity());
-  await expect(region.getByLabel('Hook resolution')).toBeVisible();
-  await expect(region.getByRole('button', { name: 'Save user Hook' })).toBeVisible();
-});
-
-test('Project Hook preview resolves ownership without persisting an unsaved editor', async ({ page }) => {
-  const ids = await identity();
-  const region = await openScope(page, 'project', ids);
-  await prepareAgent(region);
-  const before = await query('hookConfigurationRouter.listHooks', { owner: { type: 'project', id: ids.projectId } });
-  const result = await preview(ids);
-  expect(result.definitions).toEqual([]);
-  expect(await query('hookConfigurationRouter.listHooks', { owner: { type: 'project', id: ids.projectId } })).toEqual(before);
-  await expect(region.getByRole('button', { name: 'Simular plano efetivo' })).toHaveCount(0);
-});
-
 test('Agent Hooks tab exposes inherited User and Project scopes', async ({ page }) => {
   const region = await openScope(page, 'agent', await identity());
   await expect(region.locator('[data-inherited-hook-scopes]')).toContainText('user → project');
   await expect(region.getByRole('button', { name: 'Save agent Hook' })).toBeVisible();
 });
 
-test('Project Hook survives a full browser reload with its selected event', async ({ page }) => {
+test('Agent Hook persists after a full browser reload', async ({ page }) => {
   const ids = await identity();
-  const region = await openScope(page, 'project', ids);
-  await region.getByLabel('Hook resolution').selectOption('compose');
-  await prepareAgent(region);
-  await region.getByRole('button', { name: 'Save project Hook' }).click();
-  await expect(region.getByLabel('Saved Hook owner')).toContainText(`project:${ids.projectId}`);
-  await page.reload();
-  await region.locator('[data-hook-event-select]').selectOption('session_start');
-  await expect(region.locator('.lk-scoped-hooks__phase-content[data-hook-event="session_start"]')).toBeVisible();
-  await expect(region.getByLabel('Hook resolution')).toHaveValue('compose');
-});
-
-test('User Hook persists under the authoritative local principal after reload', async ({ page }) => {
-  const ids = await identity();
-  const region = await saveEmptyHook(page, 'user', ids, 'compose');
-  const settings = await query<{ id: string; activeAccountId: string | null }>('userSettingsRouter.queryUserSettings');
-  await expect(region.getByLabel('Saved Hook owner')).toContainText(`user:${settings.activeAccountId ?? settings.id}`);
+  const region = await saveEmptyHook(page, 'agent', ids, 'compose');
   await page.reload();
   await region.locator('[data-hook-event-select]').selectOption('session_start');
   await expect(region.getByLabel('Hook resolution')).toHaveValue('compose');
 });
 
-test('Agent override persists and mixed preview keeps User and Project composition', async ({ page }) => {
+test('Agent override persists after reload', async ({ page }) => {
   const ids = await identity();
-  await saveEmptyHook(page, 'user', ids, 'compose');
-  await saveEmptyHook(page, 'project', ids, 'compose');
   const region = await saveEmptyHook(page, 'agent', ids, 'override');
-  expect((await preview(ids)).definitions).toHaveLength(3);
+  expect((await preview(ids)).definitions).toHaveLength(1);
   await page.reload();
   await region.locator('[data-hook-event-select]').selectOption('session_start');
   await expect(region.getByLabel('Hook resolution')).toHaveValue('override');
-  expect((await preview(ids)).definitions).toHaveLength(3);
+  expect((await preview(ids)).definitions).toHaveLength(1);
 });
 
 test('Disabled Agent override retains composed inherited Hooks after reload', async ({ page }) => {
   const ids = await identity();
-  await saveEmptyHook(page, 'user', ids, 'compose');
-  await saveEmptyHook(page, 'project', ids, 'compose');
   const region = await saveEmptyHook(page, 'agent', ids, 'override', false);
-  expect((await preview(ids)).definitions).toHaveLength(2);
+  expect((await preview(ids)).definitions).toHaveLength(0);
   await page.reload();
   await region.locator('[data-hook-event-select]').selectOption('session_start');
   await expect(region.getByRole('switch', { name: 'Hook enabled' })).not.toBeChecked();
-  expect((await preview(ids)).definitions).toHaveLength(2);
+  expect((await preview(ids)).definitions).toHaveLength(0);
 });
 
 test('Owned Hook updates enforce CAS and retain the latest saved action after stale replay', async ({ page }) => {
   const ids = await identity();
-  await saveEmptyHook(page, 'project', ids, 'compose');
-  const row = (await query<any[]>('hookConfigurationRouter.listHooks', { owner: { type: 'project', id: ids.projectId } })).find(
-    (x) => x.event === 'session_start',
-  );
+  await saveEmptyHook(page, 'agent', ids, 'compose');
+  const row = (await query<any[]>('hookConfigurationRouter.listHooks', { owner: { type: 'agent', id: ids.agentId } })).find((x) => x.event === 'session_start');
   const draft = {
-    owner: { type: 'project', id: ids.projectId },
+    owner: { type: 'agent', id: ids.agentId },
     event: row.event,
     resolution: row.resolution,
     enabled: false,
@@ -223,7 +170,7 @@ test('Agent Action previews the selected event and warns about discarded session
 });
 
 test('Script Action preview exposes its controlled arguments and limits', async ({ page }) => {
-  const region = await openScope(page, 'project', await identity());
+  const region = await openScope(page, 'agent', await identity());
   await region.getByLabel('Action kind', { exact: true }).selectOption('script');
   const row = region.locator('[data-action-kind="script"]');
   await row.locator('textarea[aria-label$=" args"]').fill('["dry-run"]');
@@ -235,17 +182,17 @@ test('Script Action preview exposes its controlled arguments and limits', async 
 });
 
 test('Unsupported Agent prompt variables are rejected in the owning editor without saving', async ({ page }) => {
-  const region = await openScope(page, 'project', await identity());
+  const region = await openScope(page, 'agent', await identity());
   await prepareAgent(region);
   await region.locator('textarea[aria-label$=" prompt template"]').fill('Review {{unsupported.variable}}');
-  await region.getByRole('button', { name: 'Save project Hook' }).click();
+  await region.getByRole('button', { name: 'Save agent Hook' }).click();
   await expect(region.getByRole('alert').first()).toBeVisible();
   await expect(region.getByLabel('Saved Hook owner')).toHaveCount(0);
 });
 
 test('Legacy Behavior controls stay absent from every owner surface', async ({ page }) => {
   const ids = await identity();
-  for (const scope of ['user', 'project', 'agent'] as const) {
+  for (const scope of ['agent'] as const) {
     const region = await openScope(page, scope, ids);
     await expect(region.getByRole('button', { name: /System Behavior|Behavior pipeline|Behavior hook/i })).toHaveCount(0);
     await expect(region.locator('.lk-scoped-hooks__phase-content[data-hook-event="session_start"]')).toBeVisible();

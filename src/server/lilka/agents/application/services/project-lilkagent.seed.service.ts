@@ -129,7 +129,7 @@ export class ProjectLilkagentSeedService {
     }
   }
 
-  /** Read-only Work Browser tools are granted by default; actuation tools stay opt-in (like computer_use). */
+  /** Read-only Work Browser tools are granted by default; actuation tools stay opt-in. */
   private async attachAutoGrantedSystemReadTools(agentId: UUID): Promise<void> {
     if (!this.queryToolsUseCase || !this.giveToolCallPermission || !this.toolCallPermissionRepo) return;
     for (const toolName of WEB_RESEARCH_AUTO_GRANT_TOOL_NAMES) {

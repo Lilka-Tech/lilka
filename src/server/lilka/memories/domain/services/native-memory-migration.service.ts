@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { lstat, readdir } from 'node:fs/promises';
+import { lstat, readdir, realpath } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
@@ -7,6 +7,7 @@ import { CONTEXT_COMPRESSOR_AGENT_ID } from '@/server/shared/constants/context-c
 import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { MemoryStoreScopeType, type ResolveMemoryStoreInput } from '../memory-runtime.types';
+import { decodeNativeMemory } from './native-memory-document';
 import { NativeMemoryProjectionService } from './native-memory-projection.service';
 import { memoryDigest, NativeMemoryStoreService, nativeMemoryScope } from './native-memory-store.service';
 
@@ -17,6 +18,24 @@ export interface NativeMemoryMigrationFile {
   status: 'pending' | 'imported' | 'conflict';
   body: string;
 }
+
+function variantsByPath(files: NativeMemoryMigrationFile[]): Map<string, Set<string>> {
+  const variants = new Map<string, Set<string>>();
+  for (const file of files) {
+    const key = file.path.toLowerCase();
+    variants.set(key, (variants.get(key) ?? new Set()).add(file.digest));
+  }
+  return variants;
+}
+
+function matchesNative(native: { body: string } | null, path: string | undefined, body: string): boolean {
+  if (!native || !path) return false;
+  try {
+    return decodeNativeMemory(path, body).body === native.body;
+  } catch {
+    return false;
+  }
+}
 @Injectable()
 export class NativeMemoryMigrationService {
   private readonly fs = new PortableFilesystem();
@@ -25,19 +44,21 @@ export class NativeMemoryMigrationService {
     private readonly store: NativeMemoryStoreService,
     private readonly projection: NativeMemoryProjectionService,
   ) {}
-  private roots(input: ResolveMemoryStoreInput): string[] {
+  private roots(input: ResolveMemoryStoreInput): Array<{ path: string; portable: boolean }> {
     const data = resolveLilkaDataDirectory();
     const configuredRoot = input.scope.type === MemoryStoreScopeType.USER ? process.env.LILKA_MEMORY_USER_ROOT : process.env.LILKA_MEMORY_PROJECT_ROOT;
     if (configuredRoot && !isAbsolute(configuredRoot)) throw new Error('Legacy memory root must be absolute');
     const root = configuredRoot || join(data, 'memory', input.scope.type === MemoryStoreScopeType.USER ? 'users' : 'projects');
-    const roots = [join(root, input.scope.id, 'ai-memory', 'wiki')];
+    const byPath = new Map<string, boolean>();
+    const add = (path: string, portable: boolean) => byPath.set(path, (byPath.get(path) ?? false) || portable);
+    add(join(root, input.scope.id, 'ai-memory', 'wiki'), false);
     if (input.scope.type === MemoryStoreScopeType.PROJECT && input.project?.harnessSharingEnabled) {
       const project = input.project;
       const base = project.harnessRepositoryPath || project.portableRoot || (project.localFolderPath ? join(project.localFolderPath, '.agents') : null);
-      if (base && isAbsolute(base)) roots.push(join(base, 'memories'));
-      if (project.localFolderPath) roots.push(join(project.localFolderPath, '.agents', 'memories'));
+      if (base && isAbsolute(base)) add(join(base, 'memories'), true);
+      if (project.localFolderPath) add(join(project.localFolderPath, '.agents', 'memories'), true);
     }
-    return [...new Set(roots)];
+    return [...byPath].map(([path, portable]) => ({ path, portable }));
   }
   private async isActivated(input: ResolveMemoryStoreInput): Promise<boolean> {
     await this.store.initialize();
@@ -74,13 +95,17 @@ export class NativeMemoryMigrationService {
     const scope = nativeMemoryScope(input),
       files: NativeMemoryMigrationFile[] = [];
     const checkpoints = await this.store.db.query('SELECT * FROM native_memory_migration WHERE scope=?', [scope]);
-    for (const root of this.roots(input)) {
+    for (const rootEntry of this.roots(input)) {
+      const root = rootEntry.path;
       const metadata = await lstat(root).catch((error: NodeJS.ErrnoException) => {
         if (error.code === 'ENOENT') return null;
         throw error;
       });
       if (!metadata) continue;
       if (metadata.isSymbolicLink() || !metadata.isDirectory()) throw new Error('Legacy wiki root must be a real directory');
+      // Projection checkpoints key on the canonical root; the configured path may
+      // cross a symlink (e.g. macOS tmpdir).
+      const projectionRoot = rootEntry.portable ? await realpath(root) : root;
       const walk = async (relative: string): Promise<void> => {
         for (const entry of await readdir(join(root, relative), { withFileTypes: true })) {
           if (entry.name.startsWith('.')) continue;
@@ -88,26 +113,14 @@ export class NativeMemoryMigrationService {
           const path = relative ? `${relative}/${entry.name}` : entry.name;
           if (entry.isDirectory()) await walk(path);
           else if (entry.isFile() && entry.name.endsWith('.md')) {
-            const body = await this.fs.readText(root, path, 1024 * 1024);
-            const source = join(root, path),
-              digest = memoryDigest(body);
-            // Legacy root documents remain individual memories; never concatenate a wiki into the principal.
-            const destination = path === 'memory.md' ? path : path.includes('/') ? path : `legacy/${path}`;
-            const native = await this.store.read(input, destination);
-            const completed = checkpoints.find((row: { source: string; digest: string }) => row.source === source && row.digest === digest);
-            files.push({ source, path: destination, digest, body, status: completed ? 'imported' : native && native.body !== body ? 'conflict' : 'pending' });
+            const file = await this.inspectFile(input, { path: root, portable: rootEntry.portable, projectionRoot }, path, checkpoints);
+            if (file) files.push(file);
           }
         }
       };
       await walk('');
     }
-    const variants = new Map<string, Set<string>>();
-    for (const file of files) {
-      const set = variants.get(file.path.toLowerCase()) ?? new Set();
-      set.add(file.digest);
-      variants.set(file.path.toLowerCase(), set);
-    }
-    for (const file of files) if (file.status !== 'imported' && (variants.get(file.path.toLowerCase())?.size ?? 0) > 1) file.status = 'conflict';
+    await this.resolveVariantConflicts(input, files);
     return {
       scope,
       files,
@@ -116,6 +129,70 @@ export class NativeMemoryMigrationService {
       activated: await this.isActivated(input),
     };
   }
+  private async inspectFile(
+    input: ResolveMemoryStoreInput,
+    root: { path: string; portable: boolean; projectionRoot: string },
+    relativePath: string,
+    checkpoints: Array<{ source: string; digest: string }>,
+  ): Promise<NativeMemoryMigrationFile | null> {
+    const body = await this.fs.readText(root.path, relativePath, 1024 * 1024);
+    const source = join(root.path, relativePath);
+    const digest = memoryDigest(body);
+    // Legacy root documents remain individual memories; never concatenate a wiki into the principal.
+    const destination = relativePath === 'memory.md' ? relativePath : relativePath.includes('/') ? relativePath : `legacy/${relativePath}`;
+    const native = await this.store.read(input, destination);
+    if (root.portable && (await this.isProjectedCopy(input, root.projectionRoot, relativePath, body, digest, destination, native))) return null;
+    const completed = checkpoints.find((row) => row.source === source && row.digest === digest);
+    return { source, path: destination, digest, body, status: completed ? 'imported' : native && native.body !== body ? 'conflict' : 'pending' };
+  }
+
+  /** The portable root is the projection target: stale or already-imported copies are not legacy sources. */
+  private async isProjectedCopy(
+    input: ResolveMemoryStoreInput,
+    projectionRoot: string,
+    path: string,
+    body: string,
+    digest: string,
+    destination: string,
+    native: { body: string } | null,
+  ): Promise<boolean> {
+    const base =
+      (
+        (await this.store.db.query('SELECT base FROM native_memory_projection WHERE scope=? AND root=? AND path=?', [
+          nativeMemoryScope(input),
+          projectionRoot,
+          path,
+        ])) as Array<{ base: string | null }>
+      )[0]?.base ?? null;
+    if (base !== null && memoryDigest(base) === digest) return true;
+    if (!native) return false;
+    try {
+      return decodeNativeMemory(destination, body).body === native.body;
+    } catch {
+      // Malformed portable copy: keep it visible as a conflict.
+      return false;
+    }
+  }
+
+  private async resolveVariantConflicts(input: ResolveMemoryStoreInput, files: NativeMemoryMigrationFile[]): Promise<void> {
+    for (const [key, digests] of variantsByPath(files)) {
+      if (digests.size > 1) await this.resolveVariant(input, files, key);
+    }
+  }
+
+  /**
+   * Several sources map to the same memory: the variant already stored is a
+   * no-op, only the genuinely different ones need a decision.
+   */
+  private async resolveVariant(input: ResolveMemoryStoreInput, files: NativeMemoryMigrationFile[], key: string): Promise<void> {
+    const path = files.find((file) => file.path.toLowerCase() === key)?.path;
+    const native = path ? await this.store.read(input, path) : null;
+    for (const file of files) {
+      if (file.path.toLowerCase() !== key || file.status === 'imported') continue;
+      file.status = matchesNative(native, path, file.body) ? 'imported' : 'conflict';
+    }
+  }
+
   async resolve(input: ResolveMemoryStoreInput, options: { path: string; source: string; digest: string; expectedRevision?: number }) {
     const preview = await this.preview(input);
     const variants = preview.files.filter((file) => file.path.toLowerCase() === options.path.toLowerCase());

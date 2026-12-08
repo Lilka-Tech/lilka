@@ -4,8 +4,8 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { useActiveParentConversationId, useSideChatTargets } from '@/client/lilka/features/chat/sideChatTargets';
 import { t as uiText } from '@/client/lilka/i18n';
-import { DIFF_COMMENT_POPOVER_WIDTH } from './diffSelectionModel';
 import styles from './DiffSelectionCommentPopover.module.css';
+import { DIFF_COMMENT_POPOVER_WIDTH } from './diffSelectionModel';
 
 /** Where a selection comment should be delivered. */
 export type CommentTarget = { kind: 'main' } | { kind: 'side'; conversationId: string } | { kind: 'side-new' };

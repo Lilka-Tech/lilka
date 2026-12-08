@@ -6,14 +6,14 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { resolveApiRestOrigin } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { buildAgencyPublication, buildAgentPublication, buildSkillPublicationContent } from './marketplace-publication-artifacts';
-import { Inline, Grid } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './MarketplacePublishDialog.module.css';
+import { buildAgencyPublication, buildAgentPublication, buildSkillPublicationContent } from './marketplace-publication-artifacts';
 
 export interface MarketplacePublishDialogProps {
   initialTheme?: { id: string; name: string; description: string; semver: string };

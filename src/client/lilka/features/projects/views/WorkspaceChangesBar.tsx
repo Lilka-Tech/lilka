@@ -2,11 +2,11 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { createPortal } from 'react-dom';
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { WorktreeDescriptor } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
-import { Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './WorkspaceChangesBar.module.css';
 
 // ─── Repository / worktree shapes (subset consumed by the bar) ───────────────────
@@ -247,14 +247,22 @@ export function PopoverRadioItem({
         <span className={styles.itemIconSpacer} />
       )}
       <span className={styles.menuLabelSpan}>{label}</span>
-      {hint ? <Text as="span" size={10} tone="subtle" className={styles.hint}>{hint}</Text> : null}
+      {hint ? (
+        <Text as="span" size={10} tone="subtle" className={styles.hint}>
+          {hint}
+        </Text>
+      ) : null}
     </button>
   );
 }
 
 /** Row wrapper that lets a radio item share the line with a trailing icon action. */
 export function PopoverRow({ children }: { children: ReactNode }) {
-  return <Inline align="stretch" className={styles.popoverRow}>{children}</Inline>;
+  return (
+    <Inline align="stretch" className={styles.popoverRow}>
+      {children}
+    </Inline>
+  );
 }
 
 /** Compact icon-only action placed at the end of a popover row (create/delete worktree). */

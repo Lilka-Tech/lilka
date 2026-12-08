@@ -1,7 +1,7 @@
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { SubagentDialogueEntry, SubagentState, ToolCallState } from '@/client/lilka/types';
-import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import styles from './SubagentActivityView.module.css';
 
 export interface SubagentActivityViewProps {
@@ -19,10 +19,7 @@ export interface SubagentActivityViewProps {
 export function SubagentActivityView({ subagent, emptyLabel }: SubagentActivityViewProps) {
   if (!subagent) {
     return (
-      <Inline
-        role="status"
-        padding={24} align="center" justify="center" className={styles.empty}
-      >
+      <Inline role="status" padding={24} align="center" justify="center" className={styles.empty}>
         {emptyLabel ?? uiText('subagentDialogue.empty.description')}
       </Inline>
     );
@@ -32,9 +29,7 @@ export function SubagentActivityView({ subagent, emptyLabel }: SubagentActivityV
   return (
     <div className={styles.scrollArea}>
       <Stack gap={10} className={styles.contentStack} data-testid="subagent-content">
-        {subagent.text ? (
-          <div className={styles.agentText}>{subagent.text}</div>
-        ) : null}
+        {subagent.text ? <div className={styles.agentText}>{subagent.text}</div> : null}
         {toolCalls.map((toolCall, index) => (
           <SubagentToolCallEntry key={toolCall.id ?? `${toolCall.toolName}:${index}`} toolCall={toolCall} />
         ))}

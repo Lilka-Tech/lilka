@@ -2,7 +2,7 @@ import { expect, it } from 'bun:test';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { historyLinuxContext } from '@/client/lilka/electron/history-linux-context';
-import { LinuxAccessibilityProvider } from '@/server/lilka/tools/outbound/tools/system/computer-use/perception/linux-accessibility.provider';
+import { LinuxAccessibilityProvider } from '@/server/shared/accessibility/linux-accessibility.provider';
 
 it.skipIf(process.platform !== 'linux' || process.env.LILKA_HISTORY_LINUX_AX !== '1')(
   'reads a real synthetic GTK window through AT-SPI without exposing password text',

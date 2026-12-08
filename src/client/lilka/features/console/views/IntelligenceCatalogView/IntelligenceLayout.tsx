@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import {
   ConsoleBackButton,
   ConsoleCatalogGrid,
@@ -12,7 +13,6 @@ import { consoleCatalogTypeBadgeStyle } from '@/client/lilka/features/console/co
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type CatalogItem, IntelligenceDetailPanel } from './IntelligenceDetailPanel';
-import { Inline } from '@/client/lilka/components/ui/layout';
 
 type CatalogEntityType = 'agent' | 'agency' | 'command' | 'custom-tool' | 'skill';
 type TypeFilter = CatalogEntityType | 'all';

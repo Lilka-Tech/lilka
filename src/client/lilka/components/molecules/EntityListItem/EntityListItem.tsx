@@ -1,9 +1,9 @@
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
 import { cn } from '@/client/lilka/lib/utils';
-import { Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './EntityListItem.module.css';
 
 export interface EntityListItemProps {
@@ -57,10 +57,16 @@ export function EntityListItem({ fallbackIcon, showAvatar = true, name, typeLabe
       )}
       <div className={styles.main}>
         <Inline gap={6} align="baseline" className={styles.nameRow}>
-          <Text as="span" size={13} weight={600} leading={1.35} className={`${styles.name} ${styles.nameText}`}>{safeName}</Text>
+          <Text as="span" size={13} weight={600} leading={1.35} className={`${styles.name} ${styles.nameText}`}>
+            {safeName}
+          </Text>
           {safeTypeLabel && <span className={styles.typeTag}>{safeTypeLabel}</span>}
         </Inline>
-        {safeMeta && <Text as="div" size={11} tone="muted" className={styles.meta}>{safeMeta}</Text>}
+        {safeMeta && (
+          <Text as="div" size={11} tone="muted" className={styles.meta}>
+            {safeMeta}
+          </Text>
+        )}
       </div>
     </button>
   );

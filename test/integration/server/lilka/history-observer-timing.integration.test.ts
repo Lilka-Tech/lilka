@@ -42,7 +42,7 @@ if (enabled)
 if (enabled) mock.module('@/client/lilka/electron/history-mac-document', () => ({ historyMacDocumentPath: () => readDocumentPath() }));
 if (enabled) mock.module('@/client/lilka/electron/history-mac-browser-context', () => ({ historyMacBrowserOrigin: () => readBrowserOrigin() }));
 if (enabled)
-  mock.module('@/server/lilka/tools/outbound/tools/system/computer-use/perception/mac-accessibility.provider', () => ({
+  mock.module('@/server/shared/accessibility/mac-accessibility.provider', () => ({
     MacAccessibilityProvider: class {
       async getTree() {
         return { ok: false, source: 'ax', app: 'fixture', error: 'Synthetic fixture has no accessibility tree', coverageIncomplete };

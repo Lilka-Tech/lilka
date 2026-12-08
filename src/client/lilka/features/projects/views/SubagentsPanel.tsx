@@ -1,4 +1,6 @@
 import { type CSSProperties, useEffect, useState } from 'react';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
 import { SubagentPane, SubagentPaneLoading } from '@/client/lilka/features/chat/components/SideChatsDrawer/SubagentPane';
 import { useSideChats } from '@/client/lilka/features/chat/hooks/useSideChats';
 import { useSubagentActivity } from '@/client/lilka/features/chat/hooks/useSubagentActivity';
@@ -16,8 +18,6 @@ import type { ConversationResponse } from '@/server/lilka/conversations/inbound/
 import type { UUID } from '@/server/shared/types/uuid';
 import { SubagentActivityView } from './SubagentActivityView';
 import type { SubagentTabViewMode } from './SubagentTab';
-import { Inline, Stack } from '@/client/lilka/components/ui/layout';
-import { Panel } from '@/client/lilka/components/ui/panel';
 
 const panelStyle: CSSProperties = {
   flex: 1,

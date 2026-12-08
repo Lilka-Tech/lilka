@@ -60,7 +60,6 @@ describe('ToolDiscoveryService (integration with real registry)', () => {
     new MockGitToolsProvider() as unknown as GitToolsProvider,
     { build: () => ({}) } as any, // shellToolsProvider
     { build: () => ({}) } as any, // shellCommandsToolsProvider
-    { build: () => ({}) } as any, // computerUseToolsProvider
     { build: () => ({}) } as any, // codeToolsProvider
     { build: () => ({}) } as any, // astGrepToolsProvider
     { build: () => ({}) } as any, // lspToolsProvider

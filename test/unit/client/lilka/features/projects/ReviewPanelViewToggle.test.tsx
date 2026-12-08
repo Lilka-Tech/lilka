@@ -35,19 +35,17 @@ afterEach(async () => {
 });
 
 describe('work right-panel navigation', () => {
-  it('lists agency tasks in the vertical icon rail without a maximize button and selects the task list', async () => {
+  it('renders a horizontal toolbar without a more menu and pins the active view first when split', async () => {
     const selected: ReviewAuxiliaryView[] = [];
-    await act(async () => root.render(<ReviewPanelViewToggle view="files" onViewChange={(view) => selected.push(view)} />));
+    await act(async () => root.render(<ReviewPanelViewToggle view="files" onViewChange={(view) => selected.push(view)} split />));
     const toolbar = container.querySelector('.lk-work-aux-nav');
-    expect(toolbar?.getAttribute('aria-orientation')).toBe('vertical');
-    expect(container.querySelector('.lk-work-aux-nav__expand')).toBeNull();
-    const buttons = [...container.querySelectorAll<HTMLButtonElement>('.lk-work-aux-nav button')];
-    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Files', 'Changes', 'Terminal', 'More views']);
-    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="More views"]')?.click());
-    const menuItems = [...container.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]')];
-    expect(menuItems.map((item) => item.textContent?.trim())).toEqual(['Agency tasks', 'Browser']);
-    await act(async () => menuItems[0]?.click());
-    expect(selected).toEqual(['tasks']);
+    expect(toolbar?.getAttribute('aria-orientation')).toBe('horizontal');
+    expect(container.querySelector('.lk-work-aux-more')).toBeNull();
+    const groups = [...container.querySelectorAll('.lk-work-aux-group')];
+    expect(groups[0]?.querySelector('.lk-work-aux-segment')?.getAttribute('data-view')).toBe('files');
+    expect([...groups[1]!.querySelectorAll('.lk-work-aux-segment')].map((segment) => segment.getAttribute('data-view'))).toEqual(['changes', 'terminal']);
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Terminal"]')?.click());
+    expect(selected).toEqual(['terminal']);
     expect(auxiliaryViewSupportsDockedTabs('tasks')).toBe(false);
   });
   it('marks tasks active and lets files return to the explorer root', async () => {
@@ -83,7 +81,7 @@ describe('work right-panel navigation', () => {
     await act(async () => root.render(<ReviewPanelViewToggle view="conversations" showConversationsOption onViewChange={(view) => selected.push(view)} />));
     const buttons = [...container.querySelectorAll<HTMLButtonElement>('.lk-work-aux-nav button')];
     // Conversations is the FIRST segment, before Files.
-    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Threads', 'Files', 'Changes', 'Terminal', 'More views']);
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Threads', 'Files', 'Changes', 'Terminal']);
     const conversations = container.querySelector<HTMLButtonElement>('[aria-label="Threads"]');
     expect(conversations?.getAttribute('aria-pressed')).toBe('true');
     // Already active: clicking is a no-op (no redundant view change).

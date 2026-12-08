@@ -15,7 +15,7 @@ async function send(page: Page, prompt: string) {
   await page.press('textarea[aria-label="Message"]', 'Enter');
 }
 
-test.describe('General / Shell / Computer-Use / Subagent Tools', () => {
+test.describe('General / Shell / Subagent Tools', () => {
   test.beforeEach(async ({ page }) => {
     await openAgentDraft(page, AGENT_NAME);
   });
@@ -45,36 +45,6 @@ test.describe('General / Shell / Computer-Use / Subagent Tools', () => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('json_parse', { text: '{"key":"value"}' }, { key: 'value' }));
     await send(page, 'Please parse some JSON');
     await expectToolCall(page, 'json_parse');
-  });
-
-  test('computer_screenshot', async ({ page, mockApi }) => {
-    await mockApi.registerFixture(AGENT_NAME, toolCallFixture('computer_screenshot', {}, 'screenshot_captured'));
-    await send(page, 'Please take a screenshot');
-    await expectToolCall(page, 'computer_screenshot');
-  });
-
-  test('computer_click', async ({ page, mockApi }) => {
-    await mockApi.registerFixture(AGENT_NAME, toolCallFixture('computer_click', { x: 100, y: 200, button: 'left' }, 'clicked'));
-    await send(page, 'Please click at a position');
-    await expectToolCall(page, 'computer_click');
-  });
-
-  test('computer_move', async ({ page, mockApi }) => {
-    await mockApi.registerFixture(AGENT_NAME, toolCallFixture('computer_move', { x: 300, y: 400 }, 'moved'));
-    await send(page, 'Please move the cursor');
-    await expectToolCall(page, 'computer_move');
-  });
-
-  test('computer_drag', async ({ page, mockApi }) => {
-    await mockApi.registerFixture(AGENT_NAME, toolCallFixture('computer_drag', { startX: 0, startY: 0, endX: 100, endY: 100 }, 'dragged'));
-    await send(page, 'Please drag an element');
-    await expectToolCall(page, 'computer_drag');
-  });
-
-  test('computer_type', async ({ page, mockApi }) => {
-    await mockApi.registerFixture(AGENT_NAME, toolCallFixture('computer_type', { text: 'Hello World' }, 'typed'));
-    await send(page, 'Please type some text');
-    await expectToolCall(page, 'computer_type');
   });
 
   test('spawn_subagent', async ({ page, mockApi }) => {

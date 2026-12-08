@@ -82,6 +82,7 @@ export class DotAgentsToolFilesService {
     slug: string;
     definition: Record<string, unknown>;
     sourceFiles?: Record<string, string>;
+    removeSourceFiles?: string[];
   }): Promise<ScopedDotAgentsTool> {
     this.assertSlug(input.slug, 'tool');
     if (input.packSlug) this.assertSlug(input.packSlug, 'pack');
@@ -102,12 +103,7 @@ export class DotAgentsToolFilesService {
     );
     const absolutePath = join(directory, `${input.slug}.yaml`);
     await this.writeAtomically(absolutePath, serializeToolYaml(parsed));
-    if (input.sourceFiles) {
-      for (const [name, content] of Object.entries(input.sourceFiles)) {
-        if (basename(name) !== name || !SOURCE_FILE.test(name)) throw new BadRequestException(`INVALID_SOURCE_FILE:${name}`);
-        await this.writeAtomically(join(directory, name), content);
-      }
-    }
+    await this.writeSourceFiles(directory, input.slug, input.sourceFiles, input.removeSourceFiles);
     return {
       slug: input.slug,
       packSlug: input.packSlug,
@@ -122,6 +118,23 @@ export class DotAgentsToolFilesService {
       yaml: await readFile(absolutePath, 'utf8'),
       ...(input.sourceFiles ? { sourceFiles: input.sourceFiles } : {}),
     };
+  }
+
+  /** Source files belong to the tool whose slug prefixes their names. */
+  private assertSourceFileName(name: string, slug?: string): void {
+    const owned = !slug || name === slug || name.startsWith(`${slug}.`) || name.startsWith(`${slug}-`);
+    if (basename(name) !== name || !SOURCE_FILE.test(name) || !owned) throw new BadRequestException(`INVALID_SOURCE_FILE:${name}`);
+  }
+
+  private async writeSourceFiles(directory: string, slug: string, sourceFiles?: Record<string, string>, removeSourceFiles?: string[]): Promise<void> {
+    for (const [name, content] of Object.entries(sourceFiles ?? {})) {
+      this.assertSourceFileName(name, slug);
+      await this.writeAtomically(join(directory, name), content);
+    }
+    for (const name of removeSourceFiles ?? []) {
+      this.assertSourceFileName(name);
+      await unlink(join(directory, name)).catch(() => undefined);
+    }
   }
 
   async deleteTool(input: { scope: DotAgentsToolScope; projectId: string | null; packSlug: string | null; slug: string }): Promise<void> {
@@ -323,6 +336,7 @@ export class DotAgentsToolFilesService {
     if (!yaml) return null;
     const parsed = parseToolYaml(yaml);
     const slug = basename(absolutePath).replace(YAML_FILE, '');
+    const sourceFiles = await this.readSourceFiles(dirname(absolutePath), slug);
     return {
       slug,
       packSlug: packSlug ?? parsed.pack ?? null,
@@ -334,8 +348,27 @@ export class DotAgentsToolFilesService {
       overridesGlobal: false,
       overriddenByProject: false,
       definition: parsed as unknown as Record<string, unknown>,
+      ...(sourceFiles ? { sourceFiles } : {}),
       yaml,
     };
+  }
+
+  /**
+   * Sibling implementation files (e.g. the TS function behind a tool) shown next
+   * to the YAML. Only files owned by this tool are returned: `{slug}.ts`,
+   * `{slug}.test.ts`, `{slug}-helper.py`, ... so tools sharing a pack directory
+   * never display each other's code.
+   */
+  private async readSourceFiles(directory: string, slug: string): Promise<Record<string, string> | undefined> {
+    const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
+    const files: Record<string, string> = {};
+    for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
+      if (!entry.isFile() || !SOURCE_FILE.test(entry.name)) continue;
+      if (entry.name !== slug && !entry.name.startsWith(`${slug}.`) && !entry.name.startsWith(`${slug}-`)) continue;
+      const content = await readFile(join(directory, entry.name), 'utf8').catch(() => null);
+      if (content !== null) files[entry.name] = content;
+    }
+    return Object.keys(files).length > 0 ? files : undefined;
   }
 
   private async ensurePack(directory: string, slug: string): Promise<void> {

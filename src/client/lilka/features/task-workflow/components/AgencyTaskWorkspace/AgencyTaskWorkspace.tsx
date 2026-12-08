@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
+import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import {
   mapTaskStatus,
   type TaskLike,
@@ -21,8 +23,6 @@ import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './AgencyTaskWorkspace.module.css';
 
 export interface AgencyTaskWorkspaceProps {
@@ -96,26 +96,15 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
 
           {activeTask && (
             <div className={styles.workflow}>
-              <Inline
-                gap={8} align="center" wrap className={styles.workflowHeader}
-              >
+              <Inline gap={8} align="center" wrap className={styles.workflowHeader}>
                 <Icon name="Git" size="sm" />
-                <span className={styles.workflowTitle}>
-                  {uiText('components.task.workflow.1315b9')}
-                </span>
+                <span className={styles.workflowTitle}>{uiText('components.task.workflow.1315b9')}</span>
                 <Text as="span" tone="subtle" className={styles.workflowId}>
                   {toShortId(activeTask.id)}
                 </Text>
               </Inline>
               {activeTask.status === 'failed' && (
-                <Text
-                  as="div"
-                  role="alert"
-                  size={12}
-                  tone="err"
-                  leading={1.45}
-                  className={styles.failureAlert}
-                >
+                <Text as="div" role="alert" size={12} tone="err" leading={1.45} className={styles.failureAlert}>
                   {errorMessage ??
                     activeTask.stepExecutions?.find((record) => record.status === 'failed')?.output ??
                     uiText('console.the.task.failed.during.execution.6db32a')}
@@ -125,9 +114,7 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                 <Grid gap={10}>
                   <div>
                     <div className={styles.outputHeading}>Output</div>
-                    <div className={styles.outputBody}>
-                      {activeTask.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}
-                    </div>
+                    <div className={styles.outputBody}>{activeTask.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}</div>
                   </div>
                   <TaskExecutionHistory records={[]} task={activeTask} agencyName={agencyName} relatedTasks={tasks} />
                 </Grid>
@@ -229,9 +216,7 @@ function AgencyTaskTicketCard({
       >
         <Inline gap={8} align="start">
           <div className={styles.ticketMain}>
-            <div className={styles.ticketTitle}>
-              {taskLabel(task, agencyName || uiText('components.task.839905'))}
-            </div>
+            <div className={styles.ticketTitle}>{taskLabel(task, agencyName || uiText('components.task.839905'))}</div>
             <Inline gap={6} align="center" wrap className={styles.ticketMeta}>
               <span className={styles.mono}>{toShortId(task.id)}</span>
               <span>{toStartedLabel(task.createdAt)}</span>
@@ -274,13 +259,7 @@ function AgencyTaskTicketCard({
 
 function EmptyBlock({ text }: { text: string }) {
   return (
-    <Text
-      as="div"
-      size={12}
-      tone="muted"
-      leading={1.45}
-      className={styles.emptyBlock}
-    >
+    <Text as="div" size={12} tone="muted" leading={1.45} className={styles.emptyBlock}>
       {text}
     </Text>
   );

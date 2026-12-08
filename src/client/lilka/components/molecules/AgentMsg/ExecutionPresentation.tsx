@@ -1,6 +1,6 @@
 import { createContext, type ReactNode, useContext } from 'react';
-import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { Text } from '@/client/lilka/components/ui/text';
+import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentMsgPart } from './AgentMsg.helpers';
 import styles from './ExecutionPresentation.module.css';
@@ -113,10 +113,7 @@ export function ExecutionPresentation({
   renderParts: (parts: AgentMsgPart[], streaming: boolean) => ReactNode;
 }) {
   return (
-    <section
-      aria-label={uiText('components.conversation.content.5f3a7f')}
-      className={styles.section}
-    >
+    <section aria-label={uiText('components.conversation.content.5f3a7f')} className={styles.section}>
       {error && (
         <Text as="div" role="alert" tone="err" className={styles.error}>
           {error}

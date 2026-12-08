@@ -103,11 +103,7 @@ export function CodeFileSearchField({ onOpenFile, compact = false }: CodeFileSea
 
   return (
     <div ref={wrapRef} className={styles.fieldWrap}>
-      <Icon
-        name="Search"
-        size="sm"
-        className={styles.searchIcon}
-      />
+      <Icon name="Search" size="sm" className={styles.searchIcon} />
       <input
         value={query}
         onChange={(event) => handleChange(event.target.value)}
@@ -131,15 +127,23 @@ export function CodeFileSearchField({ onOpenFile, compact = false }: CodeFileSea
       />
       {showDropdown && (
         <div role="listbox" aria-label={uiText('code.files.found.946db2')} className={styles.dropdown}>
-          {searchQuery.isLoading && <Text as="div" size={11} tone="muted" className={styles.listMessage}>{uiText('components.searching.cc798c')}</Text>}
+          {searchQuery.isLoading && (
+            <Text as="div" size={11} tone="muted" className={styles.listMessage}>
+              {uiText('components.searching.cc798c')}
+            </Text>
+          )}
           {!searchQuery.isLoading && fileResults.length === 0 && (
-            <Text as="div" size={11} tone="muted" className={styles.listMessage}>{uiText('code.no.files.found.1a3dd6')}</Text>
+            <Text as="div" size={11} tone="muted" className={styles.listMessage}>
+              {uiText('code.no.files.found.1a3dd6')}
+            </Text>
           )}
           {fileResults.map(({ filePath, hits }) => (
             <button key={filePath} type="button" role="option" onClick={() => selectFile(filePath)} className={styles.resultButton} title={filePath}>
               <Icon name="File" size="sm" className={styles.resultIcon} />
               <span className={styles.resultName}>{basename(filePath)}</span>
-              <Text as="span" size={10} tone="subtle" className={styles.resultHits}>{hits}</Text>
+              <Text as="span" size={10} tone="subtle" className={styles.resultHits}>
+                {hits}
+              </Text>
             </button>
           ))}
         </div>

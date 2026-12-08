@@ -105,7 +105,9 @@ export function ConvItem({
       className={cn(styles.row, !reduced && 'lk-row-motion')}
       style={{ opacity: muted && !active ? 0.72 : 1 }}
     >
-      {inWorktree ? <Icon name="Branch" size="sm" aria-hidden className={styles.branchIcon} style={{ color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} /> : null}
+      {inWorktree ? (
+        <Icon name="Branch" size="sm" aria-hidden className={styles.branchIcon} style={{ color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
+      ) : null}
       <Text
         as="span"
         className={`lk-conv-item__title ${styles.title}`}

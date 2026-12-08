@@ -131,7 +131,7 @@ export function ProjectWorkPage() {
   if (!scope) return null;
 
   return (
-    <WorkspaceShell>
+    <WorkspaceShell surface="work">
       <WorkConversationIndexHostProvider>
         <div
           className="lk-work-layout"

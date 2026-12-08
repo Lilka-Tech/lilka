@@ -1,19 +1,19 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { FormSelect } from '@/client/lilka/components/molecules/FormField/FormSelect';
 import { EditorialListItem, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { DotAgentsToolEditor } from '@/client/lilka/features/workshop/editors/tools/DotAgentsToolEditor';
 import { encodeDotAgentsToolId } from '@/client/lilka/features/workshop/editors/tools/dotagentsToolId';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
-import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
 
 interface HarnessToolsContentProps {
   toast: {

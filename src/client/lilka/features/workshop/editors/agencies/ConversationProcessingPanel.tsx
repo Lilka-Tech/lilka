@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Grid } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { projectHarnessPath, projectHarnessWorkshopPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { ConversationProcessingPolicy, ConversationProcessingRun } from '@/server/shared/types/conversation-processing';
 import { ConversationProcessingPolicyEditor } from './ConversationProcessingPolicyEditor';
-import { Grid } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 
 const copy = (key: string) => uiText(`processing.${key}`);
 
@@ -118,7 +118,9 @@ export function ConversationProcessingPanel({ agency, policy }: { agency: Agency
       {update.isSuccess ? <InlineStatus>{copy('saved')}</InlineStatus> : null}
       <Grid as="section" gap={12}>
         <strong>{copy('manual')}</strong>
-        <Text as="p" size={12} style={{ margin: 0 }}>{copy('manualHelp')}</Text>
+        <Text as="p" size={12} style={{ margin: 0 }}>
+          {copy('manualHelp')}
+        </Text>
         <select aria-label={copy('conversation')} value={conversationId} style={inputStyle} onChange={(event) => setConversationId(event.target.value)}>
           <option value="">{copy('chooseConversation')}</option>
           {(conversations.data ?? []).map((conversation) => (

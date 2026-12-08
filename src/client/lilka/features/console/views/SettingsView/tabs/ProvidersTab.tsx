@@ -7,16 +7,16 @@ import { INPUT_CLASS, inputStyle } from '@/client/lilka/components/molecules/inp
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { providerDisplayName as sharedProviderDisplayName } from '@/client/lilka/features/console/modelPresentation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
-import { providerDiagnosticCopy } from './provider-diagnostic-copy';
-import { Inline, Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './ProvidersTab.module.css';
+import { providerDiagnosticCopy } from './provider-diagnostic-copy';
 
 type AuthFieldTarget = 'header' | 'query' | 'body';
 
@@ -157,9 +157,8 @@ function providerGridItem(
   return {
     id: provider.id,
     name: providerDisplayName(provider.name),
-    description: provider.name === ProviderName.TYPESAFE ? 'https://api.typesafe.ai/v1/systemone · decision engine (Jev)' : provider.baseUrl,
     icon: 'Tool',
-    badges: <ProviderBadges provider={provider} hasAuth={hasAuth} systemProvider={systemProvider} />,
+    badges: <ProviderBadge provider={provider} hasAuth={hasAuth} />,
     footer: (
       <ProviderCardActions
         provider={provider}
@@ -173,22 +172,11 @@ function providerGridItem(
   };
 }
 
-function ProviderBadges({ provider, hasAuth, systemProvider }: { provider: ProviderListItem; hasAuth: boolean; systemProvider: boolean }) {
-  const billingTone = provider.billingMode === 'local' ? 'ok' : provider.billingMode === 'metered' ? 'default' : 'info';
-  const billingLabel =
-    provider.billingMode === 'local'
-      ? 'local'
-      : provider.billingMode === 'metered'
-        ? uiText('components.metered.b0e9c2')
-        : uiText('console.unknown.cost.353cd6');
-  return (
-    <>
-      <Chip tone={systemProvider ? 'default' : 'ok'}>{systemProvider ? uiText('components.system.2bd603') : 'custom'}</Chip>
-      {!hasAuth && provider.billingMode !== 'local' ? <Chip>{uiText('qa.provider.template')}</Chip> : null}
-      {hasAuth ? <Chip tone="ok">{uiText('components.authentication.configured.48df4a')}</Chip> : null}
-      <Chip tone={billingTone}>{billingLabel}</Chip>
-    </>
-  );
+/** One status chip at most, and none when the card action already says what is missing. */
+function ProviderBadge({ provider, hasAuth }: { provider: ProviderListItem; hasAuth: boolean }) {
+  if (hasAuth) return <Chip tone="ok">{uiText('components.authentication.configured.48df4a')}</Chip>;
+  if (provider.billingMode === 'local') return <Chip tone="ok">{uiText('console.local.no.billing.7739d4')}</Chip>;
+  return null;
 }
 
 function ProviderCardActions({
@@ -220,12 +208,11 @@ function ProviderCardActions({
     ? hasPrimary
     : Boolean(provider.credentials?.some((credential) => credential.id === credentialId && credential.configured));
   return (
-    <Inline
-      gap={6} wrap justify="end" align="stretch"
-    >
+    <Inline gap={6} wrap justify="end" align="stretch">
       <ProviderTestStatus result={state.testResult?.credentialId === (credentialId || undefined) ? state.testResult : undefined} />
       {provider.credentials?.length ? (
         <select
+          className="lk-select lk-control-compact"
           aria-label={`Chave para testar ${providerDisplayName(provider.name)}`}
           value={credentialId}
           disabled={state.isTesting}
@@ -430,7 +417,9 @@ export function ProvidersTab() {
   return (
     <div className={styles.tabRoot}>
       <div>
-        <Text as="div" size={13} weight={600}>Providers</Text>
+        <Text as="div" size={13} weight={600}>
+          Providers
+        </Text>
         <Text as="div" tone="muted" leading={1.45} className={styles.tabHint}>
           {uiText('console.configure.endpoints.keys.and.authentication.fields.for.built.in.c677f8')}
         </Text>
@@ -585,7 +574,11 @@ function ProviderForm({
 
   return (
     <div className={embedded ? styles.formShell : `${styles.formShell} ${styles.formShellBoxed}`}>
-      {title ? <Text as="div" size={12} weight={600}>{title}</Text> : null}
+      {title ? (
+        <Text as="div" size={12} weight={600}>
+          {title}
+        </Text>
+      ) : null}
       <div className={styles.formGrid}>
         <Field
           label={uiText('console.provider.name.c734ce')}
@@ -637,7 +630,9 @@ function ProviderForm({
 
       <fieldset className={styles.authFieldset}>
         <legend>{uiText('settings.providers.additionalKeys.title')}</legend>
-        <Text as="p" size={12}>{uiText('settings.providers.additionalKeys.help')}</Text>
+        <Text as="p" size={12}>
+          {uiText('settings.providers.additionalKeys.help')}
+        </Text>
         {draft.credentials.map((credential) => (
           <div key={credential.id} className={styles.credentialRow}>
             <input
@@ -686,10 +681,10 @@ function ProviderForm({
       </fieldset>
 
       <Stack gap={6}>
-        <Inline
-          align="center" justify="between" gap={8} wrap
-        >
-          <Text as="div" weight={600} tone="secondary" className={styles.fieldGroupTitle}>{uiText('console.authentication.fields.5f143d')}</Text>
+        <Inline align="center" justify="between" gap={8} wrap>
+          <Text as="div" weight={600} tone="secondary" className={styles.fieldGroupTitle}>
+            {uiText('console.authentication.fields.5f143d')}
+          </Text>
           <Button
             variant="ghost"
             size="sm"
@@ -775,12 +770,12 @@ function ProviderForm({
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <div className={styles.fieldRoot}>
-      <Text as="span" size={11} weight={600} tone="secondary">{label}</Text>
+      <Text as="span" size={11} weight={600} tone="secondary">
+        {label}
+      </Text>
       {children}
       {hint ? (
-        <Text
-          as="span" tone="muted" leading={1.35} className={styles.fieldHint}
-        >
+        <Text as="span" tone="muted" leading={1.35} className={styles.fieldHint}>
           {hint}
         </Text>
       ) : null}

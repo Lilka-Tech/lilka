@@ -28,7 +28,7 @@ it('exports native Markdown without SQLite, indexes or provider Git metadata', a
     const gateway = new ScopedMemoryMcpGateway(store, projection, new MemoryMcpToolPolicyService(), { migrate: async () => ({ conflicts: 0 }) } as any);
     const result = await gateway.exportProjectMemory(input);
     expect(result.files).toBe(2);
-    expect(result.portableRoot).toBe(join(await realpath(root), '.agents', 'memory'));
+    expect(result.portableRoot).toBe(join(await realpath(root), '.agents', 'memories'));
     expect(await readFile(join(result.portableRoot, 'rules/auth.md'), 'utf8')).toContain('Rotate tokens');
     await expect(readFile(join(result.portableRoot, 'memory.sqlite'))).rejects.toThrow();
   } finally {

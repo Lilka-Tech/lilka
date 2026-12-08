@@ -75,7 +75,7 @@ function TransientRoutes() {
       <Route path="cowork" element={<Navigate to="../work" replace />} />
       <Route path="chat" element={<Navigate to="../work" replace />} />
       <Route path="agencies" element={<Navigate to="../work?view=agencies" replace />} />
-      <Route path="settings" element={<Navigate to="../harness/settings/general" replace />} />
+      <Route path="settings" element={<Navigate to="../harness/resources/general" replace />} />
       <Route
         path="harness/*"
         element={
@@ -87,7 +87,7 @@ function TransientRoutes() {
       <Route path="workshop/*" element={<Navigate to="../harness/workshop" replace />} />
       <Route path="memories" element={<Navigate to="../harness/resources/memories" replace />} />
       <Route path="recordings" element={<Navigate to="../harness/resources/recordings" replace />} />
-      <Route path="providers/*" element={<Navigate to="../harness/settings/general" replace />} />
+      <Route path="providers/*" element={<Navigate to="../harness/resources/general" replace />} />
       <Route path="browser" element={<Navigate to="../harness/resources/browser" replace />} />
     </Routes>
   );

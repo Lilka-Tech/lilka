@@ -57,14 +57,11 @@ export function A2uiPartHost({ messages, conversationId, agentId, onUserMessage 
   if (messages.length === 0) return null;
 
   return (
-    <Stack
-      as="section"
-      className={`a2ui-lilka-host ${styles.host}`}
-      gap={12}
-      aria-label={uiText('chat.a2ui.surfaceRegion')}
-    >
+    <Stack as="section" className={`a2ui-lilka-host ${styles.host}`} gap={12} aria-label={uiText('chat.a2ui.surfaceRegion')}>
       {surfaces.length === 0 ? (
-        <Text as="span" size={12} tone="muted">{uiText('chat.a2ui.building')}</Text>
+        <Text as="span" size={12} tone="muted">
+          {uiText('chat.a2ui.building')}
+        </Text>
       ) : (
         surfaces.map((surface) => (
           <div key={surface.id} className="a2ui-surface a2ui-lilka-surface">

@@ -521,3 +521,22 @@ button.entityRow:hover {
   border-color: color-mix(in srgb, var(--lk-err) 40%, var(--lk-border));
   background: color-mix(in srgb, var(--lk-err) 8%, var(--lk-panel));
 }
+
+/* Breadcrumb row plus the portable source path of the current resource. */
+.headerContext {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.sourcePath {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--lk-bg-2);
+  border: 1px solid var(--lk-border);
+  color: var(--lk-fg-3);
+  font-size: 10px;
+  line-height: 1.6;
+  white-space: nowrap;
+}

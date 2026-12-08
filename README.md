@@ -79,7 +79,7 @@ bun install
 bun run start:dev
 ```
 
-Copy `src/infrastructure/deploy/env/.env.example` to `src/infrastructure/deploy/env/.env` for the local server, Platform API and coding-agents app. Vite client variables have their own template at `src/client/lilka/.env.example`.
+Copy `src/infrastructure/env/.env.example` to `src/infrastructure/env/.env` for the local server, Platform API and coding-agents app. Vite client variables have their own template at `src/client/lilka/.env.example`.
 
 This starts the local server, the Platform API (`:3001`), the coding-agents app (`:3003`), Vite and the Electron desktop app.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow and
@@ -89,14 +89,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow and
 
 The Platform API owns identity, organizations, billing, projects and the first-party app registry. Product apps live under `src/server/apps/` and own their execution surfaces. The first app is `coding-agents`, with its own API, cloud runner and Nativeblocks Community UI.
 
-Runtime infrastructure is centralized in `src/infrastructure/deploy/`. See `src/infrastructure/deploy/README.md` for Hostinger deployment, per-tenant runner isolation and self-hosted Nativeblocks authoring.
-
 ### Repository layout
 
 - `src/client/` — desktop, website and shared UI code.
 - `src/server/` — Platform API, Lilka runtime and product apps.
 - `src/shared/` — cross-runtime contracts and helpers.
-- `src/infrastructure/` — deploy stacks, native builds, developer tooling and repository scripts/baselines.
+- `src/infrastructure/` — local env, native builds, developer tooling and repository scripts/baselines.
 - `test/` — unit, integration, E2E, performance and harness fixtures.
 - Root files — Bun/TypeScript/quality/release configuration only.
 

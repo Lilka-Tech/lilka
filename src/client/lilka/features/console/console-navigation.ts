@@ -13,7 +13,6 @@ export type ConsoleSectionId =
   | 'providers'
   | 'oauth'
   | 'usage'
-  | 'computer-use'
   | 'transcription'
   | 'execution'
   | 'updates';
@@ -66,7 +65,6 @@ export const CONSOLE_CATEGORIES: readonly ConsoleCategoryDefinition[] = [
     icon: 'Settings',
     sections: [
       { id: 'usage', label: uiText('components.usage.and.costs.5fc88f'), icon: 'Activity', owner: 'runtime' },
-      { id: 'computer-use', label: 'Computer Use', icon: 'Lock', owner: 'device' },
       { id: 'transcription', label: uiText('console.transcription.cd57aa'), icon: 'Mic', owner: 'device' },
       { id: 'execution', label: uiText('console.execution.52a6ac'), icon: 'Activity', owner: 'device' },
       { id: 'updates', label: uiText('console.updates.cfeb11'), icon: 'Download', owner: 'device' },
@@ -107,8 +105,8 @@ export function legacyConsolePath(nav: string | null): string {
   const destinations: Record<string, string> = {
     behaviors: '/projects',
     knowledge: consolePath('intelligence', 'knowledge'),
-    memory: personalSettingsPath('memory'),
-    memories: personalSettingsPath('memory'),
+    memory: '/projects',
+    memories: '/projects',
     skills: consolePath('intelligence', 'catalog'),
     plugins: consolePath('capabilities', 'plugins'),
     mcp: consolePath('integrations', 'mcp'),
@@ -121,7 +119,7 @@ export function legacyConsolePath(nav: string | null): string {
 }
 
 export function retiredConsoleDestination(path: string): string {
-  if (/^\/console\/intelligence\/memor(?:y|ies)(?:[/?#]|$)/.test(path)) return personalSettingsPath('memory');
+  if (/^\/console\/intelligence\/memor(?:y|ies)(?:[/?#]|$)/.test(path)) return '/projects';
   if (/^\/console\/intelligence\/behaviors(?:[/?#]|$)/.test(path)) return '/projects';
   if (/^\/console\/capabilities\/skills(?:[/?#]|$)/.test(path)) return consolePath('intelligence', 'catalog');
   if (/^\/console\/system\/secrets(?:[/?#]|$)/.test(path)) return '/projects';

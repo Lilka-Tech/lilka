@@ -1,5 +1,8 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, createContext, type ReactNode, useContext } from 'react';
 import { BackgroundCanvas } from '@/client/lilka/features/appearance/backgrounds/BackgroundCanvas';
+
+/** Nested shells reuse the outermost background canvas instead of stacking copies. */
+const BackgroundCanvasHostContext = createContext(false);
 
 /**
  * The outermost 3-column layout shell used across Workshop, Harness, Console, and Marketplace.
@@ -58,19 +61,26 @@ const RESPONSIVE_CSS = `
 export interface WorkspaceShellProps {
   /** Custom responsive CSS to inject. Uses the default responsive behavior when omitted. */
   responsiveCss?: string;
+  /** App surface key; each surface renders a distinct variation of the active background. */
+  surface?: string;
   children: ReactNode;
 }
 
-export function WorkspaceShell({ responsiveCss, children }: WorkspaceShellProps) {
+export function WorkspaceShell({ responsiveCss, surface, children }: WorkspaceShellProps) {
+  const hasBackgroundHost = useContext(BackgroundCanvasHostContext);
   return (
     <div style={rootStyle}>
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static responsive CSS, no user input */}
       <style dangerouslySetInnerHTML={{ __html: responsiveCss ?? RESPONSIVE_CSS }} />
       <div data-background-canvas-content style={canvasHostStyle}>
-        <div style={canvasLayerStyle} aria-hidden="true">
-          <BackgroundCanvas />
-        </div>
-        <div style={foregroundStyle}>{children}</div>
+        {hasBackgroundHost ? null : (
+          <div style={canvasLayerStyle} aria-hidden="true">
+            <BackgroundCanvas surface={surface} />
+          </div>
+        )}
+        <BackgroundCanvasHostContext.Provider value={true}>
+          <div style={foregroundStyle}>{children}</div>
+        </BackgroundCanvasHostContext.Provider>
       </div>
     </div>
   );

@@ -32,6 +32,7 @@ function toHarnessAgent(agent: AgentResponse): ProjectHarnessAgent {
     id: agent.id,
     name: agent.name,
     description: agent.description ?? null,
+    type: agent.type,
     acpProvider: agent.acpProvider ?? null,
     executionSequence: agent.executionSequence,
     model: agent.model,
@@ -71,7 +72,8 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
 
   const scope = useMemo((): ProjectScope | null => {
     if (!project || !projectId) return null;
-    const linkedAgents = ((agentsByIdsQuery.data ?? []) as AgentResponse[]).map(toHarnessAgent);
+    // System agents are internal hook engines; project surfaces never list them.
+    const linkedAgents = ((agentsByIdsQuery.data ?? []) as AgentResponse[]).map(toHarnessAgent).filter((agent) => agent.type !== 'system');
     const linkedAgencies = ((agenciesByIdsQuery.data ?? []) as AgencyResponse[]).map(toHarnessAgency);
     return { projectId, project: { ...project, remoteId }, linkedAgents, linkedAgencies, remoteId, isShared };
   }, [agenciesByIdsQuery.data, agentsByIdsQuery.data, isShared, project, projectId, remoteId]);

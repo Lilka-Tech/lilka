@@ -128,9 +128,7 @@ function QueuedMessageRow({
           className={styles.queuedMessageEditor}
         />
       ) : (
-        <Text
-          as="div" size={12} tone="default" leading={1.4} className={styles.queuedMessageText}
-        >
+        <Text as="div" size={12} tone="default" leading={1.4} className={styles.queuedMessageText}>
           {message.userPrompt || uiText('chat.attachment.s.8f6131', { value0: attachmentCount })}
         </Text>
       )}
@@ -660,10 +658,7 @@ export function ChatComposer({
           </Text>
         ) : null}
         {submissionError && (
-          <div
-            role="alert"
-            className={styles.submissionError}
-          >
+          <div role="alert" className={styles.submissionError}>
             {uiText('chat.send.failed.4dabed')} {submissionError.message}
             <details>
               <summary>{uiText('chat.message.not.sent.4cce61')}</summary>
@@ -677,22 +672,10 @@ export function ChatComposer({
           </div>
         )}
         {assistOpen && <PromptAssistPanel options={assist.options} activeIndex={assistIndex} onSelect={selectAssistOption} />}
-        <div
-          className={`lk-chat-composer ${styles.composerShell}`}
-          style={{ opacity: disabled ? 0.6 : 1 }}
-        >
+        <div className={`lk-chat-composer ${styles.composerShell}`} style={{ opacity: disabled ? 0.6 : 1 }}>
           {queuedMessages.length > 0 && (
-            <Stack
-              role="region"
-              aria-label={uiText('chat.message.queue.edd63d')}
-              gap={6}
-              className={styles.queuedSection}
-            >
-              <Text
-                role="status"
-                aria-live="polite"
-                as="div" size={11} tone="secondary" className={styles.queuedLabel}
-              >
+            <Stack role="region" aria-label={uiText('chat.message.queue.edd63d')} gap={6} className={styles.queuedSection}>
+              <Text role="status" aria-live="polite" as="div" size={11} tone="secondary" className={styles.queuedLabel}>
                 {uiText('chat.progress.queued', { count: queuedMessages.length })}
               </Text>
               {queuedMessages.map((message, index) => (
@@ -714,10 +697,7 @@ export function ChatComposer({
                 isReviewCommentAttachment(attachment) ? (
                   <ReviewCommentAttachmentCard key={attachment.id} attachment={attachment} onRemove={() => removeAttachment(attachment.id)} />
                 ) : attachment.mimeType?.startsWith('audio/') && attachment.previewUrl ? (
-                  <div
-                    key={attachment.id}
-                    className={styles.audioAttachment}
-                  >
+                  <div key={attachment.id} className={styles.audioAttachment}>
                     {/* biome-ignore lint/a11y/useMediaCaption: this is the user's unsubmitted raw prompt; a transcript does not exist on the native-audio path. */}
                     <audio
                       controls
@@ -839,11 +819,7 @@ export function ChatComposer({
               </Text>
             )}
             {voiceState === 'error' && (
-              <Text
-                role="alert"
-                title={voiceError ?? undefined}
-                as="span" size={11} tone="err" className={styles.voiceError}
-              >
+              <Text role="alert" title={voiceError ?? undefined} as="span" size={11} tone="err" className={styles.voiceError}>
                 {voiceError}
               </Text>
             )}

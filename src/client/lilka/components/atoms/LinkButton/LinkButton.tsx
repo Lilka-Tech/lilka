@@ -19,7 +19,15 @@ export function LinkButton({ variant = 'default', size = 'md', iconOnly = false,
   const press = usePressMotion();
   return (
     <a
-      className={cn('lk-btn', variant !== 'default' && `lk-${variant}`, size === 'sm' && 'lk-sm', iconOnly && 'lk-icon', press.pressClassName, styles.link, className)}
+      className={cn(
+        'lk-btn',
+        variant !== 'default' && `lk-${variant}`,
+        size === 'sm' && 'lk-sm',
+        iconOnly && 'lk-icon',
+        press.pressClassName,
+        styles.link,
+        className,
+      )}
       data-motion={press['data-motion']}
       style={{ ...press.pressStyle, ...style }}
       {...rest}

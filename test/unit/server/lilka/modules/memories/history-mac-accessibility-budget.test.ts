@@ -2,7 +2,7 @@ import { expect, it, mock } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MacAccessibilityProvider, parseAxLines } from '@/server/lilka/tools/outbound/tools/system/computer-use/perception/mac-accessibility.provider';
+import { MacAccessibilityProvider, parseAxLines } from '@/server/shared/accessibility/mac-accessibility.provider';
 
 it('rejects a malformed versioned tree instead of dropping rows or repairing its hierarchy', async () => {
   const fs = '\u001f';

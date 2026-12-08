@@ -19,6 +19,7 @@ import { NativePluginService } from '@/server/lilka/plugins/application/services
 import { ExternalPluginSourceService } from '@/server/lilka/plugins/domain/services/external-plugin-source.service';
 import { LilkaMarketplaceMetadataVerifier } from '@/server/lilka/skills/outbound/adapters/catalog/lilka-marketplace-metadata.verifier';
 import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
+import { resolveMarketplaceCatalogSource } from '@/server/shared/marketplace/marketplace-catalog-source';
 import { MARKETPLACE_CATALOG_INDEX_URL } from '@/server/shared/marketplace/marketplace-repository.constants';
 import { canonicalToolArtifactValue } from '@/server/shared/schemas/custom-tool.schema';
 import { resolveMarketplaceCatalogRevision } from '../../skills/outbound/adapters/catalog/marketplace-catalog-revision';
@@ -33,7 +34,6 @@ const CacheSchema = z.object({
 
 @Injectable()
 export class MarketplaceCatalogService {
-  private readonly indexUrl = process.env.LILKA_MARKETPLACE_CATALOG_URL ?? MARKETPLACE_CATALOG_INDEX_URL;
   private readonly cachePath = path.join(resolveLilkaDataDirectory(), 'marketplace-cache', 'index.json');
 
   constructor(
@@ -181,13 +181,20 @@ export class MarketplaceCatalogService {
   }
 
   private async refreshCatalog(): Promise<MarketplaceCatalogEntry[]> {
+    const { url: indexUrl, localRoot } = await resolveMarketplaceCatalogSource(MARKETPLACE_CATALOG_INDEX_URL, 'catalog');
+    // Development reads the catalog from this repository: the checkout is the
+    // source of truth and its metadata is not re-signed on every local edit.
+    if (localRoot) {
+      const body = await fs.promises.readFile(path.join(localRoot, 'catalog', 'index.json'), 'utf8');
+      return MarketplaceCatalogSchema.parse(JSON.parse(body)).entries;
+    }
     await fs.promises.mkdir(path.dirname(this.cachePath), { recursive: true });
     const cached = await this.readCache();
     try {
-      const resolvedUrl = await resolveMarketplaceCatalogRevision(this.indexUrl);
+      const resolvedUrl = await resolveMarketplaceCatalogRevision(indexUrl);
       const response = await fetch(resolvedUrl, {
         signal: AbortSignal.timeout(15_000),
-        headers: resolvedUrl === this.indexUrl && cached?.etag ? { 'if-none-match': cached.etag } : undefined,
+        headers: resolvedUrl === indexUrl && cached?.etag ? { 'if-none-match': cached.etag } : undefined,
       });
       if (response.status === 304 && cached) return cached.entries;
       if (!response.ok) throw new Error(`HTTP ${response.status}`);

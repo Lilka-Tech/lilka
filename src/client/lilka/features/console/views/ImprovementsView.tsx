@@ -6,20 +6,16 @@ import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { TopBar } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { CreateProposalDialog } from '@/client/lilka/features/improvements/components/CreateProposalDialog';
 import { ImprovementProposalReviewDialog } from '@/client/lilka/features/improvements/components/ImprovementProposalReviewDialog';
-import {
-  improvementContentStyle,
-  improvementPanelStyle,
-  improvementScrollStyle,
-} from '@/client/lilka/features/improvements/improvementUiShared';
+import { improvementContentStyle, improvementPanelStyle, improvementScrollStyle } from '@/client/lilka/features/improvements/improvementUiShared';
 import { MemorySection } from '@/client/lilka/features/memories/components/MemorySection';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
-import { Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './ImprovementsView.module.css';
 
 const TARGET_LABELS: Record<ImprovementTargetType, string> = {
@@ -285,14 +281,20 @@ function ImprovementsWorkspace({
                 <button key={proposal.id} type="button" onClick={() => openReview(proposal.id)} className={styles.proposalRow}>
                   <div className={styles.proposalRowHeader}>
                     <Chip>{STATUS_LABELS[proposal.status]}</Chip>
-                    <Text as="span" size={10} tone="muted" className={styles.targetLabel}>{TARGET_LABELS[proposal.targetType]}</Text>
+                    <Text as="span" size={10} tone="muted" className={styles.targetLabel}>
+                      {TARGET_LABELS[proposal.targetType]}
+                    </Text>
                   </div>
-                  <Text as="div" size={13} className={styles.proposalTitle}>{proposal.title}</Text>
-                  {proposal.targetName ? <Text as="div" size={11} tone="muted" className={styles.proposalTarget}>{proposal.targetName}</Text> : null}
+                  <Text as="div" size={13} className={styles.proposalTitle}>
+                    {proposal.title}
+                  </Text>
+                  {proposal.targetName ? (
+                    <Text as="div" size={11} tone="muted" className={styles.proposalTarget}>
+                      {proposal.targetName}
+                    </Text>
+                  ) : null}
                   {proposal.rationale ? (
-                    <Text
-                      as="div" size={12} tone="muted" leading={1.45} className={styles.proposalRationale}
-                    >
+                    <Text as="div" size={12} tone="muted" leading={1.45} className={styles.proposalRationale}>
                       {proposal.rationale}
                     </Text>
                   ) : null}
@@ -379,8 +381,12 @@ function ImprovementsWorkspace({
 function StatChip({ label, value }: { label: string; value: number }) {
   return (
     <div className={styles.statCard}>
-      <Text as="div" size={10} tone="muted" className={styles.statLabel}>{label}</Text>
-      <Text as="div" size={18} weight={700} tone="default" className={styles.statValue}>{value}</Text>
+      <Text as="div" size={10} tone="muted" className={styles.statLabel}>
+        {label}
+      </Text>
+      <Text as="div" size={18} weight={700} tone="default" className={styles.statValue}>
+        {value}
+      </Text>
     </div>
   );
 }
@@ -401,8 +407,12 @@ function PreferenceRow({
   return (
     <Inline className="memory-feature" align="center" justify="between" gap={20}>
       <div className={styles.preferenceText}>
-        <Text as="div" size={13} weight={600} tone="default">{label}</Text>
-        <Text as="div" size={12} tone="muted" leading={1.45} className={styles.preferenceHelp}>{help}</Text>
+        <Text as="div" size={13} weight={600} tone="default">
+          {label}
+        </Text>
+        <Text as="div" size={12} tone="muted" leading={1.45} className={styles.preferenceHelp}>
+          {help}
+        </Text>
       </div>
       <Toggle on={checked} disabled={disabled} onChange={onChange} ariaLabel={label} />
     </Inline>

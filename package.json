@@ -10,7 +10,6 @@
   "scripts": {
     "build": "bunx vite build --config src/client/lilka/vite.config.ts && bunx vite build --config src/client/website/vite.config.ts && bun run build:coding-agents:ui",
     "build:coding-agents:ui": "bun run --cwd src/server/apps/coding-agents/ui build",
-    "build:computer-use": "bun run src/infrastructure/tooling/build-computer-use.ts",
     "build:desktop-runtime": "bun run src/infrastructure/tooling/build-desktop-runtime.ts",
     "build:electron": "bun run build:desktop-runtime && ELECTRON=true bunx vite build --config src/client/lilka/vite.config.ts && electron-builder --config src/infrastructure/repo/configs/electron-builder.yml",
     "build:harness-fs": "bun run src/infrastructure/tooling/build-harness-fs.ts",
@@ -24,13 +23,13 @@
     "ci:impact": "bun src/infrastructure/repo/scripts/ci/impact.mjs",
     "ci:local": "bun src/infrastructure/repo/scripts/ci/local.mjs",
     "db:bootstrap": "bun src/infrastructure/tooling/run-development.mjs db:bootstrap",
-    "db:migrate": "bun --env-file=src/infrastructure/deploy/env/.env run src/server/api/migrate.ts",
-    "db:migrate:coding-agents": "bun --env-file=src/infrastructure/deploy/env/.env run src/server/apps/coding-agents/migrate.ts",
+    "db:migrate": "bun --env-file=src/infrastructure/env/.env run src/server/api/migrate.ts",
+    "db:migrate:coding-agents": "bun --env-file=src/infrastructure/env/.env run src/server/apps/coding-agents/migrate.ts",
     "demo:website": "bun src/infrastructure/repo/scripts/website/demo/instance.mjs",
     "dev:diagnose": "bun test/scripts/diagnose-dev-memory.mjs",
     "dev:electron": "bun src/infrastructure/tooling/run-development.mjs dev:electron",
     "dev:optimize": "bunx vite optimize --logLevel error --config src/client/lilka/vite.config.ts",
-    "generate": "node src/infrastructure/repo/scripts/ci/prepare-trpc.mjs && bun --env-file=src/infrastructure/deploy/env/.env x nestjs-trpc generate --entrypoint src/server/lilka/app.module.ts --output src/client/lilka/trpc && bun --env-file=src/infrastructure/deploy/env/.env x nestjs-trpc generate --entrypoint src/server/api/app.module.ts --output src/client/lilka/trpc/api.ts && bun --env-file=src/infrastructure/deploy/env/.env x nestjs-trpc generate --entrypoint src/server/apps/coding-agents/app.module.ts --output src/client/lilka/trpc/coding-agents.ts && bun run generate:normalize",
+    "generate": "node src/infrastructure/repo/scripts/ci/prepare-trpc.mjs && bun --env-file=src/infrastructure/env/.env x nestjs-trpc generate --entrypoint src/server/lilka/app.module.ts --output src/client/lilka/trpc && bun --env-file=src/infrastructure/env/.env x nestjs-trpc generate --entrypoint src/server/api/app.module.ts --output src/client/lilka/trpc/api.ts && bun --env-file=src/infrastructure/env/.env x nestjs-trpc generate --entrypoint src/server/apps/coding-agents/app.module.ts --output src/client/lilka/trpc/coding-agents.ts && bun run generate:normalize",
     "generate:check": "bun run generate:ci && git diff --exit-code -- src/client/lilka/trpc || (echo '\\n[generate:check] Artefatos tRPC desatualizados. Rode \"bun run generate\" e commite src/client/lilka/trpc.' && exit 1)",
     "generate:ci": "node src/infrastructure/repo/scripts/ci/prepare-trpc.mjs && bunx nestjs-trpc generate --entrypoint src/server/lilka/app.module.ts --output src/client/lilka/trpc && bunx nestjs-trpc generate --entrypoint src/server/api/app.module.ts --output src/client/lilka/trpc/api.ts && bunx nestjs-trpc generate --entrypoint src/server/apps/coding-agents/app.module.ts --output src/client/lilka/trpc/coding-agents.ts && bun run generate:normalize",
     "generate:normalize": "bun run src/infrastructure/tooling/normalize-trpc.ts src/client/lilka/trpc/server.ts src/client/lilka/trpc/api.ts src/client/lilka/trpc/coding-agents.ts",
@@ -84,7 +83,6 @@
     "@aws-sdk/s3-request-presigner": "^3.922.0",
     "@fastify/static": "^10.1.3",
     "@github/copilot-sdk": "1.0.11",
-    "@jitsi/robotjs": "^0.6.22",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@nestjs/common": "^11.2.3",
     "@nestjs/config": "^4.0.4",
@@ -201,7 +199,6 @@
     "vite-plugin-electron": "^1.1.1"
   },
   "trustedDependencies": [
-    "@jitsi/robotjs",
     "sqlite-vec",
     "sqlite3"
   ],

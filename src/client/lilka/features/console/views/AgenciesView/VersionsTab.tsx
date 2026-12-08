@@ -6,8 +6,6 @@ export interface VersionsTabProps {
   agencyId: string;
 }
 
-
-
 /**
  * Decision D8: Agency definitions live in `.agents/agencies/{name}/agency.yaml`.
  * Versioning is delegated directly to Git when the workspace is a Git repository.

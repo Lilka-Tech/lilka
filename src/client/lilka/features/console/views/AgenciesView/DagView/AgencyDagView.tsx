@@ -3,6 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -10,8 +12,6 @@ import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { compareAgencySteps } from '@/server/shared/constants/step-kind.constants';
 import { getFlowVisibleSteps } from '../agency-flow-visibility';
 import { ExecutionCard, MONITOR_TASK_GAP, MONITOR_TASK_LIST_HEIGHT, type RunColumnData, type StepExecutionCardData } from '../RunColumn';
-import { Panel } from '@/client/lilka/components/ui/panel';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './AgencyDagView.module.css';
 
 export interface AgencyDagViewProps {
@@ -559,14 +559,8 @@ function StepCard({
         width,
       }}
     >
-      <button
-        type="button"
-        onClick={onSelect}
-        className={styles.stepCardButton}
-      >
-        <Text
-          as="span" size={10} weight={700} className={styles.stepKindLabel} data-terminal={terminal ? 'true' : undefined}
-        >
+      <button type="button" onClick={onSelect} className={styles.stepCardButton}>
+        <Text as="span" size={10} weight={700} className={styles.stepKindLabel} data-terminal={terminal ? 'true' : undefined}>
           {invalidAggregator
             ? uiText('console.incomplete.flow.output.required.522fbb')
             : isEntry
@@ -581,14 +575,10 @@ function StepCard({
                     ? uiText('console.subagency.d2f342')
                     : uiText('components.agent.354b2d')}
         </Text>
-        <Text
-          as="strong" size={13} tone="default" className={styles.stepName}
-        >
+        <Text as="strong" size={13} tone="default" className={styles.stepName}>
           {node.step.name}
         </Text>
-        <Text
-          as="span" size={11} tone="muted" className={styles.stepDescription}
-        >
+        <Text as="span" size={11} tone="muted" className={styles.stepDescription}>
           {node.step.description || uiText('console.no.instructions.9cdba3')}
         </Text>
       </button>
@@ -712,18 +702,12 @@ function StepEditModal({
         </>
       }
     >
-      <div
-        onPointerDown={(event) => event.stopPropagation()}
-        onWheel={(event) => event.stopPropagation()}
-        className={styles.modalBody}
-      >
+      <div onPointerDown={(event) => event.stopPropagation()} onWheel={(event) => event.stopPropagation()} className={styles.modalBody}>
         <label className={styles.label}>
           {uiText('console.step.name.6e2677')}
           <input value={name} onChange={(event) => setName(event.target.value)} />
         </label>
-        <div
-          className={styles.kindGrid}
-        >
+        <div className={styles.kindGrid}>
           <button
             type="button"
             onClick={() => {
@@ -770,31 +754,17 @@ function StepEditModal({
           </button>
         </div>
         {kind === 'parallel' ? (
-          <div
-            className={styles.parallelBox}
-          >
-            <Text
-              as="strong" size={11} tone="accent" className={styles.parallelTitle}
-            >
+          <div className={styles.parallelBox}>
+            <Text as="strong" size={11} tone="accent" className={styles.parallelTitle}>
               {uiText('components.tasks.running.concurrently.9993f9')}
             </Text>
-            <Text
-              as="span" size={10} tone="secondary" className={styles.parallelHint}
-            >
+            <Text as="span" size={10} tone="secondary" className={styles.parallelHint}>
               {uiText('console.each.assignee.receives.the.same.initial.context.but.carries.aa6c19')}
             </Text>
-            <div
-              onWheel={(event) => event.stopPropagation()}
-              className={styles.parallelList}
-            >
+            <div onWheel={(event) => event.stopPropagation()} className={styles.parallelList}>
               {parallelTasks.map((task, index) => (
-                <Panel
-                  key={task.id ?? `${index}-${task.agentId}`}
-                  as="div" tone="solid" radius={6} padding={8}
-                >
-                  <div
-                    className={styles.taskGrid}
-                  >
+                <Panel key={task.id ?? `${index}-${task.agentId}`} as="div" tone="solid" radius={6} padding={8}>
+                  <div className={styles.taskGrid}>
                     <label className={styles.label}>
                       {uiText('components.responsibility.5991c6')}
                       <input
@@ -886,11 +856,7 @@ function StepEditModal({
         )}
         <label className={styles.label}>
           {uiText('console.instructions.7961e8')}
-          <textarea
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            className={`${styles.input} ${styles.descriptionTextarea}`}
-          />
+          <textarea value={description} onChange={(event) => setDescription(event.target.value)} className={`${styles.input} ${styles.descriptionTextarea}`} />
         </label>
         <label className={styles.label}>
           {uiText('console.memory.curation.role.10b92e')}
@@ -905,20 +871,18 @@ function StepEditModal({
             <option value="summary">{uiText('console.summary.no.provider.access.e071d9')}</option>
             <option value="chronicle">{uiText('components.publish.chronicle.fc3776')}</option>
           </select>
-          <Text as="span" size={11} tone="secondary">{uiText('console.restricts.tools.during.curation.runs.does.not.grant.agent.2e18e1')}</Text>
+          <Text as="span" size={11} tone="secondary">
+            {uiText('console.restricts.tools.during.curation.runs.does.not.grant.agent.2e18e1')}
+          </Text>
         </label>
-        <div
-          className={styles.retriesGrid}
-        >
+        <div className={styles.retriesGrid}>
           <label className={styles.label}>
             Retries
             <input type="number" min={1} max={10} value={maxRetries} onChange={(event) => setMaxRetries(Number(event.target.value))} />
           </label>
           <div className={`${styles.label} ${styles.labelEnd}`}>
             <span>{uiText('console.next.steps.8fb164')}</span>
-            <Text
-              as="span" size={12} weight={500} tone="secondary"
-            >
+            <Text as="span" size={12} weight={500} tone="secondary">
               {allowedNextCount
                 ? uiText('console.defined.by.arrows.e6d645', {
                     value0: allowedNextCount,
@@ -958,11 +922,14 @@ function MonitorStepNode({
       }}
       aria-label={`${node.step.name}, ${count === 1 ? '1 task' : `${count} tasks`}`}
     >
-      <div
-        className={styles.monitorHeader}
-      >
+      <div className={styles.monitorHeader}>
         <Text
-          as="span" size={10} weight={700} className={styles.monitorKindLabel} data-terminal={terminal ? 'true' : undefined} data-failure={failure ? 'true' : undefined}
+          as="span"
+          size={10}
+          weight={700}
+          className={styles.monitorKindLabel}
+          data-terminal={terminal ? 'true' : undefined}
+          data-failure={failure ? 'true' : undefined}
         >
           {failure
             ? uiText('console.failed.a183ed')
@@ -972,28 +939,19 @@ function MonitorStepNode({
                 ? uiText('console.subagency.d2f342')
                 : uiText('components.agent.354b2d')}
         </Text>
-        <div
-          className={styles.monitorNameRow}
-        >
-          <Text
-            as="strong" size={13} tone="default" className={styles.monitorStepName}
-          >
+        <div className={styles.monitorNameRow}>
+          <Text as="strong" size={13} tone="default" className={styles.monitorStepName}>
             {node.step.name}
           </Text>
           <Text className="lk-mono" as="span" size={10} tone="subtle">
             {count}
           </Text>
         </div>
-        <Text
-          as="span" size={11} tone="muted" className={styles.monitorStepDescription}
-        >
+        <Text as="span" size={11} tone="muted" className={styles.monitorStepDescription}>
           {node.step.description || uiText('console.no.instructions.9cdba3')}
         </Text>
       </div>
-      <div
-        onWheel={(event) => event.stopPropagation()}
-        className={styles.monitorTaskList}
-      >
+      <div onWheel={(event) => event.stopPropagation()} className={styles.monitorTaskList}>
         {(column?.executions ?? []).map((execution) => (
           <ExecutionCard
             key={execution.key}
@@ -1150,24 +1108,18 @@ export function AgencyDagView({
     : null;
   const selectedEdgePosition = selectedFlowEdge ? edgeControlPosition(selectedFlowEdge, flow.nodes) : null;
   return (
-    <div
-      className={styles.root}
-    >
+    <div className={styles.root}>
       {mode === 'edit' ? (
-        <div
-          className={styles.toolbar}
-        >
-          <div
-            className={styles.toolbarTitle}
-          >
-            <Text as="strong" size={12} tone="default">{uiText('components.workflow.f7cf4e')}</Text>
+        <div className={styles.toolbar}>
+          <div className={styles.toolbarTitle}>
+            <Text as="strong" size={12} tone="default">
+              {uiText('components.workflow.f7cf4e')}
+            </Text>
             <Text as="span" size={11} tone="muted" className={styles.toolbarHint}>
               {uiText('console.drag.a.connector.from.any.step.to.create.an.b98879')} · {uiText('harness.implementation.ui.34')}
             </Text>
           </div>
-          <div
-            className={styles.toolbarActions}
-          >
+          <div className={styles.toolbarActions}>
             <Button
               variant="ghost"
               size="sm"

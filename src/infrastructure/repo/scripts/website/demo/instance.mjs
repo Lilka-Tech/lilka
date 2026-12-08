@@ -52,7 +52,7 @@ export async function startDemoInstance(options = {}) {
   if (await isPortOpen(config.serverPort)) throw new Error(`Port ${config.serverPort} is busy; stop the previous demo server first`);
   if (await isPortOpen(config.vitePort)) throw new Error(`Port ${config.vitePort} is busy; stop the previous demo Vite server first`);
 
-  const envFile = resolve('src/infrastructure/deploy/env/.env');
+  const envFile = resolve('src/infrastructure/env/.env');
   const server = detached('bun', [...(existsSync(envFile) ? [`--env-file=${envFile}`] : []), 'run', 'src/server/lilka/main.ts'], {
     env: {
       LILKA_COMPACT_LOGS: 'true',

@@ -137,7 +137,11 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
           </Text>
         )}
 
-        {agencyQuery.isLoading && <Text as="div" size={12} tone="muted">{uiText('chat.loading.agency.settings.8bbd2a')}</Text>}
+        {agencyQuery.isLoading && (
+          <Text as="div" size={12} tone="muted">
+            {uiText('chat.loading.agency.settings.8bbd2a')}
+          </Text>
+        )}
         {agencyQuery.isError && (
           <Text as="div" size={12} tone="err" leading={1.5} className={styles.loadError}>
             {uiText('chat.could.not.load.settings.close.the.panel.and.try.4aa7f4')}
@@ -171,8 +175,16 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
               />
             </Stack>
 
-            {errorMessage && <Text as="div" size={12} tone="err">{errorMessage}</Text>}
-            {savedMessage && <Text as="div" size={12} tone="ok">{savedMessage}</Text>}
+            {errorMessage && (
+              <Text as="div" size={12} tone="err">
+                {errorMessage}
+              </Text>
+            )}
+            {savedMessage && (
+              <Text as="div" size={12} tone="ok">
+                {savedMessage}
+              </Text>
+            )}
 
             <AgencyHarnessUsageCard agencyId={agencyId} />
           </>

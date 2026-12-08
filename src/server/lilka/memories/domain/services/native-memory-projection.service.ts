@@ -1,8 +1,9 @@
-import { lstat, readdir } from 'node:fs/promises';
+import { lstat, mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable, Optional } from '@nestjs/common';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
+import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents';
 import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
 import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { MEMORY_ENGINE_PORTABLE_PATH } from '../memory-engine.types';
@@ -57,7 +58,38 @@ export class NativeMemoryProjectionService {
     if (!input.project?.harnessSharingEnabled) return null;
     // nestjs-doctor-ignore-next-line architecture/no-manual-instantiation
     const resolved = await new PortableRootResolver().resolveForProject(input.project);
-    return join(resolved.root, 'memory');
+    await this.migrateLegacyLayout(resolved.root);
+    return join(resolved.root, DOTAGENTS_LAYOUT.memoriesDir);
+  }
+
+  /**
+   * Older harnesses projected memory to `.agents/memory` and the engine file to
+   * `.agents/memory-engines`. Everything now lives inside `.agents/memories`,
+   * with `memory.md` as the principal. Existing files are moved once; a newer
+   * projection at the destination always wins.
+   */
+  private async migrateLegacyLayout(portableRoot: string): Promise<void> {
+    const memories = join(portableRoot, DOTAGENTS_LAYOUT.memoriesDir);
+    await this.absorbLegacyDirectory(join(portableRoot, 'memory'), memories);
+    await this.absorbLegacyDirectory(join(portableRoot, 'memory-engines'), join(memories, 'memory-engines'));
+  }
+
+  private async absorbLegacyDirectory(legacy: string, destination: string): Promise<void> {
+    const entries = await readdir(legacy).catch(() => null);
+    if (!entries) return;
+    await mkdir(destination, { recursive: true });
+    for (const entry of entries) {
+      const from = join(legacy, entry);
+      const to = join(destination, entry);
+      if (
+        await lstat(to)
+          .then(() => true)
+          .catch(() => false)
+      )
+        continue;
+      await rename(from, to);
+    }
+    await rm(legacy, { recursive: true, force: true });
   }
   private async destination(input: ResolveMemoryStoreInput): Promise<{ root: string | null; enabled: boolean; error: string | null }> {
     const enabled = input.scope.type === MemoryStoreScopeType.USER || Boolean(input.project?.harnessSharingEnabled);
@@ -264,7 +296,7 @@ export class NativeMemoryProjectionService {
     await this.engines?.initialize();
     const destination = await this.destination(input);
     const enabled = input.scope.type === MemoryStoreScopeType.PROJECT && destination.enabled;
-    const root = input.scope.type === MemoryStoreScopeType.PROJECT && destination.root ? join(destination.root, '..') : null;
+    const root = input.scope.type === MemoryStoreScopeType.PROJECT ? destination.root : null;
     const [row] = enabled
       ? await this.store.db.query('SELECT * FROM native_memory_projection WHERE scope=? AND root=? AND path=?', [
           nativeMemoryScope(input),
@@ -293,13 +325,12 @@ export class NativeMemoryProjectionService {
     if (!this.engines || input.scope.type !== MemoryStoreScopeType.PROJECT) return;
     const memoryRoot = await this.root(input);
     if (!memoryRoot) return;
-    const root = join(memoryRoot, '..'),
-      scope = nativeMemoryScope(input),
-      initial = await this.engines.portableSnapshot(input);
+    const scope = nativeMemoryScope(input);
+    const initial = await this.engines.portableSnapshot(input);
     const effective = initial.effective;
     let database = initial.text,
       projectedRevision = effective.binding.revision;
-    const file = await this.fs.readText(root, MEMORY_ENGINE_PORTABLE_PATH, 128 * 1024).catch((error: NodeJS.ErrnoException) => {
+    const file = await this.fs.readText(memoryRoot, MEMORY_ENGINE_PORTABLE_PATH, 128 * 1024).catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return null;
       throw error;
     });
@@ -339,8 +370,8 @@ export class NativeMemoryProjectionService {
       return;
     }
     if (database !== null) {
-      await this.fs.writeTextAtomic(root, MEMORY_ENGINE_PORTABLE_PATH, database, { expectedText: file });
-      if ((await this.fs.readText(root, MEMORY_ENGINE_PORTABLE_PATH)) !== database) throw new Error('Engine projection readback failed');
+      await this.fs.writeTextAtomic(memoryRoot, MEMORY_ENGINE_PORTABLE_PATH, database, { expectedText: file });
+      if ((await this.fs.readText(memoryRoot, MEMORY_ENGINE_PORTABLE_PATH)) !== database) throw new Error('Engine projection readback failed');
       await this.checkpoint(input, memoryRoot, MEMORY_ENGINE_PORTABLE_PATH, database);
       await this.acknowledgeEngine(input, projectedRevision);
     }
@@ -362,7 +393,7 @@ export class NativeMemoryProjectionService {
     if (!this.engines || input.scope.type !== MemoryStoreScopeType.PROJECT) throw new Error('Project engine projection unavailable');
     const memoryRoot = await this.root(input);
     if (!memoryRoot) throw new Error('Engine projection disabled');
-    const root = join(memoryRoot, '..');
+    const root = memoryRoot;
     const [row] = await this.store.db.query('SELECT * FROM native_memory_projection WHERE scope=? AND root=? AND path=?', [
       nativeMemoryScope(input),
       memoryRoot,

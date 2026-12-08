@@ -144,7 +144,8 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
             <button
               type="button"
               onClick={() => navigateTo(crumb.path)}
-              className={styles.breadcrumbSegment} style={{ fontWeight: i === breadcrumbs.length - 1 ? 600 : 400 }}
+              className={styles.breadcrumbSegment}
+              style={{ fontWeight: i === breadcrumbs.length - 1 ? 600 : 400 }}
             >
               {crumb.label}
             </button>
@@ -156,13 +157,17 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
       {/* biome-ignore lint/a11y/useSemanticElements: styled scroll container of button rows, not a semantic <ul>/<li> list */}
       <div className={styles.listContainer} role="list" aria-label={uiText('components.folders.7ee0f4')}>
         {isLoading ? (
-          <Text as="div" size={13} tone="muted" className={styles.listMessage}>{uiText('components.loading.bca482')}</Text>
+          <Text as="div" size={13} tone="muted" className={styles.listMessage}>
+            {uiText('components.loading.bca482')}
+          </Text>
         ) : error ? (
           <Text as="div" size={13} tone="err" className={styles.listMessage}>
             {error?.message ?? uiText('components.could.not.list.the.folder.9b861e')}
           </Text>
         ) : entries.length === 0 ? (
-          <Text as="div" size={13} tone="muted" className={styles.listMessage}>{uiText('components.no.subfolders.found.542881')}</Text>
+          <Text as="div" size={13} tone="muted" className={styles.listMessage}>
+            {uiText('components.no.subfolders.found.542881')}
+          </Text>
         ) : (
           entries.map((entry) => (
             <button

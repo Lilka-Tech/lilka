@@ -4,16 +4,7 @@ export { type CodeWorkspaceChange, EXPLORER_TAB_KEY } from './editor-surface-con
 
 import { isCodeEditorShortcutTargetBlocked, resolveEditorShortcutAction, useEditorTabs } from '@client/lilka/features/code/hooks/useEditorTabs';
 import { useMonacoEditor } from '@client/lilka/features/code/hooks/useMonacoEditor';
-import {
-  type MouseEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type MouseEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -33,7 +24,6 @@ import {
 } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
 import { isFileTab, isTerminalTab, tabKey } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
-import { rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { resolveTerminalWorktreePath } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
 import {
   getScratchDocument,
@@ -43,6 +33,7 @@ import {
   updateScratchDocument,
 } from '@/client/lilka/features/code/utils/scratchDocuments';
 import { useWorkPanelTabsHost, type WorkPanelTabsDockView, workPanelTabsHostForView } from '@/client/lilka/features/projects/views/workPanelTabsHostContext';
+import { rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { WorkspaceSelection } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
@@ -803,7 +794,9 @@ export function CodeEditorArea({
       {tabsBar && tabsDocked && tabsPortalTarget ? createPortal(tabsBar, tabsPortalTarget) : null}
       <div className={styles.editorBody} style={{ display: auxiliaryActive ? 'none' : 'flex' }}>
         {explorerContent ? (
-          <div className={styles.explorerLayer} style={{ display: showExplorer ? 'flex' : 'none' }}>{explorerContent}</div>
+          <div className={styles.explorerLayer} style={{ display: showExplorer ? 'flex' : 'none' }}>
+            {explorerContent}
+          </div>
         ) : null}
         <div
           ref={containerRef}
@@ -829,16 +822,11 @@ export function CodeEditorArea({
           ? openTerminals.map((term) => <TerminalView key={term.id} sessionId={term.sessionId} active={activeTerminalTab?.id === term.id} />)
           : null}
         {largeTextFile?.path === activeFilePath && (
-          <Stack
-            role="status"
-            gap={10}
-            padding={24}
-            align="center"
-            justify="center"
-            className={styles.largeFileNotice}
-          >
+          <Stack role="status" gap={10} padding={24} align="center" justify="center" className={styles.largeFileNotice}>
             <Icon name="HardDrive" size="lg" className={styles.largeFileIcon} />
-            <Text as="strong" tone="default">{uiText('code.file.too.large.for.the.editor.f7bbf3')}</Text>
+            <Text as="strong" tone="default">
+              {uiText('code.file.too.large.for.the.editor.f7bbf3')}
+            </Text>
             <span className={styles.largeFileMeta}>
               {basename(largeTextFile.path)} {uiText('components.has.8ac2bd')} {(largeTextFile.sizeBytes / (1024 * 1024)).toFixed(1)}{' '}
               {uiText('code.mb.the.content.was.not.read.to.avoid.freezing.8c0262')}
@@ -859,15 +847,11 @@ export function CodeEditorArea({
           </Stack>
         )}
         {!permanentExplorerTab && (openTabs.length === 0 || !activeTabKey) && !showChangeDiff && (
-          <Stack
-            gap={8}
-            padding={24}
-            align="center"
-            justify="center"
-            className={styles.emptyState}
-          >
+          <Stack gap={8} padding={24} align="center" justify="center" className={styles.emptyState}>
             <Icon name="CodeM" size="lg" className={styles.emptyStateIcon} />
-            <Text as="span" size={15} weight={600} tone="default">{uiText('code.no.file.open.9e9ccf')}</Text>
+            <Text as="span" size={15} weight={600} tone="default">
+              {uiText('code.no.file.open.9e9ccf')}
+            </Text>
             <span className={styles.emptyStateHint}>
               {isProjectScoped
                 ? uiText('code.select.a.file.in.the.explorer.on.the.left.481515')

@@ -4,15 +4,15 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { t as uiText } from '@/client/lilka/i18n';
-import { AgencyPublicPreviewPanel } from './AgencyPublicPreviewPanel';
-import { marketplaceTypeLabel as kindLabel, marketplaceTypeIcon } from './marketplaceTypes';
-import { ThemePalettePreview } from './ThemePalettePreview';
-import type { ListingSummary } from './types';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
+import { AgencyPublicPreviewPanel } from './AgencyPublicPreviewPanel';
 import styles from './MarketplacePreviewDialog.module.css';
+import { marketplaceTypeLabel as kindLabel, marketplaceTypeIcon } from './marketplaceTypes';
+import { ThemePalettePreview } from './ThemePalettePreview';
+import type { ListingSummary } from './types';
 
 type MarketplacePreviewItem = ListingSummary & {
   sourceLabel?: string;
@@ -77,10 +77,7 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
       }
       footer={
         <>
-          <Text
-            as="div" size={12} weight={600} className={styles.footerSource}
-            title={item.sourceLabel ?? kindLabel(item.type)}
-          >
+          <Text as="div" size={12} weight={600} className={styles.footerSource} title={item.sourceLabel ?? kindLabel(item.type)}>
             {item.sourceLabel ?? kindLabel(item.type)}
           </Text>
           <Button size="sm" onClick={onClose} disabled={isInstalling}>
@@ -97,7 +94,9 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
         <div className={styles.previewGrid}>
           <Stack as="section" gap={8}>
             <div className={styles.label}>{uiText('console.public.description.4c74e2')}</div>
-            <Text as="div" size={13} tone="secondary" className={styles.descriptionText}>{item.description}</Text>
+            <Text as="div" size={13} tone="secondary" className={styles.descriptionText}>
+              {item.description}
+            </Text>
             <div className={styles.tagsRow}>
               {item.tags.length > 0 ? (
                 item.tags.map((tag) => (
@@ -131,9 +130,7 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
 
         <Stack as="section" gap={8}>
           <div className={styles.label}>{uiText('console.public.comments.e88446')}</div>
-          <Panel
-            as="div" tone="muted" radius={8} padding={12} className={styles.commentsPanel}
-          >
+          <Panel as="div" tone="muted" radius={8} padding={12} className={styles.commentsPanel}>
             {uiText('console.no.public.comments.on.this.listing.d07459')}
           </Panel>
         </Stack>
@@ -165,13 +162,12 @@ function Metric({ label, value, detail }: { label: string; value: ReactNode; det
   return (
     <div className={styles.metric}>
       <div className={styles.label}>{label}</div>
-      <Text
-        as="div" size={16} className={styles.metricValue}
-        title={String(value)}
-      >
+      <Text as="div" size={16} className={styles.metricValue} title={String(value)}>
         {value}
       </Text>
-      <Text as="div" size={11} tone="muted" className={styles.metricDetail}>{detail}</Text>
+      <Text as="div" size={11} tone="muted" className={styles.metricDetail}>
+        {detail}
+      </Text>
     </div>
   );
 }

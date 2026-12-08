@@ -31,17 +31,7 @@ const TONE_CLASS: Record<PanelTone, string | undefined> = {
   solid: styles.toneSolid,
 };
 
-export function Panel({
-  as: Comp = 'div',
-  padding,
-  radius = 8,
-  elevated = false,
-  tone = 'default',
-  className,
-  style,
-  children,
-  ...rest
-}: PanelProps) {
+export function Panel({ as: Comp = 'div', padding, radius = 8, elevated = false, tone = 'default', className, style, children, ...rest }: PanelProps) {
   return (
     <Comp
       className={cn(styles.panel, elevated && styles.elevated, TONE_CLASS[tone], className)}

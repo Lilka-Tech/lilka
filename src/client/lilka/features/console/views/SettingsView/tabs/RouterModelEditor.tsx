@@ -1,10 +1,10 @@
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
-import { t as uiText } from '@/client/lilka/i18n';
-import { isRouterModelEligible, type RouterConfig, type RouterEntry } from './router-model-options';
-import { Stack, Inline } from '@/client/lilka/components/ui/layout';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './RouterModelEditor.module.css';
+import { isRouterModelEligible, type RouterConfig, type RouterEntry } from './router-model-options';
 
 type Model = {
   id: string;
@@ -89,7 +89,9 @@ export function RouterModelEditor({
           </select>
         </label>
         {selected?.interactionKind === 'choice' ? (
-          <Text as="span" size={12} tone="muted">{uiText('settings.router.system1OwnConnection')}</Text>
+          <Text as="span" size={12} tone="muted">
+            {uiText('settings.router.system1OwnConnection')}
+          </Text>
         ) : (
           <label className={styles.connectionField}>
             {uiText('settings.router.connection')}
@@ -118,7 +120,9 @@ export function RouterModelEditor({
   };
   return (
     <Stack gap={12}>
-      <Text as="p" size={12} tone="muted" className={styles.helpText}>{uiText('settings.router.parallel.help')}</Text>
+      <Text as="p" size={12} tone="muted" className={styles.helpText}>
+        {uiText('settings.router.parallel.help')}
+      </Text>
       <fieldset disabled={disabled} className={styles.fieldset}>
         <legend>{uiText('settings.router.parallel.title')}</legend>
         <Stack gap={10}>
@@ -147,7 +151,9 @@ export function RouterModelEditor({
         >
           {uiText('settings.router.parallel.add')}
         </Button>
-        <Text as="div" size={12} tone="muted" className={styles.limits}>{uiText('settings.router.parallel.limits')}</Text>
+        <Text as="div" size={12} tone="muted" className={styles.limits}>
+          {uiText('settings.router.parallel.limits')}
+        </Text>
       </fieldset>
       {picker('Modelo decisor', config.decisionModel, 'decision', (entry) => onChange({ ...config, decisionModel: entry }))}
       <label>
@@ -169,7 +175,9 @@ export function RouterModelEditor({
           {picker('Modelo de síntese', config.synthesisModel ?? { type: 'model', id: '' }, 'synthesis', (entry) =>
             onChange({ ...config, synthesisModel: entry.id ? entry : undefined }),
           )}
-          <Text as="div" size={12} tone="muted">{uiText('settings.router.synthesis.help')}</Text>
+          <Text as="div" size={12} tone="muted">
+            {uiText('settings.router.synthesis.help')}
+          </Text>
         </>
       ) : null}
       <label>
@@ -229,7 +237,9 @@ export function RouterModelEditor({
             />
           </label>
         </div>
-        <Text as="p" size={12} tone="muted">{uiText('settings.router.budget.help')}</Text>
+        <Text as="p" size={12} tone="muted">
+          {uiText('settings.router.budget.help')}
+        </Text>
       </details>
     </Stack>
   );

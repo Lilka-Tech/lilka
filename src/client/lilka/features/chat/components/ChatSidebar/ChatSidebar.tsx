@@ -417,11 +417,7 @@ export function ChatConversationList({
       <div className={`lk-chat-sidebar-footer ${rail ? styles.railFooter : styles.footer}`} data-rail={rail ? 'true' : undefined}>
         {!rail && (
           <div className={styles.searchWrap}>
-            <Icon
-              name="Search"
-              size="sm"
-              className={styles.searchIcon}
-            />
+            <Icon name="Search" size="sm" className={styles.searchIcon} />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -607,17 +603,21 @@ export function NewConversationButton({
                   closeWorktreeMenu();
                 }
               }}
-              as="div" radius={10} padding={12} className={styles.worktreeMenu} style={{
+              as="div"
+              radius={10}
+              padding={12}
+              className={styles.worktreeMenu}
+              style={{
                 left: worktreeMenuPosition.left,
                 top: worktreeMenuPosition.top,
                 width: worktreeMenuPosition.width,
               }}
             >
               <div className={styles.worktreeMenuHeader}>
-                <Text as="strong" tone="default" className={styles.worktreeMenuTitle}>{t('chat.isolatedChatTitle')}</Text>
-                <Text
-                  as="span" tone="muted" leading={1.35} className={styles.worktreeMenuHint}
-                >
+                <Text as="strong" tone="default" className={styles.worktreeMenuTitle}>
+                  {t('chat.isolatedChatTitle')}
+                </Text>
+                <Text as="span" tone="muted" leading={1.35} className={styles.worktreeMenuHint}>
                   {t('chat.worktreeBaseHelp')}
                 </Text>
               </div>
@@ -640,11 +640,7 @@ export function NewConversationButton({
                 {t('common.cancel')}
               </Button>
               {worktreeCreationDisabled && worktreeCreationDisabledReason ? (
-                <Text
-                  id="lk-worktree-create-reason"
-                  role="alert"
-                  as="span" tone="err" leading={1.35} className={styles.worktreeMenuHint}
-                >
+                <Text id="lk-worktree-create-reason" role="alert" as="span" tone="err" leading={1.35} className={styles.worktreeMenuHint}>
                   {worktreeCreationDisabledReason}
                 </Text>
               ) : null}

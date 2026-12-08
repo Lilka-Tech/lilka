@@ -47,7 +47,9 @@ export function ConversationTransitionDivider({ children, ariaLabel, info }: Con
       <div aria-hidden="true" style={lineStyle} />
       <div style={contentStyle}>
         <Icon name="Box" size="sm" style={iconStyle} aria-hidden="true" />
-        <Text as="span" tone="muted" style={textStyle}>{children}</Text>
+        <Text as="span" tone="muted" style={textStyle}>
+          {children}
+        </Text>
         <span title={info} style={iconStyle} aria-hidden={info ? undefined : true}>
           <Icon name="Info" size="sm" style={iconStyle} />
         </span>

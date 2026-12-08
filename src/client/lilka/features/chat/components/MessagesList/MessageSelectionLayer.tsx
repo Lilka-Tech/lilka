@@ -5,6 +5,7 @@ import type { CommentTarget } from '@/client/lilka/features/chat/components/Chan
 import { DiffSelectionCommentPopover } from '@/client/lilka/features/chat/components/ChangesPanel/DiffSelectionCommentPopover';
 import { dispatchReviewComment } from '@/client/lilka/features/chat/sideChatTargets';
 import { t as uiText } from '@/client/lilka/i18n';
+import styles from './MessageSelectionLayer.module.css';
 import { computeMessageCommentPopoverPosition, isPrintableCommentKey, type MessageCommentAnchor, type PinnedMessageComment } from './markdownSelectionModel';
 import { applyCompositeActiveSelection, clearCompositeActiveSelection, updateCompositeActiveSelectionMarks } from './messageActiveSelection';
 import { applyMessageHighlights, clearMessageHighlights } from './messageHighlights';
@@ -17,7 +18,6 @@ import {
   type SelectionRange,
   selectionTextFromRanges,
 } from './messageSelectionSegments';
-import styles from './MessageSelectionLayer.module.css';
 
 /**
  * Synthetic file path used to reuse the existing `review-comment` attachment for a

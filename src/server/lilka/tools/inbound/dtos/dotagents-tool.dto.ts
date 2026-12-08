@@ -51,6 +51,7 @@ export const SaveDeclarativeToolInputSchema = z.object({
   packSlug: z.string().min(1).max(96).nullable(),
   definition: z.record(z.string(), z.unknown()),
   sourceFiles: z.record(z.string(), z.string()).optional(),
+  removeSourceFiles: z.array(z.string()).optional(),
 });
 
 export const DeleteScopedToolInputSchema = z.object({

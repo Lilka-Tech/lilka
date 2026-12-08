@@ -5,6 +5,8 @@ import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules
 import { editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { projectAgenciesPath, projectAgencyTaskPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
@@ -12,8 +14,6 @@ import type { TaskResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessEntityGridStyle, harnessEntityItemStyle } from '../../harnessUiShared';
 import styles from '../HarnessEditorial.module.css';
-import { Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 
 function formatDate(value: Date | string | undefined) {
   const date = value instanceof Date ? value : new Date(value ?? 0);

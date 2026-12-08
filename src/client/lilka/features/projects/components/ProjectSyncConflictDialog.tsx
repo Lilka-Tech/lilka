@@ -3,10 +3,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { t as uiText } from '@/client/lilka/i18n';
-import type { SnapshotSectionConflict } from '../sync/mergeProjectSnapshots';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
+import type { SnapshotSectionConflict } from '../sync/mergeProjectSnapshots';
 
 const conflictRowStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
@@ -95,7 +95,9 @@ export function ProjectSyncConflictDialog({ isOpen, conflicts, isPending = false
                 />{' '}
                 {uiText('components.keep.local.61bf63')}
               </span>
-              <Text as="span" tone="muted" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{formatConflictValue(conflict.localValue)}</Text>
+              <Text as="span" tone="muted" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                {formatConflictValue(conflict.localValue)}
+              </Text>
             </label>
             <label style={choiceStyle}>
               <span>
@@ -108,7 +110,9 @@ export function ProjectSyncConflictDialog({ isOpen, conflicts, isPending = false
                 />{' '}
                 {uiText('components.keep.remote.502af7')}
               </span>
-              <Text as="span" tone="muted" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{formatConflictValue(conflict.remoteValue)}</Text>
+              <Text as="span" tone="muted" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                {formatConflictValue(conflict.remoteValue)}
+              </Text>
             </label>
           </div>
         ))}

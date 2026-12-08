@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import {
   isTaskLiveStatus,
   latestRecordForStep,
@@ -8,7 +9,6 @@ import {
   type TaskLike,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { t as uiText } from '@/client/lilka/i18n';
-import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import styles from './TaskWorkflowSteps.module.css';
 
 export interface TaskWorkflowStepDefinition {
@@ -85,7 +85,9 @@ export function TaskWorkflowSteps({ task, steps, activeStepId = null, currentSte
                 {content}
               </button>
             ) : (
-              <div className={styles.card} style={cardStyle}>{content}</div>
+              <div className={styles.card} style={cardStyle}>
+                {content}
+              </div>
             )}
           </Inline>
         );

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { TabItem } from '@/client/lilka/components/molecules/TabItem';
+import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { ExecutionContextTab } from './ExecutionContextTab';
 import { RerunTab } from './RerunTab';
 import { StepTimeline } from './StepTimeline';
-import { Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 
 export interface StepInspectorPanelProps {
   step: StepResponse | null;
@@ -20,9 +20,7 @@ export function StepInspectorPanel({ step, onClose }: StepInspectorPanelProps) {
   if (!step) return null;
 
   return (
-    <Stack
-      style={{ flex: 1, background: 'var(--lk-panel)', borderLeft: '1px solid var(--lk-border)', width: 400, minWidth: 400, overflow: 'hidden' }}
-    >
+    <Stack style={{ flex: 1, background: 'var(--lk-panel)', borderLeft: '1px solid var(--lk-border)', width: 400, minWidth: 400, overflow: 'hidden' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid var(--lk-border)' }}>
         <Text as="div" size={13} weight={700} tone="default" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {step.name}

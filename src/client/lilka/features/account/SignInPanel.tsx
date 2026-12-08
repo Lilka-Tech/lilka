@@ -227,9 +227,7 @@ export function AccountSignInSection({
     <div className={styles.sectionRoot}>
       {isAuthEnabled ? (
         <>
-          <p className={styles.sectionHint}>
-            {uiText('account.use.your.google.account.to.access.the.remote.api.c8384d')}
-          </p>
+          <p className={styles.sectionHint}>{uiText('account.use.your.google.account.to.access.the.remote.api.c8384d')}</p>
           <GoogleSignInButton
             width="100%"
             onSuccess={async (credential) => {
@@ -242,9 +240,7 @@ export function AccountSignInSection({
       ) : (
         <>
           <strong className={styles.mockTitle}>{uiText('components.sign.in.local.mock.2124e4')}</strong>
-          <p className={styles.mockHint}>
-            {uiText('account.local.mock.authentication.configure.vite.google.client.id.for.97a907')}
-          </p>
+          <p className={styles.mockHint}>{uiText('account.local.mock.authentication.configure.vite.google.client.id.for.97a907')}</p>
           <MockSignInFields values={mockValues} onChange={onMockChange} stack />
           <div>
             {footer ?? (
@@ -256,10 +252,7 @@ export function AccountSignInSection({
         </>
       )}
       {error ? (
-        <p
-          role="alert"
-          className={styles.errorText}
-        >
+        <p role="alert" className={styles.errorText}>
           {error}
         </p>
       ) : null}
@@ -304,10 +297,7 @@ export function LoginPageSignInForm({
         </>
       )}
       {error ? (
-        <p
-          role="alert"
-          className={styles.errorText}
-        >
+        <p role="alert" className={styles.errorText}>
           {error}
         </p>
       ) : null}

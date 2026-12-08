@@ -8,8 +8,8 @@ import { WorkspaceGitStatusBadge } from '@/client/lilka/features/workspace-files
 import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
-import { CodeExplorerGridSkeleton } from './CodeExplorerLoadingSkeleton';
 import styles from './CodeExplorerGridView.module.css';
+import { CodeExplorerGridSkeleton } from './CodeExplorerLoadingSkeleton';
 
 function iconColorForStatus(status: GitTreeStatus | null, fallback: string): string {
   if (status?.kind === 'ignored' || status?.kind === 'deleted') return 'var(--lk-fg-4)';
@@ -72,7 +72,12 @@ export function CodeExplorerGridView({
     <>
       <div role="group" className={styles.breadcrumbBar} style={{ fontSize: gridFontSize }} aria-label={uiText('code.current.location.61f6f9')}>
         {canGoUp ? (
-          <button type="button" aria-label={uiText('code.back.to.previous.folder.6557b7')} onClick={onGoUp} className={`${styles.breadcrumbButton} ${styles.breadcrumbBack}`}>
+          <button
+            type="button"
+            aria-label={uiText('code.back.to.previous.folder.6557b7')}
+            onClick={onGoUp}
+            className={`${styles.breadcrumbButton} ${styles.breadcrumbBack}`}
+          >
             <Icon name="ChevL" size="sm" style={{ width: 12, height: 12 }} />
           </button>
         ) : null}

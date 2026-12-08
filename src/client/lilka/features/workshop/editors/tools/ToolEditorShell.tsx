@@ -4,14 +4,14 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { SecretReferenceInput } from '@/client/lilka/components/molecules/SecretReferenceField/SecretReferenceInput';
 import { SecretReferenceTextarea } from '@/client/lilka/components/molecules/SecretReferenceField/SecretReferenceTextarea';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ResourceEditorShell } from '../../ResourceEditorShell';
 import { TOOL_SECTIONS } from '../../workshop.types';
 import { DotAgentsToolEditor } from './DotAgentsToolEditor';
 import { parseDotAgentsToolId } from './dotagentsToolId';
-import { Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 
 export function ToolEditorShell({
   toolRef,
@@ -326,7 +326,9 @@ function CustomToolEditorShell({
         ) : null}
         {section === 'test' ? (
           executor?.type === 'cognitive-runtime' ? (
-            <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>{uiText('workshop.cognitiveRuntimeTool.testDisabled.a1c062')}</Text>
+            <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>
+              {uiText('workshop.cognitiveRuntimeTool.testDisabled.a1c062')}
+            </Text>
           ) : (
             <section style={sectionStyle}>
               <label style={labelStyle}>
@@ -746,9 +748,7 @@ function CompositionEditor({
     onChange(drafts.map((node, current) => (current === index ? { ...node, ...patch } : node)));
   return (
     <section style={sectionStyle} aria-label={uiText('components.visual.dag.editor.27861a')}>
-      <Inline
-        justify="between" align="center"
-      >
+      <Inline justify="between" align="center">
         <div>
           <strong>{uiText('workshop.composition.workflow.c58bf4')}</strong>
           <div style={mutedStyle}>{uiText('workshop.each.card.is.a.node.dependencies.can.run.in.dcb2ea')}</div>

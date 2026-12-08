@@ -38,6 +38,10 @@ const contentInnerStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 20,
+  // Fill the frame when the section owns its own full-height layout (e.g. the
+  // triggers split) without compressing pages whose content is taller.
+  minHeight: '100%',
+  boxSizing: 'border-box',
 };
 
 export interface HarnessContentShellProps {
@@ -70,10 +74,13 @@ export function HarnessContentShell({
     <div style={shellStyle} className={styles.shell}>
       <PageHeader
         beforeTitle={
-          <PageBreadcrumbs
-            segments={['Harness', categoryConfig?.label ?? category, section.label]}
-            style={{ padding: 0, border: 0, background: 'transparent' }}
-          />
+          <div className={styles.headerContext}>
+            <PageBreadcrumbs
+              segments={['Harness', categoryConfig?.label ?? category, section.label]}
+              style={{ padding: 0, border: 0, background: 'transparent' }}
+            />
+            {section.sourcePath ? <code className={`lk-mono ${styles.sourcePath}`}>{section.sourcePath}</code> : null}
+          </div>
         }
         icon={section.icon as Parameters<typeof PageHeader>[0]['icon']}
         title={section.label}

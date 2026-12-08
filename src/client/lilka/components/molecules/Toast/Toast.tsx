@@ -1,9 +1,9 @@
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
-import { t as uiText } from '@/client/lilka/i18n';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './Toast.module.css';
 
 export interface ToastProps {

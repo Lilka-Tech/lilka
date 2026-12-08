@@ -137,9 +137,7 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
                       transform: isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
                     }}
                   />
-                  <span className={styles.groupLabel}>
-                    {groupMeta[group.id].label}
-                  </span>
+                  <span className={styles.groupLabel}>{groupMeta[group.id].label}</span>
                   <Chip className={styles.groupCount}>{group.agents.length}</Chip>
                 </button>
               ) : null}
@@ -164,7 +162,9 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
         })}
 
         {isLoading && filteredCount === 0 && (
-          <Text as="div" size={11} tone="muted" className={styles.loadingText}>{uiText('components.loading.bca482')}</Text>
+          <Text as="div" size={11} tone="muted" className={styles.loadingText}>
+            {uiText('components.loading.bca482')}
+          </Text>
         )}
 
         {!isLoading && filteredCount === 0 && (

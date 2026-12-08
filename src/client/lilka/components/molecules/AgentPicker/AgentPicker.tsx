@@ -1,5 +1,8 @@
 import { type CSSProperties, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Inline } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import { Button } from '../../atoms/Button';
@@ -8,9 +11,6 @@ import { buildEntry, type PickerEntry } from '../AgentAgencyPicker/AgentAgencyPi
 import { EntityIdentityBadge } from '../EntityIdentityBadge';
 import { inputStyle } from '../inputStyle';
 import styles from './AgentPicker.module.css';
-import { Inline } from '@/client/lilka/components/ui/layout';
-import { Panel } from '@/client/lilka/components/ui/panel';
-import { Text } from '@/client/lilka/components/ui/text';
 
 export type AgentPickerItem = {
   id: string;
@@ -38,8 +38,11 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [floatingStyle, setFloatingStyle] = useState<CSSProperties | null>(null);
 
+  // System agents are internal hook engines, never user-selectable targets.
+  const visibleAgents = useMemo(() => agents.filter((agent) => agent.type !== 'system'), [agents]);
+
   const entries = useMemo<PickerEntry[]>(() => {
-    return agents.map((agent) =>
+    return visibleAgents.map((agent) =>
       buildEntry({
         id: agent.id,
         name: agent.name,
@@ -49,7 +52,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
         kind: 'agent',
       }),
     );
-  }, [agents]);
+  }, [visibleAgents]);
 
   const filtered = useMemo(() => {
     if (!query) return entries;
@@ -111,7 +114,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
             if (!event.target.value) return;
             onChange(event.target.value);
           }}
-          disabled={disabled || agents.length === 0}
+          disabled={disabled || visibleAgents.length === 0}
           aria-label={selected ? uiText('components.agent.4393ae', { value0: selected.name }) : uiText('components.select.agent.9aa742')}
           style={{
             ...inputStyle,
@@ -139,18 +142,14 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
               {uiText('components.agent.unavailable.0f7897')}
             </option>
           )}
-          {agents.map((agent) => (
+          {visibleAgents.map((agent) => (
             <option key={agent.id} value={agent.id}>
               {agent.name}
               {isAcpAgent(agent) ? ' · ACP' : ''}
             </option>
           ))}
         </select>
-        <Icon
-          name="Chev"
-          size="sm"
-          className={styles.compactChevron}
-        />
+        <Icon name="Chev" size="sm" className={styles.compactChevron} />
       </Inline>
     );
   }
@@ -161,7 +160,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((current) => !current)}
-        disabled={disabled || agents.length === 0}
+        disabled={disabled || visibleAgents.length === 0}
         style={{
           height: triggerHeight,
           minHeight: compact ? 22 : undefined,
@@ -195,7 +194,9 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
             </span>
           </>
         ) : (
-          <Text as="span" size={12} tone="muted">{uiText('components.agent.354b2d')}</Text>
+          <Text as="span" size={12} tone="muted">
+            {uiText('components.agent.354b2d')}
+          </Text>
         )}
         <Icon
           name="Chev"

@@ -1,8 +1,5 @@
 import { expect, it, mock } from 'bun:test';
-import {
-  buildLinuxAccessibilityScript,
-  LinuxAccessibilityProvider,
-} from '@/server/lilka/tools/outbound/tools/system/computer-use/perception/linux-accessibility.provider';
+import { buildLinuxAccessibilityScript, LinuxAccessibilityProvider } from '@/server/shared/accessibility/linux-accessibility.provider';
 
 it('fails closed for malformed or interrupted AT-SPI collection and bounds subprocess access', async () => {
   const run = mock(async () => ({ stdout: 'LILKA_AX_UNAVAILABLE', stderr: '' }));

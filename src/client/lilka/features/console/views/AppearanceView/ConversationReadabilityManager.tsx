@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import {
   type ConversationReadability,
   DEFAULT_CONVERSATION_READABILITY,
   useConversationReadability,
 } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { t as uiText } from '@/client/lilka/i18n';
-import { Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './ConversationReadabilityManager.module.css';
 
 export function ConversationReadabilityManager() {
@@ -26,7 +26,6 @@ export function ConversationReadabilityManager() {
             className={`lk-select lk-control-compact ${styles.control}`}
             value={draft.fontSize}
             onChange={(event) => setDraft({ ...draft, fontSize: Number(event.target.value) as ConversationReadability['fontSize'] })}
-            
           >
             <option value={13.5}>{uiText('console.default.13.5.px.c3bfb5')}</option>
             <option value={16}>{uiText('components.larger.16.px.8a67ec')}</option>
@@ -39,7 +38,6 @@ export function ConversationReadabilityManager() {
             className={`lk-select lk-control-compact ${styles.control}`}
             value={draft.density}
             onChange={(event) => setDraft({ ...draft, density: event.target.value as ConversationReadability['density'] })}
-            
           >
             <option value="comfortable">{uiText('appearance.comfortable.6dd2cd')}</option>
             <option value="compact">{uiText('components.compact.cd024e')}</option>
@@ -51,7 +49,6 @@ export function ConversationReadabilityManager() {
             className={`lk-select lk-control-compact ${styles.control}`}
             value={draft.motion}
             onChange={(event) => setDraft({ ...draft, motion: event.target.value as ConversationReadability['motion'] })}
-            
           >
             <option value="system">{uiText('components.follow.system.50b45f')}</option>
             <option value="reduce">{uiText('components.reduce.motion.e3bcca')}</option>

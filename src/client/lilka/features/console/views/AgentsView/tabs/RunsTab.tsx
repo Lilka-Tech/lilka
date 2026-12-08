@@ -6,13 +6,13 @@ import { Card } from '@/client/lilka/components/molecules/Card';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { GraphExecution } from '@/server/lilka/messages/domain/services/decision-graph-execution-inspection';
 import type { TaskResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
-import { Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './RunsTab.module.css';
 
 export interface RunsTabProps {
@@ -88,10 +88,6 @@ type RunRow =
       error?: string;
       run: ConversationRun;
     };
-
-
-
-
 
 const runTableResponsiveCss = `
 @media (max-width: 560px) {
@@ -202,16 +198,11 @@ function RunTable({
   ];
   return (
     <div className={styles.tableShell}>
-      <table
-        className={`lk-agent-runs-table ${styles.table}`}
-      >
+      <table className={`lk-agent-runs-table ${styles.table}`}>
         <thead>
           <tr className={styles.tableHead}>
             {headings.map((heading) => (
-              <Text
-                key={heading}
-                as="th" weight={600} tone="muted" className={styles.th}
-              >
+              <Text key={heading} as="th" weight={600} tone="muted" className={styles.th}>
                 {heading}
               </Text>
             ))}
@@ -241,10 +232,7 @@ function RunTableRow({
   const tokensTotal = run.source === 'task' ? (run.tokensIn ?? 0) + (run.tokensOut ?? 0) : 0;
   return (
     <tr className={styles.row}>
-      <td
-        data-label="ID"
-        className={`${styles.cell} ${styles.idCell}`}
-      >
+      <td data-label="ID" className={`${styles.cell} ${styles.idCell}`}>
         {run.id.slice(0, 8)}
       </td>
       <td data-label={uiText('components.when.9cd63d')} className={`${styles.cell} ${styles.mutedCell}`}>
@@ -259,10 +247,7 @@ function RunTableRow({
       <td data-label={uiText('common.details')} className={`${styles.cell} ${styles.secondaryCell}`}>
         <RunDetails run={run} projectId={projectId} tokensTotal={tokensTotal} onConversationChanged={onConversationChanged} />
       </td>
-      <td
-        data-label={uiText('common.duration')}
-        className={`${styles.cell} ${styles.durationCell}`}
-      >
+      <td data-label={uiText('common.duration')} className={`${styles.cell} ${styles.durationCell}`}>
         {formatDuration(run.durationMs)}
       </td>
     </tr>

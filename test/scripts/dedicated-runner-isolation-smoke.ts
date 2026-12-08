@@ -61,7 +61,7 @@ try {
   });
   assert.equal(migration.exitCode, 0, migration.stderr.toString());
   for (const file of ['runner-role', 'runner-tenant-isolation']) {
-    await api.query(await readFile(`src/infrastructure/deploy/postgres/${file}.sql`, 'utf8'));
+    await api.query(await readFile(`src/server/apps/coding-agents/runner/${file}.sql`, 'utf8'));
   }
   assert.equal(process.platform, 'darwin', 'The smoke uses macOS process sandbox profiles');
   const redisByTenant = { a: start('redis:7-alpine', 6379), b: start('redis:7-alpine', 6379) };

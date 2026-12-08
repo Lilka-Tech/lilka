@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 import { resolveLocalApiUrl } from '@/client/lilka/config';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-
-import { queryTranscriptionHealth } from './transcription-health';
-import { Panel } from '@/client/lilka/components/ui/panel';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './TranscriptionTab.module.css';
+import { queryTranscriptionHealth } from './transcription-health';
 
 const whisperModels = ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3'] as const;
 
@@ -288,7 +287,9 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
         )}
         <label className={styles.field}>
           <strong>{uiText('components.language.009433')}</strong>
-          <Text as="span" size={12} tone="muted">{uiText('console.leave.blank.to.detect.automatically.examples.pt.en.d6d8fc')}</Text>
+          <Text as="span" size={12} tone="muted">
+            {uiText('console.leave.blank.to.detect.automatically.examples.pt.en.d6d8fc')}
+          </Text>
           <input
             aria-label={uiText('console.default.transcription.language.fcdc95')}
             defaultValue={settings.data.transcriptionLanguage ?? ''}

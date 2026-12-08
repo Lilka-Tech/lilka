@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Stack } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { SYNTHETIC_END_ID, SYNTHETIC_START_ID } from '../../utils/agency-ui.helpers';
 import { TeamMemberRow } from './TeamMemberRow';
-import { Stack } from '@/client/lilka/components/ui/layout';
 import styles from './TeamRosterList.module.css';
 
 export interface TeamRosterListProps {
@@ -14,11 +14,6 @@ export interface TeamRosterListProps {
   onSelectStep: (stepId: string | null) => void;
   onAddStep?: () => void;
 }
-
-
-
-
-
 
 function sortSteps(steps: StepResponse[]): StepResponse[] {
   return [...steps].sort((a, b) => a.id.localeCompare(b.id));
@@ -97,11 +92,7 @@ export function TeamRosterList({ agencyId, selectedStepId, onSelectStep, onAddSt
           onClick={() => onSelectStep(SYNTHETIC_END_ID)}
         />
 
-        <button
-          type="button"
-          onClick={onAddStep}
-          className={`${styles.addButton} hover:border-accent hover:text-accent hover:bg-accent-soft`}
-        >
+        <button type="button" onClick={onAddStep} className={`${styles.addButton} hover:border-accent hover:text-accent hover:bg-accent-soft`}>
           <Icon name="Plus" size="sm" />
 
           {uiText('console.add.new.member.a51bb0')}

@@ -5,11 +5,11 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { openExternalUrl } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
-import { Inline, Grid } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './LilkaFreeWizard.module.css';
 
 type ApiKeyStep = {
@@ -52,7 +52,9 @@ export function LilkaFreeWizard() {
         <Icon name="Model" size="sm" aria-hidden />
         <div className={styles.flexOne}>
           <strong>{uiText('lilkaFree.name')}</strong>
-          <Text as="div" size={12} tone="muted">{uiText('lilkaFree.automaticDefaults')}</Text>
+          <Text as="div" size={12} tone="muted">
+            {uiText('lilkaFree.automaticDefaults')}
+          </Text>
         </div>
         <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
           {uiText(configured ? 'qa.free.manage' : 'lilkaFree.setup')}
@@ -214,7 +216,9 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
             <p className={styles.paragraph}>{uiText('lilkaFree.guidedIntro')}</p>
             <div className={styles.card}>
               <strong>{uiText('lilkaFree.acpAgents')}</strong>
-              <Text as="p" size={13} className={styles.paragraph}>{uiText('lilkaFree.acpHelp')}</Text>
+              <Text as="p" size={13} className={styles.paragraph}>
+                {uiText('lilkaFree.acpHelp')}
+              </Text>
               {setup.data.acps.map((agent) => (
                 <Inline key={agent.registryId} align="center" gap={8} wrap>
                   <span className={styles.agentName}>{agent.name}</span>
@@ -270,10 +274,10 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
                 <div className={styles.card}>
                   {report.acps.map((agent) => (
                     <Grid key={agent.registryId} gap={4}>
-                      <Inline
-                        align="center" gap={8}
-                      >
-                        <span className={styles.flexOne}>{setup.data?.acps.find((step) => step.registryId === agent.registryId)?.name ?? agent.registryId}</span>
+                      <Inline align="center" gap={8}>
+                        <span className={styles.flexOne}>
+                          {setup.data?.acps.find((step) => step.registryId === agent.registryId)?.name ?? agent.registryId}
+                        </span>
                         <Chip tone={agent.healthy ? 'ok' : 'default'}>
                           {uiText(agent.healthy ? 'components.connected.ef40db' : agent.installed ? 'lilkaFree.loginPending' : 'lilkaFree.notInstalled')}
                         </Chip>
@@ -395,9 +399,13 @@ function ApiKeyInput({
         if (apiKey.trim() && !saving) void onSave(apiKey.trim());
       }}
     >
-      <Text as="span" size={12} tone="muted">{uiText('lilkaFree.keyProgress', { current: index + 1, total })}</Text>
+      <Text as="span" size={12} tone="muted">
+        {uiText('lilkaFree.keyProgress', { current: index + 1, total })}
+      </Text>
       <strong>{step.displayName}</strong>
-      <Text as="p" size={13} className={styles.paragraph}>{uiText('lilkaFree.apiKeysHelp')}</Text>
+      <Text as="p" size={13} className={styles.paragraph}>
+        {uiText('lilkaFree.apiKeysHelp')}
+      </Text>
       <Button variant="ghost" size="sm" disabled={saving} onClick={() => openExternalUrl(step.keyCreationUrl)}>
         {uiText('lilkaFree.openSite')}
       </Button>

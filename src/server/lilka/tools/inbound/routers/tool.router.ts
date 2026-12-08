@@ -87,6 +87,7 @@ export class ToolRouter {
       packSlug: input.packSlug,
       definition: input.definition,
       sourceFiles: input.sourceFiles,
+      removeSourceFiles: input.removeSourceFiles,
     });
   }
 

@@ -161,11 +161,15 @@ export function CodeSearchPanel() {
               <Icon name="File" size="sm" />
               <span className={styles.filePath}>{filePath}</span>
               <span className={styles.fileHeaderSpacer} />
-              <Text as="span" tone="muted" className={styles.hitCount}>{hits.length}</Text>
+              <Text as="span" tone="muted" className={styles.hitCount}>
+                {hits.length}
+              </Text>
             </div>
             {hits.slice(0, 20).map((h) => (
               <div key={`${filePath}:${h.line}`} className={styles.hitRow} title={`${filePath}:${h.line}`}>
-                <Text as="span" tone="subtle" className={styles.hitLine}>{h.line}</Text>
+                <Text as="span" tone="subtle" className={styles.hitLine}>
+                  {h.line}
+                </Text>
                 <span className={styles.hitContent}>{h.content || uiText('components.empty.line.5d99d0')}</span>
               </div>
             ))}

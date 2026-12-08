@@ -5,6 +5,7 @@ import { ContextNav } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
+import styles from './ConsolePage.module.css';
 import { OwnershipChip } from './components/OwnershipChip';
 import {
   CONSOLE_CATEGORIES,
@@ -16,7 +17,6 @@ import {
   legacyConsolePath,
   retiredConsoleDestination,
 } from './console-navigation';
-import styles from './ConsolePage.module.css';
 
 // Load only the selected console section. MCP inventory must not wait for
 // settings/model editors or compete with speculative catalog imports.
@@ -28,7 +28,6 @@ const loadPluginsView = () => import('./views/PluginsView/PluginsView.js').then(
 
 const OAuthTab = lazy(() => import('./views/AiView/OAuthTab.js').then((module) => ({ default: module.OAuthTab })));
 const UsageTab = lazy(() => import('./views/AiView/UsageTab.js').then((module) => ({ default: module.UsageTab })));
-const ComputerUseTab = lazy(() => import('./views/SettingsView/tabs/ComputerUseTab.js').then((module) => ({ default: module.ComputerUseTab })));
 const ExecutionRecoveryTab = lazy(() =>
   import('./views/SettingsView/tabs/ExecutionRecoveryTab.js').then((module) => ({ default: module.ExecutionRecoveryTab })),
 );
@@ -139,6 +138,7 @@ export function ConsoleContent({
         activeId={resolved.id}
         onSelect={(next) => handleSelect(next as ConsoleSectionId)}
         ariaLabel={uiText('components.console.categories.0188d3')}
+        variant="explorer"
       />
       <Suspense
         fallback={
@@ -202,17 +202,6 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
           owner={owner}
         >
           <UsageTab />
-        </TechnicalContent>
-      );
-    case 'computer-use':
-      return (
-        <TechnicalContent
-          title="Computer Use"
-          description={uiText('console.application.permissions.stored.only.on.this.device.0045bb')}
-          icon="Lock"
-          owner={owner}
-        >
-          <ComputerUseTab />
         </TechnicalContent>
       );
     case 'transcription':

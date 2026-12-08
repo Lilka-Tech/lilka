@@ -1,10 +1,10 @@
 import { memo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { formatDate, t as uiText } from '@/client/lilka/i18n';
 import { MessageContent, type RenderableMessageContent } from '../MessageContent';
-import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import styles from './UserMsg.module.css';
 
 export interface UserMsgProps {
@@ -78,7 +78,8 @@ export const UserMsg = memo(function UserMsg({ text, authorName, createdAt, edit
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
-      className={styles.message} style={readability}
+      className={styles.message}
+      style={readability}
     >
       <Stack gap={4} align="end" className={styles.body}>
         {editing ? (
@@ -110,20 +111,13 @@ export const UserMsg = memo(function UserMsg({ text, authorName, createdAt, edit
             </Inline>
           </Stack>
         ) : (
-          <div
-            className={styles.bubble}
-            dir="auto"
-          >
+          <div className={styles.bubble} dir="auto">
             <MessageContent content={text} />
           </div>
         )}
 
         {!editing && (
-          <Inline
-            gap={6}
-            align="center"
-            className={styles.actions} style={{ opacity: hovered ? 1 : 0, pointerEvents: hovered ? 'auto' : 'none' }}
-          >
+          <Inline gap={6} align="center" className={styles.actions} style={{ opacity: hovered ? 1 : 0, pointerEvents: hovered ? 'auto' : 'none' }}>
             {sentAt && <span className={styles.sentAt}>{sentAt}</span>}
             <button
               type="button"
@@ -135,7 +129,13 @@ export const UserMsg = memo(function UserMsg({ text, authorName, createdAt, edit
               <Icon name="Copy" size="sm" className={styles.actionIcon} />
             </button>
             {onEdit && (
-              <button type="button" className={styles.actionButton} onClick={startEdit} aria-label={uiText('chat.edit.2b5f23')} title={uiText('chat.edit.2b5f23')}>
+              <button
+                type="button"
+                className={styles.actionButton}
+                onClick={startEdit}
+                aria-label={uiText('chat.edit.2b5f23')}
+                title={uiText('chat.edit.2b5f23')}
+              >
                 <Icon name="Pencil" size="sm" className={styles.actionIcon} />
               </button>
             )}

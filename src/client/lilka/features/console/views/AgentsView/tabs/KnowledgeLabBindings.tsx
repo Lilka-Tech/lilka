@@ -2,8 +2,8 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { t as uiText } from '@/client/lilka/i18n';
 import { Grid } from '@/client/lilka/components/ui/layout';
+import { t as uiText } from '@/client/lilka/i18n';
 
 type Lab = { id: string; name: string; description?: string | null; status: string; sourceCount: number };
 export function KnowledgeLabBindings({

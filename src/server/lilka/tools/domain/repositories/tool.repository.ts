@@ -109,6 +109,12 @@ export class ToolRepository {
     return result;
   }
 
+  async deleteGroup(id: string): Promise<void> {
+    this.logger.debug(`input=${id}`);
+    await runSerializedRepositoryWrite(this.groupRepo, () => this.groupRepo.delete(id as string));
+    this.logger.debug('completed');
+  }
+
   async findOneByName(name: string): Promise<ToolEntity | null> {
     this.logger.debug(`input=${name}`);
     const result = await this.toolRepo.findOne({ where: { name } });

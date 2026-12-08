@@ -32,21 +32,10 @@ export function ToolPayloadInspector({
   if (floatingLabel) {
     return (
       <div className={styles.floatingWrap}>
-        <Text
-          as="span"
-          data-message-selection-chrome
-          aria-hidden="true"
-          size={10}
-          weight={500}
-          tone="muted"
-          className={styles.floatingLabel}
-        >
+        <Text as="span" data-message-selection-chrome aria-hidden="true" size={10} weight={500} tone="muted" className={styles.floatingLabel}>
           {label}
         </Text>
-        <pre
-          dir="auto"
-          className={styles.preFloating}
-        >
+        <pre dir="auto" className={styles.preFloating}>
           {preview || uiText('components.no.data.fdd3dc')}
           {truncated ? '\n…' : ''}
         </pre>
@@ -57,16 +46,9 @@ export function ToolPayloadInspector({
   return (
     <div className={styles.wrap}>
       <Text as="div" tone="muted" className={styles.labelRow}>
-        {icon ? (
-          <Icon name={icon} size="sm" aria-label={label} className={styles.labelIcon} />
-        ) : (
-          <span className={styles.labelText}>{label}</span>
-        )}
+        {icon ? <Icon name={icon} size="sm" aria-label={label} className={styles.labelIcon} /> : <span className={styles.labelText}>{label}</span>}
       </Text>
-      <pre
-        dir="auto"
-        className={styles.pre}
-      >
+      <pre dir="auto" className={styles.pre}>
         {preview || uiText('components.no.data.fdd3dc')}
         {truncated ? '\n…' : ''}
       </pre>

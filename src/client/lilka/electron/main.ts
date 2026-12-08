@@ -8,15 +8,11 @@ import { extractWorkBrowserProjectId, isWorkBrowserPartition } from '../features
 import type { AutoUpdateState, BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
 import { type AutoUpdateController, startAutoUpdates } from './auto-update';
 import { AutoUpdatePreferencesStore } from './auto-update-preferences';
-import { CursorOverlay } from './cursor-overlay';
-import { startCursorOverlayBridge } from './cursor-overlay-bridge';
 import { resolveDesktopDataDirectory } from './desktop-data-directory';
 import { type DesktopRuntimeController, resolveDesktopCodingAgentsOrigin, resolveDesktopPlatformApiOrigin, startDesktopRuntime } from './desktop-runtime';
 import { HistoryObserver } from './history-observer';
 import { ensureWorkBrowserProfileMigrated } from './migrate-work-browser-profile';
 import { resolveElectronCompanionScript } from './resolve-electron-companion-path';
-import { startSystemPermissionBridge } from './system-permission-bridge';
-import { observeSystemPermissions } from './system-permission-status';
 import { createWorkBrowserHost, setWorkBrowserCommandLogger, startWorkBrowserBridge } from './work-browser-bridge';
 import { attachGuestLifecycle, markGuestProtection, readGuestProtection } from './work-browser-guest-lifecycle';
 import { rememberWorkBrowserSession, workBrowserContentsPartition } from './work-browser-session';
@@ -24,7 +20,6 @@ import { registerWorkBrowserTab, unregisterWorkBrowserTab, updateWorkBrowserTabM
 import { applyWorkBrowserWebMcpToGuest, registerWorkBrowserWebMcpCommandLine } from './work-browser-webmcp';
 
 const MAIN_PRELOAD_PATH = resolveElectronCompanionScript('preload.js');
-const OVERLAY_PRELOAD_PATH = resolveElectronCompanionScript('overlay-preload.js');
 const WEBVIEW_GUEST_PRELOAD_PATH = resolveElectronCompanionScript('webview-guest-preload.js');
 
 // Keep native menus and OS-facing labels independent of the bundle filename.
@@ -216,16 +211,7 @@ function createWindow(): BrowserWindow {
   return win;
 }
 
-/**
- * Wire up the Computer Use virtual cursor overlay: create the transparent
- * click-through window, register `overlay:*` IPC, start the token-protected
- * loopback bridge for the (separate) server process, and publish the bridge
- * coordinates to a runtime file the server reads. Gated by the
- * LILKA_COMPUTER_USE_ENABLED toggle so it stays fully inert by default.
- *
- * Best-effort: any failure here must never block app startup, so it's wrapped
- * and logged rather than thrown.
- */
+/** Starts the token-protected loopback bridge used by the Work Browser tools. */
 async function setupWorkBrowserBridge(): Promise<void> {
   try {
     setWorkBrowserCommandLogger((message, details) => appendMainLog(message, details));
@@ -238,42 +224,6 @@ async function setupWorkBrowserBridge(): Promise<void> {
     app.on('before-quit', () => bridge.close());
   } catch (error) {
     console.error('[work-browser] Failed to start bridge:', error);
-  }
-}
-
-async function setupComputerUseOverlay(): Promise<CursorOverlay | null> {
-  if (process.env.LILKA_COMPUTER_USE_ENABLED !== 'true') return null;
-
-  try {
-    const overlay = new CursorOverlay({
-      BrowserWindow,
-      ipcMain,
-      screen,
-      preloadPath: OVERLAY_PRELOAD_PATH,
-      getAccentColor: () => {
-        try {
-          // macOS/Windows expose a system accent; fall back to Lilka's brand color.
-          return `#${systemPreferences.getAccentColor?.() || '6f4bf2'}`.replace('##', '#').slice(0, 7);
-        } catch {
-          return '#6f4bf2';
-        }
-      },
-    });
-    overlay.registerIpc();
-
-    const bridge = await startCursorOverlayBridge(overlay);
-
-    const baseDir = desktopDataDirectory;
-    mkdirSync(baseDir, { recursive: true });
-    writeFileSync(path.join(baseDir, 'cursor-overlay-bridge.json'), JSON.stringify({ host: bridge.host, port: bridge.port, token: bridge.token }), {
-      mode: 0o600,
-    });
-
-    app.on('before-quit', () => bridge.close());
-    return overlay;
-  } catch (error) {
-    console.error('[computer-use] Failed to set up cursor overlay:', error);
-    return null;
   }
 }
 
@@ -423,7 +373,6 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle('get-desktop-sources', () => listDesktopSources());
   ipcMain.handle('get-screen-access', () => getScreenAccess());
-  ipcMain.handle('get-system-permissions', () => observeSystemPermissions(process.platform, systemPreferences));
   ipcMain.handle('set-pending-desktop-capture-source', (_event, sourceId: string | null) => {
     pendingDesktopCaptureSourceId = sourceId;
   });
@@ -562,15 +511,7 @@ app.whenReady().then(async () => {
     !app.isPackaged || existsSync(path.join(process.resourcesPath, 'app-update.yml')),
   );
 
-  const permissionBridge = await startSystemPermissionBridge(() => observeSystemPermissions(process.platform, systemPreferences));
-  writeFileSync(
-    path.join(desktopDataDirectory, 'system-permission-bridge.json'),
-    JSON.stringify({ host: permissionBridge.host, port: permissionBridge.port, token: permissionBridge.token }),
-    { mode: 0o600 },
-  );
-  app.on('before-quit', () => permissionBridge.close());
   void setupWorkBrowserBridge();
-  void setupComputerUseOverlay();
 
   app.on('before-quit', (event: ElectronEvent) => {
     historyObserver.stop();
@@ -600,7 +541,6 @@ app.whenReady().then(async () => {
     ipcMain.removeHandler('select-folder');
     ipcMain.removeHandler('get-desktop-sources');
     ipcMain.removeHandler('get-screen-access');
-    ipcMain.removeHandler('get-system-permissions');
     ipcMain.removeHandler('set-pending-desktop-capture-source');
     ipcMain.removeHandler('ensure-work-browser-profile');
     ipcMain.removeHandler('work-browser-register-tab');

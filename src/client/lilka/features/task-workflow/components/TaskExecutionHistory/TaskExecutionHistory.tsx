@@ -1,5 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Grid } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { JournalTranscriptDetails } from '@/client/lilka/features/chat/components/MessagesList/JournalTranscriptDetails';
 import { MessageDurableDetails } from '@/client/lilka/features/chat/components/MessagesList/MessageDurableDetails';
@@ -18,8 +20,6 @@ import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { codingAgentsTrpc, trpc } from '@/client/lilka/service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { TaskActivityTimeline } from './TaskActivityTimeline';
-import { Grid } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './TaskExecutionHistory.module.css';
 
 type CommentItem = {
@@ -375,10 +375,10 @@ export function TaskExecutionHistory({
               <div key={`${attachment.path}-${attachment.mimeType ?? ''}`} className={styles.attachment}>
                 <Icon name="Paperclip" size="sm" />
                 <div className={styles.attachmentBody}>
-                  <div className={styles.attachmentLabel}>
-                    {uiText('components.attachment.707a79')}
-                  </div>
-                  <Text as="div" size={13} tone="default" className={styles.ellipsis}>{filename}</Text>
+                  <div className={styles.attachmentLabel}>{uiText('components.attachment.707a79')}</div>
+                  <Text as="div" size={13} tone="default" className={styles.ellipsis}>
+                    {filename}
+                  </Text>
                 </div>
               </div>
             );
@@ -495,9 +495,7 @@ function SendTaskCard({ handoff, records }: { handoff: SendTaskHandoffItem; reco
       <div className={styles.cardTitle}>
         {handoff.fromAgentName} → {handoff.toAgentName}
       </div>
-      <div className={styles.cardBody}>
-        {handoff.instruction}
-      </div>
+      <div className={styles.cardBody}>{handoff.instruction}</div>
     </article>
   );
 }
@@ -516,9 +514,7 @@ function CommentCard({ comment, records }: { comment: CommentItem; records: Step
         {uiText('components.attempt.e7a939')} {comment.attempt ?? execution?.attempt ?? 1} · {comment.authorName ?? uiText('components.agent.354b2d')} ·{' '}
         {formatCommentCreatedAt(comment.createdAt)}
       </div>
-      <div className={styles.cardBody}>
-        {comment.body}
-      </div>
+      <div className={styles.cardBody}>{comment.body}</div>
       {comment.evidence?.length ? (
         <div className={styles.cardEvidence}>
           {uiText('task-workflow.evidence.ee01ae')} {comment.evidence.map((item) => item.label ?? `${item.kind}: ${item.ref}`).join(' · ')}
@@ -551,7 +547,9 @@ function StepCommentGroupPanel({ group, records, nested = false }: { group: Step
 
   return (
     <section className={styles.stepGroup}>
-      <Text as="div" size={12} weight={700} tone="default">{title}</Text>
+      <Text as="div" size={12} weight={700} tone="default">
+        {title}
+      </Text>
       <div className={styles.groupSubtitle}>{subtitle}</div>
       <div className={styles.groupBodyIndent}>{body}</div>
     </section>
@@ -580,4 +578,3 @@ function SubagencyCommentGroup({ group, records }: { group: CommentGroup; record
     </section>
   );
 }
-

@@ -1,7 +1,7 @@
+import { Stack } from '@/client/lilka/components/ui/layout';
 import { Skeleton } from '@/client/lilka/components/ui/skeleton';
 import { consoleCatalogToolbarStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import styles from './ConsoleCatalogGrid.module.css';
-import { Stack } from '@/client/lilka/components/ui/layout';
 
 function CatalogSkeletonCard({ variant }: { variant: number }) {
   return (

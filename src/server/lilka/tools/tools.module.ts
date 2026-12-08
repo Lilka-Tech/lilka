@@ -21,7 +21,6 @@ import { RemoteTranscriptionService } from './application/services/remote-transc
 import { WebFetchService } from './application/services/web-fetch.service';
 import { WebSearchService } from './application/services/web-search.service';
 import { BashExecutionPort } from './domain/contracts/bash-execution.port';
-import { CursorOverlayPort } from './domain/contracts/cursor-overlay.port';
 import { HttpAuthBindingResolverContract } from './domain/contracts/http-auth-binding-resolver.contract';
 import { HttpFetchContract } from './domain/contracts/http-fetch.contract';
 import { McpToolClientContract } from './domain/contracts/mcp-tool-client.contract';
@@ -50,19 +49,18 @@ import { WebSearchConfigService } from './domain/services/web-search-config.serv
 import { CreateToolUseCase } from './domain/use-cases/create-tool.use-case';
 import { CreateToolGroupUseCase } from './domain/use-cases/create-tool-group.use-case';
 import { DeleteToolUseCase } from './domain/use-cases/delete-tool.use-case';
+import { DeleteToolGroupUseCase } from './domain/use-cases/delete-tool-group.use-case';
 import { FindToolGroupBySlugUseCase } from './domain/use-cases/find-tool-group-by-slug.use-case';
 import { QueryToolByIdUseCase } from './domain/use-cases/query-tool-by-id.use-case';
 import { QueryToolGroupsUseCase } from './domain/use-cases/query-tool-groups.use-case';
 import { QueryToolsUseCase } from './domain/use-cases/query-tools.use-case';
 import { UpdateToolUseCase } from './domain/use-cases/update-tool.use-case';
 import { AudioPromptController } from './inbound/controllers/audio-prompt.controller';
-import { AppPermissionRouter } from './inbound/routers/app-permission.router';
 import { CustomToolRouter } from './inbound/routers/custom-tool.router';
 import { OfficeRouter } from './inbound/routers/office.router';
 import { ToolRouter } from './inbound/routers/tool.router';
 import { ToolGroupRouter } from './inbound/routers/tool-group.router';
 import { BashAdapter } from './outbound/adapters/bash.adapter';
-import { CursorOverlayHttpAdapter } from './outbound/adapters/cursor-overlay-http.adapter';
 import { DiscoveryToolSetBuilder } from './outbound/adapters/discovery-tool-set.builder';
 import { DuckDuckGoHtmlWebSearchAdapter } from './outbound/adapters/duckduckgo-html-web-search.adapter';
 import { HttpAuthBindingResolverAdapter } from './outbound/adapters/http-auth-binding-resolver.adapter';
@@ -77,8 +75,6 @@ import { ShellCommandsToolsProvider } from './outbound/tools/system/bash/shell-c
 import { AstGrepToolsProvider } from './outbound/tools/system/code/ast-grep.tools';
 import { CodeToolsProvider } from './outbound/tools/system/code/code.tools';
 import { CodeModeToolsProvider } from './outbound/tools/system/code-mode/code-mode.tools';
-import { ComputerUseToolsProvider } from './outbound/tools/system/computer-use/computer-use.tools';
-import { AppPermissionPolicy, FilePermissionStore } from './outbound/tools/system/computer-use/permissions/app-permission.policy';
 import { DirToolsProvider } from './outbound/tools/system/filesystem/dir.tools';
 import { FileOpsToolsProvider } from './outbound/tools/system/filesystem/file-ops.tools';
 import { FileReadToolsProvider } from './outbound/tools/system/filesystem/file-read.tools';
@@ -135,6 +131,7 @@ import { WorkBrowserToolsProvider } from './outbound/tools/system/work-browser/w
     QueryToolGroupsUseCase,
     FindToolGroupBySlugUseCase,
     CreateToolGroupUseCase,
+    DeleteToolGroupUseCase,
     ToolRegistryAdapter,
     GitValidationService,
     HttpValidationService,
@@ -162,22 +159,11 @@ import { WorkBrowserToolsProvider } from './outbound/tools/system/work-browser/w
       provide: ToolRegistryContract,
       useExisting: ToolRegistryAdapter,
     },
-    CursorOverlayHttpAdapter,
-    {
-      provide: CursorOverlayPort,
-      useExisting: CursorOverlayHttpAdapter,
-    },
     WorkBrowserHttpAdapter,
     {
       provide: WorkBrowserPort,
       useExisting: WorkBrowserHttpAdapter,
     },
-    {
-      // Single shared per-app allow-list, used by both the tools and the UI router.
-      provide: AppPermissionPolicy,
-      useFactory: () => new AppPermissionPolicy(new FilePermissionStore()),
-    },
-    AppPermissionRouter,
     AudioPromptController,
     HttpToolsProvider,
     WebSearchConfigService,
@@ -201,7 +187,6 @@ import { WorkBrowserToolsProvider } from './outbound/tools/system/work-browser/w
     GitToolsProvider,
     ShellToolsProvider,
     ShellCommandsToolsProvider,
-    ComputerUseToolsProvider,
     WorkBrowserToolsProvider,
     CodeToolsProvider,
     AstGrepToolsProvider,
@@ -229,6 +214,8 @@ import { WorkBrowserToolsProvider } from './outbound/tools/system/work-browser/w
     DeleteToolUseCase,
     FindToolGroupBySlugUseCase,
     CreateToolGroupUseCase,
+    QueryToolGroupsUseCase,
+    DeleteToolGroupUseCase,
     ToolRegistryAdapter,
     ToolRegistryContract,
     ToolDiscoveryService,

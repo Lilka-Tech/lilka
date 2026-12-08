@@ -10,7 +10,6 @@ import styles from './AgentIoProfileSection.module.css';
 
 export const AGENT_IO_PROFILE_DOCS_HREF = 'https://github.com/Lilka-Tech/lilka/blob/main/docs/sdd/adr-specialized-agents-v2-m1.md';
 
-
 function formatIoProfile(profile: AgentIoProfile | null | undefined): string {
   if (profile === null || profile === undefined) return '';
   return JSON.stringify(profile, null, 2);

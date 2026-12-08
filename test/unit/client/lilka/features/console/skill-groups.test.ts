@@ -19,9 +19,9 @@ describe('global skill grouping', () => {
 });
 
 describe('retired console entries', () => {
-  it('redirects direct and legacy memory routes to personal configuration', () => {
-    expect(retiredConsoleDestination('/console/intelligence/memory')).toBe('/projects?view=settings&section=memory');
-    expect(legacyConsolePath('memories')).toBe('/projects?view=settings&section=memory');
+  it('redirects direct and legacy memory routes to the projects hub', () => {
+    expect(retiredConsoleDestination('/console/intelligence/memory')).toBe('/projects');
+    expect(legacyConsolePath('memories')).toBe('/projects');
     expect(retiredConsoleDestination('/console/intelligence/behaviors')).toBe('/projects');
     expect(CONSOLE_CATEGORIES.flatMap((category) => category.sections).some((section) => ['memory', 'behaviors'].includes(section.id))).toBe(false);
   });

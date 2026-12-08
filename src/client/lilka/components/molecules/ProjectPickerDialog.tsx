@@ -82,14 +82,20 @@ export function ProjectPickerDialog({
           <button
             type="button"
             onClick={() => setSelectedId(GLOBAL_SCOPE_SENTINEL)}
-            className={styles.item} style={{ border: selectedId === GLOBAL_SCOPE_SENTINEL ? '1px solid var(--lk-accent)' : '1px solid var(--lk-border)', background: selectedId === GLOBAL_SCOPE_SENTINEL ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)' }}
+            className={styles.item}
+            style={{
+              border: selectedId === GLOBAL_SCOPE_SENTINEL ? '1px solid var(--lk-accent)' : '1px solid var(--lk-border)',
+              background: selectedId === GLOBAL_SCOPE_SENTINEL ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
+            }}
             aria-pressed={selectedId === GLOBAL_SCOPE_SENTINEL}
           >
             <Text as="span" size={16}>
               <Icon name="Web" size="sm" />
             </Text>
             <div className={styles.entryBody}>
-              <Text as="div" size={13} weight={600} className={styles.entryName}>{globalLabel}</Text>
+              <Text as="div" size={13} weight={600} className={styles.entryName}>
+                {globalLabel}
+              </Text>
               <Text as="div" size={11} tone="muted" className={styles.entryMeta}>
                 {globalDescription}
               </Text>
@@ -97,24 +103,34 @@ export function ProjectPickerDialog({
           </button>
         )}
         {isLoading && (
-          <Text as="div" size={12} tone="muted" className={styles.listMessage}>{uiText('components.loading.projects.38fcd6')}</Text>
+          <Text as="div" size={12} tone="muted" className={styles.listMessage}>
+            {uiText('components.loading.projects.38fcd6')}
+          </Text>
         )}
         {!isLoading && !allowGlobal && projects.length === 0 && (
-          <Text as="div" size={12} tone="muted" className={styles.listMessage}>{uiText('components.no.projects.found.4156e4')}</Text>
+          <Text as="div" size={12} tone="muted" className={styles.listMessage}>
+            {uiText('components.no.projects.found.4156e4')}
+          </Text>
         )}
         {projects.map((project) => (
           <button
             key={project.id}
             type="button"
             onClick={() => setSelectedId(project.id)}
-            className={styles.item} style={{ border: selectedId === project.id ? '1px solid var(--lk-accent)' : '1px solid var(--lk-border)', background: selectedId === project.id ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)' }}
+            className={styles.item}
+            style={{
+              border: selectedId === project.id ? '1px solid var(--lk-accent)' : '1px solid var(--lk-border)',
+              background: selectedId === project.id ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
+            }}
             aria-pressed={selectedId === project.id}
           >
             <Text as="span" size={16}>
               <Icon name="Folder" size="sm" />
             </Text>
             <div className={styles.entryBody}>
-              <Text as="div" size={13} weight={600} className={styles.entryName}>{project.name}</Text>
+              <Text as="div" size={13} weight={600} className={styles.entryName}>
+                {project.name}
+              </Text>
               {project.description && (
                 <Text as="div" size={11} tone="muted" className={styles.entryMeta}>
                   {project.description}

@@ -656,14 +656,15 @@ it('roundtrips saved disabled guarded actions and every stored failure policy wi
   }
 });
 
-it('offers owned copy for legacy local hooks and links to the copied hooks', async () => {
+it('offers owned copy for legacy local hooks without a project hooks page', async () => {
   queryError = new Error('HOOK_OWNER_LEGACY_UNVERIFIED');
   const view = await render(hookOwner('project', 'legacy-id'), [], false);
   try {
     const button = view.container.querySelector<HTMLButtonElement>('[data-project-clone]')!;
     expect(button).toBeDefined();
     await act(async () => button.click());
-    expect(view.container.querySelector('a')?.getAttribute('href')).toBe('#/projects/owned-copy/harness/settings/hooks');
+    // Project-level Hooks no longer have a management page; the copy is opened per Agent.
+    expect(view.container.querySelector('a[href*="harness/settings/hooks"]')).toBeNull();
   } finally {
     queryError = null;
     await act(async () => view.root.unmount());

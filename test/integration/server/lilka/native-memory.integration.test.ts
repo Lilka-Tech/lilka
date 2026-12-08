@@ -250,11 +250,11 @@ describe('native SQLite memory and portable projection', () => {
   });
   it('restarts after projection failure without losing SQLite writes', async () => {
     await store.write(input, { path: 'memory.md', body: 'durable' });
-    await mkdir(join(directory, '.agents', 'memory'), { recursive: true });
-    await mkdir(join(directory, '.agents', 'memory', 'memory.md'));
+    await mkdir(join(directory, '.agents', 'memories'), { recursive: true });
+    await mkdir(join(directory, '.agents', 'memories', 'memory.md'));
     expect((await projection.reconcile(input)).errors.length).toBeGreaterThan(0);
     expect((await store.read(input, 'memory.md'))?.body).toBe('durable');
-    await rm(join(directory, '.agents', 'memory', 'memory.md'), { recursive: true });
+    await rm(join(directory, '.agents', 'memories', 'memory.md'), { recursive: true });
     const restarted = new NativeMemoryProjectionService(new NativeMemoryStoreService(db));
     expect((await restarted.reconcile(input)).pending).toBe(0);
   });
@@ -263,7 +263,7 @@ describe('native SQLite memory and portable projection', () => {
     try {
       input.project!.harnessRepositoryPath = dedicated;
       await store.write(input, { path: 'memory.md', body: 'dedicated' });
-      expect((await projection.reconcile(input)).root).toBe(join(await realpath(dedicated), 'memory'));
+      expect((await projection.reconcile(input)).root).toBe(join(await realpath(dedicated), 'memories'));
       const user: ResolveMemoryStoreInput = {
         backend: MemoryBackendKind.OPERATIONAL,
         scope: { type: MemoryStoreScopeType.USER, id: '22222222-2222-4222-8222-222222222222' },
@@ -399,7 +399,7 @@ describe('native Harness packaging and reconciliation worker', () => {
   it('imports a fresh shared Harness without preexisting SQLite records', async () => {
     const { NativeMemoryMigrationService } = await import('@/server/lilka/memories/domain/services/native-memory-migration.service');
     const { NativeMemorySyncWorker } = await import('@/server/lilka/memories/domain/services/native-memory-sync-worker.service');
-    const root = join(directory, '.agents', 'memory');
+    const root = join(directory, '.agents', 'memories');
     await mkdir(root, { recursive: true });
     await writeFile(join(root, 'memory.md'), 'shared principal');
     const original = db.getRepository.bind(db);

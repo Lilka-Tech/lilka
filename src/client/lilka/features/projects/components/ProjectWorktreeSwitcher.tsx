@@ -3,13 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Text } from '@/client/lilka/components/ui/text';
 import { focusFirstMenuItem, rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { WorkspaceSelection, WorkspaceSelectionMember, WorktreeDescriptor } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 import { repositoryFolderLabel, resolveWorkspaceRepository, workspaceRepositoryFolderLabel } from '../projectGitWorkspace';
 import { selectProjectWorkspace, toWorkspaceSelectionInput } from '../views/workspace-selection-input';
-import { Text } from '@/client/lilka/components/ui/text';
 
 interface ProjectWorktreeSwitcherProps {
   projectId: string;

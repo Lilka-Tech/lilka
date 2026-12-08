@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { projectWorkspacePath } from '@/client/lilka/lib/projectWorkspaceStorage';
@@ -12,7 +13,6 @@ import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessEntityGridStyle, harnessEntityItemStyle } from '../../harnessUiShared';
 import type { ProjectWorkspaceTab } from '../../types';
 import styles from '../HarnessEditorial.module.css';
-import { Text } from '@/client/lilka/components/ui/text';
 
 function formatDate(value: string) {
   const date = new Date(value);

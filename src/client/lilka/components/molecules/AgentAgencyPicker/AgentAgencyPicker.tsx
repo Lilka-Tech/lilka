@@ -1,5 +1,8 @@
 import { type CSSProperties, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Stack } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { Button } from '../../atoms/Button';
@@ -7,13 +10,10 @@ import { Icon } from '../../atoms/Icon';
 import { EntityIdentityBadge } from '../EntityIdentityBadge';
 import { buildEntry, type PickerEntry, type PickerKind } from './AgentAgencyPicker.helpers';
 import styles from './AgentAgencyPicker.module.css';
-import { Stack } from '@/client/lilka/components/ui/layout';
-import { Panel } from '@/client/lilka/components/ui/panel';
-import { Text } from '@/client/lilka/components/ui/text';
 
 export type { PickerKind } from './AgentAgencyPicker.helpers';
 
-type PickerAgent = { id: string; name: string; description?: string | null };
+type PickerAgent = { id: string; name: string; description?: string | null; type?: string | null };
 type PickerAgency = { id: string; name: string; steps?: unknown[] | null };
 
 const PICKER_PANEL_Z_INDEX = 'var(--lk-z-dropdown)';
@@ -56,6 +56,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
 
   const entries = useMemo<PickerEntry[]>(() => {
     const agents = ((agentsQuery.data ?? []) as PickerAgent[])
+      .filter((agent) => agent.type !== 'system')
       .filter((agent) => (agentAllowlist ? agentAllowlist.has(agent.id) : true))
       .map((a) => buildEntry({ id: a.id, name: a.name, role: a.description || uiText('components.agent.354b2d'), kind: 'agent' }));
     const agencies = ((agenciesQuery.data ?? []) as PickerAgency[])
@@ -190,7 +191,9 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
               </div>
 
               <div className={styles.list}>
-                {filtered.length === 0 && <div className={styles.empty}>{isLoading ? uiText('components.loading.bca482') : uiText('components.no.results.0a46d4')}</div>}
+                {filtered.length === 0 && (
+                  <div className={styles.empty}>{isLoading ? uiText('components.loading.bca482') : uiText('components.no.results.0a46d4')}</div>
+                )}
                 {filtered.map((x) => {
                   const active = value?.id === x.id && value?.kind === x.kind;
                   return (

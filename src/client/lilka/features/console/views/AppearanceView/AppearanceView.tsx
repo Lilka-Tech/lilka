@@ -8,18 +8,18 @@ import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog
 import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { consolePanelContentStyle, consolePanelStyle, consoleTabSectionsCss, consoleViewRootStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ColorThemeManifest, IconThemeManifest } from '@/server/shared/schemas/appearance-schemas';
 import { NATIVE_ICON_NAMES, NATIVE_THEME_NAMES } from '@/server/shared/types/appearance-native-names';
 import { MarketplacePublishDialog } from '../MarketView/MarketplacePublishDialog';
+import styles from './AppearanceView.module.css';
 import { createThemeDraft, sourceLabel, type ThemeDraft, themeDraftFromLocal, themeDraftToArtifact } from './appearanceView.mappers';
 import { useAppearanceIcons } from './useAppearanceIcons';
 import { useAppearanceThemes } from './useAppearanceThemes';
-import { Stack, Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
-import styles from './AppearanceView.module.css';
 
 type AppearanceTabId = 'themes' | 'icons';
 
@@ -603,38 +603,50 @@ function ThemeSurfacePreview({ draft, editorColors }: { draft: ThemeDraft; edito
         </div>
         <div className={styles.previewMain}>
           <div className={styles.previewPanel} style={{ background: draft.panel, border: `1px solid ${draft.border}` }}>
-            <div
-              className={styles.previewHeader}
-              style={{ borderBottom: `1px solid ${draft.border}` }}
-            >
+            <div className={styles.previewHeader} style={{ borderBottom: `1px solid ${draft.border}` }}>
               <span className={styles.previewDot} style={{ background: draft.accent }} />
-              <Text as="span" size={11} className={styles.previewFileName} style={{
-                color: draft.foreground,
-              }}>theme.ts</Text>
+              <Text
+                as="span"
+                size={11}
+                className={styles.previewFileName}
+                style={{
+                  color: draft.foreground,
+                }}
+              >
+                theme.ts
+              </Text>
             </div>
             <Text
               className={`lk-mono ${styles.previewCode}`}
-              as="div" size={11} style={{
+              as="div"
+              size={11}
+              style={{
                 background: editorColors['editor.background'],
                 color: editorColors['editor.foreground'],
               }}
             >
               <CodeLine n="1" text="const theme = {" muted={draft.foreground} />
               <div className={styles.codeRow} style={{ background: editorColors['editor.lineHighlightBackground'] }}>
-                <span className={styles.codeLineNumber} style={{ color: colorMix(draft.background, draft.foreground, 0.44) }}>2</span>
+                <span className={styles.codeLineNumber} style={{ color: colorMix(draft.background, draft.foreground, 0.44) }}>
+                  2
+                </span>
                 <span className={styles.codeLineText}>
                   <span style={{ color: draft.accent }}>background</span>: "{draft.background}",
                 </span>
               </div>
               <div className={styles.codeRow}>
-                <span className={styles.codeLineNumber} style={{ color: colorMix(draft.background, draft.foreground, 0.44) }}>3</span>
+                <span className={styles.codeLineNumber} style={{ color: colorMix(draft.background, draft.foreground, 0.44) }}>
+                  3
+                </span>
                 <span className={styles.codeLineText}>
                   <span style={{ background: editorColors['editor.selectionBackground'], color: draft.foreground }}>editor highlights</span>
                   <span style={{ color: editorColors['editorCursor.foreground'] }}> |</span>
                 </span>
               </div>
               <div className={styles.codeRow}>
-                <span className={styles.codeLineNumber} style={{ color: colorMix(draft.background, draft.foreground, 0.44) }}>4</span>
+                <span className={styles.codeLineNumber} style={{ color: colorMix(draft.background, draft.foreground, 0.44) }}>
+                  4
+                </span>
                 <span className={styles.codeLineText}>
                   match: <span style={{ background: editorColors['editor.findMatchBackground'], color: draft.background }}>texture</span>
                 </span>
@@ -650,7 +662,9 @@ function ThemeSurfacePreview({ draft, editorColors }: { draft: ThemeDraft; edito
 function CodeLine({ n, text, muted }: { n: string; text: string; muted: string }) {
   return (
     <div className={styles.codeRow}>
-      <span className={`${styles.codeLineNumber} ${styles.codeLineNumberFaded}`} style={{ color: muted }}>{n}</span>
+      <span className={`${styles.codeLineNumber} ${styles.codeLineNumberFaded}`} style={{ color: muted }}>
+        {n}
+      </span>
       <span className={styles.codeLineText}>{text}</span>
     </div>
   );

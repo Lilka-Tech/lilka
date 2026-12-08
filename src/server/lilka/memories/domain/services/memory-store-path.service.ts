@@ -1,6 +1,7 @@
 import { lstatSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
+import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents';
 import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
 import { MemoryBackendKind, MemoryStoreScopeType, type ResolveMemoryStoreInput } from '../memory-runtime.types';
 
@@ -50,7 +51,7 @@ export class MemoryStorePathService {
     if (!project || project.id !== input.scope.id) throw new BadRequestException('The active project does not match the requested memory scope');
     const rootValue = project.portableRoot?.trim() || (project.localFolderPath?.trim() ? join(project.localFolderPath, '.agents') : '');
     if (!rootValue || !isAbsolute(rootValue)) throw new BadRequestException('Project memory requires an absolute portable root');
-    return this.containedPath(resolve(rootValue), 'memories');
+    return this.containedPath(resolve(rootValue), DOTAGENTS_LAYOUT.memoriesDir);
   }
 
   processKey(input: Pick<ResolveMemoryStoreInput, 'backend' | 'scope'>): string {

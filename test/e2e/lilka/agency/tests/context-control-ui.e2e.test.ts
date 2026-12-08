@@ -57,7 +57,7 @@ test('chat reload retains history and manual compression executes the visible co
       body: JSON.stringify({ projectId, agentId }),
     });
     expect(linked.ok).toBe(true);
-    const hooks = `/projects/${projectId}/harness/settings/hooks?event=context_compression_before`;
+    const hooks = `/projects/${projectId}/harness/workshop/agents/${agentId}/hooks?event=context_compression_before`;
     await page.goto(hooks);
     const event = page.getByRole('combobox', { name: 'When the Hook runs', exact: true });
     await expect(event).toHaveValue('context_compression_before');
@@ -73,7 +73,7 @@ test('chat reload retains history and manual compression executes the visible co
     // This is a new project rule; enter its prompt rather than assuming an inherited default is editable here.
     await prompt.fill('Preserve the QA request and verified answers. Return only a compact handoff summary.');
     const saved = page.waitForResponse((response) => response.url().includes('hookConfigurationRouter.createHook') && response.request().method() === 'POST');
-    await page.getByRole('button', { name: 'Save project Hook', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Save agent Hook', exact: true }).first().click();
     expect((await saved).ok()).toBe(true);
     await page.reload();
     await expect(prompt).toHaveValue('Preserve the QA request and verified answers. Return only a compact handoff summary.');
@@ -136,7 +136,7 @@ test('chat reload retains history and manual compression executes the visible co
     await focusButton.click();
     await expect(page.getByRole('textbox', { name: 'Compaction focus', exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('context-control-compact.png') });
-    await page.goto(`/projects/${projectId}/harness/settings/hooks?event=context_limit_reached`);
+    await page.goto(`/projects/${projectId}/harness/workshop/agents/${agentId}/hooks?event=context_limit_reached`);
     await expect(event).toHaveValue('context_limit_reached');
     await page
       .getByRole('combobox', { name: / agent$/ })
@@ -147,7 +147,7 @@ test('chat reload retains history and manual compression executes the visible co
     const limitHookSaved = page.waitForResponse(
       (response) => response.url().includes('hookConfigurationRouter.createHook') && response.request().method() === 'POST',
     );
-    await page.getByRole('button', { name: 'Save project Hook', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Save agent Hook', exact: true }).first().click();
     expect((await limitHookSaved).ok()).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('context-limit-hook.png') });
     // Actual automatic limit execution, using UI to change the cap. Only model tokens are fixtures.
