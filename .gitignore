@@ -5,6 +5,7 @@ reports/
 dist
 node_modules/
 .*
+!.gitignore
 !src/infrastructure/repo/configs/.fallowrc.json
 !test/fixtures/knowledge/.gitattributes
 !src/infrastructure/env/.env.example
