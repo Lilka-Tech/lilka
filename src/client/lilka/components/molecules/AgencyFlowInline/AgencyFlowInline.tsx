@@ -1,9 +1,9 @@
-import { t as uiText } from '@/client/lilka/i18n';
-import { Dot } from '../../atoms/Dot';
-import { Icon } from '../../atoms/Icon';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
+import { Dot } from '../../atoms/Dot';
+import { Icon } from '../../atoms/Icon';
 import styles from './AgencyFlowInline.module.css';
 
 export interface AgencyFlowInlineProps {
@@ -71,13 +71,11 @@ export function AgencyFlowInline({ agencyName, agents, activeIdx, metrics }: Age
                 {index > 0 && (
                   <div
                     aria-hidden="true"
-                    className={styles.connector} style={{ background: index <= boundedActiveIdx ? 'var(--lk-ok)' : 'var(--lk-border-strong)' }}
+                    className={styles.connector}
+                    style={{ background: index <= boundedActiveIdx ? 'var(--lk-ok)' : 'var(--lk-border-strong)' }}
                   />
                 )}
-                <div
-                  title={`${agentName}: ${statusLabel}`}
-                  className={styles.chip} style={{ background: chipBg, color: chipFg }}
-                >
+                <div title={`${agentName}: ${statusLabel}`} className={styles.chip} style={{ background: chipBg, color: chipFg }}>
                   {done ? <Icon name="Check" size="sm" /> : active ? <Dot status="run" /> : <Dot status="idle" />}
                   <span className={styles.agentName}>{agentName}</span>
                 </div>
@@ -87,7 +85,8 @@ export function AgencyFlowInline({ agencyName, agents, activeIdx, metrics }: Age
 
           <li
             aria-hidden="true"
-            className={styles.connector} style={{ background: boundedActiveIdx >= normalizedAgents.length ? 'var(--lk-ok)' : 'var(--lk-border-strong)' }}
+            className={styles.connector}
+            style={{ background: boundedActiveIdx >= normalizedAgents.length ? 'var(--lk-ok)' : 'var(--lk-border-strong)' }}
           />
         </ul>
       ) : (

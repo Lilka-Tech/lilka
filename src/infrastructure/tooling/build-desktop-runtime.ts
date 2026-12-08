@@ -98,12 +98,6 @@ async function main(): Promise<void> {
   const nativeBuild = spawnSync(process.execPath, ['run', 'build:harness-fs'], { cwd: projectRoot, stdio: 'inherit' });
   if (nativeBuild.error) throw nativeBuild.error;
   if (nativeBuild.status !== 0) throw new Error('Harness native filesystem build failed');
-  // Computer Use actuation addon (macOS PID/AX input). Compiles everywhere (a
-  // non-macOS build is a stub reporting is_available()=false), so the loader
-  // degrades cleanly; we still ship it in the runtime/native dir on every OS.
-  const computerUseBuild = spawnSync(process.execPath, ['run', 'build:computer-use'], { cwd: projectRoot, stdio: 'inherit' });
-  if (computerUseBuild.error) throw computerUseBuild.error;
-  if (computerUseBuild.status !== 0) throw new Error('Computer Use native addon build failed');
   rmSync(outputRoot, { recursive: true, force: true });
   mkdirSync(path.join(outputRoot, 'bin'), { recursive: true });
   mkdirSync(path.join(outputRoot, 'server'), { recursive: true });
@@ -186,9 +180,6 @@ const __lilkaRuntimeDirectory = __lilkaDirname(__lilkaRuntimeFilename);
     copy('output/native/windows-job/windows-job-launcher.exe.json', 'native/windows-job-launcher.exe.json');
   }
   copy('output/native/harness-fs/harness-fs.node', 'native/harness-fs.node');
-  // Computer Use actuation addon. Present on every platform (macOS delivers real
-  // PID/AX actuation; other OSes ship a stub the loader treats as unavailable).
-  copy('output/native/computer-use/computer-use.node', 'native/computer-use.node');
   if (process.platform === 'linux') {
     copy('output/native/harness-fs/memory-sandbox', 'native/memory-sandbox');
     chmodSync(path.join(outputRoot, 'native/memory-sandbox'), 0o755);

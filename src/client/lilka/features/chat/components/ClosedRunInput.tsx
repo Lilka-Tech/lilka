@@ -39,7 +39,9 @@ function ClosedInputField({
   const label = definition.title ?? field;
   return (
     <label htmlFor={id} className={styles.fieldLabelRow}>
-      <Text as="span" size={12} weight={600} tone="secondary" leading={1.4}>{label}</Text>
+      <Text as="span" size={12} weight={600} tone="secondary" leading={1.4}>
+        {label}
+      </Text>
       <ClosedInputControl id={id} field={field} definition={definition} options={options} value={value} label={label} onChange={onChange} />
     </label>
   );
@@ -144,7 +146,9 @@ export function ClosedRunInput({ conversationId }: { conversationId: string }) {
           <Text as="span" size={10} weight={700} tone="muted" className={styles.formEyebrow}>
             {uiText('operational.operationalInput')}
           </Text>
-          <Text as="strong" size={13} weight={600} tone="default" leading={1.4}>{uiText('operational.inputToContinue')}</Text>
+          <Text as="strong" size={13} weight={600} tone="default" leading={1.4}>
+            {uiText('operational.inputToContinue')}
+          </Text>
         </div>
         <div className={styles.formBody}>
           {waiting.fields.map((field) => (

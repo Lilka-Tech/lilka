@@ -107,7 +107,7 @@
   background: linear-gradient(to right, transparent 4px, var(--lk-border) 4px, var(--lk-border) 5px, transparent 5px);
 }
 
-.resizeHandle[data-resizing='true'] {
+.resizeHandle[data-resizing="true"] {
   background: linear-gradient(to right, transparent 4px, var(--lk-accent) 4px, var(--lk-accent) 6px, transparent 6px);
 }
 

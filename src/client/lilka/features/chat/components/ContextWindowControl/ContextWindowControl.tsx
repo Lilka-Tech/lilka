@@ -111,11 +111,7 @@ export function ContextWindowControl({
         </span>
       </button>
       {open && (
-        <div
-          role="dialog"
-          aria-label={uiText('components.context.window.ec209a')}
-          className={styles.dialog}
-        >
+        <div role="dialog" aria-label={uiText('components.context.window.ec209a')} className={styles.dialog}>
           <div className={styles.dialogSection}>
             <Inline gap={12} justify="between" align="stretch" className={styles.dialogMeta}>
               <span>

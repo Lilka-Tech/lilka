@@ -1,13 +1,12 @@
 import { useState } from 'react';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { AgencyDagView } from './DagView';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './EditorTab.module.css';
-
 
 /** Graph editor. Layout follows the routes configured between steps. */
 export function EditorTab({ agencyId }: { agencyId: string }) {
@@ -58,10 +57,7 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
   return (
     <div className={styles.root}>
       {connectionError ? (
-        <Text
-          role="alert"
-          as="div" tone="err" className={styles.connectionError}
-        >
+        <Text role="alert" as="div" tone="err" className={styles.connectionError}>
           {connectionError}
         </Text>
       ) : null}

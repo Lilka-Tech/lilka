@@ -5,6 +5,8 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem, type ConsoleCatalogGridSection } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import {
   formatContextWindow,
@@ -20,8 +22,6 @@ import { LilkaFreeWizard } from '@/client/lilka/features/console/views/AiView/Li
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { CustomModelsSettings } from './CustomModelsSettings';
-import { Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './ModelsTab.module.css';
 
 type ModelGroup = {
@@ -29,9 +29,6 @@ type ModelGroup = {
   providerName: string;
   models: ModelListItem[];
 };
-
-
-
 
 function modelToGridItem(m: ModelListItem): ConsoleCatalogGridItem {
   const metadataStatus = modelMetadataStatus(m);
@@ -224,7 +221,9 @@ export function ModelsTab() {
       />
       <Inline align="center" gap={8}>
         <div className={styles.flexOne}>
-          <Text as="div" size={13} weight={600}>{uiText('console.available.models.2751d3')}</Text>
+          <Text as="div" size={13} weight={600}>
+            {uiText('console.available.models.2751d3')}
+          </Text>
           <Text as="div" tone="muted" size={11}>
             {uiText('components.syncs.configured.providers.and.connected.oauth.accounts.including.chatgpt.3c7161')}
             {lastSyncAt ? (

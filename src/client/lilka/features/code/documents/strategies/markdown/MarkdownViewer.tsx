@@ -150,7 +150,9 @@ export function MarkdownViewer({ ctx }: DocumentViewerProps) {
                 {previewContent}
               </ReactMarkdown>
             ) : (
-              <Text as="span" size={14} tone="muted" leading={1.6}>{uiText('code.empty.document.click.edit.to.get.started.d98ac5')}</Text>
+              <Text as="span" size={14} tone="muted" leading={1.6}>
+                {uiText('code.empty.document.click.edit.to.get.started.d98ac5')}
+              </Text>
             )}
           </div>
         ) : (

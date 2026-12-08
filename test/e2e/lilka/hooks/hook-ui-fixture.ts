@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test';
 import { ensureMockSignedIn } from '../mock-auth-fixture';
 
 export type Identity = { projectId: string; agentId: string };
-export type Scope = 'user' | 'project' | 'agent';
+export type Scope = 'agent';
 export const serverUrl = () => readFileSync(resolve('test/e2e/lilka/hooks/.server-url'), 'utf8').trim();
 export async function query<T>(procedure: string, input?: unknown): Promise<T> {
   const suffix = input === undefined ? '' : `?input=${encodeURIComponent(JSON.stringify(input))}`;
@@ -32,12 +32,7 @@ export async function owners(ids: Identity) {
   return { user: settings.activeAccountId ?? settings.id, project: ids.projectId, agent: ids.agentId };
 }
 export async function openScope(page: Page, scope: Scope, ids: Identity, event = 'session_start') {
-  const path =
-    scope === 'user'
-      ? '/projects?view=settings&section=hooks'
-      : scope === 'project'
-        ? `/projects/${ids.projectId}/harness/settings/hooks`
-        : `/projects/${ids.projectId}/harness/workshop/agents/${ids.agentId}/hooks`;
+  const path = `/projects/${ids.projectId}/harness/workshop/agents/${ids.agentId}/hooks`;
   await ensureMockSignedIn(page);
   await page.goto(path, { waitUntil: 'domcontentloaded' });
   const region = page.locator(`[data-hook-scope="${scope}"]`);

@@ -4,10 +4,10 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
+import { Text } from '@/client/lilka/components/ui/text';
 import { AgencyConversationExecutionPanel } from '@/client/lilka/features/chat/components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { Text } from '@/client/lilka/components/ui/text';
 
 export interface AgencyTaskHistoryModalProps {
   isOpen: boolean;
@@ -155,14 +155,7 @@ export function AgencyTaskHistoryModal({ isOpen, agencyId, agencyName, taskId, t
         <section style={inlineDialogStyle} role="dialog" aria-modal={true} aria-labelledby={titleId}>
           <div style={headerStyle}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <Text
-                as="div"
-                id={titleId}
-                size={15}
-                weight={700}
-                tone="default"
-                style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-              >
+              <Text as="div" id={titleId} size={15} weight={700} tone="default" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {title}
               </Text>
               {agencyName && (

@@ -19,6 +19,8 @@ import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shell
 import { ResourceListItem } from '@/client/lilka/components/shells/ResourceExplorer';
 import { WorkspaceShellOrFrame } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import type { StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
@@ -32,8 +34,6 @@ import {
   WORK_SIDEBAR_MAX_WIDTH,
 } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
 import { projectHarnessPath } from '@/client/lilka/lib/projectWorkspaceStorage';
-import { Inline, Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './ProjectAgenciesPage.module.css';
 
 // Task execution and history are intentionally deferred. This leaves the
@@ -310,11 +310,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
               aria-label={uiText('projects.linked.agencies.d20415')}
             >
               {isEntitiesLoading ? (
-                <div
-                  className={styles.loadingList}
-                  role="status"
-                  aria-label={uiText('agencies.loading.agencies.e52f9b')}
-                >
+                <div className={styles.loadingList} role="status" aria-label={uiText('agencies.loading.agencies.e52f9b')}>
                   {[1, 2, 3].map((i) => (
                     <div key={i} className={styles.skeleton} />
                   ))}
@@ -360,15 +356,9 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
               )}
             </div>
             {!agenciesRail && (
-              <Stack
-                gap={8} padding={10} className={styles.searchFooter}
-              >
+              <Stack gap={8} padding={10} className={styles.searchFooter}>
                 <div className={styles.searchWrap}>
-                  <Icon
-                    name="Search"
-                    size="sm"
-                    className={styles.searchIcon}
-                  />
+                  <Icon name="Search" size="sm" className={styles.searchIcon} />
                   <input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}

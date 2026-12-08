@@ -7,7 +7,7 @@ node_modules/
 .*
 !src/infrastructure/repo/configs/.fallowrc.json
 !test/fixtures/knowledge/.gitattributes
-!src/infrastructure/deploy/env/.env.example
+!src/infrastructure/env/.env.example
 !src/client/lilka/.env.example
 !src/client/lilka/.env.production
 !src/infrastructure/native/harness-fs/.cargo/

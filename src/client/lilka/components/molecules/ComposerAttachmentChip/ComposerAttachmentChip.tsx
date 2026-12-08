@@ -23,7 +23,17 @@ function AttachmentBody({ icon, title, subtitle, monoTitle }: Pick<ComposerAttac
         <Icon name={icon ?? 'File'} size="sm" />
       </span>
       <span className={styles.body}>
-        <Text as="span" size={12} weight={500} tone="default" leading={1.35} className={styles.title} style={{ fontFamily: monoTitle ? 'var(--lk-ff-mono)' : undefined }}>{title}</Text>
+        <Text
+          as="span"
+          size={12}
+          weight={500}
+          tone="default"
+          leading={1.35}
+          className={styles.title}
+          style={{ fontFamily: monoTitle ? 'var(--lk-ff-mono)' : undefined }}
+        >
+          {title}
+        </Text>
         {subtitle ? <span className={styles.subtitle}>{subtitle}</span> : null}
       </span>
     </>

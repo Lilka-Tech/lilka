@@ -5,8 +5,8 @@ import '@xterm/xterm/css/xterm.css';
 import { useTheme } from '@/client/lilka/contexts/ThemeContext';
 import { cssColorToHex } from '@/client/lilka/features/appearance/backgrounds/resolveBackgroundColor';
 import { trpcClient } from '@/client/lilka/service';
-import { createTerminalInputQueue } from './terminal-input-queue';
 import styles from './TerminalView.module.css';
+import { createTerminalInputQueue } from './terminal-input-queue';
 
 export interface TerminalViewProps {
   sessionId: string;

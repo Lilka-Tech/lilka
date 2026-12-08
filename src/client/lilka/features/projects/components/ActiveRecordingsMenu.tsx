@@ -3,13 +3,13 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
+import { Text } from '@/client/lilka/components/ui/text';
 import { focusFirstMenuItem, rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 import { projectWorkspacePath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 import { globalRecordingSessionManager } from '../state/globalRecordingSessionManager';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './ActiveRecordingsMenu.module.css';
 
 function useRecordingManagerVersion() {
@@ -231,7 +231,8 @@ export function RecordingsDropdown() {
             <div
               ref={menuRef}
               role="menu"
-              className={styles.dropdownMenu} style={{ top: menuPos.top, left: menuPos.left }}
+              className={styles.dropdownMenu}
+              style={{ top: menuPos.top, left: menuPos.left }}
               aria-label={uiText('components.recordings.af7ab8')}
               onKeyDown={(event) => rovingFocusOnKeyDown(event)}
             >

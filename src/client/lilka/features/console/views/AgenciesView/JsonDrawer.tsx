@@ -3,10 +3,10 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Text } from '@/client/lilka/components/ui/text';
 import { DrawerShell } from '@/client/lilka/features/chat/components/DrawerShell';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './JsonDrawer.module.css';
 
 export interface JsonDrawerProps {
@@ -95,11 +95,7 @@ export function JsonPanel({ agencyId }: JsonDrawerProps) {
             role="alert"
           />
         )}
-        {json && (
-          <pre className={styles.code}>
-            {json}
-          </pre>
-        )}
+        {json && <pre className={styles.code}>{json}</pre>}
       </div>
     </>
   );

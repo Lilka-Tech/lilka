@@ -2,13 +2,13 @@ import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import styles from './HarnessEditorial.module.css';
 import { getSectionsForCategory, HARNESS_CATEGORIES, type HarnessCategory, type HarnessSectionDef } from './harness.types';
-import { Text } from '@/client/lilka/components/ui/text';
 
 const explorerStyle: CSSProperties = {
   width: 280,
@@ -196,7 +196,9 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
           />
         ))}
         {sections.length === 0 && (
-          <Text as="div" size={12} tone="muted" style={{ padding: 12, textAlign: 'center' }}>{uiText('projects.no.sections.found.410ac6')}</Text>
+          <Text as="div" size={12} tone="muted" style={{ padding: 12, textAlign: 'center' }}>
+            {uiText('projects.no.sections.found.410ac6')}
+          </Text>
         )}
       </div>
     </aside>

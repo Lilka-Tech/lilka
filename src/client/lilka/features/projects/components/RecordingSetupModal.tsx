@@ -2,14 +2,14 @@ import { useCallback, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
+import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { isElectron } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
 import { useDesktopSources } from '../hooks/useDesktopSources';
 import { useMediaDevices } from '../hooks/useMediaDevices';
 import { globalRecordingSessionManager } from '../state/globalRecordingSessionManager';
-import { Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './RecordingSetupModal.module.css';
 
 interface RecordingSetupModalProps {
@@ -124,7 +124,9 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
           <section>
             <div className={styles.sectionLabel}>{uiText('components.screens.and.windows.4a343a')}</div>
             {sources.loading ? (
-              <Text as="div" size={12} tone="muted" className={styles.padded}>{uiText('projects.loading.available.sources.fc0b6f')}</Text>
+              <Text as="div" size={12} tone="muted" className={styles.padded}>
+                {uiText('projects.loading.available.sources.fc0b6f')}
+              </Text>
             ) : desktopSources.error || !desktopSources.hasAccess || sources.sources.length === 0 ? (
               <Text as="div" role={desktopSources.error ? 'alert' : 'status'} size={12} tone="muted" className={styles.padded}>
                 <p>
@@ -178,7 +180,9 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
               <Icon name="Music" size="sm" /> {uiText('components.allow.microphone.access.09a134')}
             </Button>
           ) : audioDevices.length === 0 ? (
-            <Text as="div" size={12} tone="muted" className={styles.padded}>{uiText('projects.no.microphone.found.dd8734')}</Text>
+            <Text as="div" size={12} tone="muted" className={styles.padded}>
+              {uiText('projects.no.microphone.found.dd8734')}
+            </Text>
           ) : (
             <Stack gap={6}>
               {audioDevices.map((device) => {
@@ -191,9 +195,7 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
                     className={selected ? styles.micRowSelected : styles.micRow}
                   >
                     <Icon name="Music" size="sm" style={{ color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
-                    <span className={styles.micLabel}>
-                      {device.label || uiText('projects.microphone.147eac', { value0: device.deviceId.slice(0, 6) })}
-                    </span>
+                    <span className={styles.micLabel}>{device.label || uiText('projects.microphone.147eac', { value0: device.deviceId.slice(0, 6) })}</span>
                     {selected ? <Icon name="Check" size="sm" style={{ color: 'var(--lk-accent)' }} /> : null}
                   </button>
                 );

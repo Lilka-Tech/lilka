@@ -13,11 +13,7 @@ export function ActionSurfaceDetails({ activity }: { activity: ActionSurfaceActi
         {providerId ? ` · ${providerId}` : ''}
         {actionId ? ` · ${actionId}` : ''}
       </summary>
-      <pre
-        className={styles.payload}
-      >
-        {formatProtectedToolPayload(JSON.stringify(detail) ?? '')}
-      </pre>
+      <pre className={styles.payload}>{formatProtectedToolPayload(JSON.stringify(detail) ?? '')}</pre>
     </details>
   );
 }

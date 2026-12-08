@@ -1,6 +1,7 @@
 import { type CSSProperties, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAppToast } from '@/client/lilka/components/molecules/Toast/ToastProvider';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { HarnessKnowledgeContent } from '@/client/lilka/features/projects/harness/sections/HarnessKnowledgeContent';
 import { AgencyEditorShell } from '@/client/lilka/features/workshop/editors/agencies/AgencyEditorShell';
@@ -20,7 +21,6 @@ import { HarnessSectionExplorer } from './HarnessSectionExplorer';
 import { getSectionsForCategory, HARNESS_SECTIONS, type HarnessCategory, type HarnessSectionDef } from './harness.types';
 import { HarnessAgenciesContent } from './sections/HarnessAgenciesContent';
 import { HarnessAgentsContent } from './sections/HarnessAgentsContent';
-import { HarnessBehaviorsContent } from './sections/HarnessBehaviorsContent';
 import { HarnessCommandsContent } from './sections/HarnessCommandsContent';
 import { HarnessConversationsContent } from './sections/HarnessConversationsContent';
 import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
@@ -28,11 +28,9 @@ import { HarnessImprovementsContent } from './sections/HarnessImprovementsConten
 import { HarnessMemoriesContent } from './sections/HarnessMemoriesContent';
 import { HarnessSecretsContent } from './sections/HarnessSecretsContent';
 import { HarnessSkillsContent } from './sections/HarnessSkillsContent';
-import { HarnessSubscriptionContent } from './sections/HarnessSubscriptionContent';
 import { HarnessTasksContent } from './sections/HarnessTasksContent';
 import { HarnessToolsContent } from './sections/HarnessToolsContent';
 import { HarnessTriggersContent } from './sections/HarnessTriggersContent';
-import { Text } from '@/client/lilka/components/ui/text';
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -81,12 +79,11 @@ export function HarnessLayout() {
       <Routes>
         <Route index element={<HarnessRedirect to="resources/agents" />} />
         <Route path="overview" element={<HarnessRedirect to="resources/agents" />} />
-        <Route path="resources/sharing" element={<HarnessRedirect to="settings/subscription" />} />
-        <Route path="settings/sharing" element={<HarnessRedirect to="settings/subscription" />} />
+        <Route path="resources/sharing" element={<HarnessRedirect to="resources/general" />} />
         <Route path="resources/:sectionId" element={<HarnessShell toast={{ showSuccess, showInfo, showError }} />} />
         <Route path="harness-improvements" element={<HarnessRedirect to="resources/improvements" />} />
-        <Route path="settings/team" element={<HarnessRedirect to="settings/general" />} />
-        <Route path="settings/:sectionId" element={<HarnessShell toast={{ showSuccess, showInfo, showError }} />} />
+        {/* Settings moved into Resources; Hooks are managed per Agent. */}
+        <Route path="settings/*" element={<HarnessRedirect to="resources/general" />} />
         <Route path="workshop" element={<HarnessRedirect to="workshop/agents" />} />
         <Route path="workshop/:resourceType" element={<HarnessWorkshopShell toast={{ showSuccess, showInfo, showError }} />} />
         <Route path="workshop/:resourceType/:resourceId" element={<HarnessWorkshopShell toast={{ showSuccess, showInfo, showError }} />} />
@@ -299,7 +296,7 @@ export function resolveFromUrl(
   activeSection: HarnessSectionDef | null;
   canonicalPath: string | null;
 } {
-  // pathname pattern: /projects/:id/harness/resources/:sectionId | /projects/:id/harness/settings/:sectionId
+  // pathname pattern: /projects/:id/harness/resources/:sectionId
   const pathAfterHarness = pathname.split('/harness/')[1] ?? 'resources/agents';
 
   // Workshop category is handled by a separate shell
@@ -332,12 +329,12 @@ export function resolveFromUrl(
   }
 
   const resourcesSection = getSectionsForCategory('resources')[0] ?? null;
-  const settingsSection = getSectionsForCategory('settings')[0] ?? null;
   if (pathAfterHarness.startsWith('settings/')) {
+    const general = HARNESS_SECTIONS.find((section) => section.id === 'general') ?? resourcesSection;
     return {
-      activeCategory: 'settings',
-      activeSection: settingsSection,
-      canonicalPath: settingsSection?.path ?? 'settings/general',
+      activeCategory: 'resources',
+      activeSection: general,
+      canonicalPath: general?.path ?? 'resources/general',
     };
   }
   return {
@@ -366,7 +363,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   tasks: uiText('projects.completed.and.archived.tasks.from.this.project.s.harness.a1b2d4'),
   conversations: uiText('projects.broker.and.cowork.conversation.history.using.this.project.s.860673'),
   commands: uiText('projects.commands.available.to.agents.and.automations.in.this.project.434c79'),
-  memories: 'Regras (agents.md), domínios (domains/) e demandas (work/) em .agents/.',
+  memories: 'Memória principal (memory.md) e demais memórias em .agents/memories/.',
   skills: 'Skills do projeto e subprojetos (.agents/skills/), com SKILL.md, scripts e tool.yaml.',
   tools: 'Tools declarativas instaladas em ~/.agents/tools/ (Global) e .agents/tools/ (Projeto), agrupadas por pack.',
   knowledge: uiText('projects.knowledge.labs.owned.by.this.project.312315'),
@@ -376,14 +373,12 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   improvements: uiText('projects.improvement.manager.proposals.automatic.approval.and.scheduling.through.self.346bdf'),
   general: uiText('projects.project.name.local.folder.and.general.settings.a8cdec'),
   hooks: 'Lifecycle automation owned by this project.',
-  subscription: uiText('subscription.section.description.a1f250'),
 };
 
 function HarnessContentArea({ section, category, sections, onSectionSelect, showSectionPicker = false, toast }: ContentAreaProps) {
   const { projectId } = useActiveProject();
   const [triggerHeaderActionsTarget, setTriggerHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
   const [generalHeaderActionsTarget, setGeneralHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
-  const [, setBehaviorsHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
 
   if (!section) {
     return null;
@@ -407,23 +402,6 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, show
     );
   }
 
-  if (section.id === 'hooks') {
-    return (
-      <HarnessContentShell
-        section={section}
-        category={category}
-        description={description}
-        sectionOptions={sections}
-        onSectionSelect={onSectionSelect}
-        showSectionPicker={showSectionPicker}
-        headerActions={<div ref={setBehaviorsHeaderActionsTarget} style={{ display: 'contents' }} />}
-        flush
-      >
-        <HarnessBehaviorsContent />
-      </HarnessContentShell>
-    );
-  }
-
   if (section.id === 'triggers') {
     return (
       <HarnessContentShell
@@ -434,7 +412,6 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, show
         onSectionSelect={onSectionSelect}
         showSectionPicker={showSectionPicker}
         headerActions={<div ref={setTriggerHeaderActionsTarget} style={{ display: 'contents' }} />}
-        flush
       >
         <HarnessTriggersContent headerActionsTarget={triggerHeaderActionsTarget} />
       </HarnessContentShell>
@@ -483,13 +460,15 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
       return null; // Handled directly in HarnessContentArea with flush mode
     case 'improvements':
       return <HarnessImprovementsContent />;
-    case 'subscription':
-      return <HarnessSubscriptionContent />;
     case 'general':
       return null;
     case 'behaviors':
       return null;
     default:
-      return <Text as="div" tone="muted" style={{ padding: 20 }}>{uiText('projects.section.not.found.92b147')}</Text>;
+      return (
+        <Text as="div" tone="muted" style={{ padding: 20 }}>
+          {uiText('projects.section.not.found.92b147')}
+        </Text>
+      );
   }
 }

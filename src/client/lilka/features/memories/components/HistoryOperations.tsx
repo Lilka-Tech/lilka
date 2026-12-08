@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import type { z } from 'zod';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { t, UI_LOCALE } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { HistoryOverviewSchema } from '@/server/lilka/memories/inbound/dtos/history.dto';
 import { historyPersonalCacheHash } from '../historyPersonalCache';
-import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 import styles from './HistoryOperations.module.css';
 
 type Overview = z.infer<typeof HistoryOverviewSchema>;
@@ -118,10 +118,7 @@ export function HistoryOperations({
             {Object.entries(policy)
               .filter(([, value]) => typeof value === 'number')
               .map(([key, value]) => (
-                <Inline
-                  key={key}
-                  as="label" gap={8} align="stretch" wrap className={styles.policyRow}
-                >
+                <Inline key={key} as="label" gap={8} align="stretch" wrap className={styles.policyRow}>
                   {t(`history.policy.${key}`)}
                   <input
                     type="number"

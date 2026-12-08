@@ -2,10 +2,10 @@ import type { CSSProperties } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
-import { Text } from '@/client/lilka/components/ui/text';
 
 const rootStyle: CSSProperties = {
   padding: 24,

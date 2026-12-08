@@ -5,6 +5,9 @@ export const AGENTS_MD_READ_CANDIDATES = ['agents.md'] as const;
 export const DOTAGENTS_LAYOUT = {
   // Portable memory & work layers
   agentsMd: AGENTS_MD_CANONICAL_FILENAME,
+  /** Portable memory home: the principal `memory.md` plus every secondary memory. */
+  memoriesDir: 'memories',
+  memoryMainFile: 'memory.md',
   factsDir: 'facts',
   chroniclesDir: 'chronicles',
   chroniclesConsolidatedDir: 'chronicles/consolidated',

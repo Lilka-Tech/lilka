@@ -1,12 +1,12 @@
 import { createContext, type ReactNode, useContext } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
-import { t as uiText } from '@/client/lilka/i18n';
-import shellStyles from './editorialShells.module.css';
-import styles from './ContentShell.module.css';
-import { PageBreadcrumbs, PageHeader } from './pageHeader';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
+import styles from './ContentShell.module.css';
+import shellStyles from './editorialShells.module.css';
+import { PageBreadcrumbs, PageHeader } from './pageHeader';
 
 const ContentLandmarkContext = createContext(false);
 
@@ -94,9 +94,7 @@ export function ContentShell({
               </nav>
               <div className={styles.headerLeft}>
                 {icon && <Icon name={icon as IconName} size="md" className={styles.headerIcon} />}
-                <h1 className={`${styles.headerName} ${shellStyles.contentTitle}`}>
-                  {title}
-                </h1>
+                <h1 className={`${styles.headerName} ${shellStyles.contentTitle}`}>{title}</h1>
               </div>
               {description && (
                 <Text as="p" size={12} tone="muted" leading={1.4} className={`${styles.headerDesc} ${shellStyles.contentDescription}`}>
@@ -159,7 +157,11 @@ function SectionNav({
     <nav className="lk-content-section-nav" aria-label={uiText('components.sections.cec5a3')}>
       {groups.map(({ group, items }) => (
         <div key={group}>
-          {group !== '_ungrouped' && <Text as="div" size={10} weight={700} tone="muted" className={styles.sectionGroupLabel}>{group}</Text>}
+          {group !== '_ungrouped' && (
+            <Text as="div" size={10} weight={700} tone="muted" className={styles.sectionGroupLabel}>
+              {group}
+            </Text>
+          )}
           {items.map((section) => {
             const isActive = section.id === activeSection;
             return (

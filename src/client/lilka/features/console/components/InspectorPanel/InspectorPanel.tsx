@@ -5,15 +5,15 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Field } from '@/client/lilka/components/molecules/Field';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState as PanelEmptyState } from '@/client/lilka/components/ui/empty-state';
+import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { pickAgentAvatar, pickAgentColor, SYNTHETIC_END_ID, SYNTHETIC_START_ID } from '../../utils/agency-ui.helpers';
-import { Stack, Grid, Inline } from '@/client/lilka/components/ui/layout';
-import { Panel } from '@/client/lilka/components/ui/panel';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './InspectorPanel.module.css';
 
 type StepKind = 'agent' | 'parallel' | 'subagency';
@@ -118,7 +118,11 @@ function AllowedNextStepCheckboxes({
             </Text>
           );
         })}
-        {options.length === 0 && <Text as="span" size={11} tone="subtle">{uiText('console.no.steps.available.377279')}</Text>}
+        {options.length === 0 && (
+          <Text as="span" size={11} tone="subtle">
+            {uiText('console.no.steps.available.377279')}
+          </Text>
+        )}
         {hint ? <div className={styles.hint}>{hint}</div> : null}
       </Stack>
     </Field>
@@ -505,25 +509,25 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
             <Text as="div" size={15} weight={700} tone="default" className={styles.stepName}>
               {step.name}
             </Text>
-            <Text as="div" size={12} weight={500} tone="muted">{stepKindLabel(stepKind)}</Text>
+            <Text as="div" size={12} weight={500} tone="muted">
+              {stepKindLabel(stepKind)}
+            </Text>
           </div>
         </div>
 
         {errorMessage && <div className={styles.error}>{errorMessage}</div>}
-        {savedMessage && <Text as="div" size={12} tone="ok" leading={1.5}>{savedMessage}</Text>}
+        {savedMessage && (
+          <Text as="div" size={12} tone="ok" leading={1.5}>
+            {savedMessage}
+          </Text>
+        )}
 
         <div className={styles.section}>
           <div className={styles.sectionLabel}>{uiText('chat.settings.cfe85a')}</div>
           <Field label={uiText('console.step.type.e36f0a')}>
             <Grid gap={8} columns={2}>
               {(['agent', 'parallel', 'subagency'] as StepKind[]).map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  onClick={() => changeKind(kind)}
-                  className={styles.typeButton}
-                  data-active={stepKind === kind}
-                >
+                <button key={kind} type="button" onClick={() => changeKind(kind)} className={styles.typeButton} data-active={stepKind === kind}>
                   {stepKindLabel(kind)}
                 </button>
               ))}
@@ -734,7 +738,9 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
           <Panel as="div" tone="muted" radius={8} padding={12} className={styles.structurePanel}>
             <Inline align="center" gap={8}>
               <Icon name="Plus" size="sm" className={styles.mutedIcon} />
-              <Text as="div" size={13} weight={700}>{uiText('console.insert.next.step.03cd55')}</Text>
+              <Text as="div" size={13} weight={700}>
+                {uiText('console.insert.next.step.03cd55')}
+              </Text>
             </Inline>
             <Field label={uiText('console.type.6cc619')}>
               <SelectWrap>
@@ -773,7 +779,9 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
           >
             {uiText('console.remove.this.step.5508ca')}
           </Button>
-          {!canDeleteStep ? <div className={styles.hint}>{uiText('console.remove.the.internal.members.before.deleting.this.parallel.group.75003f')}</div> : null}
+          {!canDeleteStep ? (
+            <div className={styles.hint}>{uiText('console.remove.the.internal.members.before.deleting.this.parallel.group.75003f')}</div>
+          ) : null}
         </div>
       </div>
     </div>
@@ -970,9 +978,7 @@ function ParallelBranchEditor({
     <div className={styles.card}>
       <Inline align="center" gap={8}>
         <Icon name={branchKind === 'subagency' ? 'Layers' : 'Agents'} size="sm" className={styles.mutedIcon} />
-        <div className={styles.branchLabel}>
-          {label ?? branch.name}
-        </div>
+        <div className={styles.branchLabel}>{label ?? branch.name}</div>
         <Button
           variant="ghost"
           size="sm"
@@ -1055,11 +1061,17 @@ function PipelineEntryPanel({
             <Icon name="Branch" size="md" />
           </Text>
           <div className={styles.entryTitleColumn}>
-            <Text as="div" size={14} weight={700}>{title}</Text>
-            <Text as="div" tone="muted" className={styles.entrySubtitle}>{uiText('console.input.steps.output.e96395')}</Text>
+            <Text as="div" size={14} weight={700}>
+              {title}
+            </Text>
+            <Text as="div" tone="muted" className={styles.entrySubtitle}>
+              {uiText('console.input.steps.output.e96395')}
+            </Text>
           </div>
         </Inline>
-        <Text as="div" size={12} tone="muted" leading={1.45}>{message}</Text>
+        <Text as="div" size={12} tone="muted" leading={1.45}>
+          {message}
+        </Text>
       </Grid>
 
       {errorMessage ? <div className={styles.error}>{errorMessage}</div> : null}

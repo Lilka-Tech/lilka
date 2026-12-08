@@ -13,7 +13,6 @@ import { ShellCommandsToolsProvider } from '@/server/lilka/tools/outbound/tools/
 import { AstGrepToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/ast-grep.tools';
 import { CodeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/code.tools';
 import { CodeModeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code-mode/code-mode.tools';
-import { ComputerUseToolsProvider } from '@/server/lilka/tools/outbound/tools/system/computer-use/computer-use.tools';
 import { DirToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/dir.tools';
 import { FileOpsToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/file-ops.tools';
 import { FileReadToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/file-read.tools';
@@ -63,7 +62,6 @@ const buildRegistry = () => {
   const shellTools = new ShellToolsProvider({ execute: async () => ({ output: '', exitCode: 0, timedOut: false }) } as any);
   const shellCommandsTools = new ShellCommandsToolsProvider({ execute: async () => ({ output: '', exitCode: 0, timedOut: false }) } as any);
 
-  const computerUseTools = new ComputerUseToolsProvider();
   const codeTools = new CodeToolsProvider();
   const astGrepTools = new AstGrepToolsProvider();
   const lspTools = new LspToolsProvider();
@@ -94,7 +92,6 @@ const buildRegistry = () => {
     gitTools,
     shellTools,
     shellCommandsTools,
-    computerUseTools,
     codeTools,
     astGrepTools,
     lspTools,
@@ -124,14 +121,6 @@ describe('ToolRegistryAdapter', () => {
     expect(all.browse_open).toBeUndefined();
     expect(all.spreadsheet_read).toBeDefined();
     expect(all.document_read).toBeDefined();
-  });
-
-  it('keeps Computer Use tools in their dedicated permission group', () => {
-    const registry = buildRegistry();
-    const computerTools = Object.values(registry.getAll()).filter((tool) => tool.name.startsWith('computer_'));
-
-    expect(computerTools.length).toBeGreaterThan(0);
-    expect(computerTools.every((tool) => tool.group === 'computer_use')).toBe(true);
   });
 
   it('get() looks up a single tool by name and returns undefined for unknown names', () => {

@@ -17,7 +17,6 @@
     "test/e2e/lilka/acp-ui/service-stub.ts",
     "test/e2e/lilka/chat/setup.ts",
     "test/e2e/lilka/playwright-orphan-guard.ts",
-    "src/client/lilka/electron/overlay-preload.ts",
     "test/performance/run-all.mjs",
     "test/performance/**/*.{ts,tsx,mjs}",
     "test/scripts/*.{ts,mjs}",
@@ -54,8 +53,7 @@
     "src/server/marketplace/skill-catalog/outbound/helpers/skill-markdown.helper.ts",
     "src/client/website/copy/run-ledger.generated.ts",
     "test/e2e/**/fixtures/**",
-    "src/server/apps/*/ui/**",
-    "src/client/lilka/components/ui/skeleton.tsx"
+    "src/server/apps/*/ui/**"
   ],
   "ignoreMembers": ["MISSING", "STOPPED", "VIDEO", "INSTALLING", "STARTING", "FAILED", "UPGRADING", "DEGRADED"],
   "ignoreDependencies": [

@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { memoryCardStyle, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
-import { Inline } from '@/client/lilka/components/ui/layout';
 
 const gridStyle: CSSProperties = {
   display: 'grid',

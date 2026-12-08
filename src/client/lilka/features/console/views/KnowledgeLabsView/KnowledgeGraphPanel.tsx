@@ -93,4 +93,3 @@ export function KnowledgeGraphPanel({ labId, projectId }: KnowledgeGraphPanelPro
     </div>
   );
 }
-

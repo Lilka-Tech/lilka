@@ -2,13 +2,13 @@ import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { resolveCloudPlatformAuth } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
-import { Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 
 const rootStyle: CSSProperties = {
   padding: 24,
@@ -141,12 +141,21 @@ export function AgencyOverviewSection({ agency, onNavigate }: AgencyOverviewSect
               <Icon name="Agency" size="sm" /> {uiText('components.agency.0a20ba')}
             </span>
           </div>
-          {agency.description && <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>{agency.description}</Text>}
-          <Text as="label" size={12} tone="secondary" style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-          }}>
+          {agency.description && (
+            <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>
+              {agency.description}
+            </Text>
+          )}
+          <Text
+            as="label"
+            size={12}
+            tone="secondary"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
             <input
               type="checkbox"
               checked={cloudEnabled}
@@ -161,12 +170,16 @@ export function AgencyOverviewSection({ agency, onNavigate }: AgencyOverviewSect
                 {publishCloudArtifact.isPending ? uiText('components.publishing.ecbf57') : 'Publish harness bundle to Lilka Cloud'}
               </Button>
               {publishedDigest ? (
-                <Text as="p" tone="muted" style={{
-                  margin: 0,
-                  fontSize: 11,
-                  fontFamily: 'var(--lk-ff-mono)',
-                  overflowWrap: 'anywhere',
-                }}>
+                <Text
+                  as="p"
+                  tone="muted"
+                  style={{
+                    margin: 0,
+                    fontSize: 11,
+                    fontFamily: 'var(--lk-ff-mono)',
+                    overflowWrap: 'anywhere',
+                  }}
+                >
                   Approved artifact digest: {publishedDigest}
                 </Text>
               ) : null}

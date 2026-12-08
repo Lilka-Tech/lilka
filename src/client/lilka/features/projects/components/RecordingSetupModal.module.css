@@ -28,7 +28,10 @@
   border: 1px solid var(--lk-border);
   background: var(--lk-bg-2);
   cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease, transform 80ms ease;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    transform 80ms ease;
 }
 
 .sourceCardSelected {
@@ -38,7 +41,10 @@
   padding: 8px;
   border-radius: 10px;
   cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease, transform 80ms ease;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    transform 80ms ease;
   border: 1px solid var(--lk-accent);
   background: color-mix(in oklab, var(--lk-accent-soft) 60%, var(--lk-bg-2));
   transform: scale(1.01);
@@ -81,7 +87,9 @@
   border: 1px solid var(--lk-border);
   background: var(--lk-bg-2);
   cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
 }
 
 .micRowSelected {
@@ -91,7 +99,9 @@
   padding: 8px 12px;
   border-radius: 8px;
   cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
   border: 1px solid var(--lk-accent);
   background: color-mix(in oklab, var(--lk-accent-soft) 40%, var(--lk-bg-2));
 }
@@ -115,7 +125,9 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  transition: background 120ms ease, transform 80ms ease;
+  transition:
+    background 120ms ease,
+    transform 80ms ease;
 }
 
 .titleRow {

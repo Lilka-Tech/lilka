@@ -170,9 +170,7 @@ export function AgencyConversationExecutionPanel({
         <div className={styles.panelHeader}>
           <Inline gap={10} align="start" wrap>
             <div className={styles.titleColumn}>
-              <Text
-                as="div" size={13} weight={700} tone="default" leading={1.35} className={styles.taskTitle}
-              >
+              <Text as="div" size={13} weight={700} tone="default" leading={1.35} className={styles.taskTitle}>
                 {displayTaskLabel(hydratedTask, resolvedAgencyName, conversationTitle)}
               </Text>
               <Inline gap={8} align="center" wrap className={styles.metaRow}>
@@ -239,17 +237,13 @@ export function AgencyConversationExecutionPanel({
         {(isCloudTask || hideHeader) && (
           <div className={styles.ioGrid}>
             <div>
-              <Text
-                as="div" weight={600} tone="subtle" className={styles.ioLabel}
-              >
+              <Text as="div" weight={600} tone="subtle" className={styles.ioLabel}>
                 Input
               </Text>
               <div className={styles.codeBlock}>{hydratedTask.input || uiText('chat.no.input.recorded.for.this.step.d61a5e')}</div>
             </div>
             <div>
-              <Text
-                as="div" weight={600} tone="subtle" className={styles.ioLabel}
-              >
+              <Text as="div" weight={600} tone="subtle" className={styles.ioLabel}>
                 Output
               </Text>
               <div className={styles.codeBlock}>{hydratedTask.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}</div>
@@ -316,9 +310,7 @@ export function AgencyConversationExecutionPanel({
 function ExecutionPlaceholder({ text, error = false, onRetry }: { text: string; error?: boolean; onRetry?: () => void }) {
   return (
     <Inline padding={24} align="center" justify="center" className={styles.placeholderRoot}>
-      <Text
-        as="div" tone="muted" leading={1.5} className={styles.placeholderText}
-      >
+      <Text as="div" tone="muted" leading={1.5} className={styles.placeholderText}>
         <p role={error ? 'alert' : 'status'}>{text}</p>
         {onRetry && (
           <Button variant="ghost" size="sm" onClick={onRetry}>

@@ -5,8 +5,8 @@ import { AppearanceThemeRepository } from '../../domain/repositories/appearance-
 import { ClaudeCodeDarkAppearanceThemeData } from './claude-code-dark-appearance-theme.data';
 import { ClaudeCodeLightAppearanceThemeData } from './claude-code-light-appearance-theme.data';
 import { DefaultAppearanceThemeData } from './default-appearance-theme.data';
-import { LilkaDarkAppearanceThemeData } from './lilka-dark-theme.data';
 import { SolarizedAppearanceThemeData } from './lilka-dark-appearance-theme.data';
+import { LilkaDarkAppearanceThemeData } from './lilka-dark-theme.data';
 import { LilkaLightAppearanceThemeData } from './lilka-light-appearance-theme.data';
 import { LilkaMediumLightAppearanceThemeData } from './lilka-medium-light-appearance-theme.data';
 

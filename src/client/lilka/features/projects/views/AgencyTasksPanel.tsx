@@ -4,6 +4,8 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { mapTaskStatus, type TaskLike, taskLabel, toShortId, toStartedLabel } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
@@ -13,8 +15,6 @@ import { t } from '@/client/lilka/i18n';
 import { WORK_NEW_AGENCY_TASK_EVENT } from '@/client/lilka/lib/events';
 import { projectAgenciesPath, projectWorkspacePath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
-import { Inline, Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './AgencyTasksPanel.module.css';
 
 const TaskHistory = lazy(() =>
@@ -47,11 +47,7 @@ export function AgencyTasksPanel() {
   }, [defaultAgencyId]);
   if (!scope) return null;
   return (
-    <Stack
-      data-work-surface="agency"
-      aria-label={t('work.agencyTasks')}
-      as="section" className={styles.workSurface}
-    >
+    <Stack data-work-surface="agency" aria-label={t('work.agencyTasks')} as="section" className={styles.workSurface}>
       <div className={styles.listScroll}>
         {query && agencies.length > 0 && agencies.every((agency) => matches[agency.id] === false) ? (
           <p role="status" className={styles.statusText}>
@@ -76,15 +72,9 @@ export function AgencyTasksPanel() {
           </p>
         ) : null}
       </div>
-      <Inline
-        gap={4} padding={8} align="center" className={styles.footer}
-      >
+      <Inline gap={4} padding={8} align="center" className={styles.footer}>
         <div className={styles.searchWrap}>
-          <Icon
-            name="Search"
-            size="sm"
-            className={styles.searchIcon}
-          />
+          <Icon name="Search" size="sm" className={styles.searchIcon} />
           <input
             type="search"
             value={search}
@@ -176,10 +166,7 @@ function AgencyTasksList({
   };
   return (
     <AgencyKanbanProvider value={kanban}>
-      <div
-        className={styles.agencyCard}
-        hidden={!!query && !hasMatches && !creating && !tasksQuery.isLoading && !tasksQuery.error}
-      >
+      <div className={styles.agencyCard} hidden={!!query && !hasMatches && !creating && !tasksQuery.isLoading && !tasksQuery.error}>
         <div className={styles.agencyHeader}>
           <button
             type="button"
@@ -241,9 +228,7 @@ function AgencyTasksList({
           ) : (
             <>
               {tasksQuery.isLoading ? <p role="status">{t('ui.loading.efa64f')}</p> : null}
-              <Stack
-                as="ul" gap={6} padding={0} className={styles.taskList}
-              >
+              <Stack as="ul" gap={6} padding={0} className={styles.taskList}>
                 {visibleTasks.map((task) => (
                   <li key={task.id}>
                     <button
@@ -256,14 +241,10 @@ function AgencyTasksList({
                       title={task.input?.trim() || agencyName}
                       onClick={() => selectTask(task.id)}
                     >
-                      <span className={styles.taskLabel}>
-                        {taskLabel(task, agencyName)}
-                      </span>
+                      <span className={styles.taskLabel}>{taskLabel(task, agencyName)}</span>
                       <span className={styles.taskMeta}>
                         <StatusChip status={mapTaskStatus(task.status)} />
-                        <span className={styles.taskStarted}>
-                          {toStartedLabel(task.createdAt)}
-                        </span>
+                        <span className={styles.taskStarted}>{toStartedLabel(task.createdAt)}</span>
                         <Text as="span" size={10} className={styles.taskId}>
                           {toShortId(task.id)}
                         </Text>

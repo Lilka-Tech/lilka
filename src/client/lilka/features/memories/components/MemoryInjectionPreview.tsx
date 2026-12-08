@@ -2,11 +2,11 @@ import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { memoryCardStyle, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
-import { Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 
 const previewStyle: CSSProperties = {
   marginTop: 10,

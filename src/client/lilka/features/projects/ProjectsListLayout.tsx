@@ -8,9 +8,12 @@ import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { ConsoleContent } from '@/client/lilka/features/console/ConsolePage';
 import { type ConsoleSectionId, isConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
+import { MarketView } from '@/client/lilka/features/console/views/MarketView/MarketView';
 import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
 import { InboxPanel } from '@/client/lilka/features/inbox/InboxPanel';
 import { SettingsContent } from '@/client/lilka/features/settings/SettingsPage';
@@ -28,10 +31,8 @@ import { projectWorkspacePath, writeLastActiveProjectId } from '@/client/lilka/l
 import { prefetchRouteChunk } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
 import { NewProjectDialog } from './components/NewProjectDialog';
-import { projectSyncOrchestrator } from './sync/ProjectSyncOrchestrator';
-import { Inline, Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './ProjectsListLayout.module.css';
+import { projectSyncOrchestrator } from './sync/ProjectSyncOrchestrator';
 
 type ProjectsView = ProjectsHubView;
 
@@ -158,12 +159,6 @@ export function ProjectsListLayout() {
     if (legacyVoicePath) navigate(legacyVoicePath, { replace: true });
   }, [legacyVoicePath, navigate]);
 
-  // Marketplace used to be embedded in the hub; keep old links working by
-  // redirecting them to the standalone surface.
-  useEffect(() => {
-    if (requestedView === 'marketplace') navigate('/marketplace', { replace: true });
-  }, [requestedView, navigate]);
-
   useEffect(() => {
     if (authLoading || !isAuthenticated || !isAuthEnabled || importStartedRef.current) return;
     importStartedRef.current = true;
@@ -219,12 +214,6 @@ export function ProjectsListLayout() {
 
   const selectView = useCallback(
     (next: ProjectsView) => {
-      // Marketplace is a standalone surface; the hub item links to it instead of
-      // embedding a fourth navigation column inside the hub.
-      if (next === 'marketplace') {
-        navigate('/marketplace');
-        return;
-      }
       navigate(projectsHubPath(next, next === 'settings' ? settingsSection : undefined));
     },
     [navigate, settingsSection],
@@ -261,7 +250,7 @@ export function ProjectsListLayout() {
             setCreateOpen(false);
             if (discovery?.status === 'pending_review' || discovery?.status === 'invalid') {
               writeLastActiveProjectId(created.id);
-              navigate(`${projectWorkspacePath(created.id, 'harness')}/settings/general`);
+              navigate(`${projectWorkspacePath(created.id, 'harness')}/resources/general`);
             } else openProject(created.id);
           },
           onError: (err) => {
@@ -275,7 +264,7 @@ export function ProjectsListLayout() {
   );
 
   return (
-    <WorkspaceShell>
+    <WorkspaceShell surface={view}>
       <ContentShell
         breadcrumbs={[uiText('components.projects.2ae76d')]}
         hideHeader
@@ -293,8 +282,7 @@ export function ProjectsListLayout() {
         constrainWidth={false}
       >
         <div className={styles.layout}>
-          {/* One rail at a time: inside a hub view the view owns its navigation. */}
-          {view === 'projects' ? <ProjectsSidebar view={view} onSelectView={selectView} /> : null}
+          <ProjectsSidebar view={view} onSelectView={selectView} />
 
           <div className={styles.contentArea}>
             {view === 'notifications' ? (
@@ -305,6 +293,8 @@ export function ProjectsListLayout() {
               <ConsoleContent section={consoleSection} onSectionChange={selectConsoleSection} />
             ) : view === 'settings' ? (
               <SettingsContent section={settingsSection} onSectionChange={selectSettingsSection} />
+            ) : view === 'marketplace' ? (
+              <MarketView />
             ) : (
               <div className={styles.projectsArea}>
                 <Inline gap={8} align="center" className={styles.searchInline}>

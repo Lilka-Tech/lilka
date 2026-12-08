@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { t } from '@/client/lilka/i18n';
 import { projectHarnessPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
@@ -9,9 +10,8 @@ import { MemoryCandidateInputSchema } from '@/server/lilka/memories/domain/memor
 import { MemoryEngineDocumentSchema } from '@/server/lilka/memories/domain/memory-engine.types';
 import type { NativeMemoryTargetInput } from '@/server/lilka/memories/inbound/dtos/memory.dto';
 import { LearningSignalsPanel } from './LearningSignalsPanel';
-import { MemorySection } from './MemorySection';
-import { Inline } from '@/client/lilka/components/ui/layout';
 import styles from './MemoryEnginePanel.module.css';
+import { MemorySection } from './MemorySection';
 
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
 const editorId = 'memory-engine-draft-editor';

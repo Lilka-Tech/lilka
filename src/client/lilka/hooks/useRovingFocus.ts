@@ -16,8 +16,7 @@ function visibleItems(container: HTMLElement): HTMLElement[] {
 /** Moves focus to the first item after the container is mounted. */
 export function focusFirstMenuItem(container: HTMLElement | null | undefined): void {
   if (!container) return;
-  const schedule =
-    typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (callback: () => void) => setTimeout(callback, 0);
+  const schedule = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (callback: () => void) => setTimeout(callback, 0);
   schedule(() => visibleItems(container)[0]?.focus());
 }
 

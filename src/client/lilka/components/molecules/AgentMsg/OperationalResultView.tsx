@@ -1,5 +1,5 @@
-import { t as uiText } from '@/client/lilka/i18n';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
 import { type OperationalOutcomeV2, type OperationalResult, OperationalResultSchema, type OperationalResultV2 } from '@/server/shared/types/operational-result';
 import styles from './OperationalResultView.module.css';
 

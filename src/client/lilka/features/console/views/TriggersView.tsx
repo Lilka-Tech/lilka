@@ -14,6 +14,8 @@ import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { TopBar } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import {
   getPauseReason,
   getTriggerExecutionStatus,
@@ -39,8 +41,6 @@ import { projectAgencyTaskPath, projectWorkConversationPath } from '@/client/lil
 import { trpc } from '@/client/lilka/service';
 import type { TriggerResponse } from '@/server/lilka/triggers/inbound/dtos/trigger.dto';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
-import { Inline, Grid } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './TriggersView.module.css';
 
 type WatchMode = 'file-edit' | 'folder-add-edit';
@@ -406,9 +406,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                           style={{ color: incomplete ? 'var(--lk-err)' : 'var(--lk-fg-3)' }}
                         />
                         <span className={styles.triggerBody}>
-                          <span className={styles.triggerName}>
-                            {triggerDisplayName(trigger)}
-                          </span>
+                          <span className={styles.triggerName}>{triggerDisplayName(trigger)}</span>
                           <span className={styles.triggerChips}>
                             <Chip tone={trigger.isActive ? 'ok' : 'default'}>
                               {trigger.isActive ? uiText('components.active.8263fd') : uiText('components.paused.7f7e6f')}
@@ -424,7 +422,9 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                             {targetLabel}
                           </span>
                           {pauseReason ? (
-                            <Text as="span" size={10} tone="muted" leading={1.35}>{pauseReason}</Text>
+                            <Text as="span" size={10} tone="muted" leading={1.35}>
+                              {pauseReason}
+                            </Text>
                           ) : issues.some((issue) => issue.severity === 'error') ? (
                             <Text as="span" size={10} tone="err" leading={1.35}>
                               {issues.find((issue) => issue.severity === 'error')?.message}
@@ -465,7 +465,9 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                         aria-invalid={!isCreating && !form.name.trim()}
                       />
                       {isCreating ? (
-                        <Text as="span" size={11} tone="muted">{uiText('console.if.left.blank.the.default.name.for.this.type.e2e583')}</Text>
+                        <Text as="span" size={11} tone="muted">
+                          {uiText('console.if.left.blank.the.default.name.for.this.type.e2e583')}
+                        </Text>
                       ) : null}
                     </Field>
                     <Field label={uiText('console.type.6cc619')}>
@@ -488,7 +490,9 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                         <div className={styles.controlRow} style={triggerInputStyle}>
                           <Chip tone="info">{triggerTypeLabel(form.type)}</Chip>
                           {isSystemEventTriggerType(form.type) ? (
-                            <Text as="span" size={11} tone="muted">{uiText('components.managed.by.system.55bfd9')}</Text>
+                            <Text as="span" size={11} tone="muted">
+                              {uiText('components.managed.by.system.55bfd9')}
+                            </Text>
                           ) : null}
                         </div>
                       )}
@@ -605,7 +609,9 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                           ))}
                         </select>
                         {form.type !== TriggerType.FILE_WATCH && form.type !== TriggerType.RECORDING_COMPLETE ? (
-                          <Text as="span" tone="muted" className={styles.hintText}>{requiredAgencyFieldHint(form.type)}</Text>
+                          <Text as="span" tone="muted" className={styles.hintText}>
+                            {requiredAgencyFieldHint(form.type)}
+                          </Text>
                         ) : null}
                       </Field>
                     )}
@@ -695,7 +701,9 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                         placeholder="30m"
                         aria-label={uiText('components.idle.time.3b6ec7')}
                       />
-                      <Text as="span" tone="muted" className={styles.hintText}>{uiText('components.format.30m.minutes.2h.hours.1d.days.a6c1bc')}</Text>
+                      <Text as="span" tone="muted" className={styles.hintText}>
+                        {uiText('components.format.30m.minutes.2h.hours.1d.days.a6c1bc')}
+                      </Text>
                     </Field>
                   )}
 
@@ -813,8 +821,12 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
               {!isCreating && selected && (
                 <div className={styles.dangerZone}>
                   <Grid gap={2}>
-                    <Text as="span" size={12} weight={600} tone="default">{uiText('console.delete.trigger.6ad03c')}</Text>
-                    <Text as="span" size={11} tone="muted">{uiText('console.this.action.cannot.be.undone.the.trigger.will.be.a585a2')}</Text>
+                    <Text as="span" size={12} weight={600} tone="default">
+                      {uiText('console.delete.trigger.6ad03c')}
+                    </Text>
+                    <Text as="span" size={11} tone="muted">
+                      {uiText('console.this.action.cannot.be.undone.the.trigger.will.be.a585a2')}
+                    </Text>
                   </Grid>
                   <Button
                     size="sm"
@@ -905,7 +917,9 @@ function SummaryLine({ label, value }: { label: string; value: string }) {
   return (
     <div className={styles.summaryLine}>
       <span className={styles.label}>{label}</span>
-      <Text as="span" tone="default" className={styles.summaryValue}>{value}</Text>
+      <Text as="span" tone="default" className={styles.summaryValue}>
+        {value}
+      </Text>
     </div>
   );
 }

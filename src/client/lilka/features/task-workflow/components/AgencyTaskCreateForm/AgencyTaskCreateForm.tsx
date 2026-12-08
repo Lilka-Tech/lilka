@@ -5,6 +5,9 @@ import { type AttachmentItem, AttachmentPicker } from '@/client/lilka/components
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { useSubscription } from '@/client/lilka/features/billing/useSubscription';
 import { type TaskLike, taskLabel, toShortId, upsertTaskCache } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
@@ -14,9 +17,6 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import styles from './AgencyTaskCreateForm.module.css';
-import { Inline, Stack } from '@/client/lilka/components/ui/layout';
-import { Panel } from '@/client/lilka/components/ui/panel';
-import { Text } from '@/client/lilka/components/ui/text';
 
 type StartMode = 'auto' | 'manual' | 'dependency';
 
@@ -377,11 +377,7 @@ function AgencyTaskCreateFormContent({
             ) : null}
             {isolatedWorkspace
               ? worktrees?.repositories.map((repository) => (
-                  <label
-                    key={repository.repositoryPath}
-                    title={repository.repositoryRelativePath}
-                    className={styles.branchLabel}
-                  >
+                  <label key={repository.repositoryPath} title={repository.repositoryRelativePath} className={styles.branchLabel}>
                     {worktrees.repositories.length > 1 ? (
                       <Text as="span" size={10} tone="muted" className={styles.branchName}>
                         {repository.repositoryRelativePath}
@@ -404,18 +400,8 @@ function AgencyTaskCreateFormContent({
               : null}
           </Inline>
           <div className={styles.advancedSection}>
-            <button
-              type="button"
-              aria-expanded={taskAdvancedOpen}
-              onClick={() => setTaskAdvancedOpen((value) => !value)}
-              className={styles.advancedToggle}
-            >
-              <Icon
-                name="Chev"
-                size="sm"
-                className={styles.advancedChevron}
-                style={{ transform: taskAdvancedOpen ? 'rotate(0deg)' : 'rotate(-90deg)' }}
-              />
+            <button type="button" aria-expanded={taskAdvancedOpen} onClick={() => setTaskAdvancedOpen((value) => !value)} className={styles.advancedToggle}>
+              <Icon name="Chev" size="sm" className={styles.advancedChevron} style={{ transform: taskAdvancedOpen ? 'rotate(0deg)' : 'rotate(-90deg)' }} />
               <span>{uiText('task-workflow.advanced.options.short')}</span>
             </button>
             {taskAdvancedOpen ? (
@@ -445,9 +431,7 @@ function AgencyTaskCreateFormContent({
         </Panel>
       ) : isInlineDock ? (
         <details className={styles.dockDetails}>
-          <summary className={styles.dockSummary}>
-            {uiText('task-workflow.configure.execution.and.attachments.a0b790')}
-          </summary>
+          <summary className={styles.dockSummary}>{uiText('task-workflow.configure.execution.and.attachments.a0b790')}</summary>
           <div className={styles.dockBody}>
             {attachments.length > 0 && (
               <Inline gap={6} align="stretch" wrap>
@@ -534,12 +518,7 @@ function AgencyTaskCreateFormContent({
               </Button>
               {workspaceAdvancedOpen
                 ? worktrees.repositories.map((repository) => (
-                    <Text
-                      as="label"
-                      key={repository.repositoryPath}
-                      size={11}
-                      className={styles.workspaceRow}
-                    >
+                    <Text as="label" key={repository.repositoryPath} size={11} className={styles.workspaceRow}>
                       <span>{repository.repositoryRelativePath}</span>
                       <select
                         className="lk-select lk-control-compact"
@@ -604,9 +583,7 @@ function AgencyTaskCreateFormContent({
           <Inline gap={8} align="center">
             <Icon name={startMode === 'dependency' ? 'Git' : 'Clock'} size="sm" />
             <div className={styles.previewText}>
-              <div className={styles.title}>
-                {input.trim() || uiText('task-workflow.task.without.explicit.input.3b22c2')}
-              </div>
+              <div className={styles.title}>{input.trim() || uiText('task-workflow.task.without.explicit.input.3b22c2')}</div>
               <Inline gap={6} align="center" wrap className={styles.previewMeta}>
                 <span>{startModeLabel(startMode)}</span>
                 {selectedDependency && (
@@ -634,24 +611,14 @@ function AgencyTaskCreateFormContent({
       )}
 
       {(localError || (startMode === 'dependency' && dependencyOptions.length === 0)) && (
-        <div
-          id={errorId}
-          role="alert"
-          className={styles.formError}
-          style={{ color: localError ? 'var(--lk-err)' : 'var(--lk-fg-2)' }}
-        >
+        <div id={errorId} role="alert" className={styles.formError} style={{ color: localError ? 'var(--lk-err)' : 'var(--lk-fg-2)' }}>
           {localError ?? uiText('task-workflow.there.are.no.previous.tasks.to.wait.for.create.575fa4')}
         </div>
       )}
 
       {!inline && (
-        <div
-          className={styles.footerActions}
-          style={{ justifyContent: isInlineDock ? 'flex-end' : 'space-between' }}
-        >
-          <Inline
-            gap={8} align="stretch" justify="end" wrap
-          >
+        <div className={styles.footerActions} style={{ justifyContent: isInlineDock ? 'flex-end' : 'space-between' }}>
+          <Inline gap={8} align="stretch" justify="end" wrap>
             {!isInlineDock && (
               <Button size="sm" disabled={disabled || !hasDraft || createTask.isPending} onClick={reset}>
                 {uiText('task-workflow.clear.765fbe')}
@@ -723,13 +690,7 @@ function AdvancedTaskOptions({
   compact?: boolean;
 }) {
   return (
-    <Panel
-      as="section"
-      radius={8}
-      tone="muted"
-      className={styles.advancedPanel}
-      data-compact={compact}
-    >
+    <Panel as="section" radius={8} tone="muted" className={styles.advancedPanel} data-compact={compact}>
       <div>
         <div className={styles.title}>{uiText('task-workflow.execution.settings.2f903f')}</div>
         <div className={`${styles.helpText} ${styles.helpTextSpaced}`}>{uiText('task-workflow.set.when.the.task.starts.and.which.workflow.column.f3e990')}</div>
@@ -866,7 +827,9 @@ function ModeButton({ label, active, disabled, onClick }: { label: string; activ
 function Metric({ label, value }: { label: string; value: number }) {
   return (
     <Stack align="end" className={styles.metric}>
-      <Text as="span" size={10} tone="subtle">{label}</Text>
+      <Text as="span" size={10} tone="subtle">
+        {label}
+      </Text>
       <span className={styles.metricValue}>{value}</span>
     </Stack>
   );

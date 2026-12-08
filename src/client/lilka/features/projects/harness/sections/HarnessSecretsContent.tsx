@@ -1,20 +1,19 @@
 import { type FormEvent, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { RemoteSessionControls } from '@/client/lilka/features/account/RemoteSessionControls';
 import { useSubscription } from '@/client/lilka/features/billing/useSubscription';
 import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { ManagedProjectSecretsPanel } from './ManagedProjectSecretsPanel';
-import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 import styles from './HarnessSecretsContent.module.css';
+import { ManagedProjectSecretsPanel } from './ManagedProjectSecretsPanel';
 
 /** Project-scoped secrets managed directly in `.agents/.env`, plus optional Lilka Cloud team secrets. */
 export function HarnessSecretsContent() {
@@ -53,7 +52,6 @@ function ScopedHarnessSecrets() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [value, setValue] = useState('');
-  const subscriptionPath = `/projects/${localProjectId}/harness/settings/subscription`;
 
   const toggleReveal = async (secretId: string) => {
     if (!localProjectId) return;
@@ -120,9 +118,7 @@ function ScopedHarnessSecrets() {
           </Chip>
         }
       >
-        {envInfo?.data?.envPath ? (
-          <div className={`${editorialStyles.scopePath} ${styles.scopePath}`}>{envInfo.data.envPath}</div>
-        ) : null}
+        {envInfo?.data?.envPath ? <div className={`${editorialStyles.scopePath} ${styles.scopePath}`}>{envInfo.data.envPath}</div> : null}
 
         {envInfo?.data?.missingKeys && envInfo.data.missingKeys.length > 0 ? (
           <Grid gap={8}>
@@ -240,14 +236,7 @@ function ScopedHarnessSecrets() {
           {uiText('subscription.w12.managed.requires.pro')}
         </InlineStatus>
       ) : null}
-      {!canShare ? (
-        <p className={styles.sharingNote}>
-          {uiText('secrets.harness.sharing.needs.cloud.plan.f2b8d4')}{' '}
-          <Link to={subscriptionPath} className={styles.subscriptionLink}>
-            {uiText('secrets.harness.open.subscription.c3a9f7')}
-          </Link>
-        </p>
-      ) : null}
+      {!canShare ? <p className={styles.sharingNote}>{uiText('secrets.harness.sharing.needs.cloud.plan.f2b8d4')}</p> : null}
     </div>
   );
 }

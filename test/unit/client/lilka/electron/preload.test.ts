@@ -189,7 +189,6 @@ describe('Electron Preload Script', () => {
         'getDesktopSources',
         'getHistoryCaptureStatus',
         'getScreenAccess',
-        'getSystemPermissions',
         'getWorkBrowserGuestProtection',
         'getWorkBrowserWebMcpStatus',
         'injectCookies',

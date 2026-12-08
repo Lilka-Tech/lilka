@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
+import { Stack } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { getProviderLabel, ProviderIcon } from './ProviderIcon';
-import { Stack } from '@/client/lilka/components/ui/layout';
 
 export interface ProviderInfo {
   slug: string;
@@ -120,9 +120,7 @@ export function AddConnectorModal({ open, onClose, onConnect, providers }: AddCo
                 <span style={cardMetaStyle}>{p.category}</span>
               </div>
               {available ? (
-                <Stack
-                  gap={6} align="end"
-                >
+                <Stack gap={6} align="end">
                   <span style={authBadgeStyle}>{p.authMethod}</span>
                   <button
                     type="button"

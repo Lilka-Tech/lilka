@@ -254,12 +254,7 @@ function FlowDiagram({ source, compact }: { source: string; compact: boolean }) 
         {nodes.map((node, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: parsed diagram nodes are static within a rendered markdown block
           <span key={`${node}-${index}`} className={styles.flowNodeRow}>
-            <span
-              data-flow-node=""
-              className={`${styles.flowNode}${compact ? ` ${styles.flowNodeCompact}` : ''}`}
-              style={{ maxWidth: 440 }}
-              title={node}
-            >
+            <span data-flow-node="" className={`${styles.flowNode}${compact ? ` ${styles.flowNodeCompact}` : ''}`} style={{ maxWidth: 440 }} title={node}>
               {node}
             </span>
             {index < nodes.length - 1 && (

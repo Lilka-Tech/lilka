@@ -1,10 +1,16 @@
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
-import { focusFirstMenuItem, rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ReviewAuxiliaryView } from './workPanelTabsHostContext';
 
 export type { ReviewAuxiliaryView };
+
+type Segment = {
+  key: ReviewAuxiliaryView;
+  icon: IconName;
+  label: string;
+  onClick: () => void;
+};
 
 export function ReviewPanelViewToggle({
   view,
@@ -13,6 +19,8 @@ export function ReviewPanelViewToggle({
   showConversationsOption = false,
   onNavigateToFilesRoot,
   expandToFill = false,
+  split = false,
+  middle,
 }: {
   view: ReviewAuxiliaryView;
   onViewChange: (view: ReviewAuxiliaryView) => void;
@@ -20,6 +28,9 @@ export function ReviewPanelViewToggle({
   showConversationsOption?: boolean;
   onNavigateToFilesRoot?: () => void;
   expandToFill?: boolean;
+  /** Active view on the left, remaining views on the right, with `middle` between them. */
+  split?: boolean;
+  middle?: ReactNode;
 }) {
   const handleChangesClick = () => {
     if (view === 'changes') {
@@ -52,132 +63,64 @@ export function ReviewPanelViewToggle({
     onViewChange('files');
   };
 
-  // Secondary views live behind one "more" menu so the rail stays four items.
-  const secondary = [
-    { key: 'tasks' as const, icon: 'Agency' as IconName, label: uiText('work.agencyTasks') },
-    { key: 'browser' as const, icon: 'Web' as IconName, label: uiText('components.browser.d4fd11') },
-  ];
-  const activeSecondary = secondary.find((item) => item.key === view);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreRef = useRef<HTMLDivElement>(null);
-  const moreMenuRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!moreOpen) return;
-    focusFirstMenuItem(moreMenuRef.current);
-    const onPointerDown = (event: MouseEvent) => {
-      if (!moreRef.current?.contains(event.target as Node)) setMoreOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMoreOpen(false);
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [moreOpen]);
+  const segments: Segment[] = [];
+  if (showConversationsOption) segments.push({ key: 'conversations', icon: 'Chat', label: uiText('work.threads'), onClick: handleConversationsClick });
+  segments.push({ key: 'files', icon: 'Folder', label: uiText('components.files.be74c5'), onClick: handleFilesClick });
+  if (showChangesOption) segments.push({ key: 'changes', icon: 'Git', label: uiText('chat.changes.bf529a'), onClick: handleChangesClick });
+  segments.push({
+    key: 'terminal',
+    icon: 'Terminal',
+    label: uiText('projects.review.terminal'),
+    onClick: () => {
+      if (view !== 'terminal') onViewChange('terminal');
+    },
+  });
+  // Secondary views stay reachable when another surface activates them; the
+  // toolbar itself only lists the primary segments.
+  if (view === 'tasks') segments.push({ key: 'tasks', icon: 'Agency', label: uiText('work.agencyTasks'), onClick: () => onViewChange('tasks') });
+  if (view === 'browser') segments.push({ key: 'browser', icon: 'Web', label: uiText('components.browser.d4fd11'), onClick: () => onViewChange('browser') });
+
+  const active = segments.find((segment) => segment.key === view);
+  const others = segments.filter((segment) => segment.key !== view);
 
   return (
     <div
       className="lk-work-aux-nav"
+      data-split={split ? 'true' : 'false'}
       style={expandToFill ? viewToggleFillStyle : undefined}
       role="toolbar"
-      aria-orientation="vertical"
+      aria-orientation="horizontal"
       aria-label={uiText('projects.side.panel.view.f35076')}
     >
-      {showConversationsOption ? (
-        <AuxiliarySegment viewKey="conversations" activeView={view} icon="Chat" label={uiText('work.threads')} onClick={handleConversationsClick} />
-      ) : null}
-
-      <AuxiliarySegment viewKey="files" activeView={view} icon="Folder" label={uiText('components.files.be74c5')} onClick={handleFilesClick} />
-
-      {showChangesOption ? (
-        <AuxiliarySegment viewKey="changes" activeView={view} icon="Git" label={uiText('chat.changes.bf529a')} onClick={handleChangesClick} />
-      ) : null}
-
-      <AuxiliarySegment
-        viewKey="terminal"
-        activeView={view}
-        icon="Terminal"
-        label={uiText('projects.review.terminal')}
-        onClick={() => {
-          if (view !== 'terminal') onViewChange('terminal');
-        }}
-      />
-
-      {activeSecondary ? (
-        <AuxiliarySegment
-          viewKey={activeSecondary.key}
-          activeView={view}
-          icon={activeSecondary.icon}
-          label={activeSecondary.label}
-          onClick={() => onViewChange(activeSecondary.key)}
-        />
-      ) : null}
-
-      <div className="lk-work-aux-more" ref={moreRef}>
-        <button
-          type="button"
-          className="lk-work-aux-segment__trigger"
-          aria-haspopup="menu"
-          aria-expanded={moreOpen}
-          aria-label={uiText('components.more.views')}
-          title={uiText('components.more.views')}
-          onClick={() => setMoreOpen((current) => !current)}
-        >
-          <Icon name="Dots" size="sm" />
-        </button>
-        {moreOpen ? (
-          <div
-            ref={moreMenuRef}
-            role="menu"
-            aria-label={uiText('components.more.views')}
-            className="lk-work-aux-more__menu"
-            onKeyDown={(event) => rovingFocusOnKeyDown(event)}
-          >
-            {secondary
-              .filter((item) => item.key !== view)
-              .map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  role="menuitem"
-                  className="lk-work-aux-more__item"
-                  onClick={() => {
-                    setMoreOpen(false);
-                    onViewChange(item.key);
-                  }}
-                >
-                  <Icon name={item.icon} size="sm" />
-                  {item.label}
-                </button>
-              ))}
+      {split ? (
+        <>
+          <div className="lk-work-aux-group">{active ? <AuxiliarySegment segment={active} active /> : null}</div>
+          {middle ? <div className="lk-work-aux-middle">{middle}</div> : null}
+          <div className="lk-work-aux-group">
+            {others.map((segment) => (
+              <AuxiliarySegment key={segment.key} segment={segment} active={false} />
+            ))}
           </div>
-        ) : null}
-      </div>
+        </>
+      ) : (
+        segments.map((segment) => <AuxiliarySegment key={segment.key} segment={segment} active={segment.key === view} />)
+      )}
     </div>
   );
 }
 
-function AuxiliarySegment({
-  viewKey,
-  activeView,
-  icon,
-  label,
-  onClick,
-}: {
-  viewKey: ReviewAuxiliaryView;
-  activeView: ReviewAuxiliaryView;
-  icon: IconName;
-  label: string;
-  onClick: () => void;
-}) {
-  const active = activeView === viewKey;
+function AuxiliarySegment({ segment, active }: { segment: Segment; active: boolean }) {
   return (
-    <div className="lk-work-aux-segment" data-active={active ? 'true' : 'false'} data-view={viewKey}>
-      <button type="button" className="lk-work-aux-segment__trigger" aria-pressed={active} aria-label={label} title={label} onClick={onClick}>
-        <Icon name={icon} size="sm" />
+    <div className="lk-work-aux-segment" data-active={active ? 'true' : 'false'} data-view={segment.key}>
+      <button
+        type="button"
+        className="lk-work-aux-segment__trigger"
+        aria-pressed={active}
+        aria-label={segment.label}
+        title={segment.label}
+        onClick={segment.onClick}
+      >
+        <Icon name={segment.icon} size="sm" />
       </button>
     </div>
   );

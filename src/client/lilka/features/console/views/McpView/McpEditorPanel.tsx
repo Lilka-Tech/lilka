@@ -6,12 +6,12 @@ import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { consoleLabelStyle, consoleSectionBodyStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
-import { Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './McpEditorPanel.module.css';
 
 export type McpServer = {
@@ -381,11 +381,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
                   />
                   {expanded === server.id ? uiText('components.hide.log.22820b') : uiText('console.connection.failed.view.log.adadc6')}
                 </button>
-                {expanded === server.id && (
-                  <pre className={styles.errorLogPre}>
-                    {statuses[server.id]?.lastError}
-                  </pre>
-                )}
+                {expanded === server.id && <pre className={styles.errorLogPre}>{statuses[server.id]?.lastError}</pre>}
               </div>
             )}
           </div>
@@ -402,21 +398,12 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
         >
           <div style={sectionBodyStyle}>
             {server.tools.map((tool) => (
-              <div
-                key={tool.id ?? tool.name}
-                className={styles.toolRow}
-              >
-                <Icon
-                  name="Tool"
-                  size="sm"
-                  className={styles.toolIcon}
-                />
+              <div key={tool.id ?? tool.name} className={styles.toolRow}>
+                <Icon name="Tool" size="sm" className={styles.toolIcon} />
                 <div className={styles.toolBody}>
                   <div className={styles.toolName}>{tool.name}</div>
                   {tool.description && (
-                    <Text
-                      as="div" size={11} tone="muted" className={styles.toolDescription}
-                    >
+                    <Text as="div" size={11} tone="muted" className={styles.toolDescription}>
                       {tool.description}
                     </Text>
                   )}
@@ -434,9 +421,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
               {formError}
             </InlineStatus>
           )}
-          <Inline
-            justify="between" gap={12} wrap align="stretch"
-          >
+          <Inline justify="between" gap={12} wrap align="stretch">
             {server ? (
               <Button
                 variant="ghost"
@@ -453,9 +438,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
             ) : (
               <div />
             )}
-            <Inline
-              gap={10} wrap justify="end" align="stretch"
-            >
+            <Inline gap={10} wrap justify="end" align="stretch">
               {server &&
                 (isMcpConnected(server) ? (
                   <Button variant="ghost" size="sm" disabled={isConnecting || isSaving} onClick={disconnect}>

@@ -1,5 +1,5 @@
-import { t as uiText } from '@/client/lilka/i18n';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
 export function HistoryCaptureDeliveryStatus({ failed }: { failed: boolean }) {
   return failed ? (
     <Text as="p" role="status" size={12}>

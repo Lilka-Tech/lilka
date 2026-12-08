@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ToolGroupEntity } from '../entities/tool-group.entity';
-import { ToolRepository } from '../repositories/tool.repository';
+import { type ToolGroupWithTools, ToolRepository } from '../repositories/tool.repository';
 
 @Injectable()
 export class QueryToolGroupsUseCase {
@@ -11,7 +10,7 @@ export class QueryToolGroupsUseCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  async execute(): Promise<ToolGroupEntity[]> {
+  async execute(): Promise<ToolGroupWithTools[]> {
     this.logger.info('Querying all tool groups');
     return this.toolsRepository.findAllGroups();
   }

@@ -72,6 +72,7 @@
       "!src/client/lilka/globals.css",
       "!src/client/lilka/service",
       "!src/client/lilka/dist-electron",
+      "!src/client/lilka/dist-electron-dev",
       "!src/client/website/globals.css",
       "!src/client/lilka/trpc",
       "!src/client/lilka/components/react-bits",

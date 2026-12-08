@@ -10,6 +10,5 @@ Repository-owned scripts, quality gates and baselines live here.
 - `*.json` baselines and gates — quality, coverage, bundle and mutation ratchets.
 
 Shared developer commands stay in `../tooling/`, native build helpers in
-`../native/`, deployment stacks in `../deploy/` and repository configuration in
-`configs/` (`biome.json`, `knip.json`, `playwright*.config.ts`,
+`../native/` and repository configuration in `configs/` (`biome.json`, `knip.json`, `playwright*.config.ts`,
 `electron-builder.yml`, `bunfig.toml`, `dependency-cruiser.cjs`).

@@ -1,4 +1,4 @@
-import type { AccessibilityTreeResult, AxNode } from '@/server/lilka/tools/outbound/tools/system/computer-use/types';
+import type { AccessibilityTreeResult, AxNode } from '@/server/shared/accessibility/types';
 
 function hasSensitiveNode(node: AxNode): boolean {
   return /password|secure/i.test(node.role) || (node.children ?? []).some(hasSensitiveNode);

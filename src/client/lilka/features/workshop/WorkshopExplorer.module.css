@@ -151,13 +151,13 @@
   cursor: pointer;
 }
 
-.scopeButton[data-active='true'] {
+.scopeButton[data-active="true"] {
   font-weight: 600;
   background: var(--lk-accent-soft);
   color: var(--lk-fg);
 }
 
-.scopeButton[data-active='false'] {
+.scopeButton[data-active="false"] {
   font-weight: 500;
   background: transparent;
   color: var(--lk-fg-3);

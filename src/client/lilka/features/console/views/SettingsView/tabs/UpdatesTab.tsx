@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
-import { getElectronAPI } from '@/client/lilka/lib/electron';
-import type { AutoUpdatePreferences, AutoUpdateState } from '@/client/lilka/types/electron';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
+import { getElectronAPI } from '@/client/lilka/lib/electron';
+import type { AutoUpdatePreferences, AutoUpdateState } from '@/client/lilka/types/electron';
 import styles from './UpdatesTab.module.css';
 
 export function UpdatesTab() {

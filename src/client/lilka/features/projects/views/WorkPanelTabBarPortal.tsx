@@ -5,6 +5,7 @@ import {
   editorTabsBarStyle,
   editorTabsScrollStyleFor,
 } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
+import { rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import {
   auxiliaryViewSupportsDockedTabs,
   type ReviewAuxiliaryView,
@@ -12,7 +13,6 @@ import {
   type WorkPanelTabsDockView,
   workPanelTabsHostForView,
 } from './workPanelTabsHostContext';
-import { rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 
 export function useWorkPanelTabBarDock(dockView: WorkPanelTabsDockView, dockActive: boolean) {
   const host = useWorkPanelTabsHost();
@@ -20,19 +20,44 @@ export function useWorkPanelTabBarDock(dockView: WorkPanelTabsDockView, dockActi
   return { target, docked: Boolean(target) };
 }
 
-/** Full-width 40px top band of the work side panel that hosts browser-style tabs for the active view. */
-export function WorkPanelTopTabBar({ view, title, ariaLabel }: { view: ReviewAuxiliaryView; title: string; ariaLabel: string }) {
+/**
+ * Full-width 40px top band of the work side panel that hosts browser-style tabs
+ * for the active view. A `navigation` renderer lets the band interleave the view
+ * toggle (active left, others right) around those tabs.
+ */
+export function WorkPanelTopTabBar({
+  view,
+  title,
+  ariaLabel,
+  navigation,
+}: {
+  view: ReviewAuxiliaryView;
+  title?: string;
+  ariaLabel: string;
+  navigation?: (middle: ReactNode) => ReactNode;
+}) {
   const host = useWorkPanelTabsHost();
   const hasTabs = view === 'files' || view === 'terminal' || view === 'browser';
-
-  return (
-    // biome-ignore lint/a11y/useSemanticElements: navigation/tab header container, not a form fieldset.
-    <div className="lk-worktree-bar-band" data-has-tabs={hasTabs ? 'true' : 'false'} role="group" aria-label={ariaLabel}>
+  const slots = (
+    <>
       <div className="lk-work-panel-tabstrip__slot" data-active={view === 'files' ? 'true' : 'false'} ref={host?.setFilesHostEl} />
       <div className="lk-work-panel-tabstrip__slot" data-active={view === 'terminal' ? 'true' : 'false'} ref={host?.setTerminalHostEl} />
       <div className="lk-work-panel-tabstrip__slot" data-active={view === 'browser' ? 'true' : 'false'} ref={host?.setBrowserHostEl} />
       <div className="lk-work-panel-tabstrip__slot" data-active={view === 'subagents' ? 'true' : 'false'} ref={host?.setSubagentsHostEl} />
-      {!hasTabs || !auxiliaryViewSupportsDockedTabs(view) ? <span className="lk-worktree-bar-band__title">{title}</span> : null}
+    </>
+  );
+
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: navigation/tab header container, not a form fieldset.
+    <div className="lk-worktree-bar-band" data-has-tabs={hasTabs ? 'true' : 'false'} role="group" aria-label={ariaLabel}>
+      {navigation ? (
+        navigation(slots)
+      ) : (
+        <>
+          {slots}
+          {title && (!hasTabs || !auxiliaryViewSupportsDockedTabs(view)) ? <span className="lk-worktree-bar-band__title">{title}</span> : null}
+        </>
+      )}
     </div>
   );
 }

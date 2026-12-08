@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
-import { Text } from '@/client/lilka/components/ui/text';
 
 const rootStyle: CSSProperties = {
   padding: 24,
@@ -128,7 +128,11 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
             )}
             {agent.temperature != null && <span style={metricPillStyle}>Temp: {String(agent.temperature)}</span>}
           </div>
-          {agent.description && <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>{agent.description}</Text>}
+          {agent.description && (
+            <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>
+              {agent.description}
+            </Text>
+          )}
         </div>
       </div>
 

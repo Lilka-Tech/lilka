@@ -1,11 +1,11 @@
 import { type CSSProperties, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { openSideChat, requestNewSideChat } from '@/client/lilka/features/chat/sideChatTargets';
 import { t } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { useOpenWorkPanel } from './workAuxiliaryNavigation';
-import { Inline } from '@/client/lilka/components/ui/layout';
 
 const buttonStyle: CSSProperties = {
   width: '100%',

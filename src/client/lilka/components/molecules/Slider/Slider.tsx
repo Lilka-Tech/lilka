@@ -1,8 +1,8 @@
 import { useId } from 'react';
-import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
-import { t as uiText } from '@/client/lilka/i18n';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './Slider.module.css';
 
 export interface SliderProps {
@@ -37,12 +37,7 @@ export function Slider({ label, value, min = 0, max = 1, step = 0.05, help, form
   const fmt = format ?? ((v: number) => v);
   return (
     <div className={styles.root}>
-      <Inline
-        gap={12}
-        align="center"
-        justify="between"
-        className={styles.header}
-      >
+      <Inline gap={12} align="center" justify="between" className={styles.header}>
         <Text as="span" size={12} weight={500} className={styles.label} title={labelText}>
           {labelText}
         </Text>
@@ -50,22 +45,11 @@ export function Slider({ label, value, min = 0, max = 1, step = 0.05, help, form
           {fmt(boundedValue)}
         </span>
       </Inline>
-      <Inline
-        align="center"
-        className={styles.trackArea}
-      >
-        <div
-          aria-hidden="true"
-          className={styles.track}
-        >
-          <div
-            className={styles.fill} style={{ width: `${pct}%`, transition: reduced ? 'none' : 'width .12s var(--ease-out)' }}
-          />
+      <Inline align="center" className={styles.trackArea}>
+        <div aria-hidden="true" className={styles.track}>
+          <div className={styles.fill} style={{ width: `${pct}%`, transition: reduced ? 'none' : 'width .12s var(--ease-out)' }} />
         </div>
-        <div
-          aria-hidden="true"
-          className={styles.thumb} style={{ left: `${pct}%`, transition: reduced ? 'none' : 'left .12s var(--ease-out)' }}
-        />
+        <div aria-hidden="true" className={styles.thumb} style={{ left: `${pct}%`, transition: reduced ? 'none' : 'left .12s var(--ease-out)' }} />
         <input
           type="range"
           min={min}
@@ -76,7 +60,8 @@ export function Slider({ label, value, min = 0, max = 1, step = 0.05, help, form
           aria-label={labelText}
           aria-describedby={helpId}
           aria-valuetext={String(fmt(boundedValue))}
-          className={styles.range} style={{ cursor: onChange ? 'pointer' : 'default' }}
+          className={styles.range}
+          style={{ cursor: onChange ? 'pointer' : 'default' }}
         />
       </Inline>
       {help && (

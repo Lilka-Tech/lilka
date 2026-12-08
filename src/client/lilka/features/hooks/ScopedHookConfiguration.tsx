@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useInRouterContext } from 'react-router-dom';
+
 import { ZodError } from 'zod';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -231,7 +231,6 @@ function ScopedHookConfiguration({
   inheritedScopes: HookScope[];
   onPersist?: (owner: HookOwner, draft: HookDraft) => void | Promise<void>;
 }) {
-  const inRouter = useInRouterContext();
   const utils = trpc.useUtils();
   const [exporting, setExporting] = useState(false);
   const [clonedId, setClonedId] = useState<string | null>(null);
@@ -304,16 +303,6 @@ function ScopedHookConfiguration({
             >
               {uiText('hooks.owner.clone')}
             </button>
-            {clonedId &&
-              (inRouter ? (
-                <Link className="lk-scoped-hooks__legacy-link" to={`/projects/${clonedId}/harness/settings/hooks`}>
-                  {uiText('hooks.owner.openCopy')}
-                </Link>
-              ) : (
-                <a className="lk-scoped-hooks__legacy-link" href={`#/projects/${clonedId}/harness/settings/hooks`}>
-                  {uiText('hooks.owner.openCopy')}
-                </a>
-              ))}
             {exportError && <p role="alert">{exportError}</p>}
           </div>
         )}
@@ -385,9 +374,7 @@ function ScopedHookConfiguration({
               <Chip className="lk-mono" tone={eventDefinitions.length > 0 ? 'accent' : 'default'}>
                 {descriptor.event}
               </Chip>
-              {eventDefinitions.length > 0 ? (
-                <Chip tone="ok">{uiText('hooks.event.count', { count: eventDefinitions.length })}</Chip>
-              ) : null}
+              {eventDefinitions.length > 0 ? <Chip tone="ok">{uiText('hooks.event.count', { count: eventDefinitions.length })}</Chip> : null}
             </div>
             <h4>{uiText(descriptor.labelKey)}</h4>
             <p>{uiText(descriptor.helpKey)}</p>

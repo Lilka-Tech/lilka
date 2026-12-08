@@ -13,6 +13,13 @@
   border-radius: var(--lk-r-md);
 }
 
+/* Short windows: keep every rail item inside the frame instead of clipping the last ones. */
+@media (max-height: 760px) {
+  .contextItem {
+    min-height: 44px;
+  }
+}
+
 .contextItem::before {
   content: "";
   position: absolute;

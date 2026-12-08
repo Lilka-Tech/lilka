@@ -18,7 +18,6 @@ const require = createRequire(import.meta.url);
 const electronBinary = require('electron');
 const mainOutput = resolve(clientRoot, 'dist-electron-dev/main.js');
 const preloadOutput = resolve(clientRoot, 'dist-electron-dev/preload.js');
-const overlayPreloadOutput = resolve(clientRoot, 'dist-electron-dev/overlay-preload.js');
 const webviewGuestPreloadOutput = resolve(clientRoot, 'dist-electron-dev/webview-guest-preload.js');
 const vitePort = Number(process.env.LILKA_VITE_PORT ?? 5173);
 const initialPpid = process.ppid;
@@ -121,15 +120,6 @@ async function buildElectron() {
     'electron',
     `--outfile=${preloadOutput}`,
     resolve(clientRoot, 'electron/preload.ts'),
-  ]);
-  await run('bun', [
-    'build',
-    '--target=node',
-    '--format=cjs',
-    '--external',
-    'electron',
-    `--outfile=${overlayPreloadOutput}`,
-    resolve(clientRoot, 'electron/overlay-preload.ts'),
   ]);
   await run('bun', [
     'build',

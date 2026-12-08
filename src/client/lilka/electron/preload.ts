@@ -36,7 +36,6 @@ function initPreload() {
     selectHistorySurface: (id: string | null) => ipcRenderer.invoke('history-select-surface', id),
     getHistoryCaptureStatus: () => ipcRenderer.invoke('history-capture-status'),
     getScreenAccess: () => ipcRenderer.invoke('get-screen-access'),
-    getSystemPermissions: () => ipcRenderer.invoke('get-system-permissions'),
     setPendingDesktopCaptureSource: (sourceId: string | null) => ipcRenderer.invoke('set-pending-desktop-capture-source', sourceId),
     injectCookies: (input: BrowserCookieImportRequest) => ipcRenderer.invoke('inject-cookies', input),
     ensureWorkBrowserProfile: (projectId: string) => ipcRenderer.invoke('ensure-work-browser-profile', projectId) as Promise<{ migrated: boolean }>,

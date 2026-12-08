@@ -2,8 +2,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog/ConfirmDialog';
 import { FolderPickerDialog } from '@/client/lilka/components/molecules/FolderPickerDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
@@ -12,12 +12,12 @@ import { RecordingsTtlSelect } from '@/client/lilka/components/molecules/Recordi
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Grid, Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
-import { Grid, Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './HarnessGeneralContent.module.css';
 
 type FormSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
@@ -404,11 +404,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
           eyebrow="DotAgents"
           title={uiText('harness.general.controlFolder.title')}
           description={uiText('harness.general.controlFolder.description')}
-          badge={
-            <Chip tone={project.harnessRepositoryPath ? 'ok' : 'default'}>
-              {project.harnessRepositoryPath ? 'Pasta dedicada' : 'Padrão (.agents)'}
-            </Chip>
-          }
+          badge={<Chip tone={project.harnessRepositoryPath ? 'ok' : 'default'}>{project.harnessRepositoryPath ? 'Pasta dedicada' : 'Padrão (.agents)'}</Chip>}
         >
           <Toggle
             on={project.harnessSharingEnabled}
@@ -598,7 +594,9 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                     ))}
                   </div>
                 ) : (
-                  <Text as="div" size={12} tone="muted">{uiText('harness.general.subprojects.empty')}</Text>
+                  <Text as="div" size={12} tone="muted">
+                    {uiText('harness.general.subprojects.empty')}
+                  </Text>
                 )}
 
                 {discoveredUnregisteredSubprojects.length > 0 ? (
@@ -672,17 +670,14 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
           description={uiText('projects.linked.resources.block.deletion.remove.them.through.their.own.35598f')}
           tone="danger"
           actions={
-            <Button
-              variant="default"
-              size="sm"
-              onClick={() => setConfirmDeleteOpen(true)}
-              className={styles.dangerButton}
-            >
+            <Button variant="default" size="sm" onClick={() => setConfirmDeleteOpen(true)} className={styles.dangerButton}>
               {uiText('projects.delete.project.05e1fb')}
             </Button>
           }
         >
-          <Text as="span" size={12} tone="muted">{uiText('harness.general.danger.description')}</Text>
+          <Text as="span" size={12} tone="muted">
+            {uiText('harness.general.danger.description')}
+          </Text>
         </EditorialPanel>
       ) : null}
 

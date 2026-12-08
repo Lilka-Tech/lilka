@@ -15,14 +15,6 @@ export interface TeamMemberRowProps {
   onClick: () => void;
 }
 
-
-
-
-
-
-
-
-
 export function TeamMemberRow({ id, name, description, agentId, subAgencyId, kind, allowedNextStepNames, active = false, onClick }: TeamMemberRowProps) {
   const avatarText = pickAgentAvatar(name);
   const color = pickAgentColor(agentId ?? subAgencyId ?? id);
@@ -50,7 +42,9 @@ export function TeamMemberRow({ id, name, description, agentId, subAgencyId, kin
       </div>
       <div className={styles.content}>
         <div className={styles.header}>
-          <span className={styles.name} style={{ color: active ? 'var(--lk-accent)' : 'var(--lk-fg)' }}>{name}</span>
+          <span className={styles.name} style={{ color: active ? 'var(--lk-accent)' : 'var(--lk-fg)' }}>
+            {name}
+          </span>
           <span className={styles.stepId}>{id}</span>
         </div>
         {description && <div className={styles.subtitle}>{description}</div>}

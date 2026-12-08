@@ -5,13 +5,13 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { AGENT_COPY_PREVIEW } from '@/client/lilka/utils/agentPresentation';
 import type { UUID } from '@/server/shared/types/uuid';
-import type { WorkshopResourceType } from './workshop.types';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './WorkshopImportDialog.module.css';
+import type { WorkshopResourceType } from './workshop.types';
 
 export interface WorkshopImportDialogProps {
   resourceType: 'agents' | 'agencies';
@@ -181,8 +181,12 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
     >
       {resourceType === 'agents' && selectedId && selectedAgentProjectSkills.length > 0 ? (
         <div className={styles.skillDeps}>
-          <Text as="div" size={11} weight={700} tone="secondary">{uiText('ui.project.skill.dependencies.60055c')}</Text>
-          <Text as="div" tone="muted" className={styles.skillHint}>{uiText('ui.selected.skills.will.be.cloned.or.reused.i.6f3bc2')}</Text>
+          <Text as="div" size={11} weight={700} tone="secondary">
+            {uiText('ui.project.skill.dependencies.60055c')}
+          </Text>
+          <Text as="div" tone="muted" className={styles.skillHint}>
+            {uiText('ui.selected.skills.will.be.cloned.or.reused.i.6f3bc2')}
+          </Text>
           {selectedAgentProjectSkills.map((skill) => (
             <Text key={skill.id} as="label" size={12} tone="default" className={styles.skillLabel}>
               <input
@@ -239,7 +243,8 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
             key={item.id}
             type="button"
             onClick={() => setSelectedId(item.id)}
-            className={styles.item} style={itemStyle(selectedId === item.id)}
+            className={styles.item}
+            style={itemStyle(selectedId === item.id)}
             aria-pressed={selectedId === item.id}
           >
             <div className={styles.itemContent}>

@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { Grid } from '@/client/lilka/components/ui/layout';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { RemoteSessionControls } from '@/client/lilka/features/account/RemoteSessionControls';
 import { useSubscription } from '@/client/lilka/features/billing/useSubscription';
 import { t } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { Grid } from '@/client/lilka/components/ui/layout';
 
 type Metadata = Record<string, unknown>;
 function rows(value: unknown): Metadata[] {
@@ -18,27 +19,19 @@ function objectJson(text: string): Record<string, unknown> {
   return value;
 }
 export function RemoteAdministrationPanel({ projectId, remoteProjectId }: { projectId: string; remoteProjectId: string | null }) {
-  const [open, setOpen] = useState(false);
   const auth = useAuth();
   const principal = auth.user && 'sub' in auth.user ? auth.user.sub : (auth.user?.email ?? 'offline');
   return (
-    <details
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-      style={{ flex: '0 0 auto', minWidth: 0, padding: 12, borderBottom: '1px solid var(--lk-border)' }}
-    >
-      <summary>{t('remote.admin.title')}</summary>
-      {open ? (
-        <div style={{ maxHeight: '60vh', overflow: 'auto', paddingBlock: 12 }}>
-          <RemoteSessionControls />
-          {remoteProjectId ? (
-            <RemoteAdministrationBody key={`${principal}:${auth.remoteTenantId}:${projectId}:${remoteProjectId}`} projectId={projectId} />
-          ) : (
-            <p>{t('qa.remote.link.required')}</p>
-          )}
-        </div>
-      ) : null}
-    </details>
+    <CollapsibleCard defaultExpanded={false} title={t('remote.admin.title')}>
+      <div style={{ maxHeight: '60vh', overflow: 'auto', display: 'grid', gap: 12 }}>
+        <RemoteSessionControls />
+        {remoteProjectId ? (
+          <RemoteAdministrationBody key={`${principal}:${auth.remoteTenantId}:${projectId}:${remoteProjectId}`} projectId={projectId} />
+        ) : (
+          <p>{t('qa.remote.link.required')}</p>
+        )}
+      </div>
+    </CollapsibleCard>
   );
 }
 function RemoteAdministrationBody({ projectId }: { projectId: string }) {

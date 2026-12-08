@@ -51,7 +51,7 @@
 
 /* The global rail rule sets `padding: 10px 0 12px`; the original inline style
    was `10px 0`. The extra attribute + class outranks it. */
-:global(.lk-chat-sidebar-footer[data-rail='true']).railFooter {
+:global(.lk-chat-sidebar-footer[data-rail="true"]).railFooter {
   padding: 10px 0;
 }
 

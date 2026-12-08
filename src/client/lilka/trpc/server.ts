@@ -67,8 +67,6 @@ import { ApplyModelConfigToAgencyAgentsResponseSchema, ApplyModelConfigToAgencyA
 import { DeleteTaskResponseSchema, MutationCancelTaskInput, MutationCreateTaskInput, MutationCreateTasksInput, MutationDeleteTaskInput, MutationPostTaskCommentInput, MutationRetryTaskInput, MutationStartTaskInput, MutationUpdateTaskInput, QueryAgentUsageInput, QueryAgentUsageOutput, QueryAnalyticsDashboardInput, QueryAnalyticsDashboardOutput, QueryTaskByIdInput, QueryTaskCommentsInput, QueryTaskExecutionTimelineInput, QueryTaskFieldRangeInputSchema, QueryTasksByAgencyInput, QueryTasksByStatusInput, QueryTasksInput, SubscriptionAgencyTaskExecutionEventsInput, SubscriptionTaskExecutionEventsInput, TaskCommentPageResponseSchema, TaskCommentResponseSchema, TaskExecutionTimelineResponseSchema, TaskFieldRangeSchema, TaskListResponseSchema, TaskMetadataListResponseSchema, TaskMetadataResponseSchema, TaskResponseSchema } from "@/server/lilka/tasks/inbound/dtos/task.dto";
 import { CreateTerminalInput, TerminalDestroyInput, TerminalResizeInput, TerminalSessionListResponseSchema, TerminalSessionResponseSchema, TerminalSubscribeInput, TerminalSuccessResponseSchema, TerminalWriteInput } from "../../../server/lilka/terminal/inbound/routers/../dtos/terminal.dto";
 import { AppearanceThemeIdInputSchema, AppearanceThemeListResponseSchema, AppearanceThemeResponseSchema, DeleteAppearanceThemeResponseSchema, SaveAppearanceThemeInputSchema } from "../../../server/lilka/themes/inbound/routers/../dtos/appearance-theme.dto";
-import { SystemPermissionSnapshotSchema } from "@/server/shared/schemas/system-permission-status";
-import { AlwaysAllowAppResponseSchema, AlwaysAllowAppSchema, AppPermissionListResponseSchema, RevokeAppSchema } from "@/server/lilka/tools/inbound/dtos/app-permission.dto";
 import { ApplyCustomToolRevocationsInputSchema, BindCustomToolMcpInputSchema, CustomToolProjectInputSchema, CustomToolRefInputSchema, CustomToolSecretInputSchema, CustomToolSecretStatusInputSchema, CustomToolTraceInputSchema, DeleteCustomToolInputSchema, DeleteCustomToolPackInputSchema, RemoveCustomToolSecretInputSchema, SaveCustomToolInputSchema, SaveCustomToolPackInputSchema, SetCustomToolEnabledInputSchema, TestCustomToolInputSchema } from "../../../server/lilka/tools/inbound/routers/../dtos/custom-tool.dto";
 import { OfficeBinaryResponseSchema, OfficeDocumentToMarkdownSchema, OfficeMarkdownResponseSchema, OfficeMarkdownToDocumentSchema } from "../../../server/lilka/tools/inbound/routers/../dtos/office.dto";
 import { QueryToolByIdInput, QueryToolGroupBySlugInput, ToolGroupListResponseSchema, ToolGroupResponseSchema, ToolListResponseSchema, ToolResponseSchema } from "@/server/lilka/tools/inbound/dtos/tool.dto";
@@ -2070,22 +2068,6 @@ const appRouter = t.router({
     deleteAppearanceTheme: publicProcedure
       .input(AppearanceThemeIdInputSchema)
       .output(DeleteAppearanceThemeResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  appPermissionRouter: t.router({
-    systemPermissions: publicProcedure
-      .output(SystemPermissionSnapshotSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    listAppPermissions: publicProcedure
-      .output(AppPermissionListResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    alwaysAllowApp: publicProcedure
-      .input(AlwaysAllowAppSchema)
-      .output(AlwaysAllowAppResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    revokeApp: publicProcedure
-      .input(RevokeAppSchema)
-      .output(AppPermissionListResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   customToolRouter: t.router({

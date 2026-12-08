@@ -1,10 +1,10 @@
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
-import { trpc } from '@/client/lilka/service';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
+import { trpc } from '@/client/lilka/service';
 import styles from './UsageTab.module.css';
 
 export function UsageTab() {
@@ -75,9 +75,7 @@ export function UsageTab() {
                 {provider.models.map((model) => (
                   <tr key={model.modelId ?? model.modelName}>
                     <td className={`${styles.cell} ${styles.cellModel}`}>
-                      <span className={`lk-mono ${styles.modelName}`}>
-                        {model.modelName}
-                      </span>
+                      <span className={`lk-mono ${styles.modelName}`}>{model.modelName}</span>
                     </td>
                     <td className={styles.cell}>{formatNumber(model.calls)}</td>
                     <td className={styles.cell}>{formatCompactNumber(model.inputTokens)}</td>
@@ -100,8 +98,12 @@ export function UsageTab() {
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className={styles.metric}>
-      <Text as="span" tone="muted" className={styles.metricLabel}>{label}</Text>
-      <Text as="strong" size={15} className={styles.metricValue}>{value}</Text>
+      <Text as="span" tone="muted" className={styles.metricLabel}>
+        {label}
+      </Text>
+      <Text as="strong" size={15} className={styles.metricValue}>
+        {value}
+      </Text>
     </div>
   );
 }

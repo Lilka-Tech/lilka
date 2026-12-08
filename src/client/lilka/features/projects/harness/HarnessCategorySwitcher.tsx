@@ -32,11 +32,7 @@ export function HarnessCategorySwitcher({ projectId }: HarnessCategorySwitcherPr
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (index < 0 || buttons.length === 0) return;
     const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? buttons.length - 1
-          : (index + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
+      event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
     buttons[next].focus();
     buttons[next].click();
   };

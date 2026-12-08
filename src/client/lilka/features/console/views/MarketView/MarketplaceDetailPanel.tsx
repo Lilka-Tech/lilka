@@ -4,13 +4,13 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { AgencyPublicPreviewPanel } from './AgencyPublicPreviewPanel';
 import styles from './MarketplaceEditorial.module.css';
 import { marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel } from './marketplaceTypes';
 import type { MarketItem } from './types';
-import { Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 
 export interface MarketplaceDetailPanelProps {
   item: MarketItem;
@@ -30,11 +30,7 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
         </div>
         <div className={styles.heroCopy}>
           <div className={styles.heroEyebrow}>
-            <Chip
-              tone={item.type === 'agency' ? 'accent' : 'default'}
-              leftIcon={<Icon name={kindIcon(item.type)} size="sm" />}
-              className={styles.detailChip}
-            >
+            <Chip tone={item.type === 'agency' ? 'accent' : 'default'} leftIcon={<Icon name={kindIcon(item.type)} size="sm" />} className={styles.detailChip}>
               {kindLabel(item.type)}
             </Chip>
             {item.sourceLabel && <Chip className={styles.detailChipTight}>{item.sourceLabel}</Chip>}
@@ -109,7 +105,9 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
                   <code className={styles.toolName}>{tool.name}</code>
                   {tool.readOnly && <Chip className={styles.toolBadge}>{uiText('marketplace.detail.readOnly')}</Chip>}
                 </Inline>
-                <Text as="span" tone="muted" leading={1.4} className={styles.toolDescription}>{tool.description}</Text>
+                <Text as="span" tone="muted" leading={1.4} className={styles.toolDescription}>
+                  {tool.description}
+                </Text>
               </div>
             ))}
           </div>

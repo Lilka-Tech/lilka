@@ -49,11 +49,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       describedById={errorId ? `${descriptionId} ${errorId}` : descriptionId}
       title={
         <span className={styles.titleRow}>
-          <span
-            aria-hidden="true"
-            className={styles.iconBadge}
-            style={{ background: iconBackground, color: iconColor }}
-          >
+          <span aria-hidden="true" className={styles.iconBadge} style={{ background: iconBackground, color: iconColor }}>
             <Icon name={iconName} size="sm" />
           </span>
           {title}
@@ -80,11 +76,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         {message}
       </p>
       {errorMessage ? (
-        <p
-          id={errorId}
-          role="alert"
-          className={styles.error}
-        >
+        <p id={errorId} role="alert" className={styles.error}>
           {errorMessage}
         </p>
       ) : null}

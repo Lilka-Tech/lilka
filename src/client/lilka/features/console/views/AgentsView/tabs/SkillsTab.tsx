@@ -7,6 +7,8 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { SkillEditorPanel } from '@/client/lilka/features/console/views/SkillsView/SkillEditorPanel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -18,8 +20,6 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import { AcpDelegationReceiptsPanel } from './AcpDelegationReceiptsPanel';
-import { Inline, Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './SkillsTab.module.css';
 
 export interface SkillsTabProps {
@@ -681,9 +681,7 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
         title="Skills"
         subtitle={uiText('console.behavior.packages.linked.to.this.agent.e6a32b')}
         right={
-          <Inline
-            align="center" gap={8} wrap
-          >
+          <Inline align="center" gap={8} wrap>
             <Chip className="lk-mono">{selectedSkillIds.size}</Chip>
             <Toggle
               on={showInvalid}
@@ -800,20 +798,15 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
             const missingSecrets = plugin.secrets.filter((secret) => !secret.configured).map((secret) => secret.name);
             const ready = plugin.status === 'active' && plugin.trusted && missingSecrets.length === 0;
             return (
-              <section
-                key={plugin.id}
-                className={`${styles.item} ${styles.pluginCard}`}
-              >
-                <Inline
-                  align="center" gap={8} wrap
-                >
-                  <Text as="strong" size={13}>{plugin.name}</Text>
+              <section key={plugin.id} className={`${styles.item} ${styles.pluginCard}`}>
+                <Inline align="center" gap={8} wrap>
+                  <Text as="strong" size={13}>
+                    {plugin.name}
+                  </Text>
                   <Chip className="lk-mono">{plugin.format}</Chip>
                   <Chip className="lk-mono">v{plugin.version}</Chip>
                   <Chip className="lk-mono">{plugin.scope}</Chip>
-                  <Text
-                    as="span" size={11} style={{ color: ready ? 'var(--lk-ok)' : 'var(--lk-fg-3)' }}
-                  >
+                  <Text as="span" size={11} style={{ color: ready ? 'var(--lk-ok)' : 'var(--lk-fg-3)' }}>
                     {ready ? uiText('console.trusted.and.active.773469') : plugin.status}
                   </Text>
                 </Inline>
@@ -829,10 +822,7 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
                   const binding = pluginBindingsQuery.data?.find((item) => item.componentId === component.id);
                   const selectable = ready && component.compatibility === 'supported' && Boolean(component.projectionId);
                   return (
-                    <div
-                      key={component.id ?? component.ref}
-                      className={styles.pluginComponentRow}
-                    >
+                    <div key={component.id ?? component.ref} className={styles.pluginComponentRow}>
                       <Toggle
                         on={binding?.active ?? false}
                         disabled={!selectable || isSavingCapability}
@@ -846,14 +836,18 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
                         ariaLabel={`${binding?.active ? uiText('console.disable.79db9f') : uiText('console.enable.dbb3d0')} ${component.namespace}`}
                       />
                       <div className={styles.grow}>
-                        <Inline
-                          gap={8} align="center" wrap
-                        >
+                        <Inline gap={8} align="center" wrap>
                           <code>{component.namespace}</code>
                           <Chip className="lk-mono">{component.kind}</Chip>
                         </Inline>
-                        <Text as="div" size={11} tone="muted">{component.description || component.ref}</Text>
-                        {binding?.degradedReason ? <Text as="div" size={11} className={styles.warnText}>{binding.degradedReason}</Text> : null}
+                        <Text as="div" size={11} tone="muted">
+                          {component.description || component.ref}
+                        </Text>
+                        {binding?.degradedReason ? (
+                          <Text as="div" size={11} className={styles.warnText}>
+                            {binding.degradedReason}
+                          </Text>
+                        ) : null}
                       </div>
                     </div>
                   );
@@ -952,10 +946,7 @@ function McpItem({
   const transport = mcpTransportLabel(mcp.transport);
   const endpoint = transport === 'stdio' ? [mcp.command, ...(mcp.args ?? [])].filter(Boolean).join(' ') : (mcp.url ?? '');
   return (
-    <div
-      className={styles.item}
-      style={{ borderColor: selected ? 'var(--lk-accent)' : 'var(--lk-border)' }}
-    >
+    <div className={styles.item} style={{ borderColor: selected ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
       <Toggle
         on={selected}
         disabled={disabled}
@@ -970,10 +961,7 @@ function McpItem({
           <Chip className="lk-mono">{transport}</Chip>
           {mcp.originCapabilityId ? <Chip className="lk-mono">{uiText('components.native.plugin.ef1143')}</Chip> : null}
         </div>
-        <div
-          className={`lk-mono lk-agent-capability-secondary ${styles.itemMeta}`}
-          title={endpoint || uiText('console.no.endpoint.configured.813a25')}
-        >
+        <div className={`lk-mono lk-agent-capability-secondary ${styles.itemMeta}`} title={endpoint || uiText('console.no.endpoint.configured.813a25')}>
           {endpoint || uiText('console.no.endpoint.configured.813a25')}
         </div>
       </div>
@@ -1000,20 +988,13 @@ function SkillSection({
     <Stack gap={8}>
       <div className={styles.sectionHeader}>
         <Icon name="Sparkles" size="sm" className={styles.mutedIcon} />
-        <span
-          title={section.title}
-          className={styles.sectionTitle}
-        >
+        <span title={section.title} className={styles.sectionTitle}>
           {section.title}
         </span>
         <Chip className="lk-mono">{section.items.length}</Chip>
       </div>
       {section.items.map((skill) => (
-        <div
-          key={skill.id}
-          className={styles.item}
-          style={{ borderColor: selected.has(skill.id) ? 'var(--lk-accent)' : 'var(--lk-border)' }}
-        >
+        <div key={skill.id} className={styles.item} style={{ borderColor: selected.has(skill.id) ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
           <Toggle
             on={selected.has(skill.id)}
             disabled={disabled}
@@ -1026,10 +1007,7 @@ function SkillSection({
             <div title={skill.name} className={styles.itemTitle}>
               {skill.name}
             </div>
-            <div
-              className={`lk-agent-capability-secondary ${styles.skillMeta}`}
-              title={skill.description}
-            >
+            <div className={`lk-agent-capability-secondary ${styles.skillMeta}`} title={skill.description}>
               {skill.description}
               <div>
                 {skill.sourceType} · {uiText(skill.projectId ? 'harness.implementation.scope.project' : 'harness.implementation.scope.global')} ·{' '}
@@ -1075,18 +1053,10 @@ export function ToolSection({
   return (
     <Stack gap={8}>
       <div className={`${styles.sectionHeader} ${styles.sectionHeaderTight}`}>
-        <button
-          type="button"
-          className={`${styles.sectionHeaderButton} ${styles.toolGroupButton}`}
-          aria-expanded={!collapsed}
-          onClick={onGroupToggle}
-        >
+        <button type="button" className={`${styles.sectionHeaderButton} ${styles.toolGroupButton}`} aria-expanded={!collapsed} onClick={onGroupToggle}>
           <Icon name={collapsed ? 'ChevR' : 'Chev'} size="sm" className={styles.mutedIcon} />
           <Icon name="Tool" size="sm" className={styles.mutedIcon} />
-          <span
-            title={section.title}
-            className={styles.sectionTitle}
-          >
+          <span title={section.title} className={styles.sectionTitle}>
             {section.title}
           </span>
           <Chip className="lk-mono">
@@ -1111,7 +1081,10 @@ export function ToolSection({
             return (
               <Text
                 key={tool.key}
-                as="div" tone="default" className={styles.toolItem} style={{
+                as="div"
+                tone="default"
+                className={styles.toolItem}
+                style={{
                   borderColor: isNotInstalled ? 'var(--lk-warning)' : tool.effective ? 'var(--lk-accent)' : 'var(--lk-border)',
                 }}
               >
@@ -1130,36 +1103,40 @@ export function ToolSection({
                 <div className={styles.toolItemBody} style={{ flexDirection: 'column' }}>
                   <Text
                     title={tool.name}
-                    as="div" size={12} weight={600} leading={1.4} className={`lk-mono ${styles.toolNameWidth}`}
+                    as="div"
+                    size={12}
+                    weight={600}
+                    leading={1.4}
+                    className={`lk-mono ${styles.toolNameWidth}`}
                     style={{ overflowWrap: 'anywhere' }}
                   >
                     {tool.name}
                   </Text>
                   {scopeTag ? (
-                    <Text
-                      as="span" size={10} tone="muted" className={styles.scopeBadge}
-                    >
+                    <Text as="span" size={10} tone="muted" className={styles.scopeBadge}>
                       {scopeTag}
                     </Text>
                   ) : null}
-                  {tool.reasonCode?.startsWith('ACP_') ? <Text as="span" size={11} tone="muted">{tool.reason}</Text> : null}
+                  {tool.reasonCode?.startsWith('ACP_') ? (
+                    <Text as="span" size={11} tone="muted">
+                      {tool.reason}
+                    </Text>
+                  ) : null}
                   {isNotInstalled ? (
-                    <Text
-                      as="span" size={11} className={styles.notInstalledText}
-                    >
+                    <Text as="span" size={11} className={styles.notInstalledText}>
                       {uiText('skills.tools.notInstalled')}
                       {onOpenMarketplace ? (
-                        <button
-                          type="button"
-                          onClick={onOpenMarketplace}
-                          className={styles.marketplaceLink}
-                        >
+                        <button type="button" onClick={onOpenMarketplace} className={styles.marketplaceLink}>
                           {uiText('common.marketplace')}
                         </button>
                       ) : null}
                     </Text>
                   ) : null}
-                  {isDisabledInDotAgents ? <Text as="span" size={11} tone="muted">{uiText('skills.tools.disabledInDotAgents')}</Text> : null}
+                  {isDisabledInDotAgents ? (
+                    <Text as="span" size={11} tone="muted">
+                      {uiText('skills.tools.disabledInDotAgents')}
+                    </Text>
+                  ) : null}
                 </div>
                 <button type="button" className="lk-agent-tool-info" aria-label={tooltipLabel}>
                   <Icon name="Info" size="sm" />
@@ -1212,19 +1189,15 @@ function ToolExecutionModePicker({
 
   return (
     <div className={styles.modePicker}>
-      <div
-        className={styles.modeHeading}
-      >
-        <Text as="div" weight={600} tone="default" className={styles.modeTitle}>{uiText('console.tool.execution.mode.d2c4f9')}</Text>
+      <div className={styles.modeHeading}>
+        <Text as="div" weight={600} tone="default" className={styles.modeTitle}>
+          {uiText('console.tool.execution.mode.d2c4f9')}
+        </Text>
         <Text as="div" tone="muted" leading={1.45} className={styles.modeDescription}>
           {uiText('console.controls.whether.tools.can.run.in.the.background.or.51e18c')}
         </Text>
       </div>
-      <div
-        className={styles.modeGrid}
-        role="radiogroup"
-        aria-label={uiText('console.tool.execution.mode.d2c4f9')}
-      >
+      <div className={styles.modeGrid} role="radiogroup" aria-label={uiText('console.tool.execution.mode.d2c4f9')}>
         {TOOL_EXECUTION_MODE_OPTIONS.map((option) => {
           const active = option.value === value;
           return (
@@ -1251,15 +1224,10 @@ function ToolExecutionModePicker({
               data-active={active}
               data-disabled={disabled}
             >
-              <span
-                className={styles.modeOptionLabel}
-                data-active={active}
-              >
+              <span className={styles.modeOptionLabel} data-active={active}>
                 {option.label}
               </span>
-              <Text
-                as="span" size={11} tone="muted" leading={1.4}
-              >
+              <Text as="span" size={11} tone="muted" leading={1.4}>
                 {option.help}
               </Text>
             </button>

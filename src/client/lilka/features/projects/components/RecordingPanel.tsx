@@ -3,13 +3,13 @@ import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { isElectron } from '@/client/lilka/lib/electron';
 import { useMediaDevices } from '../hooks/useMediaDevices';
 import { useRecordingSession } from '../hooks/useRecordingSession';
 import { DesktopSourcePicker } from './DesktopSourcePicker';
-import { Inline, Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 
 const panelStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
@@ -152,7 +152,9 @@ export function RecordingPanel({
                 <Icon name="Music" size="sm" /> {uiText('components.allow.microphones.f822d9')}
               </Button>
             ) : audioDevices.length === 0 ? (
-              <Text as="span" size={12} tone="muted">{uiText('projects.no.microphone.found.dd8734')}</Text>
+              <Text as="span" size={12} tone="muted">
+                {uiText('projects.no.microphone.found.dd8734')}
+              </Text>
             ) : (
               <Stack gap={4}>
                 {audioDevices.map((device) => (
@@ -221,7 +223,9 @@ export function RecordingPanel({
             </Button>
           </>
         ) : (
-          <Text as="span" size={12} tone="muted">{uiText('projects.processing.video.64015e')}</Text>
+          <Text as="span" size={12} tone="muted">
+            {uiText('projects.processing.video.64015e')}
+          </Text>
         )}
       </div>
 

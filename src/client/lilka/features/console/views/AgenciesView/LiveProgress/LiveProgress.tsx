@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import {
   buildLiveProgressLanes,
@@ -8,7 +9,6 @@ import {
   type LiveProgressRecord,
   stringifyProgressPayload,
 } from './LiveProgress.helpers';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './LiveProgress.module.css';
 
 interface LiveProgressProps {
@@ -100,10 +100,7 @@ function LiveProgressPane({ lane, compact = false, fill = false }: { lane: LiveP
   return (
     <div className={styles.pane} style={{ flex: fill ? 1 : undefined, minHeight: fill ? 0 : undefined }}>
       <Text as="div" tone="default" className={styles.paneHeader} style={{ padding: compact ? '7px 9px' : '8px 10px' }}>
-        <span
-          className={styles.laneDot}
-          style={{ background: lane.lines.some((line) => line.kind === 'error') ? 'var(--lk-err)' : 'var(--lk-run)' }}
-        />
+        <span className={styles.laneDot} style={{ background: lane.lines.some((line) => line.kind === 'error') ? 'var(--lk-err)' : 'var(--lk-run)' }} />
         <span className={styles.laneTitle} style={{ fontSize: compact ? 11 : 12 }} title={lane.title}>
           {lane.title}
         </span>
@@ -115,7 +112,10 @@ function LiveProgressPane({ lane, compact = false, fill = false }: { lane: LiveP
       </Text>
       <Text
         ref={scrollRef}
-        as="div" tone="default" className={styles.paneBody} style={{
+        as="div"
+        tone="default"
+        className={styles.paneBody}
+        style={{
           flex: fill ? 1 : undefined,
           minHeight: compact ? 150 : fill ? 300 : 190,
           maxHeight: compact ? 220 : fill ? 'none' : 280,
@@ -124,7 +124,9 @@ function LiveProgressPane({ lane, compact = false, fill = false }: { lane: LiveP
         }}
       >
         {lane.lines.length === 0 ? (
-          <Text as="span" tone="muted">{uiText('components.waiting.for.events.from.this.branch.b0a474')}</Text>
+          <Text as="span" tone="muted">
+            {uiText('components.waiting.for.events.from.this.branch.b0a474')}
+          </Text>
         ) : (
           lane.lines.map((line) => <LiveProgressSegment key={line.id} line={line} />)
         )}
@@ -144,14 +146,23 @@ function LiveProgressSegment({ line }: { line: LiveProgressLine }) {
     );
   }
   if (line.kind === 'text-delta') {
-    return <Text as="div" size={12} tone="default" className={styles.deltaText}>{line.text ?? ''}</Text>;
+    return (
+      <Text as="div" size={12} tone="default" className={styles.deltaText}>
+        {line.text ?? ''}
+      </Text>
+    );
   }
   if (line.kind === 'tool-call') {
     return (
       <Text as="div" tone="info" className={styles.wrapAnywhere}>
         <span className={styles.segmentLabel}>Tool call</span>
         {line.toolName ?? 'tool'}
-        {line.payload !== undefined && <Text as="span" tone="muted"> {stringifyProgressPayload(line.payload)}</Text>}
+        {line.payload !== undefined && (
+          <Text as="span" tone="muted">
+            {' '}
+            {stringifyProgressPayload(line.payload)}
+          </Text>
+        )}
       </Text>
     );
   }
@@ -203,4 +214,3 @@ function LiveProgressSegment({ line }: { line: LiveProgressLine }) {
     </Text>
   );
 }
-

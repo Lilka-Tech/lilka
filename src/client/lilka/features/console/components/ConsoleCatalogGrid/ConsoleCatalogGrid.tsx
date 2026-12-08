@@ -6,6 +6,8 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Stagger } from '@/client/lilka/components/motion';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import {
   consoleCatalogCardDescStyle,
   consoleCatalogCardFooterStyle,
@@ -20,10 +22,8 @@ import {
   consoleCatalogToolbarStyle,
 } from '@/client/lilka/features/console/consoleViewLayout';
 import { t as uiText } from '@/client/lilka/i18n';
-import { ConsoleCatalogGridSkeleton } from './ConsoleCatalogGridSkeleton';
-import { Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './ConsoleCatalogGrid.module.css';
+import { ConsoleCatalogGridSkeleton } from './ConsoleCatalogGridSkeleton';
 
 export type ConsoleCatalogGridItem = {
   id: string;
@@ -78,9 +78,7 @@ function renderIcon(item: ConsoleCatalogGridItem) {
   if (item.iconNode) return item.iconNode;
   if (item.icon) {
     return (
-      <Text
-        as="span" tone="accent" className={styles.iconBubble}
-      >
+      <Text as="span" tone="accent" className={styles.iconBubble}>
         <Icon name={item.icon} size="sm" />
       </Text>
     );
@@ -123,7 +121,11 @@ function CatalogCard({
         </div>
       </div>
       {item.description ? <p style={consoleCatalogCardDescStyle}>{item.description}</p> : null}
-      {item.footer ? <div style={consoleCatalogCardFooterStyle} className={styles.cardFooterEnd}>{item.footer}</div> : null}
+      {item.footer ? (
+        <div style={consoleCatalogCardFooterStyle} className={styles.cardFooterEnd}>
+          {item.footer}
+        </div>
+      ) : null}
     </>
   );
 
@@ -250,13 +252,10 @@ export function ConsoleCatalogGrid({
                     aria-controls={panelId}
                     className={styles.sectionToggle}
                   >
-                    <Icon
-                      name="ChevR"
-                      size="sm"
-                      className={styles.sectionChevron}
-                      style={{ transform: collapsed ? 'none' : 'rotate(90deg)' }}
-                    />
-                    <h3 className={styles.sectionTitle} style={consoleCatalogSectionTitleStyle}>{section.title}</h3>
+                    <Icon name="ChevR" size="sm" className={styles.sectionChevron} style={{ transform: collapsed ? 'none' : 'rotate(90deg)' }} />
+                    <h3 className={styles.sectionTitle} style={consoleCatalogSectionTitleStyle}>
+                      {section.title}
+                    </h3>
                   </button>
                 ) : (
                   <h3 style={consoleCatalogSectionTitleStyle}>{section.title}</h3>

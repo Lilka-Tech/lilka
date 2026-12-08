@@ -2,10 +2,10 @@ import type React from 'react';
 import { AgentMsg } from '@/client/lilka/components/molecules/AgentMsg';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
-import { t as uiText } from '@/client/lilka/i18n';
-import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
+import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import styles from './ExecutionContextTab.module.css';
 
 export interface ExecutionContextTabProps {
@@ -42,9 +42,7 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
     <Stack gap={24} padding={16} className={styles.root}>
       <section>
         <h3 className={styles.sectionTitle}>System Prompt</h3>
-        <pre className={styles.codeBlock}>
-          {systemPrompt || uiText('task-workflow.no.system.prompt.defined.76ad4f')}
-        </pre>
+        <pre className={styles.codeBlock}>{systemPrompt || uiText('task-workflow.no.system.prompt.defined.76ad4f')}</pre>
       </section>
 
       {(instructions.length > 0 || userMemory || projectMemory) && (
@@ -52,12 +50,10 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
           <h3 className={styles.sectionTitle}>{uiText('task-workflow.structured.instructions.69a19a')}</h3>
           <Stack gap={8}>
             {instructions.map((instruction) => (
-              <div
-                key={instruction.source}
-                className={styles.card}
-                data-instruction-source={instruction.source}
-              >
-                <Text as="div" size={12} weight={600} tone="default" className={styles.cardTitle}>{instruction.source}</Text>
+              <div key={instruction.source} className={styles.card} data-instruction-source={instruction.source}>
+                <Text as="div" size={12} weight={600} tone="default" className={styles.cardTitle}>
+                  {instruction.source}
+                </Text>
                 <pre className={styles.cardPre}>{instruction.content}</pre>
               </div>
             ))}
@@ -73,7 +69,9 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
             [uiText('memories.project.memory.98a4a4'), projectMemory],
           ].map(([label, memory]) => (
             <div key={label as string} className={styles.card}>
-              <Text as="div" size={12} weight={600} tone="default" className={styles.cardTitle}>{label as string}</Text>
+              <Text as="div" size={12} weight={600} tone="default" className={styles.cardTitle}>
+                {label as string}
+              </Text>
               <pre className={styles.cardPre}>
                 {(memory as { content?: string } | undefined)?.content ?? uiText('task-workflow.not.included.in.this.execution.b9bb76')}
               </pre>
@@ -107,16 +105,18 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
       <section>
         <h3 className={styles.sectionTitle}>{uiText('task-workflow.available.tools.681d9c')}</h3>
         {tools.length === 0 ? (
-          <Text as="p" size={12} tone="muted">{uiText('task-workflow.no.tools.available.f38934')}</Text>
+          <Text as="p" size={12} tone="muted">
+            {uiText('task-workflow.no.tools.available.f38934')}
+          </Text>
         ) : (
           <Stack gap={8}>
             {tools.map((t) => (
               <div key={t.name} className={styles.card}>
-                <Text as="div" size={12} weight={600} tone="default" className={styles.toolName}>{t.name}</Text>
+                <Text as="div" size={12} weight={600} tone="default" className={styles.toolName}>
+                  {t.name}
+                </Text>
                 <div className={styles.toolDescription}>{t.description}</div>
-                <pre className={styles.toolParameters}>
-                  {JSON.stringify(t.parameters, null, 2)}
-                </pre>
+                <pre className={styles.toolParameters}>{JSON.stringify(t.parameters, null, 2)}</pre>
               </div>
             ))}
           </Stack>
@@ -125,9 +125,7 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
 
       <section>
         <h3 className={styles.sectionTitle}>Model Config</h3>
-        <pre className={styles.codeBlock}>
-          {JSON.stringify(ctx.requestMetadata ?? ctx.modelConfig ?? {}, null, 2)}
-        </pre>
+        <pre className={styles.codeBlock}>{JSON.stringify(ctx.requestMetadata ?? ctx.modelConfig ?? {}, null, 2)}</pre>
       </section>
     </Stack>
   );

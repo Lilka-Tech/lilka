@@ -1,11 +1,11 @@
 import { memo, useState } from 'react';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { Button } from '../../atoms/Button';
 import { Icon } from '../../atoms/Icon';
-import { Panel } from '@/client/lilka/components/ui/panel';
-import { Text } from '@/client/lilka/components/ui/text';
-import { ToolPayloadInspector } from './ToolPayloadInspector';
 import styles from './CodeModeHtmlPreview.module.css';
+import { ToolPayloadInspector } from './ToolPayloadInspector';
 
 export interface CodeModeHtmlPreviewProps {
   html: string;
@@ -27,14 +27,7 @@ export const CodeModeHtmlPreview = memo(function CodeModeHtmlPreview({ html, tit
           {title}
         </Text>
         <div className={styles.spacer} />
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => setShowSource((v) => !v)}
-          aria-pressed={showSource}
-          className={styles.toggleButton}
-        >
+        <Button type="button" variant="ghost" size="sm" onClick={() => setShowSource((v) => !v)} aria-pressed={showSource} className={styles.toggleButton}>
           <Icon name="CodeM" size="sm" />
           {showSource ? 'Preview' : uiText('components.code.c35510')}
         </Button>

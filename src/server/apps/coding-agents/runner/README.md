@@ -37,9 +37,7 @@ The runner is owned by the coding-agents app; the shared harness lives with it a
 
 The bound `CloudHarnessExecutionService` executes inside the runner container, not a new sandbox per tenant/job. Keep `CLOUD_MULTI_TENANT_EXECUTION_ENABLED=false`; arbitrary multi-tenant execution is refused. Supply explicit comma-separated `RUNNER_TRUSTED_TENANT_IDS` and `RUNNER_TRUSTED_ARTIFACT_DIGESTS`. Both claim/recovery and the real execution entrypoint enforce those lists before context/secrets are loaded. Missing lists leave the worker idle. Approved artifact status does not replace an explicit reviewed digest allowlist.
 
-Hostinger compose shares artifact and encrypted vault storage between the coding-agents API and its runner. Create `${CLOUD_DATA_ROOT:-/opt/lilka-data}/artifacts` and `/vault` as owner10001:10001 with mode0700; both processes run under that UID. The runner mounts the vault read-only and artifacts writable. Use identical artifact-signing and vault-master keys on both services, supplied out of band. Existing storage owned by another UID needs an operator-reviewed permission migration before enabling this compose; do not recursively chown unrelated data.
-
-Apply `src/infrastructure/deploy/postgres/runner-role.sql` after migrations using the database owner and grant the resulting role to a dedicated runtime login. Runner uses a minimal usage-ledger binding; it does not import the API billing module or run Stripe reconciliation. `/health` proves process availability; `/ready` and `/metrics` expose trust/loop readiness separately. A queued run or healthy process is not proof of execution.
+Apply `src/server/apps/coding-agents/runner/runner-role.sql` after migrations using the database owner and grant the resulting role to a dedicated runtime login. Runner uses a minimal usage-ledger binding; it does not import the API billing module or run Stripe reconciliation. `/health` proves process availability; `/ready` and `/metrics` expose trust/loop readiness separately. A queued run or healthy process is not proof of execution.
 
 ## Non-sensitive live fixture
 

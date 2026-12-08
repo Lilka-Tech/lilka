@@ -802,7 +802,7 @@ export function MarketplaceLayout() {
 
   return (
     <div ref={workspaceRef} className={styles.workspace} data-marketplace-selection={selectedItem ? 'true' : 'false'}>
-      <WorkspaceShell responsiveCss="">
+      <WorkspaceShell responsiveCss="" surface="marketplace">
         <MarketplaceCompactNavigation
           categories={categoriesWithCounts}
           category={category}
@@ -827,7 +827,7 @@ export function MarketplaceLayout() {
             setSelectedId(null);
           }}
           ariaLabel={uiText('components.marketplace.categories.d34a5b')}
-          variant="editorial"
+          variant="explorer"
         />
         <MarketplaceExplorer
           items={items}

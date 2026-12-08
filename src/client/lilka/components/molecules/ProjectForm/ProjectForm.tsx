@@ -1,12 +1,12 @@
 import { type FormEvent, useCallback, useId, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { pickNativeFolder } from '@/client/lilka/lib/pick-native-folder';
 import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
 import { FormField } from '../FormField/FormField';
 import { RecordingsTtlSelect } from '../RecordingsTtlSelect/RecordingsTtlSelect';
-import { Inline } from '@/client/lilka/components/ui/layout';
 import styles from './ProjectForm.module.css';
 
 export interface ProjectFormValues {
@@ -209,7 +209,8 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
           rows={3}
           aria-describedby={errors.description ? descriptionErrorId : undefined}
           aria-invalid={Boolean(errors.description) || undefined}
-          className={`${styles.input} ${styles.textarea}`} style={errors.description ? { borderColor: 'var(--lk-err)' } : undefined}
+          className={`${styles.input} ${styles.textarea}`}
+          style={errors.description ? { borderColor: 'var(--lk-err)' } : undefined}
         />
         {errors.description ? (
           <p id={descriptionErrorId} role="alert" className={styles.errorHelper}>

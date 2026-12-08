@@ -79,7 +79,9 @@
   cursor: pointer;
   text-align: left;
   position: relative;
-  transition: background 120ms ease, color 120ms ease;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
 }
 
 .sidebarItemActive {

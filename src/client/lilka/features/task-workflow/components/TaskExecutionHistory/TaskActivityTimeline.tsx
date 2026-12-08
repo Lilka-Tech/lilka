@@ -12,6 +12,8 @@ import {
 import { GenerationMetricsView } from '@/client/lilka/components/molecules/AgentMsg/GenerationMetricsView';
 import { ToolErrorControls } from '@/client/lilka/components/molecules/AgentMsg/ToolErrorControls';
 import { CognitiveOperationDetails, cognitiveEventPresentation } from '@/client/lilka/components/molecules/CognitiveOperationDetails';
+import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useConversationPresentation, usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { resolveAgentMsgParts } from '@/client/lilka/features/chat/components/MessagesList/MessagesList';
 import type { StepExecutionRecord, TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
@@ -24,8 +26,6 @@ import { inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-st
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
 import { collectPresentationSecrets, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
-import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './TaskActivityTimeline.module.css';
 
 type TraceEvent = {
@@ -1670,7 +1670,8 @@ function TimelineRow({ item }: { item: TimelineItem }) {
     `item:${item.id}`,
     Boolean(item.attention || item.kind === 'error' || (item.defaultOpen && item.kind === 'message') || preference?.mode === 'detailed'),
   );
-  if (item.isResponse)    return (
+  if (item.isResponse)
+    return (
       <section aria-label={uiText('components.response.recorded.5e70cf')} className={styles.row}>
         <div className={styles.rowSummary}>
           <strong>{item.kind === 'tool' ? redactPresentationText(item.title, secrets) : item.title}</strong>
@@ -1691,9 +1692,13 @@ function TimelineRow({ item }: { item: TimelineItem }) {
         <Icon name={item.kind === 'tool' ? 'Console' : item.kind === 'message' ? 'Chat' : item.kind === 'error' ? 'Activity' : 'Play'} size="sm" />
         <span className={styles.rowMain}>
           <span className={styles.rowTitleLine}>
-            <Text as="strong" size={13}>{item.kind === 'tool' ? redactPresentationText(item.title, secrets) : item.title}</Text>
+            <Text as="strong" size={13}>
+              {item.kind === 'tool' ? redactPresentationText(item.title, secrets) : item.title}
+            </Text>
             {item.subtitle && <span>{item.subtitle}</span>}
-            <Text as="span" size={11} tone="muted" className={styles.mono}>{formatTimestamp(item.occurredAt)}</Text>
+            <Text as="span" size={11} tone="muted" className={styles.mono}>
+              {formatTimestamp(item.occurredAt)}
+            </Text>
           </span>
           {item.preview && <span className={styles.preview}>{redactPresentationText(item.preview, secrets)}</span>}
         </span>

@@ -2,9 +2,9 @@ import { useEffect, useId, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './AcpNativeOptions.module.css';
 
 type Provider = { id: string; name: string; command: string; args?: string[]; envData?: Record<string, string> };
@@ -26,15 +26,14 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
   };
   const data = discovery.data;
   return (
-    <section
-      aria-label={`Opções nativas de ${provider.name}`}
-      className={styles.section}
-    >
+    <section aria-label={`Opções nativas de ${provider.name}`} className={styles.section}>
       <div className={styles.title}>
         {uiText('ui.opcoes.nativas.373f0e')}
         {provider.name}
       </div>
-      <Text as="p" size={12} tone="muted" className={styles.help}>{uiText('ui.carregue.as.opcoes.expostas.pelo.acp.as.es.40850f')}</Text>
+      <Text as="p" size={12} tone="muted" className={styles.help}>
+        {uiText('ui.carregue.as.opcoes.expostas.pelo.acp.as.es.40850f')}
+      </Text>
       <Button
         variant="default"
         size="sm"
@@ -76,7 +75,11 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
                 ))}
               </select>
             )}
-            {option.description && <Text as="span" tone="muted">{option.description}</Text>}
+            {option.description && (
+              <Text as="span" tone="muted">
+                {option.description}
+              </Text>
+            )}
           </label>
         ))}
       {data?.ok && data.modes && (

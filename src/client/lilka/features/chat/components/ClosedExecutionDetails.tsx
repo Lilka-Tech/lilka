@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useResidentPayloadLease } from '@/client/lilka/hooks/useResidentPayloadLease';
 import { t } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { RevealOriginalDocument } from './MessagesList/MessageDurableDetails';
 import styles from './ClosedExecutionDetails.module.css';
+import { RevealOriginalDocument } from './MessagesList/MessageDurableDetails';
 
 export type ClosedDetailsPage = {
   conversationId: string;

@@ -33,13 +33,7 @@ export function StatusChip({ status }: StatusChipProps) {
   const chipTone = m.chip === 'lk-ok' ? 'ok' : m.chip === 'lk-run' ? 'run' : m.chip === 'lk-err' ? 'err' : 'default';
   const dotStatus = m.dot === 'lk-ok' ? 'ok' : m.dot === 'lk-run' ? 'run' : m.dot === 'lk-err' ? 'err' : m.dot === 'lk-idle' ? 'idle' : 'default';
   return (
-    <Chip
-      tone={chipTone}
-      leftIcon={<Dot status={dotStatus} />}
-      aria-label={m.ariaLabel}
-      title={m.ariaLabel}
-      className={styles.chip}
-    >
+    <Chip tone={chipTone} leftIcon={<Dot status={dotStatus} />} aria-label={m.ariaLabel} title={m.ariaLabel} className={styles.chip}>
       {m.label}
     </Chip>
   );

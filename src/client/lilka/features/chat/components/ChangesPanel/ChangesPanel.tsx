@@ -10,6 +10,7 @@ import { dispatchReviewComment, getActiveParentConversationId } from '@/client/l
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { DiffLine, FileChangeEntry } from '@/server/lilka/projects/worktrees/domain/file-change.types';
+import styles from './ChangesPanel.module.css';
 import { type CommentTarget, DiffSelectionCommentPopover } from './DiffSelectionCommentPopover';
 import {
   computeDiffCommentPopoverPosition,
@@ -25,7 +26,6 @@ import {
   selectionText,
 } from './diffSelectionModel';
 import type { DiffSyntaxToken } from './diffSyntaxHighlight';
-import styles from './ChangesPanel.module.css';
 import syntaxStyles from './diffSyntaxHighlight.module.css';
 import { diffContentSignature, requestDiffSyntaxHighlight } from './requestDiffSyntaxHighlight';
 
@@ -575,9 +575,7 @@ function SelectionStick({ edge, onDrag, anchor }: { edge: 'start' | 'end'; onDra
       }}
       className={styles.selectionStick}
     >
-      <span
-        className={styles.selectionStickBar}
-      />
+      <span className={styles.selectionStickBar} />
       <span
         className={styles.selectionStickHandle}
         style={{
@@ -824,12 +822,7 @@ export function ChangesPanel({
         <div className={styles.loadingState}>
           <span>{uiText('chat.loading.changes.66533d')}</span>
           {[0, 1, 2].map((item) => (
-            <span
-              key={item}
-              aria-hidden="true"
-              className={styles.skeletonLine}
-              style={{ height: item === 0 ? 34 : 62 }}
-            />
+            <span key={item} aria-hidden="true" className={styles.skeletonLine} style={{ height: item === 0 ? 34 : 62 }} />
           ))}
         </div>
       </div>
@@ -938,4 +931,3 @@ export function ChangesPanel({
     </div>
   );
 }
-

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { Inline } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { config } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -17,10 +19,8 @@ import {
 } from '../../consoleViewLayout';
 import { KnowledgeDerivedActions } from './KnowledgeDerivedActions';
 import { KnowledgeGraphPanel } from './KnowledgeGraphPanel';
-import layoutStyles from './KnowledgeLayout.module.css';
 import styles from './KnowledgeLabDetail.module.css';
-import { Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
+import layoutStyles from './KnowledgeLayout.module.css';
 
 interface KnowledgeLabDetailProps {
   labId: string;
@@ -155,7 +155,11 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
   const lab = labQuery.data;
 
   if (!lab) {
-    return <Text as="div" size={13} tone="muted" className={styles.emptyState}>{labQuery.isLoading ? 'Loading...' : 'Lab not found'}</Text>;
+    return (
+      <Text as="div" size={13} tone="muted" className={styles.emptyState}>
+        {labQuery.isLoading ? 'Loading...' : 'Lab not found'}
+      </Text>
+    );
   }
 
   const syncableSources = lab.sources.filter((source) => source.status !== 'disabled' && source.status !== 'extracting' && source.status !== 'indexing');
@@ -244,7 +248,11 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
           <>
             <div>
               <div className={styles.headerTitle}>{lab.name}</div>
-              {lab.description && <Text as="div" size={12} tone="muted" className={styles.description}>{lab.description}</Text>}
+              {lab.description && (
+                <Text as="div" size={12} tone="muted" className={styles.description}>
+                  {lab.description}
+                </Text>
+              )}
             </div>
             <Inline gap={8} align="stretch">
               <button
@@ -290,7 +298,9 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
             {uiText('console.delete.4d81d6')}
             {lab.name}”?
           </strong>
-          <Text as="p" size={12}>{uiText('console.sources.notes.artifacts.the.search.index.and.bindings.will.e5260a')}</Text>
+          <Text as="p" size={12}>
+            {uiText('console.sources.notes.artifacts.the.search.index.and.bindings.will.e5260a')}
+          </Text>
           <input
             aria-label={uiText('console.name.to.confirm.deletion.48ea32')}
             value={deleteConfirmation}
@@ -331,7 +341,9 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
         <div className={styles.ingestSection}>
           <Inline wrap align="center" justify="between" gap={12}>
             <div className={styles.ingestIntro}>
-              <Text as="div" size={13} weight={700} tone="default">{uiText('console.project.memory.ingestion.aa11bb')}</Text>
+              <Text as="div" size={13} weight={700} tone="default">
+                {uiText('console.project.memory.ingestion.aa11bb')}
+              </Text>
               <Text as="div" tone="muted" className={styles.ingestPending}>
                 {uiText('console.pending.conversations.chronicles.memories.cc22dd', {
                   value0: pendingIngestionQuery.data?.conversation ?? 0,
@@ -522,11 +534,15 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                     {uiText('console.add.source.b52622')}
                   </button>
                   {addSourceMutation.error ? (
-                    <Text as="div" size={11} className={styles.fieldError}>{addSourceMutation.error.message}</Text>
+                    <Text as="div" size={11} className={styles.fieldError}>
+                      {addSourceMutation.error.message}
+                    </Text>
                   ) : null}
                 </div>
                 {lab.sources.length === 0 ? (
-                  <Text as="div" size={12} tone="muted">{uiText('console.no.sources.yet.use.the.upload.or.the.form.d40581')}</Text>
+                  <Text as="div" size={12} tone="muted">
+                    {uiText('console.no.sources.yet.use.the.upload.or.the.form.d40581')}
+                  </Text>
                 ) : (
                   lab.sources.map((source) => (
                     <div key={source.id} className={styles.itemRow}>
@@ -538,7 +554,9 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                         </div>
                       </div>
                       <Inline gap={8} align="center">
-                        <span className={styles.badge} data-status={source.status}>{source.status}</span>
+                        <span className={styles.badge} data-status={source.status}>
+                          {source.status}
+                        </span>
                         {(source.status === 'pending' || source.status === 'stale' || source.status === 'failed' || source.status === 'ready') && (
                           <button
                             type="button"
@@ -600,7 +618,9 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
               </div>
               <div style={consoleSectionBodyStyle}>
                 {(notesQuery.data ?? []).length === 0 ? (
-                  <Text as="div" size={12} tone="muted">No notes yet. Agents can propose notes using the propose_knowledge_note tool.</Text>
+                  <Text as="div" size={12} tone="muted">
+                    No notes yet. Agents can propose notes using the propose_knowledge_note tool.
+                  </Text>
                 ) : (
                   (notesQuery.data ?? []).map((note) => (
                     <div key={note.id} className={styles.itemRow}>
@@ -610,7 +630,9 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                           {note.proposedBy ?? 'user'} · {note.tags.join(', ') || 'no tags'}
                         </div>
                       </div>
-                      <span className={styles.badge} data-status={note.status === 'accepted' ? 'indexed' : note.status === 'rejected' ? 'failed' : 'pending'}>{note.status}</span>
+                      <span className={styles.badge} data-status={note.status === 'accepted' ? 'indexed' : note.status === 'rejected' ? 'failed' : 'pending'}>
+                        {note.status}
+                      </span>
                       <KnowledgeDerivedActions
                         key={note.id}
                         kind="nota"
@@ -671,7 +693,9 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                           {artifact.artifactType} · {artifact.citations.length} citations · {artifact.createdBy ?? 'unknown'}
                         </div>
                       </div>
-                      <span className={styles.badge} data-status={artifact.status === 'published' ? 'indexed' : 'pending'}>{artifact.status}</span>
+                      <span className={styles.badge} data-status={artifact.status === 'published' ? 'indexed' : 'pending'}>
+                        {artifact.status}
+                      </span>
                       <KnowledgeDerivedActions
                         key={artifact.id}
                         kind="artefato"
@@ -722,8 +746,12 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                   <div className={styles.searchResults}>
                     {searchMutation.data.citations.map((chunk) => (
                       <div key={chunk.chunkId} className={styles.citationCard}>
-                        <Text as="div" size={11} weight={700} tone="secondary" className={styles.citationTitle}>{chunk.sourceTitle}</Text>
-                        <Text as="div" tone="default" className={styles.preWrap}>{chunk.content.slice(0, 400)}</Text>
+                        <Text as="div" size={11} weight={700} tone="secondary" className={styles.citationTitle}>
+                          {chunk.sourceTitle}
+                        </Text>
+                        <Text as="div" tone="default" className={styles.preWrap}>
+                          {chunk.content.slice(0, 400)}
+                        </Text>
                         <Text as="div" tone="muted" className={styles.citationMeta}>
                           {searchMutation.data.degradedMode} · score {chunk.score.toFixed(4)} · {chunk.sourceId}:{chunk.sourceVersionId ?? 'legacy'}:
                           {chunk.chunkId}
@@ -733,7 +761,9 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                   </div>
                 )}
                 {searchMutation.data?.citations.length === 0 && searchQuery.length > 1 && (
-                  <Text as="div" size={12} tone="muted" className={styles.noResults}>No results found.</Text>
+                  <Text as="div" size={12} tone="muted" className={styles.noResults}>
+                    No results found.
+                  </Text>
                 )}
               </div>
             </div>

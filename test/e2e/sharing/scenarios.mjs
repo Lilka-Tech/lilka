@@ -32,7 +32,7 @@ export async function runScenarios() {
           `lilka-${instance}`,
           'bun',
           '-e',
-          "console.log(JSON.stringify({home:process.env.HOME,data:process.env.LILKA_DATA_DIR,env:process.env.PRIVATE_ENV_TOKEN,hostEnv:await Bun.file('/app/src/infrastructure/deploy/env/.env').exists()}))",
+          "console.log(JSON.stringify({home:process.env.HOME,data:process.env.LILKA_DATA_DIR,env:process.env.PRIVATE_ENV_TOKEN,hostEnv:await Bun.file('/app/src/infrastructure/env/.env').exists()}))",
         ],
         { capture: true },
       );

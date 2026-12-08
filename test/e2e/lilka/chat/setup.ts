@@ -16,7 +16,6 @@ import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
-import { AgentSeed } from '@/server/lilka/agents/outbound/seed/agents.seed';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
@@ -46,8 +45,10 @@ import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-setti
 import { DesktopTrpcContext } from '@/server/lilka/user-settings/inbound/middlewares/desktop-trpc.context';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
+import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { GlobalModule } from '@/server/shared/modules/global.module';
@@ -263,7 +264,22 @@ export async function createChatE2EServer(options: { realProvider?: boolean; dat
   const accountId = randomUUID();
   const dataSource = app.get(DataSource);
   const settings = await app.get(GetOrCreateDefaultUserSettingsUseCase).execute();
-  await app.get(AgentSeed).runPostListenBootstrap();
+  // Default agents are not seeded by the product anymore; the chat fixtures still
+  // exercise a general assistant, so create it only inside the e2e app.
+  if (!(await app.get(QueryAgentsUseCase).execute()).some((agent) => agent.name === 'Assistente Geral')) {
+    await app.get(CreateAgentUseCase).execute(
+      {
+        name: 'Assistente Geral',
+        description: 'Primary project assistant used by the chat e2e fixtures.',
+        temperature: 0.7,
+        toolUseMode: AgentCapabilityMode.DISCOVERY,
+        skillUseMode: AgentCapabilityMode.DISCOVERY,
+        mcpUseMode: AgentCapabilityMode.DISCOVERY,
+        toolExecutionMode: ToolExecutionMode.SYNC,
+      },
+      { nativeIdentityMigration: true },
+    );
+  }
   await configureDefaultAgentModel(app, options);
   const project = (await app.get(DataSource).getRepository('ProjectEntity').find())[0];
   const provider = await app.get(CreateProviderUseCase).execute({ name: 'typesafe', apiKey: 'e2e-key', baseUrl: 'https://e2e-typesafe.local' });

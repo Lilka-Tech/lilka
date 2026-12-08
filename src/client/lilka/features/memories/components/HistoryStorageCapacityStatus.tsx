@@ -1,5 +1,5 @@
-import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { Text } from '@/client/lilka/components/ui/text';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 export function HistoryStorageCapacityStatus({ bytes, maxBytes }: { bytes?: number; maxBytes: number }) {
   if (bytes === undefined || bytes <= maxBytes) return null;
   return (

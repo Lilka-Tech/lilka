@@ -1,7 +1,7 @@
 import { type RefObject, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { t as uiText } from '@/client/lilka/i18n';
 import { Inline } from '@/client/lilka/components/ui/layout';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './ToolErrorControls.module.css';
 
 export function ToolErrorControls({

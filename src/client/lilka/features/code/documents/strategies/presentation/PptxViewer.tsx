@@ -83,7 +83,9 @@ export function PptxViewer({ ctx }: DocumentViewerProps) {
           {status === 'loading' && (
             <div className={styles.overlay} role="status">
               <Icon name="Refresh" size="lg" className={styles.iconMuted} />
-              <Text as="span" size={13} tone="secondary">{uiText('components.rendering.slides.981374')}</Text>
+              <Text as="span" size={13} tone="secondary">
+                {uiText('components.rendering.slides.981374')}
+              </Text>
             </div>
           )}
           {(status === 'error' || status === 'unsupported') && (

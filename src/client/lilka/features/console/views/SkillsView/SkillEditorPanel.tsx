@@ -7,14 +7,14 @@ import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { SecretReferenceTextarea } from '@/client/lilka/components/molecules/SecretReferenceField/SecretReferenceTextarea';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { consoleLabelStyle, consoleSectionBodyStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { SkillFileResponse, SkillGroupResponse, SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
-import { buildScriptSkillFiles, type ScriptSkillDraft } from './script-skill-draft';
-import { Stack, Grid, Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './SkillEditorPanel.module.css';
+import { buildScriptSkillFiles, type ScriptSkillDraft } from './script-skill-draft';
 
 const labelStyle = consoleLabelStyle;
 const sectionBodyStyle = consoleSectionBodyStyle;

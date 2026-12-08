@@ -5,16 +5,16 @@ const projectId = 'proj-1';
 const base = `/projects/${projectId}/harness`;
 
 describe('resolveFromUrl', () => {
-  it('resolves settings/general without redirect', () => {
-    const result = resolveFromUrl({ sectionId: 'general' }, `${base}/settings/general`);
-    expect(result.activeCategory).toBe('settings');
+  it('resolves the general settings section inside Resources without redirect', () => {
+    const result = resolveFromUrl({ sectionId: 'general' }, `${base}/resources/general`);
+    expect(result.activeCategory).toBe('resources');
     expect(result.activeSection?.id).toBe('general');
     expect(result.canonicalPath).toBeNull();
   });
 
-  it('canonicalizes legacy settings section ids', () => {
+  it('canonicalizes the retired settings route into Resources', () => {
     const result = resolveFromUrl({ sectionId: 'general' }, `${base}/settings/general/extra`);
-    expect(result.canonicalPath).toBe('settings/general');
+    expect(result.canonicalPath).toBe('resources/general');
   });
 
   it('resolves workshop category', () => {

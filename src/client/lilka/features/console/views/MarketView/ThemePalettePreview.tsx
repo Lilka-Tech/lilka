@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import { t as uiText } from '@/client/lilka/i18n';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './ThemePalettePreview.module.css';
 
 export function ThemePalettePreview({ tokens }: { tokens?: Record<string, string> }) {
@@ -27,7 +27,9 @@ export function ThemePalettePreview({ tokens }: { tokens?: Record<string, string
         <div className={styles.previewSidebar}>
           {uiText('console.project.a29580')}
           <br />
-          <Text as="span" tone="accent">Work</Text>
+          <Text as="span" tone="accent">
+            Work
+          </Text>
           <br />
           Harness
         </div>

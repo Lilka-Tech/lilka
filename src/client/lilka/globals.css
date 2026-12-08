@@ -235,39 +235,39 @@
   }
 
   .dark {
-    /* Dark variant aligned with Lilka Default seed tokens */
+    /* Dark variant: near-black surfaces with a blue cast and blue accents. */
     --lk-glass-fill: 54%;
-    --lk-bg-solid: #0e1720;
-    --lk-bg-2-solid: #131f2a;
-    --lk-bg-3-solid: #1a2a37;
-    --lk-panel-solid: #131f2a;
+    --lk-bg-solid: #05070b;
+    --lk-bg-2-solid: #080c12;
+    --lk-bg-3-solid: #0d131b;
+    --lk-panel-solid: #080c12;
     --lk-bg: color-mix(in oklab, var(--lk-bg-solid) var(--lk-glass-fill), transparent);
     --lk-bg-2: color-mix(in oklab, var(--lk-bg-2-solid) 58%, transparent);
     --lk-bg-3: color-mix(in oklab, var(--lk-bg-3-solid) 62%, transparent);
     --lk-panel: color-mix(in oklab, var(--lk-panel-solid) 56%, transparent);
     --lk-chat-user-bg: color-mix(in oklab, var(--lk-fg) 14%, var(--lk-bg));
-    --lk-border: #243442;
-    --lk-border-strong: #33485a;
-    --lk-divider: #1c2b38;
+    --lk-border: #151f2b;
+    --lk-border-strong: #223244;
+    --lk-divider: #101923;
 
-    --lk-fg: #e6eef4;
-    --lk-fg-2: #b3c2cd;
-    --lk-fg-3: #7e93a2;
-    --lk-fg-4: #748999;
+    --lk-fg: #e8eef5;
+    --lk-fg-2: #aebdca;
+    --lk-fg-3: #75879a;
+    --lk-fg-4: #6b7d8f;
 
-    --lk-accent: #6ea3c9;
-    --lk-accent-2: #8bbadb;
-    --lk-accent-soft: #14293a;
+    --lk-accent: #5b9bd8;
+    --lk-accent-2: #82b9ea;
+    --lk-accent-soft: #0b1a2a;
     --lk-accent-ring: color-mix(in oklab, var(--lk-accent) 60%, transparent);
 
     --lk-ok: #4fae7c;
-    --lk-ok-soft: #12291d;
-    --lk-run: #d4a44a;
-    --lk-run-soft: #2a2213;
+    --lk-ok-soft: #0a1f16;
+    --lk-run: #7fb4e6;
+    --lk-run-soft: #0d1f30;
     --lk-err: #e06c64;
     --lk-err-soft: #2a1614;
     --lk-info: #6fb3d6;
-    --lk-info-soft: #122733;
+    --lk-info-soft: #0d2230;
 
     --lk-sh-1: 0 1px 0 oklch(0.08 0.002 240 / 0.8);
     --lk-sh-2: 0 1px 2px oklch(0.04 0.002 240 / 0.5), 0 0 0 1px oklch(0.20 0.002 240);
@@ -1123,17 +1123,6 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
 
 
 /*
- * Section-toggle host: the Work right-panel SECTION toggle is portaled into the
- * titlebar centre. It reuses the centred `lk-electron-titlebar__center` slot and
- * lets the ported `lk-work-aux-nav` size naturally (no forced flex-fill width).
- */
-
-body[data-electron="true"] .lk-work-panel-toggle-host .lk-work-aux-nav {
-  width: auto;
-  flex: 0 0 auto;
-}
-
-/*
  * Right side panel: browser-style top tab strip (40px, aligned with the Electron
  * titlebar) paired with a minimalist 40px vertical icon rail on the right edge
  * tucked directly beneath the fixed panel-collapse toggle.
@@ -1215,13 +1204,46 @@ body[data-electron="true"] .lk-work-panel-toggle-host .lk-work-aux-nav {
 
 .lk-work-aux-nav {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 4px;
-  width: 100%;
-  padding: 8px 0;
+  justify-content: center;
+  gap: 2px;
+  width: auto;
+  padding: 0;
   box-sizing: border-box;
   -webkit-app-region: no-drag;
+}
+
+/* Work band: open view pinned left, remaining views pinned right, tabs between. */
+.lk-work-aux-nav[data-split='true'] {
+  width: 100%;
+  height: 100%;
+  justify-content: space-between;
+  /* Right inset clears the fixed titlebar dock toggle, which overlays this band. */
+  padding: 0 42px 0 8px;
+}
+
+.lk-work-aux-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.lk-work-aux-middle {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+/* Inside the right rail (fallback when no band is available) the toolbar stacks. */
+.lk-work-aux-rail .lk-work-aux-nav {
+  flex-direction: column;
+  width: 100%;
+  padding: 8px 0;
+  gap: 4px;
 }
 
 .lk-work-aux-segment {
@@ -1244,13 +1266,23 @@ body[data-electron="true"] .lk-work-panel-toggle-host .lk-work-aux-nav {
 .lk-work-aux-segment[data-active='true']::after {
   content: '';
   position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: -3px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--lk-accent);
+  pointer-events: none;
+}
+
+.lk-work-aux-rail .lk-work-aux-segment[data-active='true']::after {
+  left: auto;
   right: -6px;
   top: 6px;
   bottom: 6px;
   width: 2px;
+  height: auto;
   border-radius: 2px 0 0 2px;
-  background: var(--lk-accent);
-  pointer-events: none;
 }
 
 .lk-work-aux-segment__trigger {
@@ -1267,6 +1299,7 @@ body[data-electron="true"] .lk-work-panel-toggle-host .lk-work-aux-nav {
   cursor: pointer;
   padding: 0;
   font: inherit;
+  -webkit-app-region: no-drag;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   transition: color 120ms ease, background 120ms ease;
@@ -2133,47 +2166,4 @@ body[data-electron="true"] [contenteditable="true"] {
   }
 }
 
-/* Secondary work-panel views behind one "more" menu. */
-.lk-work-aux-more {
-  position: relative;
-  margin-top: auto;
-}
 
-.lk-work-aux-more__menu {
-  position: absolute;
-  left: calc(100% + 6px);
-  bottom: 0;
-  z-index: var(--lk-z-dropdown);
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 168px;
-  padding: 4px;
-  border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-md);
-  background: var(--lk-panel-solid);
-  box-shadow: var(--lk-sh-pop);
-}
-
-.lk-work-aux-more__item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: var(--lk-r-xs);
-  background: transparent;
-  color: var(--lk-fg-2);
-  font-family: var(--lk-ff);
-  font-size: 11.5px;
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.lk-work-aux-more__item:hover,
-.lk-work-aux-more__item:focus-visible {
-  background: var(--lk-bg-3);
-  color: var(--lk-fg);
-}

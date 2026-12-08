@@ -259,7 +259,7 @@ describe('engine configuration projection through native reconciliation', () => 
     await engines.beginRun(input, { originKey: 'private-evidence', principalId: 'private-owner', sourceIds: ['private-source'], kind: 'extraction' });
     const status = await projection.reconcile(input);
     expect(status.pending).toBe(0);
-    const text = await readFile(join(root, '.agents', MEMORY_ENGINE_PORTABLE_PATH), 'utf8');
+    const text = await readFile(join(root, '.agents', 'memories', MEMORY_ENGINE_PORTABLE_PATH), 'utf8');
     expect(text).not.toContain('private-owner');
     expect(text).not.toContain('private-source');
     expect(text).not.toContain(privateInput.scope.id);
@@ -267,7 +267,7 @@ describe('engine configuration projection through native reconciliation', () => 
   });
   it('pauses configuration projection with Harness sync and preserves external divergent edits', async () => {
     await projection.reconcile(input);
-    const path = join(root, '.agents', MEMORY_ENGINE_PORTABLE_PATH);
+    const path = join(root, '.agents', 'memories', MEMORY_ENGINE_PORTABLE_PATH);
     const before = await readFile(path, 'utf8');
     input.project!.harnessSharingEnabled = false;
     await engines.configure(input, { expectedRevision: 1, configuration: { enabled: false, maxCandidates: 5, maxCharacters: 10000 } });
@@ -298,15 +298,15 @@ describe('engine configuration projection through native reconciliation', () => 
     };
     await projection.reconcile(input);
     expect((await projection.engineStatus(input)).pending).toBe(1);
-    expect(JSON.parse(await readFile(join(root, '.agents', MEMORY_ENGINE_PORTABLE_PATH), 'utf8')).configuration.maxCandidates).toBe(5);
+    expect(JSON.parse(await readFile(join(root, '.agents', 'memories', MEMORY_ENGINE_PORTABLE_PATH), 'utf8')).configuration.maxCandidates).toBe(5);
     filesystem.writeTextAtomic = original;
     await projection.reconcile(input);
     expect((await projection.engineStatus(input)).pending).toBe(0);
-    expect(JSON.parse(await readFile(join(root, '.agents', MEMORY_ENGINE_PORTABLE_PATH), 'utf8')).configuration.maxCandidates).toBe(7);
+    expect(JSON.parse(await readFile(join(root, '.agents', 'memories', MEMORY_ENGINE_PORTABLE_PATH), 'utf8')).configuration.maxCandidates).toBe(7);
   });
   it('keeps an explicit file conflict choice awaiting review and clears review when files return to the database state', async () => {
     await projection.reconcile(input);
-    const path = join(root, '.agents', MEMORY_ENGINE_PORTABLE_PATH);
+    const path = join(root, '.agents', 'memories', MEMORY_ENGINE_PORTABLE_PATH);
     const external = JSON.parse(await readFile(path, 'utf8'));
     external.document.stages[0].prompt = 'Conflicting external instructions';
     await engines.configure(input, { expectedRevision: 1, configuration: { enabled: true, maxCandidates: 4, maxCharacters: 12000 } });
@@ -333,7 +333,7 @@ describe('engine configuration projection through native reconciliation', () => 
       },
     });
     await projection.reconcile(input);
-    const path = join(root, '.agents', 'memory', memory.path);
+    const path = join(root, '.agents', 'memories', memory.path);
     await writeFile(path, encodeNativeMemory({ ...memory, title: 'Edited title' }));
     await projection.reconcile(input);
     expect((await native.read(input, memory.path))?.metadata?.claims).toEqual(memory.metadata!.claims);
@@ -344,11 +344,11 @@ describe('engine configuration projection through native reconciliation', () => 
     expect((await native.read(input, memory.path))?.title).toBe('Edited title');
   });
   it('imports semantic engine changes as reviewable drafts and activates only after evaluated approval', async () => {
-    await mkdir(join(root, '.agents', 'memory-engines'), { recursive: true });
+    await mkdir(join(root, '.agents', 'memories', 'memory-engines'), { recursive: true });
     const effective = await engines.read(input),
       portable = JSON.parse((await engines.portable(input))!);
     portable.document.stages[0].prompt = 'Project custom extraction';
-    await writeFile(join(root, '.agents', MEMORY_ENGINE_PORTABLE_PATH), JSON.stringify(portable, null, 2) + '\n');
+    await writeFile(join(root, '.agents', 'memories', MEMORY_ENGINE_PORTABLE_PATH), JSON.stringify(portable, null, 2) + '\n');
     await projection.reconcile(input);
     const status = await projection.engineStatus(input);
     expect(status.requiresReview).toBe(true);

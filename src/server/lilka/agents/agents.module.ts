@@ -31,7 +31,6 @@ import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentRepositoryAdapter } from './outbound/adapters/agent.repository.adapter';
 import { ProjectLilkagentSeedAdapter } from './outbound/adapters/project-system-seed.adapter';
 import { AgentLayaFilesystemToolsSeed } from './outbound/seed/agent-laya-filesystem-tools.seed';
-import { AgentSeed } from './outbound/seed/agents.seed';
 import { ContextCompressorAgentSeed } from './outbound/seed/context-compressor-agent.seed';
 import { ConversationTitlerAgentSeed } from './outbound/seed/conversation-titler-agent.seed';
 import { ImprovementManagerAgentSeed } from './outbound/seed/improvement-manager-agent.seed';
@@ -66,7 +65,6 @@ import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.see
       provide: ProjectSystemSeedContract,
       useClass: ProjectLilkagentSeedAdapter,
     },
-    AgentSeed,
     AgentLayaFilesystemToolsSeed,
     ContextCompressorAgentSeed,
     ConversationTitlerAgentSeed,

@@ -2,11 +2,11 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
-import { t as uiText } from '@/client/lilka/i18n';
-import type { ListingSummary } from './types';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './FeatureCard.module.css';
+import type { ListingSummary } from './types';
 
 type FeatureCardItem = ListingSummary & {
   installed?: boolean;
@@ -66,17 +66,15 @@ export function FeatureCard({ item, onOpen, onInstall }: FeatureCardProps) {
   return (
     <article className={styles.card} aria-label={uiText('console.marketplace.highlight.095b29', { value0: item.title })}>
       <div className={styles.badgeRow}>
-        <Chip
-          tone={item.type === 'agency' ? 'accent' : 'default'}
-          leftIcon={<Icon name={kindIcon(item.type)} size="sm" />}
-          className={styles.badgeChip}
-        >
+        <Chip tone={item.type === 'agency' ? 'accent' : 'default'} leftIcon={<Icon name={kindIcon(item.type)} size="sm" />} className={styles.badgeChip}>
           {kindLabel(item.type)}
         </Chip>
         <Chip className={styles.badgeChip}>{uiText('components.highlight.c8ddc1')}</Chip>
       </div>
       <div className={styles.titleBlock}>
-        <Text as="h3" size={15} leading={1.3} className={styles.title}>{item.title}</Text>
+        <Text as="h3" size={15} leading={1.3} className={styles.title}>
+          {item.title}
+        </Text>
         <Text as="div" size={12} tone="muted" className={styles.sellerLine}>
           {uiText('components.by.0e4434')} <b className={styles.sellerName}>{seller}</b>
         </Text>
@@ -86,8 +84,12 @@ export function FeatureCard({ item, onOpen, onInstall }: FeatureCardProps) {
       </div>
       {item.type === 'agency' && (
         <Panel as="div" tone="muted" radius={8} className={styles.previewPanel}>
-          <Text as="div" weight={500} tone="muted" className={styles.previewLabel}>{uiText('components.workflow.preview.8947dc')}</Text>
-          <Text as="span" size={11} tone="muted">{uiText('console.open.the.preview.to.inspect.the.steps.declared.by.66b110')}</Text>
+          <Text as="div" weight={500} tone="muted" className={styles.previewLabel}>
+            {uiText('components.workflow.preview.8947dc')}
+          </Text>
+          <Text as="span" size={11} tone="muted">
+            {uiText('console.open.the.preview.to.inspect.the.steps.declared.by.66b110')}
+          </Text>
         </Panel>
       )}
       <Text as="div" tone="secondary" className={styles.metaRow}>

@@ -3,16 +3,16 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { isLilkaFreeConfigured } from '@/client/lilka/utils/lilka-free-setup.client';
 import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
+import styles from './CustomModelsSettings.module.css';
 import { isCustomModelStepEligible } from './custom-model-options';
 import { isRouterDraftValid, RouterModelEditor } from './RouterModelEditor';
 import { createRouterConfig, type RouterConfig } from './router-model-options';
-import { Stack, Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
-import styles from './CustomModelsSettings.module.css';
 
 type Step = { type: 'model' | 'acp'; id: string; credentialId?: string };
 type CustomModel = {
@@ -132,7 +132,9 @@ export function CustomModelsSettings() {
       <Inline align="center" gap={8}>
         <div className={styles.flexOne}>
           <strong>{uiText('settings.customModels.title')}</strong>
-          <Text as="div" size={12} tone="muted">{uiText('settings.customModels.description')}</Text>
+          <Text as="div" size={12} tone="muted">
+            {uiText('settings.customModels.description')}
+          </Text>
         </div>
         <Button
           size="sm"
@@ -152,13 +154,12 @@ export function CustomModelsSettings() {
       {models.isLoading ? (
         <div>{uiText('settings.customModels.loading')}</div>
       ) : customList.length === 0 ? (
-        <Text as="div" size={12} tone="muted">{uiText('settings.customModels.empty')}</Text>
+        <Text as="div" size={12} tone="muted">
+          {uiText('settings.customModels.empty')}
+        </Text>
       ) : (
         customList.map((model) => (
-          <div
-            key={model.id}
-            className={styles.modelRow}
-          >
+          <div key={model.id} className={styles.modelRow}>
             <div className={styles.flexOne}>
               <strong>{model.name}</strong>
               <Text as="div" size={12} tone="muted">
@@ -228,9 +229,7 @@ export function CustomModelsSettings() {
       )}
       {error && !draft ? <InlineStatus tone="error">{error}</InlineStatus> : null}
       {draft ? (
-        <div
-          className={styles.editor}
-        >
+        <div className={styles.editor}>
           <label>
             {uiText('settings.customModels.nameLabel')}
             <input
@@ -273,9 +272,13 @@ export function CustomModelsSettings() {
                 <Inline
                   // biome-ignore lint/suspicious/noArrayIndexKey: Rows contain controlled inputs and intentionally retain focus by sequence position.
                   key={index}
-                  wrap gap={8} align="center"
+                  wrap
+                  gap={8}
+                  align="center"
                 >
-                  <Text as="span" size={12}>{index === 0 ? '1. Principal' : `${index + 1}. Alternativa`}</Text>
+                  <Text as="span" size={12}>
+                    {index === 0 ? '1. Principal' : `${index + 1}. Alternativa`}
+                  </Text>
                   <select
                     className={`${INPUT_CLASS} ${styles.autoWidth}`}
                     aria-label={`Tipo da etapa ${index + 1}`}

@@ -1,6 +1,6 @@
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { HistoryCaptureCapabilities } from '@/server/shared/schemas/history-capture-capabilities';
-import { Text } from '@/client/lilka/components/ui/text';
 
 export function HistoryCaptureCapabilitiesPanel({ capabilities }: { capabilities?: HistoryCaptureCapabilities }) {
   if (!capabilities) return null;
@@ -42,7 +42,11 @@ export function HistoryCaptureCapabilitiesPanel({ capabilities }: { capabilities
           : uiText('memories.not.implemented.on.this.platform.b1f906')}
         .
       </Text>
-      {capabilities.platform === 'linux' && <Text as="p" size={12}>{uiText('memories.on.linux.x11.capture.requires.python.3.with.gi.ebd797')}</Text>}
+      {capabilities.platform === 'linux' && (
+        <Text as="p" size={12}>
+          {uiText('memories.on.linux.x11.capture.requires.python.3.with.gi.ebd797')}
+        </Text>
+      )}
       <Text as="p" size={12}>
         {uiText('memories.folder.binding.d96ea4')}{' '}
         {capabilities.documentPathAdapter === 'mac-ax-document'

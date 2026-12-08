@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { WebhookEndpointService } from '@server/apps/coding-agents/cloud/domain/services/webhook-endpoint.service';
 import { TypeOrmCloudControlPlaneService } from '@server/apps/coding-agents/cloud/domain/typeorm-cloud-control-plane.service';
-import { t } from '@/client/lilka/i18n';
 
 describe('cloud product experience contracts', () => {
   it('retires the standalone cloud console screen', () => {
@@ -21,22 +20,10 @@ describe('cloud product experience contracts', () => {
     expect(triggers).not.toContain("uiText('components.configure.pro.webhook.trigger.0d005e')");
     expect(triggers).not.toContain('Webhook <Chip tone="info">Pro</Chip>');
   });
-  it('surfaces subscription plans and paid feature gating in the harness settings section', () => {
-    const section = readFileSync('src/client/lilka/features/projects/harness/sections/HarnessSubscriptionContent.tsx', 'utf8');
-    expect(section).toContain('useSubscription');
-    for (const key of [
-      'subscription.plan.organization',
-      'subscription.plan.free.a1f233',
-      'subscription.subscribe.to.organization',
-      'subscription.manage.billing.a1f239',
-      'subscription.paid.features.title.a1f241',
-    ]) {
-      expect(section).toContain(`uiText('${key}')`);
-      expect(t(key).length).toBeGreaterThan(0);
-      expect(t(key)).not.toBe('Unavailable');
-    }
+  it('retires the harness subscription section while keeping entitlement gating available', () => {
+    expect(() => readFileSync('src/client/lilka/features/projects/harness/sections/HarnessSubscriptionContent.tsx', 'utf8')).toThrow();
     const harnessTypes = readFileSync('src/client/lilka/features/projects/harness/harness.types.ts', 'utf8');
-    expect(harnessTypes).toContain("path: 'settings/subscription'");
+    expect(harnessTypes).not.toContain('settings/subscription');
     const hook = readFileSync('src/client/lilka/features/billing/useSubscription.ts', 'utf8');
     expect(hook).toContain('apiTrpc.billing.entitlements');
     expect(hook).toContain('billing.checkout.mutate');

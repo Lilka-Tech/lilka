@@ -5,10 +5,10 @@ import { useReducedDecorativeMotion } from '@/client/lilka/contexts/Conversation
 import { useDebouncedValue } from '@/client/lilka/hooks/useDebounce';
 import { t as uiText } from '@/client/lilka/i18n';
 import { redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
+import styles from './StreamingIndicator.module.css';
 import type { StreamingPhase } from './streaming-phase';
 import { resolveStreamingStatusPhrases } from './streaming-status-phrases';
 import { useActivityPhrase } from './useActivityPhrase';
-import styles from './StreamingIndicator.module.css';
 
 export type { StreamingPhase } from './streaming-phase';
 

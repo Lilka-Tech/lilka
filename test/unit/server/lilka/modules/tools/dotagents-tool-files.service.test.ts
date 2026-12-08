@@ -62,6 +62,49 @@ describe('DotAgentsToolFilesService', () => {
     expect(afterDelete.tools.some((tool) => tool.slug === 'my-tool')).toBe(false);
   });
 
+  it('round-trips the TS implementation files that belong to a tool', async () => {
+    await service.saveTool({
+      scope: 'project',
+      projectId,
+      packSlug: 'custom',
+      slug: 'my-tool',
+      definition: { kind: 'script', name: 'my-tool', description: 'Custom tool' },
+      sourceFiles: { 'my-tool.ts': 'export default async function run() { return 1; }', 'my-tool.test.ts': '// test' },
+    });
+
+    const listed = await service.list(projectId);
+    const tool = listed.tools.find((entry) => entry.slug === 'my-tool');
+    expect(tool?.sourceFiles).toEqual({
+      'my-tool.test.ts': '// test',
+      'my-tool.ts': 'export default async function run() { return 1; }',
+    });
+
+    // A file that does not belong to the tool is rejected instead of silently ignored.
+    await expect(
+      service.saveTool({
+        scope: 'project',
+        projectId,
+        packSlug: 'custom',
+        slug: 'my-tool',
+        definition: { kind: 'script', name: 'my-tool', description: 'Custom tool' },
+        sourceFiles: { 'another-tool.ts': 'nope' },
+      }),
+    ).rejects.toThrow('INVALID_SOURCE_FILE:another-tool.ts');
+
+    await service.saveTool({
+      scope: 'project',
+      projectId,
+      packSlug: 'custom',
+      slug: 'my-tool',
+      definition: { kind: 'script', name: 'my-tool', description: 'Custom tool' },
+      removeSourceFiles: ['my-tool.test.ts'],
+    });
+    const afterRemove = await service.list(projectId);
+    expect(afterRemove.tools.find((entry) => entry.slug === 'my-tool')?.sourceFiles).toEqual({
+      'my-tool.ts': 'export default async function run() { return 1; }',
+    });
+  });
+
   it('stores packs and lists official entries with install state', async () => {
     const pack = await service.savePack({ scope: 'user', projectId: null, slug: 'ops', definition: { name: 'Ops', description: 'Ops tools' } });
     expect(pack.slug).toBe('ops');

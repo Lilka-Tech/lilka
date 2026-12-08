@@ -2,9 +2,9 @@ import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { t as uiText } from '@/client/lilka/i18n';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
 import {
   buildCronExpression,
   type CronSchedulePreset,
@@ -13,8 +13,8 @@ import {
   parseCronExpression,
 } from '@/client/lilka/lib/cron-schedule.helper';
 import { describeCronExpression } from '@/client/lilka/utils/describeCronExpression';
-import { inputStyle } from './inputStyle';
 import styles from './CronScheduleField.module.css';
+import { inputStyle } from './inputStyle';
 
 type CronScheduleFieldProps = {
   expression: string;
@@ -115,7 +115,9 @@ export function CronScheduleField({
       ) : null}
 
       <div>
-        <Text as="span" size={10} weight={700} tone="muted" className={styles.sectionLabel}>{uiText('cron.schedule.frequency.a1c001')}</Text>
+        <Text as="span" size={10} weight={700} tone="muted" className={styles.sectionLabel}>
+          {uiText('cron.schedule.frequency.a1c001')}
+        </Text>
         <div role="radiogroup" aria-label={uiText('cron.schedule.frequency.a1c001')} className={styles.presetGroup}>
           {PRESETS.map((preset) => {
             const active = activePreset === preset.value;
@@ -128,7 +130,12 @@ export function CronScheduleField({
                 disabled={disabled}
                 data-active={active ? 'true' : 'false'}
                 className={`cron-schedule-button ${styles.segmentButton}`}
-                onClick={() => selectPreset(preset.value)} style={{ background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)', color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)', fontWeight: active ? 700 : 600 }}
+                onClick={() => selectPreset(preset.value)}
+                style={{
+                  background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
+                  color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
+                  fontWeight: active ? 700 : 600,
+                }}
               >
                 {preset.label}
               </button>
@@ -139,7 +146,9 @@ export function CronScheduleField({
 
       {activePreset === 'weekly' ? (
         <div>
-          <Text as="span" size={10} weight={700} tone="muted" className={styles.sectionLabel}>{uiText('cron.schedule.day.of.week.a1c007')}</Text>
+          <Text as="span" size={10} weight={700} tone="muted" className={styles.sectionLabel}>
+            {uiText('cron.schedule.day.of.week.a1c007')}
+          </Text>
           <div role="group" aria-label={uiText('cron.schedule.day.of.week.a1c007')} className={styles.weekdayGrid}>
             {WEEKDAYS.map((day) => {
               const active = selectedDays.includes(day.value);
@@ -152,7 +161,13 @@ export function CronScheduleField({
                   disabled={disabled}
                   data-active={active ? 'true' : 'false'}
                   className={`cron-schedule-button ${styles.weekdayButton}`}
-                  onClick={() => toggleWeekday(day.value)} style={{ background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)', color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)', opacity: disabled ? 0.55 : 1, cursor: disabled ? 'not-allowed' : 'pointer' }}
+                  onClick={() => toggleWeekday(day.value)}
+                  style={{
+                    background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
+                    color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
+                    opacity: disabled ? 0.55 : 1,
+                    cursor: disabled ? 'not-allowed' : 'pointer',
+                  }}
                 >
                   {day.label}
                 </button>
@@ -164,7 +179,9 @@ export function CronScheduleField({
 
       {activePreset === 'monthly' ? (
         <div>
-          <Text as="span" size={10} weight={700} tone="muted" className={styles.sectionLabel}>{uiText('cron.schedule.day.of.month.a1c008')}</Text>
+          <Text as="span" size={10} weight={700} tone="muted" className={styles.sectionLabel}>
+            {uiText('cron.schedule.day.of.month.a1c008')}
+          </Text>
           <input
             type="number"
             min={1}
@@ -180,7 +197,9 @@ export function CronScheduleField({
 
       {activePreset !== 'custom' ? (
         <div>
-          <Text as="span" size={10} weight={700} tone="muted" className={styles.sectionLabel}>{uiText('cron.schedule.time.a1c009')}</Text>
+          <Text as="span" size={10} weight={700} tone="muted" className={styles.sectionLabel}>
+            {uiText('cron.schedule.time.a1c009')}
+          </Text>
           <div className={styles.timeRow}>
             <input
               type="text"
@@ -211,7 +230,9 @@ export function CronScheduleField({
         </div>
       ) : (
         <div>
-          <Text as="span" size={10} weight={700} tone="muted" className={styles.sectionLabel}>{uiText('console.cron.expression.required.88f0fd')}</Text>
+          <Text as="span" size={10} weight={700} tone="muted" className={styles.sectionLabel}>
+            {uiText('console.cron.expression.required.88f0fd')}
+          </Text>
           <input
             style={{
               ...fieldStyle,
@@ -230,7 +251,9 @@ export function CronScheduleField({
 
       {showTimezone ? (
         <div>
-          <Text as="span" size={10} weight={700} tone="muted" className={styles.sectionLabel}>{uiText('projects.timezone.a1b2cf')}</Text>
+          <Text as="span" size={10} weight={700} tone="muted" className={styles.sectionLabel}>
+            {uiText('projects.timezone.a1b2cf')}
+          </Text>
           <Panel as="div" tone="muted" radius={8} className={styles.timezoneRow}>
             <Icon name="Web" size="sm" className={styles.fieldIcon} />
             <input

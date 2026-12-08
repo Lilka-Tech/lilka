@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { Inline } from '@/client/lilka/components/ui/layout';
 import styles from './AcpDelegationReceiptsPanel.module.css';
 
 export function AcpDelegationReceiptsPanel(props: { projectId: string; callerId: string }) {
@@ -24,10 +24,7 @@ function ScopedReceiptsPanel({ projectId, callerId }: { projectId: string; calle
     },
   });
   return (
-    <section
-      aria-label={uiText('qa.acp.receipts.title')}
-      className={styles.section}
-    >
+    <section aria-label={uiText('qa.acp.receipts.title')} className={styles.section}>
       <div>
         <strong>{uiText('qa.acp.receipts.title')}</strong>{' '}
         <button type="button" onClick={() => void query.refetch()}>
@@ -37,10 +34,7 @@ function ScopedReceiptsPanel({ projectId, callerId }: { projectId: string; calle
       {query.error ? <p role="alert">{query.error.message}</p> : null}
       {query.isSuccess && !query.data?.items.length ? <p>{uiText('qa.acp.receipts.empty')}</p> : null}
       {query.data?.items.map((receipt) => (
-        <Inline
-          key={receipt.id}
-          gap={8} align="center" wrap
-        >
+        <Inline key={receipt.id} gap={8} align="center" wrap>
           <code title={receipt.id}>{receipt.id.slice(0, 12)}</code>
           <code title={uiText('qa.acp.receipts.runId')}>{receipt.runId}</code>
           <span title={uiText('qa.acp.receipts.targetIds')}>{receipt.targets.join(', ')}</span>

@@ -1,13 +1,14 @@
 import { type CSSProperties, useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EditorialPanel, EditorialScopeBar, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { getElectronAPI, isElectron } from '@/client/lilka/lib/electron';
 import { cn } from '@/client/lilka/lib/utils';
@@ -26,7 +27,6 @@ import {
 import { useSendRecordingToChat } from '../../hooks/useSendRecordingToChat';
 import { getRecordingPlaybackUrl } from '../../recordingUrls';
 import { globalRecordingSessionManager } from '../../state/globalRecordingSessionManager';
-import { Inline } from '@/client/lilka/components/ui/layout';
 
 const cardTitleStyle: CSSProperties = {
   fontSize: 13,

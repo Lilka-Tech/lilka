@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { t as uiText } from '@/client/lilka/i18n';
-import { trpc } from '@/client/lilka/service';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
+import { trpc } from '@/client/lilka/service';
 import styles from './ExecutionRecoveryTab.module.css';
 
 export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { includeUserContextLimit?: boolean } = {}) {
@@ -97,7 +97,9 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
             >
               {uiText('components.use.150.000.ffdd21')}
             </Button>
-            <Text as="span" size={12} tone="muted">tokens</Text>
+            <Text as="span" size={12} tone="muted">
+              tokens
+            </Text>
           </Inline>
         </Panel>
       ) : null}

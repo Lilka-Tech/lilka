@@ -43,7 +43,9 @@
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  transition: background 160ms ease, box-shadow 160ms ease;
+  transition:
+    background 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .switchThumb {

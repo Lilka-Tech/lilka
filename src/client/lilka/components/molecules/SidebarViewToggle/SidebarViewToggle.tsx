@@ -64,12 +64,7 @@ export function SidebarViewToggle({ view, onChange, counts }: SidebarViewToggleP
   };
 
   return (
-    <div
-      role="tablist"
-      aria-label={uiText('components.toggle.sidebar.view.dc2108')}
-      aria-orientation="vertical"
-      className={styles.tabList}
-    >
+    <div role="tablist" aria-label={uiText('components.toggle.sidebar.view.dc2108')} aria-orientation="vertical" className={styles.tabList}>
       {TABS.map((tab, index) => {
         const active = view === tab.id;
         const count = normalizeCount(counts?.[tab.id]);

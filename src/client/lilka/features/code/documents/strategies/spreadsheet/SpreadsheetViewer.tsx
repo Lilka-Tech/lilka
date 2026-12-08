@@ -4,8 +4,8 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
-import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { bookTypeForExtension, buildWorkbookBytes, columnLetter, type EditableSheet, formatCell, parseWorkbook } from '../../spreadsheet';
 import type { DocumentViewerProps } from '../../types';
 import { buildWorkspaceAssetUrl } from '../../useWorkspaceAssetUrl';
@@ -125,10 +125,7 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
         <Text as="span" tone="accent" className={styles.titleIcon}>
           <Icon name="Grid" size="sm" />
         </Text>
-        <Text
-          as="span" size={13} weight={600} className={styles.title}
-          title={ctx.descriptor.name}
-        >
+        <Text as="span" size={13} weight={600} className={styles.title} title={ctx.descriptor.name}>
           {ctx.descriptor.name}
         </Text>
         <div className={styles.modeToggle}>
@@ -225,7 +222,9 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
       {loading ? (
         <div className={styles.message}>{uiText('code.loading.spreadsheet.1cd2a5')}</div>
       ) : error ? (
-        <div className={styles.message} style={{ color: 'var(--lk-err)' }}>{error}</div>
+        <div className={styles.message} style={{ color: 'var(--lk-err)' }}>
+          {error}
+        </div>
       ) : !sheets || sheets.length === 0 ? (
         <div className={styles.message}>{uiText('code.this.spreadsheet.is.empty.58bbb8')}</div>
       ) : (

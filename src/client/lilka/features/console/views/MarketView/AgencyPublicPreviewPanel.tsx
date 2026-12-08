@@ -1,9 +1,9 @@
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyPublicPreview } from '@/server/lilka/marketplace-catalog/domain/agency-public-preview';
-import { Text } from '@/client/lilka/components/ui/text';
 import styles from './AgencyPublicPreviewPanel.module.css';
 
 export function AgencyPublicPreviewPanel({ catalogId, version }: { catalogId?: string; version?: string }) {
@@ -46,7 +46,9 @@ export function AgencyPublicWorkflow({ preview }: { preview: AgencyPublicPreview
         <dt>{uiText('console.declared.dependencies.and.capabilities.310d68')}</dt>
         <dd className={styles.metaValue}>{preview.requirements.join(', ') || unavailable}</dd>
       </dl>
-      <Text as="p" tone="muted" className={styles.hint}>{uiText('console.steps.and.relationships.declared.in.the.package.execution.may.ffcb87')}</Text>
+      <Text as="p" tone="muted" className={styles.hint}>
+        {uiText('console.steps.and.relationships.declared.in.the.package.execution.may.ffcb87')}
+      </Text>
       {preview.steps.length ? (
         <ol className={styles.steps}>
           {preview.steps.map((step, index) => (

@@ -9,8 +9,8 @@ import type { WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos
 import { uploadAttachments } from '../../uploadAttachments';
 import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from '../ChatComposer';
 import { MessagesList } from '../MessagesList';
-import { SubagentTopBar } from './SubagentTopBar';
 import styles from './SubagentPane.module.css';
+import { SubagentTopBar } from './SubagentTopBar';
 
 export interface SubagentPaneProps {
   conversation: ConversationResponse;
@@ -237,13 +237,7 @@ export function SubagentPane({
 
 export function SubagentPaneLoading() {
   return (
-    <Inline
-      role="status"
-      gap={8}
-      align="center"
-      justify="center"
-      className={styles.loading}
-    >
+    <Inline role="status" gap={8} align="center" justify="center" className={styles.loading}>
       <span>{uiText('subagents.pane.loading')}</span>
     </Inline>
   );

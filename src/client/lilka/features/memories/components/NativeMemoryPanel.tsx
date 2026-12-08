@@ -3,13 +3,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Grid } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { t } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { MemoryMigrationConflicts } from './MemoryMigrationConflicts';
 import { MemoryTree } from './MemoryTree';
-import { Grid } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 
 type Target = { scopeType: MemoryStoreScopeType; projectId: string | null };
 export function NativeMemoryPanel({ target, editable }: { target: Target; editable: boolean }) {

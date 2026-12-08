@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -13,7 +14,6 @@ import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelVi
 import { WorkPanelTopTabBar } from './WorkPanelTabBarPortal';
 import { useWorkAuxiliaryNavigation } from './workAuxiliaryNavigation';
 import { toWorkspaceSelectionInput } from './workspace-selection-input';
-import { Inline } from '@/client/lilka/components/ui/layout';
 
 export function WorkspaceChangesView({ projectId, showChangesOption = true }: { projectId: string; showChangesOption?: boolean }) {
   const utils = trpc.useUtils();

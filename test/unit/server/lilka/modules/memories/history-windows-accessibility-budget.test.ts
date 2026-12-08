@@ -1,8 +1,5 @@
 import { expect, it, mock } from 'bun:test';
-import {
-  buildPowerShellScript,
-  WindowsAccessibilityProvider,
-} from '@/server/lilka/tools/outbound/tools/system/computer-use/perception/windows-accessibility.provider';
+import { buildPowerShellScript, WindowsAccessibilityProvider } from '@/server/shared/accessibility/windows-accessibility.provider';
 
 it('bounds Windows UIA traversal, captures selector output and withholds incomplete tree output', async () => {
   const execute = mock(async (_file: string, _args: string[]) => ({ stdout: 'LILKA_AX_BUDGET_EXCEEDED\r\n', stderr: '' }));

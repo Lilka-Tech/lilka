@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { CreateToolGroupUseCase } from '../../domain/use-cases/create-tool-group.use-case';
+import { DeleteToolGroupUseCase } from '../../domain/use-cases/delete-tool-group.use-case';
 import { FindToolGroupBySlugUseCase } from '../../domain/use-cases/find-tool-group-by-slug.use-case';
+import { QueryToolGroupsUseCase } from '../../domain/use-cases/query-tool-groups.use-case';
 
 const GROUPS = [
   { name: 'User Hooks', slug: 'user_hooks', description: 'Automação global do usuário; exige concessão explícita', icon: 'user' },
@@ -33,12 +35,6 @@ const GROUPS = [
     slug: 'system',
     description: 'Ferramentas utilitárias do sistema',
     icon: 'terminal',
-  },
-  {
-    name: 'Computer Use',
-    slug: 'computer_use',
-    description: 'Ferramentas para perceber e operar a interface gráfica do computador',
-    icon: 'monitor',
   },
   {
     name: 'Work Browser',
@@ -103,6 +99,8 @@ export class ToolGroupsSeed {
   constructor(
     private readonly findToolGroupBySlugUseCase: FindToolGroupBySlugUseCase,
     private readonly createToolGroupUseCase: CreateToolGroupUseCase,
+    private readonly queryToolGroupsUseCase: QueryToolGroupsUseCase,
+    private readonly deleteToolGroupUseCase: DeleteToolGroupUseCase,
   ) {}
 
   async seedGroups(): Promise<void> {
@@ -111,6 +109,13 @@ export class ToolGroupsSeed {
       if (!existing) {
         await this.createToolGroupUseCase.execute(group);
       }
+    }
+    // Retire groups that no longer exist in code once they are empty. Groups
+    // holding custom or marketplace tools stay, since those rows outlive code.
+    const allowed = new Set(GROUPS.map((group) => group.slug));
+    for (const group of await this.queryToolGroupsUseCase.execute()) {
+      if (allowed.has(group.slug) || group.tools.length > 0) continue;
+      await this.deleteToolGroupUseCase.execute(group.id);
     }
   }
 }

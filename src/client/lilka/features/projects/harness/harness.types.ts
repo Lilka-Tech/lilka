@@ -1,5 +1,5 @@
 import { t as uiText } from '@/client/lilka/i18n';
-export type HarnessCategory = 'resources' | 'workshop' | 'settings';
+export type HarnessCategory = 'resources' | 'workshop';
 
 export interface HarnessCategoryConfig {
   id: HarnessCategory;
@@ -10,7 +10,6 @@ export interface HarnessCategoryConfig {
 export const HARNESS_CATEGORIES: HarnessCategoryConfig[] = [
   { id: 'resources', label: uiText('components.resources.fb7f24'), icon: 'Layers' },
   { id: 'workshop', label: 'Workshop', icon: 'Sparkles' },
-  { id: 'settings', label: uiText('chat.settings.cfe85a'), icon: 'Settings' },
 ];
 
 export interface HarnessSectionDef {
@@ -20,34 +19,109 @@ export interface HarnessSectionDef {
   category: HarnessCategory;
   /** Route segment appended after the category. */
   path: string;
+  /** Where this resource lives inside the project's portable `.agents/` root. */
+  sourcePath?: string;
 }
 
 export const HARNESS_SECTIONS: HarnessSectionDef[] = [
   // Resources
-  { id: 'agents', label: uiText('projects.linked.agents.1e2a03'), icon: 'Agents', category: 'resources', path: 'resources/agents' },
-  { id: 'agencies', label: uiText('projects.linked.agencies.d20415'), icon: 'Agency', category: 'resources', path: 'resources/agencies' },
-  { id: 'tasks', label: uiText('projects.tasks.and.runs.1c0514'), icon: 'Check', category: 'resources', path: 'resources/tasks' },
-  { id: 'conversations', label: uiText('components.conversations.86d0e6'), icon: 'Chat', category: 'resources', path: 'resources/conversations' },
-  { id: 'commands', label: uiText('components.commands.0c3e00'), icon: 'Terminal', category: 'resources', path: 'resources/commands' },
-  { id: 'memories', label: uiText('projects.memories.51bd01'), icon: 'Brain', category: 'resources', path: 'resources/memories' },
-  { id: 'skills', label: 'Skills', icon: 'Sparkles', category: 'resources', path: 'resources/skills' },
-  { id: 'tools', label: 'Tools', icon: 'Tool', category: 'resources', path: 'resources/tools' },
-  { id: 'knowledge', label: 'Knowledge', icon: 'Sparkles', category: 'resources', path: 'resources/knowledge' },
-  { id: 'secrets', label: uiText('secrets.harness.section.label.2b7e51'), icon: 'Lock', category: 'resources', path: 'resources/secrets' },
-  { id: 'recordings', label: uiText('components.recordings.af7ab8'), icon: 'PlayO', category: 'resources', path: 'resources/recordings' },
-  { id: 'triggers', label: 'Triggers', icon: 'Zap', category: 'resources', path: 'resources/triggers' },
-  { id: 'improvements', label: uiText('components.improvements.944ffb'), icon: 'Sparkles', category: 'resources', path: 'resources/improvements' },
+  {
+    id: 'agents',
+    label: uiText('projects.linked.agents.1e2a03'),
+    icon: 'Agents',
+    category: 'resources',
+    path: 'resources/agents',
+    sourcePath: '.agents/agents/',
+  },
+  {
+    id: 'agencies',
+    label: uiText('projects.linked.agencies.d20415'),
+    icon: 'Agency',
+    category: 'resources',
+    path: 'resources/agencies',
+    sourcePath: '.agents/agencies/',
+  },
+  { id: 'tasks', label: uiText('projects.tasks.and.runs.1c0514'), icon: 'Check', category: 'resources', path: 'resources/tasks', sourcePath: '.agents/tasks/' },
+  {
+    id: 'conversations',
+    label: uiText('components.conversations.86d0e6'),
+    icon: 'Chat',
+    category: 'resources',
+    path: 'resources/conversations',
+    sourcePath: '.agents/conversations/',
+  },
+  {
+    id: 'commands',
+    label: uiText('components.commands.0c3e00'),
+    icon: 'Terminal',
+    category: 'resources',
+    path: 'resources/commands',
+    sourcePath: '.agents/commands/',
+  },
+  {
+    id: 'memories',
+    label: uiText('projects.memories.51bd01'),
+    icon: 'Brain',
+    category: 'resources',
+    path: 'resources/memories',
+    sourcePath: '.agents/memories/',
+  },
+  { id: 'skills', label: 'Skills', icon: 'Sparkles', category: 'resources', path: 'resources/skills', sourcePath: '.agents/skills/' },
+  { id: 'tools', label: 'Tools', icon: 'Tool', category: 'resources', path: 'resources/tools', sourcePath: '.agents/tools/' },
+  { id: 'knowledge', label: 'Knowledge', icon: 'Sparkles', category: 'resources', path: 'resources/knowledge', sourcePath: '.agents/knowledge/' },
+  {
+    id: 'secrets',
+    label: uiText('secrets.harness.section.label.2b7e51'),
+    icon: 'Lock',
+    category: 'resources',
+    path: 'resources/secrets',
+    sourcePath: '.agents/.env',
+  },
+  {
+    id: 'recordings',
+    label: uiText('components.recordings.af7ab8'),
+    icon: 'PlayO',
+    category: 'resources',
+    path: 'resources/recordings',
+    sourcePath: '.agents/recordings/',
+  },
+  { id: 'triggers', label: 'Triggers', icon: 'Zap', category: 'resources', path: 'resources/triggers', sourcePath: '.agents/triggers/' },
+  {
+    id: 'improvements',
+    label: uiText('components.improvements.944ffb'),
+    icon: 'Sparkles',
+    category: 'resources',
+    path: 'resources/improvements',
+    sourcePath: '.agents/improvements/',
+  },
+  { id: 'general', label: uiText('chat.settings.cfe85a'), icon: 'Settings', category: 'resources', path: 'resources/general', sourcePath: '.agents/' },
 
   // Workshop
-  { id: 'workshop-agents', label: uiText('components.agents.9930c6'), icon: 'Agents', category: 'workshop', path: 'workshop/agents' },
-  { id: 'workshop-agencies', label: uiText('components.agencies.24a882'), icon: 'Agency', category: 'workshop', path: 'workshop/agencies' },
-  { id: 'workshop-commands', label: uiText('components.commands.0c3e00'), icon: 'Terminal', category: 'workshop', path: 'workshop/commands' },
-  { id: 'workshop-tools', label: 'Tools', icon: 'Tool', category: 'workshop', path: 'workshop/tools' },
-
-  // Settings
-  { id: 'general', label: uiText('chat.settings.cfe85a'), icon: 'Settings', category: 'settings', path: 'settings/general' },
-  { id: 'hooks', label: 'Hooks', icon: 'Bolt', category: 'settings', path: 'settings/hooks' },
-  { id: 'subscription', label: uiText('subscription.section.label.a1f200'), icon: 'Sparkles', category: 'settings', path: 'settings/subscription' },
+  {
+    id: 'workshop-agents',
+    label: uiText('components.agents.9930c6'),
+    icon: 'Agents',
+    category: 'workshop',
+    path: 'workshop/agents',
+    sourcePath: '.agents/agents/',
+  },
+  {
+    id: 'workshop-agencies',
+    label: uiText('components.agencies.24a882'),
+    icon: 'Agency',
+    category: 'workshop',
+    path: 'workshop/agencies',
+    sourcePath: '.agents/agencies/',
+  },
+  {
+    id: 'workshop-commands',
+    label: uiText('components.commands.0c3e00'),
+    icon: 'Terminal',
+    category: 'workshop',
+    path: 'workshop/commands',
+    sourcePath: '.agents/commands/',
+  },
+  { id: 'workshop-tools', label: 'Tools', icon: 'Tool', category: 'workshop', path: 'workshop/tools', sourcePath: '.agents/tools/' },
 ];
 
 export function getSectionsForCategory(category: HarnessCategory): HarnessSectionDef[] {
@@ -70,7 +144,6 @@ export function getCategoryForSection(sectionId: string): HarnessCategory | unde
 export function resolveHarnessCategoryFromPath(pathname: string): HarnessCategory {
   const pathAfterHarness = pathname.split('/harness/')[1] ?? 'resources/agents';
   if (pathAfterHarness.startsWith('workshop')) return 'workshop';
-  if (pathAfterHarness.startsWith('settings/')) return 'settings';
   const section = HARNESS_SECTIONS.find((s) => s.path === pathAfterHarness);
   return section?.category ?? 'resources';
 }

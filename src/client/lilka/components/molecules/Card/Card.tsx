@@ -27,12 +27,10 @@ export function Card({ title, subtitle, right, pad = true, children }: CardProps
       {title && (
         <div className={styles.header}>
           <div className={styles.headerText}>
-            <Text as="div" size={13} weight={600} className={styles.titleText}>{title}</Text>
-            {subtitle && (
-              <div className={styles.subtitle}>
-                {subtitle}
-              </div>
-            )}
+            <Text as="div" size={13} weight={600} className={styles.titleText}>
+              {title}
+            </Text>
+            {subtitle && <div className={styles.subtitle}>{subtitle}</div>}
           </div>
           {right && <div className={styles.rightSlot}>{right}</div>}
         </div>
@@ -79,7 +77,11 @@ export function CollapsibleCard({ defaultExpanded = true, right, children, pad =
           />
         </button>
         <button type="button" onClick={toggleExpanded} className={styles.titleButton}>
-          {title ? <Text as="div" size={13} weight={600} className={styles.titleText}>{title}</Text> : null}
+          {title ? (
+            <Text as="div" size={13} weight={600} className={styles.titleText}>
+              {title}
+            </Text>
+          ) : null}
           {subtitle ? (
             <div className={styles.subtitle} style={{ marginTop: title ? 2 : 0 }}>
               {subtitle}

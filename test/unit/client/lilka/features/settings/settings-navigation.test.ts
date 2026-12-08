@@ -11,9 +11,11 @@ describe('personal settings navigation', () => {
     for (const section of PERSONAL_SETTINGS_SECTIONS) expect(personalSettingsPath(section.id).startsWith('/projects?view=settings&section=')).toBe(true);
   });
 
-  it('contains account, private memory and personal preferences', () => {
-    expect(PERSONAL_SETTINGS_SECTIONS.map((section) => section.id)).toEqual(['account', 'appearance', 'notifications', 'memory', 'hooks']);
-    expect(isPersonalSettingsSection('memory')).toBe(true);
+  it('contains only the profile surfaces: account, appearance and notifications', () => {
+    expect(PERSONAL_SETTINGS_SECTIONS.map((section) => section.id)).toEqual(['account', 'appearance', 'notifications']);
+    // Memory and hooks are project/agent scoped, never profile settings.
+    expect(isPersonalSettingsSection('memory')).toBe(false);
+    expect(isPersonalSettingsSection('hooks')).toBe(false);
     expect(isPersonalSettingsSection('updates')).toBe(false);
   });
 

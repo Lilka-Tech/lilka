@@ -10,7 +10,6 @@ import { ShellCommandsToolsProvider } from '../tools/system/bash/shell-commands.
 import { AstGrepToolsProvider } from '../tools/system/code/ast-grep.tools';
 import { CodeToolsProvider } from '../tools/system/code/code.tools';
 import { CodeModeToolsProvider } from '../tools/system/code-mode/code-mode.tools';
-import { ComputerUseToolsProvider } from '../tools/system/computer-use/computer-use.tools';
 import { DirToolsProvider } from '../tools/system/filesystem/dir.tools';
 import { FileOpsToolsProvider } from '../tools/system/filesystem/file-ops.tools';
 import { FileReadToolsProvider } from '../tools/system/filesystem/file-read.tools';
@@ -44,7 +43,6 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
     private readonly gitToolsProvider: GitToolsProvider,
     private readonly shellToolsProvider: ShellToolsProvider,
     private readonly shellCommandsToolsProvider: ShellCommandsToolsProvider,
-    private readonly computerUseToolsProvider: ComputerUseToolsProvider,
     private readonly codeToolsProvider: CodeToolsProvider,
     private readonly astGrepToolsProvider: AstGrepToolsProvider,
     private readonly lspToolsProvider: LspToolsProvider,
@@ -67,7 +65,6 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
       ...this.fileWriteToolsProvider.build(),
       ...this.dirToolsProvider.build(),
       ...this.gitToolsProvider.build(),
-      ...this.computerUseToolsProvider.build(),
       ...(this.workBrowserToolsProvider?.build() ?? {}),
       ...this.codeToolsProvider.build(),
       ...this.astGrepToolsProvider.build(),

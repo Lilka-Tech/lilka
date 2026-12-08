@@ -69,7 +69,23 @@ export class ToolMetadataSyncSeed {
       }
     }
 
+    await this.pruneRetiredRegistryTools();
     this.validateRegistry();
+  }
+
+  /**
+   * Registry-owned tools that no longer exist in code are removed from SQLite,
+   * so a deleted feature cannot linger as a grantable capability. Custom and
+   * marketplace tools are owned by their catalog rows and are never pruned.
+   */
+  private async pruneRetiredRegistryTools(): Promise<void> {
+    const registered = new Set([...this.toolRegistry.values()].map((tool) => tool.name));
+    const persisted = await this.queryToolsUseCase.execute();
+    for (const tool of persisted) {
+      if (tool.source !== 'internal' || registered.has(tool.name)) continue;
+      await this.deleteToolUseCase.execute(tool.id);
+      this.logger.info(`Removed retired tool ${tool.name}`);
+    }
   }
 
   private validateRegistry(): void {

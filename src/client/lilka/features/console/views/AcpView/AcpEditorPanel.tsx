@@ -5,12 +5,12 @@ import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { consoleLabelStyle, consoleSectionBodyStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type AcpCatalogAgent, AcpCatalogGrid } from './AcpCatalogGrid';
 import { AcpConnectionChip, type AcpConnectStatus, providerConnectStatus } from './AcpConnectionChip';
-import { Inline } from '@/client/lilka/components/ui/layout';
 import styles from './AcpEditorPanel.module.css';
 
 export type AcpProvider = {
@@ -45,7 +45,6 @@ const emptyDraft = (): AcpDraft => ({
 });
 
 const sectionBodyStyle = consoleSectionBodyStyle;
-
 
 const labelTextStyle = consoleLabelStyle;
 
@@ -366,13 +365,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
                 <Icon name="ChevR" size="sm" style={{ transform: expandedErrorId === provider.id ? 'rotate(90deg)' : undefined }} />
                 {expandedErrorId === provider.id ? uiText('components.hide.log.22820b') : uiText('console.test.failed.view.log.3f12da')}
               </button>
-              {expandedErrorId === provider.id ? (
-                <pre
-                  className={styles.testErrorLog}
-                >
-                  {provider.lastTestError}
-                </pre>
-              ) : null}
+              {expandedErrorId === provider.id ? <pre className={styles.testErrorLog}>{provider.lastTestError}</pre> : null}
             </div>
           ) : null}
 

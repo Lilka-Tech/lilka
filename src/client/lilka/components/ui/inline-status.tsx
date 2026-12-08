@@ -62,7 +62,11 @@ export function InlineStatus({ tone = 'info', title, children, icon, role, compa
     >
       <Icon name={icon ?? config.icon} size="sm" className={styles.icon} />
       <span className={styles.body}>
-        {title ? <strong className={styles.title} style={{ color: config.fg }}>{title}</strong> : null}
+        {title ? (
+          <strong className={styles.title} style={{ color: config.fg }}>
+            {title}
+          </strong>
+        ) : null}
         {children}
       </span>
     </div>

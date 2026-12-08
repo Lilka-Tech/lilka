@@ -2,6 +2,8 @@ import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboar
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
+import { Stack } from '@/client/lilka/components/ui/layout';
+import { Text } from '@/client/lilka/components/ui/text';
 import { editorTabAddButtonStyleFor, editorTabStyle } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
 import { t as uiText } from '@/client/lilka/i18n';
 import { ResizableWorkSidePanel } from '../ResizableWorkSidePanel';
@@ -14,8 +16,6 @@ import { resolveWorkBrowserTabFavicon } from './workBrowserFavicon';
 import { type GuestProtection, guestProtectionReason, residentGuestIds } from './workBrowserGuestBudget';
 import { createDefaultWorkBrowserTabs, createWorkBrowserTab, readWorkBrowserTabs, type WorkBrowserTab, writeWorkBrowserTabs } from './workBrowserTabsStorage';
 import { workSidePanelToolbarStyle } from './workSidePanelToolbarStyle';
-import { Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 
 const DEFAULT_START_URL = 'https://www.google.com';
 

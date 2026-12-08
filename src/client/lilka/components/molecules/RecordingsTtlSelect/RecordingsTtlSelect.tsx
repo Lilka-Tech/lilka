@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { Stack } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
 import {
   decodeRecordingTtlValue,
@@ -8,7 +9,6 @@ import {
   type RecordingTtlUnit,
   type RecordingTtlValue,
 } from '@/client/lilka/lib/recordingsTtl';
-import { Stack } from '@/client/lilka/components/ui/layout';
 import styles from './RecordingsTtlSelect.module.css';
 
 export interface RecordingsTtlSelectProps {

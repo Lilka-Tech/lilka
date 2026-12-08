@@ -15,7 +15,9 @@ export function MediaViewer({ ctx }: DocumentViewerProps) {
     <div className={styles.wrap}>
       <div className={styles.toolbar} role="toolbar" aria-label={uiText('code.media.tools.35114f')}>
         <Icon name={isVideo ? 'Film' : 'Music'} size="sm" />
-        <Text as="span" size={12} tone="secondary" className={styles.title}>{ctx.descriptor.name}</Text>
+        <Text as="span" size={12} tone="secondary" className={styles.title}>
+          {ctx.descriptor.name}
+        </Text>
         <div className={styles.spacer} />
         <Button type="button" variant="ghost" size="sm" onClick={() => ctx.ai.attachToChat(ctx.descriptor.path)}>
           <Icon name="Sparkles" size="sm" /> {uiText('chat.add.to.chat.a253ae')}

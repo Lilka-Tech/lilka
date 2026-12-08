@@ -1,25 +1,27 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { FormSelect } from '@/client/lilka/components/molecules/FormField/FormSelect';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ContextNav } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
-import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Panel } from '@/client/lilka/components/ui/panel';
+import { Text } from '@/client/lilka/components/ui/text';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { AccountSignInSection, GoogleSignInButton, validateMockSignIn } from '@/client/lilka/features/account/SignInPanel';
 import { FileExplorerLayoutManager } from '@/client/lilka/features/appearance/FileExplorerLayoutManager';
 import { OwnershipChip } from '@/client/lilka/features/console/components/OwnershipChip';
 import { IconThemeManager, ThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
 import { BackgroundManager } from '@/client/lilka/features/console/views/AppearanceView/BackgroundManager';
-import { ScopedHookConfiguration } from '@/client/lilka/features/hooks';
-import { NativeMemoryWorkspace } from '@/client/lilka/features/memories/components/NativeMemoryWorkspace';
 import { isUiLanguage, setUiLanguage, UI_LANGUAGE, type UiLanguage, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ConversationPresentationSettings } from './ConversationPresentationSettings';
+import styles from './SettingsPage.module.css';
 import {
   DEFAULT_PERSONAL_SETTINGS_SECTION,
   isPersonalSettingsSection,
@@ -28,10 +30,6 @@ import {
   type PersonalSettingsSection,
   personalSettingsPath,
 } from './settings-navigation';
-import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
-import { Panel } from '@/client/lilka/components/ui/panel';
-import styles from './SettingsPage.module.css';
 
 function SettingsPanel({
   eyebrow,
@@ -52,13 +50,23 @@ function SettingsPanel({
       {hasHeader ? (
         <header className={styles.panelHeader}>
           <div className={styles.panelHeaderText}>
-            {eyebrow ? <Text as="span" size={10} weight={700} tone="subtle" className={styles.eyebrow}>{eyebrow}</Text> : null}
+            {eyebrow ? (
+              <Text as="span" size={10} weight={700} tone="subtle" className={styles.eyebrow}>
+                {eyebrow}
+              </Text>
+            ) : null}
             {title ? (
               <div className={styles.panelTitleRow}>
-                <Text as="h3" size={14} weight={600} className={styles.panelTitle}>{title}</Text>
+                <Text as="h3" size={14} weight={600} className={styles.panelTitle}>
+                  {title}
+                </Text>
               </div>
             ) : null}
-            {description ? <Text as="p" size={12} tone="secondary" leading={1.5} className={styles.panelDescription}>{description}</Text> : null}
+            {description ? (
+              <Text as="p" size={12} tone="secondary" leading={1.5} className={styles.panelDescription}>
+                {description}
+              </Text>
+            ) : null}
           </div>
         </header>
       ) : null}
@@ -105,6 +113,7 @@ export function SettingsContent({
         activeId={section}
         onSelect={(next) => handleSelect(next as PersonalSettingsSection)}
         ariaLabel={uiText('settings.personal.settings.50603a')}
+        variant="explorer"
       />
       <PersonalSection section={section} />
     </>
@@ -125,10 +134,6 @@ function PersonalSection({ section }: { section: PersonalSettingsSection }): Rea
       return <AppearanceSettings />;
     case 'notifications':
       return <NotificationSettings />;
-    case 'memory':
-      return <PersonalMemorySettings />;
-    case 'hooks':
-      return <PersonalHookSettings />;
   }
 }
 
@@ -277,8 +282,14 @@ function AccountProfileHero({ name, email, badge, cloudAccount }: { name: string
           {profileInitials(name)}
         </Text>
         <div className={styles.heroText}>
-          <Text as="div" size={15} weight={600} tone="default" leading={1.3}>{label}</Text>
-          {email ? <Text as="div" tone="muted" leading={1.4} size={12} className={styles.breakWord}>{email}</Text> : null}
+          <Text as="div" size={15} weight={600} tone="default" leading={1.3}>
+            {label}
+          </Text>
+          {email ? (
+            <Text as="div" tone="muted" leading={1.4} size={12} className={styles.breakWord}>
+              {email}
+            </Text>
+          ) : null}
           <div>
             <Chip tone={cloudAccount ? 'ok' : 'default'}>{badge}</Chip>
           </div>
@@ -451,7 +462,9 @@ function NotificationSettings() {
             <div className={styles.rowList}>
               {NOTIFICATION_OPTIONS.map(([key, label]) => (
                 <div key={key} className={styles.rowItem}>
-                  <Text as="span" size={13} weight={600} className={styles.rowItemTitle}>{label}</Text>
+                  <Text as="span" size={13} weight={600} className={styles.rowItemTitle}>
+                    {label}
+                  </Text>
                   <Toggle on={query.data[key]} disabled={update.isPending} ariaLabel={label} onChange={(checked) => update.mutate({ [key]: checked })} />
                 </div>
               ))}
@@ -460,42 +473,6 @@ function NotificationSettings() {
         )}
         {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
       </Stack>
-    </PersonalContent>
-  );
-}
-
-function PersonalMemorySettings() {
-  const auth = useAuth();
-  return (
-    <PersonalContent
-      title={uiText('console.my.memory.c4baca')}
-      description={uiText('settings.profile.and.private.memories.separate.from.any.project.dfee35')}
-      icon="Brain"
-    >
-      <Stack>
-        <InlineStatus compact tone={auth.isAuthenticated && !auth.isMockAuth ? 'success' : 'info'}>
-          {auth.isAuthenticated && !auth.isMockAuth
-            ? uiText('settings.connected.account.private.sync.enabled.f28320')
-            : uiText('settings.local.profile.available.offline.on.this.device.758971')}
-        </InlineStatus>
-        <NativeMemoryWorkspace mode="user" />
-      </Stack>
-    </PersonalContent>
-  );
-}
-
-function PersonalHookSettings() {
-  const settings = trpc.userSettingsRouter.queryUserSettings.useQuery();
-  return (
-    <PersonalContent title={uiText('settings.hooks.title')} description={uiText('hooks.scope.personalSettingsHelp')} icon="Bolt">
-      {settings.data?.id ? (
-        <ScopedHookConfiguration
-          owner={{
-            type: 'user',
-            id: settings.data.activeAccountId ?? settings.data.id,
-          }}
-        />
-      ) : null}
     </PersonalContent>
   );
 }

@@ -12,7 +12,6 @@ describe('Console navigation v2', () => {
     const system = CONSOLE_CATEGORIES.find((category) => category.id === 'system');
     expect(system?.sections.map((section) => [section.id, section.owner])).toEqual([
       ['usage', 'runtime'],
-      ['computer-use', 'device'],
       ['transcription', 'device'],
       ['execution', 'device'],
       ['updates', 'device'],

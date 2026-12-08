@@ -6,10 +6,10 @@ import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console/utils/agency-ui.helpers';
-import { t as uiText } from '@/client/lilka/i18n';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console/utils/agency-ui.helpers';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './RunColumn.module.css';
 
 export interface StepExecutionCardData {
@@ -93,10 +93,7 @@ function buildAgentStepTooltip(agentName: string | null, agentDescription: strin
 
 function CloudExecutionBadge() {
   return (
-    <Text
-      as="span" weight={700} tone="accent" className={styles.cloudBadge}
-      title="Lilka Cloud"
-    >
+    <Text as="span" weight={700} tone="accent" className={styles.cloudBadge} title="Lilka Cloud">
       <Icon name="Web" size="sm" className={styles.cloudBadgeIcon} />
       Cloud
     </Text>
@@ -133,11 +130,7 @@ export function RunColumn({ data, variant = 'full', columnRef, onOpenExecution, 
       {isMonitor ? (
         <div className={styles.monitorHeader}>
           <div className={styles.monitorHeaderRow}>
-            <Text
-              id={titleId}
-              as="div" weight={700} tone="default" className={styles.monitorTitle}
-              title={data.stepName}
-            >
+            <Text id={titleId} as="div" weight={700} tone="default" className={styles.monitorTitle} title={data.stepName}>
               {data.stepName}
             </Text>
             <AgentStepInfoButton agentName={data.agentName} agentDescription={data.agentDescription} />
@@ -146,19 +139,12 @@ export function RunColumn({ data, variant = 'full', columnRef, onOpenExecution, 
       ) : (
         <div className={styles.header}>
           <Inline align="center" gap={8}>
-            <Text
-              aria-hidden="true"
-              as="div" size={13} className={styles.avatar} style={{ background: color }}
-            >
+            <Text aria-hidden="true" as="div" size={13} className={styles.avatar} style={{ background: color }}>
               {avatar}
             </Text>
             <div className={styles.titleColumn}>
               <div className={styles.titleRow}>
-                <Text
-                  id={titleId}
-                  as="div" size={13} className={styles.title}
-                  title={data.stepName}
-                >
+                <Text id={titleId} as="div" size={13} className={styles.title} title={data.stepName}>
                   {data.stepName}
                 </Text>
                 <AgentStepInfoButton agentName={data.agentName} agentDescription={data.agentDescription} />
@@ -254,13 +240,12 @@ function GroupMembersSection({
           }}
         >
           <Dot status={STATUS_DOT[member.status]} ariaLabel={`Status ${member.status}`} />
-          <span
-            className={styles.groupMemberLabel}
-            title={member.taskLabel}
-          >
+          <span className={styles.groupMemberLabel} title={member.taskLabel}>
             {member.taskLabel}
           </span>
-          <Text as="span" size={10} tone="subtle" className={styles.groupMemberStep}>{member.stepName}</Text>
+          <Text as="span" size={10} tone="subtle" className={styles.groupMemberStep}>
+            {member.stepName}
+          </Text>
         </button>
       ))}
     </Stack>
@@ -312,10 +297,7 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
           }}
         >
           <Dot status={STATUS_DOT[data.status]} ariaLabel={`Status ${data.status}`} />
-          <span
-            className={styles.taskLabel}
-            title={data.taskLabel}
-          >
+          <span className={styles.taskLabel} title={data.taskLabel}>
             {data.taskLabel}
             {data.presentationDeferred && <small className={styles.deferredHint}>{uiText('chat.history.detail.open')}</small>}
           </span>
@@ -385,10 +367,7 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
               overflow: 'hidden',
             }}
           >
-            <span
-              title={data.error}
-              className={styles.errorText}
-            >
+            <span title={data.error} className={styles.errorText}>
               {data.error}
             </span>
           </InlineStatus>
@@ -500,11 +479,7 @@ export function TaskLaunchFlyAnimation({ text, from, to, onDone }: TaskLaunchFly
 
   return (
     <div style={style} aria-hidden="true">
-      <div
-        className={styles.flyCard}
-      >
-        {text}
-      </div>
+      <div className={styles.flyCard}>{text}</div>
     </div>
   );
 }

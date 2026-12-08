@@ -66,7 +66,6 @@ export interface ElectronAPI {
     capabilities?: import('@/server/shared/schemas/history-capture-capabilities').HistoryCaptureCapabilities;
   }>;
   getScreenAccess?: () => Promise<boolean>;
-  getSystemPermissions?: () => Promise<import('@/server/shared/schemas/system-permission-status').SystemPermissionSnapshot>;
   /** Must be set before getDisplayMedia() so the main process picks the right source. */
   setPendingDesktopCaptureSource?: (sourceId: string | null) => Promise<void>;
   injectCookies?: (input: BrowserCookieImportRequest) => Promise<{ success: boolean }>;
