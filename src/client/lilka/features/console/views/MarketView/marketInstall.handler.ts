@@ -38,6 +38,16 @@ export type MarketInstallDispatch = {
   saveTool: (input: { projectId?: string | null; artifact: Record<string, unknown>; approve: boolean }) => Promise<unknown>;
   savePack: (input: { projectId?: string | null; artifact: Record<string, unknown> }) => Promise<unknown>;
   installDotAgentsHook?: (input: { projectId: string; name: string; yaml: string }) => Promise<unknown>;
+  installHookBundle?: (input: {
+    projectId: string;
+    manifest: Record<string, unknown>;
+    files: Record<string, string>;
+    agentName?: string;
+    resolution?: 'compose' | 'override';
+    source?: string;
+  }) => Promise<unknown>;
+  /** Selected agent for a hook bundle binding (per-agent, inheriting the project scope). */
+  agentName?: string;
   projectId?: string | null;
 };
 
@@ -133,6 +143,21 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
       id: item.marketplaceCatalogId,
       version: item.marketplaceCatalogVersion,
     });
+    // A bundle package ships a manifest plus its hook files; the manifest is
+    // parsed server-side so the client never needs the YAML toolchain.
+    if (typeof packageJson.bundle === 'string') {
+      if (!dispatch.installHookBundle) throw new Error('Hook bundle installation is unavailable.');
+      const files = packageJson.bundleFiles as Record<string, string> | undefined;
+      const manifest = packageJson.bundleManifest as Record<string, unknown> | undefined;
+      if (!files || !manifest) throw new Error('Hook bundle package is incomplete.');
+      return dispatch.installHookBundle({
+        projectId: dispatch.projectId,
+        manifest,
+        files,
+        ...(dispatch.agentName ? { agentName: dispatch.agentName } : {}),
+        source: `marketplace:${item.marketplaceCatalogId}@${item.marketplaceCatalogVersion}`,
+      });
+    }
     const entries = Array.isArray(packageJson.hooks)
       ? packageJson.hooks
       : typeof packageJson.yaml === 'string'
