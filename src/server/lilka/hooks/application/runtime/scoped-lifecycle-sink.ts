@@ -1,11 +1,17 @@
+import { join } from 'node:path';
 import type { DataSource } from 'typeorm';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { GenerationRunHookDiagnosticsService } from '@/server/lilka/messages/domain/services/generation-run-hook-diagnostics.service';
 import { type EmittableLifecycleEvent, resolveEventName, type StableLifecycleSink } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
 import { IMPROVEMENT_MANAGER_AGENT_ID } from '@/server/shared/constants/improvement-manager.constants';
+import { DOTAGENTS_DIR } from '@/server/shared/dotagents';
+import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
 import type { HookEventName } from '@/server/shared/hooks';
 import { HookConfigurationRepository } from '../../domain/hook-configuration.repository';
 import { IdleSkillReviewService } from '../../domain/services/idle-skill-review.service';
+import { DotAgentsHookDefinitionSource } from '../../outbound/sources/dotagents-hook-definition.source';
 import { EffectiveHookPlanResolver, type HookPlanDefinition } from '../planning/effective-hook-plan-resolver';
 import type { DotAgentsDeferredTask, DotAgentsMemoryRuntimeContract, DotAgentsMemoryTaskExecutor } from './dotagents-memory-runtime.contract';
 import { type ActionExecutionResult, HookRuntimeCoordinator, type HookRuntimeEvent, type RuntimeAction } from './hook-runtime-coordinator';
@@ -28,6 +34,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
   private readonly resolver = new EffectiveHookPlanResolver();
   private readonly runtime = new HookRuntimeCoordinator();
   private readonly captured = new Map<string, Captured>();
+  private readonly dotAgentsSources = new Map<string, DotAgentsHookDefinitionSource>();
 
   constructor(
     private readonly dataSource: DataSource,
@@ -225,8 +232,32 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
   }
 
   private async capture(scope: Scope): Promise<Captured> {
-    const definitions = (await Promise.all((['user', 'project', 'agent'] as const).map((owner) => this.repository.listForOwner(owner, scope[owner])))).flat();
+    const definitions =
+      process.env.LILKA_HOOKS_FILE_SOURCE === 'true'
+        ? ((await this.fileDefinitions(scope)) as unknown as HookPlanDefinition[])
+        : (await Promise.all((['user', 'project', 'agent'] as const).map((owner) => this.repository.listForOwner(owner, scope[owner])))).flat();
     return { definitions: structuredClone(definitions), scope };
+  }
+
+  /** `.agents` is the source when the flag is on; one cached source per owner keeps the mtime cache warm. */
+  private async fileDefinitions(scope: Scope): Promise<unknown[]> {
+    const key = `${scope.user}:${scope.project}:${scope.agent}`;
+    let source = this.dotAgentsSources.get(key);
+    if (!source) {
+      source = new DotAgentsHookDefinitionSource({
+        roots: async () => {
+          const roots: Array<{ scope: 'user' | 'project'; root: string }> = [{ scope: 'user', root: resolveDotAgentsUserRoot() }];
+          const project = scope.project ? await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: scope.project as never }) : null;
+          if (project?.localFolderPath) roots.unshift({ scope: 'project', root: join(project.localFolderPath, DOTAGENTS_DIR) });
+          return roots;
+        },
+        owners: () => ({ user: scope.user, project: scope.project, agent: scope.agent }),
+        resolveAgent: async (name) => (await this.dataSource.getRepository(AgentEntity).findOne({ where: { name } }))?.id ?? null,
+      });
+      if (this.dotAgentsSources.size > 64) this.dotAgentsSources.clear();
+      this.dotAgentsSources.set(key, source);
+    }
+    return Promise.all((['user', 'project', 'agent'] as const).map((owner) => source.listForOwner(owner, scope[owner]))).then((items) => items.flat());
   }
 }
 
