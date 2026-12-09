@@ -153,6 +153,10 @@ export class HookConfigurationService {
       );
       await this.clearMigrationDiagnostics(current as never);
       await this.syncDotAgents(updated);
+      // A definition read from a YAML with a custom name is updated in place.
+      const source = await this.fileDefinition(id);
+      if (source?.sourcePath)
+        await this.dotagents?.overwriteHookFile(source.sourcePath, hookToPortableYaml(updated as never)).catch(() => undefined);
       return updated;
     } catch (error) {
       if (error instanceof HookRevisionConflictError) throw new ConflictException(error.message);
@@ -166,6 +170,8 @@ export class HookConfigurationService {
       await this.repository.deleteDefinition(id, expectedRevision);
       await this.clearMigrationDiagnostics(current as never);
       await this.dotagents?.removeHook(current as never).catch(() => undefined);
+      const source = await this.fileDefinition(id);
+      if (source?.sourcePath) await this.dotagents?.removeHookFile(source.sourcePath).catch(() => undefined);
     } catch (error) {
       if (error instanceof HookRevisionConflictError) throw new ConflictException(error.message);
       throw error;
@@ -359,6 +365,11 @@ export class HookConfigurationService {
     const records = await diagnostics.find({ where: { sourceKind: 'portable-project-hook', ownerId: definition.ownerId } });
     const ids = records.filter((row) => row.sourceId.startsWith(prefix)).map((row) => row.id);
     if (ids.length) await diagnostics.delete(ids);
+  }
+
+  /** The file-backed definition for an id, when `.agents` has one. */
+  private async fileDefinition(id: string): Promise<HookPlanDefinition | null> {
+    return this.dotagents ? this.dotagents.findDefinitionById(id).catch(() => null) : null;
   }
 
   private async owned(actorId: string, id: string) {
