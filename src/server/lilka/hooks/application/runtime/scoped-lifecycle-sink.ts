@@ -12,6 +12,7 @@ import type { HookEventName } from '@/server/shared/hooks';
 import { HookConfigurationRepository } from '../../domain/hook-configuration.repository';
 import { IdleSkillReviewService } from '../../domain/services/idle-skill-review.service';
 import { DotAgentsHookDefinitionSource } from '../../outbound/sources/dotagents-hook-definition.source';
+import { useFileHookSource } from './hook-source-policy';
 import { EffectiveHookPlanResolver, type HookPlanDefinition } from '../planning/effective-hook-plan-resolver';
 import type { DotAgentsDeferredTask, DotAgentsMemoryRuntimeContract, DotAgentsMemoryTaskExecutor } from './dotagents-memory-runtime.contract';
 import { type ActionExecutionResult, HookRuntimeCoordinator, type HookRuntimeEvent, type RuntimeAction } from './hook-runtime-coordinator';
@@ -232,25 +233,30 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
   }
 
   private async capture(scope: Scope): Promise<Captured> {
+    const fromFiles = useFileHookSource() ? await this.fileDefinitions(scope) : null;
     const definitions =
-      process.env.LILKA_HOOKS_FILE_SOURCE === 'true'
-        ? ((await this.fileDefinitions(scope)) as unknown as HookPlanDefinition[])
-        : (await Promise.all((['user', 'project', 'agent'] as const).map((owner) => this.repository.listForOwner(owner, scope[owner])))).flat();
-    return { definitions: structuredClone(definitions), scope };
+      fromFiles ??
+      (await Promise.all((['user', 'project', 'agent'] as const).map((owner) => this.repository.listForOwner(owner, scope[owner])))).flat();
+    return { definitions: structuredClone(definitions as HookPlanDefinition[]), scope };
   }
 
-  /** `.agents` is the source when the flag is on; one cached source per owner keeps the mtime cache warm. */
-  private async fileDefinitions(scope: Scope): Promise<unknown[]> {
+  /**
+   * Definitions from `.agents`. Returns null when the project has no workspace
+   * folder, so the caller keeps the SQLite projection instead of losing hooks.
+   * One cached source per owner keeps the mtime cache warm.
+   */
+  private async fileDefinitions(scope: Scope): Promise<unknown[] | null> {
+    const project = scope.project ? await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: scope.project as never }) : null;
+    if (!project?.localFolderPath) return null;
+    const projectRoot = join(project.localFolderPath, DOTAGENTS_DIR);
     const key = `${scope.user}:${scope.project}:${scope.agent}`;
     let source = this.dotAgentsSources.get(key);
     if (!source) {
       source = new DotAgentsHookDefinitionSource({
-        roots: async () => {
-          const roots: Array<{ scope: 'user' | 'project'; root: string }> = [{ scope: 'user', root: resolveDotAgentsUserRoot() }];
-          const project = scope.project ? await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: scope.project as never }) : null;
-          if (project?.localFolderPath) roots.unshift({ scope: 'project', root: join(project.localFolderPath, DOTAGENTS_DIR) });
-          return roots;
-        },
+        roots: async () => [
+          { scope: 'project', root: projectRoot },
+          { scope: 'user', root: resolveDotAgentsUserRoot() },
+        ],
         owners: () => ({ user: scope.user, project: scope.project, agent: scope.agent }),
         resolveAgent: async (name) => (await this.dataSource.getRepository(AgentEntity).findOne({ where: { name } }))?.id ?? null,
       });
