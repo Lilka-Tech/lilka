@@ -83,12 +83,18 @@ export class HookConfigurationService {
 
   async list(actorId: string, owner: HookDefinitionDraft['owner']) {
     await this.assertOwner(actorId, owner);
-    const persisted = await this.repository.listForOwner(owner.type, owner.id);
-    // `.agents` owns the definitions; SQLite only contributes rows that were
-    // not imported yet (legacy data during the transition).
-    const fromFiles = this.dotagents ? await this.dotagents.listOwnerDefinitions(owner).catch(() => []) : [];
+    return (await this.listEffective(owner.type, owner.id)) as unknown as Awaited<ReturnType<HookConfigurationRepository['listForOwner']>>;
+  }
+
+  /**
+   * `.agents` owns the definitions; SQLite only contributes rows that were not
+   * imported yet (legacy data during the transition).
+   */
+  private async listEffective(ownerType: HookDefinitionDraft['owner']['type'], ownerId: string): Promise<HookPlanDefinition[]> {
+    const persisted = await this.repository.listForOwner(ownerType, ownerId);
+    const fromFiles = this.dotagents ? await this.dotagents.listOwnerDefinitions({ type: ownerType, id: ownerId }).catch(() => []) : [];
     const fileIds = new Set(fromFiles.map((definition) => definition.id));
-    return [...fromFiles, ...persisted.filter((definition) => !fileIds.has(definition.id))] as unknown as typeof persisted;
+    return [...fromFiles, ...persisted.filter((definition) => !fileIds.has(definition.id))] as unknown as HookPlanDefinition[];
   }
 
   async create(actorId: string, draft: HookDefinitionDraft) {
@@ -201,8 +207,8 @@ export class HookConfigurationService {
       }
     }
     const definitions: HookPlanDefinition[] = (
-      await Promise.all((['user', 'project', 'agent'] as const).map((ownerType) => this.repository.listForOwner(ownerType, input.owners[ownerType])))
-    ).flat() as HookPlanDefinition[];
+      await Promise.all((['user', 'project', 'agent'] as const).map((ownerType) => this.listEffective(ownerType, input.owners[ownerType])))
+    ).flat();
     if (input.draft) {
       const replaced = input.replaceDefinitionId ? definitions.find((item) => item.id === input.replaceDefinitionId) : null;
       if (input.replaceDefinitionId && (!replaced || replaced.ownerType !== input.draft.owner.type || replaced.ownerId !== input.draft.owner.id)) {
