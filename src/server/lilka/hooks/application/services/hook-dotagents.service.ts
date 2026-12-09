@@ -30,6 +30,8 @@ import { HookActionGraphSchema } from '@/server/shared/hooks';
 import { HookDefinitionEntity } from '../../domain/entities/hook-definition.entity';
 import { HookConfigurationRepository } from '../../domain/hook-configuration.repository';
 import { resolveHookBindings } from '../planning/hook-binding-resolver';
+import type { HookPlanDefinition } from '../planning/effective-hook-plan-resolver';
+import { DotAgentsHookDefinitionSource } from '../../outbound/sources/dotagents-hook-definition.source';
 
 const HOOK_FILE_PATTERN = /^[a-z0-9][a-z0-9._-]{0,120}\.(?:yaml|yml)$/i;
 /** Package metadata lives next to the hooks but is not a hook definition. */
@@ -52,6 +54,7 @@ export type HookImportSummary = { imported: number; created: number; diagnostics
 @Injectable()
 export class HookDotAgentsService {
   private readonly repository: HookConfigurationRepository;
+  private readonly definitionSources = new Map<string, DotAgentsHookDefinitionSource>();
 
   constructor(@Optional() @InjectDataSource() private readonly dataSource?: DataSource) {
     this.repository = new HookConfigurationRepository(dataSource as DataSource);
@@ -128,6 +131,29 @@ export class HookDotAgentsService {
     const path = join(root, 'hooks', safeName);
     await writeAtomically(path, input.yaml);
     return path;
+  }
+
+  /** File-backed hook definitions owned by one scope, with UUID identities. */
+  async listOwnerDefinitions(owner: { type: 'user' | 'project' | 'agent'; id: string }): Promise<HookPlanDefinition[]> {
+    const key = `${owner.type}:${owner.id}`;
+    let source = this.definitionSources.get(key);
+    if (!source) {
+      const projectRoot = owner.type === 'user' ? null : await this.ownerRoot(owner);
+      source = new DotAgentsHookDefinitionSource({
+        roots: async () => [
+          ...(projectRoot ? [{ scope: 'project' as const, root: projectRoot }] : []),
+          { scope: 'user' as const, root: resolveDotAgentsUserRoot() },
+        ],
+        owners: () => ({
+          user: owner.type === 'user' ? owner.id : '',
+          project: owner.type === 'project' ? owner.id : '',
+          agent: owner.type === 'agent' ? owner.id : '',
+        }),
+      });
+      if (this.definitionSources.size > 64) this.definitionSources.clear();
+      this.definitionSources.set(key, source);
+    }
+    return source.listForOwner(owner.type, owner.id);
   }
 
   private async ownerRoot(owner: { type: 'user' | 'project' | 'agent'; id: string }): Promise<string> {

@@ -76,7 +76,12 @@ export class HookConfigurationService {
 
   async list(actorId: string, owner: HookDefinitionDraft['owner']) {
     await this.assertOwner(actorId, owner);
-    return this.repository.listForOwner(owner.type, owner.id);
+    const persisted = await this.repository.listForOwner(owner.type, owner.id);
+    // `.agents` owns the definitions; SQLite only contributes rows that were
+    // not imported yet (legacy data during the transition).
+    const fromFiles = this.dotagents ? await this.dotagents.listOwnerDefinitions(owner).catch(() => []) : [];
+    const fileIds = new Set(fromFiles.map((definition) => definition.id));
+    return [...fromFiles, ...persisted.filter((definition) => !fileIds.has(definition.id))] as unknown as typeof persisted;
   }
 
   async create(actorId: string, draft: HookDefinitionDraft) {
