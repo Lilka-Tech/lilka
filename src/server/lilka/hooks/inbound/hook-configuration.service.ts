@@ -71,6 +71,13 @@ export class HookConfigurationService {
   }
 
   async readDefinition(actorId: string, id: string) {
+    // `.agents` is the source for reads; mutation paths still resolve the
+    // SQLite row they update.
+    const fromFiles = this.dotagents ? await this.dotagents.findDefinitionById(id).catch(() => null) : null;
+    if (fromFiles) {
+      await this.assertOwner(actorId, { type: fromFiles.ownerType, id: fromFiles.ownerId });
+      return fromFiles as never;
+    }
     return this.owned(actorId, id);
   }
 
@@ -144,7 +151,7 @@ export class HookConfigurationService {
           revision: 1,
         })),
       );
-      await this.clearMigrationDiagnostics(current);
+      await this.clearMigrationDiagnostics(current as never);
       await this.syncDotAgents(updated);
       return updated;
     } catch (error) {
@@ -157,7 +164,7 @@ export class HookConfigurationService {
     const current = await this.owned(actorId, id);
     try {
       await this.repository.deleteDefinition(id, expectedRevision);
-      await this.clearMigrationDiagnostics(current);
+      await this.clearMigrationDiagnostics(current as never);
       await this.dotagents?.removeHook(current as never).catch(() => undefined);
     } catch (error) {
       if (error instanceof HookRevisionConflictError) throw new ConflictException(error.message);

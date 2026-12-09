@@ -12,6 +12,7 @@ import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.e
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import {
   type DotAgentsHookBindingsDocument,
+  DOTAGENTS_DIR,
   type DotAgentsHookBundleDocument,
   type DotAgentsHookLockPackage,
   type HookReferenceDescriber,
@@ -131,6 +132,25 @@ export class HookDotAgentsService {
     const path = join(root, 'hooks', safeName);
     await writeAtomically(path, input.yaml);
     return path;
+  }
+
+  /** Global scan across the user home and every project, for id-based reads. */
+  async findDefinitionById(id: string): Promise<HookPlanDefinition | null> {
+    if (!this.dataSource) return null;
+    const projects = await this.dataSource.getRepository(ProjectEntity).find();
+    const source = new DotAgentsHookDefinitionSource({
+      roots: async () => [
+        { scope: 'user', root: resolveDotAgentsUserRoot() },
+        ...projects.flatMap((project) =>
+          project.localFolderPath
+            ? [{ scope: 'project' as const, root: join(project.localFolderPath, DOTAGENTS_DIR), projectId: project.id }]
+            : [],
+        ),
+      ],
+      owners: () => ({ user: '', project: '', agent: '' }),
+      resolveAgent: async (name) => (await this.dataSource?.getRepository(AgentEntity).findOne({ where: { name } }))?.id ?? null,
+    });
+    return source.findDefinition(id);
   }
 
   /** File-backed hook definitions owned by one scope, with UUID identities. */
