@@ -15,6 +15,7 @@ import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.e
 import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
 import { SkillScriptService } from '@/server/lilka/skills/domain/services/skill-script.service';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
+import { hookToPortableYaml, type PortableHookDefinitionRecord, portableHookName } from '@/server/shared/dotagents';
 import { HookActionConfigSchema, HookActionGraphSchema, type HookEventName } from '@/server/shared/hooks';
 import type { UUID } from '@/server/shared/types/uuid';
 import { HookDotAgentsService } from '../application/services/hook-dotagents.service';
@@ -326,8 +327,16 @@ export class HookConfigurationService {
   }
 
   /** DB is authoritative for the runtime; the YAML projection is best-effort after commit. */
+  /** Mirrors every CRUD write into the owner's `.agents/hooks` YAML (user, project or agent). */
   private async syncDotAgents(definition: unknown): Promise<void> {
-    await this.dotagents?.exportHook(definition as never).catch(() => undefined);
+    const record = definition as PortableHookDefinitionRecord;
+    await this.dotagents
+      ?.writeOwnerHook({
+        owner: { type: record.ownerType, id: record.ownerId },
+        name: `${portableHookName(record)}.yaml`,
+        yaml: hookToPortableYaml(record),
+      })
+      .catch(() => undefined);
   }
 
   private async clearMigrationDiagnostics(definition: { id: string; ownerId: string; migrationSource: { kind: string; id: string } | null }) {

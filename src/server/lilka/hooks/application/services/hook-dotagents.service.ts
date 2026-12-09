@@ -80,9 +80,8 @@ export class HookDotAgentsService {
   }
 
   async removeHook(definition: PortableHookDefinitionRecord): Promise<void> {
-    const projectId = await this.projectIdForOwner(definition.ownerType, definition.ownerId);
-    if (!projectId) return;
-    const root = await this.projectRoot(projectId);
+    const root = await this.ownerRoot({ type: definition.ownerType, id: definition.ownerId }).catch(() => null);
+    if (!root) return;
     await unlink(join(root, 'hooks', this.hookFileName(definition))).catch(() => undefined);
   }
 
