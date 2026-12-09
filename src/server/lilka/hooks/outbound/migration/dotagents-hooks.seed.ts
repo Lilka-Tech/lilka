@@ -22,8 +22,7 @@ export class DotAgentsHooksSeed {
     const userOwnerId = (await this.dataSource.getRepository(ProjectEntity).find())[0]?.ownerId ?? null;
     try {
       const user = await this.hooks.importUserScope({ userOwnerId });
-      if (user.diagnostics.length > 0)
-        console.error(JSON.stringify({ event: 'lilka-dotagents-hooks-invalid', scope: 'user', diagnostics: user.diagnostics }));
+      if (user.diagnostics.length > 0) console.error(JSON.stringify({ event: 'lilka-dotagents-hooks-invalid', scope: 'user', diagnostics: user.diagnostics }));
     } catch (error) {
       console.error(
         JSON.stringify({
@@ -36,6 +35,10 @@ export class DotAgentsHooksSeed {
     const projects = await this.dataSource.getRepository(ProjectEntity).find();
     for (const project of projects) {
       try {
+        // First run: publish the code-defined defaults to `.agents` once. Later
+        // boots only import, so YAML edits and deletions stay authoritative.
+        const installed = await this.hooks.exportIfUninitialized(project.id);
+        if (installed) console.log(JSON.stringify({ event: 'lilka-dotagents-hooks-installed', projectId: project.id, exported: installed.exported }));
         const result = await this.hooks.importAll(project.id, { userOwnerId: project.ownerId ?? null });
         if (result.diagnostics.length > 0) {
           console.error(

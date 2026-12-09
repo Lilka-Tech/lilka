@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
@@ -132,6 +132,27 @@ agents:
       [composedAgentId]: ['agent-bundle/audit', 'project-bundle/audit'],
       [overridingAgentId]: ['agent-bundle/audit'],
     });
+  });
+
+  it('installs the SQLite defaults into .agents once, then leaves YAML authoritative', async () => {
+    const workspace = await mkdtemp(join(tmpdir(), 'lilka-hook-install-'));
+    const projectId = randomUUID();
+    try {
+      await db.getRepository(ProjectEntity).save({ id: projectId, name: 'Install project', ownerId: userId, localFolderPath: workspace });
+      await service.importPortable({ projectId, name: 'legacy.yaml', yaml: hookYaml('legacy-hook'), userOwnerId: userId });
+
+      expect(await service.exportIfUninitialized(projectId)).toEqual({ exported: 1 });
+      expect(await readFile(join(workspace, '.agents', 'hooks', 'legacy.yaml'), 'utf8')).toContain('event: tool_calling_after');
+      // The directory now exists: later boots never resurrect a deleted file.
+      expect(await service.exportIfUninitialized(projectId)).toBeNull();
+
+      const before = await db.getRepository(HookDefinitionEntity).count();
+      const imported = await service.importAll(projectId, { userOwnerId: userId });
+      expect(imported.diagnostics).toEqual([]);
+      expect(await db.getRepository(HookDefinitionEntity).count()).toBe(before);
+    } finally {
+      await rm(workspace, { recursive: true, force: true });
+    }
   });
 
   it('reports a bundle that is bound but not installed', async () => {
