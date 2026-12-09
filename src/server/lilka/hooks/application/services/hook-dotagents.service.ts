@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -322,6 +322,36 @@ export class HookDotAgentsService {
     const files: HookDotAgentsFile[] = [];
     for (const definition of definitions) files.push(await this.exportHook(definition as PortableHookDefinitionRecord));
     return { exported: files.length, files };
+  }
+
+  /**
+   * First-run install: when a project has no `.agents/hooks` directory yet, every
+   * SQLite-owned definition (project and its agents) is written to YAML once.
+   * Afterwards the YAML is the source and this returns null, so later edits and
+   * deletions are never resurrected.
+   */
+  async exportIfUninitialized(projectId: string): Promise<{ exported: number } | null> {
+    if (!this.dataSource) return null;
+    const root = await this.projectRoot(projectId);
+    if (
+      await access(join(root, 'hooks'))
+        .then(() => true)
+        .catch(() => false)
+    )
+      return null;
+    let exported = 0;
+    for (const definition of await this.repository.listForOwner('project', projectId)) {
+      await this.exportHook(definition as PortableHookDefinitionRecord);
+      exported += 1;
+    }
+    const agents = await this.dataSource.getRepository(AgentEntity).find({ where: { scopeProjectId: projectId as never } });
+    for (const agent of agents) {
+      for (const definition of await this.repository.listForOwner('agent', agent.id)) {
+        await this.exportHook(definition as PortableHookDefinitionRecord);
+        exported += 1;
+      }
+    }
+    return { exported };
   }
 
   /** Read a hook definition from SQLite and write its current YAML projection. */
