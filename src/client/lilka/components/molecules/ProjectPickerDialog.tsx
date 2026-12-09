@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Dialog } from '@/client/lilka/components/ui/dialog';
@@ -20,6 +20,8 @@ export interface ProjectPickerDialogProps {
   onClose: () => void;
   /** When true the dialog is in a pending state (e.g. copying). */
   isPending?: boolean;
+  /** Optional extra controls rendered below the project list. */
+  extra?: ReactNode;
 }
 
 export function ProjectPickerDialog({
@@ -32,6 +34,7 @@ export function ProjectPickerDialog({
   globalDescription = 'Disponível para todos os projetos em ~/.agents',
   onClose,
   isPending = false,
+  extra,
 }: ProjectPickerDialogProps) {
   const { projects, isLoading } = useProjects();
   const [selectedId, setSelectedId] = useState<string | null>(allowGlobal ? GLOBAL_SCOPE_SENTINEL : null);
@@ -140,6 +143,7 @@ export function ProjectPickerDialog({
           </button>
         ))}
       </div>
+      {extra}
     </Dialog>
   );
 }

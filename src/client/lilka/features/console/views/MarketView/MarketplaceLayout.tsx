@@ -185,6 +185,9 @@ export function MarketplaceLayout() {
   const downloadPackage = trpc.marketplaceCatalogRouter.downloadMarketplacePackage.useMutation();
   const installGitPlugin = trpc.marketplaceCatalogRouter.installGitPlugin.useMutation();
   const installDotAgentsHook = trpc.hookConfigurationRouter.writeDotAgentsHook.useMutation();
+  const installHookBundle = trpc.hookConfigurationRouter.installHookBundle.useMutation();
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
+  const [hookInstallAgent, setHookInstallAgent] = useState('');
   const installationsQuery = trpc.marketplaceCatalogRouter.listMarketplaceInstallations.useQuery(undefined, { staleTime: 30_000 });
   const recordInstallation = trpc.marketplaceCatalogRouter.recordMarketplaceInstallation.useMutation();
   const forgetInstallation = trpc.marketplaceCatalogRouter.forgetMarketplaceInstallation.useMutation();
@@ -653,6 +656,8 @@ export function MarketplaceLayout() {
       downloadPackage: (input) => downloadPackage.mutateAsync(input),
       installGitPlugin: (input) => installGitPlugin.mutateAsync(input),
       installDotAgentsHook: (input) => installDotAgentsHook.mutateAsync(input),
+      installHookBundle: (input) => installHookBundle.mutateAsync(input),
+      agentName: hookInstallAgent || undefined,
       installOfficialPack: (input) => installOfficialPack.mutateAsync(input),
       saveTool: (input) => saveMarketplaceTool.mutateAsync(input as never),
       savePack: (input) => saveMarketplacePack.mutateAsync(input as never),
@@ -890,6 +895,25 @@ export function MarketplaceLayout() {
             onSelect={handleProjectPickerSelect}
             onClose={() => setPendingInstallItem(null)}
             isPending={Boolean(installingItemId)}
+            extra={
+              pendingInstallItem.type === 'hook' ? (
+                <label style={{ display: 'grid', gap: 6, marginTop: 12 }}>
+                  <span style={{ fontSize: 12, opacity: 0.7 }}>Vincular a um agente (opcional; herda o projeto)</span>
+                  <select
+                    value={hookInstallAgent}
+                    onChange={(event) => setHookInstallAgent(event.target.value)}
+                    style={{ padding: '6px 8px', borderRadius: 6, border: '1px solid var(--lk-border)', background: 'var(--lk-bg-2)', color: 'inherit' }}
+                  >
+                    <option value="">Escopo do projeto</option>
+                    {(agentsQuery.data ?? []).map((agent) => (
+                      <option key={agent.id} value={agent.name}>
+                        {agent.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : undefined
+            }
           />
         )}
         <ConfirmDialog
