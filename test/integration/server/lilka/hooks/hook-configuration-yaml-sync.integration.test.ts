@@ -7,7 +7,7 @@ import { DataSource } from 'typeorm';
 import { HookDotAgentsService } from '@/server/lilka/hooks/application/services/hook-dotagents.service';
 import { HookConfigurationService } from '@/server/lilka/hooks/inbound/hook-configuration.service';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { portableHookName } from '@/server/shared/dotagents';
+import { parseHookYaml, portableHookName } from '@/server/shared/dotagents';
 import { LILKA_SQLITE_ENTITIES } from '../../../../shared/lilka-sqlite-test-db';
 
 let db: DataSource;
@@ -72,6 +72,9 @@ it('keeps the owner YAML in sync on create, update and delete', async () => {
 
   const updated = await service.update(userId, created.id, created.revision, { ...draft(), order: 7 } as never);
   expect(await readFile(path, 'utf8')).toContain('order: 7');
+  // The YAML carries the same revision the API returns, so a file-backed read
+  // can continue the optimistic-concurrency chain.
+  expect((parseHookYaml(await readFile(path, 'utf8')) as { revision?: number }).revision).toBe(updated.revision);
 
   await service.delete(userId, created.id, updated.revision);
   await expect(readFile(path, 'utf8')).rejects.toThrow();
