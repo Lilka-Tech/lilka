@@ -590,6 +590,8 @@ export const DotAgentsHookActionSchema = z.discriminatedUnion('kind', [
       cwd: z.enum(['project', 'workspace']).default('project'),
       timeout_ms: z.number().int().min(1).max(3_600_000).default(30_000),
       output_limit: z.number().int().min(1).max(10_000_000).default(1_000_000),
+      /** Optional stdin payload (e.g. the JSON event a harness hook expects). */
+      input: z.string().max(100_000).default(''),
     })
     .passthrough(),
   z

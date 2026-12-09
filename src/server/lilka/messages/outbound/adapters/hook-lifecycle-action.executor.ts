@@ -218,12 +218,14 @@ export class HookLifecycleActionExecutor {
   ): Promise<ActionExecutionResult> {
     const cwd = (await this.worktrees.listProjectWorktrees(scope.project)).workspacePath;
     const sandbox = this.safety.sandboxProcess(cwd);
+    const stdin = this.resolveHookTemplate(config.inputTemplate, event, state);
     const result = await ExecHelper.execFile(sandbox.shell, [...sandbox.args, ...config.argv], {
       cwd,
       timeout: config.timeoutMs,
       maxBuffer: config.outputLimit,
       abortSignal: event.signal,
       env: { ...process.env, ...sandbox.env },
+      ...(stdin ? { stdin } : {}),
     });
     if (result.exitCode !== 0) throw new Error('HOOK_PROCESS_NON_ZERO_EXIT');
     return {};
@@ -539,12 +541,33 @@ export class HookLifecycleActionExecutor {
 
   private resolveHookTemplate(template: string, event: EmittableLifecycleEvent, state: Record<string, unknown>): string {
     const context = state.context as { query?: string } | undefined;
-    return resolveAgentPromptTemplate(String(template), {
+    // `{{event.json}}` is a value placeholder for harness hooks that expect the
+    // event payload on stdin. It is serialized first so JSON escaping is safe.
+    const eventJson = JSON.stringify({
+      hook_event_name: event.eventName ?? resolveEventName(event.boundary, event.phase, event) ?? null,
+      boundary: event.boundary,
+      phase: event.phase,
+      trigger: event.trigger ?? null,
+      operation_kind: event.operationKind ?? null,
+      tool_name: event.toolName ?? null,
+      tool_status: event.toolStatus ?? null,
+      conversation_id: event.conversationId ?? null,
+      project_id: event.projectId ?? null,
+      agent_id: event.agentId ?? null,
+      task_id: event.taskId ?? null,
+      run_id: event.runId ?? event.operationId ?? null,
+      prompt: context?.query ?? null,
+    });
+    // Resolve through a brace-free placeholder: the JSON payload itself ends
+    // with `}}`, which the prompt-template validator would reject.
+    const placeholder = '__LILKA_EVENT_JSON__';
+    const resolved = resolveAgentPromptTemplate(String(template).replaceAll('{{event.json}}', placeholder), {
       name: event.eventName ?? resolveEventName(event.boundary, event.phase, event) ?? '',
       prompt: context?.query,
       toolOutput: state.toolOutput,
       conversationId: event.conversationId,
     });
+    return resolved.replaceAll(placeholder, eventJson);
   }
 
   private agentPrompt(template: string, event: EmittableLifecycleEvent, state: Record<string, unknown>): string {

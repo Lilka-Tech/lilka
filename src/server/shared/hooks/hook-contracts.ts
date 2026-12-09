@@ -107,6 +107,8 @@ export const HookActionConfigSchema = z.discriminatedUnion('kind', [
       cwd: z.enum(['project', 'workspace']),
       timeoutMs: z.number().int().min(1).max(3_600_000),
       outputLimit: z.number().int().min(1).max(10_000_000),
+      /** Optional stdin payload (e.g. the JSON event a harness hook expects). */
+      inputTemplate: TemplateSchema.default(''),
     })
     .strict(),
   z

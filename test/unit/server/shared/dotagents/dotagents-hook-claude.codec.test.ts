@@ -92,6 +92,7 @@ describe('claudeHooksToDotAgents', () => {
         cwd: 'project',
         timeout_ms: 60_000,
         output_limit: 1_000_000,
+        input: '{{event.json}}',
       });
       expect(steps[1]?.action).toMatchObject({ argv: ['sh', '-c', 'echo two'], timeout_ms: 12_500 });
     });
