@@ -31,6 +31,8 @@ import { HookConfigurationRepository } from '../../domain/hook-configuration.rep
 import { resolveHookBindings } from '../planning/hook-binding-resolver';
 
 const HOOK_FILE_PATTERN = /^[a-z0-9][a-z0-9._-]{0,120}\.(?:yaml|yml)$/i;
+/** Package metadata lives next to the hooks but is not a hook definition. */
+const HOOK_METADATA_FILES = new Set(['bindings.yaml', 'hooks.lock.yaml']);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export interface HookDotAgentsFile {
@@ -93,7 +95,7 @@ export class HookDotAgentsService {
     const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
     const files: HookDotAgentsFile[] = [];
     for (const entry of entries) {
-      if (!entry.isFile() || !HOOK_FILE_PATTERN.test(entry.name)) continue;
+      if (!entry.isFile() || !HOOK_FILE_PATTERN.test(entry.name) || HOOK_METADATA_FILES.has(entry.name)) continue;
       const path = join(directory, entry.name);
       files.push({ name: entry.name, path, yaml: await readFile(path, 'utf8') });
     }

@@ -12,7 +12,7 @@ import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-
 import { NativePluginService } from '@/server/lilka/plugins/application/services/native-plugin.service';
 import { PluginAgentBindingEntity } from '@/server/lilka/plugins/domain/entities/plugin-agent-binding.entity';
 import { PluginComponentEntity } from '@/server/lilka/plugins/domain/entities/plugin-component.entity';
-import { EnsureDefaultProjectUseCase } from '@/server/lilka/projects/domain/use-cases/ensure-default-project.use-case';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { SkillFilesystemContract } from '@/server/lilka/skills/domain/contracts/skill-filesystem.contract';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { createTestApp, modules } from '../setup';
@@ -28,7 +28,8 @@ beforeAll(async () => {
   ({ app } = await createTestApp([modules.plugins, modules.projects]));
   (app.get(SkillFilesystemContract) as any).skillsDir = skillsRoot;
   plugins = app.get(NativePluginService);
-  const project = await app.get(EnsureDefaultProjectUseCase).execute();
+  const projects = app.get(DataSource).getRepository(ProjectEntity);
+  const project = (await projects.find())[0] ?? (await projects.save({ name: 'Native plugin hook fixture' }));
   projectId = project.id;
 });
 
