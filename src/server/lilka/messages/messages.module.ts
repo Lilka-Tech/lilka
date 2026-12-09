@@ -14,6 +14,7 @@ import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-fil
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { SessionReadCache } from '@/server/lilka/hooks/application/runtime/session-read-cache';
+import { DotAgentsHookTransformRegistry } from '@/server/lilka/hooks/application/services/dotagents-hook-transform.registry';
 import { IdleSkillReviewService } from '@/server/lilka/hooks/domain/services/idle-skill-review.service';
 import { ProjectHookDefaultsService } from '@/server/lilka/hooks/domain/services/project-hook-defaults.service';
 import { HooksModule } from '@/server/lilka/hooks/hooks.module';
@@ -229,6 +230,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     GoalFileService,
     GoalCommandService,
     HookLifecycleActionExecutor,
+    DotAgentsHookTransformRegistry,
     HookLifecycleTraceWriter,
     SessionReadCache,
     DotAgentsMemoryHookRuntime,

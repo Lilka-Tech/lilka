@@ -1,42 +1,34 @@
 import { ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import cron from 'node-cron';
+import type { DataSource, Repository } from 'typeorm';
+import { z } from 'zod';
 import { QueryAcpProvidersUseCase } from '@/server/lilka/acps/domain/use-cases/query-acp-providers.use-case';
 import { UpdateAcpProviderUseCase } from '@/server/lilka/acps/domain/use-cases/update-acp-provider.use-case';
 import { toAcpProviderResponse, UpdateAcpProviderSchema } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
-import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
-import { LspContract } from '@/server/lilka/lsp/domain/contracts/lsp.contract';
-import { LspEntity } from '@/server/lilka/lsp/domain/entities/lsp.entity';
-import { LspAdapter } from '@/server/lilka/lsp/outbound/adapters/lsp.adapter';
-import { ExecuteSkillCatalogScriptUseCase } from '@/server/lilka/skills/domain/use-cases/execute-skill-catalog-script.use-case';
-import { ReadSkillCatalogFileUseCase } from '@/server/lilka/skills/domain/use-cases/read-skill-catalog-file.use-case';
-import { SearchSkillCatalogUseCase } from '@/server/lilka/skills/domain/use-cases/search-skill-catalog.use-case';
-import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import type { DataSource, Repository } from 'typeorm';
-import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
-import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
-import { CreateImprovementProposalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-proposal.use-case';
-import { HookActionConfigSchema } from '@/server/shared/hooks';
-import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
+import { ConversationProcessingService } from '@/server/lilka/agencies/application/services/conversation-processing.service';
 import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { DeleteAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/delete-agency.use-case';
 import { QueryAgenciesUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agencies.use-case';
-import { z } from 'zod';
-import { ConversationProcessingService } from '@/server/lilka/agencies/application/services/conversation-processing.service';
+import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
+import { UpdateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/update-agency.use-case';
 import { GiveToolCallPermissionUseCase } from '@/server/lilka/agents/capabilities/application/use-cases/give-tool-call-permission.use-case';
 import { RemoveToolCallPermissionUseCase } from '@/server/lilka/agents/capabilities/domain/use-cases/remove-tool-call-permission.use-case';
-import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
-import { SkillGroupService } from '@/server/lilka/skills/domain/services/skill-group.service';
-import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
-import { DeleteSkillWithFileUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill-with-file.use-case';
-import { QuerySkillByIdUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-id.use-case';
-import { QuerySkillsUseCase } from '@/server/lilka/skills/domain/use-cases/query-skills.use-case';
-import { UpdateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/update-skill.use-case';
-import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
-import { DotAgentsAgentCapabilityService } from './dotagents-agent-capability.service';
-import { DotAgentsConversationCapabilityService } from './dotagents-conversation-capability.service';
-import { DotAgentsKnowledgeCapabilityService } from './dotagents-knowledge-capability.service';
-import { DotAgentsTaskCapabilityService } from './dotagents-task-capability.service';
-import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
+import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
+import { CreateCommandUseCase } from '@/server/lilka/commands/domain/use-cases/create-command.use-case';
+import { DeleteCommandUseCase } from '@/server/lilka/commands/domain/use-cases/delete-command.use-case';
+import { QueryCommandByIdUseCase } from '@/server/lilka/commands/domain/use-cases/query-command-by-id.use-case';
+import { QueryCommandsUseCase } from '@/server/lilka/commands/domain/use-cases/query-commands.use-case';
+import { UpdateCommandUseCase } from '@/server/lilka/commands/domain/use-cases/update-command.use-case';
+import { QueryCommandByIdSchema, UpdateCommandSchema } from '@/server/lilka/commands/inbound/dtos/command.dto';
+import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { QueryGoalUseCase } from '@/server/lilka/goals/domain/use-cases/query-goal.use-case';
+import { UpdateGoalStatusUseCase } from '@/server/lilka/goals/domain/use-cases/update-goal-status.use-case';
+import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
+import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
+import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
 import {
   HookExecutionInputSchema,
   HookIdInputSchema,
@@ -44,45 +36,14 @@ import {
   HookOwnerInputSchema,
   HookPreviewInputSchema,
 } from '@/server/lilka/hooks/inbound/dtos/hook-configuration.dto';
-import cron from 'node-cron';
-import { QueryGoalUseCase } from '@/server/lilka/goals/domain/use-cases/query-goal.use-case';
-import { MemoryEngineEvolutionService } from '@/server/lilka/improvements/domain/services/memory-engine-evolution.service';
-import { CurationAuthoritySchema } from '@/server/lilka/memories/domain/history.types';
-import { MemoryBackendKind, type MemoryStoreScope, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
-import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
-import { MemoryCurationAuditService } from '@/server/lilka/memories/domain/services/memory-curation-audit.service';
-import { MemoryReconciliationRequiredError } from '@/server/lilka/memories/domain/services/memory-reconciliation-required.error';
-import { provenanceRecordRead } from '@/server/lilka/memories/domain/services/provenance-record-read';
-import { assertProvenanceSourceSnapshot } from '@/server/lilka/memories/domain/services/provenance-source-snapshot';
-import { MemoryOperationPolicyError } from '@/server/lilka/memories/domain/services/memory-mcp-tool-policy.service';
-import { MemoryProviderArgumentsError } from '@/server/lilka/memories/domain/services/scoped-memory-mcp-gateway.service';
-import { MemoryCandidateService } from '@/server/lilka/memories/domain/services/memory-candidate.service';
-import { MemoryEngineMaintenanceService } from '@/server/lilka/memories/domain/services/memory-engine-maintenance.service';
-import { DotAgentsMemoryFilesService } from '@/server/lilka/memories/domain/services/dotagents-memory-files.service';
-import { DotAgentsMemoryScopeService } from '@/server/lilka/memories/domain/services/dotagents-memory-scope.service';
+import { HookConfigurationService } from '@/server/lilka/hooks/inbound/hook-configuration.service';
+import { agencyImprovementVersion } from '@/server/lilka/improvements/domain/services/improvement-target-version';
 import { LearningSignalService } from '@/server/lilka/improvements/domain/services/learning-signal.service';
-import { NativeMemoryMigrationService } from '@/server/lilka/memories/domain/services/native-memory-migration.service';
-import { NativeMemoryStoreService } from '@/server/lilka/memories/domain/services/native-memory-store.service';
-import { ScopedMemoryMcpGateway } from '@/server/lilka/memories/domain/services/scoped-memory-mcp-gateway.service';
-import { MemoryEngineRetrievalService } from '@/server/lilka/memories/domain/services/memory-engine-retrieval.service';
-import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
-import { CurationSourceAccessService } from '@/server/lilka/memories/domain/services/curation-source-access.service';
-import { HistoryReassessmentService } from '@/server/lilka/memories/domain/services/history-reassessment.service';
-import { HistoryCurationService } from '@/server/lilka/memories/domain/services/history-curation.service';
-import { MemoryEngineAccessService } from '@/server/lilka/memories/domain/services/memory-engine-access.service';
-import { MemoryEngineStoreService } from '@/server/lilka/memories/domain/services/memory-engine-store.service';
-import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
-import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
-import { DeleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/delete-trigger.use-case';
-import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
-import { UpdateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/update-trigger.use-case';
-import {
-  CreateTriggerSchema,
-  MutationDeleteTriggerInput,
-  toTriggerResponse,
-  UpdateTriggerSchema,
-} from '@/server/lilka/triggers/inbound/dtos/trigger.dto';
-import { UpdateGoalStatusUseCase } from '@/server/lilka/goals/domain/use-cases/update-goal-status.use-case';
+import { MemoryEngineEvolutionService } from '@/server/lilka/improvements/domain/services/memory-engine-evolution.service';
+import { CreateImprovementProposalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-proposal.use-case';
+import { LspContract } from '@/server/lilka/lsp/domain/contracts/lsp.contract';
+import { LspEntity } from '@/server/lilka/lsp/domain/entities/lsp.entity';
+import { LspAdapter } from '@/server/lilka/lsp/outbound/adapters/lsp.adapter';
 import { ConnectMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/connect-mcp.use-case';
 import { CreateMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/create-mcp.use-case';
 import { DeleteMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/delete-mcp.use-case';
@@ -90,25 +51,28 @@ import { DisconnectMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/disco
 import { QueryMcpByIdUseCase } from '@/server/lilka/mcps/domain/use-cases/query-mcp-by-id.use-case';
 import { QueryMcpsUseCase } from '@/server/lilka/mcps/domain/use-cases/query-mcps.use-case';
 import { UpdateMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/update-mcp.use-case';
-import { HookConfigurationService } from '@/server/lilka/hooks/inbound/hook-configuration.service';
-import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
-import { UpdateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/update-agency.use-case';
-import { agencyImprovementVersion } from '@/server/lilka/improvements/domain/services/improvement-target-version';
-import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
-import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
-import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
-import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
-import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
-import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
-import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
-import { CreateCommandUseCase } from '@/server/lilka/commands/domain/use-cases/create-command.use-case';
-import { DeleteCommandUseCase } from '@/server/lilka/commands/domain/use-cases/delete-command.use-case';
-import { QueryCommandByIdUseCase } from '@/server/lilka/commands/domain/use-cases/query-command-by-id.use-case';
-import { QueryCommandsUseCase } from '@/server/lilka/commands/domain/use-cases/query-commands.use-case';
-import { UpdateCommandUseCase } from '@/server/lilka/commands/domain/use-cases/update-command.use-case';
-import { QueryCommandByIdSchema, UpdateCommandSchema } from '@/server/lilka/commands/inbound/dtos/command.dto';
-import { RemoteAdministrationService } from '../../outbound/remote/remote-administration.service';
+import { CurationAuthoritySchema } from '@/server/lilka/memories/domain/history.types';
+import { MemoryBackendKind, type MemoryStoreScope, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
+import { CurationSourceAccessService } from '@/server/lilka/memories/domain/services/curation-source-access.service';
+import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
+import { DotAgentsMemoryFilesService } from '@/server/lilka/memories/domain/services/dotagents-memory-files.service';
+import { DotAgentsMemoryScopeService } from '@/server/lilka/memories/domain/services/dotagents-memory-scope.service';
+import { HistoryCurationService } from '@/server/lilka/memories/domain/services/history-curation.service';
+import { HistoryReassessmentService } from '@/server/lilka/memories/domain/services/history-reassessment.service';
+import { MemoryCandidateService } from '@/server/lilka/memories/domain/services/memory-candidate.service';
+import { MemoryCurationAuditService } from '@/server/lilka/memories/domain/services/memory-curation-audit.service';
+import { MemoryEngineAccessService } from '@/server/lilka/memories/domain/services/memory-engine-access.service';
+import { MemoryEngineMaintenanceService } from '@/server/lilka/memories/domain/services/memory-engine-maintenance.service';
+import { MemoryEngineRetrievalService } from '@/server/lilka/memories/domain/services/memory-engine-retrieval.service';
+import { MemoryEngineStoreService } from '@/server/lilka/memories/domain/services/memory-engine-store.service';
+import { MemoryOperationPolicyError } from '@/server/lilka/memories/domain/services/memory-mcp-tool-policy.service';
+import { MemoryReconciliationRequiredError } from '@/server/lilka/memories/domain/services/memory-reconciliation-required.error';
+import { NativeMemoryMigrationService } from '@/server/lilka/memories/domain/services/native-memory-migration.service';
+import { NativeMemoryStoreService } from '@/server/lilka/memories/domain/services/native-memory-store.service';
+import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
+import { provenanceRecordRead } from '@/server/lilka/memories/domain/services/provenance-record-read';
+import { assertProvenanceSourceSnapshot } from '@/server/lilka/memories/domain/services/provenance-source-snapshot';
+import { MemoryProviderArgumentsError, ScopedMemoryMcpGateway } from '@/server/lilka/memories/domain/services/scoped-memory-mcp-gateway.service';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { DeleteModelUseCase } from '@/server/lilka/models/domain/use-cases/delete-model.use-case';
 import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
@@ -116,13 +80,8 @@ import { UpdateModelUseCase } from '@/server/lilka/models/domain/use-cases/updat
 import { CreateModelSchema, DeleteModelSchema, UpdateModelSchema } from '@/server/lilka/models/inbound/dtos/model.dto';
 import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
 import { QueryNotificationsUseCase } from '@/server/lilka/notifications/domain/use-cases/query-notifications.use-case';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { CloneLocalProjectUseCase } from '@/server/lilka/projects/domain/use-cases/clone-local-project.use-case';
-import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
-import { DeleteStepUseCase } from '@/server/lilka/steps/domain/use-cases/delete-step.use-case';
-import { QueryStepByIdUseCase } from '@/server/lilka/steps/domain/use-cases/query-step-by-id.use-case';
-import { QueryStepsByAgencyUseCase } from '@/server/lilka/steps/domain/use-cases/query-steps-by-agency.use-case';
-import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
-import { CreateStepSchema, UpdateStepSchema } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from '@/server/lilka/projects/domain/use-cases/delete-project.use-case';
 import { LinkAgencyToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agency-to-project.use-case';
@@ -132,12 +91,50 @@ import { UnlinkAgencyFromProjectUseCase } from '@/server/lilka/projects/domain/u
 import { UnlinkAgentFromProjectUseCase } from '@/server/lilka/projects/domain/use-cases/unlink-agent-from-project.use-case';
 import { UpdateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/update-project.use-case';
 import { QueryProvidersUseCase } from '@/server/lilka/providers/domain/use-cases/query-providers.use-case';
-import { WorkspaceToolsMappers } from '../../outbound/tools/workspace-mappers';
+import { SkillGroupService } from '@/server/lilka/skills/domain/services/skill-group.service';
+import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
+import { DeleteSkillWithFileUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill-with-file.use-case';
+import { ExecuteSkillCatalogScriptUseCase } from '@/server/lilka/skills/domain/use-cases/execute-skill-catalog-script.use-case';
+import { QuerySkillByIdUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-id.use-case';
+import { QuerySkillsUseCase } from '@/server/lilka/skills/domain/use-cases/query-skills.use-case';
+import { ReadSkillCatalogFileUseCase } from '@/server/lilka/skills/domain/use-cases/read-skill-catalog-file.use-case';
+import { SearchSkillCatalogUseCase } from '@/server/lilka/skills/domain/use-cases/search-skill-catalog.use-case';
+import { UpdateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/update-skill.use-case';
+import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
+import { DeleteStepUseCase } from '@/server/lilka/steps/domain/use-cases/delete-step.use-case';
+import { QueryStepByIdUseCase } from '@/server/lilka/steps/domain/use-cases/query-step-by-id.use-case';
+import { QueryStepsByAgencyUseCase } from '@/server/lilka/steps/domain/use-cases/query-steps-by-agency.use-case';
+import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
+import { CreateStepSchema, UpdateStepSchema } from '@/server/lilka/steps/inbound/dtos/steps.dto';
+import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
+import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
+import { DeleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/delete-trigger.use-case';
+import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
+import { UpdateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/update-trigger.use-case';
+import { CreateTriggerSchema, MutationDeleteTriggerInput, toTriggerResponse, UpdateTriggerSchema } from '@/server/lilka/triggers/inbound/dtos/trigger.dto';
+import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
+import { LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
+import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { HookActionConfigSchema } from '@/server/shared/hooks';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
+import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import { WorkBrowserPort } from '../../domain/contracts/work-browser.port';
 import { BackgroundProcessRegistry } from '../../domain/services/background-process-registry.service';
 import { OfficeConversionService } from '../../domain/services/office-conversion.service';
+import type { ToolExecutionScope } from '../../domain/types/tool.types';
+import { RemoteAdministrationService } from '../../outbound/remote/remote-administration.service';
+import { WorkspaceToolsMappers } from '../../outbound/tools/workspace-mappers';
+import { DotAgentsAgentCapabilityService } from './dotagents-agent-capability.service';
+import { DotAgentsCodeModeCapabilityService } from './dotagents-code-mode-capability.service';
+import { DotAgentsConversationCapabilityService } from './dotagents-conversation-capability.service';
+import { DotAgentsKnowledgeCapabilityService } from './dotagents-knowledge-capability.service';
+import { DotAgentsSubagentCapabilityService } from './dotagents-subagent-capability.service';
+import { DotAgentsTaskCapabilityService } from './dotagents-task-capability.service';
 import { TranscriptionService } from './transcription.service';
 
 /**
@@ -261,6 +258,8 @@ export class DotAgentsCapabilityService {
     private readonly taskCapability: DotAgentsTaskCapabilityService,
     private readonly conversationCapability: DotAgentsConversationCapabilityService,
     private readonly knowledgeCapability: DotAgentsKnowledgeCapabilityService,
+    private readonly subagentCapability: DotAgentsSubagentCapabilityService,
+    private readonly codeModeCapability: DotAgentsCodeModeCapabilityService,
     private readonly reassessment: HistoryReassessmentService,
     private readonly engineRetrieval: MemoryEngineRetrievalService,
     private readonly engineMaintenance: MemoryEngineMaintenanceService,
@@ -276,7 +275,7 @@ export class DotAgentsCapabilityService {
     @Optional() private readonly curationSources?: CurationSourceAccessService,
   ) {}
 
-  build(capabilities: string[]): Record<string, unknown> {
+  build(capabilities: string[], scope?: ToolExecutionScope): Record<string, unknown> {
     const granted = new Set(capabilities);
     const api: Record<string, unknown> = {};
     if (granted.has('skills')) {
@@ -535,6 +534,8 @@ export class DotAgentsCapabilityService {
         },
       };
     }
+    if (granted.has('subagents')) api.subagents = this.subagentCapability.build(scope);
+    if (granted.has('code_mode')) api.code_mode = this.codeModeCapability.build(scope);
     if (granted.has('agents')) api.agents = this.agentCapability.build();
     if (granted.has('tasks')) api.tasks = this.taskCapability.build();
     if (granted.has('conversations')) api.conversations = this.conversationCapability.build();
@@ -563,7 +564,14 @@ export class DotAgentsCapabilityService {
         },
         groups: async () =>
           (await this.skillGroups.findAll()).map((group) => ({ id: group.id, name: group.name, description: group.description, icon: group.icon })),
-        create: async (input: { name: string; description: string; groupId?: string; content?: string; files?: Array<{ path: string; content: string }>; projectId?: string | null }) => {
+        create: async (input: {
+          name: string;
+          description: string;
+          groupId?: string;
+          content?: string;
+          files?: Array<{ path: string; content: string }>;
+          projectId?: string | null;
+        }) => {
           const [skill, error] = await this.createSkill.execute({
             name: input.name,
             description: input.description,
@@ -612,8 +620,7 @@ export class DotAgentsCapabilityService {
           const conversationId = (task.triggerExecution as { source?: { conversationId?: string } } | undefined)?.source?.conversationId;
           return { agencyId: task.agencyId ?? null, conversationId: conversationId ?? null, projectId: task.projectId ?? null };
         },
-        process: (input: { agencyId: string; conversationId: string; projectId: string }) =>
-          this.conversationProcessing.run({ ...input, automatic: true }),
+        process: (input: { agencyId: string; conversationId: string; projectId: string }) => this.conversationProcessing.run({ ...input, automatic: true }),
       };
     }
     if (granted.has('mcps')) {
@@ -623,7 +630,10 @@ export class DotAgentsCapabilityService {
           const mcp = await this.createMcp.execute(input as never);
           return { id: mcp.id, name: mcp.name };
         },
-        update: async (id: string, input: { name?: string; transport?: string; command?: string; args?: string[]; url?: string; envData?: Record<string, string> }) => {
+        update: async (
+          id: string,
+          input: { name?: string; transport?: string; command?: string; args?: string[]; url?: string; envData?: Record<string, string> },
+        ) => {
           const mcp = await this.updateMcp.execute(id as never, input as never);
           return { id: mcp.id, name: mcp.name };
         },
@@ -665,8 +675,7 @@ export class DotAgentsCapabilityService {
 
   private assertTriggerTypeAndCron(input: { type?: string; cronExpression?: string | null }): void {
     if (input.type !== undefined && !TRIGGER_TOOL_TYPES.includes(input.type)) throw new Error('Invalid trigger type: ' + input.type);
-    if (input.cronExpression != null && !cron.validate(input.cronExpression))
-      throw new Error('Invalid cron expression: "' + input.cronExpression + '"');
+    if (input.cronExpression != null && !cron.validate(input.cronExpression)) throw new Error('Invalid cron expression: "' + input.cronExpression + '"');
   }
 
   private async createProjectTrigger(projectId: string, input: Record<string, unknown>): Promise<{ id: string }> {
@@ -856,7 +865,9 @@ export class DotAgentsCapabilityService {
       if (target.privateEvidence) await this.curationSources!.recordProviderReadFailure(taskId);
       if (target.privateEvidence && error instanceof MemoryOperationPolicyError) throw new Error(error.safeGuidance);
       if (target.privateEvidence && error instanceof MemoryProviderArgumentsError)
-        throw new Error('Invalid provider arguments. Discover this exact operation and supply its required fields inside arguments. Do not repeat the same invalid call.');
+        throw new Error(
+          'Invalid provider arguments. Discover this exact operation and supply its required fields inside arguments. Do not repeat the same invalid call.',
+        );
       if (target.privateEvidence) throw new Error('Private curation provider operation failed; consult batch reconciliation status');
       throw error;
     }
@@ -896,8 +907,11 @@ export class DotAgentsCapabilityService {
       } catch (error) {
         if (target.privateEvidence && error instanceof MemoryOperationPolicyError) throw new Error(error.safeGuidance);
         if (target.privateEvidence && error instanceof MemoryProviderArgumentsError)
-          throw new Error('Invalid provider arguments. Discover this exact operation and supply its required fields inside arguments. Do not repeat the same invalid call.');
-        if (target.privateEvidence) throw new MemoryReconciliationRequiredError('Private curation provider operation failed; consult batch reconciliation status');
+          throw new Error(
+            'Invalid provider arguments. Discover this exact operation and supply its required fields inside arguments. Do not repeat the same invalid call.',
+          );
+        if (target.privateEvidence)
+          throw new MemoryReconciliationRequiredError('Private curation provider operation failed; consult batch reconciliation status');
         throw error;
       }
     };
@@ -1018,7 +1032,8 @@ export class DotAgentsCapabilityService {
         const root = candidate.knowledgeScope === 'personal' ? (userRoot ?? projectRoot) : (projectRoot ?? userRoot);
         if (!root) continue;
         const operation = candidate.operation?.type ?? 'create';
-        const text = 'candidate:' + (candidate.kind ?? 'context') + ' ' + operation + ' :: ' + (candidate.title ?? 'untitled') + ' :: ' + (candidate.reason ?? '');
+        const text =
+          'candidate:' + (candidate.kind ?? 'context') + ' ' + operation + ' :: ' + (candidate.title ?? 'untitled') + ' :: ' + (candidate.reason ?? '');
         await this.dotAgentsFiles.appendFact({ scopeRoot: root, text, userName: root === projectRoot ? userName : null });
         written += 1;
       }
@@ -1097,8 +1112,7 @@ export class DotAgentsCapabilityService {
       }
       case 'preview_effective_hooks':
       case 'simulate_hook_draft': {
-        const schema =
-          name === 'simulate_hook_draft' ? HookPreviewInputSchema.extend({ draft: HookMutationInputSchema.shape.draft }) : HookPreviewInputSchema;
+        const schema = name === 'simulate_hook_draft' ? HookPreviewInputSchema.extend({ draft: HookMutationInputSchema.shape.draft }) : HookPreviewInputSchema;
         const value = schema.parse(input);
         if (value.owners.user !== actor) throw new Error('HOOK_OWNER_FORBIDDEN');
         if (value.owners.project !== projectId) throw new Error('HOOK_PROJECT_SCOPE_FORBIDDEN');
@@ -1270,7 +1284,14 @@ export class DotAgentsCapabilityService {
         return (await this.queryStepsByAgency.execute(String(input.agencyId))).map((step) => this.workspaceMappers.mapStepSummary(step));
       case 'create_step': {
         const step = await this.createStep.execute(publicInput as never);
-        return { success: true, entity: 'step', action: 'created', id: step.id, name: step.name, navigateTo: { panel: 'AGENCY_DETAIL', agencyId: input.agencyId } };
+        return {
+          success: true,
+          entity: 'step',
+          action: 'created',
+          id: step.id,
+          name: step.name,
+          navigateTo: { panel: 'AGENCY_DETAIL', agencyId: input.agencyId },
+        };
       }
       case 'create_parallel_step':
         return this.createParallelStep(input);
@@ -1315,7 +1336,14 @@ export class DotAgentsCapabilityService {
       allowedNextStepIds: input.allowedNextStepIds as string[] | undefined,
     });
     await this.updateStep.execute({ id: parent.id, parallelTasks: tasks } as never);
-    return { success: true, entity: 'step', action: 'created', id: parent.id, name: parent.name, navigateTo: { panel: 'AGENCY_DETAIL', agencyId: input.agencyId } };
+    return {
+      success: true,
+      entity: 'step',
+      action: 'created',
+      id: parent.id,
+      name: parent.name,
+      navigateTo: { panel: 'AGENCY_DETAIL', agencyId: input.agencyId },
+    };
   }
 
   private async addParallelBranch(input: Record<string, unknown>): Promise<unknown> {

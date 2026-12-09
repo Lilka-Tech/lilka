@@ -17,6 +17,22 @@ export class DotAgentsHooksSeed {
   ) {}
 
   async runBootstrap(): Promise<void> {
+    // The user home is the shared layer: agent-bound bundles and loose YAML that
+    // every project sees. It is imported once, before the project scopes.
+    const userOwnerId = (await this.dataSource.getRepository(ProjectEntity).find())[0]?.ownerId ?? null;
+    try {
+      const user = await this.hooks.importUserScope({ userOwnerId });
+      if (user.diagnostics.length > 0)
+        console.error(JSON.stringify({ event: 'lilka-dotagents-hooks-invalid', scope: 'user', diagnostics: user.diagnostics }));
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          event: 'lilka-dotagents-hooks-import-failed',
+          scope: 'user',
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
     const projects = await this.dataSource.getRepository(ProjectEntity).find();
     for (const project of projects) {
       try {

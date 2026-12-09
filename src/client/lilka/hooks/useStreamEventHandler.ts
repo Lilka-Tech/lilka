@@ -202,6 +202,8 @@ function toToolCallState(toolCall: StreamUiToolCall): ToolCallState {
     args: toolCall.rawInput ?? toolCall.input,
     result: toolCall.rawOutput ?? toolCall.out,
     status: toolCall.out === undefined ? 'calling' : 'done',
+    ...(toolCall.children?.length ? { children: toolCall.children.map((child) => ({ ...child })) } : {}),
+    ...(toolCall.logs?.length ? { logs: [...toolCall.logs] } : {}),
   };
 }
 

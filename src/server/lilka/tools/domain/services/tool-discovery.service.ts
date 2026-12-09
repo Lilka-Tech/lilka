@@ -85,7 +85,10 @@ export class ToolDiscoveryService {
     context?: ToolDiscoveryExecuteContext,
   ): Promise<unknown> {
     this.logger.debug(`input=name="${name}", args=${summarizeToolArgs(args)}, permissions=${permissions.length}`);
-    if (isStreamInterceptedToolName(name)) {
+    const tool = context?.customTools?.get(name) ?? this.resolve(name);
+    // A stream-intercepted verb keeps the native interceptor only while no
+    // DotAgents bridge provides a real executor for it.
+    if (isStreamInterceptedToolName(name) && !tool?.execute) {
       if (!permissions.includes(name)) {
         this.logger.debug(`completed`);
         return { error: `Permission denied for tool "${name}"` };
@@ -129,7 +132,6 @@ export class ToolDiscoveryService {
       return result;
     }
 
-    const tool = context?.customTools?.get(name) ?? this.resolve(name);
     if (tool && tool.group !== MCP_TOOL_GROUP) {
       if (!permissions.includes(name)) {
         this.logger.debug(`completed`);
@@ -237,6 +239,16 @@ export class ToolDiscoveryService {
       return this.workspaceDispatcher.getSchema(name);
     }
     return this.toolRegistry.get(name) ?? null;
+  }
+
+  /** True when the catalog has a real executor for `name` (a DotAgents bridge, for example). */
+  hasExecutableTool(name: string): boolean {
+    return Boolean(this.resolve(name)?.execute);
+  }
+
+  /** Registered definition for `name`, including workspace-dispatched tools. */
+  getDefinition(name: string): ToolDefinition | null {
+    return this.resolve(name);
   }
 
   private isSkillAccessTool(name: string): boolean {

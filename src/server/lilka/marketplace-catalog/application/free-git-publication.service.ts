@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
-import { parseHookYaml } from '@/server/shared/dotagents';
+import { parseHookBundleYaml, parseHookYaml } from '@/server/shared/dotagents';
 import {
   MARKETPLACE_CATALOG_ENTRIES_PATH,
   MARKETPLACE_CATALOG_PATH,
@@ -88,13 +88,27 @@ export function prepareFreePublication(input: PublishFreePackageInput): { files:
   if (input.type === 'tool') ToolArtifactV1Schema.parse(manifest);
   if (input.type === 'toolPack') ToolPackArtifactV1Schema.parse(manifest);
   if (input.type === 'hook') {
-    const hooks = Array.isArray(manifest.hooks) ? manifest.hooks : typeof manifest.yaml === 'string' ? [{ name: manifest.name, yaml: manifest.yaml }] : [];
-    if (hooks.length === 0) throw new BadRequestException('Hook package requires a yaml field or a hooks list.');
-    for (const hook of hooks) {
-      if (!hook || typeof hook !== 'object' || typeof (hook as { yaml?: unknown }).yaml !== 'string') {
-        throw new BadRequestException('Every hook package entry requires a yaml field.');
+    // A bundle package ships a bundle.yaml plus one YAML file per hook; a legacy
+    // package inlines the hook YAML in package.json.
+    if (typeof manifest.bundle === 'string') {
+      const bundleFile = files.find((file) => file.path === manifest.bundle || file.path.endsWith(`/${manifest.bundle}`));
+      if (!bundleFile) throw new BadRequestException(`Hook bundle manifest not found: ${manifest.bundle}`);
+      const bundle = parseHookBundleYaml(bundleFile.bytes.toString('utf8'));
+      const bundleRoot = bundleFile.path.slice(0, bundleFile.path.length - 'bundle.yaml'.length);
+      for (const hook of bundle.hooks) {
+        const file = files.find((candidate) => candidate.path === `${bundleRoot}${hook.file}` || candidate.path.endsWith(`/${hook.file}`));
+        if (!file) throw new BadRequestException(`Hook bundle entry not found: ${hook.file}`);
+        parseHookYaml(file.bytes.toString('utf8'));
       }
-      parseHookYaml((hook as { yaml: string }).yaml);
+    } else {
+      const hooks = Array.isArray(manifest.hooks) ? manifest.hooks : typeof manifest.yaml === 'string' ? [{ name: manifest.name, yaml: manifest.yaml }] : [];
+      if (hooks.length === 0) throw new BadRequestException('Hook package requires a yaml field, a hooks list or a bundle manifest.');
+      for (const hook of hooks) {
+        if (!hook || typeof hook !== 'object' || typeof (hook as { yaml?: unknown }).yaml !== 'string') {
+          throw new BadRequestException('Every hook package entry requires a yaml field.');
+        }
+        parseHookYaml((hook as { yaml: string }).yaml);
+      }
     }
   }
   const digestValue = input.type === 'tool' || input.type === 'toolPack' ? canonicalToolArtifactValue(manifest) : manifest;

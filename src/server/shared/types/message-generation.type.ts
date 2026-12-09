@@ -43,9 +43,31 @@ export type AttachedSkillMetadata = {
   files?: Array<{ path: string }>;
 };
 
+/**
+ * Background worker owner used by the team leader loop. The leader keeps its
+ * stream running while workers execute, so a spawn launched through this
+ * runtime returns a handle instead of blocking on the worker.
+ */
+export type SubagentWorkerRuntime = {
+  launch: (args: Record<string, unknown>) => Promise<{ workerId: string; status: 'running' }>;
+};
+
 export type SubagentDiscoveryContext = {
   depth?: number;
   executeSubagent: (toolName: string, args: Record<string, unknown>) => Promise<unknown>;
+  /**
+   * Streaming variant for verbs that produce progress events (spawn). Yields the
+   * same events the native executor emits and ends with the terminal result.
+   */
+  streamSubagent?: (toolName: string, args: Record<string, unknown>) => AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown>;
+  /** Present in the team leader loop: spawns run in the background. */
+  workerRuntime?: SubagentWorkerRuntime;
+  /**
+   * True when the surrounding turn loop can pause on an `ask_parent` control
+   * envelope and resume with the parent's answer in a fresh turn. When false,
+   * the delegation context answers the question inline (blocking) instead.
+   */
+  pauseParent?: boolean;
 };
 
 export type SubagentRole = 'team-leader' | 'worker';
@@ -169,6 +191,30 @@ export type SubagentStreamEvent =
       subagentId: string;
       depth: number;
       error: string;
+    };
+
+export type CodeModeStreamEvent =
+  | {
+      type: 'code-mode-tool-call';
+      parentToolCallId?: string;
+      toolCallId: string;
+      toolName: string;
+      input: unknown;
+    }
+  | {
+      type: 'code-mode-tool-result';
+      parentToolCallId?: string;
+      toolCallId: string;
+      toolName: string;
+      output?: unknown;
+      error?: string;
+      status: 'done' | 'error';
+    }
+  | {
+      type: 'code-mode-log';
+      parentToolCallId?: string;
+      level: 'log' | 'warn' | 'error';
+      text: string;
     };
 
 export type AdvisorStreamEvent =
@@ -462,6 +508,7 @@ export type MessageStreamChunk = (
   | AssistantDomainStreamChunk
   | ActionSurfaceChunk
   | SubagentStreamEvent
+  | CodeModeStreamEvent
   | AdvisorStreamEvent
   | ConversationStreamEvent
   | GenerationInterruptedChunk
@@ -565,11 +612,24 @@ export function isAdvisorStyleToolName(name: string): boolean {
 }
 
 /**
+ * Subagent verbs whose direct-call interception is retired because a DotAgents bridge now
+ * provides a real executor. They stay in the logical subagent tool families above, but the
+ * generation stream no longer needs to synthesize an executor for them.
+ */
+export const BRIDGED_SUBAGENT_TOOL_NAMES = ['inspect_subagent_delivery', 'message_subagent'] as const;
+
+/** True when `name` is a subagent verb executed by a DotAgents bridge instead of the interceptor. */
+export function isBridgedSubagentToolName(name: string): boolean {
+  return (BRIDGED_SUBAGENT_TOOL_NAMES as readonly string[]).includes(name);
+}
+
+/**
  * True when a tool must be intercepted in the generation stream (not executed by the plain
  * registry) because it runs another LLM turn: subagent tools (exact match) or any per-advisor
- * tool (prefix match).
+ * tool (prefix match), except verbs already owned by a DotAgents bridge.
  */
 export function isStreamInterceptedToolName(name: string): boolean {
+  if (isBridgedSubagentToolName(name)) return false;
   return (SUBAGENT_TOOL_NAMES as readonly string[]).includes(name) || isSubagentMessageToolName(name) || isAdvisorStyleToolName(name);
 }
 

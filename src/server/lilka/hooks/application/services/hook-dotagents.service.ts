@@ -10,17 +10,25 @@ import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import {
+  type DotAgentsHookBindingsDocument,
+  type DotAgentsHookBundleDocument,
+  type DotAgentsHookLockPackage,
   type HookReferenceDescriber,
   type HookReferenceResolver,
   hookToPortableYaml,
   type PortableHookDefinitionRecord,
+  parseHookBindingsYaml,
+  parseHookBundleYaml,
+  parseHookLockfileYaml,
   parseHookYaml,
   portableDocumentToDraft,
   portableHookName,
 } from '@/server/shared/dotagents';
+import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
 import { HookActionGraphSchema } from '@/server/shared/hooks';
 import { HookDefinitionEntity } from '../../domain/entities/hook-definition.entity';
 import { HookConfigurationRepository } from '../../domain/hook-configuration.repository';
+import { resolveHookBindings } from '../planning/hook-binding-resolver';
 
 const HOOK_FILE_PATTERN = /^[a-z0-9][a-z0-9._-]{0,120}\.(?:yaml|yml)$/i;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -30,6 +38,8 @@ export interface HookDotAgentsFile {
   path: string;
   yaml: string;
 }
+
+export type HookImportSummary = { imported: number; created: number; diagnostics: Array<{ name: string; error: string }> };
 
 /**
  * Projects project-scoped hooks to `.agents/hooks/*.yaml` and imports edits back
@@ -74,7 +84,11 @@ export class HookDotAgentsService {
   }
 
   async listFiles(projectId: string): Promise<HookDotAgentsFile[]> {
-    const root = await this.projectRoot(projectId);
+    return this.listFilesIn(await this.projectRoot(projectId));
+  }
+
+  /** Loose hook YAML files directly under `<root>/hooks`. */
+  async listFilesIn(root: string): Promise<HookDotAgentsFile[]> {
     const directory = join(root, 'hooks');
     const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
     const files: HookDotAgentsFile[] = [];
@@ -102,11 +116,27 @@ export class HookDotAgentsService {
   }
 
   async importFile(projectId: string, name: string, yaml: string, options: { userOwnerId?: string | null } = {}): Promise<{ created: boolean; id: string }> {
-    const safeName = this.assertFileName(name);
-    const document = parseHookYaml(yaml);
-    const owner = await this.ownerForDocument(projectId, document, options.userOwnerId);
+    return this.importPortable({ projectId, name, yaml, ...options });
+  }
+
+  /**
+   * Imports one portable hook document. `ownerOverride` and `sourceId` let a
+   * hook bundle materialize under an explicit agent/project owner regardless of
+   * the document's own scope, while keeping a stable migration identity.
+   */
+  async importPortable(input: {
+    projectId: string | null;
+    name: string;
+    yaml: string;
+    userOwnerId?: string | null;
+    ownerOverride?: { type: 'user' | 'project' | 'agent'; id: string };
+    sourceId?: string;
+  }): Promise<{ created: boolean; id: string }> {
+    const safeName = input.sourceId ? this.assertSourceId(input.sourceId) : this.assertFileName(input.name);
+    const document = parseHookYaml(input.yaml);
+    const owner = input.ownerOverride ?? (await this.ownerForDocument(input.projectId, document, input.userOwnerId));
     const draft = portableDocumentToDraft(document, {
-      resolveReference: await this.referenceResolver(projectId, document),
+      resolveReference: await this.referenceResolver(input.projectId, document),
     });
     const graph = HookActionGraphSchema.safeParse(draft.actions.map((action) => ({ action: action.config, failurePolicy: action.failurePolicy })));
     if (!graph.success) throw new BadRequestException(graph.error.issues[0]?.message ?? 'HOOK_DOTAGENTS_INVALID');
@@ -158,17 +188,45 @@ export class HookDotAgentsService {
     return { created: true, id: created.id };
   }
 
-  async importAll(
-    projectId: string,
-    options: { userOwnerId?: string | null } = {},
-  ): Promise<{ imported: number; created: number; diagnostics: Array<{ name: string; error: string }> }> {
-    const files = await this.listFiles(projectId);
+  async importAll(projectId: string, options: { userOwnerId?: string | null } = {}): Promise<HookImportSummary> {
+    const root = await this.projectRoot(projectId);
+    const loose = await this.importDirectory(root, projectId, options);
+    const agents = this.dataSource
+      ? await this.dataSource.getRepository(AgentEntity).find({ where: { scopeProjectId: projectId as never }, select: { id: true, name: true } })
+      : [];
+    const bundles = await this.importBundles({ projectId, root, userOwnerId: options.userOwnerId, agents });
+    return mergeSummaries(loose, bundles);
+  }
+
+  /**
+   * Imports the user-scope `.agents/hooks`: loose YAML plus bundles bound to
+   * agents. Agent names in bindings resolve globally because user hooks are not
+   * owned by one project.
+   */
+  async importUserScope(options: { userOwnerId?: string | null } = {}): Promise<HookImportSummary> {
+    const root = resolveDotAgentsUserRoot();
+    const loose = await this.importDirectory(root, null, options);
+    const diagnostics: Array<{ name: string; error: string }> = [];
+    const agents: Array<{ id: string; name: string }> = [];
+    const bindings = await this.readBindings(root).catch(() => null);
+    for (const name of Object.keys(bindings?.agents ?? {})) {
+      const found = await this.dataSource?.getRepository(AgentEntity).find({ where: { name } });
+      if (!found?.length) diagnostics.push({ name, error: 'HOOK_DOTAGENTS_AGENT_NOT_FOUND' });
+      else if (found.length > 1) diagnostics.push({ name, error: 'HOOK_DOTAGENTS_AGENT_AMBIGUOUS' });
+      else agents.push({ id: found[0].id, name: found[0].name });
+    }
+    if (bindings?.project) diagnostics.push({ name: 'project', error: 'HOOK_DOTAGENTS_PROJECT_SCOPE_REQUIRED' });
+    const bundles = await this.importBundles({ projectId: null, root, userOwnerId: options.userOwnerId, agents });
+    return mergeSummaries(mergeSummaries(loose, { imported: 0, created: 0, diagnostics }), bundles);
+  }
+
+  private async importDirectory(root: string, projectId: string | null, options: { userOwnerId?: string | null }): Promise<HookImportSummary> {
     const diagnostics: Array<{ name: string; error: string }> = [];
     let created = 0;
     let imported = 0;
-    for (const file of files) {
+    for (const file of await this.listFilesIn(root)) {
       try {
-        const result = await this.importFile(projectId, file.name, file.yaml, options);
+        const result = await this.importPortable({ projectId, name: file.name, yaml: file.yaml, ...options });
         imported += 1;
         if (result.created) created += 1;
       } catch (error) {
@@ -176,6 +234,85 @@ export class HookDotAgentsService {
       }
     }
     return { imported, created, diagnostics };
+  }
+
+  /**
+   * Materializes the hooks of every bundle bound to an agent. The effective set
+   * is resolved per agent (project bindings are inherited, `override` replaces
+   * them), so an agent that overrides never receives the inherited hooks.
+   */
+  private async importBundles(input: {
+    projectId: string | null;
+    root: string;
+    userOwnerId?: string | null;
+    agents: Array<{ id: string; name: string }>;
+  }): Promise<HookImportSummary> {
+    const diagnostics: Array<{ name: string; error: string }> = [];
+    let created = 0;
+    let imported = 0;
+    const bindings = await this.readBindings(input.root).catch((error: unknown) => {
+      diagnostics.push({ name: 'bindings.yaml', error: error instanceof Error ? error.message : String(error) });
+      return null;
+    });
+    if (!bindings) return { imported, created, diagnostics };
+    const packages = await this.readLockfile(input.root).catch((error: unknown) => {
+      diagnostics.push({ name: 'hooks.lock.yaml', error: error instanceof Error ? error.message : String(error) });
+      return [] as DotAgentsHookLockPackage[];
+    });
+
+    const findPackage = (ref: { name: string; version?: string }) =>
+      packages
+        .filter((pkg) => pkg.name === ref.name && (!ref.version || pkg.version === ref.version))
+        .sort((left, right) => right.version.localeCompare(left.version, undefined, { numeric: true }))[0];
+
+    const importBundle = async (ref: { name: string; version?: string }, owner: { type: 'project' | 'agent'; id: string }) => {
+      const locked = findPackage(ref);
+      if (!locked) {
+        diagnostics.push({ name: ref.name, error: 'HOOK_BUNDLE_NOT_INSTALLED' });
+        return;
+      }
+      try {
+        const bundle = await this.readBundle(join(input.root, 'hooks', locked.path));
+        for (const hook of bundle.hooks) {
+          const yaml = await readFile(join(input.root, 'hooks', locked.path, hook.file), 'utf8');
+          const result = await this.importPortable({
+            projectId: input.projectId,
+            name: `${bundle.name}-${hook.name}.yaml`,
+            yaml,
+            userOwnerId: input.userOwnerId,
+            ownerOverride: owner,
+            sourceId: `${bundle.name}/${hook.name}`,
+          });
+          imported += 1;
+          if (result.created) created += 1;
+        }
+      } catch (error) {
+        diagnostics.push({ name: ref.name, error: error instanceof Error ? error.message : String(error) });
+      }
+    };
+
+    for (const agent of input.agents) {
+      const resolved = resolveHookBindings({ document: bindings as never, agent: agent.name });
+      for (const ref of resolved.bundles) await importBundle(ref, { type: 'agent', id: agent.id });
+    }
+    if (input.agents.length === 0 && bindings.project && input.projectId) {
+      for (const ref of bindings.project.bundles) await importBundle(ref, { type: 'project', id: input.projectId });
+    }
+    return { imported, created, diagnostics };
+  }
+
+  private async readBindings(root: string): Promise<DotAgentsHookBindingsDocument | null> {
+    const source = await readFile(join(root, 'hooks', 'bindings.yaml'), 'utf8').catch(() => null);
+    return source ? parseHookBindingsYaml(source) : null;
+  }
+
+  private async readLockfile(root: string): Promise<DotAgentsHookLockPackage[]> {
+    const source = await readFile(join(root, 'hooks', 'hooks.lock.yaml'), 'utf8').catch(() => null);
+    return source ? parseHookLockfileYaml(source).packages : [];
+  }
+
+  private async readBundle(root: string): Promise<DotAgentsHookBundleDocument> {
+    return parseHookBundleYaml(await readFile(join(root, 'bundle.yaml'), 'utf8'));
   }
 
   async exportProject(projectId: string): Promise<{ exported: number; files: HookDotAgentsFile[] }> {
@@ -199,20 +336,24 @@ export class HookDotAgentsService {
   }
 
   private async ownerForDocument(
-    projectId: string,
+    projectId: string | null,
     document: ReturnType<typeof parseHookYaml>,
     userOwnerId?: string | null,
   ): Promise<{ type: 'user' | 'project' | 'agent'; id: string }> {
     if (document.scope === 'agent') {
       if (!document.agent || !this.dataSource) throw new BadRequestException('HOOK_DOTAGENTS_AGENT_REQUIRED');
-      const agent = await this.dataSource.getRepository(AgentEntity).findOne({ where: { name: document.agent, scopeProjectId: projectId as never } });
-      if (!agent) throw new BadRequestException(`HOOK_DOTAGENTS_AGENT_NOT_FOUND:${document.agent}`);
-      return { type: 'agent', id: agent.id };
+      const agents = await this.dataSource
+        .getRepository(AgentEntity)
+        .find({ where: (projectId ? { name: document.agent, scopeProjectId: projectId } : { name: document.agent }) as never });
+      if (agents.length > 1) throw new BadRequestException(`HOOK_DOTAGENTS_AGENT_AMBIGUOUS:${document.agent}`);
+      if (!agents.length) throw new BadRequestException(`HOOK_DOTAGENTS_AGENT_NOT_FOUND:${document.agent}`);
+      return { type: 'agent', id: agents[0].id };
     }
     if (document.scope === 'user') {
       if (!userOwnerId) throw new BadRequestException('HOOK_DOTAGENTS_USER_ACTOR_REQUIRED');
       return { type: 'user', id: userOwnerId };
     }
+    if (!projectId) throw new BadRequestException('HOOK_DOTAGENTS_PROJECT_SCOPE_REQUIRED');
     return { type: 'project', id: projectId };
   }
 
@@ -231,6 +372,13 @@ export class HookDotAgentsService {
     const safe = basename(name);
     if (safe !== name || !HOOK_FILE_PATTERN.test(safe)) throw new BadRequestException('HOOK_DOTAGENTS_FILE_NAME_INVALID');
     return safe;
+  }
+
+  /** Bundle provenance ids are not file names, but must stay flat and bounded. */
+  private assertSourceId(id: string): string {
+    if (!id || id.length > 512 || id.includes('\0') || id.includes('/../') || id.startsWith('/') || id.includes('\\'))
+      throw new BadRequestException('HOOK_DOTAGENTS_SOURCE_ID_INVALID');
+    return id;
   }
 
   private async projectRoot(projectId: string): Promise<string> {
@@ -304,7 +452,7 @@ export class HookDotAgentsService {
     return null;
   }
 
-  private async referenceResolver(projectId: string, document: ReturnType<typeof parseHookYaml>): Promise<HookReferenceResolver> {
+  private async referenceResolver(projectId: string | null, document: ReturnType<typeof parseHookYaml>): Promise<HookReferenceResolver> {
     if (!this.dataSource) return (_kind, value) => value;
     const wanted = new Map<string, Set<string>>();
     for (const step of document.steps) {
@@ -333,7 +481,7 @@ export class HookDotAgentsService {
       if (!repository || names.size === 0) continue;
       const scopeColumn = kind === 'agent' ? 'scopeProjectId' : kind === 'agency' ? 'projectId' : kind === 'tool' ? 'projectId' : 'originProjectId';
       for (const name of names) {
-        const scoped = await repository.findOne({ where: { name, [scopeColumn]: projectId } as never });
+        const scoped = projectId ? await repository.findOne({ where: { name, [scopeColumn]: projectId } as never }) : null;
         const global = scoped ?? (await repository.findOne({ where: { name } as never }));
         if (global) resolved.set(`${kind}:${name}`, global.id);
       }
@@ -345,6 +493,14 @@ export class HookDotAgentsService {
       return id;
     };
   }
+}
+
+function mergeSummaries(left: HookImportSummary, right: HookImportSummary): HookImportSummary {
+  return {
+    imported: left.imported + right.imported,
+    created: left.created + right.created,
+    diagnostics: [...left.diagnostics, ...right.diagnostics],
+  };
 }
 
 async function writeAtomically(path: string, content: string): Promise<void> {

@@ -134,7 +134,75 @@ describe('AiAdapter System 2 direct capabilities', () => {
     expect(result.text).toBe('Done');
     expect(step).toBe(2);
   });
-  it('preserves conversation delivery metadata in SDK subagent tool results and stored stream parts', async () => {
+  it('streams a tool executor async iterable and keeps its terminal value as the tool result', async () => {
+    const provider = modelFixture();
+    let step = 0;
+    const responseStream = provider.model.doStream;
+    provider.model.doStream = async (request) => {
+      if (step++ > 0) return responseStream(request);
+      return {
+        stream: new ReadableStream<LanguageModelV3StreamPart>({
+          start(controller) {
+            controller.enqueue({ type: 'stream-start', warnings: [] });
+            controller.enqueue({ type: 'tool-call', toolCallId: 'stream-1', toolName: 'streamer', input: '{}' });
+            controller.enqueue({ type: 'finish', finishReason: { unified: 'tool-calls', raw: 'tool-calls' }, usage });
+            controller.close();
+          },
+        }),
+      };
+    };
+    const fixture = adapterFixture(provider.model, {
+      streamer: {
+        inputSchema: { type: 'object', properties: {} },
+        execute: async function* () {
+          yield { progress: 1 };
+          yield { progress: 2 };
+          yield { final: 'done' };
+        },
+      },
+    });
+    const { chunks } = await execute(fixture.adapter);
+    const outputs = chunks.filter((chunk) => chunk.type === 'tool-result').map((chunk) => JSON.stringify((chunk as { output?: unknown }).output));
+    expect(outputs.some((output) => output.includes('progress'))).toBe(true);
+    expect(outputs.some((output) => output.includes('done'))).toBe(true);
+  });
+  it('re-emits code-mode events and stores them once under the execute call', async () => {
+    const provider = modelFixture();
+    let step = 0;
+    const responseStream = provider.model.doStream;
+    provider.model.doStream = async (request) => {
+      if (step++ > 0) return responseStream(request);
+      return {
+        stream: new ReadableStream<LanguageModelV3StreamPart>({
+          start(controller) {
+            controller.enqueue({ type: 'stream-start', warnings: [] });
+            controller.enqueue({ type: 'tool-call', toolCallId: 'cm-1', toolName: 'execute', input: '{}' });
+            controller.enqueue({ type: 'finish', finishReason: { unified: 'tool-calls', raw: 'tool-calls' }, usage });
+            controller.close();
+          },
+        }),
+      };
+    };
+    const fixture = adapterFixture(provider.model, {
+      execute: {
+        inputSchema: { type: 'object', properties: {} },
+        execute: async function* () {
+          yield { codeModeEvent: { type: 'code-mode-tool-call', toolCallId: 'code-1', toolName: 'file_read', input: { path: 'a' } } };
+          yield { codeModeEvent: { type: 'code-mode-tool-result', toolCallId: 'code-1', toolName: 'file_read', output: { text: 'hi' }, status: 'done' } };
+          yield 'final value';
+        },
+      },
+    });
+    const { chunks, result } = await execute(fixture.adapter);
+    const events = chunks.filter((chunk) => String(chunk.type).startsWith('code-mode-'));
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({ type: 'code-mode-tool-call', parentToolCallId: 'cm-1' });
+    const terminal = chunks.filter((chunk) => chunk.type === 'tool-result' && (chunk as { toolName?: string }).toolName === 'execute');
+    expect(terminal).toHaveLength(1);
+    expect((terminal[0] as { output?: unknown }).output).toBe('final value');
+    expect(result.streamParts.filter((part) => String(part.type).startsWith('code-mode-'))).toHaveLength(2);
+  });
+  it('preserves conversation delivery metadata when message_subagent runs through execute_tool', async () => {
     const provider = modelFixture();
     let step = 0;
     const responseStream = provider.model.doStream;
@@ -147,8 +215,8 @@ describe('AiAdapter System 2 direct capabilities', () => {
             controller.enqueue({
               type: 'tool-call',
               toolCallId: 'send-1',
-              toolName: 'message_subagent',
-              input: JSON.stringify({ subagentId: 'child-1', message: 'Investigate' }),
+              toolName: 'execute_tool',
+              input: JSON.stringify({ name: 'message_subagent', arguments: { subagentId: 'child-1', message: 'Investigate' } }),
             });
             controller.enqueue({ type: 'finish', finishReason: { unified: 'tool-calls', raw: 'tool-calls' }, usage });
             controller.close();
@@ -156,11 +224,6 @@ describe('AiAdapter System 2 direct capabilities', () => {
         }),
       };
     };
-    const fixture = adapterFixture(provider.model, {
-      message_subagent: {
-        inputSchema: { type: 'object', properties: { subagentId: { type: 'string' }, message: { type: 'string' } }, required: ['subagentId', 'message'] },
-      },
-    });
     const conversationMessage = {
       sourceConversationId: 'parent-1',
       sourceConversationTitle: 'Parent',
@@ -168,14 +231,22 @@ describe('AiAdapter System 2 direct capabilities', () => {
       targetConversationTitle: 'Child',
       message: 'Investigate',
     };
-    // biome-ignore lint/correctness/useYield: This fixture exercises a generator returning a terminal tool result without intermediate events.
-    (fixture.adapter as any).handleSubagentToolCall = async function* () {
-      return { text: 'Child reply', conversationMessage };
-    };
+    const fixture = adapterFixture(provider.model, {
+      execute_tool: {
+        inputSchema: {
+          type: 'object',
+          properties: { name: { type: 'string' }, arguments: { type: 'object' } },
+          required: ['name'],
+        },
+        execute: async () => ({ text: 'Child reply', conversationMessage }),
+      },
+    });
     const { chunks, result } = await execute(fixture.adapter);
-    const expected = { type: 'tool-result', toolCallId: 'send-1', toolName: 'message_subagent', output: { text: 'Child reply', conversationMessage } };
-    expect(chunks).toContainEqual(expect.objectContaining(expected));
-    expect(result.streamParts).toContainEqual(expect.objectContaining(expected));
+    // The delivery metadata stays in the correlated execute_tool result the client unwraps.
+    expect(chunks).toContainEqual(
+      expect.objectContaining({ type: 'tool-result', toolName: 'execute_tool', output: { text: 'Child reply', conversationMessage } }),
+    );
+    expect(result.text).toContain('[Subagent result]: Child reply');
     expect(step).toBe(2);
   });
   it('normalizes stored capability modes to progressive delivery at build time', async () => {

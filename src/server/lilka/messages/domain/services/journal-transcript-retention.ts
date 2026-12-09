@@ -18,9 +18,11 @@ const CONTROL_TOOLS = new Set([
   'execute_tool',
   'workflow_transition',
 ]);
+const CODE_MODE_PART_TYPES = new Set(['code-mode-tool-call', 'code-mode-tool-result', 'code-mode-log']);
 const control = (part: StoredStreamPart) =>
   part.type === 'error' ||
   part.type === 'tool-error' ||
+  CODE_MODE_PART_TYPES.has(part.type) ||
   (part.type === 'tool-result' && !!part.output && typeof part.output === 'object' && (part.output as { success?: unknown }).success === false) ||
   (['tool-call', 'tool-result', 'tool-error'].includes(part.type) && CONTROL_TOOLS.has(String(part.toolName)));
 /** A bounded working set, never the canonical transcript. All emitted parts are
@@ -54,7 +56,10 @@ export class JournalTranscriptRetention {
       this.metadata.retainBytes(256);
       this.arrays.add(parts);
     }
-    if (['text-delta', 'text', 'reasoning', 'reasoning-delta', 'tool-call', 'tool-result', 'tool-error', 'a2ui-message'].includes(part.type))
+    if (
+      ['text-delta', 'text', 'reasoning', 'reasoning-delta', 'tool-call', 'tool-result', 'tool-error', 'a2ui-message'].includes(part.type) ||
+      CODE_MODE_PART_TYPES.has(part.type)
+    )
       this.semantic = true;
     const narrative = part.text ?? part.textDelta;
     if (['text-delta', 'text', 'reasoning', 'reasoning-delta'].includes(part.type) && typeof narrative === 'string' && !this.narratives.has(part)) {

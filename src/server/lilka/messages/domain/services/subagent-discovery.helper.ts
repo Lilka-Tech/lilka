@@ -9,3 +9,9 @@ export async function drainSubagentStream<T extends SubagentStreamEvent>(
   }
   return iterator.value ?? { text: '' };
 }
+
+/** Reads the subagent event embedded in a streamed tool result. */
+export function readSubagentEvent(output: unknown): SubagentStreamEvent | undefined {
+  if (!output || typeof output !== 'object' || !('subagentEvent' in output)) return undefined;
+  return (output as { subagentEvent: SubagentStreamEvent }).subagentEvent;
+}

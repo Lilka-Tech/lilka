@@ -16,6 +16,7 @@ import { SKILL_ADMIN_TOOL_SPECS, type SkillAdminToolSpec } from './dotagents-ski
 import { agentExecutionSequenceSchema } from '../../application/services/dotagents-agent-capability.service';
 import { TRIGGER_TOOL_SPECS, type TriggerToolSpec } from './dotagents-trigger-tools.data';
 import { STEP_TOOL_SPECS, type StepToolSpec } from './dotagents-step-tools.data';
+import { SUBAGENT_TOOL_SPECS, type SubagentToolSpec } from './dotagents-subagent-tools.data';
 
 type ScriptToolSeed = {
   slug: string;
@@ -657,6 +658,24 @@ ${spec.body}
 `,
 });
 
+const subagentToolSeed = (spec: SubagentToolSpec): ScriptToolSeed => ({
+  slug: spec.slug,
+  packSlug: 'ai',
+  entrypoint: `${spec.slug}.ts`,
+  definition: {
+    schema: 1,
+    kind: 'script',
+    name: spec.slug,
+    pack: 'ai',
+    description: spec.description,
+    tags: ['ai', 'subagent'],
+    ...(spec.readOnly ? { read_only: true } : {}),
+    executor: { type: 'bridge', runtime: 'typescript', entrypoint: `${spec.slug}.ts`, capabilities: ['subagents'], seed_version: 1 },
+    parameters: spec.parameters,
+  },
+  source: spec.source,
+});
+
 const agentToolSeed = (slug: string, description: string, parameters: Record<string, unknown>, body: string): ScriptToolSeed => ({
   slug,
   packSlug: 'workspace',
@@ -1020,16 +1039,68 @@ export async function runCode(code: string, extension: string, command: string[]
 }
 `;
 
+const EXECUTE_CODE_SOURCE = `type Context = {
+  abortSignal?: AbortSignal;
+  toolCallId?: string;
+  lilka: {
+    code_mode: {
+      run(input: {
+        code: string;
+        timeoutMs?: number;
+        signal?: AbortSignal;
+        parentToolCallId?: string;
+      }): AsyncGenerator<unknown, void, unknown>;
+    };
+  };
+};
+
+export default async function* execute(input: Record<string, unknown>, context: Context) {
+  yield* context.lilka.code_mode.run({
+    code: String(input.code ?? ''),
+    ...(typeof input.timeoutMs === 'number' ? { timeoutMs: input.timeoutMs } : {}),
+    ...(context.abortSignal ? { signal: context.abortSignal } : {}),
+    ...(context.toolCallId ? { parentToolCallId: context.toolCallId } : {}),
+  });
+}
+`;
+
 export const DOTAGENTS_SCRIPT_TOOLS: readonly ScriptToolSeed[] = [
   {
-    slug: 'run_js',
+    slug: 'execute',
     packSlug: 'code_mode',
+    entrypoint: 'execute.ts',
+    definition: {
+      schema: 1,
+      kind: 'script',
+      name: 'execute',
+      pack: 'code_mode',
+      description:
+        'Run TypeScript code that orchestrates multiple authorized tool calls in a single step. Inside the code, call any available tool as `await tools.<name>(args)`; use `await tools.search_tools({ query })` to discover names and `await tools.execute_tool({ name, args })` for the explicit envelope. Keep intermediate results in local variables, use Promise.all for independent calls and try/catch for partial failures. Only the value returned by the code is sent back, so return a compact result. The code runs as an async function body: no top-level import statements.',
+      tags: ['code', 'orchestration'],
+      executor: { type: 'bridge', runtime: 'typescript', entrypoint: 'execute.ts', capabilities: ['code_mode'], direct: true, seed_version: 1 },
+      parameters: {
+        type: 'object',
+        properties: {
+          code: {
+            type: 'string',
+            description: 'TypeScript source. It runs as an async function body: use `return` for the final value and `await tools.<name>(args)` to call tools.',
+          },
+          timeoutMs: { type: 'number', description: 'Optional execution timeout in milliseconds. Default: 120000, max: 300000.' },
+        },
+        required: ['code'],
+      },
+    },
+    source: EXECUTE_CODE_SOURCE,
+  },
+  {
+    slug: 'run_js',
+    packSlug: 'code',
     entrypoint: 'run_js.ts',
     definition: {
       schema: 1,
       kind: 'script',
       name: 'run_js',
-      pack: 'code_mode',
+      pack: 'code',
       description:
         'Execute JavaScript/TypeScript code in an ephemeral Bun subprocess (TypeScript is transpiled without type checking). The code runs in a temp folder with no access to workspace files via relative paths - use absolute paths if needed. No shared state between calls. Returns combined output (stdout+stderr), exit code, signal, and timeout status.',
       tags: ['code', 'sandbox'],
@@ -1054,13 +1125,13 @@ export default async function execute(input: Record<string, unknown>): Promise<R
   },
   {
     slug: 'run_python',
-    packSlug: 'code_mode',
+    packSlug: 'code',
     entrypoint: 'run_python.ts',
     definition: {
       schema: 1,
       kind: 'script',
       name: 'run_python',
-      pack: 'code_mode',
+      pack: 'code',
       description:
         'Execute Python code in an ephemeral python3 subprocess. The code runs in a temp folder with no access to workspace files via relative paths - use absolute paths if needed. No shared state between calls. Returns combined output (stdout+stderr), exit code, signal, and timeout status.',
       tags: ['code', 'python'],
@@ -1085,13 +1156,13 @@ export default async function execute(input: Record<string, unknown>): Promise<R
   },
   {
     slug: 'render_html',
-    packSlug: 'code_mode',
+    packSlug: 'code',
     entrypoint: 'render_html.ts',
     definition: {
       schema: 1,
       kind: 'script',
       name: 'render_html',
-      pack: 'code_mode',
+      pack: 'code',
       description:
         'Render HTML content inline in the conversation. Use for data visualizations, charts, interactive previews, formatted reports, or any rich content that benefits from browser rendering. The HTML is displayed in a sandboxed iframe in the chat. Scripts are allowed within the sandbox.',
       tags: ['code', 'ui'],
@@ -3567,6 +3638,7 @@ export default async function execute(input: Record<string, unknown>, context: C
 }
 `,
   ),
+  ...SUBAGENT_TOOL_SPECS.map(subagentToolSeed),
 ];
 
 /**
@@ -3579,6 +3651,12 @@ export class DotAgentsScriptToolsSeed {
 
   async runBootstrap(): Promise<void> {
     const listed = await this.files.list(null);
+    for (const retired of RETIRED_SEEDS) {
+      const existing = listed.tools.find((entry) => entry.scope === 'user' && entry.slug === retired.slug && (entry.packSlug ?? null) === retired.packSlug);
+      const definition = existing?.definition as { kind?: string; executor?: { entrypoint?: string } } | undefined;
+      if (!existing || definition?.kind !== 'script' || definition.executor?.entrypoint !== `${retired.slug}.ts`) continue;
+      await this.files.deleteTool({ scope: 'user', projectId: null, packSlug: retired.packSlug, slug: retired.slug });
+    }
     for (const tool of DOTAGENTS_SCRIPT_TOOLS) {
       const existing = listed.tools.find((entry) => entry.scope === 'user' && entry.slug === tool.slug && (entry.packSlug ?? null) === tool.packSlug);
       if (!needsWrite(existing, tool)) continue;
@@ -3605,3 +3683,10 @@ function needsWrite(existing: { definition: Record<string, unknown>; sourceFiles
   if (definition.kind !== 'script' || definition.executor?.entrypoint !== tool.entrypoint) return true;
   return (definition.executor.seed_version ?? 0) < expectedVersion || !existing.sourceFiles?.[tool.entrypoint];
 }
+
+/** Seeded tools that moved to another pack; leaving the old YAML would duplicate the name. */
+const RETIRED_SEEDS: ReadonlyArray<{ packSlug: string; slug: string }> = [
+  { packSlug: 'code_mode', slug: 'run_js' },
+  { packSlug: 'code_mode', slug: 'run_python' },
+  { packSlug: 'code_mode', slug: 'render_html' },
+];

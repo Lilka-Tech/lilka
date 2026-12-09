@@ -91,6 +91,57 @@ describe('SubagentExecutorAdapter', () => {
     );
     expect(received.projectId).toBe('active-project');
     expect(received.conversationId).toBe('active-conversation');
+    expect(received.subagentDiscovery.pauseParent).toBe(true);
+  });
+
+  it('does not pause a team leader turn on ask_parent (the answer loop owns it)', async () => {
+    let received: any;
+    const builder = {
+      buildToolSet: async (_permissions: any, options: any) => {
+        received = options;
+        return {};
+      },
+    };
+    const service = new SubagentExecutorAdapter(createPinoLoggerMock() as any, builder as any, mockBindingResolver);
+    await (service as any).buildToolsForDepth(
+      { id: 'parent' },
+      {},
+      mockUserSettings,
+      1,
+      'team-leader',
+      { toolPermissions: [], skills: [] },
+      undefined,
+      undefined,
+      undefined,
+      { projectId: null },
+    );
+    expect(received.subagentDiscovery.pauseParent).toBe(false);
+  });
+
+  it('publishes the leader worker runtime to the delegation context', async () => {
+    let received: any;
+    const builder = {
+      buildToolSet: async (_permissions: any, options: any) => {
+        received = options;
+        return {};
+      },
+    };
+    const runtime = { launch: async () => ({ workerId: 'w', status: 'running' as const }) };
+    const service = new SubagentExecutorAdapter(createPinoLoggerMock() as any, builder as any, mockBindingResolver);
+    await (service as any).buildToolsForDepth(
+      { id: 'parent' },
+      {},
+      mockUserSettings,
+      1,
+      'team-leader',
+      { toolPermissions: [], skills: [] },
+      undefined,
+      undefined,
+      undefined,
+      { projectId: null },
+      runtime,
+    );
+    expect(received.subagentDiscovery.workerRuntime).toBe(runtime);
   });
 
   it('does not invent an active project from ownership when execution has no project', async () => {
@@ -271,6 +322,93 @@ describe('SubagentExecutorAdapter', () => {
       expect(next.value.pausedForParent.questionId).toBe(questionEvent.questionId);
       expect(next.value.pausedForParent.question).toBe('Which DB?');
       expect(next.value.text).toContain('thinking...');
+    });
+
+    it('processStream pauses when ask_parent arrives through execute_tool', async () => {
+      const service = createService();
+      const result = {
+        fullStream: (async function* () {
+          yield { type: 'tool-call', toolCallId: 'e', toolName: 'execute_tool', input: { name: 'ask_parent', arguments: { question: 'Which DB?' } } };
+          yield {
+            type: 'tool-result',
+            toolCallId: 'e',
+            toolName: 'execute_tool',
+            output: { control: 'ask_parent', questionId: 'q-9', question: 'Which DB?', context: 'weighing options', status: 'pending' },
+          };
+        })(),
+      };
+      const events: any[] = [];
+      const stream = (service as any).processStream(result, 'child', 1, { id: 'parent' }, { provider: {} }, mockUserSettings);
+      let next = await stream.next();
+      while (!next.done) {
+        events.push(next.value);
+        next = await stream.next();
+      }
+      const questionEvent = events.find((e) => e.type === 'subagent-question');
+      expect(questionEvent).toMatchObject({ questionId: 'q-9', question: 'Which DB?', context: 'weighing options' });
+      expect(next.value.pausedForParent).toEqual({ questionId: 'q-9', question: 'Which DB?', context: 'weighing options' });
+    });
+
+    it('processStream ignores preliminary results when reading control envelopes', async () => {
+      const service = createService();
+      const result = {
+        fullStream: (async function* () {
+          yield { type: 'tool-call', toolCallId: 'e', toolName: 'execute_tool', input: { name: 'ask_parent', arguments: { question: 'Which DB?' } } };
+          yield {
+            type: 'tool-result',
+            toolCallId: 'e',
+            toolName: 'execute_tool',
+            preliminary: true,
+            output: { control: 'ask_parent', questionId: 'q-1', question: 'Which DB?', status: 'pending' },
+          };
+          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } };
+        })(),
+      };
+      const stream = (service as any).processStream(result, 'child', 1, { id: 'parent' }, { provider: {} }, mockUserSettings);
+      let next = await stream.next();
+      while (!next.done) next = await stream.next();
+      expect(next.value.pausedForParent).toBeUndefined();
+    });
+
+    it('processStream forwards streamed spawn events and folds the terminal result', async () => {
+      const service = createService();
+      const result = {
+        fullStream: (async function* () {
+          yield { type: 'tool-call', toolCallId: 's1', toolName: 'execute_tool', input: { name: 'spawn_subagent', arguments: { prompt: 'p', systemPrompt: 's' } } };
+          yield {
+            type: 'tool-result',
+            toolCallId: 's1',
+            toolName: 'execute_tool',
+            preliminary: true,
+            output: { subagentEvent: { type: 'subagent-text-delta', subagentId: 'worker', depth: 2, text: 'working' } },
+          };
+          yield { type: 'tool-result', toolCallId: 's1', toolName: 'execute_tool', output: { text: 'child final' } };
+          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } };
+        })(),
+      };
+      const events: any[] = [];
+      const stream = (service as any).processStream(result, 'child', 1, { id: 'parent' }, { provider: {} }, mockUserSettings);
+      let next = await stream.next();
+      while (!next.done) {
+        events.push(next.value);
+        next = await stream.next();
+      }
+      expect(events.some((e) => e.type === 'subagent-text-delta' && e.text === 'working')).toBe(true);
+      expect(next.value.text).toContain('[Subagent result]: child final');
+    });
+
+    it('processStream treats an accepted execute_tool submit as terminal', async () => {
+      const service = createService();
+      const result = {
+        fullStream: (async function* () {
+          yield { type: 'tool-call', toolCallId: 'e', toolName: 'execute_tool', input: { name: 'submit_result', arguments: { result: 'final' } } };
+          yield { type: 'tool-result', toolCallId: 'e', toolName: 'execute_tool', output: { control: 'submit_result', accepted: true, result: 'final' } };
+        })(),
+      };
+      const stream = (service as any).processStream(result, 'child', 1, { id: 'parent' }, { provider: {} }, mockUserSettings);
+      let next = await stream.next();
+      while (!next.done) next = await stream.next();
+      expect(next.value.text).toBe('final');
     });
 
     it('processStream surfaces an inline error for a malformed ask_parent (empty question) and does not pause', async () => {

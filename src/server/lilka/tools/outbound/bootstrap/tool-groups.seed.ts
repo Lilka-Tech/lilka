@@ -51,7 +51,7 @@ const GROUPS = [
   {
     name: 'Code',
     slug: 'code',
-    description: 'Code intelligence tools: search, edit, AST, LSP, project structure, and debugging.',
+    description: 'Code intelligence and execution tools: search, edit, AST, LSP, project structure, debugging, and sandboxed code execution.',
     icon: 'code',
   },
   {
@@ -89,7 +89,7 @@ const GROUPS = [
   {
     name: 'Code Mode',
     slug: 'code_mode',
-    description: 'Code execution sandbox — run JS/Python and render HTML inline.',
+    description: 'Code Mode — execute TypeScript that orchestrates multiple authorized tool calls in one step.',
     icon: 'play',
   },
 ];

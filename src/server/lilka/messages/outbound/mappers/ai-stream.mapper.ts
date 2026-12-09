@@ -168,6 +168,8 @@ export class AiStreamMapper {
             const iterable = result as AsyncIterable<unknown>;
             return (async function* () {
               try {
+                // The SDK treats the last yielded value as the terminal tool result,
+                // so stream producers yield their final output last.
                 for await (const part of iterable) {
                   if (resourceFailure) throw resourceFailure;
                   yield checkResult(part);

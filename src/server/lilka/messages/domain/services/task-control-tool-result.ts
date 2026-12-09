@@ -1,5 +1,6 @@
 import { isAdvisorToolName } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
+import { readSubagentControl } from '@/server/shared/types/subagent-control';
 
 /** Control changes only after a correlated, successful result from a configured agent tool. */
 export function hasSuccessfulAdvisorTransfer({
@@ -65,13 +66,13 @@ function isSuccessfulToolOutput(output: unknown): boolean {
   return Boolean(output && typeof output === 'object' && (output as { success?: unknown }).success === true);
 }
 
-/** A discovery submit is terminal only after its actual execute_tool result acknowledges it. */
+/**
+ * A submit is terminal only after its actual tool result acknowledges it. The
+ * control envelope is read uniformly from a direct call or an execute_tool call.
+ */
 export function acceptedDiscoverySubmission(call: { toolName: string; input?: unknown } | undefined, output: unknown): string | undefined {
-  if (call?.toolName !== 'execute_tool' || !call.input || typeof call.input !== 'object' || (call.input as { name?: unknown }).name !== 'submit_result')
-    return undefined;
-  if (!output || typeof output !== 'object') return undefined;
-  const result = output as { accepted?: unknown; result?: unknown };
-  return result.accepted === true && typeof result.result === 'string' && result.result.trim() ? result.result : undefined;
+  const control = readSubagentControl(call, output);
+  return control?.control === 'submit_result' ? control.result : undefined;
 }
 export function hasAcceptedDiscoverySubmission({
   steps,

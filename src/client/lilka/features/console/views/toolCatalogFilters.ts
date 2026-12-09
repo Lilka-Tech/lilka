@@ -14,7 +14,6 @@ const RUNTIME_TOOL_NAMES = new Set([
   'execute_tool',
   'find_mcp',
   'execute_mcp',
-  'execute',
   'find',
   'exec-mcp',
   'progressive_tool_instructions',

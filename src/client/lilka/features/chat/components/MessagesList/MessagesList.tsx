@@ -25,6 +25,7 @@ import type { ConversationStreamingState } from '@/client/lilka/hooks/useConvers
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { parseActionSurfaceActivity } from '@/client/lilka/utils/action-surface-activity';
 import { parseCognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
+import { applyCodeModePart } from '@/client/lilka/utils/code-mode-parts';
 import { parseConversationMessage } from '@/client/lilka/utils/conversation-message';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import { mergeToolCallInput } from '@/client/lilka/utils/tool-payload';
@@ -689,6 +690,13 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
           answers: Array.isArray(part.answers) ? (part.answers as NonNullable<typeof prompt.resolved>['answers']) : undefined,
         };
       }
+      continue;
+    }
+
+    if (type.startsWith('code-mode-')) {
+      const parentId = textValue(part.parentToolCallId);
+      const parent = parentId ? toolPartByKey.get(parentId) : undefined;
+      if (parent) applyCodeModePart(parent.toolCall, part);
       continue;
     }
 

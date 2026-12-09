@@ -126,3 +126,51 @@ export default async function execute(input: { query: string }, context: Context
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+it('marks executor.direct bridge tools as directly exposed and forwards call options', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'lilka-direct-'));
+  try {
+    await mkdir(join(directory, 'tools', 'code_mode'), { recursive: true });
+    const source = `type Context = { abortSignal?: AbortSignal; toolCallId?: string };
+export default async function execute(_input: unknown, context: Context) {
+  return { aborted: context.abortSignal?.aborted ?? null, toolCallId: context.toolCallId ?? null };
+}`;
+    await writeFile(join(directory, 'tools', 'code_mode', 'execute.ts'), source);
+    const registered = new Map<string, ToolDefinition>();
+    const registry = {
+      get: (name: string) => registered.get(name),
+      register: (name: string, definition: ToolDefinition) => registered.set(name, definition),
+    } as never;
+    const files = {
+      list: async () => ({
+        tools: [
+          {
+            ...scriptTool(),
+            slug: 'execute',
+            scopeRoot: directory,
+            definition: {
+              kind: 'script',
+              name: 'execute',
+              description: 'Run code',
+              pack: 'code_mode',
+              executor: { type: 'bridge', entrypoint: 'execute.ts', capabilities: [], direct: true },
+              parameters: { type: 'object', properties: {} },
+            },
+            sourceFiles: { 'execute.ts': source },
+          },
+        ],
+        packs: [],
+      }),
+      projectWorkspaceRoot: async () => null,
+    } as never;
+
+    await new DotAgentsToolLoaderService(logger, files, new DotAgentsScriptRunnerService(), registry, { build: () => ({}) } as never).loadUserScriptTools();
+
+    const definition = registered.get('execute')!;
+    expect(definition.directExpose).toBe(true);
+    const controller = new AbortController();
+    expect(await definition.execute!({}, { abortSignal: controller.signal, toolCallId: 'call-9' })).toEqual({ aborted: false, toolCallId: 'call-9' });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

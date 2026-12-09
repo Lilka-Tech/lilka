@@ -6,6 +6,17 @@ import type { CognitiveOperationActivity } from '@/client/lilka/utils/cognitive-
 import { serializeToolPayload } from '@/client/lilka/utils/tool-payload';
 import styles from './AgentMsg.helpers.module.css';
 
+export interface AgentMsgCodeModeCall {
+  id: string;
+  name: string;
+  input: string;
+  out?: string;
+  status?: 'running' | 'done' | 'error';
+  startedAt?: string;
+  completedAt?: string;
+  errorMessage?: string;
+}
+
 export interface AgentMsgToolCall {
   awaitingConfirmation?: boolean;
   startedAt?: string;
@@ -25,6 +36,10 @@ export interface AgentMsgToolCall {
   errorMessage?: string;
   agentName?: string | null;
   stepName?: string | null;
+  /** Nested tool calls made by code mode inside this call. */
+  children?: AgentMsgCodeModeCall[];
+  /** Console output captured from code mode. */
+  logs?: string[];
 }
 
 export interface AgentMsgCompactionActivity {
