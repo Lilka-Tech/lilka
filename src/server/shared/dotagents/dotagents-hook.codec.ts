@@ -140,10 +140,13 @@ export function hookToPortableDocument(
     on_failure: toPortableFailure(action, ordered),
     action: toPortableAction(action, describe),
   }));
+  const revision = (definition as { revision?: unknown }).revision;
   return {
     schema: 1,
     name: options.name ?? portableHookName(definition),
     description: '',
+    // The YAML owns the revision so file-backed mutations keep concurrency.
+    ...(typeof revision === 'number' && revision > 0 ? ({ revision } as never) : {}),
     event: definition.event,
     scope: definition.ownerType === 'user' ? 'user' : definition.ownerType === 'agent' ? 'agent' : 'project',
     ...(definition.ownerType === 'agent' && options.agentName ? { agent: options.agentName } : {}),
