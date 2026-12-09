@@ -12,7 +12,6 @@ import { CoreSkillsSeed } from '@/server/lilka/skills/outbound/seed/core-skills.
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
-import { ProjectTools } from '@/server/lilka/tools/outbound/tools/lilka/project.tools';
 import { WorkspaceToolsModule } from '@/server/lilka/tools/workspace-tools.module';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -32,9 +31,9 @@ const live = process.env.LILKA_RUN_REAL_NATIVE_TOOLS === 'true';
     try {
       ({ app } = await createTestApp([modules.messages, modules.projects, WorkspaceToolsModule]));
       const db = app.get(DataSource) as DataSource;
-      // This fixture bypasses AppModule bootstrap; provision native skills before project tools can seed lilkagent.
+      // This fixture bypasses AppModule bootstrap; provision native skills first.
+      // Project tools are DotAgents-managed and published by the workspace tool bootstrap.
       await app.get(CoreSkillsSeed).runBootstrap();
-      app.get(ProjectTools).registerAll();
       const registry = app.get(ToolRegistryContract) as ToolRegistryContract;
       const definition = registry.get('list_projects');
       expect(definition?.execute).toBeDefined();

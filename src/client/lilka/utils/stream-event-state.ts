@@ -2,8 +2,20 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { createInlineReasoningParser } from '@/client/lilka/utils/reasoningText';
 import { hasMeaningfulToolPayload, mergeToolCallInput, serializeToolPayload } from '@/client/lilka/utils/tool-payload';
 import { type ActionSurfaceActivity, parseActionSurfaceActivity } from './action-surface-activity';
+import { applyCodeModePart } from './code-mode-parts';
 import { type CognitiveOperationActivity, parseCognitiveOperationActivity } from './cognitive-operation-activity';
 import { inferToolOutputStatus } from './infer-tool-output-status';
+
+export interface StreamUiCodeModeCall {
+  id: string;
+  name: string;
+  input: string;
+  out?: string;
+  status: 'running' | 'done' | 'error';
+  startedAt?: string;
+  completedAt?: string;
+  errorMessage?: string;
+}
 
 export interface StreamUiToolCall {
   startedAt?: string;
@@ -18,6 +30,10 @@ export interface StreamUiToolCall {
   agentName?: string | null;
   stepName?: string | null;
   acpKind?: string | null;
+  /** Nested tool calls made by code mode inside this call. */
+  children?: StreamUiCodeModeCall[];
+  /** Console output captured from code mode. */
+  logs?: string[];
 }
 
 export interface StreamUiCompactionActivity {
@@ -74,6 +90,8 @@ export interface StreamUiState {
   toolCalls: StreamUiToolCall[];
   toolCallById: Map<string, StreamUiToolCall>;
   toolCallByName: Map<string, StreamUiToolCall>;
+  /** Nested code-mode events that arrived before their parent tool call. */
+  pendingCodeMode: Map<string, Array<Record<string, unknown>>>;
   parts: StreamUiPart[];
   currentTextPart: (StreamUiPart & { type: 'text' }) | null;
   currentReasoningPart: (StreamUiPart & { type: 'reasoning' }) | null;
@@ -105,6 +123,7 @@ export type ParsedStreamUiEvent =
   | { type: 'action-surface'; activity: ActionSurfaceActivity; rawEvent: Record<string, unknown> }
   | { type: 'cognitive-operation'; activity: CognitiveOperationActivity; rawEvent: Record<string, unknown> }
   | { type: 'subagent'; rawEvent: Record<string, unknown> }
+  | { type: 'code-mode'; rawEvent: Record<string, unknown> }
   | { type: 'finish'; usage?: StreamUiState['usage']; rawEvent: Record<string, unknown> }
   | { type: 'a2ui-message'; message: Record<string, unknown>; rawEvent: Record<string, unknown> }
   | { type: 'a2ui-error'; code: string; rawEvent: Record<string, unknown> }
@@ -120,6 +139,7 @@ export function createStreamUiState(): StreamUiState {
     toolCalls: [],
     toolCallById: new Map(),
     toolCallByName: new Map(),
+    pendingCodeMode: new Map(),
     parts: [],
     currentTextPart: null,
     currentReasoningPart: null,
@@ -193,6 +213,9 @@ export function parseStreamUiEvent(rawEvent: unknown): ParsedStreamUiEvent | nul
   }
   if (typeof type === 'string' && type.startsWith('subagent-')) {
     return { type: 'subagent', rawEvent: event };
+  }
+  if (typeof type === 'string' && type.startsWith('code-mode-')) {
+    return { type: 'code-mode', rawEvent: event };
   }
   if (type === 'finish') return { type, usage: event.totalUsage as StreamUiState['usage'], rawEvent: event };
   if (type === 'a2ui-message' && event.message && typeof event.message === 'object') {
@@ -356,7 +379,10 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
       existing.stepName = stepName;
     } else {
       state.toolCalls.push(toolCall);
-      if (id) state.toolCallById.set(id, toolCall);
+      if (id) {
+        state.toolCallById.set(id, toolCall);
+        flushPendingCodeMode(state, id, toolCall);
+      }
       state.toolCallByName.set(name, toolCall);
     }
     upsertToolCallPart(state, rendered, agentName, stepName);
@@ -415,6 +441,11 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
 
   if (parsed.type === 'subagent') {
     reduceSubagentEvent(state, event);
+    return state;
+  }
+
+  if (parsed.type === 'code-mode') {
+    applyCodeModeEvent(state, event);
     return state;
   }
 
@@ -583,6 +614,30 @@ function upsertToolCallPart(state: StreamUiState, toolCall: StreamUiToolCall, ag
     }
   }
   state.parts.push({ type: 'tool-call', toolCall, agentName, stepName });
+}
+
+function applyCodeModeEvent(state: StreamUiState, event: Record<string, unknown>): void {
+  const parentId = typeof event.parentToolCallId === 'string' ? event.parentToolCallId : undefined;
+  if (!parentId) return;
+  const parent = state.toolCallById.get(parentId);
+  if (!parent) {
+    const queued = state.pendingCodeMode.get(parentId) ?? [];
+    queued.push(event);
+    state.pendingCodeMode.set(parentId, queued);
+    return;
+  }
+  applyCodeModeToCall(parent, event);
+}
+
+function flushPendingCodeMode(state: StreamUiState, parentId: string, parent: StreamUiToolCall): void {
+  const queued = state.pendingCodeMode.get(parentId);
+  if (!queued) return;
+  state.pendingCodeMode.delete(parentId);
+  for (const event of queued) applyCodeModeToCall(parent, event);
+}
+
+function applyCodeModeToCall(parent: StreamUiToolCall, event: Record<string, unknown>): void {
+  applyCodeModePart(parent, event);
 }
 
 function extractStreamEventErrorMessage(error: unknown): string {

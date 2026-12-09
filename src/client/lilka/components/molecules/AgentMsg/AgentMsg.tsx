@@ -925,7 +925,7 @@ function ToolCallDetailPayloads({
   );
 }
 
-function ToolCallPart({ toolCall: rawToolCall, segmentKey }: { toolCall: AgentMsgToolCall; segmentKey: string; embedded?: boolean }) {
+function ToolCallPart({ toolCall: rawToolCall, segmentKey, embedded }: { toolCall: AgentMsgToolCall; segmentKey: string; embedded?: boolean }) {
   const disclosureKey = useContext(ExecutionDisclosureContext);
   const [open, setOpen] = usePresentationDisclosure(disclosureKey, false);
   const inheritedSecrets = useContext(ToolPresentationSecretsContext);
@@ -981,7 +981,7 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey }: { toolCall: AgentMs
     toggleToolCallOpen();
   };
   return (
-    <div className={styles.toolCallRoot} data-tool-call-id={toolCall.id} data-tool-error={Boolean(failure)}>
+    <div className={`${styles.toolCallRoot}${embedded ? ` ${styles.toolCallEmbedded}` : ''}`} data-tool-call-id={toolCall.id} data-tool-error={Boolean(failure)}>
       <button
         type="button"
         aria-expanded={open}
@@ -1014,6 +1014,16 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey }: { toolCall: AgentMs
           )}
           {configRender && <ConfigCardPreview section={configRender.section} title={configRender.title} />}
           {delegationRender && <DelegationCardPreview {...delegationRender} />}
+          {toolCall.children?.length ? (
+            <div className={styles.codeModeChildren}>
+              {toolCall.children.map((child) => (
+                <ExecutionDisclosureContext.Provider key={child.id} value={`${disclosureKey ?? segmentKey}:code:${child.id}`}>
+                  <ToolCallPart toolCall={child} segmentKey={`${segmentKey}:code:${child.id}`} embedded />
+                </ExecutionDisclosureContext.Provider>
+              ))}
+            </div>
+          ) : null}
+          {toolCall.logs?.length ? <pre className={styles.codeModeLogs}>{toolCall.logs.join('\n')}</pre> : null}
           <ToolCallDetailPayloads detailsId={detailsId} toolCall={toolCall} hasInput={hasInput} segmentKey={segmentKey} style={{ marginTop: 6 }} />
         </>
       )}

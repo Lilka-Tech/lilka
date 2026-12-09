@@ -8,6 +8,9 @@ Authorized tools, skills and MCPs reach the LLM **only through discovery proxies
 |--------------|---------------|
 | Tools (incl. subagents, custom project tools and MCP tools) | `search_tools` + `execute_tool` |
 | Skills | `search_skills` + `read_skill` + `execute_skill_script` |
+| Code mode | `execute` |
+
+`execute` runs model-written TypeScript in an ephemeral Bun subprocess. Inside the code, `tools.<name>(args)` dispatches to the same authorized catalog (`search_tools` and `execute_tool` are available as aliases), and only the value returned by the code reaches the model. It is exposed by name rather than through `execute_tool` because nested calls stream as preliminary results; control-flow tools (subagents, advisors, `send_task`) cannot be called from inside it.
 
 Prompt instructions for each family are injected when the agent has permissions in that family. Synthetic advisor tools (`ask_advisor_*`) and agency runtime tools remain declaration-only exceptions outside this catalog.
 

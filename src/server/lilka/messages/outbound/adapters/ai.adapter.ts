@@ -72,7 +72,9 @@ import {
 } from '../../domain/services/instruction-context';
 import { JournalRetainedParts } from '../../domain/services/journal-transcript-retention';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
-import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
+import { drainSubagentStream, readSubagentEvent } from '../../domain/services/subagent-discovery.helper';
+import { readCodeModeEvent, withCodeModeParent } from '../../domain/services/code-mode-stream.helper';
+import { readSubagentControl } from '@/server/shared/types/subagent-control';
 import { hasSuccessfulCorrelatedToolResult } from '../../domain/services/task-control-tool-result';
 import { AiStreamMapper, type AiStreamState, type ContextCompactionActivityEvent } from '../mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '../services/ai-stream-log-redactor.service';
@@ -637,7 +639,12 @@ export class AiAdapter implements AiContract {
     authoredArguments = new Map<string, { toolName: string; input: Record<string, unknown> }>(),
   ): AsyncGenerator<MessageStreamChunk> {
     const a2uiExtractor = this.a2uiResponseStream.createExtractor();
+    const discoveryCalls = new Map<string, { toolName: string; input: unknown }>();
+    const codeModeParentIds = new Set<string>();
     for await (const chunk of result.fullStream) {
+      if (chunk.type === 'tool-call' && chunk.toolName === 'execute_tool') discoveryCalls.set(chunk.toolCallId, { toolName: chunk.toolName, input: chunk.input });
+      if (chunk.type === 'tool-call' && (chunk.toolName === 'execute' || (chunk.toolName === 'execute_tool' && (chunk.input as { name?: unknown })?.name === 'execute')))
+        codeModeParentIds.add(chunk.toolCallId);
       yield* this.drainAuthoredArguments(authoredArguments, state, onStreamPart);
       if (isContextCompactionActivityEvent(chunk)) {
         const activity = chunk as MessageStreamChunk;
@@ -649,17 +656,36 @@ export class AiAdapter implements AiContract {
         yield activity;
         continue;
       }
-      if (this.isSdkSubagentResult(chunk, sdkSubagentTools)) {
-        const event = this.readSdkSubagentEvent(chunk.output);
+      // Progress of a spawn streamed through execute_tool or an intercepted tool.
+      // The terminal result remains the ordinary tool result.
+      if (chunk.type === 'tool-result') {
+        const event = readSubagentEvent(chunk.output);
         if (event) {
-          state.streamParts.push({
-            ...event,
-            occurredAt: new Date().toISOString(),
-          });
+          state.streamParts.push({ ...event, occurredAt: new Date().toISOString() });
           await onStreamPart?.(event);
           yield event;
+          continue;
         }
-        continue;
+        const codeModeEvent = readCodeModeEvent(chunk.output);
+        if (codeModeEvent) {
+          const nested = { ...withCodeModeParent(codeModeEvent, chunk.toolCallId), occurredAt: new Date().toISOString() };
+          state.streamParts.push(nested);
+          await onStreamPart?.(nested);
+          yield nested;
+          continue;
+        }
+        // The SDK repeats the last yielded value as the final result. It was
+        // already surfaced (or is the terminal output), so do not store it twice.
+        if (chunk.preliminary && codeModeParentIds.has(chunk.toolCallId)) continue;
+        // A persisted-subagent delivery keeps its conversation provenance in the
+        // execute_tool result; fold it into the turn like the direct call did.
+        if (!('preliminary' in chunk && chunk.preliminary)) {
+          const control = readSubagentControl(discoveryCalls.get(chunk.toolCallId), chunk.output);
+          if (control?.control === 'message_subagent' && chunk.output && typeof chunk.output === 'object') {
+            this.aiStreamMapper.captureSubagentResult(state, chunk.output as SubagentGenerationResult);
+          }
+        }
+        if (this.isSdkSubagentResult(chunk, sdkSubagentTools)) continue;
       }
       this.logChunk(chunk);
       if (chunk.type === 'error' && !this.isAbortError(chunk.error)) {
@@ -764,11 +790,6 @@ export class AiAdapter implements AiContract {
 
   private isSdkSubagentResult(chunk: TextStreamPart<ToolSet>, sdkTools: Set<string>): chunk is Extract<TextStreamPart<ToolSet>, { type: 'tool-result' }> {
     return chunk.type === 'tool-result' && Boolean(chunk.preliminary) && sdkTools.has(chunk.toolName);
-  }
-
-  private readSdkSubagentEvent(output: unknown): MessageStreamChunk | undefined {
-    if (!output || typeof output !== 'object' || !('subagentEvent' in output)) return undefined;
-    return output.subagentEvent as MessageStreamChunk;
   }
 
   private shouldInterceptSubagentCall(
@@ -1048,8 +1069,41 @@ export class AiAdapter implements AiContract {
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
   ): SubagentDiscoveryContext {
+    const spawnStream = (toolName: string, args: Record<string, unknown>) => {
+      if (toolName === 'spawn_subagent')
+        return this.subagentExecutor.executeSubagentStream({
+          parentAgent: agent,
+          model,
+          prompt: String(args.prompt ?? ''),
+          name: typeof args.name === 'string' ? args.name : undefined,
+          systemPrompt: String(args.systemPrompt ?? ''),
+          depth: (executionContext?.currentDepth ?? 0) + 1,
+          userSettings,
+          memoryContext,
+          sessionContext,
+          abortSignal,
+          executionContext,
+        });
+      if (toolName === 'spawn_subagent_team')
+        return this.subagentExecutor.executeTeamStream({
+          parentAgent: agent,
+          model,
+          objective: String(args.objective ?? ''),
+          suggestedTasks: Array.isArray(args.suggestedTasks) ? args.suggestedTasks.map(String) : [],
+          leaderSystemPrompt: String(args.leaderSystemPrompt ?? ''),
+          leaderName: typeof args.leaderName === 'string' ? args.leaderName : undefined,
+          depth: (executionContext?.currentDepth ?? 0) + 1,
+          userSettings,
+          memoryContext,
+          sessionContext,
+          abortSignal,
+          executionContext,
+        });
+      throw new Error('SUBAGENT_DISCOVERY_TOOL_UNSUPPORTED');
+    };
     return {
       depth: (executionContext?.currentDepth ?? 0) + 1,
+      streamSubagent: spawnStream,
       executeSubagent: async (toolName, args) => {
         if (isSubagentMessageToolName(toolName)) {
           const dispatcher =
@@ -1151,36 +1205,7 @@ export class AiAdapter implements AiContract {
             };
           }
         }
-        const stream =
-          toolName === 'spawn_subagent'
-            ? this.subagentExecutor.executeSubagentStream({
-                parentAgent: agent,
-                model,
-                prompt: String(args.prompt ?? ''),
-                name: typeof args.name === 'string' ? args.name : undefined,
-                systemPrompt: String(args.systemPrompt ?? ''),
-                depth: (executionContext?.currentDepth ?? 0) + 1,
-                userSettings,
-                memoryContext,
-                sessionContext,
-                abortSignal,
-                executionContext,
-              })
-            : this.subagentExecutor.executeTeamStream({
-                parentAgent: agent,
-                model,
-                objective: String(args.objective ?? ''),
-                suggestedTasks: Array.isArray(args.suggestedTasks) ? args.suggestedTasks.map(String) : [],
-                leaderSystemPrompt: String(args.leaderSystemPrompt ?? ''),
-                leaderName: typeof args.leaderName === 'string' ? args.leaderName : undefined,
-                depth: (executionContext?.currentDepth ?? 0) + 1,
-                userSettings,
-                memoryContext,
-                sessionContext,
-                abortSignal,
-                executionContext,
-              });
-        return drainSubagentStream(stream);
+        return drainSubagentStream(spawnStream(toolName, args));
       },
     };
   }

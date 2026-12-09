@@ -1860,6 +1860,8 @@ function toAgentToolCall(toolCall: StreamUiToolCall): AgentMsgToolCall {
     errorMessage: output.errorMessage,
     agentName: toolCall.agentName,
     stepName: toolCall.stepName,
+    ...(toolCall.children?.length ? { children: toolCall.children.map((child) => ({ ...child })) } : {}),
+    ...(toolCall.logs?.length ? { logs: [...toolCall.logs] } : {}),
   };
 }
 

@@ -13,6 +13,7 @@ import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-fil
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
 import { HookReactionDispatcher } from '@/server/lilka/hooks/application/reactions';
 import type { ActionExecutionResult, RuntimeAction } from '@/server/lilka/hooks/application/runtime';
+import { DotAgentsHookTransformRegistry } from '@/server/lilka/hooks/application/services/dotagents-hook-transform.registry';
 import { RegisteredSkillScriptCatalog, validateScriptArguments } from '@/server/lilka/hooks/outbound/actions/registered-skill-script.catalog';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { ChronicleEntity } from '@/server/lilka/memories/domain/entities/chronicle.entity';
@@ -76,6 +77,7 @@ export class HookLifecycleActionExecutor {
     private readonly portableRoots: PortableRootResolver,
     private readonly portableFiles: PortableFilesystem,
     private readonly reactions: HookReactionDispatcher,
+    private readonly dotAgentsTransforms: DotAgentsHookTransformRegistry,
   ) {}
 
   execute(
@@ -321,6 +323,27 @@ export class HookLifecycleActionExecutor {
         ],
       };
     }
+    // DotAgents transforms are pure TypeScript from `.agents/hooks/_shared`.
+    const bridged = await this.dotAgentsTransforms.execute(config.transform.id, {
+      event: {
+        name:
+          event.eventName ?? resolveEventName(event.boundary, event.phase, { operationKind: event.operationKind, parentRunId: event.parentRunId }) ?? undefined,
+        boundary: event.boundary,
+        phase: event.phase,
+        trigger: event.trigger,
+        operationKind: event.operationKind,
+        runId: event.runId ?? event.operationId,
+        projectId: event.projectId,
+        agentId: event.agentId,
+        conversationId: event.conversationId,
+        taskId: event.taskId,
+        toolName: event.toolName,
+        toolStatus: event.toolStatus,
+      },
+      config: config.config as Record<string, unknown>,
+      state,
+    });
+    if (bridged) return bridged;
     throw new Error('HOOK_TRANSFORM_UNAVAILABLE');
   }
 

@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { CapabilityCatalogService } from '@/server/lilka/tools/application/services/capability-catalog.service';
+import { CodeModeRunnerService } from '@/server/lilka/tools/application/services/code-mode-runner.service';
 import { CustomToolCatalogService } from '@/server/lilka/tools/application/services/custom-tool-catalog.service';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import { DotAgentsScriptRunnerService } from '@/server/lilka/tools/application/services/dotagents-script-runner.service';
@@ -152,6 +153,7 @@ import { HttpToolsProvider } from './outbound/tools/system/general/http.tools';
     WorkspaceToolDispatcher,
     ToolDiscoveryService,
     DiscoveryToolSetBuilder,
+    CodeModeRunnerService,
     BackgroundProcessRegistry,
     CapabilityCatalogService,
     CapabilityPermissionPolicyService,
@@ -176,6 +178,7 @@ import { HttpToolsProvider } from './outbound/tools/system/general/http.tools';
     ToolDiscoveryService,
     WorkspaceToolDispatcher,
     DiscoveryToolSetBuilder,
+    CodeModeRunnerService,
     BackgroundProcessRegistry,
     BashAdapter,
     BashExecutionPort,
@@ -185,6 +188,8 @@ import { HttpToolsProvider } from './outbound/tools/system/general/http.tools';
     CustomToolCatalogService,
     CustomToolRuntimeService,
     TranscriptionService,
+    OfficeConversionService,
+    WorkBrowserPort,
   ],
 })
 export class ToolsModule {}

@@ -1,5 +1,7 @@
 export * from './dotagents-glob';
 export * from './dotagents-hook.codec';
+export * from './dotagents-hook-claude.codec';
+export * from './dotagents-hook-package.schema';
 export * from './dotagents-id';
 export * from './dotagents-knowledge-lab.schema';
 export * from './dotagents-markdown-history.codec';

@@ -174,6 +174,11 @@ export class DotAgentsToolFilesService {
     await unlink(path).catch(() => {
       throw new NotFoundException(`TOOL_NOT_FOUND:${input.slug}`);
     });
+    // The YAML owns its sibling sources; leaving them behind would surface as
+    // orphans when the same slug is seeded into another pack.
+    for (const name of await readdir(directory).catch(() => [] as string[])) {
+      if (SOURCE_FILE.test(name) && sourceFileBelongsTo(name, input.slug)) await unlink(join(directory, name)).catch(() => undefined);
+    }
   }
 
   async savePack(input: {

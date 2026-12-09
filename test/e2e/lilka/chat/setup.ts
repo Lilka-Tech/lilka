@@ -30,15 +30,16 @@ import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
-import { EnsureDefaultProjectUseCase } from '@/server/lilka/projects/domain/use-cases/ensure-default-project.use-case';
 import { LinkAgentToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agent-to-project.use-case';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ProvidersModule } from '@/server/lilka/providers/providers.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
+import { DotAgentsToolLoaderService } from '@/server/lilka/tools/application/services/dotagents-tool-loader.service';
 import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/tool-bootstrap.service';
 import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/bootstrap/workspace-tools-permissions.seed';
+import { DotAgentsScriptToolsSeed } from '@/server/lilka/tools/outbound/seed/dotagents-script-tools.seed';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { WorkspaceToolsModule } from '@/server/lilka/tools/workspace-tools.module';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
@@ -247,8 +248,12 @@ export async function createChatE2EServer(options: { realProvider?: boolean; dat
 
   await app.init();
   // Production invokes post-listen seeds through the bootstrap orchestrator.
-  // This isolated server bypasses that orchestrator, so seed only the catalog
-  // entries exercised by the browser contract before configuring the fixture.
+  // This isolated server bypasses that orchestrator (ToolBootstrapService is a
+  // no-op), so publish and register the DotAgents packs in an isolated agents
+  // home before the fixtures reference their tool definitions.
+  process.env.LILKA_AGENTS_HOME = mkdtempSync(join(tmpdir(), 'lilka-chat-e2e-agents-'));
+  await app.get(DotAgentsScriptToolsSeed).runBootstrap();
+  await app.get(DotAgentsToolLoaderService).loadUserScriptTools();
   const persistedProject = options.databasePath ? (await app.get(DataSource).getRepository('ProjectEntity').find())[0] : null;
   if (persistedProject) {
     await app.listen(0, '127.0.0.1');
@@ -260,7 +265,9 @@ export async function createChatE2EServer(options: { realProvider?: boolean; dat
     const address = app.getHttpServer().address() as { port: number };
     return { app, baseUrl: `http://127.0.0.1:${address.port}`, mockAi };
   }
-  const defaultProject = persistedProject ?? (await app.get(EnsureDefaultProjectUseCase).execute());
+  const defaultProject =
+    persistedProject ??
+    (await app.get(DataSource).getRepository('ProjectEntity').save({ name: 'Default project', description: 'Chat e2e default project' }));
   const accountId = randomUUID();
   const dataSource = app.get(DataSource);
   const settings = await app.get(GetOrCreateDefaultUserSettingsUseCase).execute();
@@ -412,7 +419,6 @@ async function configureDefaultAgentModel(app: INestApplication, options: { real
     await db.getRepository('ProjectEntity').update(project.id, {
       localFolderPath: mkdtempSync(join(tmpdir(), 'lilka-chat-e2e-')),
     });
-    app.get(EnsureDefaultProjectUseCase).execute = async () => (await db.getRepository('ProjectEntity').findOneByOrFail({ id: project.id })) as never;
     await app.get(LinkAgentToProjectUseCase).execute({ projectId: project.id, agentId: defaultAgent.id });
   }
 }

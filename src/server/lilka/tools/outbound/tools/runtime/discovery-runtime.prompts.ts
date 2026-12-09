@@ -17,6 +17,7 @@ export const InstructionTools: Record<string, ToolDefinition> = {
       'Ferramentas em modo progressive:',
       '- Use search_tools para descobrir ferramentas operacionais e ferramentas de MCPs conectados, junto com seus schemas.',
       '- Use execute_tool para executar qualquer ferramenta descoberta, seja nativa ou de MCP.',
+      '- Use execute quando precisar encadear várias ferramentas: escreva TypeScript chamando `await tools.<nome>(args)`, mantenha resultados intermediários no runtime local e retorne apenas o resultado final.',
     ].join('\n'),
     group: 'ai',
     parametersSchema: EMPTY_SCHEMA,

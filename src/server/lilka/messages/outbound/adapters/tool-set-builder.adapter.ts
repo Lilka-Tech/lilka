@@ -13,6 +13,7 @@ import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/
 import { getAgencyRuntimeCapability, isAgencyRuntimeCapabilityExposed } from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { isAsyncGeneratorFunction } from '@/server/shared/helpers/async-iterable.helper';
 import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { type AdvisorPolicy, resolveAdvisorPolicy } from '@/server/shared/types/advisor-policy';
@@ -370,6 +371,14 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
             conversationId: options?.conversationId,
             taskId: options?.taskContext?.taskId,
             memoryPrincipal: options?.memoryPrincipal,
+            subagent: {
+              discovery: options?.subagentDiscovery,
+              currentDepth: options?.currentDepth,
+              maxDepth: options?.maxDepth,
+              role: options?.subagentRole,
+              hasParentConversation: options?.hasParentConversation,
+              generationRunId: options?.generationRunId,
+            },
           },
           abortSignal: options?.abortSignal,
           permittedSkillRefs: options?.skillRefs ?? [],
@@ -414,27 +423,63 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     for (const [name, definition] of Object.entries(tools)) {
       const execute = definition.execute;
       if (!execute) continue; // Declaration-only stream interceptors own their control flow.
-      definition.execute = async (...args: any[]) => {
-        const event = {
-          boundary: 'tool' as const,
-          phase: 'before' as const,
-          operationId: args[1]?.toolCallId ?? randomUUID(),
-          runId: options.generationRunId,
-          planRevision: 0,
-          projectId: options.projectId,
-          agentId: options.agentId,
-          signal: options.abortSignal,
-          conversationId: options.conversationId,
-          taskId: options.taskContext?.taskId,
-          toolName: name === 'execute_tool' && typeof args[0]?.name === 'string' ? args[0].name : name,
+      const eventFor = (args: any[]) => ({
+        boundary: 'tool' as const,
+        phase: 'before' as const,
+        operationId: args[1]?.toolCallId ?? randomUUID(),
+        runId: options.generationRunId,
+        planRevision: 0,
+        projectId: options.projectId,
+        agentId: options.agentId,
+        signal: options.abortSignal,
+        conversationId: options.conversationId,
+        taskId: options.taskContext?.taskId,
+        toolName: name === 'execute_tool' && typeof args[0]?.name === 'string' ? args[0].name : name,
+      });
+      const recordFailure = () => {
+        if (!options.abortSignal?.aborted) diagnostics?.recordToolError(options.generationRunId!);
+      };
+      if (isAsyncGeneratorFunction(execute)) {
+        const generator = execute as (...args: any[]) => AsyncGenerator<unknown>;
+        const logger = this.logger;
+        definition.execute = async function* (...args: any[]) {
+          const event = eventFor(args);
+          let errorPhaseEmitted = false;
+          let last: unknown;
+          try {
+            const before = await sink.execute(event, { toolInput: args[0] ?? {} });
+            const stream = generator(before.toolInput ?? args[0], ...args.slice(1));
+            for await (const item of stream) {
+              last = item;
+              yield item;
+            }
+            const failed = toolExecutionFailureCode(last) !== null;
+            errorPhaseEmitted = failed;
+            if (failed) recordFailure();
+            await sink.execute({ ...event, phase: failed ? 'error' : 'after', toolStatus: failed ? 'error' : 'success' }, { toolOutput: { output: last } });
+          } catch (error) {
+            if (!errorPhaseEmitted) {
+              recordFailure();
+              try {
+                await sink.execute({ ...event, phase: options.abortSignal?.aborted ? 'cancel' : 'error', toolStatus: 'error' }, {});
+              } catch {
+                logger.warn('Unable to complete tool failure hook');
+              }
+            }
+            throw error;
+          }
         };
+        continue;
+      }
+      definition.execute = async (...args: any[]) => {
+        const event = eventFor(args);
         let errorPhaseEmitted = false;
         try {
           const before = await sink.execute(event, { toolInput: args[0] ?? {} });
           const result = await execute(before.toolInput ?? args[0], ...args.slice(1));
           const failed = toolExecutionFailureCode(result) !== null;
           errorPhaseEmitted = failed;
-          if (failed) diagnostics?.recordToolError(options.generationRunId!);
+          if (failed) recordFailure();
           const after = await sink.execute(
             { ...event, phase: failed ? 'error' : 'after', toolStatus: failed ? 'error' : 'success' },
             { toolOutput: { output: result } },
@@ -442,7 +487,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           return (after.toolOutput as { output?: unknown } | undefined)?.output ?? result;
         } catch (error) {
           if (!errorPhaseEmitted) {
-            if (!options.abortSignal?.aborted) diagnostics?.recordToolError(options.generationRunId!);
+            recordFailure();
             try {
               await sink.execute({ ...event, phase: options.abortSignal?.aborted ? 'cancel' : 'error', toolStatus: 'error' }, {});
             } catch {
@@ -513,5 +558,4 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     if (name === 'rename_current_conversation' || name === 'send_message_to_conversation') args.__activeConversationId = options?.conversationId ?? null;
     return args;
   }
-
 }

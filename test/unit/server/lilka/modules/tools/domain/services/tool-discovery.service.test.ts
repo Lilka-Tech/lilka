@@ -696,4 +696,48 @@ describe('ToolDiscoveryService', () => {
       expect(result.error).toContain('not found');
     });
   });
+
+  describe('stream-intercepted verbs', () => {
+    const bridgeTool = {
+      name: 'inspect_subagent_delivery',
+      description: 'Read a delivery receipt',
+      group: 'ai',
+      parametersSchema: { type: 'object', properties: { subagentId: { type: 'string' }, receiptId: { type: 'string' } } },
+      execute: async (args: Record<string, unknown>) => ({ bridged: args }),
+    };
+    const registryWithBridge = {
+      ...mockRegistry,
+      get: (name: string) => (name === bridgeTool.name ? bridgeTool : mockRegistry.get(name)),
+      values: () => [...Object.values(registryTools), bridgeTool],
+    } as any;
+
+    it('prefers a DotAgents bridge over the native interceptor', async () => {
+      const executed: Array<[string, Record<string, unknown>]> = [];
+      const service = new ToolDiscoveryService(createPinoLoggerMock() as any, registryWithBridge, mockDispatcher, mockMcpToolClient);
+
+      const result = await service.execute(bridgeTool.name, { subagentId: 'child', receiptId: 'receipt' }, [bridgeTool.name], undefined, [], {
+        subagentDiscovery: { executeSubagent: async (name, args) => executed.push([name, args]) },
+      });
+
+      expect(result).toEqual({ bridged: { subagentId: 'child', receiptId: 'receipt' } });
+      expect(executed).toEqual([]);
+    });
+
+    it('keeps the native interceptor when no bridge executor is registered', async () => {
+      const executed: Array<[string, Record<string, unknown>]> = [];
+      const service = createService();
+
+      const result = await service.execute('ask_parent', { question: 'next?' }, ['ask_parent'], undefined, [], {
+        subagentDiscovery: {
+          executeSubagent: async (name, args) => {
+            executed.push([name, args]);
+            return { text: 'answered' };
+          },
+        },
+      });
+
+      expect(result).toEqual({ text: 'answered' });
+      expect(executed).toEqual([['ask_parent', { question: 'next?' }]]);
+    });
+  });
 });

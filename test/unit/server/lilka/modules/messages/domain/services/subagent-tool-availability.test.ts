@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { isStreamInterceptedToolName, isSubagentToolAvailable, SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
+import {
+  isStreamInterceptedToolName,
+  isSubagentMessageToolName,
+  isSubagentToolAvailable,
+  SUBAGENT_TOOL_NAMES,
+} from '@/server/shared/types/message-generation.type';
 
 describe('isSubagentToolAvailable', () => {
   it('always allows non-subagent tools', () => {
@@ -131,8 +136,11 @@ describe('isStreamInterceptedToolName', () => {
     expect(isStreamInterceptedToolName('submit_result')).toBe(true);
   });
 
-  it('intercepts message_subagent (runs a turn on a persisted child conversation)', () => {
-    expect(isStreamInterceptedToolName('message_subagent')).toBe(true);
+  it('leaves the persisted-subagent verbs to their DotAgents bridges', () => {
+    expect(isStreamInterceptedToolName('message_subagent')).toBe(false);
+    expect(isStreamInterceptedToolName('inspect_subagent_delivery')).toBe(false);
+    expect(isSubagentMessageToolName('message_subagent')).toBe(true);
+    expect(isSubagentMessageToolName('inspect_subagent_delivery')).toBe(true);
   });
 
   it('does not intercept ordinary tools', () => {

@@ -3,13 +3,22 @@ import { pathToFileURL } from 'node:url';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents';
+import { isAsyncGeneratorFunction } from '@/server/shared/helpers/async-iterable.helper';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
-import type { ToolDefinition } from '../../domain/types/tool.types';
+import type { ToolDefinition, ToolExecutionScope } from '../../domain/types/tool.types';
 import { DotAgentsCapabilityService } from './dotagents-capability.service';
 import { DotAgentsScriptRunnerService } from './dotagents-script-runner.service';
 import { DotAgentsToolFilesService } from './dotagents-tool-files.service';
 
-type ScriptExecutor = { type?: string; entrypoint?: string; timeoutMs?: number; timeout_ms?: number; env?: unknown; capabilities?: unknown };
+type ScriptExecutor = {
+  type?: string;
+  entrypoint?: string;
+  timeoutMs?: number;
+  timeout_ms?: number;
+  env?: unknown;
+  capabilities?: unknown;
+  direct?: boolean;
+};
 
 type DotAgentsDefinition = {
   kind?: string;
@@ -96,6 +105,7 @@ export class DotAgentsToolLoaderService {
       parametersSchema: schemaOf(definition),
       readOnly: definition.read_only,
       dotAgentsManaged: true,
+      ...(definition.executor?.direct === true ? { directExpose: true } : {}),
     };
     if (definition.executor?.type === 'bridge') {
       const bridge = await this.bridgeModule(tool, entrypoint);
@@ -124,17 +134,42 @@ export class DotAgentsToolLoaderService {
     if (!run) throw new Error(`DotAgents bridge tool ${nameOf(tool)} must export default or execute`);
     const declared = definitionOf(tool).executor?.capabilities;
     const capabilities = Array.isArray(declared) ? declared.filter((entry): entry is string => typeof entry === 'string') : [];
-    const execute = async (args: unknown, _abortSignal?: AbortSignal, scope?: { projectId?: string | null; agentId?: string | null }) =>
-      (run as (input: unknown, context: unknown) => unknown)(args, {
-        projectId: scope?.projectId ?? null,
-        agentId: scope?.agentId ?? null,
-        projectRoot: await this.files.projectWorkspaceRoot(scope?.projectId ?? null),
-        agentsRoot: tool.scopeRoot,
-        lilka: this.capabilities.build(capabilities),
-      });
+    const execute = (args: unknown, optionsOrSignal?: unknown, scope?: ToolExecutionScope) => {
+      const { abortSignal, toolCallId } = normalizeCallOptions(optionsOrSignal);
+      const context = this.contextFor(tool, capabilities, scope, abortSignal, toolCallId);
+      if (isAsyncGeneratorFunction(run)) {
+        const generator = run as (input: unknown, context: unknown) => AsyncGenerator<unknown>;
+        return (async function* () {
+          yield* generator(args, await context);
+        })();
+      }
+      return context.then((resolved) => (run as (input: unknown, context: unknown) => unknown)(args, resolved));
+    };
     return {
       execute: execute as NonNullable<ToolDefinition['execute']>,
+      ...(isAsyncGeneratorFunction(run) ? { streaming: true } : {}),
       ...(typeof module.toModelOutput === 'function' ? { toModelOutput: module.toModelOutput as NonNullable<ToolDefinition['toModelOutput']> } : {}),
+    };
+  }
+
+  private async contextFor(
+    tool: ScopedScriptTool,
+    capabilities: string[],
+    scope: ToolExecutionScope | undefined,
+    abortSignal?: AbortSignal,
+    toolCallId?: string,
+  ): Promise<Record<string, unknown>> {
+    return {
+      projectId: scope?.projectId ?? null,
+      agentId: scope?.agentId ?? null,
+      conversationId: scope?.conversationId ?? null,
+      taskId: scope?.taskId ?? null,
+      memoryPrincipal: scope?.memoryPrincipal ?? null,
+      projectRoot: await this.files.projectWorkspaceRoot(scope?.projectId ?? null),
+      agentsRoot: tool.scopeRoot,
+      ...(abortSignal ? { abortSignal } : {}),
+      ...(toolCallId ? { toolCallId } : {}),
+      lilka: this.capabilities.build(capabilities, scope),
     };
   }
 
@@ -161,4 +196,21 @@ export class DotAgentsToolLoaderService {
         abortSignal,
       });
   }
+}
+
+/**
+ * Bridge tools may be called by the SDK directly (second argument is the call
+ * options) or through the discovery proxy (second argument is the turn's
+ * AbortSignal). Normalize both without widening the tool contract.
+ */
+function normalizeCallOptions(value: unknown): { abortSignal?: AbortSignal; toolCallId?: string } {
+  if (value instanceof AbortSignal) return { abortSignal: value };
+  if (value && typeof value === 'object') {
+    const record = value as { abortSignal?: unknown; toolCallId?: unknown };
+    return {
+      abortSignal: record.abortSignal instanceof AbortSignal ? record.abortSignal : undefined,
+      toolCallId: typeof record.toolCallId === 'string' ? record.toolCallId : undefined,
+    };
+  }
+  return {};
 }

@@ -38,6 +38,17 @@ export interface SubagentState {
   dialogue?: SubagentDialogueEntry[];
 }
 
+export interface ToolCallStateChild {
+  id: string;
+  name: string;
+  input: string;
+  out?: string;
+  status?: 'running' | 'done' | 'error';
+  errorMessage?: string;
+  startedAt?: string;
+  completedAt?: string;
+}
+
 export interface ToolCallState {
   startedAt?: string;
   completedAt?: string;
@@ -47,6 +58,10 @@ export interface ToolCallState {
   args?: unknown;
   result?: unknown;
   status: 'calling' | 'done';
+  /** Nested tool calls made by code mode inside this call. */
+  children?: ToolCallStateChild[];
+  /** Console output captured from code mode. */
+  logs?: string[];
 }
 
 export type MessagePart =

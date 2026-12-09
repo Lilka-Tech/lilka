@@ -1,3 +1,4 @@
+import type { SubagentDiscoveryContext } from '@/server/shared/types/message-generation.type';
 import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 
 export type { CustomToolResolution } from '@/server/shared/types/custom-tool-resolution';
@@ -26,6 +27,31 @@ export type HttpToolBinding = {
   auth?: HttpToolAuthBinding[];
 };
 
+/**
+ * Subagent runtime captured for the current turn. Bridge tools reach it through
+ * `context.lilka.subagents`; it is trusted server state, never model input.
+ */
+export type SubagentToolScope = {
+  /** In-process delegation surface (spawn/ask/submit/message) for this turn. */
+  discovery?: SubagentDiscoveryContext;
+  currentDepth?: number;
+  maxDepth?: number;
+  role?: 'team-leader' | 'worker';
+  /** True when the conversation running the turn is itself a persisted subagent. */
+  hasParentConversation?: boolean;
+  generationRunId?: string | null;
+};
+
+/**
+ * Code-mode surface captured for the current turn. `dispatch` runs one
+ * authorized tool call from inside model-written code; the parent call id lets
+ * nested calls be attached to the tool call that started the code execution.
+ */
+export type CodeModeToolScope = {
+  dispatch?: (name: string, args: Record<string, unknown>, abortSignal?: AbortSignal) => Promise<unknown>;
+  parentToolCallId?: string;
+};
+
 /** Trusted server context; never populated from model arguments. Missing project denotes an administrative call. */
 export type ToolExecutionScope = {
   projectId?: string | null;
@@ -33,6 +59,8 @@ export type ToolExecutionScope = {
   conversationId?: string | null;
   taskId?: string | null;
   memoryPrincipal?: string | null;
+  subagent?: SubagentToolScope;
+  codeMode?: CodeModeToolScope;
 };
 
 export type ToolDefinition = {
@@ -54,6 +82,10 @@ export type ToolDefinition = {
   executeIn?: ToolExecuteIn;
   /** Registered from the project's DotAgents files instead of a native provider. */
   dotAgentsManaged?: boolean;
+  /** Exposed to the model directly instead of through the execute_tool proxy (needed for streaming tools). */
+  directExpose?: boolean;
+  /** The executor can return an AsyncIterable of preliminary results followed by the terminal value. */
+  streaming?: boolean;
   /** Declarative HTTP metadata. Contains reference names only, never resolved credentials. */
   httpBinding?: HttpToolBinding;
   /** Optional conversion for multimodal tool results (e.g. images). Passed to AI SDK tool(). */

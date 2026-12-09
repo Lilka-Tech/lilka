@@ -58,6 +58,40 @@ describe('ToolSetBuilderAdapter', () => {
     ).toBe('server-task');
     expect(adapter.applyProjectOutputFilters('publish_reassessment_decision', { __activeTaskId: 'spoofed' }, {}).__activeTaskId).toBeNull();
   });
+  it('keeps generator tools streaming while running lifecycle hooks', async () => {
+    const phases: string[] = [];
+    const adapter = createAdapter(undefined, {
+      execute: async (event: { toolName?: string; phase: string }) => {
+        phases.push(`${event.toolName}:${event.phase}`);
+        return {};
+      },
+    }) as any;
+    adapter.discoveryService.getDefinition = (name: string) =>
+      name === 'execute'
+        ? {
+            name: 'execute',
+            description: 'runs code',
+            parametersSchema: { type: 'object', properties: {} },
+            directExpose: true,
+            streaming: true,
+            execute: () =>
+              (async function* () {
+                yield { codeModeEvent: { type: 'code-mode-log', text: 'one' } };
+                yield 'final';
+              })(),
+          }
+        : null;
+
+    const tools = await adapter.buildToolSet([{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'execute', kind: 'builtin' } }], {
+      generationRunId: 'run-1',
+    });
+    const values: unknown[] = [];
+    for await (const value of tools.execute.execute({}, { toolCallId: 'call-1' })) values.push(value);
+
+    expect(values).toEqual([{ codeModeEvent: { type: 'code-mode-log', text: 'one' } }, 'final']);
+    expect(phases).toEqual(['execute:before', 'execute:after']);
+  });
+
   const createAdapter = (
     curationPolicy?: any,
     hookSink?: {
@@ -71,6 +105,7 @@ describe('ToolSetBuilderAdapter', () => {
     const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
     const backgroundProcessRegistry = new BackgroundProcessRegistry(createPinoLoggerMock() as any);
     const discoveryService: any = {
+      getDefinition: () => null,
       search: () => [],
       execute: async () => ({}),
       findMcp: () => [],
@@ -481,6 +516,7 @@ describe('ToolSetBuilderAdapter', () => {
 
     it('exposes MCP servers through the unified tool discovery proxies', async () => {
       const discoveryService: any = {
+        getDefinition: () => null,
         search: () => [],
         execute: async () => ({}),
         findMcp: async () => [{ name: 'myserver_tool', description: 'mcp tool', parameters: {} }],
@@ -504,6 +540,7 @@ describe('ToolSetBuilderAdapter', () => {
     it('routes MCP access through execute_tool regardless of stored mode flags', async () => {
       const calls: Array<{ name: string; context: any }> = [];
       const discoveryService: any = {
+        getDefinition: () => null,
         search: () => [],
         execute: async (name: string, _args: unknown, _permissions: string[], _signal: unknown, _refs: unknown, context: any) => {
           calls.push({ name, context });
@@ -589,6 +626,7 @@ describe('ToolSetBuilderAdapter', () => {
       let discoveryPermittedNames: string[] = [];
       const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
       const discoveryService: any = {
+        getDefinition: () => null,
         search: () => [],
         execute: async () => ({}),
         findMcp: () => [],
@@ -643,6 +681,7 @@ describe('ToolSetBuilderAdapter', () => {
 
     it('accepts args, arguments and parameters aliases for executable discovery tools', () => {
       const discoveryService: any = {
+        getDefinition: () => null,
         search: () => [],
         execute: async () => ({}),
         findMcp: () => [],
@@ -695,6 +734,7 @@ describe('ToolSetBuilderAdapter', () => {
         waitForCompletion: async () => ({}),
       };
       const discoveryService: any = {
+        getDefinition: () => null,
         search: () => [],
         execute: async (_name: string, _args: Record<string, unknown>, _permissions: string[], signal?: AbortSignal) => {
           receivedExecutionSignal = signal;
@@ -735,6 +775,7 @@ describe('ToolSetBuilderAdapter', () => {
         },
       };
       const discoveryService: any = {
+        getDefinition: () => null,
         search: () => [],
         execute: async (_name: string, _args: Record<string, unknown>, _permissions: string[], signal?: AbortSignal) => {
           receivedExecutionSignal = signal;
