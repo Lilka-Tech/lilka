@@ -84,6 +84,7 @@ function toPortableAction(action: PortableHookActionRecord, describe: HookRefere
         cwd: config.cwd,
         timeout_ms: config.timeoutMs,
         output_limit: config.outputLimit,
+        input: config.inputTemplate,
       };
     case 'script':
       return {
@@ -216,6 +217,7 @@ function fromPortableAction(
         cwd: action.cwd,
         timeoutMs: action.timeout_ms,
         outputLimit: action.output_limit,
+        inputTemplate: action.input,
       };
     case 'script':
       return {

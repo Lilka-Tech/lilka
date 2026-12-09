@@ -81,6 +81,8 @@ function toCommandStep(command: string, timeoutSeconds: unknown, stepIndex: numb
       cwd: 'project',
       timeout_ms: toTimeoutMs(timeoutSeconds),
       output_limit: COMMAND_OUTPUT_LIMIT,
+      // Claude Code hooks read the event as JSON on stdin.
+      input: '{{event.json}}',
     },
   };
 }
