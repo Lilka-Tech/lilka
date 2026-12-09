@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
+import { collectHookBundleDownload } from '@/server/lilka/marketplace-catalog/domain/hook-bundle-download';
 import {
   type BrowseMarketplaceCatalogInput,
   type DownloadMarketplacePackageInput,
@@ -71,6 +72,12 @@ export class MarketplaceCatalogService {
     const packageVersion = packageJson.version ?? packageJson.semver;
     if (packageJson.type !== entry.type || packageVersion !== entry.version) {
       throw new Error(`Marketplace package identity mismatch: ${entry.id}@${entry.version}`);
+    }
+    // Hook bundles ship their hooks as files, not as inline YAML: resolve them
+    // from the same commit so the client can install the whole bundle.
+    if (entry.type === 'hook') {
+      const bundle = await collectHookBundleDownload({ packageJson, readFile: (relative) => this.fetchRawText(entry, relative) });
+      if (bundle) return { entry: rawEntry, packageJson: { ...packageJson, ...bundle } };
     }
     return { entry: rawEntry, packageJson };
   }
@@ -140,13 +147,17 @@ export class MarketplaceCatalogService {
   }
 
   private async fetchPackageJson(entry: ResolvedMarketplaceCatalogEntry): Promise<Record<string, unknown>> {
-    const relativePath = this.packageRelativePath(entry, 'package.json');
-    const url = `https://raw.githubusercontent.com/${entry.repository}/${entry.commit}/${relativePath}`;
+    return z.record(z.string(), z.unknown()).parse(JSON.parse(await this.fetchRawText(entry, 'package.json')));
+  }
+
+  /** Bounded raw read of one package file at the resolved commit. */
+  private async fetchRawText(entry: ResolvedMarketplaceCatalogEntry, relativePath: string): Promise<string> {
+    const url = `https://raw.githubusercontent.com/${entry.repository}/${entry.commit}/${this.packageRelativePath(entry, relativePath)}`;
     const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!response.ok) throw new Error(`Marketplace package download failed: HTTP ${response.status}`);
     const body = await response.text();
     if (body.length > 2 * 1024 * 1024) throw new Error('Marketplace package exceeds 2 MiB');
-    return z.record(z.string(), z.unknown()).parse(JSON.parse(body));
+    return body;
   }
 
   private async fetchPluginManifest(entry: ResolvedMarketplaceCatalogEntry): Promise<Record<string, unknown>> {
