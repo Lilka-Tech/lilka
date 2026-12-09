@@ -68,8 +68,8 @@ describe('DotAgentsHookDefinitionSource', () => {
 
     const source = createSource();
 
-    expect((await source.listForOwner('project', PROJECT)).map((item) => item.id)).toEqual(['project-hook']);
-    expect((await source.listForOwner('agent', AGENT)).map((item) => item.id)).toEqual(['agent-hook']);
+    expect((await source.listForOwner('project', PROJECT)).map((item) => item.ownerType)).toEqual(['project']);
+    expect((await source.listForOwner('agent', AGENT)).map((item) => item.ownerType)).toEqual(['agent']);
   });
 
   it('lets the higher scope replace a definition with the same identity', async () => {
@@ -79,7 +79,21 @@ describe('DotAgentsHookDefinitionSource', () => {
     const definitions = await createSource().listForOwner('project', PROJECT);
 
     expect(definitions).toHaveLength(1);
-    expect(definitions[0]).toMatchObject({ id: 'shared-id', order: 9 });
+    expect(definitions[0]).toMatchObject({ order: 9 });
+  });
+
+  it('derives stable UUID identities accepted by the hook DTO', async () => {
+    await writeFile(join(projectRoot, 'hooks', 'anonymous.yaml'), hookYaml('anonymous'));
+    const source = createSource();
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+    const first = (await source.listForOwner('project', PROJECT))[0];
+    const second = (await source.listForOwner('project', PROJECT))[0];
+
+    expect(first.id).toMatch(uuid);
+    expect(first.actions[0].id).toMatch(uuid);
+    expect(second.id).toBe(first.id);
+    expect(second.actions[0].id).toBe(first.actions[0].id);
   });
 
   it('keeps stable definition and action identities across reads', async () => {
@@ -117,6 +131,6 @@ describe('DotAgentsHookDefinitionSource', () => {
 
     const definitions = await createSource().listForOwner('project', PROJECT);
 
-    expect(definitions.map((item) => item.id)).toEqual(['real']);
+    expect(definitions).toHaveLength(1);
   });
 });

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type DotAgentsHookDocument, parseHookYaml, portableDocumentToDraft } from '@/server/shared/dotagents';
@@ -10,6 +11,13 @@ export type DotAgentsHookSourceOwners = { user: string; project: string; agent: 
 const SCOPE_PRECEDENCE: DotAgentsHookSourceRoot['scope'][] = ['user', 'project', 'subproject'];
 const METADATA_FILES = new Set(['bindings.yaml', 'hooks.lock.yaml']);
 const YAML_FILE = /\.(?:yaml|yml)$/i;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Deterministic UUID (v4 shape) for identities that are not UUIDs yet. */
+function stableUuid(...parts: string[]): string {
+  const hex = createHash('sha256').update(parts.join('\0')).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
 
 type DocumentWithProvenance = DotAgentsHookDocument & { id?: string; owner_id?: string };
 
@@ -85,7 +93,10 @@ export class DotAgentsHookDefinitionSource {
   }
 
   private toDefinition(path: string, document: DocumentWithProvenance, owner: { type: 'user' | 'project' | 'agent'; id: string }): HookPlanDefinition {
-    const identity = document.id?.trim() || document.name;
+    const rawIdentity = document.id?.trim() || document.name;
+    // The API contract requires UUID identities; documents without one get a
+    // deterministic UUID so the plan stays stable across reads and scopes.
+    const identity = UUID_PATTERN.test(rawIdentity) ? rawIdentity : stableUuid('hook', rawIdentity);
     const draft = portableDocumentToDraft(document, {
       resolveReference: this.options.resolveReference as never,
     });
@@ -101,7 +112,7 @@ export class DotAgentsHookDefinitionSource {
       decisionPrelude: (document.decision_prelude ?? null) as never,
       revision: 1,
       actions: draft.actions.map((action, index) => ({
-        id: `${identity}:${index}:${action.config.kind}`,
+        id: stableUuid(identity, String(index), action.config.kind),
         enabled: action.enabled,
         order: action.order,
         parallel: action.parallel,
