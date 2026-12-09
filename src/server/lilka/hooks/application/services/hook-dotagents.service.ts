@@ -118,6 +118,27 @@ export class HookDotAgentsService {
     return { name: safeName, path, yaml };
   }
 
+  /**
+   * Writes one hook YAML into the `.agents/hooks` root of its owner scope
+   * (user home, project workspace or the agent's project) and returns the path.
+   */
+  async writeOwnerHook(input: { owner: { type: 'user' | 'project' | 'agent'; id: string }; name: string; yaml: string }): Promise<string> {
+    const safeName = this.assertFileName(input.name);
+    parseHookYaml(input.yaml);
+    const root = await this.ownerRoot(input.owner);
+    const path = join(root, 'hooks', safeName);
+    await writeAtomically(path, input.yaml);
+    return path;
+  }
+
+  private async ownerRoot(owner: { type: 'user' | 'project' | 'agent'; id: string }): Promise<string> {
+    if (owner.type === 'user') return resolveDotAgentsUserRoot();
+    const projectId =
+      owner.type === 'project' ? owner.id : (await this.dataSource?.getRepository(AgentEntity).findOneBy({ id: owner.id as never }))?.scopeProjectId;
+    if (!projectId) throw new BadRequestException('HOOK_DOTAGENTS_REQUIRES_PROJECT');
+    return this.projectRoot(projectId);
+  }
+
   async importFile(projectId: string, name: string, yaml: string, options: { userOwnerId?: string | null } = {}): Promise<{ created: boolean; id: string }> {
     return this.importPortable({ projectId, name, yaml, ...options });
   }
@@ -438,8 +459,7 @@ export class HookDotAgentsService {
     if (!this.dataSource) return (_kind, id) => id;
     const ids = definition.actions.flatMap((action) => {
       const config = action.config;
-      if (config.kind === 'agent')
-        return [{ kind: 'agent', id: config.agent.id }, ...(config.model ? [{ kind: 'model', id: config.model.id }] : [])];
+      if (config.kind === 'agent') return [{ kind: 'agent', id: config.agent.id }, ...(config.model ? [{ kind: 'model', id: config.model.id }] : [])];
       if (config.kind === 'agency') return [{ kind: 'agency', id: config.agency.id }];
       if (config.kind === 'tool') return [{ kind: 'tool', id: config.tool.id }];
       if (config.kind === 'mcp') return [{ kind: 'mcp', id: config.server.id }];
