@@ -7,6 +7,7 @@ import type { HookEventName } from '@/server/shared/hooks';
 import { HookConfigurationRepository } from '../../domain/hook-configuration.repository';
 import { IdleSkillReviewService } from '../../domain/services/idle-skill-review.service';
 import { EffectiveHookPlanResolver, type HookPlanDefinition } from '../planning/effective-hook-plan-resolver';
+import type { DotAgentsDeferredTask, DotAgentsMemoryRuntimeContract, DotAgentsMemoryTaskExecutor } from './dotagents-memory-runtime.contract';
 import { type ActionExecutionResult, HookRuntimeCoordinator, type HookRuntimeEvent, type RuntimeAction } from './hook-runtime-coordinator';
 
 type Scope = { user: string; project: string; agent: string };
@@ -42,6 +43,8 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     private readonly ensureProject?: (projectId: string) => Promise<void>,
     private readonly runDiagnostics?: GenerationRunHookDiagnosticsService,
     private readonly idleReviews?: IdleSkillReviewService,
+    private readonly memoryRuntime?: DotAgentsMemoryRuntimeContract,
+    private readonly memoryTasks?: DotAgentsMemoryTaskExecutor,
   ) {
     this.repository = new HookConfigurationRepository(dataSource);
   }
@@ -60,6 +63,8 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
   }
 
   private async executeCaptured(event: SinkLifecycleEvent, initialState: Record<string, unknown>): Promise<Record<string, unknown>> {
+    // Internal DotAgents extraction/consolidation runs must never re-trigger hooks.
+    if (process.env.DOTAGENTS_INTERNAL === '1') return initialState;
     const runId = event.runId ?? event.operationId;
     if ((event.trigger ?? 'conversation') === 'conversation' && !event.parentRunId) {
       if (event.boundary === 'run' && event.phase === 'before') this.idleReviews?.activity(runId, true);
@@ -78,9 +83,26 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
       await this.onBoundary?.(event);
       return initialState;
     }
+    let state = initialState;
+    if (this.memoryRuntime) {
+      const memory = await this.memoryRuntime.run({
+        eventName,
+        projectId: event.projectId,
+        conversationId: event.conversationId,
+        runId,
+        toolName: event.toolName,
+        toolInput: isRecord(initialState.toolInput) ? initialState.toolInput : undefined,
+        state: initialState,
+      });
+      state = memory.toolInput ? { ...memory.state, toolInput: memory.toolInput } : memory.state;
+    }
     const captured = await this.captureForEvent(event, runId);
     const resolvedEvent: SinkLifecycleEvent = { ...event, eventName };
-    const plan = structuredClone(await this.resolvePlan(eventName, resolvedEvent, initialState, captured));
+    const deferred = Array.isArray(state.dotAgentsDeferredTasks) ? (state.dotAgentsDeferredTasks as DotAgentsDeferredTask[]) : [];
+    if (this.memoryTasks && deferred.length > 0) {
+      await this.memoryTasks.execute(deferred, resolvedEvent, captured.scope, state);
+    }
+    const plan = structuredClone(await this.resolvePlan(eventName, resolvedEvent, state, captured));
     if (
       plan &&
       this.idleReviews &&
@@ -98,7 +120,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
       );
       if (deferredIds.size) {
         const scope = captured.scope;
-        const stateSnapshot = structuredClone(initialState);
+        const stateSnapshot = structuredClone(state);
         this.idleReviews.schedule(
           `${scope.user}:${scope.project}:${scope.agent}:${event.conversationId ?? runId}`,
           async (signal) => {
@@ -134,11 +156,11 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
           .filter((definition) => definition.actions.length);
       }
     }
-    const state = plan?.definitions.length
+    const nextState = plan?.definitions.length
       ? (
           await this.runtime.execute({
             plan,
-            state: initialState,
+            state,
             executeAction: (action, context) =>
               this.executeAction(
                 action,
@@ -150,10 +172,10 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
             signal: event.phase === 'cancel' ? undefined : event.signal,
           })
         ).state
-      : initialState;
+      : state;
     this.releaseCompletedRun(eventName, runId);
     await this.onBoundary?.(resolvedEvent);
-    return state;
+    return nextState;
   }
 
   private async captureForEvent(event: SinkLifecycleEvent, runId: string): Promise<Captured> {
@@ -210,6 +232,10 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
 
 function numberOrZero(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function withProvenance(event: HookRuntimeEvent, plan: ReturnType<EffectiveHookPlanResolver['resolve']>): HookRuntimeEvent {

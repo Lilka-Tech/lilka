@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial } from 'typeorm';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
-import { existingDefaultProjectId } from '@/server/lilka/projects/domain/default-project-ownership';
+
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import { assertUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
@@ -59,7 +59,7 @@ export class CreateAgentUseCase {
     if (input.scopeType === AgentScopeType.GLOBAL && input.scopeProjectId) {
       throw new BadRequestException('A global agent cannot have a project scope');
     }
-    const scopeProjectId = input.scopeProjectId ?? (await existingDefaultProjectId(this.database));
+    const scopeProjectId = input.scopeProjectId ?? null;
     const data = {
       ...input,
       scopeProjectId: scopeProjectId as UUID | null,

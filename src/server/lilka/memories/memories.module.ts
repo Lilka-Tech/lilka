@@ -16,6 +16,10 @@ import { ChroniclePublicationService } from './domain/services/chronicle-publica
 import { CurationBatchService } from './domain/services/curation-batch.service';
 import { CurationSourceAccessService } from './domain/services/curation-source-access.service';
 import { CurationTaskToolPolicyService } from './domain/services/curation-task-tool-policy.service';
+import { DotAgentsConsolidationService } from './domain/services/dotagents-consolidation.service';
+import { DotAgentsFileMutex } from './domain/services/dotagents-file-mutex';
+import { DotAgentsMemoryFilesService } from './domain/services/dotagents-memory-files.service';
+import { DotAgentsMemoryScopeService } from './domain/services/dotagents-memory-scope.service';
 import { HistoryService } from './domain/services/history.service';
 import { HistoryCaptureCredentialService } from './domain/services/history-capture-credential.service';
 import { HistoryCurationService } from './domain/services/history-curation.service';
@@ -118,6 +122,10 @@ import { MemoryEngineRouter } from './inbound/routers/memory-engine.router';
     ScopedMemoryMcpGateway,
     BuildMemoryContextUseCase,
     MemoryCurationAuditService,
+    DotAgentsFileMutex,
+    DotAgentsMemoryFilesService,
+    DotAgentsMemoryScopeService,
+    DotAgentsConsolidationService,
   ],
   exports: [
     NativeMemoryStoreService,
@@ -144,6 +152,10 @@ import { MemoryEngineRouter } from './inbound/routers/memory-engine.router';
     CurationTaskToolPolicyService,
     HistoryTriggerService,
     HistoryCurationService,
+    DotAgentsFileMutex,
+    DotAgentsMemoryFilesService,
+    DotAgentsMemoryScopeService,
+    DotAgentsConsolidationService,
   ],
 })
 export class MemoriesModule {}

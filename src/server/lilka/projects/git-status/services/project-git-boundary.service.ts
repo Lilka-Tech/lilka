@@ -24,7 +24,7 @@ export class ProjectGitBoundaryService {
       throw new NotFoundException('Projeto não encontrado ou sem pasta de workspace.');
     }
 
-    const inspection = await this.workspacePolicy.validate(project.localFolderPath, { allowHome: isHomeProjectPath(project.localFolderPath) });
+    const inspection = await this.workspacePolicy.validate(project.localFolderPath);
     if (inspection.kind === GitWorkspaceKind.Home) {
       throw new BadRequestException('O projeto Home não suporta operações Git.');
     }

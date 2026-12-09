@@ -64,9 +64,17 @@ export const HARNESS_SECTIONS: HarnessSectionDef[] = [
     icon: 'Brain',
     category: 'resources',
     path: 'resources/memories',
-    sourcePath: '.agents/memories/',
+    sourcePath: '.agents/memory/',
   },
   { id: 'skills', label: 'Skills', icon: 'Sparkles', category: 'resources', path: 'resources/skills', sourcePath: '.agents/skills/' },
+  {
+    id: 'hooks',
+    label: uiText('hooks.dotagents.title'),
+    icon: 'Zap',
+    category: 'resources',
+    path: 'resources/hooks',
+    sourcePath: '.agents/hooks/',
+  },
   { id: 'tools', label: 'Tools', icon: 'Tool', category: 'resources', path: 'resources/tools', sourcePath: '.agents/tools/' },
   { id: 'knowledge', label: 'Knowledge', icon: 'Sparkles', category: 'resources', path: 'resources/knowledge', sourcePath: '.agents/knowledge/' },
   {

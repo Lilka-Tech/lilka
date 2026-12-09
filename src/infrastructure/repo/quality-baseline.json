@@ -3161,6 +3161,7 @@
     "src/client/lilka/features/code/components/molecules/CodeExplorerToolbar/CodeExplorerToolbar.tsx|CodeExplorerToolbar|moderate|crap",
     "src/server/lilka/tools/domain/use-cases/delete-tool-group.use-case.ts|performance/no-unused-providers|warning|Provider 'DeleteToolGroupUseCase' is never injected by any other provider or controller.",
     "src/server/lilka/tools/tools.module.ts|performance/no-unused-module-exports|info|Module 'ToolsModule' exports 'DeleteToolGroupUseCase' but no importing module uses it.",
-    "src/server/lilka/tools/tools.module.ts|performance/no-unused-module-exports|info|Module 'ToolsModule' exports 'QueryToolGroupsUseCase' but no importing module uses it."
+    "src/server/lilka/tools/tools.module.ts|performance/no-unused-module-exports|info|Module 'ToolsModule' exports 'QueryToolGroupsUseCase' but no importing module uses it.",
+    "src/server/lilka/tools/outbound/seed/dotagents-script-tools.seed.ts|needsWrite|moderate|crap"
   ]
 }

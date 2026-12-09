@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MemoryPolicyConfigSchema } from '@/server/shared/dotagents/dotagents-memory.schema';
 import { MemoryBackendKind, MemoryStoreScopeType } from '../../domain/memory-runtime.types';
 
 export const MemoryRuntimeTargetSchema = z.object({
@@ -115,4 +116,25 @@ export const NativeMemoryMigrationResolveSchema = NativeMemoryReadSchema.extend(
   source: z.string().min(1),
   digest: z.string().regex(/^[a-f0-9]{64}$/),
   expectedRevision: z.number().int().nonnegative(),
+});
+
+export const DotAgentsMemoryScopeTargetSchema = z.object({
+  projectId: z.uuid().optional(),
+  scope: z.enum(['user', 'project', 'subproject']).default('project'),
+  subprojectPath: z.string().trim().min(1).max(512).optional(),
+});
+export type DotAgentsMemoryScopeTargetInput = z.infer<typeof DotAgentsMemoryScopeTargetSchema>;
+
+export const DotAgentsMemoryPolicySourceSchema = z.object({ scope: z.string(), path: z.string(), exists: z.boolean() });
+export const DotAgentsMemoryPolicyResponseSchema = z.object({
+  config: MemoryPolicyConfigSchema,
+  sources: z.array(DotAgentsMemoryPolicySourceSchema),
+});
+export const DotAgentsMemoryPolicyWriteSchema = DotAgentsMemoryScopeTargetSchema.extend({ config: MemoryPolicyConfigSchema });
+export const DotAgentsMemoryPolicyWriteResponseSchema = z.object({ path: z.string(), config: MemoryPolicyConfigSchema });
+export const DotAgentsMemoryTreeResponseSchema = z.object({
+  root: z.string(),
+  facts: z.array(z.string()),
+  domains: z.array(z.object({ slug: z.string(), hasOverview: z.boolean() })),
+  workHistoryBytes: z.number().int().nonnegative(),
 });

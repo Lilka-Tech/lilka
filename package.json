@@ -49,6 +49,7 @@
     "test": "bun run build:test-runner && bun test/scripts/run-full-suite.mjs",
     "test:all": "bun run test && bun run test:e2e && bun run test:e2e:sharing",
     "test:bounded": "bun test/scripts/run-bounded-command.mjs",
+    "test:client": "bun --config=src/infrastructure/repo/configs/bunfig.toml test --isolate test/unit/client",
     "test:cognitive-runtime:smoke": "bun run test:bounded -- bun --config=src/infrastructure/repo/configs/bunfig.toml test test/unit/server/lilka/modules/messages/domain/services/system1-only-execution-sequence.test.ts test/unit/server/lilka/modules/messages/outbound/mappers/ai-stream-cognitive-choice.test.ts test/unit/server/lilka/modules/messages/outbound/adapters/acp-orchestration-bridge.test.ts",
     "test:desktop-runtime": "bun run test:bounded -- bun test/scripts/desktop-runtime-smoke.mjs",
     "test:e2e": "bun run test:bounded -- playwright test --config src/infrastructure/repo/configs/playwright.config.ts",

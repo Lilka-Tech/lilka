@@ -8,7 +8,6 @@ import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/sc
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
-import { BackgroundProcessRegistry } from '@/server/lilka/tools/domain/services/background-process-registry.service';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
 import { getAgencyRuntimeCapability, isAgencyRuntimeCapabilityExposed } from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
@@ -88,7 +87,6 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     private readonly logger: PinoLogger,
     private readonly domainService: ToolSetBuilderService,
     private readonly discoveryBuilder: DiscoveryToolSetBuilder,
-    private readonly backgroundProcessRegistry: BackgroundProcessRegistry,
     @Optional() private readonly taskComments?: TaskCommentService,
     @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
     @Optional() private readonly curationPolicy?: CurationTaskToolPolicyService,
@@ -405,8 +403,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         };
       }
     }
-    const exposed = toolExecutionMode === ToolExecutionMode.ASYNC ? this.injectBackgroundProcessTools(tools, options?.abortSignal) : tools;
-    return this.withNativeLifecycle(exposed, options);
+    return this.withNativeLifecycle(tools, options);
   }
 
   private withNativeLifecycle(tools: DomainToolSet, options?: ToolSetBuildOptions): DomainToolSet {
@@ -517,48 +514,4 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     return args;
   }
 
-  private injectBackgroundProcessTools(tools: DomainToolSet, abortSignal?: AbortSignal): DomainToolSet {
-    tools.check_process = this.tool({
-      description: 'Check the status of a background process. Returns status and result if completed.',
-      inputSchema: this.jsonSchema<{ processId: string }>({
-        type: 'object',
-        properties: {
-          processId: {
-            type: 'string',
-            description: 'The process ID to check.',
-          },
-        },
-        required: ['processId'],
-      }),
-      execute: async ({ processId }) => {
-        const status = this.backgroundProcessRegistry.getStatus(processId);
-        return (
-          status ?? {
-            processId,
-            status: 'not_found',
-            error: `Process "${processId}" not found`,
-          }
-        );
-      },
-    }) as unknown as DomainToolSet[string];
-
-    tools.await_process = this.tool({
-      description: 'Wait for a background process to complete. Blocks until the process finishes and returns the result.',
-      inputSchema: this.jsonSchema<{ processId: string }>({
-        type: 'object',
-        properties: {
-          processId: {
-            type: 'string',
-            description: 'The process ID to wait for.',
-          },
-        },
-        required: ['processId'],
-      }),
-      execute: async ({ processId }) => {
-        return this.backgroundProcessRegistry.waitForCompletion(processId, abortSignal);
-      },
-    }) as unknown as DomainToolSet[string];
-
-    return tools;
-  }
 }

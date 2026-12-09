@@ -1974,7 +1974,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
     'Principal injection uses user and project toggles; hooks control additional memory retrieval.',
   'memories.project.memory.98a4a4': 'Project memory',
   'memories.owned.by.the.project.stored.in.lilka.memory.and.87c528':
-    'Owned by the project · SQLite is the source of truth; shared wiki copies sync via `.agents/memories` when Harness sharing is on.',
+    'Owned by the project · SQLite is the source of truth; shared wiki copies sync via `.agents/memory` when Harness sharing is on.',
   'projects.opening.project.work.cf42c4': 'Opening project Work.',
   'projects.opening.project.harness.e6f0ca': 'Opening project Harness.',
   'projects.loading.project.and.shared.harness.f4d531': 'Loading project and shared Harness.',

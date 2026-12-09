@@ -6,6 +6,8 @@ import { ModelPreferenceEntity } from './domain/entities/model-preference.entity
 import { UserSettingsEntity } from './domain/entities/user-settings.entity';
 import { IdentityLinkRepository } from './domain/repositories/identity-link.repository';
 import { UserSettingsRepository } from './domain/repositories/user-settings.repository';
+import { ModelTierResolverService } from './domain/services/model-tier-resolver.service';
+import { UserConfigFileService } from './domain/services/user-config-file.service';
 import { AddModelPreferenceUseCase } from './domain/use-cases/add-model-preference.use-case';
 import { GetOrCreateDefaultUserSettingsUseCase } from './domain/use-cases/get-or-create-default-user-settings.use-case';
 import { GetUserSettingsByIdUseCase } from './domain/use-cases/get-user-settings-by-id.use-case';
@@ -30,7 +32,16 @@ import { ModelPreferenceSeed } from './outbound/seed/model-preference.seed';
     AddModelPreferenceUseCase,
     RemoveModelPreferenceUseCase,
     QueryModelPreferencesUseCase,
+    UserConfigFileService,
+    ModelTierResolverService,
   ],
-  exports: [GetOrCreateDefaultUserSettingsUseCase, UserSettingsRepository, IdentityLinkRepository, DesktopTrpcContext],
+  exports: [
+    GetOrCreateDefaultUserSettingsUseCase,
+    UserSettingsRepository,
+    IdentityLinkRepository,
+    DesktopTrpcContext,
+    UserConfigFileService,
+    ModelTierResolverService,
+  ],
 })
 export class UserSettingsModule {}

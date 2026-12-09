@@ -9,11 +9,11 @@ import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell'
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { ConsoleContent } from '@/client/lilka/features/console/ConsolePage';
 import { type ConsoleSectionId, isConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
 import { MarketView } from '@/client/lilka/features/console/views/MarketView/MarketView';
+import { HomePage } from '@/client/lilka/features/home/HomePage';
 import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
 import { InboxPanel } from '@/client/lilka/features/inbox/InboxPanel';
 import { SettingsContent } from '@/client/lilka/features/settings/SettingsPage';
@@ -43,7 +43,7 @@ function SidebarItem({
   active,
   badge,
 }: {
-  icon: 'FolderOpen' | 'Search' | 'Bell' | 'Market' | 'Box' | 'User';
+  icon: 'FolderOpen' | 'Search' | 'Bell' | 'Market' | 'Box' | 'User' | 'Chat';
   label: string;
   onClick: () => void;
   active?: boolean;
@@ -69,29 +69,12 @@ function SidebarItem({
   );
 }
 
-function ProjectCard({
-  name,
-  isDefaultProject,
-  onOpen,
-  onOpenHarness,
-  onPrefetch,
-}: {
-  name: string;
-  isDefaultProject: boolean;
-  onOpen: () => void;
-  onOpenHarness: () => void;
-  onPrefetch: () => void;
-}) {
+function ProjectCard({ name, onOpen, onOpenHarness, onPrefetch }: { name: string; onOpen: () => void; onOpenHarness: () => void; onPrefetch: () => void }) {
   return (
     <li className={styles.cardItem}>
       <button type="button" className={`lk-project-card ${styles.item}`} onClick={onOpen} onMouseEnter={onPrefetch} onFocus={onPrefetch}>
         <span className={styles.cardButtonInner}>
           <span className={styles.cardName}>{name}</span>
-          {isDefaultProject && (
-            <Text as="span" size={12} tone="muted" leading={1.4} className={styles.cardDefaultLabel}>
-              Default Project
-            </Text>
-          )}
         </span>
       </button>
       <Button
@@ -117,6 +100,7 @@ function ProjectsSidebar({ view, onSelectView }: { view: ProjectsView; onSelectV
   return (
     <aside className={`lk-projects-sidebar lk-glass-surface ${styles.sidebar}`} aria-label={uiText('components.projects.2ae76d')}>
       <nav className={styles.sidebarNav} aria-label={uiText('components.projects.2ae76d')}>
+        <SidebarItem icon="Chat" label={uiText('home.title')} onClick={() => onSelectView('home')} active={view === 'home'} />
         <SidebarItem icon="FolderOpen" label={uiText('components.projects.2ae76d')} onClick={() => onSelectView('projects')} active={view === 'projects'} />
         <SidebarItem
           icon="Bell"
@@ -269,15 +253,17 @@ export function ProjectsListLayout() {
         breadcrumbs={[uiText('components.projects.2ae76d')]}
         hideHeader
         title={
-          view === 'settings'
-            ? uiText('settings.personal.settings.50603a')
-            : view === 'notifications'
-              ? uiText('inbox.notifications.e9c967')
-              : view === 'console'
-                ? 'Console'
-                : view === 'marketplace'
-                  ? 'Marketplace'
-                  : uiText('components.projects.2ae76d')
+          view === 'home'
+            ? uiText('home.title')
+            : view === 'settings'
+              ? uiText('settings.personal.settings.50603a')
+              : view === 'notifications'
+                ? uiText('inbox.notifications.e9c967')
+                : view === 'console'
+                  ? 'Console'
+                  : view === 'marketplace'
+                    ? 'Marketplace'
+                    : uiText('components.projects.2ae76d')
         }
         constrainWidth={false}
       >
@@ -285,7 +271,9 @@ export function ProjectsListLayout() {
           <ProjectsSidebar view={view} onSelectView={selectView} />
 
           <div className={styles.contentArea}>
-            {view === 'notifications' ? (
+            {view === 'home' ? (
+              <HomePage />
+            ) : view === 'notifications' ? (
               <Stack className={styles.navFill}>
                 <InboxPanel layout="page" />
               </Stack>
@@ -343,12 +331,10 @@ export function ProjectsListLayout() {
                 ) : (
                   <ul className={styles.grid} aria-label={uiText('projects.project.list.4c9664')}>
                     {filteredProjects.map((project) => {
-                      const isDefaultProject = (project.description ?? '').startsWith('Default project');
                       return (
                         <ProjectCard
                           key={project.id}
                           name={project.name || uiText('components.unnamed.54e5aa')}
-                          isDefaultProject={isDefaultProject}
                           onOpen={() => openProject(project.id)}
                           onOpenHarness={() => openHarness(project.id)}
                           onPrefetch={() => prefetchProject(project.id)}

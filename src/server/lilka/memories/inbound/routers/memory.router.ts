@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
@@ -6,6 +8,8 @@ import { z } from 'zod';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { MemoryBackendKind, MemoryStoreScopeType } from '../../domain/memory-runtime.types';
+import { DotAgentsMemoryFilesService } from '../../domain/services/dotagents-memory-files.service';
+import { DotAgentsMemoryScopeService } from '../../domain/services/dotagents-memory-scope.service';
 import { renderMemoryContextBundle } from '../../domain/services/memory-context.types';
 import { NativeMemoryMigrationService } from '../../domain/services/native-memory-migration.service';
 import { NativeMemoryProjectionService } from '../../domain/services/native-memory-projection.service';
@@ -16,6 +20,12 @@ import {
   type BuildMemoryContextInput,
   BuildMemoryContextResponseSchema,
   BuildMemoryContextSchema,
+  DotAgentsMemoryPolicyResponseSchema,
+  DotAgentsMemoryPolicyWriteResponseSchema,
+  DotAgentsMemoryPolicyWriteSchema,
+  type DotAgentsMemoryScopeTargetInput,
+  DotAgentsMemoryScopeTargetSchema,
+  DotAgentsMemoryTreeResponseSchema,
   type MemoryRuntimeTargetInput,
   NativeMemoryConflictSchema,
   NativeMemoryDeleteSchema,
@@ -45,6 +55,8 @@ export class MemoryRouter {
     private readonly getUserSettings: GetOrCreateDefaultUserSettingsUseCase,
     @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
     private readonly nativeMigration: NativeMemoryMigrationService,
+    private readonly dotAgentsScope: DotAgentsMemoryScopeService,
+    private readonly dotAgentsFiles: DotAgentsMemoryFilesService,
   ) {}
 
   @Query({ input: NativeMemoryListSchema, output: NativeMemoryListResponseSchema })
@@ -126,6 +138,63 @@ export class MemoryRouter {
   @Mutation({ input: NativeMemoryMigrationResolveSchema, output: NativeMemoryMigrationPreviewSchema })
   async resolveMemoryMigration(@Input() input: z.infer<typeof NativeMemoryMigrationResolveSchema>) {
     return this.nativeMigration.resolve(await this.nativeTarget(input, false), input);
+  }
+
+  @Query({ input: DotAgentsMemoryScopeTargetSchema, output: DotAgentsMemoryPolicyResponseSchema })
+  async readMemoryPolicy(@Input() input: DotAgentsMemoryScopeTargetInput) {
+    return this.dotAgentsScope.effectivePolicy(await this.memoryRoots(input));
+  }
+
+  @Mutation({ input: DotAgentsMemoryPolicyWriteSchema, output: DotAgentsMemoryPolicyWriteResponseSchema })
+  async writeMemoryPolicy(@Input() input: z.infer<typeof DotAgentsMemoryPolicyWriteSchema>) {
+    const root = await this.memoryScopeRoot(input);
+    return { path: await this.dotAgentsScope.writePolicy(root, input.config), config: input.config };
+  }
+
+  @Query({ input: DotAgentsMemoryScopeTargetSchema, output: DotAgentsMemoryTreeResponseSchema })
+  async readMemoryTree(@Input() input: DotAgentsMemoryScopeTargetInput) {
+    const root = await this.memoryScopeRoot(input);
+    await this.dotAgentsFiles.ensureLayout(root);
+    const history = await readFile(join(root, 'memory', 'work', 'history.md'), 'utf8').catch(() => '');
+    return {
+      root,
+      facts: await this.dotAgentsFiles.listFactFiles(root),
+      domains: await this.dotAgentsFiles.listDomains(root),
+      workHistoryBytes: Buffer.byteLength(history, 'utf8'),
+    };
+  }
+
+  private async memoryRoots(input: DotAgentsMemoryScopeTargetInput) {
+    const project = await this.projectFor(input);
+    if (!project) return [{ scope: 'user' as const, root: this.dotAgentsScope.userRoot() }];
+    return this.dotAgentsScope.rootsForProject(project);
+  }
+
+  private async memoryScopeRoot(input: DotAgentsMemoryScopeTargetInput): Promise<string> {
+    if (input.scope === 'user') return this.dotAgentsScope.userRoot();
+    const project = await this.projectFor(input);
+    const workspace = project?.localFolderPath?.trim();
+    if (!project || !workspace) throw new BadRequestException('Project scope requires a configured local folder');
+    if (input.scope === 'subproject') {
+      if (!input.subprojectPath) throw new BadRequestException('Subproject scope requires subprojectPath');
+      const base = resolve(workspace);
+      const candidate = resolve(base, input.subprojectPath);
+      const relativePath = relative(base, candidate);
+      if (!relativePath || relativePath.startsWith('..') || isAbsolute(relativePath)) {
+        throw new BadRequestException('Subproject path escapes the project workspace');
+      }
+      return join(candidate, '.agents');
+    }
+    const projectRoot = (await this.dotAgentsScope.rootsForProject(project)).find((entry) => entry.scope === 'project');
+    if (!projectRoot) throw new BadRequestException('Project harness root is unavailable');
+    return projectRoot.root;
+  }
+
+  private async projectFor(input: DotAgentsMemoryScopeTargetInput): Promise<ProjectEntity | null> {
+    if (!input.projectId) return null;
+    const project = await this.projects.findOne({ where: { id: input.projectId } });
+    if (!project) throw new BadRequestException('Project not found');
+    return project;
   }
 
   private async nativeTarget(input: NativeMemoryTargetInput, activate = true) {

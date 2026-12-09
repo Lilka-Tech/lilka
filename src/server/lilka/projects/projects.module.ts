@@ -52,9 +52,11 @@ import { ProjectSyncMappingRepository } from './domain/repositories/project-sync
 import { ProjectWorkspaceSnapshotRepository } from './domain/repositories/project-workspace-snapshot.repository';
 import { HarnessRefResolverService } from './domain/services/harness-ref-resolver.service';
 import { HarnessRepositoryPolicyService } from './domain/services/harness-repository-policy.service';
+import { ProjectConfigFileService } from './domain/services/project-config-file.service';
 import { ProjectHarnessCreationDetectorService } from './domain/services/project-harness-creation-detector.service';
 import { ProjectSystemOneConnectionService } from './domain/services/project-system-one-connection.service';
 import { ProjectWorkspacePolicyService } from './domain/services/project-workspace-policy.service';
+import { ProjectsCatalogFileService } from './domain/services/projects-catalog-file.service';
 import { AddConversationToProjectUseCase } from './domain/use-cases/add-conversation-to-project.use-case';
 import { ApplyProjectSnapshotUseCase } from './domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from './domain/use-cases/build-project-snapshot.use-case';
@@ -62,7 +64,6 @@ import { CloneLocalProjectUseCase } from './domain/use-cases/clone-local-project
 import { CloneProjectGitOriginsUseCase } from './domain/use-cases/clone-project-git-origins.use-case';
 import { CreateProjectUseCase } from './domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from './domain/use-cases/delete-project.use-case';
-import { EnsureDefaultProjectUseCase } from './domain/use-cases/ensure-default-project.use-case';
 import { ImportRemoteProjectsUseCase } from './domain/use-cases/import-remote-projects.use-case';
 import { LinkAgencyToProjectUseCase } from './domain/use-cases/link-agency-to-project.use-case';
 import { LinkAgentToProjectUseCase } from './domain/use-cases/link-agent-to-project.use-case';
@@ -93,6 +94,9 @@ import { ConversationProjectAdapter } from './outbound/adapters/conversation-pro
 import { ProjectRepositoryAdapter } from './outbound/adapters/project.repository.adapter';
 import { TypeOrmProjectSnapshotUnitOfWorkAdapter } from './outbound/adapters/typeorm-project-snapshot-unit-of-work.adapter';
 import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm-project-sync-mapping.repository';
+import { LegacyHomeProjectCleanupSeed } from './outbound/seed/legacy-home-project-cleanup.seed';
+import { ProjectConfigSeed } from './outbound/seed/project-config.seed';
+import { ProjectsCatalogSeed } from './outbound/seed/projects-catalog.seed';
 import { DiffParserService } from './worktrees/domain/services/diff-parser.service';
 import { WorktreeService } from './worktrees/domain/services/worktree.service';
 import { WorktreeRouter } from './worktrees/inbound/routers/worktree.router';
@@ -162,10 +166,13 @@ import { WorktreeRouter } from './worktrees/inbound/routers/worktree.router';
     ProjectWorkspacePolicyService,
     HarnessRepositoryPolicyService,
     ProjectHarnessCreationDetectorService,
+    ProjectConfigFileService,
+    ProjectConfigSeed,
+    ProjectsCatalogFileService,
+    ProjectsCatalogSeed,
+    LegacyHomeProjectCleanupSeed,
     CreateProjectUseCase,
-    EnsureDefaultProjectUseCase,
     QueryProjectsUseCase,
-    EnsureDefaultProjectUseCase,
     QueryProjectByIdUseCase,
     UpdateProjectUseCase,
     DeleteProjectUseCase,
@@ -199,7 +206,6 @@ import { WorktreeRouter } from './worktrees/inbound/routers/worktree.router';
     HarnessRepositoryPolicyService,
     HarnessRefResolverService,
     ProjectSnapshotUnitOfWorkContract,
-    EnsureDefaultProjectUseCase,
     QueryProjectsUseCase,
     QueryProjectByIdUseCase,
     CreateProjectUseCase,

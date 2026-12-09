@@ -4,7 +4,7 @@ import { DataSource, type EntityManager, type Repository } from 'typeorm';
 import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
-import { existingDefaultProjectId } from '@/server/lilka/projects/domain/default-project-ownership';
+
 import { normalizeResourceName, resolveUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
@@ -75,7 +75,7 @@ export class SkillMutationService {
   }
 
   async create(data: SkillCreateData): Promise<SkillWithFiles> {
-    const projectId = data.projectId ?? data.originProjectId ?? (await existingDefaultProjectId(this.dataSource));
+    const projectId = data.projectId ?? data.originProjectId ?? null;
     const digest = data.operationKey ? skillCreateRequestDigest(data) : null;
     let recovered = false;
     return this.change(
@@ -139,8 +139,8 @@ export class SkillMutationService {
           );
         }
         const next = (await manager.findOneOrFail(SkillEntity, { where: { id: skill.id }, relations: ['files', 'group'] })) as SkillWithFiles;
-        if (data.operationKey) {
-          const snapshot = await captureSkillCompensationSnapshot(manager, skill.id, projectId!);
+        if (data.operationKey && projectId) {
+          const snapshot = await captureSkillCompensationSnapshot(manager, skill.id, projectId);
           await manager.query('INSERT INTO skill_create_requests VALUES (?,?,?,?)', [data.operationKey, digest, skill.id, JSON.stringify(snapshot)]);
         }
         return { result: next, next };

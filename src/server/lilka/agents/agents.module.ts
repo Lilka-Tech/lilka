@@ -33,6 +33,7 @@ import { ProjectLilkagentSeedAdapter } from './outbound/adapters/project-system-
 import { AgentLayaFilesystemToolsSeed } from './outbound/seed/agent-laya-filesystem-tools.seed';
 import { ContextCompressorAgentSeed } from './outbound/seed/context-compressor-agent.seed';
 import { ConversationTitlerAgentSeed } from './outbound/seed/conversation-titler-agent.seed';
+import { GlobalDefaultAgentSeed } from './outbound/seed/global-default-agent.seed';
 import { ImprovementManagerAgentSeed } from './outbound/seed/improvement-manager-agent.seed';
 import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.seed';
 
@@ -61,6 +62,7 @@ import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.see
     CopyAgentToProjectUseCase,
     EvaluateSpecializedAgentPreflightUseCase,
     ProjectLilkagentSeedService,
+    GlobalDefaultAgentSeed,
     {
       provide: ProjectSystemSeedContract,
       useClass: ProjectLilkagentSeedAdapter,

@@ -176,26 +176,24 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
             rovingFocusOnKeyDown(event);
           }}
         >
-          {project.workspaceKind !== 'home' ? (
-            <button
-              type="button"
-              role="menuitem"
-              style={menuItemStyle}
-              onClick={(e) => {
-                e.stopPropagation();
-                setMenuOpen(false);
-                setEditOpen(true);
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = 'var(--lk-bg-2)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = 'transparent';
-              }}
-            >
-              <Icon name="Settings" size="sm" /> {uiText('projects.edit.project.69d197')}
-            </button>
-          ) : null}
+          <button
+            type="button"
+            role="menuitem"
+            style={menuItemStyle}
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenuOpen(false);
+              setEditOpen(true);
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = 'var(--lk-bg-2)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = 'transparent';
+            }}
+          >
+            <Icon name="Settings" size="sm" /> {uiText('projects.edit.project.69d197')}
+          </button>
           <button
             type="button"
             role="menuitem"

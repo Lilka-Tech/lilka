@@ -112,8 +112,18 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   );
   const folderCandidatesQuery = trpc.projectRouter.listProjectFolderCandidates?.useQuery?.(
     { id: projectId },
-    { enabled: Boolean(projectId && project?.localFolderPath && project?.workspaceKind !== 'home') },
+    { enabled: Boolean(projectId && project?.localFolderPath) },
   );
+  const subprojectsQuery = trpc.projectRouter.listSubprojects.useQuery({ projectId }, { enabled: Boolean(projectId) });
+  const setSubprojectsMutation = trpc.projectRouter.setSubprojects.useMutation({
+    onSuccess: async () => {
+      setSubprojectError(null);
+      await Promise.all([subprojectsQuery.refetch(), utils.projectRouter?.listProjectFolderCandidates?.invalidate?.({ id: projectId })]);
+    },
+    onError: (err) => {
+      setSubprojectError(err.message);
+    },
+  });
 
   const requiredAcps = harnessStatus.data?.reconciliation?.acpBindings ?? [];
   const hasUnboundAcp = requiredAcps.some((item) => !item.localId);
@@ -251,7 +261,10 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   if (!project) return null;
 
   const isHomeProject = project.workspaceKind === 'home';
-  const registeredSubprojects = project.subprojects ?? [];
+  const registeredSubprojects = (subprojectsQuery.data ?? []).map((subproject) => ({
+    name: typeof subproject.name === 'string' && subproject.name.trim() ? subproject.name : (subproject.path.split('/').pop() ?? subproject.path),
+    relativePath: subproject.path,
+  }));
   const folderCandidates = folderCandidatesQuery?.data ?? [];
   const discoveredUnregisteredSubprojects = folderCandidates.filter((c) => c.hasDotAgents && !c.isRegisteredSubproject && !c.isControlFolder);
 
@@ -265,7 +278,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     setSubprojectError(null);
     const label = nameInput.trim() || cleanRel.split('/').pop() || cleanRel;
     const next = [...registeredSubprojects.filter((s) => s.relativePath !== cleanRel), { name: label, relativePath: cleanRel }];
-    updateProject({ id: projectId, subprojects: next });
+    setSubprojectsMutation.mutate({ projectId, subprojects: next.map((sub) => ({ path: sub.relativePath, name: sub.name })) });
     setNewSubprojectName('');
     setNewSubprojectRelPath('');
   };
@@ -273,7 +286,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   const handleRemoveSubproject = (relativePath: string) => {
     setSubprojectError(null);
     const next = registeredSubprojects.filter((s) => s.relativePath !== relativePath);
-    updateProject({ id: projectId, subprojects: next });
+    setSubprojectsMutation.mutate({ projectId, subprojects: next.map((sub) => ({ path: sub.relativePath, name: sub.name })) });
   };
 
   const localFolderHelper =

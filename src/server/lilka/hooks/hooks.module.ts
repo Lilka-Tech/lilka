@@ -19,6 +19,7 @@ import {
   TypeOrmReactionExecutor,
   WorkerReactionPublisher,
 } from './application/reactions';
+import { DotAgentsMemoryHooksService } from './application/services/dotagents-memory-hooks.service';
 import { HookDotAgentsService } from './application/services/hook-dotagents.service';
 import { HookActionEntity } from './domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from './domain/entities/hook-definition.entity';
@@ -59,6 +60,7 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
     HookReactionWorker,
     HookConfigurationService,
     HookDotAgentsService,
+    DotAgentsMemoryHooksService,
     HookConfigurationRouter,
     {
       provide: RegisteredSkillScriptCatalog,
@@ -77,6 +79,7 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
   exports: [
     HookConfigurationService,
     HookDotAgentsService,
+    DotAgentsMemoryHooksService,
     DotAgentsHooksSeed,
     TypeOrmReactionRepository,
     HookReactionDispatcher,

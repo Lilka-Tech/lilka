@@ -840,4 +840,34 @@ describe('scoped lifecycle sink', () => {
     expect(all.find((conversation) => conversation.targetId === CONVERSATION_TITLER_AGENT_ID)?.parentConversationId).toBe(parentId);
     expect((await repository.findAllByProjectId(project as any)).map((conversation) => conversation.id)).toEqual([parentId]);
   });
+
+  it('hands deferred DotAgents memory tasks to the executor after resolving the scope', async () => {
+    const task = { id: 'extractor', action: 'run_agent_task', prompt: 'Extract facts.' };
+    const calls: { tasks: unknown[]; scope: unknown }[] = [];
+    const sink = new ScopedLifecycleSink(
+      db,
+      async () => scope.user,
+      async () => ({}),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        run: async (input: { state: Record<string, unknown> }) => ({
+          state: { ...input.state, dotAgentsDeferredTasks: [task] },
+          deferredTasks: [task],
+        }),
+      } as never,
+      {
+        execute: async (tasks, _event, capturedScope) => {
+          calls.push({ tasks, scope: capturedScope });
+        },
+      } as never,
+    );
+
+    await sink.execute(event('before'), {});
+
+    expect(calls).toEqual([{ tasks: [task], scope: { user: scope.user, project: scope.project, agent: scope.agent } }]);
+  });
 });

@@ -5,15 +5,15 @@ import { type GitWorkspaceInspection, GitWorkspaceKind, inspectGitWorkspace } fr
 
 /**
  * Defines the on-disk workspace boundary for a project.
- * Home is special; other projects may be a Git root, a folder of Git repos, or a plain folder with no Git.
+ * The user home is reserved for the global profile (`~/.agents`), never a project.
  */
 @Injectable()
 export class ProjectWorkspacePolicyService {
-  async validateAndNormalize(localFolderPath: string | null | undefined, options?: { allowHome?: boolean; fresh?: boolean }): Promise<string | null> {
+  async validateAndNormalize(localFolderPath: string | null | undefined, options?: { fresh?: boolean }): Promise<string | null> {
     return (await this.validate(localFolderPath, options)).root;
   }
 
-  async validate(localFolderPath: string | null | undefined, options?: { allowHome?: boolean; fresh?: boolean }): Promise<GitWorkspaceInspection> {
+  async validate(localFolderPath: string | null | undefined, options?: { fresh?: boolean }): Promise<GitWorkspaceInspection> {
     if (!localFolderPath?.trim()) {
       throw new BadRequestException('Selecione a pasta do projeto.');
     }
@@ -27,9 +27,8 @@ export class ProjectWorkspacePolicyService {
 
     const canonicalHome = await realpath(homedir());
     if (canonicalPath === canonicalHome) {
-      if (options?.allowHome) return { root: canonicalPath, kind: GitWorkspaceKind.Home, repositories: [] };
       throw new BadRequestException(
-        'A pasta pessoal é reservada ao projeto Default. Selecione a raiz de um repositório Git ou uma pasta com repositórios em filhos diretos.',
+        'A pasta pessoal é reservada ao perfil global (~/.agents). Selecione a raiz de um repositório Git ou uma pasta com repositórios em filhos diretos.',
       );
     }
 

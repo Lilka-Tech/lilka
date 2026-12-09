@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DotAgentsToolFilesService } from '@/server/lilka/tools/application/services/dotagents-tool-files.service';
@@ -20,7 +20,13 @@ describe('DotAgentsToolFilesService', () => {
     };
     const registry = {
       values: () => [
-        { name: 'file_read', description: 'Read a file', group: 'filesystem', parametersSchema: { type: 'object', properties: {} } },
+        {
+          name: 'file_read',
+          description: 'Read a file',
+          group: 'filesystem',
+          parametersSchema: { type: 'object', properties: {} },
+          execute: async () => 'content',
+        },
         { name: 'run_shell', description: 'Run a command', group: 'shell', parametersSchema: { type: 'object', properties: {} } },
         { name: 'ephemeral', description: 'Never persisted', group: 'ai', persist: false },
       ],
@@ -42,6 +48,13 @@ describe('DotAgentsToolFilesService', () => {
     expect(listed.packs.map((pack) => pack.slug).sort()).toEqual(['filesystem', 'shell']);
     expect(listed.tools.map((tool) => tool.slug).sort()).toEqual(['file_read', 'run_shell']);
     expect(listed.tools.find((tool) => tool.slug === 'file_read')?.packSlug).toBe('filesystem');
+    // The executable function is mirrored next to the YAML and round-trips to the editor.
+    const source = await readFile(join(sandbox, 'agents', 'tools', 'filesystem', 'file_read.ts'), 'utf8');
+    expect(source).toContain('export const parameters =');
+    expect(source).toContain('export const execute =');
+    expect(listed.tools.find((tool) => tool.slug === 'file_read')?.sourceFiles?.['file_read.ts']).toContain('Lilka native tool: file_read');
+    // Tools without an inline executor stay YAML-only instead of shipping a stub.
+    await expect(readFile(join(sandbox, 'agents', 'tools', 'shell', 'run_shell.ts'), 'utf8')).rejects.toThrow();
   });
 
   it('saves, overrides and deletes project-scoped tools', async () => {

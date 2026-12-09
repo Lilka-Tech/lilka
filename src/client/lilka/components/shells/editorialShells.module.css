@@ -231,7 +231,7 @@
   gap: 22px;
 }
 
-@media (max-width: var(--lk-content-max)) {
+@media (max-width: 960px) {
   .explorer {
     width: 246px;
     min-width: 224px;

@@ -7,7 +7,7 @@ import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/ag
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { MEMORY_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
 import { recordCurationSeedReview } from '@/server/lilka/memories/domain/services/curation-seed-review';
-import { EnsureDefaultProjectUseCase } from '@/server/lilka/projects/domain/use-cases/ensure-default-project.use-case';
+
 import type { CurationStage } from '@/server/lilka/steps/domain/curation-stage';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
@@ -81,15 +81,13 @@ export class SystemAgenciesSeed {
     private readonly agencyRepository: AgencyRepository,
     private readonly queryAgentsUseCase: QueryAgentsUseCase,
     private readonly createTriggerUseCase: CreateTriggerUseCase,
-    private readonly ensureDefaultProjectUseCase: EnsureDefaultProjectUseCase,
     @Optional() @InjectDataSource() private readonly db?: DataSource,
   ) {}
 
   async runBootstrap() {
-    const defaultProject = await this.ensureDefaultProjectUseCase.execute();
     const [allAgencies, allAgents] = await Promise.all([this.queryAgenciesUseCase.execute(), this.queryAgentsUseCase.execute()]);
-    const defaultAgencies = allAgencies.filter((agency) => agency.projectId === defaultProject.id);
-    await this.seedForProject(defaultProject.id, true, defaultAgencies, allAgents);
+    const globalAgencies = allAgencies.filter((agency) => !agency.projectId);
+    await this.seedForProject(null, true, globalAgencies, allAgents);
   }
 
   /**
@@ -97,7 +95,7 @@ export class SystemAgenciesSeed {
    * Idempotent; never overwrites user edits on the canonical default-project agencies.
    */
   async seedForProject(
-    projectId: string,
+    projectId: string | null,
     isDefaultProject: boolean,
     projectAgencies?: Awaited<ReturnType<QueryAgenciesUseCase['execute']>>,
     allAgents?: Awaited<ReturnType<QueryAgentsUseCase['execute']>>,
@@ -140,7 +138,7 @@ export class SystemAgenciesSeed {
     }
   }
 
-  private async seedAgency(projectId: string, agentId: string, definition: SystemAgencyDefinition, isDefaultProject: boolean): Promise<AgencyEntity> {
+  private async seedAgency(projectId: string | null, agentId: string, definition: SystemAgencyDefinition, isDefaultProject: boolean): Promise<AgencyEntity> {
     const agency = await this.createAgencyUseCase.execute({
       // The canonical fixed IDs belong to the default project only; other projects get generated IDs.
       ...(isDefaultProject ? { id: definition.id as never } : {}),

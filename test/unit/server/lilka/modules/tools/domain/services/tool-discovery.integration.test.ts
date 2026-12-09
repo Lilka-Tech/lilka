@@ -2,13 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
-import { DirToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/dir.tools';
-import { FileOpsToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/file-ops.tools';
-import { FileReadToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/file-read.tools';
-import { FileWriteToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/file-write.tools';
 import { HttpToolsProvider } from '@/server/lilka/tools/outbound/tools/system/general/http.tools';
-import { GitToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git.tools';
-import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 class MockHttpToolsProvider {
@@ -17,56 +11,21 @@ class MockHttpToolsProvider {
   }
 }
 
-class MockFileOpsToolsProvider {
-  build() {
-    return {};
-  }
-}
-
-class MockFileWriteToolsProvider {
-  build() {
-    return {};
-  }
-}
-
-class MockDirToolsProvider {
-  build() {
-    return {};
-  }
-}
-
-class MockGitToolsProvider {
-  build() {
-    return {};
-  }
-}
-
 describe('ToolDiscoveryService (integration with real registry)', () => {
-  // Wire the real FileReadToolsProvider so `file_read` (and siblings) are actually
-  // registered — the tests assert against real file-tool names to exercise the
-  // search/execute pipeline end-to-end. Other providers remain mocked because
-  // the assertions don't depend on their tools.
-  const fileValidator = new FileValidationService(createPinoLoggerMock() as any);
-  const fileReadProvider = new FileReadToolsProvider(fileValidator);
-
+  // The filesystem tools now come from DotAgents, so the test registers a real
+  // file_read definition directly to exercise the search/execute pipeline.
   const registry = new ToolRegistryAdapter(
     new MockHttpToolsProvider() as unknown as HttpToolsProvider,
-    { build: () => ({}) } as any, // webSearchToolsProvider
-    { build: () => ({}) } as any, // webFetchToolsProvider
-    new MockFileOpsToolsProvider() as unknown as FileOpsToolsProvider,
-    fileReadProvider,
-    new MockFileWriteToolsProvider() as unknown as FileWriteToolsProvider,
-    new MockDirToolsProvider() as unknown as DirToolsProvider,
-    new MockGitToolsProvider() as unknown as GitToolsProvider,
-    { build: () => ({}) } as any, // shellToolsProvider
-    { build: () => ({}) } as any, // shellCommandsToolsProvider
     { build: () => ({}) } as any, // codeToolsProvider
     { build: () => ({}) } as any, // astGrepToolsProvider
-    { build: () => ({}) } as any, // lspToolsProvider
-    { build: () => ({}) } as any, // transcriptionToolsProvider
-    { build: () => ({}) } as any, // officeToolsProvider
-    { build: () => ({}) } as any, // codeModeToolsProvider
   );
+  registry.register('file_read', {
+    name: 'file_read',
+    description: 'Read a file',
+    group: 'filesystem',
+    parametersSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+    execute: async (input: unknown) => 'content:' + String((input as { path?: string }).path ?? ''),
+  });
   const dispatcher = new WorkspaceToolDispatcher(createPinoLoggerMock() as any, registry);
   const mcpToolClient = {
     listTools: async () => [],

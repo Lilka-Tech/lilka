@@ -14,8 +14,6 @@ import { MEMORY_MANAGER_PROMPT_VERSION } from '@/server/lilka/agents/outbound/se
 import { resolveUniqueConfiguredModelId, shouldMigrateMemoryManagerPrompt } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 
-const DEFAULT_PROJECT_ID = '550e8400-e29b-41d4-a716-446655440010';
-
 function createSystemSeed(options: { agencies?: any[]; triggers?: any[]; memorySteps?: any[] } = {}) {
   const agencies = [...(options.agencies ?? [])];
   const createAgency = mock(async (input: any) => {
@@ -42,7 +40,6 @@ function createSystemSeed(options: { agencies?: any[]; triggers?: any[]; memoryS
       ],
     } as never,
     { execute: createTrigger } as never,
-    { execute: async () => ({ id: DEFAULT_PROJECT_ID }) } as never,
   );
   return { seed, createAgency, createTrigger, updateStep };
 }
@@ -57,7 +54,7 @@ it('does not overwrite customized Memory Extraction steps at bootstrap', async (
     allowedNextStepIds: ['custom-next'],
   };
   const { seed, updateStep } = createSystemSeed({
-    agencies: [{ id: MEMORY_EXTRACTION_AGENCY_ID, name: MEMORY_EXTRACTION_AGENCY_NAME, projectId: DEFAULT_PROJECT_ID }],
+    agencies: [{ id: MEMORY_EXTRACTION_AGENCY_ID, name: MEMORY_EXTRACTION_AGENCY_NAME, projectId: null }],
     memorySteps: [custom],
   });
   await seed.runBootstrap();
@@ -99,8 +96,8 @@ describe('SystemAgenciesSeed project isolation', () => {
     await seed.runBootstrap();
 
     expect(createAgency).toHaveBeenCalledTimes(2);
-    expect(createAgency).toHaveBeenCalledWith(expect.objectContaining({ id: MEMORY_EXTRACTION_AGENCY_ID, projectId: DEFAULT_PROJECT_ID }));
-    expect(createAgency).toHaveBeenCalledWith(expect.objectContaining({ name: 'Chronicle Curation', projectId: DEFAULT_PROJECT_ID }));
+    expect(createAgency).toHaveBeenCalledWith(expect.objectContaining({ id: MEMORY_EXTRACTION_AGENCY_ID, projectId: null }));
+    expect(createAgency).toHaveBeenCalledWith(expect.objectContaining({ name: 'Chronicle Curation', projectId: null }));
   });
 });
 

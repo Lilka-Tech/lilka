@@ -1,8 +1,9 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ProviderEntity } from '../entities/provider.entity';
 import { type ProviderCreateData, ProvidersRepository } from '../repositories/providers.repository';
 import { ProviderClassifier } from '../services/provider-classifier.service';
+import { UserConfigProjectorService } from '../services/user-config-projector.service';
 
 @Injectable()
 export class CreateProviderUseCase {
@@ -10,6 +11,7 @@ export class CreateProviderUseCase {
     @InjectPinoLogger(CreateProviderUseCase.name)
     private readonly logger: PinoLogger,
     private readonly providersRepository: ProvidersRepository,
+    @Optional() private readonly userConfig?: UserConfigProjectorService,
   ) {}
 
   async execute(
@@ -24,6 +26,11 @@ export class CreateProviderUseCase {
     data = { ...data, name };
     this.logger.info(`Creating provider: ${data.name}`);
     const provider = await this.providersRepository.create({ ...data, billingMode: data.billingMode ?? ProviderClassifier.defaultBillingMode(data.name) });
+    try {
+      await this.userConfig?.project(provider);
+    } catch (error) {
+      this.logger.warn(`Could not project provider ${data.name} to ~/.agents: ${error instanceof Error ? error.message : String(error)}`);
+    }
     this.logger.info(`Completed creating provider: ${data.name}`);
     return provider;
   }

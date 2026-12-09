@@ -1,0 +1,1344 @@
+import { ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { QueryAcpProvidersUseCase } from '@/server/lilka/acps/domain/use-cases/query-acp-providers.use-case';
+import { UpdateAcpProviderUseCase } from '@/server/lilka/acps/domain/use-cases/update-acp-provider.use-case';
+import { toAcpProviderResponse, UpdateAcpProviderSchema } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
+import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
+import { LspContract } from '@/server/lilka/lsp/domain/contracts/lsp.contract';
+import { LspEntity } from '@/server/lilka/lsp/domain/entities/lsp.entity';
+import { LspAdapter } from '@/server/lilka/lsp/outbound/adapters/lsp.adapter';
+import { ExecuteSkillCatalogScriptUseCase } from '@/server/lilka/skills/domain/use-cases/execute-skill-catalog-script.use-case';
+import { ReadSkillCatalogFileUseCase } from '@/server/lilka/skills/domain/use-cases/read-skill-catalog-file.use-case';
+import { SearchSkillCatalogUseCase } from '@/server/lilka/skills/domain/use-cases/search-skill-catalog.use-case';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import type { DataSource, Repository } from 'typeorm';
+import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
+import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
+import { CreateImprovementProposalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-proposal.use-case';
+import { HookActionConfigSchema } from '@/server/shared/hooks';
+import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
+import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
+import { DeleteAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/delete-agency.use-case';
+import { QueryAgenciesUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agencies.use-case';
+import { z } from 'zod';
+import { ConversationProcessingService } from '@/server/lilka/agencies/application/services/conversation-processing.service';
+import { GiveToolCallPermissionUseCase } from '@/server/lilka/agents/capabilities/application/use-cases/give-tool-call-permission.use-case';
+import { RemoveToolCallPermissionUseCase } from '@/server/lilka/agents/capabilities/domain/use-cases/remove-tool-call-permission.use-case';
+import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
+import { SkillGroupService } from '@/server/lilka/skills/domain/services/skill-group.service';
+import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
+import { DeleteSkillWithFileUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill-with-file.use-case';
+import { QuerySkillByIdUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-id.use-case';
+import { QuerySkillsUseCase } from '@/server/lilka/skills/domain/use-cases/query-skills.use-case';
+import { UpdateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/update-skill.use-case';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { DotAgentsAgentCapabilityService } from './dotagents-agent-capability.service';
+import { DotAgentsConversationCapabilityService } from './dotagents-conversation-capability.service';
+import { DotAgentsKnowledgeCapabilityService } from './dotagents-knowledge-capability.service';
+import { DotAgentsTaskCapabilityService } from './dotagents-task-capability.service';
+import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import {
+  HookExecutionInputSchema,
+  HookIdInputSchema,
+  HookMutationInputSchema,
+  HookOwnerInputSchema,
+  HookPreviewInputSchema,
+} from '@/server/lilka/hooks/inbound/dtos/hook-configuration.dto';
+import cron from 'node-cron';
+import { QueryGoalUseCase } from '@/server/lilka/goals/domain/use-cases/query-goal.use-case';
+import { MemoryEngineEvolutionService } from '@/server/lilka/improvements/domain/services/memory-engine-evolution.service';
+import { CurationAuthoritySchema } from '@/server/lilka/memories/domain/history.types';
+import { MemoryBackendKind, type MemoryStoreScope, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
+import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
+import { MemoryCurationAuditService } from '@/server/lilka/memories/domain/services/memory-curation-audit.service';
+import { MemoryReconciliationRequiredError } from '@/server/lilka/memories/domain/services/memory-reconciliation-required.error';
+import { provenanceRecordRead } from '@/server/lilka/memories/domain/services/provenance-record-read';
+import { assertProvenanceSourceSnapshot } from '@/server/lilka/memories/domain/services/provenance-source-snapshot';
+import { MemoryOperationPolicyError } from '@/server/lilka/memories/domain/services/memory-mcp-tool-policy.service';
+import { MemoryProviderArgumentsError } from '@/server/lilka/memories/domain/services/scoped-memory-mcp-gateway.service';
+import { MemoryCandidateService } from '@/server/lilka/memories/domain/services/memory-candidate.service';
+import { MemoryEngineMaintenanceService } from '@/server/lilka/memories/domain/services/memory-engine-maintenance.service';
+import { DotAgentsMemoryFilesService } from '@/server/lilka/memories/domain/services/dotagents-memory-files.service';
+import { DotAgentsMemoryScopeService } from '@/server/lilka/memories/domain/services/dotagents-memory-scope.service';
+import { LearningSignalService } from '@/server/lilka/improvements/domain/services/learning-signal.service';
+import { NativeMemoryMigrationService } from '@/server/lilka/memories/domain/services/native-memory-migration.service';
+import { NativeMemoryStoreService } from '@/server/lilka/memories/domain/services/native-memory-store.service';
+import { ScopedMemoryMcpGateway } from '@/server/lilka/memories/domain/services/scoped-memory-mcp-gateway.service';
+import { MemoryEngineRetrievalService } from '@/server/lilka/memories/domain/services/memory-engine-retrieval.service';
+import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
+import { CurationSourceAccessService } from '@/server/lilka/memories/domain/services/curation-source-access.service';
+import { HistoryReassessmentService } from '@/server/lilka/memories/domain/services/history-reassessment.service';
+import { HistoryCurationService } from '@/server/lilka/memories/domain/services/history-curation.service';
+import { MemoryEngineAccessService } from '@/server/lilka/memories/domain/services/memory-engine-access.service';
+import { MemoryEngineStoreService } from '@/server/lilka/memories/domain/services/memory-engine-store.service';
+import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
+import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
+import { DeleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/delete-trigger.use-case';
+import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
+import { UpdateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/update-trigger.use-case';
+import {
+  CreateTriggerSchema,
+  MutationDeleteTriggerInput,
+  toTriggerResponse,
+  UpdateTriggerSchema,
+} from '@/server/lilka/triggers/inbound/dtos/trigger.dto';
+import { UpdateGoalStatusUseCase } from '@/server/lilka/goals/domain/use-cases/update-goal-status.use-case';
+import { ConnectMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/connect-mcp.use-case';
+import { CreateMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/create-mcp.use-case';
+import { DeleteMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/delete-mcp.use-case';
+import { DisconnectMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/disconnect-mcp.use-case';
+import { QueryMcpByIdUseCase } from '@/server/lilka/mcps/domain/use-cases/query-mcp-by-id.use-case';
+import { QueryMcpsUseCase } from '@/server/lilka/mcps/domain/use-cases/query-mcps.use-case';
+import { UpdateMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/update-mcp.use-case';
+import { HookConfigurationService } from '@/server/lilka/hooks/inbound/hook-configuration.service';
+import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
+import { UpdateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/update-agency.use-case';
+import { agencyImprovementVersion } from '@/server/lilka/improvements/domain/services/improvement-target-version';
+import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
+import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
+import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
+import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { CreateCommandUseCase } from '@/server/lilka/commands/domain/use-cases/create-command.use-case';
+import { DeleteCommandUseCase } from '@/server/lilka/commands/domain/use-cases/delete-command.use-case';
+import { QueryCommandByIdUseCase } from '@/server/lilka/commands/domain/use-cases/query-command-by-id.use-case';
+import { QueryCommandsUseCase } from '@/server/lilka/commands/domain/use-cases/query-commands.use-case';
+import { UpdateCommandUseCase } from '@/server/lilka/commands/domain/use-cases/update-command.use-case';
+import { QueryCommandByIdSchema, UpdateCommandSchema } from '@/server/lilka/commands/inbound/dtos/command.dto';
+import { RemoteAdministrationService } from '../../outbound/remote/remote-administration.service';
+import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
+import { DeleteModelUseCase } from '@/server/lilka/models/domain/use-cases/delete-model.use-case';
+import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
+import { UpdateModelUseCase } from '@/server/lilka/models/domain/use-cases/update-model.use-case';
+import { CreateModelSchema, DeleteModelSchema, UpdateModelSchema } from '@/server/lilka/models/inbound/dtos/model.dto';
+import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
+import { QueryNotificationsUseCase } from '@/server/lilka/notifications/domain/use-cases/query-notifications.use-case';
+import { CloneLocalProjectUseCase } from '@/server/lilka/projects/domain/use-cases/clone-local-project.use-case';
+import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
+import { DeleteStepUseCase } from '@/server/lilka/steps/domain/use-cases/delete-step.use-case';
+import { QueryStepByIdUseCase } from '@/server/lilka/steps/domain/use-cases/query-step-by-id.use-case';
+import { QueryStepsByAgencyUseCase } from '@/server/lilka/steps/domain/use-cases/query-steps-by-agency.use-case';
+import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
+import { CreateStepSchema, UpdateStepSchema } from '@/server/lilka/steps/inbound/dtos/steps.dto';
+import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
+import { DeleteProjectUseCase } from '@/server/lilka/projects/domain/use-cases/delete-project.use-case';
+import { LinkAgencyToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agency-to-project.use-case';
+import { LinkAgentToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agent-to-project.use-case';
+import { QueryProjectsUseCase } from '@/server/lilka/projects/domain/use-cases/query-projects.use-case';
+import { UnlinkAgencyFromProjectUseCase } from '@/server/lilka/projects/domain/use-cases/unlink-agency-from-project.use-case';
+import { UnlinkAgentFromProjectUseCase } from '@/server/lilka/projects/domain/use-cases/unlink-agent-from-project.use-case';
+import { UpdateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/update-project.use-case';
+import { QueryProvidersUseCase } from '@/server/lilka/providers/domain/use-cases/query-providers.use-case';
+import { WorkspaceToolsMappers } from '../../outbound/tools/workspace-mappers';
+import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
+import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
+import { WorkBrowserPort } from '../../domain/contracts/work-browser.port';
+import { BackgroundProcessRegistry } from '../../domain/services/background-process-registry.service';
+import { OfficeConversionService } from '../../domain/services/office-conversion.service';
+import { TranscriptionService } from './transcription.service';
+
+/**
+ * Stable capability surface exposed to DotAgents bridge tools as
+ * `context.lilka`. Each migrated pack declares the capabilities it needs in its
+ * YAML executor, so a tool can never reach a service it did not declare.
+ */
+const TRIGGER_TOOL_TYPES = ['file-watch', 'cron', 'idle', 'agency-task-complete', 'recording-complete', 'agent-response-complete'];
+
+function agencyDetail(agency: AgencyEntity) {
+  return {
+    id: agency.id,
+    name: agency.name,
+    description: agency.description,
+    projectId: agency.projectId,
+    entryStepId: agency.entryStepId,
+    outputPath: agency.outputPath,
+    outputFormat: agency.outputFormat,
+    parentAgencyId: agency.parentAgencyId,
+    steps: agency.steps?.map((step) => ({
+      id: step.id,
+      name: step.name,
+      description: step.description,
+      agencyId: step.agencyId,
+      agentId: step.agentId,
+      subAgencyId: step.subAgencyId,
+      parentId: step.parentId,
+      stepKind: step.stepKind,
+      allowedNextStepIds: step.allowedNextStepIds,
+      maxRetries: step.maxRetries,
+      parallelChildIds: step.parallelChildren?.map((child) => child.id),
+    })),
+    expectedVersion: agencyImprovementVersion(agency),
+  };
+}
+
+@Injectable()
+export class DotAgentsCapabilityService {
+  constructor(
+    private readonly searchSkills: SearchSkillCatalogUseCase,
+    private readonly readSkillFile: ReadSkillCatalogFileUseCase,
+    private readonly executeSkillScript: ExecuteSkillCatalogScriptUseCase,
+    private readonly office: OfficeConversionService,
+    private readonly fileValidator: FileValidationService,
+    private readonly lsp: LspContract,
+    private readonly transcription: TranscriptionService,
+    private readonly workBrowser: WorkBrowserPort,
+    private readonly backgroundProcesses: BackgroundProcessRegistry,
+    private readonly harness: ProjectHarnessService,
+    private readonly queryAcpProviders: QueryAcpProvidersUseCase,
+    private readonly updateAcpProvider: UpdateAcpProviderUseCase,
+    private readonly cloneLocalProject: CloneLocalProjectUseCase,
+    private readonly createNotification: CreateNotificationUseCase,
+    private readonly queryNotifications: QueryNotificationsUseCase,
+    private readonly workspaceMappers: WorkspaceToolsMappers,
+    private readonly queryModels: QueryModelsUseCase,
+    private readonly createModel: CreateModelUseCase,
+    private readonly updateModel: UpdateModelUseCase,
+    private readonly deleteModel: DeleteModelUseCase,
+    private readonly queryProviders: QueryProvidersUseCase,
+    private readonly queryCommands: QueryCommandsUseCase,
+    private readonly queryCommand: QueryCommandByIdUseCase,
+    private readonly createCommand: CreateCommandUseCase,
+    private readonly updateCommand: UpdateCommandUseCase,
+    private readonly deleteCommand: DeleteCommandUseCase,
+    private readonly queryProjects: QueryProjectsUseCase,
+    private readonly createProject: CreateProjectUseCase,
+    private readonly updateProject: UpdateProjectUseCase,
+    private readonly deleteProject: DeleteProjectUseCase,
+    private readonly linkAgencyToProject: LinkAgencyToProjectUseCase,
+    private readonly unlinkAgencyFromProject: UnlinkAgencyFromProjectUseCase,
+    private readonly linkAgentToProject: LinkAgentToProjectUseCase,
+    private readonly unlinkAgentFromProject: UnlinkAgentFromProjectUseCase,
+    private readonly remoteAdministration: RemoteAdministrationService,
+    private readonly queryStep: QueryStepByIdUseCase,
+    private readonly queryStepsByAgency: QueryStepsByAgencyUseCase,
+    private readonly createStep: CreateStepUseCase,
+    private readonly updateStep: UpdateStepUseCase,
+    private readonly deleteStep: DeleteStepUseCase,
+    private readonly queryAgency: QueryAgencyByIdUseCase,
+    private readonly queryAgents: QueryAgentsUseCase,
+    private readonly queryAgentById: QueryAgentByIdUseCase,
+    @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
+    @InjectRepository(ConversationEntity) private readonly conversations: Repository<ConversationEntity>,
+    private readonly queryAgencies: QueryAgenciesUseCase,
+    private readonly createAgency: CreateAgencyUseCase,
+    private readonly updateAgency: UpdateAgencyUseCase,
+    private readonly deleteAgency: DeleteAgencyUseCase,
+    private readonly hookConfiguration: HookConfigurationService,
+    private readonly defaultUserSettings: GetOrCreateDefaultUserSettingsUseCase,
+    private readonly queryGoal: QueryGoalUseCase,
+    private readonly updateGoalStatus: UpdateGoalStatusUseCase,
+    private readonly queryTriggers: QueryTriggersUseCase,
+    private readonly createTrigger: CreateTriggerUseCase,
+    private readonly updateTrigger: UpdateTriggerUseCase,
+    private readonly deleteTrigger: DeleteTriggerUseCase,
+    private readonly changeTriggerStatus: ChangeTriggerStatusUseCase,
+    private readonly createImprovementProposal: CreateImprovementProposalUseCase,
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly memoryEngineAccess: MemoryEngineAccessService,
+    private readonly memoryEngines: MemoryEngineStoreService,
+    private readonly memoryEngineEvolution: MemoryEngineEvolutionService,
+    private readonly historyCuration: HistoryCurationService,
+    private readonly queryMcps: QueryMcpsUseCase,
+    private readonly queryMcpById: QueryMcpByIdUseCase,
+    private readonly createMcp: CreateMcpUseCase,
+    private readonly updateMcp: UpdateMcpUseCase,
+    private readonly deleteMcp: DeleteMcpUseCase,
+    private readonly connectMcp: ConnectMcpUseCase,
+    private readonly disconnectMcp: DisconnectMcpUseCase,
+    private readonly conversationProcessing: ConversationProcessingService,
+    private readonly querySkills: QuerySkillsUseCase,
+    private readonly querySkillById: QuerySkillByIdUseCase,
+    private readonly createSkill: CreateSkillUseCase,
+    private readonly updateSkill: UpdateSkillUseCase,
+    private readonly deleteSkillWithFile: DeleteSkillWithFileUseCase,
+    private readonly skillGroups: SkillGroupService,
+    private readonly givePermission: GiveToolCallPermissionUseCase,
+    private readonly removePermission: RemoveToolCallPermissionUseCase,
+    private readonly agentCapability: DotAgentsAgentCapabilityService,
+    private readonly taskCapability: DotAgentsTaskCapabilityService,
+    private readonly conversationCapability: DotAgentsConversationCapabilityService,
+    private readonly knowledgeCapability: DotAgentsKnowledgeCapabilityService,
+    private readonly reassessment: HistoryReassessmentService,
+    private readonly engineRetrieval: MemoryEngineRetrievalService,
+    private readonly engineMaintenance: MemoryEngineMaintenanceService,
+    private readonly memoryGateway: ScopedMemoryMcpGateway,
+    private readonly curationPolicy: CurationTaskToolPolicyService,
+    private readonly memoryAudit: MemoryCurationAuditService,
+    private readonly nativeStore: NativeMemoryStoreService,
+    private readonly nativeMigration: NativeMemoryMigrationService,
+    private readonly candidates: MemoryCandidateService,
+    private readonly learning: LearningSignalService,
+    private readonly dotAgentsScope: DotAgentsMemoryScopeService,
+    private readonly dotAgentsFiles: DotAgentsMemoryFilesService,
+    @Optional() private readonly curationSources?: CurationSourceAccessService,
+  ) {}
+
+  build(capabilities: string[]): Record<string, unknown> {
+    const granted = new Set(capabilities);
+    const api: Record<string, unknown> = {};
+    if (granted.has('skills')) {
+      api.skills = {
+        search: (input: unknown) => this.searchSkills.execute(input as never),
+        read: (input: unknown) => this.readSkillFile.execute(input as never),
+        executeScript: (input: unknown) => this.executeSkillScript.execute(input as never),
+      };
+    }
+    if (granted.has('workspace')) {
+      api.workspace = {
+        validateRead: (path: string) => this.fileValidator.validatePath(path),
+        validateWrite: (path: string) => this.fileValidator.validateWritablePath(path),
+      };
+    }
+    if (granted.has('office')) {
+      api.office = {
+        readSpreadsheet: (buffer: Buffer) => this.office.readSpreadsheet(buffer),
+        writeSpreadsheet: (data: Parameters<OfficeConversionService['writeSpreadsheet']>[0], bookType: string) =>
+          this.office.writeSpreadsheet(data, bookType as Parameters<OfficeConversionService['writeSpreadsheet']>[1]),
+        setSpreadsheetCells: (
+          buffer: Buffer,
+          sheet: string | undefined,
+          cells: Parameters<OfficeConversionService['setSpreadsheetCells']>[2],
+          bookType: string,
+        ) => this.office.setSpreadsheetCells(buffer, sheet, cells, bookType as Parameters<OfficeConversionService['setSpreadsheetCells']>[3]),
+        documentToMarkdown: (buffer: Buffer, format: 'docx' | 'pptx') => this.office.documentToMarkdown(buffer, format),
+        markdownToDocument: (markdown: string, format: 'docx' | 'pptx') => this.office.markdownToDocument(markdown, format),
+      };
+    }
+    if (granted.has('lsp')) {
+      api.lsp = {
+        subscribe: (rootPath: string, language: string, signal?: AbortSignal) => this.lsp.subscribeLsp(LspEntity.subscription(rootPath, language), signal),
+        createSession: (rootPath: string, language: string, signal?: AbortSignal) =>
+          (this.lsp as LspAdapter).createSession(LspEntity.subscription(rootPath, language), signal),
+      };
+    }
+    if (granted.has('transcription')) {
+      api.transcription = {
+        configuration: () => this.transcription.getConfiguration(),
+        models: () => this.transcription.models.list(),
+        transcribeAudio: (input: unknown) => this.transcription.transcribeAudio(input as never),
+        transcribeVideo: (input: unknown) => this.transcription.transcribeVideo(input as never),
+      };
+    }
+    if (granted.has('work_browser')) {
+      const browser = this.workBrowser;
+      api.work_browser = {
+        available: () => browser.isAvailable(),
+        listTabs: (projectId: string) => browser.listTabs(projectId),
+        openTab: (projectId: string, url: string, activate: boolean) => browser.openTab(projectId, url, activate),
+        focusTab: (projectId: string, tabId: string) => browser.focusTab(projectId, tabId),
+        navigate: (projectId: string, url: string, tabId?: string) => browser.navigate(projectId, url, tabId),
+        snapshot: (projectId: string, options: unknown) => browser.snapshot(projectId, options as never),
+        screenshot: (projectId: string, options: unknown) => browser.screenshot(projectId, options as never),
+        click: (projectId: string, ref: string, tabId?: string) => browser.click(projectId, ref, tabId),
+        type: (projectId: string, ref: string, text: string, options: unknown) => browser.type(projectId, ref, text, options as never),
+        listPageTools: (projectId: string, tabId?: string) => browser.listPageTools(projectId, tabId),
+        callPageTool: (projectId: string, name: string, args: Record<string, unknown>, options: unknown) =>
+          browser.callPageTool(projectId, name, args, options as never),
+      };
+    }
+    if (granted.has('background_process')) {
+      api.background_process = {
+        check: async (processId: string) => this.backgroundProcesses.getStatus(processId),
+        await: async (processId: string, signal?: AbortSignal) => this.backgroundProcesses.waitForCompletion(processId, signal),
+      };
+    }
+    if (granted.has('harness')) {
+      api.harness = {
+        status: (projectId: string) => this.harness.status(projectId),
+        reconcile: (projectId: string, acpBindings?: Record<string, string>) => this.harness.reconcile(projectId, acpBindings),
+        setSharing: (projectId: string, enabled: boolean) => this.harness.setSharing({ projectId, enabled }),
+        setRepository: (projectId: string, repositoryPath: string | null) => this.harness.setHarnessRepository({ projectId, repositoryPath }),
+      };
+    }
+    if (granted.has('acp')) {
+      api.acp = {
+        listProviders: async () => (await this.queryAcpProviders.execute()).map(toAcpProviderResponse),
+        updateProvider: async (id: string, changes: Record<string, unknown>) =>
+          toAcpProviderResponse(await this.updateAcpProvider.execute(id as never, UpdateAcpProviderSchema.parse({ id, ...changes }))),
+      };
+    }
+    if (granted.has('project')) {
+      api.project = {
+        cloneLocal: async (projectId: string, principal?: string | null) => {
+          const result = await this.cloneLocalProject.execute(projectId, principal ?? undefined);
+          return { id: result.id, name: result.name, localFolderPath: null };
+        },
+      };
+    }
+    if (granted.has('notifications')) {
+      api.notifications = {
+        create: async (input: { type: string; title: string; description: string | null; metadata: Record<string, unknown> | null }) => {
+          const notification = await this.createNotification.execute({ ...input, type: input.type as NotificationType });
+          return notification ? { id: notification.id, type: notification.type, title: notification.title } : null;
+        },
+        query: async (input: { unreadOnly: boolean; limit: number }) => {
+          const notifications = await this.queryNotifications.execute(input);
+          return notifications.map((notification) => ({
+            id: notification.id,
+            type: notification.type,
+            title: notification.title,
+            description: notification.description,
+            read: notification.read,
+            metadata: notification.metadata,
+            createdAt: notification.createdAt,
+          }));
+        },
+      };
+    }
+    if (granted.has('models')) {
+      api.models = {
+        listProviders: async () =>
+          (await this.queryProviders.execute()).map(({ id, name, configurationRequired, billingMode }) => ({ id, name, configurationRequired, billingMode })),
+        list: async () => (await this.queryModels.execute()).map((model) => this.workspaceMappers.mapModelSummary(model)),
+        create: async (input: Record<string, unknown>) => this.workspaceMappers.mapModelSummary(await this.createModel.execute(CreateModelSchema.parse(input))),
+        update: async (id: string, patch: Record<string, unknown>) => {
+          const model = await this.updateModel.execute(id as never, UpdateModelSchema.parse({ id, ...patch }));
+          return model ? this.workspaceMappers.mapModelSummary(model) : null;
+        },
+        delete: async (id: string) => {
+          await this.deleteModel.execute(DeleteModelSchema.parse({ id }).id);
+          return { id, deleted: true };
+        },
+      };
+    }
+    if (granted.has('commands')) {
+      api.commands = {
+        list: (projectId: string) => this.queryCommands.execute(projectId as never),
+        get: (projectId: string, id: string) => {
+          const parsed = QueryCommandByIdSchema.parse({ id, projectId });
+          return this.queryCommand.execute(parsed.projectId, parsed.id as never);
+        },
+        update: (projectId: string, id: string, patch: { name?: string; description?: string; inputTemplate?: string | null }) => {
+          const parsed = UpdateCommandSchema.parse({ id, projectId, ...patch });
+          const { id: commandId, projectId: scopeId, ...changes } = parsed;
+          return this.updateCommand.execute(scopeId, commandId, changes);
+        },
+        delete: (projectId: string, id: string) => {
+          const parsed = QueryCommandByIdSchema.parse({ id, projectId });
+          return this.deleteCommand.execute(parsed.projectId, parsed.id as never);
+        },
+        create: (projectId: string, input: { name: string; description: string; inputTemplate?: string }) =>
+          this.createCommand.execute({ ...input, projectId: projectId as never }),
+      };
+    }
+    if (granted.has('projects')) {
+      const summary = (project: { id: string; name: string }) => ({ id: project.id, name: project.name });
+      api.projects = {
+        list: async () => (await this.queryProjects.execute()).map((project) => this.workspaceMappers.mapProjectSummary(project)),
+        create: async (input: { name: string; emoji?: string; description?: string }) => {
+          const [project, error] = await this.createProject.execute(input);
+          if (error || !project) throw error ?? new Error('Failed to create project');
+          return summary(project);
+        },
+        update: async (input: { id: string; name?: string; emoji?: string; description?: string }) => summary(await this.updateProject.execute(input)),
+        delete: (id: string) => this.deleteProject.execute(id),
+        linkAgency: (projectId: string, agencyId: string) => this.linkAgencyToProject.execute({ projectId, agencyId }).then(summary),
+        unlinkAgency: (projectId: string, agencyId: string) => this.unlinkAgencyFromProject.execute({ projectId, agencyId }).then(summary),
+        linkAgent: (projectId: string, agentId: string) => this.linkAgentToProject.execute({ projectId, agentId }).then(summary),
+        unlinkAgent: (projectId: string, agentId: string) => this.unlinkAgentFromProject.execute({ projectId, agentId }).then(summary),
+      };
+    }
+    if (granted.has('remote_admin')) {
+      api.remote_admin = {
+        execute: (projectId: string, group: 'cloud' | 'webhook' | 'secret', parameters: Record<string, unknown>, principal?: string) =>
+          this.remoteAdministration.execute(projectId, group, parameters, principal),
+      };
+    }
+    if (granted.has('steps')) {
+      api.steps = {
+        execute: (name: string, input: Record<string, unknown>, projectId: string | null) => this.executeStep(name, input, projectId),
+      };
+    }
+    if (granted.has('delegation')) {
+      api.delegation = { delegate: (projectId: string, request: string, title?: string) => this.delegateToProject(projectId, request, title) };
+    }
+    if (granted.has('agencies')) {
+      api.agencies = {
+        list: async (projectId: string) =>
+          (await this.queryAgencies.execute(projectId as never)).map((agency) => ({
+            ...this.workspaceMappers.mapAgencySummary(agency),
+            expectedVersion: agencyImprovementVersion(agency),
+          })),
+        get: async (projectId: string, id: string) => agencyDetail(await this.scopedAgency(projectId, id)),
+        create: async (projectId: string, input: { name: string; description: string; outputPath?: string }) => {
+          const agency = await this.createAgency.execute({
+            ...input,
+            projectId: projectId as never,
+            outputPath: input.outputPath || './output',
+            outputFormat: OutputFormat.MD,
+          });
+          return { id: agency.id, name: agency.name };
+        },
+        update: async (
+          projectId: string,
+          input: { id: string; name?: string; description?: string; entryStepId?: string | null; outputPath?: string; outputFormat?: OutputFormat },
+        ) => {
+          await this.scopedAgency(projectId, input.id);
+          const { id, ...changes } = input;
+          const agency = await this.updateAgency.execute(id as never, changes as never);
+          return { id: agency.id, name: agency.name };
+        },
+        delete: async (projectId: string, id: string) => {
+          const agency = await this.scopedAgency(projectId, id);
+          await this.deleteAgency.execute(id as never);
+          return { id, name: agency?.name };
+        },
+      };
+    }
+    if (granted.has('user_hooks')) api.user_hooks = this.userHooksCapability();
+    if (granted.has('triggers')) {
+      api.triggers = {
+        list: async (projectId: string) =>
+          (await this.queryTriggers.execute(projectId as never)).map((trigger) => ({
+            ...this.workspaceMappers.mapTriggerSummary(trigger),
+            ...toTriggerResponse(trigger),
+          })),
+        create: (projectId: string, input: Record<string, unknown>) => this.createProjectTrigger(projectId, input),
+        update: (projectId: string, input: Record<string, unknown>) => this.updateProjectTrigger(projectId, input),
+        delete: async (projectId: string, input: Record<string, unknown>) => {
+          const parsed = MutationDeleteTriggerInput.parse({ ...input, projectId });
+          await this.deleteTrigger.execute(parsed.projectId, parsed.id);
+          return { id: parsed.id };
+        },
+        cancel: async (projectId: string, input: Record<string, unknown>) => {
+          const parsed = MutationDeleteTriggerInput.parse({ ...input, projectId });
+          await this.changeTriggerStatus.execute(parsed.projectId, parsed.id, false);
+          return { id: parsed.id };
+        },
+      };
+    }
+    if (granted.has('improvements')) {
+      api.improvements = {
+        readCompressionPrompt: async (projectId: string) => {
+          const action = await this.compressionAction(projectId);
+          return {
+            prompt: typeof action.config.config.systemPrompt === 'string' ? action.config.config.systemPrompt : CODEX_COMPACTION_PROMPT,
+            revision: action.id + ':' + action.revision,
+          };
+        },
+        updateCompressionPrompt: async (projectId: string, input: { prompt: string; expectedRevision: string; reason: string }) => {
+          const action = await this.compressionAction(projectId);
+          if (input.expectedRevision !== action.id + ':' + action.revision) throw new ConflictException('HOOK_REVISION_CONFLICT');
+          const config = HookActionConfigSchema.parse({ ...action.config, config: { ...action.config.config, systemPrompt: input.prompt } });
+          const update = await this.dataSource
+            .getRepository(HookActionEntity)
+            .update({ id: action.id, revision: action.revision }, { config: config as never, revision: action.revision + 1 });
+          if (update.affected !== 1) throw new ConflictException('HOOK_REVISION_CONFLICT');
+          return { revision: action.id + ':' + (action.revision + 1), updated: true };
+        },
+        propose: async (input: Record<string, unknown>) => {
+          const proposal = await this.createImprovementProposal.execute(input as never);
+          return { id: proposal.id, title: proposal.title, targetType: proposal.targetType, targetId: proposal.targetId, status: proposal.status };
+        },
+      };
+    }
+    if (granted.has('agents')) api.agents = this.agentCapability.build();
+    if (granted.has('tasks')) api.tasks = this.taskCapability.build();
+    if (granted.has('conversations')) api.conversations = this.conversationCapability.build();
+    if (granted.has('knowledge')) api.knowledge = this.knowledgeCapability.build();
+    if (granted.has('memory'))
+      api.memory = {
+        readTriggerSource: (taskId: string | null) => this.readTriggerSource(taskId),
+        readReassessmentRecord: (taskId: string | null, offset: number) => this.readReassessmentRecord(taskId, offset),
+        publishReassessmentDecision: (taskId: string | null, input: Record<string, unknown>) => this.publishReassessmentDecision(taskId, input),
+        readCurationSources: (taskId: string | null, offset?: number, textOffset?: number) => this.readCurationSources(taskId, offset, textOffset),
+        readPreviousChronicle: (taskId: string | null, localDate: string, offset?: number) => this.readPreviousChronicle(taskId, localDate, offset),
+        publishChronicle: (taskId: string | null, input: Record<string, unknown>) => this.publishChronicle(taskId, input),
+        engine: (name: string, input: Record<string, unknown>, scope: Record<string, unknown>) => this.engine(name, input, scope),
+        listOperationalTools: (input: Record<string, unknown>, scope: Record<string, unknown>) => this.listOperationalTools(input, scope),
+        readOperational: (input: Record<string, unknown>, scope: Record<string, unknown>) => this.readOperational(input, scope),
+        writeOperational: (input: Record<string, unknown>, scope: Record<string, unknown>) => this.writeOperational(input, scope),
+        native: (name: string, input: Record<string, unknown>, scope: Record<string, unknown>) => this.nativeMemory(name, input, scope),
+        publishCandidates: (input: Record<string, unknown>, scope: Record<string, unknown>) => this.publishMemoryCandidates(input, scope),
+      };
+    if (granted.has('skills_admin')) {
+      api.skills_admin = {
+        list: async () => {
+          const [skills, error] = await this.querySkills.execute();
+          if (error) throw error;
+          return (skills ?? []).map((skill) => this.workspaceMappers.mapSkillSummary(skill));
+        },
+        groups: async () =>
+          (await this.skillGroups.findAll()).map((group) => ({ id: group.id, name: group.name, description: group.description, icon: group.icon })),
+        create: async (input: { name: string; description: string; groupId?: string; content?: string; files?: Array<{ path: string; content: string }>; projectId?: string | null }) => {
+          const [skill, error] = await this.createSkill.execute({
+            name: input.name,
+            description: input.description,
+            groupId: input.groupId,
+            content: input.content,
+            files: input.files,
+            projectId: input.projectId ?? undefined,
+          });
+          if (error) throw error;
+          return { id: skill?.id ?? null, name: skill?.name ?? null };
+        },
+        update: async (input: { id: string; name?: string; description?: string; groupId?: string }) => {
+          const [skill, error] = await this.updateSkill.execute(input as never);
+          if (error) throw error;
+          return { id: skill?.id ?? null, name: skill?.name ?? null };
+        },
+        delete: async (id: string) => {
+          const [skill, error] = await this.querySkillById.execute(id);
+          if (error) throw error;
+          await this.deleteSkillWithFile.execute(id);
+          return { id, name: skill?.name ?? null };
+        },
+        attach: async (agentId: string, skillId: string) => {
+          const agent = await this.queryAgentById.execute(agentId as never).catch(() => null);
+          if (!agent) throw new Error('ATTACH_SKILL_AGENT_NOT_FOUND');
+          const [skill, error] = await this.querySkillById.execute(skillId);
+          if (error || !skill) throw new Error('ATTACH_SKILL_SKILL_NOT_FOUND');
+          const permission = await this.givePermission.execute({
+            agentId,
+            kind: ToolCallPermissionKind.SKILL,
+            skillId,
+          } as never);
+          return { permissionId: permission.id, skillName: skill.name, agentName: agent.name };
+        },
+        detach: async (agentId: string, skillId: string) => {
+          await this.removePermission.execute({ agentId, kind: ToolCallPermissionKind.SKILL, skillId } as never);
+          return { agentId, skillId };
+        },
+      };
+    }
+    if (granted.has('conversation_processing')) {
+      api.conversation_processing = {
+        activeTask: async (taskId: string) => {
+          const task = await this.dataSource.getRepository(TaskEntity).findOneBy({ id: taskId as never });
+          if (!task) return null;
+          const conversationId = (task.triggerExecution as { source?: { conversationId?: string } } | undefined)?.source?.conversationId;
+          return { agencyId: task.agencyId ?? null, conversationId: conversationId ?? null, projectId: task.projectId ?? null };
+        },
+        process: (input: { agencyId: string; conversationId: string; projectId: string }) =>
+          this.conversationProcessing.run({ ...input, automatic: true }),
+      };
+    }
+    if (granted.has('mcps')) {
+      api.mcps = {
+        list: async () => (await this.queryMcps.execute()).map((mcp) => this.workspaceMappers.mapMcpSummary(mcp)),
+        create: async (input: { name: string; transport: string; command?: string; args?: string[]; url?: string; envData?: Record<string, string> }) => {
+          const mcp = await this.createMcp.execute(input as never);
+          return { id: mcp.id, name: mcp.name };
+        },
+        update: async (id: string, input: { name?: string; transport?: string; command?: string; args?: string[]; url?: string; envData?: Record<string, string> }) => {
+          const mcp = await this.updateMcp.execute(id as never, input as never);
+          return { id: mcp.id, name: mcp.name };
+        },
+        connect: async (id: string) => {
+          const mcp = await this.connectMcp.execute(id as never);
+          return { id: mcp.id, name: mcp.name, toolCount: mcp.tools?.length ?? 0 };
+        },
+        disconnect: async (id: string) => {
+          const mcp = await this.disconnectMcp.execute(id as never);
+          return { id: mcp.id, name: mcp.name };
+        },
+        delete: async (id: string) => {
+          const mcp = await this.queryMcpById.execute(id as never);
+          await this.deleteMcp.execute(id as never);
+          return { id, name: mcp.name };
+        },
+      };
+    }
+    if (granted.has('hooks')) {
+      api.hooks = {
+        execute: (name: string, input: Record<string, unknown>, projectId: string) => this.executeHookTool(name, input, projectId),
+      };
+    }
+    if (granted.has('memory_engine')) {
+      api.memory_engine = {
+        execute: (name: string, input: Record<string, unknown>, auth: { projectId: string | null; taskId: string | null; principal: string }) =>
+          this.executeMemoryEngineTool(name, input, auth),
+      };
+    }
+    if (granted.has('goals')) {
+      api.goals = {
+        get: (conversationId: string) => this.queryGoal.execute(conversationId as never),
+        update: (conversationId: string, input: { status: string; evidence: string | null; reason: string | null }) =>
+          this.updateGoalStatus.execute({ conversationId: conversationId as never, ...input } as never),
+      };
+    }
+    return api;
+  }
+
+  private assertTriggerTypeAndCron(input: { type?: string; cronExpression?: string | null }): void {
+    if (input.type !== undefined && !TRIGGER_TOOL_TYPES.includes(input.type)) throw new Error('Invalid trigger type: ' + input.type);
+    if (input.cronExpression != null && !cron.validate(input.cronExpression))
+      throw new Error('Invalid cron expression: "' + input.cronExpression + '"');
+  }
+
+  private async createProjectTrigger(projectId: string, input: Record<string, unknown>): Promise<{ id: string }> {
+    const data = CreateTriggerSchema.parse({ ...input, projectId, type: input.type ?? 'file-watch' });
+    this.assertTriggerTypeAndCron(data);
+    if (
+      ['cron', 'recording-complete', 'agent-response-complete'].includes(data.type) &&
+      !('agentId' in data && data.agentId) &&
+      !('agencyId' in data && data.agencyId)
+    )
+      throw new Error('Choose an agentId or agencyId target');
+    const trigger = await this.createTrigger.execute(data);
+    return { id: trigger.id };
+  }
+
+  private async updateProjectTrigger(projectId: string, input: Record<string, unknown>): Promise<{ id: string }> {
+    const data = UpdateTriggerSchema.parse({ ...input, projectId });
+    this.assertTriggerTypeAndCron(data);
+    const trigger = await this.updateTrigger.execute(data);
+    if (!trigger) throw new Error('Trigger not found in the active project');
+    return { id: trigger.id };
+  }
+
+  private async readTriggerSource(taskId: string | null): Promise<unknown> {
+    if (!taskId) throw new Error('Trigger source is unavailable outside a task execution');
+    const task = await this.dataSource.getRepository(TaskEntity).findOne({
+      where: { id: taskId as never },
+      select: { id: true, projectId: true, triggerExecution: true },
+    });
+    if (!task?.triggerExecution) throw new Error('The current task was not created by a Lilka trigger');
+    const curation = (task.triggerExecution as { curation?: { reassessment?: unknown } }).curation;
+    if (curation?.reassessment) {
+      const { batch } = await this.reassessment.authorizeTask(taskId);
+      return {
+        triggerExecution: task.triggerExecution,
+        reassessment: { decisionPublished: !!batch.reassessmentDecision, outcome: batch.reassessmentDecision?.input.outcome ?? null },
+      };
+    }
+    return { triggerExecution: task.triggerExecution };
+  }
+
+  private async resolveMemoryTarget(
+    scopeType: MemoryStoreScopeType,
+    activeProjectId?: string | null,
+    activeTaskId?: string | null,
+    expectedPrincipal?: string | null,
+  ): Promise<{ scope: MemoryStoreScope; project?: ProjectEntity; privateEvidence?: boolean }> {
+    const projects = this.dataSource.getRepository(ProjectEntity);
+    if (scopeType === MemoryStoreScopeType.USER && expectedPrincipal !== undefined) {
+      const currentPrincipal = resolvePrivateMemoryPrincipal(await this.defaultUserSettings.execute());
+      if (!expectedPrincipal || currentPrincipal !== expectedPrincipal) throw new Error('Memory principal is no longer active');
+    }
+    if (activeTaskId) {
+      const task = await this.dataSource
+        .getRepository(TaskEntity)
+        .findOne({ where: { id: activeTaskId as never }, select: { id: true, projectId: true, triggerExecution: true } });
+      if (!task) throw new Error('The active memory task no longer exists');
+      const curation = (task.triggerExecution as { curation?: unknown } | undefined)?.curation;
+      if (curation) {
+        if (this.curationSources) await this.curationSources.authorize(activeTaskId);
+        const authority = CurationAuthoritySchema.parse(curation);
+        if (authority.reassessment) throw new Error('Reassessment cannot use ordinary memory tools');
+        const principal = resolvePrivateMemoryPrincipal(await this.defaultUserSettings.execute());
+        if (authority.principalId !== principal) throw new Error('Curation principal is no longer active');
+        if (scopeType !== authority.target.type) throw new Error('Memory scope differs from immutable curation authority');
+        if (authority.target.type === MemoryStoreScopeType.USER) {
+          if (authority.target.id !== principal) throw new Error('Curation cannot access another user memory');
+          return { scope: authority.target, privateEvidence: true };
+        }
+        if (authority.target.id !== activeProjectId) throw new Error('Curation project differs from active execution project');
+        const project = await projects.findOne({ where: { id: authority.target.id as never } });
+        if (!project) throw new Error('The curation project no longer exists');
+        return { scope: authority.target, project, privateEvidence: true };
+      }
+    }
+    if (scopeType === MemoryStoreScopeType.USER) {
+      const principal = resolvePrivateMemoryPrincipal(await this.defaultUserSettings.execute());
+      if (expectedPrincipal !== undefined && principal !== expectedPrincipal) throw new Error('Memory principal is no longer active');
+      return { scope: { type: MemoryStoreScopeType.USER, id: principal } };
+    }
+    if (!activeProjectId) throw new Error('Project memory is unavailable without an active project');
+    const project = await projects.findOne({ where: { id: activeProjectId as never } });
+    if (!project) throw new Error('The active project no longer exists');
+    return { scope: { type: MemoryStoreScopeType.PROJECT, id: activeProjectId }, project };
+  }
+
+  private async engine(name: string, input: Record<string, unknown>, scope: Record<string, unknown>): Promise<unknown> {
+    const scopeType = input.scopeType as MemoryStoreScopeType;
+    const projectId = scope.projectId as string | null | undefined;
+    const taskId = scope.taskId as string | null | undefined;
+    const principal = scope.memoryPrincipal as string | null | undefined;
+    const target = await this.resolveMemoryTarget(scopeType, projectId, taskId, principal);
+    if (target.privateEvidence) throw new Error('Engine extraction cannot run retrieval or maintenance outside its stage');
+    const request = { backend: MemoryBackendKind.OPERATIONAL, ...target };
+    if (name === 'memory_maintain') {
+      const resolvedPrincipal = resolvePrivateMemoryPrincipal(await this.defaultUserSettings.execute());
+      return this.engineMaintenance.run(request, resolvedPrincipal, 'explicit:' + (taskId ?? resolvedPrincipal) + ':' + Date.now());
+    }
+    const result =
+      name === 'memory_catalog'
+        ? await this.engineRetrieval.catalog(request, { offset: input.offset as number | undefined, limit: input.limit as number | undefined })
+        : await this.engineRetrieval.retrieve(request, {
+            query: input.query as string | undefined,
+            domainId: input.domainId as string | undefined,
+            skillId: input.skillId as string | undefined,
+          });
+    const latest = await this.resolveMemoryTarget(scopeType, projectId, taskId, principal);
+    if (latest.scope.id !== target.scope.id) throw new Error('Memory scope changed during retrieval');
+    return result;
+  }
+
+  private async listOperationalTools(input: Record<string, unknown>, scope: Record<string, unknown>): Promise<unknown> {
+    const backend = MemoryBackendKind.OPERATIONAL;
+    const scopeType = input.scopeType as MemoryStoreScopeType;
+    const projectId = scope.projectId as string | null | undefined;
+    const taskId = scope.taskId as string | null | undefined;
+    const principal = scope.memoryPrincipal as string | null | undefined;
+    const name = 'list_operational_memory_tools';
+    const target = await this.resolveMemoryTarget(scopeType, projectId, taskId, principal);
+    const access: Array<'read' | 'write'> = ['read'];
+    if (target.privateEvidence) {
+      const allowed = await this.curationPolicy.allowedTools(taskId ?? undefined);
+      if (!allowed?.has(name)) throw new Error('Provider discovery is not authorized for this curation stage');
+      if (allowed.has('write_operational_memory')) access.push('write');
+    } else {
+      access.push('write');
+    }
+    let tools: Awaited<ReturnType<ScopedMemoryMcpGateway['listTools']>>;
+    try {
+      tools = await this.memoryGateway.listTools({ backend, ...target, access });
+    } catch (error) {
+      if (target.privateEvidence) {
+        await this.curationSources!.recordProviderReadFailure(taskId);
+        throw new Error('Private curation provider discovery failed; consult batch reconciliation status');
+      }
+      throw error;
+    }
+    const initializationState =
+      target.privateEvidence && this.memoryGateway.initializationState ? await this.memoryGateway.initializationState({ backend, ...target }) : null;
+    if (target.privateEvidence) {
+      await this.resolveMemoryTarget(scopeType, projectId, taskId, principal);
+      const current = await this.curationPolicy.allowedTools(taskId ?? undefined);
+      if (!current?.has(name)) throw new Error('Provider discovery is not authorized for this curation stage');
+      const canWrite = current.has('write_operational_memory');
+      tools = tools.filter((tool) => tool.access === 'read' || (canWrite && tool.access === 'write'));
+    }
+    return {
+      backend,
+      scopeType,
+      tools: input.operation === undefined ? tools : tools.filter((tool) => tool.name === input.operation),
+      ...(initializationState ? { storeLifecycle: { source: 'lilka', state: initializationState } } : {}),
+    };
+  }
+
+  private async readOperational(input: Record<string, unknown>, scope: Record<string, unknown>): Promise<unknown> {
+    const backend = MemoryBackendKind.OPERATIONAL;
+    const scopeType = input.scopeType as MemoryStoreScopeType;
+    const activeProjectId = scope.projectId as string | null | undefined;
+    const taskId = scope.taskId as string | null | undefined;
+    const principal = scope.memoryPrincipal as string | null | undefined;
+    const operation = String(input.operation ?? '');
+    const args = input.arguments as Record<string, unknown> | undefined;
+    const sourceIds = input.sourceIds as string[] | undefined;
+    const target = await this.resolveMemoryTarget(scopeType, activeProjectId, taskId, principal);
+    try {
+      if (target.privateEvidence) await this.memoryGateway.validateRead({ backend, ...target, name: operation, args });
+      return await this.memoryGateway.callTool({
+        backend,
+        ...target,
+        access: ['read'],
+        name: operation,
+        args,
+        provenance: { sourceIds, taskId: taskId ?? undefined },
+        beforeCall: async () => {
+          const current = await this.resolveMemoryTarget(scopeType, activeProjectId, taskId, principal);
+          if (current.privateEvidence) await this.curationPolicy.assertDispatch(taskId ?? undefined, 'read_operational_memory');
+          if (
+            current.scope.type !== target.scope.type ||
+            current.scope.id !== target.scope.id ||
+            current.project?.localFolderPath !== target.project?.localFolderPath
+          )
+            throw new Error('Memory target changed while waiting for the store');
+          if (current.privateEvidence) await this.curationSources!.assertEvidence(taskId, sourceIds ?? []);
+        },
+      });
+    } catch (error) {
+      if (target.privateEvidence) await this.curationSources!.recordProviderReadFailure(taskId);
+      if (target.privateEvidence && error instanceof MemoryOperationPolicyError) throw new Error(error.safeGuidance);
+      if (target.privateEvidence && error instanceof MemoryProviderArgumentsError)
+        throw new Error('Invalid provider arguments. Discover this exact operation and supply its required fields inside arguments. Do not repeat the same invalid call.');
+      if (target.privateEvidence) throw new Error('Private curation provider operation failed; consult batch reconciliation status');
+      throw error;
+    }
+  }
+
+  private async writeOperational(input: Record<string, unknown>, scope: Record<string, unknown>): Promise<unknown> {
+    const backend = MemoryBackendKind.OPERATIONAL;
+    const scopeType = input.scopeType as MemoryStoreScopeType;
+    const activeProjectId = scope.projectId as string | null | undefined;
+    const taskId = scope.taskId as string | null | undefined;
+    const principal = scope.memoryPrincipal as string | null | undefined;
+    const operation = String(input.operation ?? '');
+    const args = input.arguments as Record<string, unknown> | undefined;
+    const sourceIds = input.sourceIds as string[] | undefined;
+    const target = await this.resolveMemoryTarget(scopeType, activeProjectId, taskId, principal);
+    const call = async () => {
+      try {
+        return await this.memoryGateway.callTool({
+          backend,
+          ...target,
+          access: ['write'],
+          name: operation,
+          args,
+          provenance: { sourceIds, taskId: taskId ?? undefined },
+          beforeCall: async () => {
+            const current = await this.resolveMemoryTarget(scopeType, activeProjectId, taskId, principal);
+            if (current.privateEvidence) await this.curationPolicy.assertDispatch(taskId ?? undefined, 'write_operational_memory');
+            if (
+              current.scope.type !== target.scope.type ||
+              current.scope.id !== target.scope.id ||
+              current.project?.localFolderPath !== target.project?.localFolderPath
+            )
+              throw new Error('Memory target changed while waiting for the store');
+            if (current.privateEvidence) await this.curationSources!.assertEvidence(taskId, sourceIds ?? []);
+          },
+        });
+      } catch (error) {
+        if (target.privateEvidence && error instanceof MemoryOperationPolicyError) throw new Error(error.safeGuidance);
+        if (target.privateEvidence && error instanceof MemoryProviderArgumentsError)
+          throw new Error('Invalid provider arguments. Discover this exact operation and supply its required fields inside arguments. Do not repeat the same invalid call.');
+        if (target.privateEvidence) throw new MemoryReconciliationRequiredError('Private curation provider operation failed; consult batch reconciliation status');
+        throw error;
+      }
+    };
+    if (taskId && this.curationSources) {
+      const task = await this.dataSource.getRepository(TaskEntity).findOne({ where: { id: taskId as never }, select: { id: true, triggerExecution: true } });
+      if ((task?.triggerExecution as { curation?: unknown } | undefined)?.curation) await this.curationSources.assertEvidence(taskId, sourceIds ?? []);
+    }
+    if (target.privateEvidence) {
+      await this.memoryGateway.validateWrite({ backend, ...target, name: operation, args });
+      await this.resolveMemoryTarget(scopeType, activeProjectId, taskId, principal);
+      await this.curationSources!.assertEvidence(taskId, sourceIds ?? []);
+    }
+    const execute = () =>
+      this.memoryAudit.execute({
+        taskId,
+        backend,
+        scopeType,
+        operation,
+        args,
+        sourceIds,
+        write: call,
+        ...(target.privateEvidence
+          ? {
+              validateReusePublication: (manager, authority) => assertProvenanceSourceSnapshot(manager, authority, sourceIds ?? []),
+              verifyExisting: async (existing: Parameters<typeof provenanceRecordRead>[0]) => {
+                const plan = provenanceRecordRead(existing);
+                const assertCurrent = async () => {
+                  await this.curationPolicy.assertDispatch(taskId ?? undefined, 'write_operational_memory');
+                  const current = await this.resolveMemoryTarget(scopeType, activeProjectId, taskId, principal);
+                  if (current.scope.id !== target.scope.id || current.project?.localFolderPath !== target.project?.localFolderPath)
+                    throw new Error('Memory target changed during provenance verification');
+                  await this.curationSources!.assertEvidence(taskId, sourceIds ?? []);
+                };
+                const result = await this.memoryGateway.callTool({ backend, ...target, access: ['read'], ...plan.read, beforeCall: assertCurrent });
+                plan.assertUnchanged(result);
+                await assertCurrent();
+                return result;
+              },
+            }
+          : {}),
+      });
+    return target.privateEvidence
+      ? this.memoryGateway.withStoreExclusive({ backend, ...target }, async () => {
+          await this.curationPolicy.assertDispatch(taskId ?? undefined, 'write_operational_memory');
+          return execute();
+        })
+      : execute();
+  }
+
+  private async nativeMemory(name: string, input: Record<string, unknown>, executionScope: Record<string, unknown>): Promise<unknown> {
+    const operations: Record<string, { operation: string; access: 'read' | 'write' | 'forget' }> = {
+      memory_list: { operation: 'memory_recent', access: 'read' },
+      memory_read: { operation: 'memory_read_page', access: 'read' },
+      memory_search: { operation: 'memory_query', access: 'read' },
+      memory_write: { operation: 'memory_write_page', access: 'write' },
+      memory_delete: { operation: 'memory_delete_page', access: 'forget' },
+      memory_move: { operation: 'memory_move', access: 'write' },
+    };
+    const config = operations[name];
+    if (!config) throw new Error('Unknown memory tool: ' + name);
+    const backend = MemoryBackendKind.OPERATIONAL;
+    const scopeType = input.scopeType as MemoryStoreScopeType;
+    const activeProjectId = executionScope.projectId as string | null | undefined;
+    const taskId = executionScope.taskId as string | null | undefined;
+    const principal = executionScope.memoryPrincipal as string | null | undefined;
+    const { scopeType: _scopeType, sourceIds, ...args } = input;
+    const target = await this.resolveMemoryTarget(scopeType, activeProjectId, taskId, principal);
+    if (target.privateEvidence) {
+      if (config.access === 'forget' || config.operation === 'memory_move') throw new Error('Curation removal and relocation require reassessment');
+      return config.access === 'read'
+        ? this.readOperational({ scopeType, operation: config.operation, arguments: args }, executionScope)
+        : this.writeOperational({ scopeType, operation: config.operation, arguments: args, sourceIds }, executionScope);
+    }
+    const request = { backend, ...target };
+    const migrated = await this.nativeMigration.migrate(request);
+    if (migrated.conflicts) throw new Error('Legacy memory conflicts must be resolved before native activation');
+    const current = await this.resolveMemoryTarget(scopeType, activeProjectId, taskId, principal);
+    if (current.scope.id !== target.scope.id) throw new Error('Memory identity changed before dispatch');
+    if (config.access === 'read') return this.memoryGateway.callTool({ ...request, name: config.operation, args, access: ['read'] });
+    if (!Number.isSafeInteger(args.expectedRevision) || (args.expectedRevision as number) < 0)
+      throw new Error('Native memory mutation requires expectedRevision');
+    if (config.operation === 'memory_write_page')
+      return this.nativeStore.write(request, {
+        ...args,
+        path: args.path as string,
+        body: args.body as string,
+        taskId: taskId ?? undefined,
+      } as never);
+    if (config.operation === 'memory_move') return this.nativeStore.move(request, args as never);
+    return this.nativeStore.remove(request, args as never);
+  }
+
+  private async publishMemoryCandidates(input: Record<string, unknown>, executionScope: Record<string, unknown>): Promise<unknown> {
+    const taskId = executionScope.taskId as string | null | undefined;
+    const projectId = executionScope.projectId as string | null | undefined;
+    if (!taskId) throw new Error('Candidates require a server-bound engine task');
+    await this.curationPolicy.assertDispatch(taskId, 'publish_memory_candidates');
+    const candidates = Array.isArray(input.candidates) ? input.candidates : [];
+    const learningSignals = Array.isArray(input.learningSignals) ? input.learningSignals : undefined;
+    const learning = learningSignals ? await this.learning.publish(taskId, learningSignals) : undefined;
+    const result = await this.candidates.publish(taskId, candidates);
+    const dotAgentsFacts = await this.recordDotAgentsFacts(projectId, candidates);
+    return { ...(result as object), ...(learning ? { learning } : {}), ...(dotAgentsFacts ? { dotAgentsFacts } : {}) };
+  }
+
+  /** Mirrors model candidates into the DotAgents fact log for the checkpointed consolidator. */
+  private async recordDotAgentsFacts(projectId: string | null | undefined, candidates: unknown[]): Promise<{ written: number; error?: string } | null> {
+    if (candidates.length === 0) return null;
+    try {
+      const project = projectId ? await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: projectId as never }) : null;
+      const roots = project ? await this.dotAgentsScope.rootsForProject(project) : [{ scope: 'user' as const, root: this.dotAgentsScope.userRoot() }];
+      const userRoot = roots.find((root) => root.scope === 'user')?.root;
+      const projectRoot = roots.find((root) => root.scope === 'project')?.root;
+      const settings = await this.defaultUserSettings.execute().catch(() => null);
+      const userName = settings?.localDisplayName ?? settings?.activeAccountName ?? null;
+      let written = 0;
+      for (const candidate of candidates as Array<{ knowledgeScope?: string; operation?: { type?: string }; kind?: string; title?: string; reason?: string }>) {
+        const root = candidate.knowledgeScope === 'personal' ? (userRoot ?? projectRoot) : (projectRoot ?? userRoot);
+        if (!root) continue;
+        const operation = candidate.operation?.type ?? 'create';
+        const text = 'candidate:' + (candidate.kind ?? 'context') + ' ' + operation + ' :: ' + (candidate.title ?? 'untitled') + ' :: ' + (candidate.reason ?? '');
+        await this.dotAgentsFiles.appendFact({ scopeRoot: root, text, userName: root === projectRoot ? userName : null });
+        written += 1;
+      }
+      return { written };
+    } catch (error) {
+      return { written: 0, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  private async readCurationSources(taskId: string | null, offset?: number, textOffset?: number): Promise<unknown> {
+    if (!this.curationSources) throw new Error('Curation source reader unavailable');
+    return this.curationSources.read(taskId, offset, textOffset);
+  }
+
+  private async readPreviousChronicle(taskId: string | null, localDate: string, offset?: number): Promise<unknown> {
+    if (!this.curationSources) throw new Error('Chronicle reader unavailable');
+    return this.curationSources.readPreviousChronicle(taskId, localDate, offset);
+  }
+
+  private async publishChronicle(taskId: string | null, input: Record<string, unknown>): Promise<unknown> {
+    if (!this.curationSources) throw new Error('Chronicle publisher unavailable');
+    return this.curationSources.publish(taskId, input as never);
+  }
+
+  private async readReassessmentRecord(taskId: string | null, offset: number): Promise<unknown> {
+    if (!taskId) throw new Error('Reassessment requires an active task');
+    return this.reassessment.readRecord(taskId, offset);
+  }
+
+  private async publishReassessmentDecision(taskId: string | null, input: Record<string, unknown>): Promise<unknown> {
+    if (!taskId) throw new Error('Reassessment requires an active task');
+    const result = await this.reassessment.publishDecision(taskId, input as never);
+    return { taskId: result.taskId, publishedAt: result.publishedAt };
+  }
+
+  private async compressionAction(projectId: string): Promise<HookActionEntity & { config: Extract<HookActionEntity['config'], { kind: 'transform' }> }> {
+    const definitions = await this.dataSource.getRepository(HookDefinitionEntity).find({
+      where: { ownerType: 'project', ownerId: projectId, event: 'context_compression_before' },
+      relations: { actions: true },
+      order: { order: 'ASC', id: 'ASC' },
+    });
+    const action = definitions
+      .flatMap((definition) => definition.actions)
+      .find((candidate) => candidate.kind === 'transform' && candidate.config.kind === 'transform' && candidate.config.transform.id === 'compression');
+    if (!action || action.config.kind !== 'transform') throw new NotFoundException('HOOK_COMPRESSION_NOT_CONFIGURED');
+    return action as HookActionEntity & { config: Extract<HookActionEntity['config'], { kind: 'transform' }> };
+  }
+
+  private async executeHookTool(name: string, input: Record<string, unknown>, projectId: string): Promise<unknown> {
+    if (!projectId) throw new Error('Hook operations require an active project');
+    const settings = await this.defaultUserSettings.execute();
+    const actor = settings.activeAccountId ?? settings.id;
+    if (!actor) throw new Error('AUTHENTICATION_REQUIRED');
+    switch (name) {
+      case 'list_hooks': {
+        const { owner } = HookOwnerInputSchema.parse(input);
+        await this.assertHookOwner(owner, projectId);
+        return this.hookConfiguration.list(actor, owner);
+      }
+      case 'validate_hook_draft':
+      case 'create_hook': {
+        const { draft } = HookMutationInputSchema.parse(input);
+        await this.assertHookOwner(draft.owner, projectId);
+        return name === 'create_hook' ? this.hookConfiguration.create(actor, draft) : this.hookConfiguration.validate(actor, draft);
+      }
+      case 'update_hook': {
+        const value = HookMutationInputSchema.extend({ id: z.uuid(), expectedRevision: z.number().int().positive() }).parse(input);
+        await this.assertHookOwner(value.draft.owner, projectId);
+        await this.assertHookDefinition(actor, value.id, projectId);
+        return this.hookConfiguration.update(actor, value.id, value.expectedRevision, value.draft);
+      }
+      case 'delete_hook': {
+        const value = HookIdInputSchema.extend({ expectedRevision: z.number().int().positive() }).parse(input);
+        await this.assertHookDefinition(actor, value.id, projectId);
+        return this.hookConfiguration.delete(actor, value.id, value.expectedRevision);
+      }
+      case 'preview_effective_hooks':
+      case 'simulate_hook_draft': {
+        const schema =
+          name === 'simulate_hook_draft' ? HookPreviewInputSchema.extend({ draft: HookMutationInputSchema.shape.draft }) : HookPreviewInputSchema;
+        const value = schema.parse(input);
+        if (value.owners.user !== actor) throw new Error('HOOK_OWNER_FORBIDDEN');
+        if (value.owners.project !== projectId) throw new Error('HOOK_PROJECT_SCOPE_FORBIDDEN');
+        if (value.draft) await this.assertHookOwner(value.draft.owner, projectId);
+        if (value.replaceDefinitionId) await this.assertHookDefinition(actor, value.replaceDefinitionId, projectId);
+        if (value.owners.agent !== '00000000-0000-0000-0000-000000000000') {
+          await this.assertHookOwner({ type: 'agent', id: value.owners.agent }, projectId);
+          await this.hookConfiguration.list(actor, { type: 'agent', id: value.owners.agent });
+        }
+        return this.hookConfiguration.preview(actor, value);
+      }
+      case 'inspect_hook_executions': {
+        const value = HookExecutionInputSchema.parse(input);
+        if (value.projectId !== projectId) throw new Error('HOOK_PROJECT_SCOPE_FORBIDDEN');
+        return this.hookConfiguration.executions(actor, value.projectId, value.cursor, value.limit);
+      }
+      case 'hook_migration_diagnostics': {
+        const { owner } = HookOwnerInputSchema.parse(input);
+        await this.assertHookOwner(owner, projectId);
+        return this.hookConfiguration.diagnostics(actor, owner);
+      }
+      default:
+        throw new Error('Unknown hook tool: ' + name);
+    }
+  }
+
+  private async assertHookOwner(owner: { type: 'user' | 'project' | 'agent'; id: string }, projectId: string): Promise<void> {
+    if (owner.type === 'project' && owner.id === projectId) return;
+    if (owner.type === 'agent') {
+      const agent = await this.queryAgentById.execute(owner.id as never);
+      if (agent?.scopeProjectId === projectId) return;
+    }
+    throw new Error('HOOK_PROJECT_SCOPE_FORBIDDEN');
+  }
+
+  private async assertHookDefinition(actor: string, id: string, projectId: string): Promise<void> {
+    const definition = await this.hookConfiguration.readDefinition(actor, id);
+    await this.assertHookOwner({ type: definition.ownerType, id: definition.ownerId }, projectId);
+  }
+
+  private async executeMemoryEngineTool(
+    name: string,
+    input: Record<string, unknown>,
+    auth: { projectId: string | null; taskId: string | null; principal: string },
+  ): Promise<unknown> {
+    const resolved = {
+      scopeType: input.scopeType,
+      projectId: auth.projectId ?? undefined,
+      taskId: auth.taskId ?? undefined,
+      expectedPrincipal: auth.principal,
+    } as never;
+    const mutation = name === 'configure_chronicle_runtime' ? true : name === 'memory_engine_read' ? false : 'suggest';
+    const target = await this.memoryEngineAccess.resolve(resolved, mutation as never);
+    let result: unknown;
+    switch (name) {
+      case 'configure_chronicle_runtime':
+        result = await this.historyCuration.configureChronicleRuntime({
+          projectId: target.scope.type === MemoryStoreScopeType.PROJECT ? target.scope.id : undefined,
+          modelId: (input.modelId as string | null | undefined) ?? null,
+          expectedPrincipal: auth.principal,
+        });
+        break;
+      case 'memory_engine_read':
+        result = input.draftId ? await this.memoryEngines.readDraft(target, String(input.draftId)) : await this.memoryEngines.read(target);
+        break;
+      case 'memory_engine_create_draft':
+        result = await this.memoryEngines.createDraft(target, {
+          document: input.document as never,
+          authorize: async () => {
+            await this.memoryEngineAccess.resolve(resolved, 'suggest');
+          },
+        });
+        break;
+      case 'memory_engine_update_draft':
+        result = await this.memoryEngines.updateDraft(target, {
+          draftId: String(input.draftId),
+          expectedRevision: Number(input.expectedRevision),
+          document: input.document as never,
+          authorize: async () => {
+            await this.memoryEngineAccess.resolve(resolved, 'suggest');
+          },
+        });
+        break;
+      case 'memory_engine_evaluate':
+        result = await this.memoryEngineEvolution.evaluate(target, String(input.draftId));
+        break;
+      case 'memory_engine_propose_activation':
+        result = await this.memoryEngineEvolution.proposeActivation(target, String(input.draftId), {
+          title: input.title as string | undefined,
+          rationale: input.rationale as string | undefined,
+          source: 'agent',
+        });
+        break;
+      default:
+        throw new Error('Unknown memory engine tool: ' + name);
+    }
+    await this.memoryEngineAccess.resolve(resolved, mutation as never);
+    return result;
+  }
+
+  private userHooksCapability(): Record<string, unknown> {
+    const hooks = () => this.userHooks();
+    return {
+      list: async () => (await hooks()).list(),
+      diagnostics: async () => (await hooks()).diagnostics(),
+      find: async (id: string) => (await hooks()).find(id),
+      validate: async (draft: unknown) => (await hooks()).validate(draft),
+      create: async (draft: unknown) => (await hooks()).create(draft),
+      update: async (id: string, revision: number, draft: unknown) => (await hooks()).update(id, revision, draft),
+      delete: async (id: string, revision: number) => (await hooks()).delete(id, revision),
+    };
+  }
+
+  private async userHooks() {
+    const settings = await this.defaultUserSettings.execute();
+    const actor = settings.activeAccountId ?? settings.id;
+    if (!actor) throw new Error('AUTHENTICATION_REQUIRED');
+    const owner = { type: 'user' as const, id: actor };
+    const hooks = this.hookConfiguration;
+    return {
+      actor,
+      list: () => hooks.list(actor, owner),
+      diagnostics: () => hooks.diagnostics(actor, owner),
+      find: async (id: string) => (await hooks.list(actor, owner)).find((hook) => hook.id === id) ?? null,
+      validate: (draft: unknown) => hooks.validate(actor, draft as never),
+      create: (draft: unknown) => hooks.create(actor, draft as never),
+      update: (id: string, revision: number, draft: unknown) => hooks.update(actor, id as never, revision, draft as never),
+      delete: (id: string, revision: number) => hooks.delete(actor, id as never, revision),
+    };
+  }
+
+  private async scopedAgency(projectId: string, id: string) {
+    const agency = await this.queryAgency.execute(id as never);
+    if (!agency || agency.projectId !== projectId) throw new Error('Agency does not belong to the active project');
+    return agency;
+  }
+
+  private async delegateToProject(projectId: string, request: string, title?: string): Promise<unknown> {
+    const project = await this.projects.findOneBy({ id: projectId as never });
+    if (!project) throw new Error('PROJECT_NOT_FOUND');
+    const agents = await this.queryAgents.execute();
+    const agent = agents.find((candidate) => candidate.name.toLowerCase() === LILKAGENT_NAME.toLowerCase() && !candidate.scopeProjectId);
+    const draft = this.conversations.create({
+      title: (title ?? request).trim().slice(0, 200),
+      kind: ConversationKind.AGENT,
+      surface: ConversationSurface.CHAT,
+      projectId,
+      targetId: agent?.id ?? null,
+      targetName: agent?.name ?? null,
+    } as never) as unknown as ConversationEntity;
+    const conversation = await this.conversations.save(draft);
+    return {
+      __lilka_render: 'delegation',
+      projectId,
+      projectName: project.name,
+      conversationId: conversation.id,
+      request: request.slice(0, 500),
+      status: 'created',
+    };
+  }
+
+  private async executeStep(name: string, input: Record<string, unknown>, projectId: string | null): Promise<unknown> {
+    await this.assertStepOwnership(input, projectId);
+    const publicInput = Object.fromEntries(Object.entries(input).filter(([key]) => !key.startsWith('__active')));
+    if (name === 'update_step') UpdateStepSchema.parse(publicInput);
+    if (name === 'create_step') CreateStepSchema.parse(publicInput);
+    switch (name) {
+      case 'list_steps':
+        return (await this.queryStepsByAgency.execute(String(input.agencyId))).map((step) => this.workspaceMappers.mapStepSummary(step));
+      case 'create_step': {
+        const step = await this.createStep.execute(publicInput as never);
+        return { success: true, entity: 'step', action: 'created', id: step.id, name: step.name, navigateTo: { panel: 'AGENCY_DETAIL', agencyId: input.agencyId } };
+      }
+      case 'create_parallel_step':
+        return this.createParallelStep(input);
+      case 'add_parallel_step':
+        return this.addParallelBranch(input);
+      case 'set_step_sub_agency': {
+        const step = await this.updateStep.execute({ id: String(input.stepId), subAgencyId: String(input.subAgencyId) } as never);
+        return { success: true, entity: 'step', action: 'updated', id: step?.id, name: step?.name };
+      }
+      case 'update_step': {
+        const step = await this.updateStep.execute(publicInput as never);
+        return { success: true, entity: 'step', action: 'updated', id: step?.id, name: step?.name };
+      }
+      case 'delete_step': {
+        const step = await this.queryStep.execute(String(input.id));
+        await this.deleteStep.execute(String(input.id));
+        return { success: true, entity: 'step', action: 'deleted', id: input.id, name: step?.name };
+      }
+      default:
+        throw new Error('Unknown step tool: ' + name);
+    }
+  }
+
+  private async assertStepOwnership(input: Record<string, unknown>, projectId: string | null): Promise<void> {
+    if (!projectId) return;
+    const stepId = typeof input.id === 'string' ? input.id : typeof input.stepId === 'string' ? input.stepId : null;
+    const ownerStep = stepId ? await this.queryStep.execute(stepId as never) : null;
+    if (stepId && !ownerStep) throw new Error('Step not found');
+    const agencyId = ownerStep?.agencyId ?? input.agencyId;
+    const agency = ownerStep?.agency ?? (agencyId ? await this.queryAgency.execute(String(agencyId) as never) : null);
+    if (!agency || agency.projectId !== projectId) throw new Error('Step operation denied: agency does not belong to the active project');
+  }
+
+  private async createParallelStep(input: Record<string, unknown>): Promise<unknown> {
+    const tasks = Array.isArray(input.parallelTasks)
+      ? (input.parallelTasks as Array<{ id?: string; name: string; description: string; agentId: string; maxRetries?: number }>)
+      : [];
+    if (tasks.length < 2) throw new Error('A parallel step needs at least two branches.');
+    const parent = await this.createStep.execute({
+      agencyId: String(input.agencyId),
+      name: typeof input.name === 'string' && input.name.trim() ? input.name.trim() : 'Paralelo',
+      allowedNextStepIds: input.allowedNextStepIds as string[] | undefined,
+    });
+    await this.updateStep.execute({ id: parent.id, parallelTasks: tasks } as never);
+    return { success: true, entity: 'step', action: 'created', id: parent.id, name: parent.name, navigateTo: { panel: 'AGENCY_DETAIL', agencyId: input.agencyId } };
+  }
+
+  private async addParallelBranch(input: Record<string, unknown>): Promise<unknown> {
+    const agentId = typeof input.agentId === 'string' ? input.agentId : undefined;
+    const subAgencyId = typeof input.subAgencyId === 'string' ? input.subAgencyId : undefined;
+    if (!agentId && !subAgencyId) throw new Error('Provide agentId or subAgencyId for the parallel branch.');
+    if (agentId && subAgencyId) throw new Error('A parallel branch can use either agentId or subAgencyId, not both.');
+    const step = await this.createStep.execute({
+      agencyId: String(input.agencyId),
+      name: String(input.name),
+      parentId: String(input.parentStepId),
+      agentId,
+      subAgencyId,
+      description: typeof input.description === 'string' ? input.description : undefined,
+    });
+    return {
+      success: true,
+      entity: 'step',
+      action: 'created',
+      id: step.id,
+      name: step.name,
+      parentId: input.parentStepId,
+      navigateTo: { panel: 'AGENCY_DETAIL', agencyId: input.agencyId },
+    };
+  }
+}

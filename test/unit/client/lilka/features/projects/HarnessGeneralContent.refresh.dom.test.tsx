@@ -48,6 +48,8 @@ mock.module('@/client/lilka/service', () => ({
     },
     useUtils: () => ({ invalidate: () => refreshStatus(), harnessRouter: { status: { invalidate: () => refreshStatus() } } }),
     projectRouter: {
+      listSubprojects: { useQuery: () => ({ data: [], refetch: async () => undefined }) },
+      setSubprojects: { useMutation: mutation },
       updateProject: {
         useMutation: (options: { onSuccess: typeof updateSucceeded }) => {
           updateSucceeded = options.onSuccess;

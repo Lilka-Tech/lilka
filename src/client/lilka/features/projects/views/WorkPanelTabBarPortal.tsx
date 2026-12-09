@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import {
+  editorTabStyle,
   editorTabsBarDockedStyle,
   editorTabsBarStyle,
   editorTabsScrollStyleFor,
 } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
 import { rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
+import { t as uiText } from '@/client/lilka/i18n';
 import {
   auxiliaryViewSupportsDockedTabs,
   type ReviewAuxiliaryView,
@@ -13,6 +16,16 @@ import {
   type WorkPanelTabsDockView,
   workPanelTabsHostForView,
 } from './workPanelTabsHostContext';
+
+/** Pinned identity tab of each panel view; Files owns its own pinned explorer tab. */
+const VIEW_TABS: Partial<Record<ReviewAuxiliaryView, { icon: IconName; label: string }>> = {
+  conversations: { icon: 'Chat', label: uiText('work.threads') },
+  changes: { icon: 'Git', label: uiText('chat.changes.bf529a') },
+  terminal: { icon: 'Terminal', label: uiText('projects.review.terminal') },
+  subagents: { icon: 'Agents', label: uiText('work.agencySubagents') },
+  browser: { icon: 'Web', label: uiText('components.browser.d4fd11') },
+  tasks: { icon: 'Agency', label: uiText('work.agencyTasks') },
+};
 
 export function useWorkPanelTabBarDock(dockView: WorkPanelTabsDockView, dockActive: boolean) {
   const host = useWorkPanelTabsHost();
@@ -38,8 +51,39 @@ export function WorkPanelTopTabBar({
 }) {
   const host = useWorkPanelTabsHost();
   const hasTabs = view === 'files' || view === 'terminal' || view === 'browser';
+  const pinned =
+    view === 'files'
+      ? null
+      : (() => {
+          const meta = VIEW_TABS[view];
+          if (!meta) return null;
+          return (
+            <div
+              role="tab"
+              aria-selected
+              tabIndex={-1}
+              title={meta.label}
+              aria-label={meta.label}
+              className="lk-browser-tab lk-browser-tab--pinned"
+              style={{
+                ...editorTabStyle(true, false, true),
+                justifyContent: 'center',
+                flex: '0 0 38px',
+                width: 38,
+                minWidth: 38,
+                maxWidth: 38,
+                padding: 0,
+                marginRight: 2,
+                marginBottom: -1,
+              }}
+            >
+              <Icon name={meta.icon} size="sm" style={{ color: 'var(--lk-accent)' }} />
+            </div>
+          );
+        })();
   const slots = (
     <>
+      {pinned}
       <div className="lk-work-panel-tabstrip__slot" data-active={view === 'files' ? 'true' : 'false'} ref={host?.setFilesHostEl} />
       <div className="lk-work-panel-tabstrip__slot" data-active={view === 'terminal' ? 'true' : 'false'} ref={host?.setTerminalHostEl} />
       <div className="lk-work-panel-tabstrip__slot" data-active={view === 'browser' ? 'true' : 'false'} ref={host?.setBrowserHostEl} />

@@ -1,5 +1,14 @@
+import { NotFoundException } from '@nestjs/common';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { z } from 'zod';
+import { HarnessLocationResolver } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
+import {
+  type OnboardingAnswer,
+  OnboardingAnswerSchema,
+  OnboardingInterviewService,
+} from '@/server/lilka/harness/application/services/onboarding-interview.service';
 import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
+import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import {
   AppendHarnessEventInputSchema,
   AppendHarnessEventResponseSchema,
@@ -18,7 +27,12 @@ import { type HarnessEventV1, HarnessReconciliationResultSchema } from '@/server
 
 @Router()
 export class HarnessRouter {
-  constructor(private readonly harness: ProjectHarnessService) {}
+  constructor(
+    private readonly harness: ProjectHarnessService,
+    private readonly onboarding: OnboardingInterviewService,
+    private readonly projects: ProjectRepository,
+    private readonly location: HarnessLocationResolver,
+  ) {}
 
   @Query({ input: QueryProjectByIdInput, output: HarnessStatusResponseSchema })
   status(@Input() input: { id: string }) {
@@ -53,5 +67,19 @@ export class HarnessRouter {
   @Mutation({ input: ReconcileHarnessInputSchema, output: HarnessReconciliationResultSchema })
   reconcile(@Input() input: { projectId: string; acpBindings?: Record<string, string> }) {
     return this.harness.reconcile(input.projectId, input.acpBindings);
+  }
+
+  @Mutation({
+    input: z.object({ projectId: z.uuid(), answers: z.array(OnboardingAnswerSchema).min(1).max(64) }),
+    output: z.object({
+      domains: z.array(z.object({ slug: z.string(), path: z.string(), events: z.array(z.string()) })),
+      overview: z.string(),
+    }),
+  })
+  async runOnboardingInterview(@Input() input: { projectId: string; answers: OnboardingAnswer[] }) {
+    const project = await this.projects.findById(input.projectId);
+    if (!project) throw new NotFoundException(`Project not found: ${input.projectId}`);
+    const location = await this.location.resolveForProject(project);
+    return this.onboarding.apply(location.harnessRoot, input.answers);
   }
 }

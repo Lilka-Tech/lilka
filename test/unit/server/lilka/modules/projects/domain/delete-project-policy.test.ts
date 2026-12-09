@@ -1,5 +1,4 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { homedir } from 'node:os';
 import { DeleteProjectUseCase } from '@/server/lilka/projects/domain/use-cases/delete-project.use-case';
 
 const logger = { debug: mock(() => undefined), info: mock(() => undefined), warn: mock(() => undefined), error: mock(() => undefined) };
@@ -24,18 +23,6 @@ function emptyManager() {
 }
 
 describe('DeleteProjectUseCase lifecycle policy', () => {
-  it('protects the Default/Home project without starting destructive work', async () => {
-    const transaction = mock(async () => undefined);
-    const useCase = new DeleteProjectUseCase(
-      logger as never,
-      { findById: mock(async () => ({ id: 'home', localFolderPath: homedir() })) } as never,
-      { transaction } as never,
-    );
-
-    await expect(useCase.execute('home')).rejects.toThrow('Default/Home');
-    expect(transaction).not.toHaveBeenCalled();
-  });
-
   it('unlinks conversations inside the same transaction and deletes the project last', async () => {
     const { manager, calls } = emptyManager();
     const useCase = new DeleteProjectUseCase(

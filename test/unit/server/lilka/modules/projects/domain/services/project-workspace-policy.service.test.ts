@@ -20,9 +20,8 @@ describe('ProjectWorkspacePolicyService', () => {
     }
   });
 
-  it('reserves the home bypass for the persisted Default project', async () => {
-    await expect(service.validateAndNormalize(homedir())).rejects.toThrow('reservada ao projeto Default');
-    expect(await service.validateAndNormalize(homedir(), { allowHome: true })).toBe(await realpath(homedir()));
+  it('rejects the user home because it belongs to the global profile', async () => {
+    await expect(service.validateAndNormalize(homedir())).rejects.toThrow('reservada ao perfil global');
   });
 
   it('accepts the canonical root of a Git repository', async () => {
