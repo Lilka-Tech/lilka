@@ -41,6 +41,8 @@ export type StartConversationGenerationInput = {
   /** Internal Hook execution only: borrow the conversation engine, never its tools or prompt. */
   compressionSourceAgentId?: UUID;
   hookEngineSourceAgentId?: UUID;
+  /** Hook-only explicit model override for the first model engine of the run. */
+  hookModelOverride?: import('@/server/lilka/models/domain/entities/model.entity').ModelEntity;
   parentConversationId?: UUID;
 };
 

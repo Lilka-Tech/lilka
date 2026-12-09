@@ -7,6 +7,7 @@ import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.ent
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import {
@@ -437,7 +438,8 @@ export class HookDotAgentsService {
     if (!this.dataSource) return (_kind, id) => id;
     const ids = definition.actions.flatMap((action) => {
       const config = action.config;
-      if (config.kind === 'agent') return [{ kind: 'agent', id: config.agent.id }];
+      if (config.kind === 'agent')
+        return [{ kind: 'agent', id: config.agent.id }, ...(config.model ? [{ kind: 'model', id: config.model.id }] : [])];
       if (config.kind === 'agency') return [{ kind: 'agency', id: config.agency.id }];
       if (config.kind === 'tool') return [{ kind: 'tool', id: config.tool.id }];
       if (config.kind === 'mcp') return [{ kind: 'mcp', id: config.server.id }];
@@ -481,6 +483,7 @@ export class HookDotAgentsService {
     if (kind === 'agency') return this.dataSource.getRepository(AgencyEntity) as unknown as Repository<{ id: string; name: string }>;
     if (kind === 'tool') return this.dataSource.getRepository(ToolEntity) as unknown as Repository<{ id: string; name: string }>;
     if (kind === 'mcp') return this.dataSource.getRepository(McpEntity) as unknown as Repository<{ id: string; name: string }>;
+    if (kind === 'model') return this.dataSource.getRepository(ModelEntity) as unknown as Repository<{ id: string; name: string }>;
     return null;
   }
 
@@ -511,9 +514,10 @@ export class HookDotAgentsService {
     for (const [kind, names] of wanted) {
       const repository = this.repositoryFor(kind);
       if (!repository || names.size === 0) continue;
-      const scopeColumn = kind === 'agent' ? 'scopeProjectId' : kind === 'agency' ? 'projectId' : kind === 'tool' ? 'projectId' : 'originProjectId';
+      const scopeColumn =
+        kind === 'agent' ? 'scopeProjectId' : kind === 'agency' ? 'projectId' : kind === 'tool' ? 'projectId' : kind === 'mcp' ? 'originProjectId' : null;
       for (const name of names) {
-        const scoped = projectId ? await repository.findOne({ where: { name, [scopeColumn]: projectId } as never }) : null;
+        const scoped = projectId && scopeColumn ? await repository.findOne({ where: { name, [scopeColumn]: projectId } as never }) : null;
         const global = scoped ?? (await repository.findOne({ where: { name } as never }));
         if (global) resolved.set(`${kind}:${name}`, global.id);
       }

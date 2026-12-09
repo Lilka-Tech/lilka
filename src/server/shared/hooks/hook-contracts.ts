@@ -24,7 +24,7 @@ export const HookEventNameSchema = z.enum([
 export const HookOwnerSchema = z.object({ type: z.enum(['user', 'project', 'agent']), id: z.uuid() }).strict();
 
 export const HookReferenceSchema = z
-  .object({ type: z.enum(['agent', 'agency', 'tool', 'mcp', 'script', 'retrieval', 'transform']), id: z.string().trim().min(1).max(512) })
+  .object({ type: z.enum(['agent', 'agency', 'tool', 'mcp', 'script', 'retrieval', 'transform', 'model']), id: z.string().trim().min(1).max(512) })
   .strict();
 
 const StaticMetadataPathSchema = z.enum([
@@ -82,6 +82,8 @@ export const HookActionConfigSchema = z.discriminatedUnion('kind', [
       ...CommonActionSchema,
       kind: z.literal('agent'),
       agent: HookReferenceSchema.refine((r) => r.type === 'agent', 'HOOK_REFERENCE_TYPE_MISMATCH'),
+      /** Optional explicit model for this hook run, bounded by the agent's allowed engines. */
+      model: HookReferenceSchema.refine((r) => r.type === 'model', 'HOOK_REFERENCE_TYPE_MISMATCH').optional(),
       engineSource: z.enum(['agent', 'conversation']).optional(),
       inputTemplate: TemplateSchema.refine(validateAgentPromptTemplate, 'HOOK_AGENT_PROMPT_VARIABLE_UNSUPPORTED'),
       memoryScope: z.enum(['none', 'user', 'project', 'both']).optional(),

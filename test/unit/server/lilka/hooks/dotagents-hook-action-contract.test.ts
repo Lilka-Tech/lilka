@@ -37,6 +37,7 @@ describe('DotAgents hook action contract', () => {
     const entries = [
       action('agent', 0, {
         agent: { type: 'agent', id: id('3') },
+        model: { type: 'model', id: id('9') },
         engineSource: 'conversation',
         inputTemplate: 'Review {{tool.name}}',
         memoryScope: 'project',
@@ -56,7 +57,12 @@ describe('DotAgents hook action contract', () => {
 
     expect(document.steps.map((step) => step.action.kind)).toEqual(['agent', 'agency', 'command', 'script', 'tool', 'mcp', 'retrieval', 'transform']);
     expect(draft.actions.map((entry) => entry.config.kind)).toEqual(document.steps.map((step) => step.action.kind));
-    expect(draft.actions[0].config).toMatchObject({ engineSource: 'conversation', memoryScope: 'project', timeoutMs: 30_000 });
+    expect(draft.actions[0].config).toMatchObject({
+      engineSource: 'conversation',
+      model: { type: 'model', id: id('9') },
+      memoryScope: 'project',
+      timeoutMs: 30_000,
+    });
     expect(draft.actions[2].config).toMatchObject({ argv: ['bun', 'run', 'audit'], cwd: 'project', outputLimit: 4_096 });
     expect(draft.actions[3].config).toMatchObject({ args: ['--check'], timeoutMs: 10_000 });
     expect(draft.actions[4].config).toMatchObject({ inputTemplate: '{"path":"{{tool.name}}"}' });

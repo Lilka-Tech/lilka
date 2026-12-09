@@ -568,6 +568,7 @@ export const DotAgentsHookActionSchema = z.discriminatedUnion('kind', [
       kind: z.literal('agent'),
       agent: DotAgentsHookReferenceSchema,
       input: z.string().max(100_000).default(''),
+      model: DotAgentsHookReferenceSchema.optional(),
       engine_source: z.enum(['agent', 'conversation']).optional(),
       memory_scope: z.enum(['none', 'user', 'project', 'both']).optional(),
       timeout_ms: z.number().int().min(1).max(3_600_000).default(120_000),

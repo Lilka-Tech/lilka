@@ -60,7 +60,7 @@ import { MessagesRepository } from '../repositories/messages.repository';
 import { AcpUserPromptCoordinator } from '../services/acp-user-prompt-coordinator.service';
 import { AcpWarmSessionService } from '../services/acp-warm-session.service';
 import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
-import { resolveAgentExecutionEntries } from '../services/agent-execution-sequence';
+import { applyHookModelOverride, resolveAgentExecutionEntries } from '../services/agent-execution-sequence';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
 import { explicitSkillDelivery } from '../services/capability-context';
 import { resolveEffectiveContextWindow } from '../services/context-window-policy';
@@ -658,7 +658,7 @@ export class GenerateConversationStreamUseCase {
       });
       const preparedKnowledge = { context: '', citations: [] };
       const linkedKnowledgeContext = preparedKnowledge.context;
-      const executionSequence = resolveAgentExecutionEntries(agent);
+      const executionSequence = applyHookModelOverride(resolveAgentExecutionEntries(agent), input.hookModelOverride);
       if (input.commandOrigin === 'acp-native' && executionSequence[0]?.type !== 'acp') {
         throw new Error('Comandos nativos exigem o backend ACP selecionado.');
       }

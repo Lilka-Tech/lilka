@@ -403,6 +403,8 @@ export class HookLifecycleActionExecutor {
     await this.assertSpecializedAgentReady(target, config.engineSource === 'conversation' ? 'conversation' : 'agent', event);
     const path = event.actionPath ?? [scope.agent];
     if (path.includes(reference.id) || path.length >= 8) throw new Error('HOOK_AGENT_RECURSION');
+    const explicitModel = config.model ? await this.dataSource.getRepository(ModelEntity).findOneBy({ id: config.model.id as UUID }) : null;
+    if (config.model && !explicitModel) throw new Error('HOOK_MODEL_NOT_FOUND');
     const basePrompt = this.agentPrompt(config.inputTemplate, event, state);
     const prompt = await this.withDelegatedMemory(basePrompt, config.memoryScope, scope);
     // Activity can cancel an idle review while target/engine/memory lookups await.
@@ -425,6 +427,7 @@ export class HookLifecycleActionExecutor {
           ? { compressionSourceAgentId: scope.agent as UUID }
           : { hookEngineSourceAgentId: scope.agent as UUID }
         : {}),
+      ...(explicitModel ? { hookModelOverride: explicitModel } : {}),
       parentConversationId: event.conversationId as UUID | undefined,
       abortSignal: cancellation.signal,
     });
