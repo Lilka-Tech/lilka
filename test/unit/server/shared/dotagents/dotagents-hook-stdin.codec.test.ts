@@ -52,6 +52,13 @@ it('round-trips the command stdin template through YAML', () => {
   });
 });
 
+it('keeps the definition revision in the portable document', () => {
+  const document = parseHookYaml(hookToPortableYaml({ ...definition(), revision: 3 } as PortableHookDefinitionRecord));
+
+  expect((document as { revision?: number }).revision).toBe(3);
+  expect(portableDocumentToDraft(document).actions[0].config).toMatchObject({ kind: 'command' });
+});
+
 it('omits the stdin template when the command does not declare one', () => {
   const document = parseHookYaml(`schema: 1
 name: plain
