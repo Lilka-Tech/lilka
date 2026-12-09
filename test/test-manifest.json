@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-09T02:55:31.567Z",
-  "totalFiles": 1480,
-  "totalBatches": 1350,
+  "generatedAt": "2026-12-09T03:24:27.714Z",
+  "totalFiles": 1476,
+  "totalBatches": 1346,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -6918,18 +6918,6 @@
       ]
     },
     {
-      "id": "sqlite:file:test/integration/server/lilka/hooks/compression-improvement-hook.integration.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/integration/server/lilka/hooks/compression-improvement-hook.integration.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/integration/server/lilka/hooks/compression-improvement-hook.integration.test.ts"
-      ]
-    },
-    {
       "id": "sqlite:file:test/integration/server/lilka/hooks/context-hook-composer.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -7026,6 +7014,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/hooks/hook-bundle-import.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/hooks/hook-bundle-import.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/hooks/hook-bundle-import.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/hooks/hook-configuration-api.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -7086,18 +7086,6 @@
       ]
     },
     {
-      "id": "sqlite:file:test/integration/server/lilka/hooks/hook-trigger-discovery-contract.integration.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/integration/server/lilka/hooks/hook-trigger-discovery-contract.integration.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/integration/server/lilka/hooks/hook-trigger-discovery-contract.integration.test.ts"
-      ]
-    },
-    {
       "id": "sqlite:file:test/integration/server/lilka/hooks/hook-turn-assistant-run-id.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -7131,18 +7119,6 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/hooks/hook-turn-memory-real-provider.integration.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/integration/server/lilka/hooks/hook-workspace-tools.integration.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/integration/server/lilka/hooks/hook-workspace-tools.integration.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/integration/server/lilka/hooks/hook-workspace-tools.integration.test.ts"
       ]
     },
     {
@@ -7302,18 +7278,6 @@
       ]
     },
     {
-      "id": "sqlite:file:test/integration/server/lilka/hooks/titler-permissions.integration.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/integration/server/lilka/hooks/titler-permissions.integration.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/integration/server/lilka/hooks/titler-permissions.integration.test.ts"
-      ]
-    },
-    {
       "id": "sqlite:file:test/integration/server/lilka/hooks/tool-hook-lifecycle.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -7335,18 +7299,6 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/hooks/typeorm-reaction.repository.integration.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/integration/server/lilka/hooks/user-hook-tools.integration.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/integration/server/lilka/hooks/user-hook-tools.integration.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/integration/server/lilka/hooks/user-hook-tools.integration.test.ts"
       ]
     },
     {
