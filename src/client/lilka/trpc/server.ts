@@ -596,6 +596,16 @@ const appRouter = t.router({
       .input(HookMutationInputSchema)
       .output(HookDefinitionResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    installHookBundle: publicProcedure
+      .input(z.object({
+      projectId: z.uuid(),
+      manifest: z.record(z.string(), z.unknown()),
+      files: z.record(z.string(), z.string()),
+      agentName: z.string().trim().min(1).max(200).optional(),
+      resolution: z.enum(['compose', 'override']).optional(),
+      source: z.string().trim().min(1).max(512).optional(),
+    }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteHook: publicProcedure
       .input(HookIdInputSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
