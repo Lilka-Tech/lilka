@@ -33,8 +33,9 @@ export interface PortableHookDefinitionRecord {
   actions: PortableHookActionRecord[];
 }
 
-export type HookReferenceResolver = (kind: 'agent' | 'agency' | 'tool' | 'mcp' | 'script' | 'retrieval' | 'transform', value: string) => string;
-export type HookReferenceDescriber = (kind: 'agent' | 'agency' | 'tool' | 'mcp' | 'script' | 'retrieval' | 'transform', id: string) => string;
+export type HookReferenceKind = 'agent' | 'agency' | 'tool' | 'mcp' | 'script' | 'retrieval' | 'transform' | 'model';
+export type HookReferenceResolver = (kind: HookReferenceKind, value: string) => string;
+export type HookReferenceDescriber = (kind: HookReferenceKind, id: string) => string;
 
 const identityRef: HookReferenceDescriber = (_kind, id) => id;
 const identityResolve: HookReferenceResolver = (_kind, value) => value;
@@ -64,6 +65,7 @@ function toPortableAction(action: PortableHookActionRecord, describe: HookRefere
         kind: 'agent',
         agent: refString('agent', describe('agent', config.agent.id)),
         input: config.inputTemplate,
+        ...(config.model ? { model: refString('model', describe('model', config.model.id)) } : {}),
         ...(config.engineSource ? { engine_source: config.engineSource } : {}),
         ...(config.memoryScope ? { memory_scope: config.memoryScope } : {}),
         timeout_ms: config.timeoutMs,
@@ -195,6 +197,7 @@ function fromPortableAction(
         kind: 'agent',
         agent: { type: 'agent', id: resolve('agent', splitRef(action.agent, 'agent')) },
         inputTemplate: action.input,
+        ...(action.model ? { model: { type: 'model' as const, id: resolve('model', splitRef(action.model, 'model')) } } : {}),
         ...(action.engine_source ? { engineSource: action.engine_source } : {}),
         ...(action.memory_scope ? { memoryScope: action.memory_scope } : {}),
         timeoutMs: action.timeout_ms,
