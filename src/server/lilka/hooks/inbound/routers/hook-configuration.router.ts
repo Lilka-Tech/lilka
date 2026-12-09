@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { TRPCError } from '@trpc/server';
 import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
@@ -8,6 +8,7 @@ import { DotAgentsMemoryHooksService } from '@/server/lilka/hooks/application/se
 import { DotAgentsMemoryScopeService } from '@/server/lilka/memories/domain/services/dotagents-memory-scope.service';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { DotAgentsMemoryHooksFileSchema } from '@/server/shared/dotagents/dotagents-memory.schema';
+import { HookBundleInstallationService } from '../../application/services/hook-bundle-installation.service';
 import {
   HookDefinitionListSchema,
   HookDefinitionResponseSchema,
@@ -36,6 +37,7 @@ export class HookConfigurationRouter {
     private readonly memoryHooks: DotAgentsMemoryHooksService,
     private readonly memoryScope: DotAgentsMemoryScopeService,
     @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
+    @Optional() private readonly bundleInstallation?: HookBundleInstallationService,
   ) {}
 
   @Query({
@@ -102,6 +104,33 @@ export class HookConfigurationRouter {
   updateHook(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookMutationInputSchema>) {
     if (!input.expectedRevision || !input.id) throw new TRPCError({ code: 'BAD_REQUEST', message: 'HOOK_ID_AND_REVISION_REQUIRED' });
     return this.hooks.update(requireActor(ctx), input.id, input.expectedRevision, input.draft).catch(throwHookError);
+  }
+
+  @Mutation({
+    input: z.object({
+      projectId: z.uuid(),
+      manifest: z.record(z.string(), z.unknown()),
+      files: z.record(z.string(), z.string()),
+      agentName: z.string().trim().min(1).max(200).optional(),
+      resolution: z.enum(['compose', 'override']).optional(),
+      source: z.string().trim().min(1).max(512).optional(),
+    }),
+  })
+  installHookBundle(
+    @Ctx() ctx: DesktopAuthenticatedContext,
+    @Input()
+    input: {
+      projectId: string;
+      manifest: Record<string, unknown>;
+      files: Record<string, string>;
+      agentName?: string;
+      resolution?: 'compose' | 'override';
+      source?: string;
+    },
+  ) {
+    requireActor(ctx);
+    if (!this.bundleInstallation) throw new BadRequestException('HOOK_BUNDLE_INSTALLATION_UNAVAILABLE');
+    return this.bundleInstallation.install({ ...input, manifest: input.manifest as never }).catch(throwHookError);
   }
 
   @Mutation({ input: HookIdInputSchema })

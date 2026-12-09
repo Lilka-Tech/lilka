@@ -20,6 +20,7 @@ import {
   WorkerReactionPublisher,
 } from './application/reactions';
 import { DotAgentsMemoryHooksService } from './application/services/dotagents-memory-hooks.service';
+import { HookBundleInstallationService } from './application/services/hook-bundle-installation.service';
 import { HookDotAgentsService } from './application/services/hook-dotagents.service';
 import { HookActionEntity } from './domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from './domain/entities/hook-definition.entity';
@@ -60,6 +61,7 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
     HookReactionWorker,
     HookConfigurationService,
     HookDotAgentsService,
+    HookBundleInstallationService,
     DotAgentsMemoryHooksService,
     HookConfigurationRouter,
     {
