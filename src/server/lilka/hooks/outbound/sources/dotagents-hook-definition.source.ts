@@ -4,7 +4,12 @@ import { join } from 'node:path';
 import { type DotAgentsHookDocument, parseHookYaml, portableDocumentToDraft } from '@/server/shared/dotagents';
 import type { HookPlanDefinition } from '../../application/planning/effective-hook-plan-resolver';
 
-export type DotAgentsHookSourceRoot = { scope: 'user' | 'project' | 'subproject'; root: string };
+export type DotAgentsHookSourceRoot = {
+  scope: 'user' | 'project' | 'subproject';
+  root: string;
+  /** Project owning this root, used to attribute documents during a global scan. */
+  projectId?: string;
+};
 export type DotAgentsHookSourceOwners = { user: string; project: string; agent: string };
 
 /** Lowest to highest precedence. */
@@ -63,25 +68,28 @@ export class DotAgentsHookDefinitionSource {
       const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
       for (const entry of entries) {
         if (!entry.isFile() || !YAML_FILE.test(entry.name) || METADATA_FILES.has(entry.name)) continue;
-        const definition = await this.read(join(directory, entry.name));
+        const definition = await this.read(join(directory, entry.name), root);
         if (definition) byIdentity.set(definition.id, definition);
       }
     }
     return [...byIdentity.values()];
   }
 
-  private async read(path: string): Promise<HookPlanDefinition | null> {
+  private async read(path: string, root: DotAgentsHookSourceRoot): Promise<HookPlanDefinition | null> {
     const { mtimeMs } = await stat(path).catch(() => ({ mtimeMs: 0 }));
     const cached = this.cache.get(path);
     if (cached && cached.mtimeMs === mtimeMs) return cached.definition;
     const document = parseHookYaml(await readFile(path, 'utf8')) as DocumentWithProvenance;
-    const owner = await this.ownerOf(document);
+    const owner = await this.ownerOf(document, root);
     const definition = owner ? this.toDefinition(path, document, owner) : null;
     this.cache.set(path, { mtimeMs, definition });
     return definition;
   }
 
-  private async ownerOf(document: DocumentWithProvenance): Promise<{ type: 'user' | 'project' | 'agent'; id: string } | null> {
+  private async ownerOf(
+    document: DocumentWithProvenance,
+    root: DotAgentsHookSourceRoot,
+  ): Promise<{ type: 'user' | 'project' | 'agent'; id: string } | null> {
     const owners = this.options.owners();
     if (document.scope === 'user') return { type: 'user', id: document.owner_id ?? owners.user };
     if (document.scope === 'agent') {
@@ -89,7 +97,8 @@ export class DotAgentsHookDefinitionSource {
       const resolved = document.agent ? await this.options.resolveAgent?.(document.agent) : null;
       return resolved ? { type: 'agent', id: resolved } : null;
     }
-    return { type: 'project', id: document.owner_id ?? owners.project };
+    // A global scan knows the owning project per root; a single-scope scan has one owner.
+    return { type: 'project', id: document.owner_id ?? root.projectId ?? owners.project };
   }
 
   private toDefinition(path: string, document: DocumentWithProvenance, owner: { type: 'user' | 'project' | 'agent'; id: string }): HookPlanDefinition {
