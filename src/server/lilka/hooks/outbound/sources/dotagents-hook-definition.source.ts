@@ -24,7 +24,7 @@ function stableUuid(...parts: string[]): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
-type DocumentWithProvenance = DotAgentsHookDocument & { id?: string; owner_id?: string };
+type DocumentWithProvenance = DotAgentsHookDocument & { id?: string; owner_id?: string; revision?: number };
 
 /**
  * File-backed `HookDefinitionSource`: reads `.agents/hooks/*.yaml` from the user,
@@ -119,7 +119,8 @@ export class DotAgentsHookDefinitionSource {
       order: draft.order,
       condition: draft.condition,
       decisionPrelude: (document.decision_prelude ?? null) as never,
-      revision: 1,
+      // The YAML owns the revision so file-backed mutations keep optimistic concurrency.
+      revision: typeof document.revision === 'number' && document.revision > 0 ? document.revision : 1,
       sourcePath: path,
       actions: draft.actions.map((action, index) => ({
         id: stableUuid(identity, String(index), action.config.kind),

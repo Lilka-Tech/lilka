@@ -82,6 +82,14 @@ describe('DotAgentsHookDefinitionSource', () => {
     expect(definitions[0]).toMatchObject({ order: 9 });
   });
 
+  it('reads the revision from the YAML so file-backed mutations keep concurrency', async () => {
+    await writeFile(join(projectRoot, 'hooks', 'versioned.yaml'), `${hookYaml('versioned')}revision: 4\n`);
+
+    const definition = (await createSource().listForOwner('project', PROJECT))[0];
+
+    expect(definition.revision).toBe(4);
+  });
+
   it('exposes the file a definition came from so mutations can target it', async () => {
     const path = join(projectRoot, 'hooks', 'located.yaml');
     await writeFile(path, hookYaml('located'));
