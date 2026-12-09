@@ -134,6 +134,25 @@ export class HookDotAgentsService {
     return path;
   }
 
+  /** Overwrites the exact YAML a definition was read from. */
+  async overwriteHookFile(path: string, yaml: string): Promise<void> {
+    this.assertHookPath(path);
+    parseHookYaml(yaml);
+    await writeAtomically(path, yaml);
+  }
+
+  /** Removes the exact YAML a definition was read from. */
+  async removeHookFile(path: string): Promise<void> {
+    this.assertHookPath(path);
+    await unlink(path).catch(() => undefined);
+  }
+
+  private assertHookPath(path: string): void {
+    const normalized = path.replaceAll('\\', '/');
+    if (!/\.(?:yaml|yml)$/i.test(normalized) || !normalized.includes('/.agents/hooks/'))
+      throw new BadRequestException('HOOK_DOTAGENTS_PATH_INVALID');
+  }
+
   /** Global scan across the user home and every project, for id-based reads. */
   async findDefinitionById(id: string): Promise<HookPlanDefinition | null> {
     if (!this.dataSource) return null;
