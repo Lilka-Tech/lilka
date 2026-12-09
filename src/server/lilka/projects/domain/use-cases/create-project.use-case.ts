@@ -5,9 +5,9 @@ import { assertUniqueProjectName } from '@/server/shared/domain/resource-name-un
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { ProjectDefaultKnowledgeLabContract } from '../contracts/project-default-knowledge-lab.contract';
-import { ProjectSystemSeedContract } from '../contracts/project-system-seed.contract';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
+import { ProjectConfigFileService } from '../services/project-config-file.service';
 import { ProjectHarnessCreationDetectorService } from '../services/project-harness-creation-detector.service';
 import { ProjectWorkspacePolicyService } from '../services/project-workspace-policy.service';
 
@@ -27,9 +27,9 @@ export class CreateProjectUseCase {
     private readonly projectRepository: ProjectRepository,
     private readonly workspacePolicy?: ProjectWorkspacePolicyService,
     @Optional() private readonly harnessDetector?: ProjectHarnessCreationDetectorService,
-    @Optional() private readonly systemSeed?: ProjectSystemSeedContract,
     @Optional() private readonly defaultKnowledgeLab?: ProjectDefaultKnowledgeLabContract,
     @Optional() private readonly hookDefaults?: ProjectHookDefaultsService,
+    @Optional() private readonly projectConfig?: ProjectConfigFileService,
   ) {}
 
   async execute(data: CreateProjectInput, actorId?: string | null): Promise<Result<ProjectEntity>> {
@@ -58,15 +58,8 @@ export class CreateProjectUseCase {
         harnessAdoptionStatus: harnessDiscovery?.status ?? 'not_checked',
       });
       project.harnessDiscovery = harnessDiscovery;
-      if (this.systemSeed) {
-        try {
-          await this.systemSeed.seedForProject(project.id);
-        } catch (error) {
-          // Non-fatal: the idempotent lilkagent migration reconciles the default agent on the next app start.
-          this.logger.error(`Failed to seed lilkagent for project ${project.id}; will be reconciled on next bootstrap: ${error}`);
-        }
-      }
       await this.hookDefaults?.ensureProjectDefaults(project.id);
+      await this.projectConfig?.write(project);
       if (this.defaultKnowledgeLab) {
         try {
           await this.defaultKnowledgeLab.ensureForProject(project.id);

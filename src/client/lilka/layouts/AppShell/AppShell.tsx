@@ -32,6 +32,7 @@ import { routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
 // routed load becomes instant. See lib/routePrefetch.ts.
 const SharedConversationPage = lazy(routeChunkLoaders.sharedConversation);
 const ProjectsPage = lazy(routeChunkLoaders.projects);
+
 const ProjectWorkspaceLayout = lazy(routeChunkLoaders.projectWorkspace);
 const LogsPage = lazy(routeChunkLoaders.logs);
 const MarketPage = lazy(routeChunkLoaders.marketplace);
@@ -165,7 +166,6 @@ export function AppShell() {
 
 function AppShellRoutes() {
   const [recordingModalOpen, setRecordingModalOpen] = useState(false);
-  const location = useLocation();
 
   // Lilka runs as a single unified chrome (the titlebar). Mark the body so the
   // titlebar styles apply in every runtime (Electron and browser/tests alike).
@@ -292,7 +292,7 @@ function AppShellRoutes() {
               <Route path="/molecules" element={<Navigate to="/console" replace />} />
               <Route path="/prompts/*" element={<Navigate to="/console" replace />} />
               <Route path="/browser/*" element={<Navigate to="/console" replace />} />
-              <Route path="/" element={<Navigate to="/projects" replace />} />
+              <Route path="/" element={<Navigate to={projectsHubPath('home')} replace />} />
               <Route path="*" element={<Navigate to="/projects" replace />} />
             </Routes>
           </div>

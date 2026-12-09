@@ -7,6 +7,7 @@ import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessSyncBarStyle } from '../../harnessUiShared';
 import { projectSyncOrchestrator } from '../../sync/ProjectSyncOrchestrator';
 import { useProjectSync } from '../../sync/useProjectSync';
+import { OnboardingInterviewWizard } from '../OnboardingInterviewWizard';
 
 const syncIconStyle: CSSProperties = {
   display: 'flex',
@@ -75,7 +76,7 @@ function getSyncVisual(phase: string, isDirty: boolean, isSyncing: boolean): Syn
 /**
  * Inner content for the Memories harness section.
  * Renders sync status and the native memory workspace. The portable standard is
- * `.agents/memories/`: `memory.md` is the principal (always injected) and every
+ * `.agents/memory/`: `memory.md` is the principal (always injected) and every
  * other memory lives in subfolders of the same directory.
  */
 export function HarnessMemoriesContent() {
@@ -108,6 +109,13 @@ export function HarnessMemoriesContent() {
           )}
         </div>
       )}
+
+      <details style={{ marginBottom: 12 }}>
+        <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>{uiText('onboarding.title')}</summary>
+        <div style={{ marginTop: 10 }}>
+          <OnboardingInterviewWizard projectId={projectId} />
+        </div>
+      </details>
 
       <NativeMemoryWorkspace mode="project" projectId={projectId} />
     </>

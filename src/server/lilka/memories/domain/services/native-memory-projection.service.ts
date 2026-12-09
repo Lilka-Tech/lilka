@@ -59,19 +59,19 @@ export class NativeMemoryProjectionService {
     // nestjs-doctor-ignore-next-line architecture/no-manual-instantiation
     const resolved = await new PortableRootResolver().resolveForProject(input.project);
     await this.migrateLegacyLayout(resolved.root);
-    return join(resolved.root, DOTAGENTS_LAYOUT.memoriesDir);
+    return join(resolved.root, DOTAGENTS_LAYOUT.memoryDir);
   }
 
   /**
-   * Older harnesses projected memory to `.agents/memory` and the engine file to
-   * `.agents/memory-engines`. Everything now lives inside `.agents/memories`,
-   * with `memory.md` as the principal. Existing files are moved once; a newer
-   * projection at the destination always wins.
+   * DotAgents memory lives in `.agents/memory` (policy, facts, domains,
+   * chronicles and work). The previous projection used `.agents/memories` for
+   * `memory.md` and `.agents/memory-engines` for the engine file; both are
+   * absorbed once. A newer file at the destination always wins.
    */
   private async migrateLegacyLayout(portableRoot: string): Promise<void> {
-    const memories = join(portableRoot, DOTAGENTS_LAYOUT.memoriesDir);
-    await this.absorbLegacyDirectory(join(portableRoot, 'memory'), memories);
-    await this.absorbLegacyDirectory(join(portableRoot, 'memory-engines'), join(memories, 'memory-engines'));
+    const memory = join(portableRoot, DOTAGENTS_LAYOUT.memoryDir);
+    await this.absorbLegacyDirectory(join(portableRoot, DOTAGENTS_LAYOUT.legacyMemoriesDir), memory);
+    await this.absorbLegacyDirectory(join(portableRoot, 'memory-engines'), join(memory, 'memory-engines'));
   }
 
   private async absorbLegacyDirectory(legacy: string, destination: string): Promise<void> {

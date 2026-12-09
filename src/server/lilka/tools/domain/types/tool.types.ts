@@ -52,6 +52,8 @@ export type ToolDefinition = {
   dbSource?: ToolDbSource;
   /** Where runtime execution is handled when execute is absent. */
   executeIn?: ToolExecuteIn;
+  /** Registered from the project's DotAgents files instead of a native provider. */
+  dotAgentsManaged?: boolean;
   /** Declarative HTTP metadata. Contains reference names only, never resolved credentials. */
   httpBinding?: HttpToolBinding;
   /** Optional conversion for multimodal tool results (e.g. images). Passed to AI SDK tool(). */

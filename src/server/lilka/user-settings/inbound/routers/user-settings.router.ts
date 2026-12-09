@@ -1,6 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { z } from 'zod';
 import {
   type AddModelPreferenceInput,
   AddModelPreferenceSchema,
@@ -22,8 +23,11 @@ import {
   UpdateUserSettingsSchema,
   UserSettingsResponseSchema,
 } from '@/server/lilka/user-settings/inbound/dtos/user-settings.dto';
+import { ModelTierMappingSchema, ModelTierSchema } from '@/server/shared/dotagents/dotagents-user-config.schema';
 import { IdentityLinkRepository } from '../../domain/repositories/identity-link.repository';
 import type { UserSettingsUpdateData } from '../../domain/repositories/user-settings.repository';
+import { ModelTierResolverService } from '../../domain/services/model-tier-resolver.service';
+import { UserConfigFileService } from '../../domain/services/user-config-file.service';
 import { AddModelPreferenceUseCase } from '../../domain/use-cases/add-model-preference.use-case';
 import { GetOrCreateDefaultUserSettingsUseCase } from '../../domain/use-cases/get-or-create-default-user-settings.use-case';
 import { GetUserSettingsByIdUseCase } from '../../domain/use-cases/get-user-settings-by-id.use-case';
@@ -45,7 +49,51 @@ export class UserSettingsRouter {
     private readonly removeModelPreferenceUseCase: RemoveModelPreferenceUseCase,
     private readonly queryModelPreferencesUseCase: QueryModelPreferencesUseCase,
     private readonly identityLinkRepository: IdentityLinkRepository,
+    private readonly userConfig: UserConfigFileService,
+    private readonly modelTiers: ModelTierResolverService,
   ) {}
+
+  // biome-ignore-start lint/style/useNamingConvention: portable DotAgents YAML keys use snake_case
+  @Query({
+    output: z.object({
+      providers: z.array(
+        z.object({
+          id: z.string(),
+          name: z.string().optional(),
+          base_url: z.string().optional(),
+          models: z.array(z.string()),
+          default_model: z.string().optional(),
+          has_api_key: z.boolean(),
+        }),
+      ),
+      tiers: ModelTierMappingSchema,
+      envDrift: z.object({ missingInEnv: z.array(z.string()), missingInExample: z.array(z.string()), extraInEnv: z.array(z.string()) }),
+    }),
+  })
+  async readDotAgentsConfig() {
+    const config = await this.userConfig.read();
+    return {
+      providers: config.providers.map(({ api_key, ...provider }) => ({ ...provider, has_api_key: Boolean(api_key) })),
+      tiers: config.tiers,
+      envDrift: await this.userConfig.envDrift(),
+    };
+  }
+  // biome-ignore-end lint/style/useNamingConvention: end of portable key block
+
+  @Query({
+    output: z.array(z.object({ tier: ModelTierSchema, effectiveTier: ModelTierSchema, reference: z.string(), providerId: z.string(), modelName: z.string() })),
+  })
+  async readDotAgentsTiers() {
+    return this.modelTiers.resolveAll();
+  }
+
+  @Mutation({
+    input: z.object({ tier: ModelTierSchema, value: z.string().trim().min(1).nullable() }),
+    output: ModelTierMappingSchema,
+  })
+  async saveDotAgentsTier(@Input() data: { tier: z.infer<typeof ModelTierSchema>; value: string | null }) {
+    return (await this.userConfig.setTier(data.tier, data.value)).tiers;
+  }
 
   @Query({
     input: QueryUserSettingsSchema,

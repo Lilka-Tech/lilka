@@ -1,12 +1,15 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
+import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { CapabilityCatalogService } from '@/server/lilka/tools/application/services/capability-catalog.service';
 import { CustomToolCatalogService } from '@/server/lilka/tools/application/services/custom-tool-catalog.service';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
+import { DotAgentsScriptRunnerService } from '@/server/lilka/tools/application/services/dotagents-script-runner.service';
 import { DotAgentsToolFilesService } from '@/server/lilka/tools/application/services/dotagents-tool-files.service';
 import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
+import { DotAgentsScriptToolsSeed } from '@/server/lilka/tools/outbound/seed/dotagents-script-tools.seed';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { AgentEntity } from '../agents/domain/entities/agent.entity';
 import { FilesystemModule } from '../filesystem/filesystem.module';
@@ -18,8 +21,6 @@ import { ProvidersModule } from '../providers/providers.module';
 import { TerminalModule } from '../terminal/terminal.module';
 import { UserSettingsModule } from '../user-settings/user-settings.module';
 import { RemoteTranscriptionService } from './application/services/remote-transcription.service';
-import { WebFetchService } from './application/services/web-fetch.service';
-import { WebSearchService } from './application/services/web-search.service';
 import { BashExecutionPort } from './domain/contracts/bash-execution.port';
 import { HttpAuthBindingResolverContract } from './domain/contracts/http-auth-binding-resolver.contract';
 import { HttpFetchContract } from './domain/contracts/http-fetch.contract';
@@ -39,13 +40,9 @@ import { ToolGroupEntity } from './domain/entities/tool-group.entity';
 import { ToolRepository } from './domain/repositories/tool.repository';
 import { BackgroundProcessRegistry } from './domain/services/background-process-registry.service';
 import { CapabilityPermissionPolicyService } from './domain/services/capability-permission-policy.service';
-import { GitValidationService } from './domain/services/git-validation.service';
-import { HtmlContentExtractorService } from './domain/services/html-content-extractor.service';
 import { HttpValidationService } from './domain/services/http-validation.service';
 import { OfficeConversionService } from './domain/services/office-conversion.service';
 import { ToolDiscoveryService } from './domain/services/tool-discovery.service';
-import { WebOutboundRateLimiterService } from './domain/services/web-outbound-rate-limiter.service';
-import { WebSearchConfigService } from './domain/services/web-search-config.service';
 import { CreateToolUseCase } from './domain/use-cases/create-tool.use-case';
 import { CreateToolGroupUseCase } from './domain/use-cases/create-tool-group.use-case';
 import { DeleteToolUseCase } from './domain/use-cases/delete-tool.use-case';
@@ -62,35 +59,14 @@ import { ToolRouter } from './inbound/routers/tool.router';
 import { ToolGroupRouter } from './inbound/routers/tool-group.router';
 import { BashAdapter } from './outbound/adapters/bash.adapter';
 import { DiscoveryToolSetBuilder } from './outbound/adapters/discovery-tool-set.builder';
-import { DuckDuckGoHtmlWebSearchAdapter } from './outbound/adapters/duckduckgo-html-web-search.adapter';
 import { HttpAuthBindingResolverAdapter } from './outbound/adapters/http-auth-binding-resolver.adapter';
 import { HttpFetchAdapter } from './outbound/adapters/http-fetch.adapter';
 import { McpToolClientAdapter } from './outbound/adapters/mcp-tool-client.adapter';
-import { SearxngWebSearchAdapter } from './outbound/adapters/searxng-web-search.adapter';
 import { ToolRegistryAdapter } from './outbound/adapters/tool-registry.adapter';
 import { WorkBrowserHttpAdapter } from './outbound/adapters/work-browser-http.adapter';
-import { TranscriptionToolsProvider } from './outbound/tools/system/ai/transcription.tools';
-import { ShellToolsProvider } from './outbound/tools/system/bash/shell.tools';
-import { ShellCommandsToolsProvider } from './outbound/tools/system/bash/shell-commands.tools';
 import { AstGrepToolsProvider } from './outbound/tools/system/code/ast-grep.tools';
 import { CodeToolsProvider } from './outbound/tools/system/code/code.tools';
-import { CodeModeToolsProvider } from './outbound/tools/system/code-mode/code-mode.tools';
-import { DirToolsProvider } from './outbound/tools/system/filesystem/dir.tools';
-import { FileOpsToolsProvider } from './outbound/tools/system/filesystem/file-ops.tools';
-import { FileReadToolsProvider } from './outbound/tools/system/filesystem/file-read.tools';
-import { FileWriteToolsProvider } from './outbound/tools/system/filesystem/file-write.tools';
 import { HttpToolsProvider } from './outbound/tools/system/general/http.tools';
-import { WebFetchToolsProvider } from './outbound/tools/system/general/web-fetch.tools';
-import { WebSearchToolsProvider } from './outbound/tools/system/general/web-search.tools';
-import { GitToolsProvider } from './outbound/tools/system/git/git.tools';
-import { GitBranchToolsProvider } from './outbound/tools/system/git/git-branch.tools';
-import { GitCoreToolsProvider } from './outbound/tools/system/git/git-core.tools';
-import { GitRemoteToolsProvider } from './outbound/tools/system/git/git-remote.tools';
-import { GitStashToolsProvider } from './outbound/tools/system/git/git-stash.tools';
-import { GitTagToolsProvider } from './outbound/tools/system/git/git-tag.tools';
-import { LspToolsProvider } from './outbound/tools/system/lsp/lsp.tools';
-import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools';
-import { WorkBrowserToolsProvider } from './outbound/tools/system/work-browser/work-browser.tools';
 
 @Module({
   imports: [
@@ -110,6 +86,7 @@ import { WorkBrowserToolsProvider } from './outbound/tools/system/work-browser/w
     ]),
     GlobalModule,
     ProvidersModule,
+    SkillsModule,
     McpsModule,
     TerminalModule,
     LspModule,
@@ -120,6 +97,8 @@ import { WorkBrowserToolsProvider } from './outbound/tools/system/work-browser/w
     ToolRepository,
     ToolRouter,
     DotAgentsToolFilesService,
+    DotAgentsScriptRunnerService,
+    DotAgentsScriptToolsSeed,
     CustomToolRouter,
     ToolGroupRouter,
     OfficeRouter,
@@ -133,7 +112,6 @@ import { WorkBrowserToolsProvider } from './outbound/tools/system/work-browser/w
     CreateToolGroupUseCase,
     DeleteToolGroupUseCase,
     ToolRegistryAdapter,
-    GitValidationService,
     HttpValidationService,
     BashAdapter,
     {
@@ -166,37 +144,11 @@ import { WorkBrowserToolsProvider } from './outbound/tools/system/work-browser/w
     },
     AudioPromptController,
     HttpToolsProvider,
-    WebSearchConfigService,
-    WebOutboundRateLimiterService,
-    HtmlContentExtractorService,
-    WebFetchService,
-    WebFetchToolsProvider,
-    SearxngWebSearchAdapter,
-    DuckDuckGoHtmlWebSearchAdapter,
-    WebSearchService,
-    WebSearchToolsProvider,
-    DirToolsProvider,
-    FileOpsToolsProvider,
-    FileReadToolsProvider,
-    FileWriteToolsProvider,
-    GitCoreToolsProvider,
-    GitBranchToolsProvider,
-    GitRemoteToolsProvider,
-    GitStashToolsProvider,
-    GitTagToolsProvider,
-    GitToolsProvider,
-    ShellToolsProvider,
-    ShellCommandsToolsProvider,
-    WorkBrowserToolsProvider,
     CodeToolsProvider,
     AstGrepToolsProvider,
-    LspToolsProvider,
     TranscriptionService,
     RemoteTranscriptionService,
-    TranscriptionToolsProvider,
     OfficeConversionService,
-    OfficeToolsProvider,
-    CodeModeToolsProvider,
     WorkspaceToolDispatcher,
     ToolDiscoveryService,
     DiscoveryToolSetBuilder,
@@ -207,6 +159,9 @@ import { WorkBrowserToolsProvider } from './outbound/tools/system/work-browser/w
     CustomToolRuntimeService,
   ],
   exports: [
+    DotAgentsToolFilesService,
+    DotAgentsScriptRunnerService,
+    DotAgentsScriptToolsSeed,
     QueryToolsUseCase,
     QueryToolByIdUseCase,
     CreateToolUseCase,
@@ -230,7 +185,6 @@ import { WorkBrowserToolsProvider } from './outbound/tools/system/work-browser/w
     CustomToolCatalogService,
     CustomToolRuntimeService,
     TranscriptionService,
-    TranscriptionToolsProvider,
   ],
 })
 export class ToolsModule {}

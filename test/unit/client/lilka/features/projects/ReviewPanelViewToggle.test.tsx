@@ -35,15 +35,19 @@ afterEach(async () => {
 });
 
 describe('work right-panel navigation', () => {
-  it('renders a horizontal toolbar without a more menu and pins the active view first when split', async () => {
+  it('renders a horizontal toolbar without a more menu and keeps the other views on the right when split', async () => {
     const selected: ReviewAuxiliaryView[] = [];
     await act(async () => root.render(<ReviewPanelViewToggle view="files" onViewChange={(view) => selected.push(view)} split />));
     const toolbar = container.querySelector('.lk-work-aux-nav');
     expect(toolbar?.getAttribute('aria-orientation')).toBe('horizontal');
     expect(container.querySelector('.lk-work-aux-more')).toBeNull();
     const groups = [...container.querySelectorAll('.lk-work-aux-group')];
-    expect(groups[0]?.querySelector('.lk-work-aux-segment')?.getAttribute('data-view')).toBe('files');
-    expect([...groups[1]!.querySelectorAll('.lk-work-aux-segment')].map((segment) => segment.getAttribute('data-view'))).toEqual(['changes', 'terminal']);
+    expect(groups).toHaveLength(1);
+    expect([...groups[0]!.querySelectorAll('.lk-work-aux-segment')].map((segment) => segment.getAttribute('data-view'))).toEqual([
+      'changes',
+      'terminal',
+      'browser',
+    ]);
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Terminal"]')?.click());
     expect(selected).toEqual(['terminal']);
     expect(auxiliaryViewSupportsDockedTabs('tasks')).toBe(false);
@@ -81,7 +85,7 @@ describe('work right-panel navigation', () => {
     await act(async () => root.render(<ReviewPanelViewToggle view="conversations" showConversationsOption onViewChange={(view) => selected.push(view)} />));
     const buttons = [...container.querySelectorAll<HTMLButtonElement>('.lk-work-aux-nav button')];
     // Conversations is the FIRST segment, before Files.
-    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Threads', 'Files', 'Changes', 'Terminal']);
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Threads', 'Files', 'Changes', 'Terminal', 'Browser']);
     const conversations = container.querySelector<HTMLButtonElement>('[aria-label="Threads"]');
     expect(conversations?.getAttribute('aria-pressed')).toBe('true');
     // Already active: clicking is a no-op (no redundant view change).
@@ -109,7 +113,7 @@ describe('work right-panel navigation', () => {
     const band = container.querySelector('.lk-worktree-bar-band');
     expect(band?.getAttribute('data-has-tabs')).toBe('true');
     expect(band?.querySelector('[role="tablist"]')?.getAttribute('aria-label')).toBe('Browser tabs');
-    expect(band?.querySelector('[role="tab"]')?.textContent).toBe('localhost');
+    expect([...(band?.querySelectorAll('[role="tablist"] [role="tab"]') ?? [])].map((tab) => tab.textContent)).toEqual(['localhost']);
     expect(band?.querySelector('.lk-worktree-bar-band__title')).toBeNull();
 
     await act(async () =>

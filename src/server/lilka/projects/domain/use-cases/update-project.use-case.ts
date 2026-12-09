@@ -7,6 +7,7 @@ import { ProjectSystemOneSettingsSchema } from '@/server/shared/hooks/project-sy
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 import { HarnessRepositoryPolicyService } from '../services/harness-repository-policy.service';
+import { ProjectConfigFileService } from '../services/project-config-file.service';
 import { inspectProjectHarnessWorkspaceTransition } from '../services/project-harness-workspace-transition.service';
 import { ProjectWorkspacePolicyService } from '../services/project-workspace-policy.service';
 import { SyncProjectGitOriginsUseCase } from './sync-project-git-origins.use-case';
@@ -31,6 +32,7 @@ export class UpdateProjectUseCase {
     private readonly workspacePolicy?: ProjectWorkspacePolicyService,
     @Optional() private readonly syncProjectGitOriginsUseCase?: SyncProjectGitOriginsUseCase,
     @Optional() private readonly harnessRepositoryPolicy?: HarnessRepositoryPolicyService,
+    @Optional() private readonly projectConfig?: ProjectConfigFileService,
   ) {}
 
   async execute(data: UpdateProjectInput): Promise<ProjectEntity> {
@@ -64,7 +66,7 @@ export class UpdateProjectUseCase {
       }
       if (fields.localFolderPath !== undefined) {
         updateData.localFolderPath = this.workspacePolicy
-          ? await this.workspacePolicy.validateAndNormalize(fields.localFolderPath, { allowHome: isHomeProjectPath(existing.localFolderPath), fresh: true })
+          ? await this.workspacePolicy.validateAndNormalize(fields.localFolderPath, { fresh: true })
           : fields.localFolderPath;
       }
       if (fields.harnessRepositoryPath !== undefined) {
@@ -103,6 +105,7 @@ export class UpdateProjectUseCase {
         throw new NotFoundException(`Project ${id} not found after update`);
       }
       updated.orphanedHarnessPath = harnessTransition.orphanedHarnessPath;
+      if (fields.name !== undefined || fields.description !== undefined) await this.projectConfig?.write(updated);
 
       this.logger.debug(`completed id=${updated.id}`);
       return updated;

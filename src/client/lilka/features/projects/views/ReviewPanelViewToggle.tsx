@@ -75,12 +75,10 @@ export function ReviewPanelViewToggle({
       if (view !== 'terminal') onViewChange('terminal');
     },
   });
-  // Secondary views stay reachable when another surface activates them; the
-  // toolbar itself only lists the primary segments.
+  segments.push({ key: 'browser', icon: 'Web', label: uiText('components.browser.d4fd11'), onClick: () => onViewChange('browser') });
+  // Tasks are opened from the task panel; keep the segment visible only while active.
   if (view === 'tasks') segments.push({ key: 'tasks', icon: 'Agency', label: uiText('work.agencyTasks'), onClick: () => onViewChange('tasks') });
-  if (view === 'browser') segments.push({ key: 'browser', icon: 'Web', label: uiText('components.browser.d4fd11'), onClick: () => onViewChange('browser') });
 
-  const active = segments.find((segment) => segment.key === view);
   const others = segments.filter((segment) => segment.key !== view);
 
   return (
@@ -94,7 +92,7 @@ export function ReviewPanelViewToggle({
     >
       {split ? (
         <>
-          <div className="lk-work-aux-group">{active ? <AuxiliarySegment segment={active} active /> : null}</div>
+          {/* The open view is represented by its pinned tab in the middle. */}
           {middle ? <div className="lk-work-aux-middle">{middle}</div> : null}
           <div className="lk-work-aux-group">
             {others.map((segment) => (

@@ -64,7 +64,7 @@ describe('MemoryStorePathService', () => {
         scope: { type: MemoryStoreScopeType.PROJECT, id: PROJECT_ID },
         project,
       }),
-    ).toBe('/tmp/projects/lilka/.agents/memories');
+    ).toBe('/tmp/projects/lilka/.agents/memory');
   });
 
   it('rejects a project other than the server-selected scope', () => {

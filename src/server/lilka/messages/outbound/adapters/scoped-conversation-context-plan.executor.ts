@@ -64,7 +64,10 @@ export class ScopedConversationContextPlanExecutor implements ConversationContex
         }
       | undefined;
     const sections = context?.sections ?? {};
-    const resolve = (values: string[] | undefined) => (values ?? []).map((reference) => this.content.take(reference));
+    // Hook content refs are resolved through the store; plain sections come
+    // from the DotAgents memory runtime and pass through unchanged.
+    const resolve = (values: string[] | undefined) =>
+      (values ?? []).map((reference) => (reference.startsWith('hook-content:') ? this.content.take(reference) : reference));
     const instructions = resolve(sections.instructions);
     const ordered = context?.orderedRefs?.filter((entry) => entry.section !== 'instructions') ?? [];
     const actions = Object.fromEntries(

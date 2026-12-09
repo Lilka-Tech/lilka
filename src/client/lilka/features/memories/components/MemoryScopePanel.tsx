@@ -12,6 +12,7 @@ import { HistoryPanel } from './HistoryPanel';
 import { MemoryEnginePanel } from './MemoryEnginePanel';
 import { MemoryExplainerCard } from './MemoryExplainerCard';
 import { MemoryInjectionPreview } from './MemoryInjectionPreview';
+import { MemoryPolicyPanel } from './MemoryPolicyPanel';
 import { NativeMemoryPanel } from './NativeMemoryPanel';
 
 const selectorStyle: CSSProperties = {
@@ -158,6 +159,7 @@ export function MemoryScopeDetail({
     <div className="memory-stack">
       {showExplainer && <MemoryExplainerCard compact focus={scopeType === MemoryScopeType.PROJECT ? 'project' : 'global'} />}
       {showInjectionPreview && <MemoryInjectionPreview projectId={projectIdForPreview ?? (scopeType === MemoryScopeType.PROJECT ? scopeId : null)} />}
+      <MemoryPolicyPanel projectId={projectIdForPreview ?? (scopeType === MemoryScopeType.PROJECT ? scopeId : null)} editable={editable} />
       <NativeMemoryPanel key={`${target.scopeType}:${target.projectId ?? 'user'}`} target={target} editable={editable} />
       <MemoryEnginePanel target={target} editable={editable} />
       <HistoryPanel projectId={target.projectId ?? undefined} editable={editable} />

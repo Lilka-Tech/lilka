@@ -24,6 +24,7 @@ import { HarnessAgentsContent } from './sections/HarnessAgentsContent';
 import { HarnessCommandsContent } from './sections/HarnessCommandsContent';
 import { HarnessConversationsContent } from './sections/HarnessConversationsContent';
 import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
+import { HarnessHooksContent } from './sections/HarnessHooksContent';
 import { HarnessImprovementsContent } from './sections/HarnessImprovementsContent';
 import { HarnessMemoriesContent } from './sections/HarnessMemoriesContent';
 import { HarnessSecretsContent } from './sections/HarnessSecretsContent';
@@ -363,7 +364,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   tasks: uiText('projects.completed.and.archived.tasks.from.this.project.s.harness.a1b2d4'),
   conversations: uiText('projects.broker.and.cowork.conversation.history.using.this.project.s.860673'),
   commands: uiText('projects.commands.available.to.agents.and.automations.in.this.project.434c79'),
-  memories: 'Memória principal (memory.md) e demais memórias em .agents/memories/.',
+  memories: 'Memória principal (memory.md) e demais memórias em .agents/memory/.',
   skills: 'Skills do projeto e subprojetos (.agents/skills/), com SKILL.md, scripts e tool.yaml.',
   tools: 'Tools declarativas instaladas em ~/.agents/tools/ (Global) e .agents/tools/ (Projeto), agrupadas por pack.',
   knowledge: uiText('projects.knowledge.labs.owned.by.this.project.312315'),
@@ -432,7 +433,7 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, show
   );
 }
 
-function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'], _projectId: string) {
+function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'], projectId: string) {
   switch (sectionId) {
     case 'agents':
       return <HarnessAgentsContent toast={toast} />;
@@ -448,6 +449,8 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
       return <HarnessMemoriesContent />;
     case 'skills':
       return <HarnessSkillsContent />;
+    case 'hooks':
+      return <HarnessHooksContent projectId={projectId} />;
     case 'tools':
       return <HarnessToolsContent toast={toast} />;
     case 'knowledge':

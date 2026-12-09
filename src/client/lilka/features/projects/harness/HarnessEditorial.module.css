@@ -371,7 +371,7 @@
     inset 0 0 0 1px var(--lk-border);
 }
 
-@media (max-width: var(--lk-content-max)) {
+@media (max-width: 960px) {
   .workshopTypes {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

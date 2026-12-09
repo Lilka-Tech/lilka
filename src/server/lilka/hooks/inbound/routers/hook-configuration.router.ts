@@ -1,7 +1,13 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { TRPCError } from '@trpc/server';
 import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
+import type { Repository } from 'typeorm';
 import { z } from 'zod';
+import { DotAgentsMemoryHooksService } from '@/server/lilka/hooks/application/services/dotagents-memory-hooks.service';
+import { DotAgentsMemoryScopeService } from '@/server/lilka/memories/domain/services/dotagents-memory-scope.service';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { DotAgentsMemoryHooksFileSchema } from '@/server/shared/dotagents/dotagents-memory.schema';
 import {
   HookDefinitionListSchema,
   HookDefinitionResponseSchema,
@@ -25,7 +31,56 @@ import { HookConfigurationService } from '../hook-configuration.service';
 
 @Router()
 export class HookConfigurationRouter {
-  constructor(private readonly hooks: HookConfigurationService) {}
+  constructor(
+    private readonly hooks: HookConfigurationService,
+    private readonly memoryHooks: DotAgentsMemoryHooksService,
+    private readonly memoryScope: DotAgentsMemoryScopeService,
+    @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
+  ) {}
+
+  @Query({
+    input: z.object({ projectId: z.uuid() }),
+    output: z.object({
+      file: DotAgentsMemoryHooksFileSchema,
+      sources: z.array(z.object({ scope: z.string(), path: z.string(), exists: z.boolean() })),
+    }),
+  })
+  async readMemoryHooks(@Input() input: { projectId: string }) {
+    const project = await this.projects.findOneBy({ id: input.projectId });
+    if (!project) throw new NotFoundException(`Project not found: ${input.projectId}`);
+    return this.memoryHooks.effective(await this.memoryScope.rootsForProject(project));
+  }
+
+  @Mutation({
+    input: z.object({
+      projectId: z.uuid(),
+      scope: z.enum(['user', 'project', 'subproject']),
+      subprojectPath: z.string().trim().min(1).max(512).optional(),
+      file: DotAgentsMemoryHooksFileSchema,
+    }),
+    output: z.object({ path: z.string() }),
+  })
+  async writeMemoryHooks(
+    @Input() input: {
+      projectId: string;
+      scope: 'user' | 'project' | 'subproject';
+      subprojectPath?: string;
+      file: z.infer<typeof DotAgentsMemoryHooksFileSchema>;
+    },
+  ) {
+    const project = await this.projects.findOneBy({ id: input.projectId });
+    if (!project) throw new NotFoundException(`Project not found: ${input.projectId}`);
+    const roots = await this.memoryScope.rootsForProject(project);
+    if (input.scope === 'user') return { path: await this.memoryHooks.write(this.memoryScope.userRoot(), input.file) };
+    if (input.scope === 'subproject') {
+      const root = roots.find((entry) => entry.scope === 'subproject' && (!input.subprojectPath || entry.root.includes(input.subprojectPath)));
+      if (!root) throw new BadRequestException('Subproject is not registered for this project');
+      return { path: await this.memoryHooks.write(root.root, input.file) };
+    }
+    const root = roots.find((entry) => entry.scope === 'project');
+    if (!root) throw new BadRequestException('Project harness root is unavailable');
+    return { path: await this.memoryHooks.write(root.root, input.file) };
+  }
 
   @Query({ input: HookOwnerInputSchema, output: HookDefinitionListSchema })
   listHooks(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookOwnerInputSchema>) {

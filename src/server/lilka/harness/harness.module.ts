@@ -1,9 +1,11 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ExternalRulesImportService } from '@/server/lilka/harness/application/services/external-rules-import.service';
 import { HarnessCheckpointService } from '@/server/lilka/harness/application/services/harness-checkpoint.service';
 import { HarnessCloudBundleService } from '@/server/lilka/harness/application/services/harness-cloud-bundle.service';
 import { HarnessLocationResolver } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
 import { HarnessProjectionRefreshService } from '@/server/lilka/harness/application/services/harness-projection-refresh.service';
+import { OnboardingInterviewService } from '@/server/lilka/harness/application/services/onboarding-interview.service';
 import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
 import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
@@ -61,6 +63,8 @@ import { PortableConfigurationStore } from './portable-resources/portable-config
     PortableJournalService,
     PortableHistoryProjectionService,
     PortableHistoryBundleService,
+    ExternalRulesImportService,
+    OnboardingInterviewService,
   ],
   exports: [
     PortableFilesystem,
@@ -71,6 +75,8 @@ import { PortableConfigurationStore } from './portable-resources/portable-config
     HarnessGitStatusService,
     ProjectHarnessService,
     HarnessCloudBundleService,
+    ExternalRulesImportService,
+    OnboardingInterviewService,
   ],
 })
 export class HarnessModule {}

@@ -41,6 +41,8 @@ import { resolveStreamingStatusPhrases } from '../StreamingIndicator/streaming-s
 import { type AgentMsgPart, type AgentMsgToolCall, buildMarkdownComponents } from './AgentMsg.helpers';
 import styles from './AgentMsg.module.css';
 import { CodeModeHtmlPreview, parseHtmlRenderMarker } from './CodeModeHtmlPreview';
+import { ConfigCardPreview, parseConfigRenderMarker } from './ConfigCardPreview';
+import { DelegationCardPreview, parseDelegationRenderMarker } from './DelegationCardPreview';
 import {
   coalesceActionSurfaceText,
   ExecutionDisclosureContext,
@@ -942,6 +944,8 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey }: { toolCall: AgentMs
   const failure = describeToolFailure(toolCall);
   const caption = toolCallCaption(toolCall, failure);
   const htmlRender = useMemo(() => parseHtmlRenderMarker(toolCall.out), [toolCall.out]);
+  const configRender = useMemo(() => parseConfigRenderMarker(toolCall.out), [toolCall.out]);
+  const delegationRender = useMemo(() => parseDelegationRenderMarker(toolCall.out), [toolCall.out]);
   const hasInput = hasMeaningfulToolPayload(toolCall.input);
   const headerPointerStart = useRef<{ x: number; y: number } | null>(null);
   const suppressHeaderToggleRef = useRef(false);
@@ -1008,6 +1012,8 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey }: { toolCall: AgentMs
               {htmlOpen && <CodeModeHtmlPreview html={htmlRender.html} title={htmlRender.title} />}
             </details>
           )}
+          {configRender && <ConfigCardPreview section={configRender.section} title={configRender.title} />}
+          {delegationRender && <DelegationCardPreview {...delegationRender} />}
           <ToolCallDetailPayloads detailsId={detailsId} toolCall={toolCall} hasInput={hasInput} segmentKey={segmentKey} style={{ marginTop: 6 }} />
         </>
       )}

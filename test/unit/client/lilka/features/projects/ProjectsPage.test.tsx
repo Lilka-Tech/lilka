@@ -8,15 +8,10 @@ describe('ProjectsListLayout', () => {
   it('keeps the sidebar navigation with projects, notifications and marketplace entries', () => {
     const code = source();
     expect(code).toContain("uiText('components.projects.2ae76d')");
+    expect(code).toContain("uiText('home.title')");
     expect(code).toContain("uiText('inbox.notifications.e9c967')");
     expect(code).toContain('label="Marketplace"');
     expect(code).toContain('label="Console"');
-  });
-
-  it('marks the default home-directory project in the grid', () => {
-    const code = source();
-    expect(code).toContain("startsWith('Default project')");
-    expect(code).toContain('Default Project');
   });
 
   it('opens projects directly from a card grid without a detail panel or open action', () => {

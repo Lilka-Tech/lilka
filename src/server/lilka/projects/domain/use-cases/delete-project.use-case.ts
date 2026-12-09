@@ -1,5 +1,4 @@
-import { homedir } from 'node:os';
-import { ConflictException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { McpConnectionContract } from '@/server/lilka/mcps/domain/contracts/mcp-connection.contract';
@@ -31,10 +30,6 @@ export class DeleteProjectUseCase {
         this.logger.warn(`not found id=${id}`);
         throw new NotFoundException(`Project ${id} not found`);
       }
-      if (existing.localFolderPath === homedir()) {
-        throw new ConflictException('O projeto Default/Home é protegido e não pode ser excluído. Você pode renomeá-lo e editar suas configurações.');
-      }
-
       const sideEffects = await runSerializedTransaction(this.dataSource, async (manager) => {
         const effects = await cascadeDeleteProjectOwnedResources(manager, id);
         await manager.query(`UPDATE conversation_entity SET projectId = NULL WHERE projectId = ?`, [id]);

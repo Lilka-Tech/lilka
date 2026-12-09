@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import type { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
@@ -6,6 +6,7 @@ import { ModelSyncContract } from '../contracts/model-sync.contract';
 import type { ProviderEntity } from '../entities/provider.entity';
 import { ProvidersRepository, type ProviderUpdateData } from '../repositories/providers.repository';
 import { ProviderClassifier } from '../services/provider-classifier.service';
+import { UserConfigProjectorService } from '../services/user-config-projector.service';
 import { QueryProviderByIdUseCase } from './query-provider-by-id.use-case';
 
 @Injectable()
@@ -16,6 +17,7 @@ export class UpdateProviderUseCase {
     private readonly providersRepository: ProvidersRepository,
     private readonly modelSync: ModelSyncContract,
     private readonly queryProviderByIdUseCase: QueryProviderByIdUseCase,
+    @Optional() private readonly userConfig?: UserConfigProjectorService,
   ) {}
 
   async execute(
@@ -102,6 +104,13 @@ export class UpdateProviderUseCase {
       );
     }
 
+    if (updatedProvider) {
+      try {
+        await this.userConfig?.project(updatedProvider);
+      } catch (error) {
+        this.logger.warn(`Could not project provider ${updatedProvider.name} to ~/.agents: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
     this.logger.info(`Completed updating provider: ${data.id}`);
     return updatedProvider;
   }

@@ -76,7 +76,7 @@ describe('ToolSetBuilderAdapter', () => {
       findMcp: () => [],
       executeMcp: async () => ({}),
     };
-    const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService, backgroundProcessRegistry);
+    const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService);
     const definition = (name: string) => ({
       name,
       description: `${name} description`,
@@ -147,7 +147,6 @@ describe('ToolSetBuilderAdapter', () => {
       createPinoLoggerMock() as any,
       domainService,
       discoveryBuilder,
-      backgroundProcessRegistry,
       undefined,
       customToolRuntime as any,
       curationPolicy,
@@ -488,9 +487,9 @@ describe('ToolSetBuilderAdapter', () => {
         executeMcp: async () => ({}),
       };
       const backgroundProcessRegistry = new BackgroundProcessRegistry(createPinoLoggerMock() as any);
-      const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService, backgroundProcessRegistry);
+      const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService);
       const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
-      const adapterWithMcp = new ToolSetBuilderAdapter(createPinoLoggerMock() as any, domainService, discoveryBuilder, backgroundProcessRegistry);
+      const adapterWithMcp = new ToolSetBuilderAdapter(createPinoLoggerMock() as any, domainService, discoveryBuilder);
 
       const permissions = [{ kind: 'mcp', mcp: { name: 'myserver' } }];
       const tools = (await adapterWithMcp.buildToolSet(permissions as any, {
@@ -514,9 +513,9 @@ describe('ToolSetBuilderAdapter', () => {
         executeMcp: async () => ({}),
       };
       const backgroundProcessRegistry = new BackgroundProcessRegistry(createPinoLoggerMock() as any);
-      const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService, backgroundProcessRegistry);
+      const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService);
       const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
-      const adapterWithMcp = new ToolSetBuilderAdapter(createPinoLoggerMock() as any, domainService, discoveryBuilder, backgroundProcessRegistry);
+      const adapterWithMcp = new ToolSetBuilderAdapter(createPinoLoggerMock() as any, domainService, discoveryBuilder);
 
       const permissions = [{ kind: 'mcp', mcp: { name: 'myserver' } }];
       const tools = (await adapterWithMcp.buildToolSet(permissions as any, {

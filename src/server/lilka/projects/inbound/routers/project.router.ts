@@ -46,11 +46,14 @@ import {
 } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { toProjectDetailResponse, toProjectListResponse } from '@/server/lilka/projects/inbound/mappers/project-response.mapper';
 import type { DesktopContextData } from '@/server/lilka/user-settings/inbound/middlewares/desktop-trpc.context';
-import { GitWorkspaceKind, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
+import { type ProjectSubproject, ProjectSubprojectSchema } from '@/server/shared/dotagents/dotagents-project-config.schema';
+import { GitWorkspaceKind } from '@/server/shared/helpers/git-workspace.helper';
 import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { ProjectRepository } from '../../domain/repositories/project.repository';
+import { ProjectConfigFileService } from '../../domain/services/project-config-file.service';
 import { ProjectSystemOneConnectionService } from '../../domain/services/project-system-one-connection.service';
 import { ProjectWorkspacePolicyService } from '../../domain/services/project-workspace-policy.service';
+import { ProjectsCatalogFileService } from '../../domain/services/projects-catalog-file.service';
 import { AddConversationToProjectUseCase } from '../../domain/use-cases/add-conversation-to-project.use-case';
 import { ApplyProjectSnapshotUseCase } from '../../domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '../../domain/use-cases/build-project-snapshot.use-case';
@@ -102,6 +105,8 @@ export class ProjectRouter {
     private readonly cloneProjectGitOriginsUseCase: CloneProjectGitOriginsUseCase,
     private readonly projectSystemOneConnection: ProjectSystemOneConnectionService,
     private readonly cloneLocalProject: CloneLocalProjectUseCase,
+    private readonly projectConfig: ProjectConfigFileService,
+    private readonly projectsCatalog: ProjectsCatalogFileService,
   ) {
     this.logger.setContext(ProjectRouter.name);
   }
@@ -120,7 +125,7 @@ export class ProjectRouter {
   private async inspectWorkspace(project: ProjectEntity) {
     if (!project.localFolderPath) return undefined;
     try {
-      return await this.projectWorkspacePolicy.validate(project.localFolderPath, { allowHome: isHomeProjectPath(project.localFolderPath) });
+      return await this.projectWorkspacePolicy.validate(project.localFolderPath);
     } catch (error) {
       this.logger.warn(`Could not inspect project workspace ${project.id}: ${error instanceof Error ? error.message : String(error)}`);
       return { root: project.localFolderPath, kind: GitWorkspaceKind.Unconfigured, repositories: [] };
@@ -159,6 +164,7 @@ export class ProjectRouter {
     if (!root) return [];
     const excluded = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'coverage', '.next', '.turbo', 'target', 'vendor', '.cache']);
     const controlPath = project.harnessRepositoryPath?.trim() || null;
+    const registered = new Set((await this.projectConfig.readSubprojects(project).catch(() => [])).map((subproject) => subproject.path));
     const candidates: ProjectFolderCandidate[] = [];
     const visit = async (directory: string, depth: number): Promise<void> => {
       if (depth > 2 || candidates.length >= 200) return;
@@ -171,12 +177,13 @@ export class ProjectRouter {
           .then(() => true)
           .catch(() => false);
         if (entry.name !== '.agents') {
+          const relativePath = relative(root, absolutePath);
           candidates.push({
             name: entry.name,
-            relativePath: relative(root, absolutePath),
+            relativePath,
             absolutePath,
             hasDotAgents,
-            isRegisteredSubproject: false,
+            isRegisteredSubproject: registered.has(relativePath),
             isControlFolder: controlPath === absolutePath,
           });
         }
@@ -185,6 +192,33 @@ export class ProjectRouter {
     };
     await visit(root, 0);
     return candidates;
+  }
+
+  @Query({
+    output: z.object({
+      version: z.literal(1),
+      projects: z.array(z.object({ id: z.string().optional(), name: z.string(), path: z.string(), subprojects: z.array(z.string()) })),
+    }),
+  })
+  readProjectsCatalog() {
+    return this.projectsCatalog.read();
+  }
+
+  @Query({ input: z.object({ projectId: z.uuid() }), output: z.array(ProjectSubprojectSchema) })
+  async listSubprojects(@Input() data: { projectId: string }): Promise<ProjectSubproject[]> {
+    const project = await this.projectRepository.findById(data.projectId);
+    if (!project) throw new NotFoundException(`Project not found: ${data.projectId}`);
+    return this.projectConfig.readSubprojects(project);
+  }
+
+  @Mutation({
+    input: z.object({ projectId: z.uuid(), subprojects: z.array(ProjectSubprojectSchema) }),
+    output: z.array(ProjectSubprojectSchema),
+  })
+  async setSubprojects(@Input() data: { projectId: string; subprojects: ProjectSubproject[] }): Promise<ProjectSubproject[]> {
+    const project = await this.projectRepository.findById(data.projectId);
+    if (!project) throw new NotFoundException(`Project not found: ${data.projectId}`);
+    return this.projectConfig.writeSubprojects(project, data.subprojects);
   }
 
   @Mutation({ input: MutationCreateProjectInput, output: ProjectDetailResponseSchema })

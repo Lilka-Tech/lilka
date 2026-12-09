@@ -29,6 +29,9 @@ export function AppStartupRedirect() {
     const providers = providersQuery.data ?? [];
     if (hasAnyConfiguredProvider(providers)) return;
     if (isProviderSetupRoute(location.pathname, location.search)) return;
+    // Home owns the inline provider card; do not redirect away from it.
+    if (location.pathname === '/') return;
+    if (location.pathname === '/projects' && new URLSearchParams(location.search).get('view') === 'home') return;
 
     navigate(projectsHubPath('console', 'providers'), { replace: true });
   }, [

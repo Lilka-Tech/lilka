@@ -226,8 +226,11 @@ describe('Changes review flow', () => {
       });
       const addButton = [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-label') === 'Add to chat');
       await act(async () => addButton?.click());
-      // Let dispatchReviewComment resolve its rAF waits.
-      await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+      // Let dispatchReviewComment resolve its rAF waits. Poll frame by frame
+      // instead of a fixed timeout so the assertion is load-independent.
+      for (let attempt = 0; attempt < 30 && addEvents.length === 0; attempt += 1) {
+        await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+      }
 
       // Routed to the side chat, not the main chat.
       expect(onSendLineComment).not.toHaveBeenCalled();

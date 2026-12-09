@@ -5,9 +5,20 @@ export const AGENTS_MD_READ_CANDIDATES = ['agents.md'] as const;
 export const DOTAGENTS_LAYOUT = {
   // Portable memory & work layers
   agentsMd: AGENTS_MD_CANONICAL_FILENAME,
-  /** Portable memory home: the principal `memory.md` plus every secondary memory. */
-  memoriesDir: 'memories',
+  /** Portable memory home: declarative policy, facts, domains, chronicles and work. */
+  memoryDir: 'memory',
+  /** Pre-DotAgents memory folder, absorbed into `memory/` on sight. */
+  legacyMemoriesDir: 'memories',
   memoryMainFile: 'memory.md',
+  memoryConfigFile: 'memory/config.yaml',
+  memoryFactsDir: 'memory/facts',
+  memoryDomainsDir: 'memory/domains',
+  memoryDomainsOverviewFile: 'memory/domains/overview.md',
+  memoryChroniclesDir: 'memory/chronicles',
+  memoryChroniclesConsolidatedDir: 'memory/chronicles/consolidated',
+  memoryWorkDir: 'memory/work',
+  memoryWorkHistoryFile: 'memory/work/history.md',
+  memoryHooksFile: 'hooks/memory.yaml',
   factsDir: 'facts',
   chroniclesDir: 'chronicles',
   chroniclesConsolidatedDir: 'chronicles/consolidated',
@@ -16,6 +27,8 @@ export const DOTAGENTS_LAYOUT = {
   skillsDir: 'skills',
   workDir: 'work',
   // Operational configs & artifacts (100% vendor-neutral, zero "lilka" prefix)
+  configFile: 'config.yaml',
+  projectsFile: 'projects.yaml',
   mcpYaml: 'mcp.yaml',
   agentsDir: 'agents',
   agenciesDir: 'agencies',

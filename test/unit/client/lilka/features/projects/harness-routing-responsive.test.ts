@@ -19,11 +19,11 @@ describe('Harness responsive navigation and canonical routes', () => {
     });
   });
 
-  it('redirects the retired Hook settings deep link to Resources', () => {
+  it('resolves the retired Hook settings deep link to the Hooks resource', () => {
     expect(resolveFromUrl({ sectionId: 'hooks' }, '/projects/project-1/harness/settings/hooks')).toMatchObject({
       activeCategory: 'resources',
-      activeSection: { id: 'general' },
-      canonicalPath: 'resources/general',
+      activeSection: { id: 'hooks' },
+      canonicalPath: 'resources/hooks',
     });
   });
 

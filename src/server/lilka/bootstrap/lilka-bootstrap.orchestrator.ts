@@ -8,10 +8,14 @@ import { withSkillStartupPhase } from '@/server/shared/helpers/skill-startup-obs
 import { SystemAgenciesSeed } from '../agencies/outbound/seed/system-agencies.seed';
 import { ContextCompressorAgentSeed } from '../agents/outbound/seed/context-compressor-agent.seed';
 import { ConversationTitlerAgentSeed } from '../agents/outbound/seed/conversation-titler-agent.seed';
+import { GlobalDefaultAgentSeed } from '../agents/outbound/seed/global-default-agent.seed';
 import { ImprovementManagerAgentSeed } from '../agents/outbound/seed/improvement-manager-agent.seed';
 import { MemoryManagerAgentSeed } from '../agents/outbound/seed/memory-manager-agent.seed';
 import { DotAgentsHooksSeed } from '../hooks/outbound/migration/dotagents-hooks.seed';
 import { HistoryTriggerService } from '../memories/domain/services/history-trigger.service';
+import { LegacyHomeProjectCleanupSeed } from '../projects/outbound/seed/legacy-home-project-cleanup.seed';
+import { ProjectsCatalogSeed } from '../projects/outbound/seed/projects-catalog.seed';
+import { UserConfigSeed } from '../providers/outbound/seed/user-config.seed';
 import { SkillsRegistry } from '../skills/outbound/adapters/skill.registry';
 import { CoreSkillsSeed } from '../skills/outbound/seed/core-skills.seed';
 import { ToolBootstrapService } from '../tools/outbound/bootstrap/tool-bootstrap.service';
@@ -61,12 +65,16 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap, OnMod
         await this.postListenBootstrap.runAll();
         await this.historyTriggers?.sync();
         await this.runtimeRegistration.syncRuntime();
+        await this.moduleRef.get(LegacyHomeProjectCleanupSeed, { strict: false }).runBootstrap();
+        await this.moduleRef.get(GlobalDefaultAgentSeed, { strict: false }).runBootstrap();
+        await this.moduleRef.get(UserConfigSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(ContextCompressorAgentSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(ConversationTitlerAgentSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(MemoryManagerAgentSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(ImprovementManagerAgentSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(SystemAgenciesSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(DotAgentsHooksSeed, { strict: false }).runBootstrap();
+        await this.moduleRef.get(ProjectsCatalogSeed, { strict: false }).runBootstrap();
         // Deferred seeds can introduce native resources on an existing install.
         await this.moduleRef.get(SkillsRegistry, { strict: false }).runBootstrap();
         await this.moduleRef.get(ToolBootstrapService, { strict: false }).runBootstrap();

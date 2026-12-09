@@ -1,4 +1,4 @@
-import { type ChangeEvent, type CSSProperties, type KeyboardEvent, type TextareaHTMLAttributes, useCallback, useId, useMemo, useRef, useState } from 'react';
+import { type ChangeEvent, type KeyboardEvent, type TextareaHTMLAttributes, useCallback, useId, useMemo, useRef, useState } from 'react';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { useProjectSecretNames } from '@/client/lilka/hooks/useProjectSecretNames';
 import { t as uiText } from '@/client/lilka/i18n';

@@ -13,6 +13,7 @@ import { GoalFileService } from '@/server/lilka/goals/domain/services/goal-file.
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
+import { SessionReadCache } from '@/server/lilka/hooks/application/runtime/session-read-cache';
 import { IdleSkillReviewService } from '@/server/lilka/hooks/domain/services/idle-skill-review.service';
 import { ProjectHookDefaultsService } from '@/server/lilka/hooks/domain/services/project-hook-defaults.service';
 import { HooksModule } from '@/server/lilka/hooks/hooks.module';
@@ -76,6 +77,8 @@ import { ConversationGenerationRunService } from './domain/services/conversation
 import { ConversationGenerationSubscribeGuardService } from './domain/services/conversation-generation-subscribe-guard.service';
 import { ConversationHistoryWindowService } from './domain/services/conversation-history-window.service';
 import { ConversationOrphanPrefixRecoveryService } from './domain/services/conversation-orphan-prefix-recovery.service';
+import { DotAgentsMemoryHookRuntime } from './domain/services/dotagents-memory-hook-runtime.service';
+import { DotAgentsMemoryTaskExecutorService } from './domain/services/dotagents-memory-task-executor.service';
 import { FallbackContinuationService } from './domain/services/fallback-continuation.service';
 import { FreeResourceReadinessService } from './domain/services/free-resource-readiness.service';
 import { GenerationRunHookDiagnosticsService } from './domain/services/generation-run-hook-diagnostics.service';
@@ -227,6 +230,9 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     GoalCommandService,
     HookLifecycleActionExecutor,
     HookLifecycleTraceWriter,
+    SessionReadCache,
+    DotAgentsMemoryHookRuntime,
+    DotAgentsMemoryTaskExecutorService,
     {
       provide: ScopedLifecycleSink,
       useFactory: (
@@ -237,6 +243,8 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
         migration: ProjectHookDefaultsService,
         runDiagnostics: GenerationRunHookDiagnosticsService,
         idleReviews: IdleSkillReviewService,
+        memory: DotAgentsMemoryHookRuntime,
+        memoryTasks: DotAgentsMemoryTaskExecutorService,
       ) =>
         new ScopedLifecycleSink(
           db,
@@ -250,6 +258,8 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
           (projectId) => migration.ensureProjectDefaults(projectId),
           runDiagnostics,
           idleReviews,
+          memory,
+          memoryTasks,
         ),
       inject: [
         DataSource,
@@ -259,6 +269,8 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
         ProjectHookDefaultsService,
         GenerationRunHookDiagnosticsService,
         IdleSkillReviewService,
+        DotAgentsMemoryHookRuntime,
+        DotAgentsMemoryTaskExecutorService,
       ],
     },
     { provide: StableLifecycleSink, useExisting: ScopedLifecycleSink },
