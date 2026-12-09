@@ -120,6 +120,7 @@ export class DotAgentsHookDefinitionSource {
       condition: draft.condition,
       decisionPrelude: (document.decision_prelude ?? null) as never,
       revision: 1,
+      sourcePath: path,
       actions: draft.actions.map((action, index) => ({
         id: stableUuid(identity, String(index), action.config.kind),
         enabled: action.enabled,

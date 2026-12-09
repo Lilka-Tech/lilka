@@ -27,6 +27,8 @@ export interface HookPlanDefinition {
   condition: HookCondition | null;
   decisionPrelude?: HookDecisionPrelude | null;
   revision: number;
+  /** File-backed definitions carry the YAML they were read from. */
+  sourcePath?: string;
   actions: HookPlanAction[];
 }
 

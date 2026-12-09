@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DotAgentsHookDefinitionSource } from '@/server/lilka/hooks/outbound/sources/dotagents-hook-definition.source';
@@ -80,6 +80,16 @@ describe('DotAgentsHookDefinitionSource', () => {
 
     expect(definitions).toHaveLength(1);
     expect(definitions[0]).toMatchObject({ order: 9 });
+  });
+
+  it('exposes the file a definition came from so mutations can target it', async () => {
+    const path = join(projectRoot, 'hooks', 'located.yaml');
+    await writeFile(path, hookYaml('located'));
+
+    const definition = (await createSource().listForOwner('project', PROJECT))[0];
+
+    expect(definition.sourcePath).toBe(path);
+    expect(await readFile(definition.sourcePath!, 'utf8')).toContain('name: located');
   });
 
   it('derives stable UUID identities accepted by the hook DTO', async () => {
