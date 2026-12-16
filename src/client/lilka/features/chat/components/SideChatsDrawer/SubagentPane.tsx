@@ -11,6 +11,7 @@ import type { WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos
 import { uploadAttachments } from '../../uploadAttachments';
 import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from '../ChatComposer';
 import { MessagesList } from '../MessagesList';
+import { notifyReviewCommentAdded, type SelectionSourceKind } from '../SelectionComment/universalSelectionEvents';
 import styles from './SubagentPane.module.css';
 import { SubagentTopBar } from './SubagentTopBar';
 
@@ -83,7 +84,7 @@ export function SubagentPane({
     });
 
   const appendReviewComment = useCallback(
-    (detail: { id?: string; filePath?: string; line?: number; content?: string; comment?: string }) => {
+    (detail: { id?: string; filePath?: string; line?: number; content?: string; comment?: string; sourceKind?: SelectionSourceKind; autoSend?: boolean }) => {
       if (!detail?.filePath || !detail.comment) return;
       const filePath = detail.filePath;
       const comment = detail.comment;
@@ -100,9 +101,11 @@ export function SubagentPane({
             line: detail.line ?? 0,
             selectedText: detail.content ?? '',
             comment,
+            sourceKind: detail.sourceKind,
           },
         ];
       });
+      notifyReviewCommentAdded({ conversationId: conversation.id, autoSend: Boolean(detail.autoSend) });
     },
     [conversation.id],
   );
@@ -116,7 +119,16 @@ export function SubagentPane({
     const isForThisChat = (detail: { targetConversationId?: string } | undefined) => detail?.targetConversationId === conversation.id;
     const onAdd = (event: Event) => {
       const detail = (
-        event as CustomEvent<{ id?: string; filePath?: string; line?: number; content?: string; comment?: string; targetConversationId?: string }>
+        event as CustomEvent<{
+          id?: string;
+          filePath?: string;
+          line?: number;
+          content?: string;
+          comment?: string;
+          sourceKind?: SelectionSourceKind;
+          autoSend?: boolean;
+          targetConversationId?: string;
+        }>
       ).detail;
       if (!isForThisChat(detail)) return;
       appendReviewComment(detail);
@@ -266,6 +278,7 @@ export function SubagentPane({
           </div>
         ) : (
           <ChatComposer
+            composerId={conversation.id}
             value={draftValue}
             onValueChange={setDraftValue}
             attachments={draftAttachments}

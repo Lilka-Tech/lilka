@@ -15,7 +15,7 @@ const ROUTING_MODES = ['handoff', 'task_terminal', 'subagency_terminal'] as cons
 export const AGENCY_RUNTIME_CAPABILITY_REGISTRY: AgencyRuntimeCapability[] = [
   {
     name: 'send_task',
-    description: 'Routes work to the next agency step. On the final work step, target the Finalizado step with a required outcome label.',
+    description: 'Routes work to the next line station. On the final work station, target the Finalizado station with a required outcome label.',
     group: 'agency-runtime',
     catalogScope: 'agency-task',
     exposedIn: ROUTING_MODES,
@@ -23,11 +23,11 @@ export const AGENCY_RUNTIME_CAPABILITY_REGISTRY: AgencyRuntimeCapability[] = [
       type: 'object',
       properties: {
         instruction: { type: 'string', description: 'The specific task, instruction or feedback to be processed by the recipient.' },
-        targetStepId: { type: 'string', description: 'Destination stepId (nonterminal step, or Finalizado/Falha on the final work step).' },
+        targetStepId: { type: 'string', description: 'Destination station ID (nonterminal station, or Finalizado/Falha on the final work station).' },
         label: {
           type: 'string',
           enum: ['cancelado', 'concluído', 'falha'],
-          description: 'Required when targetStepId is the Finalizado or Falha terminal step.',
+          description: 'Required when targetStepId is the Finalizado or Falha terminal station.',
         },
       },
       required: ['instruction', 'targetStepId'],
@@ -35,7 +35,7 @@ export const AGENCY_RUNTIME_CAPABILITY_REGISTRY: AgencyRuntimeCapability[] = [
   },
   {
     name: 'post_task_comment',
-    description: 'Appends a durable collaboration note to the current agency task.',
+    description: 'Appends a durable collaboration note to the current line task.',
     group: 'agency-runtime',
     catalogScope: 'agency-task',
     exposedIn: ANY_AGENCY_TASK,
@@ -62,7 +62,7 @@ export const AGENCY_RUNTIME_CAPABILITY_REGISTRY: AgencyRuntimeCapability[] = [
   },
   {
     name: 'list_task_comments',
-    description: 'Reads durable collaboration notes from the current agency task.',
+    description: 'Reads durable collaboration notes from the current line task.',
     group: 'agency-runtime',
     catalogScope: 'agency-task',
     exposedIn: ANY_AGENCY_TASK,
@@ -78,7 +78,7 @@ export const AGENCY_RUNTIME_CAPABILITY_REGISTRY: AgencyRuntimeCapability[] = [
   },
   {
     name: 'list_past_steps',
-    description: 'Lists previously completed steps from the current agency task.',
+    description: 'Lists previously completed stations from the current line task.',
     group: 'agency-runtime',
     catalogScope: 'agency-task',
     exposedIn: ANY_AGENCY_TASK,
@@ -86,7 +86,7 @@ export const AGENCY_RUNTIME_CAPABILITY_REGISTRY: AgencyRuntimeCapability[] = [
   },
   {
     name: 'read_past_steps',
-    description: 'Reads one previously completed step from the current agency task.',
+    description: 'Reads one previously completed station from the current line task.',
     group: 'agency-runtime',
     catalogScope: 'agency-task',
     exposedIn: ANY_AGENCY_TASK,
@@ -100,7 +100,7 @@ export const AGENCY_RUNTIME_CAPABILITY_BY_NAME = new Map(AGENCY_RUNTIME_CAPABILI
 
 export function getAgencyRuntimeCapability(name: string): AgencyRuntimeCapability {
   const definition = AGENCY_RUNTIME_CAPABILITY_BY_NAME.get(name);
-  if (!definition) throw new Error(`Unknown agency runtime capability: ${name}`);
+  if (!definition) throw new Error(`Unknown line runtime capability: ${name}`);
   return definition;
 }
 
@@ -129,12 +129,12 @@ export function agencyRuntimeCatalogCopy(capability: AgencyRuntimeCapability): {
     return {
       reasonCode: 'REQUIRES_AGENCY_ROUTING_STEP',
       reason: serverMessage('errors.tools.automaticallyAddedToStepsThatNeedTo'),
-      effectiveWhen: 'Durante handoff, no step final de trabalho, ou ao concluir o último passo de uma agência aninhada.',
+      effectiveWhen: 'Durante handoff, na station final de trabalho, ou ao concluir a última station de uma sub-line.',
     };
   }
   return {
     reasonCode: 'REQUIRES_AGENCY_TASK_CONTEXT',
     reason: serverMessage('errors.tools.automaticallyAddedWhileRunningACompatibleAgency'),
-    effectiveWhen: 'Durante qualquer execução de task de agência.',
+    effectiveWhen: 'Durante qualquer execução de task de line.',
   };
 }

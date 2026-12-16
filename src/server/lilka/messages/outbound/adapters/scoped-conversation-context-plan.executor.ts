@@ -20,7 +20,7 @@ export class ScopedConversationContextPlanExecutor implements ConversationContex
       operationId: `context:${input.conversationId ? 'conversation' : 'task'}:${identity}`,
       planRevision: 0,
       runId: input.generationRunId ?? identity,
-      projectId: input.projectId,
+      projectId: input.projectId ?? undefined,
       agentId: input.agentId,
       conversationId: input.conversationId,
       taskId: input.taskId,
@@ -70,6 +70,11 @@ export class ScopedConversationContextPlanExecutor implements ConversationContex
       (values ?? []).map((reference) => (reference.startsWith('hook-content:') ? this.content.take(reference) : reference));
     const instructions = resolve(sections.instructions);
     const ordered = context?.orderedRefs?.filter((entry) => entry.section !== 'instructions') ?? [];
+    const orderedRefSet = new Set(ordered.map((entry) => entry.contentRef));
+    const unorderedTurnRefs = [...(sections.memory ?? []), ...(sections.knowledge ?? []), ...(sections.files ?? [])].filter(
+      (reference) => !orderedRefSet.has(reference),
+    );
+    const unorderedTurnSections = resolve(unorderedTurnRefs).filter((text) => text.length > 0);
     const actions = Object.fromEntries(
       ordered.map((entry, index) => [
         String(index),
@@ -89,7 +94,7 @@ export class ScopedConversationContextPlanExecutor implements ConversationContex
       })),
       signal,
     );
-    const turnSections = ordered.length ? composed.context.sections : [...resolve(sections.memory), ...resolve(sections.knowledge), ...resolve(sections.files)];
+    const turnSections = ordered.length ? [...unorderedTurnSections, ...composed.context.sections] : unorderedTurnSections;
     return { instructions, turnSections, hasKnowledge: Boolean(sections.knowledge?.length) };
   }
 }

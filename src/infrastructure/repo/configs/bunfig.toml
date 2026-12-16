@@ -1,5 +1,5 @@
 [test]
-preload = ["./test/setup/test-isolation.ts", "./test/setup/dom-constructor-globals.ts"]
+preload = ["./test/setup/test-isolation.ts", "./test/setup/dom-constructor-globals.ts", "./test/setup/vite-asset-stubs.ts"]
 timeout = 30000
 
 [test.env]

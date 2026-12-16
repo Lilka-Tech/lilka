@@ -18,7 +18,7 @@ export function compileEntries(entries) {
   return {
     index: sorted,
     agents: sorted.filter((entry) => entry.type === 'agent'),
-    agencies: sorted.filter((entry) => entry.type === 'agency'),
+    lines: sorted.filter((entry) => entry.type === 'line'),
     skills: sorted.filter((entry) => entry.type === 'skill'),
     appearances: sorted.filter((entry) => ['theme', 'iconTheme'].includes(entry.type)),
   };

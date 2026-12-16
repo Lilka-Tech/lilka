@@ -4,7 +4,7 @@ import type { ListingType } from './types';
 
 export const MARKETPLACE_TYPES = {
   agent: { label: uiText('components.agent.168fed'), category: uiText('components.agents.9930c6'), icon: 'Agents' },
-  agency: { label: uiText('console.agency.bb858c'), category: uiText('components.agencies.24a882'), icon: 'Agency' },
+  line: { label: uiText('console.agency.bb858c'), category: uiText('components.agencies.24a882'), icon: 'Agency' },
   skill: { label: 'skill', category: 'Skills', icon: 'Sparkles' },
   plugin: { label: 'plugin', category: 'Plugins', icon: 'Box' },
   tool: { label: 'tool', category: 'Tools', icon: 'Tool' },

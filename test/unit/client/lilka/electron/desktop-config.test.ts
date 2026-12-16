@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { resolveLocalApiUrl, resolveLocalTrpcUrl, resolvePlatformTrpcUrl } from '@/client/lilka/config';
+import {
+  LILKA_WEBSITE_DEV_URL,
+  LILKA_WEBSITE_PRODUCTION_URL,
+  resolveLilkaWebsiteUrl,
+  resolveLocalApiUrl,
+  resolveLocalTrpcUrl,
+  resolvePlatformTrpcUrl,
+} from '@/client/lilka/config';
 
 describe('desktop tRPC URL resolution', () => {
   it('uses the same trusted platform origin as the sidecar and retains web development routing', () => {
@@ -28,5 +35,14 @@ describe('desktop local REST URL resolution', () => {
   it('keeps relative REST paths for HTTP development proxying', () => {
     expect(resolveLocalApiUrl('/api/audio-prompts/health', '/trpc')).toBe('/api/audio-prompts/health');
     expect(resolveLocalApiUrl('/api/audio-prompts?transcribe=true', '/trpc')).toBe('/api/audio-prompts?transcribe=true');
+  });
+});
+
+describe('Lilka website URL resolution', () => {
+  it('opens localhost:5179 in start:dev and lilka.tech in the packaged desktop app', () => {
+    expect(resolveLilkaWebsiteUrl(true, { protocol: 'http:', hostname: 'localhost' } as Location)).toBe(LILKA_WEBSITE_DEV_URL);
+    expect(resolveLilkaWebsiteUrl(false, { protocol: 'http:', hostname: 'localhost' } as Location)).toBe(LILKA_WEBSITE_DEV_URL);
+    expect(resolveLilkaWebsiteUrl(false, { protocol: 'file:', hostname: '' } as Location)).toBe(LILKA_WEBSITE_PRODUCTION_URL);
+    expect(resolveLilkaWebsiteUrl(false, undefined)).toBe(LILKA_WEBSITE_PRODUCTION_URL);
   });
 });

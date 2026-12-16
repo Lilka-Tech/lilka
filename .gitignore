@@ -31,16 +31,13 @@ dist-lilka-runtime/
 dist-bundle-report.json
 dist-runner/
 src/client/lilka/dist-electron/
-test/e2e/lilka/chat/.server-url
-test/e2e/lilka/agency/.server-url
+**/.server-url
 !.agents/
 !.agents/lilka/
 !.agents/lilka/README.md
 
 /src/infrastructure/native/harness-fs/target/
 /src/infrastructure/native/test-runner/target/
-
-/test/performance/reports/
 
 # Native plugin fixtures require their dot-directory manifests in clean checkouts.
 !test/fixtures/plugins/**/.claude-plugin/

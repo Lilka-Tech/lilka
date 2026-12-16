@@ -8,6 +8,12 @@ import {
   MessageSelectionLayer,
   messageCommentPath,
 } from '@/client/lilka/features/chat/components/MessagesList/MessageSelectionLayer';
+import {
+  publishSideChatTargets,
+  registerSideChatCreateHandler,
+  registerSideChatOpenTabHandler,
+  registerSideChatPanelActivator,
+} from '@/client/lilka/features/chat/sideChatTargets';
 
 let root: Root;
 let container: HTMLDivElement;
@@ -22,6 +28,7 @@ function setupDom() {
     Element: browser.Element,
     HTMLElement: browser.HTMLElement,
     HTMLTextAreaElement: browser.HTMLTextAreaElement,
+    HTMLSelectElement: browser.HTMLSelectElement,
     HTMLButtonElement: browser.HTMLButtonElement,
     Node: browser.Node,
     NodeFilter: browser.NodeFilter,
@@ -366,5 +373,183 @@ describe('MessageSelectionLayer', () => {
     expect(highlights.length).toBe(1);
     expect(highlights[0]?.textContent).toBe('quick');
     expect(container.querySelectorAll('[data-message-comment-marker]').length).toBe(1);
+  });
+
+  it('renders a legible "Comment" floating pill and submits full text for multi-segment selections', async () => {
+    const added: Array<{ content: string; comment: string }> = [];
+    const onAdd = (event: Event) => {
+      added.push((event as CustomEvent<{ content: string; comment: string }>).detail);
+    };
+    window.addEventListener('lilka:work:add-review-to-chat', onAdd);
+    try {
+      await act(async () =>
+        root.render(
+          <MessageSelectionLayer conversationId="conv-multi" parentConversationId="conv-multi" messageId="msg-multi">
+            <MessageSelectableSegment source="THINKING" segmentKey="reasoning:0">
+              <div>THINKING</div>
+            </MessageSelectableSegment>
+            <MessageSelectableSegment source="FINAL ANSWER" segmentKey="text:1">
+              <p>FINAL ANSWER</p>
+            </MessageSelectableSegment>
+          </MessageSelectionLayer>,
+        ),
+      );
+
+      const thinkingNode = container.querySelector('[data-message-selection-segment="reasoning:0"] div')?.firstChild;
+      const answerNode = container.querySelector('[data-message-selection-segment="text:1"] p')?.firstChild;
+      const range = document.createRange();
+      range.setStart(thinkingNode!, 2);
+      range.setEnd(answerNode!, 5);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+      await act(async () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+
+      const pill = document.querySelector<HTMLButtonElement>('[data-diff-selection-ui="add"]');
+      expect(pill).not.toBeNull();
+      expect(pill?.textContent).toContain('Comment');
+
+      await act(async () => pill?.click());
+      const textarea = document.querySelector<HTMLTextAreaElement>('textarea');
+      expect(textarea).not.toBeNull();
+      await act(async () => {
+        const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+        setValue?.call(textarea, 'Cross-segment note');
+        textarea?.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Add to chat"]')?.click());
+
+      expect(added).toHaveLength(1);
+      expect(added[0]?.content).toBe('INKING\nFINAL');
+      expect(added[0]?.comment).toBe('Cross-segment note');
+    } finally {
+      window.removeEventListener('lilka:work:add-review-to-chat', onAdd);
+    }
+  });
+
+  it('captures ELEMENT_NODE endpoints, HTML entities (&gt;, &lt;), and Streamdown code blocks with chrome', async () => {
+    const md = 'Compare `a &gt; b &lt; c`\n\n```typescript\nconst answer = 42;\n```\n\nDone **well**.';
+    const added: Array<{ content: string }> = [];
+    const onAdd = (event: Event) => {
+      added.push((event as CustomEvent<{ content: string }>).detail);
+    };
+    window.addEventListener('lilka:work:add-review-to-chat', onAdd);
+    try {
+      await act(async () =>
+        root.render(
+          <MessageSelectionLayer conversationId="conv-sd" parentConversationId="conv-sd" messageId="msg-sd">
+            <MessageSelectableSegment source={md} segmentKey="text:0">
+              <div>
+                <p>
+                  Compare <code>{'a > b < c'}</code>
+                </p>
+                <div data-streamdown="code-block">
+                  <div data-streamdown="code-block-header">
+                    <span>typescript</span>
+                    <div data-streamdown="code-block-actions">
+                      <button type="button">Copy</button>
+                    </div>
+                  </div>
+                  <div data-streamdown="code-block-body">
+                    <pre>
+                      <code>const answer = 42;</code>
+                    </pre>
+                  </div>
+                </div>
+                <p className="tail">
+                  Done <strong>well</strong>.
+                </p>
+              </div>
+            </MessageSelectableSegment>
+          </MessageSelectionLayer>,
+        ),
+      );
+
+      // Select "well" using ELEMENT_NODE endpoints on the trailing <p> after entities + Streamdown code block.
+      const tail = container.querySelector('p.tail')!;
+      const range = document.createRange();
+      range.setStart(tail, 1);
+      range.setEnd(tail, 2);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+      await act(async () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+
+      const pill = document.querySelector<HTMLButtonElement>('[data-diff-selection-ui="add"]');
+      expect(pill).not.toBeNull();
+      await act(async () => pill?.click());
+      const textarea = document.querySelector<HTMLTextAreaElement>('textarea');
+      expect(textarea).not.toBeNull();
+      await act(async () => {
+        const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+        setValue?.call(textarea, 'Looks good');
+        textarea?.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Add to chat"]')?.click());
+
+      expect(added).toHaveLength(1);
+      expect(added[0]?.content).toBe('well');
+    } finally {
+      window.removeEventListener('lilka:work:add-review-to-chat', onAdd);
+    }
+  });
+
+  it('hides side-chat target picker when no side-chat host is mounted (Home), and remembers chosen target when host is present', async () => {
+    registerSideChatPanelActivator(null);
+    registerSideChatCreateHandler(null);
+    registerSideChatOpenTabHandler(null);
+    publishSideChatTargets(null, []);
+
+    await render();
+    selectRange(4, 9);
+    await act(async () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-diff-selection-ui="add"]')?.click());
+    // No side-chat host -> no target <select> shown.
+    expect(document.querySelector('[data-diff-selection-ui="comment"] select')).toBeNull();
+    await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+
+    // Now mount a side-chat host with an existing side chat.
+    const unregisterActivator = registerSideChatPanelActivator(() => {});
+    const unregisterCreate = registerSideChatCreateHandler(async () => 'created-side', 'conv-1');
+    const unregisterOpen = registerSideChatOpenTabHandler(async () => {}, 'conv-1');
+    publishSideChatTargets('conv-1', [{ id: 'side-1', title: 'Side A' }], { visible: false });
+
+    try {
+      selectRange(4, 9);
+      await act(async () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+      await act(async () => document.querySelector<HTMLButtonElement>('[data-diff-selection-ui="add"]')?.click());
+
+      const select = document.querySelector<HTMLSelectElement>('[data-diff-selection-ui="comment"] select');
+      expect(select).not.toBeNull();
+      expect([...(select?.options ?? [])].map((option) => option.value)).toEqual(['main', 'side-1', 'new']);
+
+      // Submit to side-1, then reopen marker and verify side-1 is remembered.
+      await act(async () => {
+        if (!select) return;
+        select.value = 'side-1';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      const textarea = document.querySelector<HTMLTextAreaElement>('textarea');
+      await act(async () => {
+        const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+        setValue?.call(textarea, 'Note for Side A');
+        textarea?.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Add to chat"]')?.click());
+      for (let i = 0; i < 6; i += 1) {
+        await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+      }
+
+      const marker = container.querySelector<HTMLButtonElement>('[data-message-comment-marker]');
+      expect(marker).not.toBeNull();
+      await act(async () => marker?.click());
+      const reopenedSelect = document.querySelector<HTMLSelectElement>('[data-diff-selection-ui="comment"] select');
+      expect(reopenedSelect?.value).toBe('side-1');
+    } finally {
+      await act(async () => {
+        unregisterActivator?.();
+        unregisterCreate();
+        unregisterOpen();
+        publishSideChatTargets(null, []);
+      });
+    }
   });
 });

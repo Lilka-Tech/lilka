@@ -195,8 +195,8 @@ export function TranscriptionSettingsBody() {
       <Panel as="section" radius={12} padding={16}>
         <Grid gap={12}>
           <FormSelect
-            label="Modelo de transcrição"
-            aria-label="Modelo de transcrição"
+            label={uiText('voice.backend.model')}
+            aria-label={uiText('voice.backend.model')}
             helperText="Modelos listados em Console › Models › Transcrição (Whisper Local ou provedores remotos configurados em Console › Providers)."
             value={selectedModelId}
             disabled={update.isPending || modelsQuery.isLoading}
@@ -205,7 +205,7 @@ export function TranscriptionSettingsBody() {
               setCredentialId('');
             }}
           >
-            <option value="">Whisper Local / base (padrão local)</option>
+            <option value="">{uiText('settings.transcription.localWhisperDefault')}</option>
             {transcriptionModels.map((model) => (
               <option key={model.id} value={model.id}>
                 {`${providerDisplayName(model.provider?.name)} / ${model.name}`}
@@ -248,17 +248,17 @@ export function TranscriptionSettingsBody() {
               {update.isPending ? 'Salvando…' : 'Salvar transcrição'}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => navigate(projectsHubPath('console', 'models'))} leftIcon={<Icon name="Model" size="sm" />}>
-              Ver modelos em Console › Models
+              {uiText('settings.transcription.viewModelsLink')}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => navigate(projectsHubPath('console', 'providers'))} leftIcon={<Icon name="Tool" size="sm" />}>
-              Providers
+              {uiText('home.onboarding.tabProviders')}
             </Button>
           </Inline>
 
           {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
           {update.isSuccess && !dirty ? (
             <InlineStatus tone="success" compact>
-              Preferências de transcrição salvas.
+              {uiText('settings.transcription.saved')}
             </InlineStatus>
           ) : null}
         </Grid>
@@ -270,10 +270,10 @@ export function TranscriptionSettingsBody() {
             <Inline align="center" justify="between" wrap gap={8}>
               <div>
                 <Text as="div" size={13} weight={600}>
-                  Whisper Local · {activeWhisperModelName}
+                  {uiText('settings.transcription.localWhisperPrefix')} {activeWhisperModelName}
                 </Text>
                 <Text as="div" size={12} tone="muted">
-                  Dependências e pesos locais instalados neste dispositivo.
+                  {uiText('settings.transcription.localInstalledNotice')}
                 </Text>
               </div>
               <Chip tone={localWeight?.available ? 'ok' : 'default'}>

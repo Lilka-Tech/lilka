@@ -2,14 +2,14 @@ import { BadRequestException } from '@nestjs/common';
 
 /** Convert the published manifest 1.0 linear format at the import boundary only. */
 export function normalizeMarketplaceAgencyPackage(input: Record<string, unknown>): { packageJson: Record<string, unknown>; migration?: string } {
-  const agency = input.agency as Record<string, unknown> | undefined;
-  if (input.type !== 'agency' || input.manifestVersion !== '1.0' || !agency || !Array.isArray(agency.steps)) return { packageJson: input };
-  const steps = agency.steps as Record<string, unknown>[];
+  const line = input.line as Record<string, unknown> | undefined;
+  if (input.type !== 'line' || input.manifestVersion !== '1.0' || !line || !Array.isArray(line.steps)) return { packageJson: input };
+  const steps = line.steps as Record<string, unknown>[];
   if (!steps.some((step) => step && Object.hasOwn(step, 'order'))) return { packageJson: input };
   const orders = new Set<unknown>();
   const names = new Set<unknown>();
   const invalid =
-    Object.hasOwn(agency, 'entryStepRef') ||
+    Object.hasOwn(line, 'entryStepRef') ||
     steps.some((step) => {
       if (
         !step ||
@@ -25,7 +25,7 @@ export function normalizeMarketplaceAgencyPackage(input: Record<string, unknown>
       names.add(step.name);
       return (
         Object.hasOwn(step, 'nextStepRefs') ||
-        Boolean(step.parentRef || step.returnToStepRef || step.subAgency) ||
+        Boolean(step.parentRef || step.returnToStepRef || step.subLine) ||
         (step.parallelChildren !== undefined && (!Array.isArray(step.parallelChildren) || step.parallelChildren.length > 0)) ||
         (step.stepKind !== undefined && step.stepKind !== 'normal')
       );
@@ -39,8 +39,8 @@ export function normalizeMarketplaceAgencyPackage(input: Record<string, unknown>
     migration: 'Legacy workflow converted to an explicit linear graph, preserving the published step order.',
     packageJson: {
       ...input,
-      agency: {
-        ...agency,
+      line: {
+        ...line,
         entryStepRef: sorted[0].name,
         steps: sorted.map(({ order: _order, ...step }, index) => ({ ...step, nextStepRefs: index + 1 < sorted.length ? [sorted[index + 1].name] : [] })),
       },

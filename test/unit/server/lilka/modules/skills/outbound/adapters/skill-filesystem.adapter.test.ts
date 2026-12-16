@@ -38,19 +38,21 @@ describe('SkillFilesystemAdapter', () => {
     expect(await fs.readFile(target, 'utf8')).toBe('changed');
   });
 
-  it('isolates runtime skill files under the data override and preserves the default', async () => {
+  it('resolves global skills under ~/.agents/skills even when LILKA_DATA_DIR is set, and isolates tests via LILKA_AGENTS_HOME', async () => {
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lilka-skill-runtime-'));
     expect(resolveSkillStorageRoot({})).toBe(path.join(os.homedir(), '.agents', 'skills'));
-    expect(resolveSkillStorageRoot({ LILKA_DATA_DIR: tmpDir })).toBe(path.join(tmpDir, 'skills'));
-    expect(() => resolveSkillStorageRoot({ NODE_ENV: 'test' })).toThrow('SKILL_STORAGE_ROOT_REQUIRES_LILKA_DATA_DIR_IN_TEST');
-    const before = process.env.LILKA_DATA_DIR;
+    expect(resolveSkillStorageRoot({ NODE_ENV: 'DEV', LILKA_DATA_DIR: tmpDir })).toBe(path.join(os.homedir(), '.agents', 'skills'));
+    expect(resolveSkillStorageRoot({ LILKA_AGENTS_HOME: tmpDir })).toBe(path.join(tmpDir, 'skills'));
+    expect(resolveSkillStorageRoot({ NODE_ENV: 'test', LILKA_DATA_DIR: tmpDir })).toBe(path.join(tmpDir, 'skills'));
+    expect(() => resolveSkillStorageRoot({ NODE_ENV: 'test' })).toThrow('SKILL_STORAGE_ROOT_REQUIRES_LILKA_AGENTS_HOME_IN_TEST');
+    const before = process.env.LILKA_AGENTS_HOME;
     let adapter: SkillFilesystemAdapter;
     try {
-      process.env.LILKA_DATA_DIR = tmpDir;
+      process.env.LILKA_AGENTS_HOME = tmpDir;
       adapter = new SkillFilesystemAdapter(createPinoLoggerMock() as any);
     } finally {
-      if (before === undefined) delete process.env.LILKA_DATA_DIR;
-      else process.env.LILKA_DATA_DIR = before;
+      if (before === undefined) delete process.env.LILKA_AGENTS_HOME;
+      else process.env.LILKA_AGENTS_HOME = before;
     }
     await adapter!.syncSkillToFilesystem('isolated', [{ path: 'SKILL.md', content: '# Isolated' }]);
     expect(await fs.readFile(path.join(tmpDir, 'skills/isolated/SKILL.md'), 'utf8')).toBe('# Isolated');

@@ -50,7 +50,7 @@ export class CreateTaskUseCase {
     try {
       if (data.type === TaskType.AGENCY && data.agencyId) {
         const agency = await this.agencyService.queryAgencyById(data.agencyId);
-        if (!agency) throw new Error(`Agency ${data.agencyId} not found`);
+        if (!agency) throw new Error(`Line ${data.agencyId} not found`);
         const venue = this.venueService.resolve(data, { cloudEnabled: agency.cloudEnabled ?? true });
         if (venue === 'cloud') {
           const cloudTask = await this.startCloudAgencyTaskUseCase.execute(data);
@@ -119,12 +119,12 @@ export class CreateTaskUseCase {
   private async assertAgencyHasExecutableSteps(agencyId: string): Promise<void> {
     const agency = await this.agencyService.queryAgencyById(agencyId);
     if (!agency) {
-      throw new Error(`Agency ${agencyId} not found`);
+      throw new Error(`Line ${agencyId} not found`);
     }
 
     const rootSteps = this.stepPrep.rootExecutableSteps(this.stepPrep.prepareExecutableSteps(agency.steps ?? []));
     if (rootSteps.length === 0) {
-      throw new Error(`Agency "${agency.name}" has no executable steps. Assign agents, sub-agencies, or parallel branches before creating tasks.`);
+      throw new Error(`Line "${agency.name}" has no executable stations. Assign agents, sub-lines, or parallel branches before creating tasks.`);
     }
   }
 

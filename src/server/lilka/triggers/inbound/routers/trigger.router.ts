@@ -1,6 +1,7 @@
 import { Optional } from '@nestjs/common';
+import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import * as cron from 'node-cron';
 import { CronJobRegistryContract } from '@/server/lilka/scheduler/domain/contracts/cron-job-registry.contract';
 import { throwDomainError } from '@/server/shared/trpc/domain-error';
@@ -107,7 +108,8 @@ export class TriggerRouter {
     input: MutationCreateTriggerInput,
     output: TriggerResponseSchema,
   })
-  async createTrigger(@Input() data: CreateTriggerInput) {
+  async createTrigger(@Input() data: CreateTriggerInput, @Ctx() ctx?: { userId?: string | null }) {
+    assertOptionalDesktopActor(ctx);
     this.logger.debug(`input=${JSON.stringify({ type: data.type, agencyId: data.agencyId })}`);
 
     const trigger = await this.createTriggerUseCase.execute(data).catch(throwDomainError);
@@ -120,7 +122,8 @@ export class TriggerRouter {
     input: MutationUpdateTriggerInput,
     output: TriggerResponseSchema.nullable(),
   })
-  async updateTrigger(@Input() data: UpdateTriggerInput) {
+  async updateTrigger(@Input() data: UpdateTriggerInput, @Ctx() ctx?: { userId?: string | null }) {
+    assertOptionalDesktopActor(ctx);
     this.logger.debug(`input=${JSON.stringify({ id: data.id })}`);
 
     const trigger = await this.updateTriggerUseCase.execute(data).catch(throwDomainError);
@@ -133,11 +136,18 @@ export class TriggerRouter {
     input: MutationDeleteTriggerInput,
     output: DeleteTriggerResponseSchema,
   })
-  async deleteTrigger(@Input() data: { projectId: string; id: string }) {
+  async deleteTrigger(@Input() data: { projectId: string; id: string }, @Ctx() ctx?: { userId?: string | null }) {
+    assertOptionalDesktopActor(ctx);
     this.logger.info(`Deleting trigger with id ${data.id}`);
 
     await this.deleteTriggerUseCase.execute(data.projectId, data.id);
 
     return { success: true };
+  }
+}
+
+function assertOptionalDesktopActor(ctx?: { userId?: string | null }): void {
+  if (ctx !== undefined && !ctx.userId) {
+    throw new TRPCError({ code: 'UNAUTHORIZED', message: 'AUTHENTICATION_REQUIRED' });
   }
 }

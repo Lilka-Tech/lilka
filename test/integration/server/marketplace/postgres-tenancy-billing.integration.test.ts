@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
@@ -26,9 +26,9 @@ import { TenantEntity } from '@/server/api/tenancy/domain/entities/tenant.entity
 import { TenantMemberEntity } from '@/server/api/tenancy/domain/entities/tenant-member.entity';
 import { TypeOrmTenantRepository } from '@/server/api/tenancy/outbound/adapters/typeorm-tenant.repository';
 import { MarketplaceModule } from '@/server/marketplace/marketplace/marketplace.module';
+import { requireOrSkipPostgresDescribe, resolvePostgresUrl } from '../../../harnesses/postgres.harness';
 
-const adminUrl = process.env.DATABASE_URL;
-const suite = adminUrl ? describe : describe.skip;
+const suite = requireOrSkipPostgresDescribe();
 const migrationsBeforeMeter = [
   InitialApiSchema1730000000000,
   CloudAutomationSchema1730000001000,
@@ -56,7 +56,7 @@ suite('PostgreSQL tenancy and billing contracts', () => {
   let testDatabaseUrl: string;
 
   beforeAll(async () => {
-    const url = new URL(adminUrl!);
+    const url = new URL(resolvePostgresUrl()!);
     const adminDatabase = url.pathname;
     url.pathname = '/postgres';
     admin = new DataSource({ type: 'postgres', url: url.toString(), ssl: false });

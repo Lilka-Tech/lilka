@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { extractImageMedia } from '@/server/shared/helpers/multimodal-tool-output.helper';
 import type { CodeModeStreamEvent } from '@/server/shared/types/message-generation.type';
 
 export type CodeModeDispatch = (name: string, args: Record<string, unknown>, abortSignal?: AbortSignal) => Promise<unknown>;
@@ -18,8 +19,8 @@ export type CodeModeRunInput = {
 const DEFAULT_TIMEOUT_MS = 120_000;
 const MAX_TIMEOUT_MS = 300_000;
 const MAX_CODE_BYTES = 1_048_576;
-const MAX_PROTOCOL_MESSAGE_BYTES = 8 * 1024 * 1024;
-const MAX_TOOL_RESULT_BYTES = 1_048_576;
+const MAX_PROTOCOL_MESSAGE_BYTES = 12 * 1024 * 1024;
+const MAX_TOOL_RESULT_BYTES = 6 * 1024 * 1024;
 const MAX_FINAL_RESULT_BYTES = 64 * 1024;
 const MAX_LOG_CHARS = 16_384;
 const MAX_PREVIEW_CHARS = 16_384;
@@ -200,7 +201,7 @@ export class CodeModeRunnerService {
           continue;
         }
         if (item.type === 'done') {
-          yield boundedValue(item.value, MAX_FINAL_RESULT_BYTES);
+          yield boundedFinalValue(item.value, MAX_FINAL_RESULT_BYTES);
           return;
         }
         const error = new Error(item.message?.trim() || 'Code execution failed.');
@@ -327,6 +328,16 @@ function boundedValue(value: unknown, maxBytes: number): unknown {
   const text = JSON.stringify(json) ?? 'null';
   if (Buffer.byteLength(text, 'utf8') <= maxBytes) return json;
   return { __truncated: true, bytes: Buffer.byteLength(text, 'utf8'), preview: text.slice(0, maxBytes) };
+}
+
+function boundedFinalValue(value: unknown, maxBytes: number): unknown {
+  const { images, sanitizedPayload } = extractImageMedia(toJsonValue(value));
+  if (images.length === 0) return boundedValue(sanitizedPayload, maxBytes);
+  const boundedText = boundedValue(sanitizedPayload, maxBytes);
+  if (boundedText && typeof boundedText === 'object' && !Array.isArray(boundedText)) {
+    return { ...(boundedText as Record<string, unknown>), __lilkaMedia: images };
+  }
+  return { value: boundedText, __lilkaMedia: images };
 }
 
 /** UI-only preview: keeps small payloads intact and never exceeds the chat budget. */

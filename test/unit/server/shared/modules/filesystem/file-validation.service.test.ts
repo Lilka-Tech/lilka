@@ -129,4 +129,24 @@ describe('FileValidationService', () => {
     await mkdir(missingRoot);
     await expect(cachedGetter.getCachedWorkspaceRootRealpath(missingRoot)).resolves.toBe(await realpath(missingRoot));
   });
+
+  test('allows read-only access inside isolated LILKA_AGENTS_HOME while blocking writes', async () => {
+    const previousAgentsHome = process.env.LILKA_AGENTS_HOME;
+    const isolatedAgentsHome = await mkdtemp(join(tmpdir(), 'lilka-dotagents-home-'));
+    const probeDir = join(isolatedAgentsHome, 'probe');
+    const probeFile = join(probeDir, 'memory-probe.md');
+    await mkdir(probeDir, { recursive: true });
+    await writeFile(probeFile, '# Probe\n', 'utf-8');
+    process.env.LILKA_AGENTS_HOME = isolatedAgentsHome;
+
+    try {
+      const resolved = await service.validatePath(probeFile, workspaceRoot);
+      expect(resolved).toBe(await realpath(probeFile));
+      await expect(service.validateWritablePath(probeFile, workspaceRoot)).rejects.toThrow(/outside the workspace boundary|read-only|escapes/i);
+    } finally {
+      if (previousAgentsHome === undefined) delete process.env.LILKA_AGENTS_HOME;
+      else process.env.LILKA_AGENTS_HOME = previousAgentsHome;
+      await rm(isolatedAgentsHome, { recursive: true, force: true });
+    }
+  });
 });

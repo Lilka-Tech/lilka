@@ -74,11 +74,12 @@ describe('file-first portable history in pure Zed Markdown (.agents as source of
         const db = await new DataSource({ type: 'sqlite', database: join(directory, `${id}.db`) }).initialize();
         for (const sql of [
           'CREATE TABLE project_sync_mapping_entity (entityType TEXT, localId TEXT, harnessRef TEXT, projectId TEXT)',
-          'CREATE TABLE agent_entity (id TEXT PRIMARY KEY, name TEXT, projectId TEXT)',
-          'CREATE TABLE agency_entity (id TEXT PRIMARY KEY, name TEXT, projectId TEXT)',
-          'CREATE TABLE conversation_entity (id TEXT PRIMARY KEY, title TEXT, kind TEXT, surface TEXT, targetId TEXT, parentConversationId TEXT, archived INTEGER, projectId TEXT, createdAt TEXT, updatedAt TEXT)',
-          'CREATE TABLE message_entity (id TEXT PRIMARY KEY, actorUserId TEXT, authorName TEXT, role TEXT, content TEXT, streamParts TEXT, input TEXT, output TEXT, conversationId TEXT, taskId TEXT, revisionOfMessageId TEXT, lifecycleStatus TEXT, createdAt TEXT)',
-          'CREATE TABLE task_entity (id TEXT PRIMARY KEY, type TEXT, agencyId TEXT, input TEXT, output TEXT, status TEXT, createdAt TEXT, updatedAt TEXT, spawnedByTaskId TEXT, projectId TEXT)',
+          'CREATE TABLE agent_entity (id TEXT PRIMARY KEY, name TEXT, scopeProjectId TEXT)',
+          'CREATE TABLE agency_entity (id TEXT PRIMARY KEY, name TEXT, entryStepId TEXT, projectId TEXT)',
+          'CREATE TABLE step_entity (id TEXT PRIMARY KEY, agencyId TEXT, name TEXT, agentId TEXT, allowedNextStepIds TEXT, parentId TEXT, stepKind TEXT, subAgencyId TEXT)',
+          'CREATE TABLE conversation_entity (id TEXT PRIMARY KEY, title TEXT, kind TEXT, surface TEXT, targetId TEXT, parentConversationId TEXT, parentHistoryAccess INTEGER, isSubagent INTEGER, userControlled INTEGER, archived INTEGER, projectId TEXT, createdAt TEXT, updatedAt TEXT)',
+          'CREATE TABLE message_entity (id TEXT PRIMARY KEY, actorUserId TEXT, authorName TEXT, role TEXT, content TEXT, streamParts TEXT, input TEXT, output TEXT, conversationId TEXT, taskId TEXT, stepId TEXT, revisionOfMessageId TEXT, lifecycleStatus TEXT, createdAt TEXT)',
+          'CREATE TABLE task_entity (id TEXT PRIMARY KEY, type TEXT, agencyId TEXT, input TEXT, output TEXT, status TEXT, stepExecutions TEXT, completedStepIds TEXT, createdAt TEXT, updatedAt TEXT, spawnedByTaskId TEXT, projectId TEXT)',
           'CREATE TABLE task_comment_entity (id TEXT PRIMARY KEY, taskId TEXT, stepId TEXT, attempt INTEGER, authorType TEXT, authorId TEXT, authorName TEXT, body TEXT, evidence TEXT, createdAt TEXT)',
         ])
           await db.query(sql);
@@ -166,7 +167,7 @@ describe('file-first portable history in pure Zed Markdown (.agents as source of
     expect(await b.query('SELECT id FROM message_entity')).toHaveLength(2);
   });
 
-  it('writes agency tasks under agencies/{slug}/tasks/{slug}.md in pure Zed Markdown with comments and hydrates into another installation', async () => {
+  it('writes line tasks under lines/{slug}/tasks/{slug}.md in pure Zed Markdown with comments and hydrates into another installation', async () => {
     const taskId = randomUUID();
     const portableAgencyId = randomUUID();
     const agencyA = randomUUID();
@@ -193,7 +194,7 @@ describe('file-first portable history in pure Zed Markdown (.agents as source of
       [a, projectA, agencyA, stepA],
       [b, projectB, agencyB, stepB],
     ] as const) {
-      await db.query('INSERT INTO agency_entity VALUES (?, ?, ?)', [localAgency, 'Release Pipeline', projectId]);
+      await db.query('INSERT INTO agency_entity (id, name, projectId) VALUES (?, ?, ?)', [localAgency, 'Release Pipeline', projectId]);
       await db.query('INSERT INTO project_sync_mapping_entity VALUES (?, ?, ?, ?)', ['agency', localAgency, `agency:${portableAgencyId}`, projectId]);
       await db.query('INSERT INTO project_sync_mapping_entity VALUES (?, ?, ?, ?)', ['step', localStep, `step:${stepId}`, projectId]);
     }
@@ -216,7 +217,7 @@ describe('file-first portable history in pure Zed Markdown (.agents as source of
 
     await project(a, projectA);
 
-    const taskPath = 'agencies/release-pipeline/tasks/ship-release-v2.md';
+    const taskPath = 'lines/release-pipeline/tasks/ship-release-v2.md';
     const files = await listAllFiles(root);
     expect(files).toContain(taskPath);
     for (const file of files) {

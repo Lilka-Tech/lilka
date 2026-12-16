@@ -25,19 +25,19 @@ export class StartCloudAgencyTaskUseCase {
 
   async execute(data: CreateTaskInput): Promise<CloudAgencyTaskPayload> {
     if (data.type !== TaskType.AGENCY || !data.agencyId) {
-      throw new BadRequestException('Cloud dispatch requires an agency task');
+      throw new BadRequestException('Cloud dispatch requires a line task');
     }
     if (!data.projectId?.trim()) {
-      throw new BadRequestException('projectId is required for cloud agency tasks');
+      throw new BadRequestException('projectId is required for cloud line tasks');
     }
 
     const project = await this.projects.findOne({ where: { id: data.projectId } });
     if (!project?.remoteId?.trim() || !project.syncEnabled) {
-      throw new BadRequestException('Cloud agency tasks require a synced project with a remote api_project id');
+      throw new BadRequestException('Cloud line tasks require a synced project with a remote api_project id');
     }
 
     const agency = await this.agencyService.queryAgencyById(data.agencyId);
-    if (!agency) throw new BadRequestException(`Agency ${data.agencyId} not found`);
+    if (!agency) throw new BadRequestException(`Line ${data.agencyId} not found`);
 
     const venue = this.venueService.resolve(data, { cloudEnabled: agency.cloudEnabled ?? true });
     if (venue !== 'cloud') {
@@ -77,9 +77,7 @@ export class StartCloudAgencyTaskUseCase {
   }): Promise<void> {
     const rootSteps = this.stepPrep.rootExecutableSteps(this.stepPrep.prepareExecutableSteps(agency.steps ?? []));
     if (rootSteps.length === 0) {
-      throw new BadRequestException(
-        `Agency "${agency.name}" has no executable steps. Assign agents, sub-agencies, or parallel branches before creating tasks.`,
-      );
+      throw new BadRequestException(`Line "${agency.name}" has no executable stations. Assign agents, sub-lines, or parallel branches before creating tasks.`);
     }
   }
 }

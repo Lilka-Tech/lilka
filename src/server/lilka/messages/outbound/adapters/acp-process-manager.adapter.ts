@@ -11,7 +11,7 @@ import { terminateAcpProcess } from './terminate-acp-process';
 
 /**
  * ACP providers are launched from npx/bunx, PATH-resolved CLIs, or absolute
- * binaries under ~/.lilka/acp. None of them should inherit the Lilka server
+ * binaries under ~/.config/lilkatech/lilka/acp. None of them should inherit the Lilka server
  * checkout as cwd: npm walks upward from cwd and can apply incompatible
  * package.json overrides before npx-based providers (Kilo, Claude ACP, etc.)
  * start.

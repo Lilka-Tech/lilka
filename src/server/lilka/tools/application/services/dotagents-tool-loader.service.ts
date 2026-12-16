@@ -2,7 +2,12 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DotAgentsRuntimeContextFactory } from '@/server/lilka/models/application/services/dotagents-runtime-context.factory';
 import { RemoteGitBranchService } from '@/server/lilka/projects/remote-branches/domain/services/remote-git-branch.service';
-import { DotAgentsSdkSyncService, importDotAgentsModule, registerDotAgentsModuleResolver } from '@/server/shared/dotagents';
+import {
+  DotAgentsSdkSyncService,
+  importDotAgentsModule,
+  PRIVILEGED_PROJECT_TOOL_CAPABILITIES,
+  registerDotAgentsModuleResolver,
+} from '@/server/shared/dotagents';
 import { isAsyncGeneratorFunction } from '@/server/shared/helpers/async-iterable.helper';
 import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
 import { type AnyDefinedTool, type DotAgentsContext, isDefinedTool, isDefinedToolPack } from '@/shared/dotagents-sdk';
@@ -78,6 +83,10 @@ export class DotAgentsToolLoaderService {
   }
 
   private async toToolDefinition(item: ScopedDotAgentsTool): Promise<ToolDefinition | null> {
+    if (item.definition?.trusted === false) {
+      this.logger.warn(`Skipping untrusted project DotAgents tool ${item.relativePath} until project harness is trusted`);
+      return null;
+    }
     const mod = await importDotAgentsModule<{ default?: unknown }>(item.absolutePath).catch((error: unknown) => {
       this.logger.warn(`Failed to import DotAgents tool ${item.relativePath}: ${error instanceof Error ? error.message : String(error)}`);
       return null;
@@ -111,7 +120,10 @@ export class DotAgentsToolLoaderService {
   }
 
   private wrapInProcess(base: Omit<ToolDefinition, 'execute'>, tool: AnyDefinedTool, item: ScopedDotAgentsTool): ToolDefinition {
-    const capabilities = [...tool.capabilities];
+    const capabilities =
+      item.scope === 'project' && item.linkKind !== 'reexport'
+        ? tool.capabilities.filter((cap) => !PRIVILEGED_PROJECT_TOOL_CAPABILITIES.has(cap))
+        : [...tool.capabilities];
     const streaming = isAsyncGeneratorFunction(tool.execute);
     const execute = (args: unknown, optionsOrSignal?: unknown, scope?: ToolExecutionScope) => {
       const { abortSignal, toolCallId } = normalizeCallOptions(optionsOrSignal);

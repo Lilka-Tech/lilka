@@ -43,6 +43,10 @@ const mockApp = {
   },
   quit: mock(() => {}),
   getVersion: mock(() => '1.0.0'),
+  getAppPath: mock(() => process.cwd()),
+  dock: {
+    setIcon: mock((_iconPath: string) => {}),
+  },
   getPath: mock((name: string) => appPaths.get(name) ?? `/tmp/lilka-test-${name}`),
   setPath: mock((name: string, value: string) => {
     appPaths.set(name, value);

@@ -40,7 +40,7 @@ function formatPrecedenceLabel(scopes: DotAgentsMemoryScope[]): string {
 }
 
 /**
- * Edits the injection precedence rules stored in `.agents/memory/config.yaml`.
+ * Edits the injection precedence rules stored in `.agents/memories/config.yaml`.
  * Extraction, consolidation, pruning and chronicles are governed exclusively
  * by DotAgents hooks and intentionally omitted from this surface.
  */
@@ -83,7 +83,7 @@ export function MemoryPolicyPanel({ projectId, editable = true }: { projectId?: 
 
   return (
     <EditorialPanel
-      eyebrow="DotAgents · memory/config.yaml"
+      eyebrow="DotAgents · memories/config.yaml"
       title={uiText('memories.dotagents.policy.title')}
       description={uiText('memories.dotagents.policy.description')}
       actions={

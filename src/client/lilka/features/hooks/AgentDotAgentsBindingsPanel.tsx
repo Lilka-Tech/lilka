@@ -9,6 +9,7 @@ import { EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/Ed
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { encodeHookPackId } from './HookPackEditorShell';
 
@@ -60,7 +61,7 @@ export function AgentDotAgentsBindingsPanel({ projectId, agentName }: AgentDotAg
   }, [bindingsQuery.data, selectedHookPack, supportModel]);
 
   if (bindingsQuery.isLoading) {
-    return <InlineStatus icon="Refresh">Carregando bindings DotAgents do agente...</InlineStatus>;
+    return <InlineStatus icon="Refresh">{uiText('hooks.agentBindings.loading')}</InlineStatus>;
   }
 
   if (!bindingsQuery.data) {
@@ -68,7 +69,7 @@ export function AgentDotAgentsBindingsPanel({ projectId, agentName }: AgentDotAg
       <EmptyState
         icon="Zap"
         density="panel"
-        title="AGENT.md não encontrado"
+        title={uiText('hooks.agentBindings.missingAgentMd')}
         description={`Não foi possível localizar o arquivo AGENT.md para o agente "${agentName}".`}
       />
     );
@@ -95,8 +96,8 @@ export function AgentDotAgentsBindingsPanel({ projectId, agentName }: AgentDotAg
     <div className={editorialStyles.stack}>
       <EditorialPanel
         eyebrow={bindingsQuery.data.agentPath}
-        title="Pacote de Hooks do Agente"
-        description="Selecione qual pacote de hooks TypeScript será executado no ciclo de vida deste agente."
+        title={uiText('hooks.agentBindings.packTitle')}
+        description={uiText('hooks.agentBindings.packDescription')}
         actions={
           <Button size="sm" variant="primary" disabled={saveBindings.isPending || !isDirty} onClick={() => void handleSave()}>
             {saveBindings.isPending ? 'Salvando...' : 'Salvar AGENT.md'}
@@ -116,28 +117,32 @@ export function AgentDotAgentsBindingsPanel({ projectId, agentName }: AgentDotAg
 
         <div className={editorialStyles.grid2}>
           <FormSelect
-            label="Pacote de hooks (hook_pack)"
-            aria-label="Pacote de hooks do agente"
+            label={uiText('hooks.agentBindings.packFieldLabel')}
+            aria-label={uiText('hooks.agentBindings.packFieldAria')}
             value={selectedHookPack}
             onChange={(event) => {
               setSelectedHookPack(event.target.value);
               setStatus(null);
             }}
           >
-            <option value="">(Nenhum pacote selecionado)</option>
+            <option value="">{uiText('hooks.agentBindings.noPackSelected')}</option>
             {availablePacks.map((pack) => (
               <option key={pack.slug} value={pack.slug}>
                 {String(pack.definition.name ?? pack.slug)} ({pack.scope === 'project' ? 'Projeto' : 'Global'}) — {pack.hooks.length}{' '}
                 {pack.hooks.length === 1 ? 'hook' : 'hooks'}
               </option>
             ))}
-            {selectedHookPack && !activePack ? <option value={selectedHookPack}>{selectedHookPack} (não encontrado)</option> : null}
+            {selectedHookPack && !activePack ? (
+              <option value={selectedHookPack}>
+                {selectedHookPack} {uiText('hooks.agentBindings.notFoundParen')}
+              </option>
+            ) : null}
           </FormSelect>
 
           <FormField
-            label="Support Model (opcional)"
-            aria-label="Support Model"
-            placeholder="ex.: anthropic/claude-haiku-4-5"
+            label={uiText('hooks.agentBindings.supportModelLabel')}
+            aria-label={uiText('hooks.agentBindings.supportModelAria')}
+            placeholder={uiText('hooks.agentBindings.supportModelPlaceholder')}
             helperText="Override opcional de tiers.system1 disponibilizado em ctx.supportModel."
             value={supportModel}
             onChange={(event) => {
@@ -163,7 +168,7 @@ export function AgentDotAgentsBindingsPanel({ projectId, agentName }: AgentDotAg
                   navigate(`/projects/${projectId}/harness/resources/hooks/${encodeURIComponent(encodeHookPackId(activePack.scope, activePack.slug))}/hooks`)
                 }
               >
-                <Icon name="Pencil" size="sm" /> Editar pacote em Hooks
+                <Icon name="Pencil" size="sm" /> {uiText('hooks.agentBindings.editPackInHooks')}
               </Button>
             ) : undefined
           }
@@ -171,7 +176,7 @@ export function AgentDotAgentsBindingsPanel({ projectId, agentName }: AgentDotAg
         >
           {activePack.hooks.length === 0 ? (
             <div style={{ padding: 16 }}>
-              <InlineStatus compact>Este pacote ainda não possui hooks registrados.</InlineStatus>
+              <InlineStatus compact>{uiText('hooks.agentBindings.packHasNoHooks')}</InlineStatus>
             </div>
           ) : (
             <div className={editorialStyles.rowList}>
@@ -186,7 +191,7 @@ export function AgentDotAgentsBindingsPanel({ projectId, agentName }: AgentDotAg
                         <Chip className="lk-mono" tone="accent">
                           {hook.event}
                         </Chip>
-                        {!enabled ? <Chip tone="run">off</Chip> : null}
+                        {!enabled ? <Chip tone="run">{uiText('hooks.agentBindings.offBadge')}</Chip> : null}
                       </div>
                       <Text as="span" size={12} tone="muted">
                         {String(hookDef.description ?? '') || hook.relativePath}
@@ -200,8 +205,9 @@ export function AgentDotAgentsBindingsPanel({ projectId, agentName }: AgentDotAg
         </EditorialPanel>
       ) : selectedHookPack ? (
         <InlineStatus tone="warning">
-          O pacote <code>{selectedHookPack}</code> referenciado em <code>AGENT.md</code> não foi encontrado em <code>.agents/hooks/</code> nem em{' '}
-          <code>~/.agents/hooks/</code>.
+          {uiText('hooks.agentBindings.missingPackPrefix')} <code>{selectedHookPack}</code> {uiText('hooks.agentBindings.referencedIn')}{' '}
+          <code>{'AGENT.md'}</code> {uiText('hooks.agentBindings.wasNotFoundIn')} <code>{'.agents/hooks/'}</code> {uiText('hooks.agentBindings.norIn')}{' '}
+          <code>{'~/.agents/hooks/'}</code>.
         </InlineStatus>
       ) : null}
     </div>

@@ -86,7 +86,7 @@ it('probes disposable ACP sessions and streams through the prewarmed standby wit
         id,
         name: id,
         command: process.execPath,
-        args: [resolve('test/e2e/lilka/fixtures/acp-stub-agent.mjs')],
+        args: [resolve('test/fixtures/acp/acp-stub-agent.mjs')],
       },
     })),
   } as any;

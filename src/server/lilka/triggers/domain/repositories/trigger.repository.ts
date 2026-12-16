@@ -119,6 +119,15 @@ export class TriggerRepository {
     );
   }
 
+  async reconcileInterruptedAttempts(): Promise<void> {
+    await runSerializedRepositoryWrite(this.repo, async () => {
+      await this.ensureAttemptJournal();
+      await this.repo.manager.query(
+        "UPDATE trigger_attempt_journal SET outcome='interrupted_restart', errorCode=COALESCE(errorCode, 'INTERRUPTED_RESTART') WHERE outcome='running'",
+      );
+    });
+  }
+
   async executionObservation(
     triggerId: string,
     projectId: string,

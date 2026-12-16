@@ -1,5 +1,7 @@
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useAppToast } from '@/client/lilka/components/molecules/Toast/ToastProvider';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -22,6 +24,8 @@ type ActiveProjectContextValue = {
   isEntitiesLoading: boolean;
   isError: boolean;
   error: Error | null;
+  isHarnessSyncing?: boolean;
+  harnessSyncError?: string | null;
   refetch: () => void;
 };
 
@@ -51,11 +55,18 @@ function toHarnessAgency(agency: AgencyResponse): ProjectHarnessAgency {
 export function ActiveProjectProvider({ children }: { children: ReactNode }) {
   const { projectId = '' } = useParams<{ projectId: string }>();
   const utils = trpc.useUtils();
+  const toast = useAppToast();
   const projectQuery = trpc.projectRouter.queryProjectById.useQuery({ id: projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
   const project = (projectQuery.data ?? null) as ProjectWithRemoteMeta | null;
   const syncStateQuery = trpc.projectRouter.getProjectSyncState.useQuery({ projectId }, { enabled: Boolean(projectId && project), staleTime: 30_000 });
 
+  const [isHarnessSyncing, setIsHarnessSyncing] = useState(false);
+  const [harnessSyncError, setHarnessSyncError] = useState<string | null>(null);
   const ensureSharingFromDisk = trpc.harnessRouter.ensureSharingFromDisk.useMutation({
+    onMutate: () => {
+      setIsHarnessSyncing(true);
+      setHarnessSyncError(null);
+    },
     onSuccess: async (result) => {
       if (!result?.adopted) return;
       await Promise.all([
@@ -69,19 +80,33 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
         utils.harnessRouter.status.invalidate({ id: projectId }),
       ]);
     },
+    onError: (err) => {
+      const message = err.message || uiText('projects.could.not.verify.harness.6d4170');
+      setHarnessSyncError(message);
+      toast.error(message);
+    },
+    onSettled: () => {
+      setIsHarnessSyncing(false);
+    },
   });
   const ensureAttemptedKeyRef = useRef<string | null>(null);
-  const { mutate: ensureSharingFromDiskMutate, isPending: isEnsureSharingPending } = ensureSharingFromDisk;
+  const { mutate: ensureSharingFromDiskMutate } = ensureSharingFromDisk;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset local sync indicator whenever the active project changes
+  useEffect(() => {
+    setIsHarnessSyncing(false);
+    setHarnessSyncError(null);
+  }, [projectId]);
 
   useEffect(() => {
     if (!projectId || !project || project.workspaceKind === 'home') return;
     if (!project.localFolderPath?.trim() && !project.harnessRepositoryPath?.trim()) return;
     if ((project.harnessSharingEnabled && project.harnessAdoptionStatus === 'adopted') || project.harnessAdoptionStatus === 'declined') return;
     const attemptKey = `${projectId}:${project.harnessAdoptionStatus}:${String(project.harnessSharingEnabled)}`;
-    if (ensureAttemptedKeyRef.current === attemptKey || isEnsureSharingPending) return;
+    if (ensureAttemptedKeyRef.current === attemptKey || isHarnessSyncing) return;
     ensureAttemptedKeyRef.current = attemptKey;
     ensureSharingFromDiskMutate({ projectId });
-  }, [projectId, project, isEnsureSharingPending, ensureSharingFromDiskMutate]);
+  }, [projectId, project, isHarnessSyncing, ensureSharingFromDiskMutate]);
 
   // Stabilize array references to avoid unnecessary deep comparisons in TanStack Query on every render.
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentional serialized-key dependency for referential stability
@@ -120,6 +145,8 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
       isEntitiesLoading,
       isError: projectQuery.isError || syncStateQuery.isError,
       error: (projectQuery.error as Error | null) ?? (syncStateQuery.error as Error | null),
+      isHarnessSyncing,
+      harnessSyncError,
       refetch: () => {
         void projectQuery.refetch();
         void syncStateQuery.refetch();
@@ -127,7 +154,21 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
         void agenciesByIdsQuery.refetch();
       },
     }),
-    [agenciesByIdsQuery, agentsByIdsQuery, isEntitiesLoading, isProjectLoading, isShared, project, projectId, projectQuery, remoteId, scope, syncStateQuery],
+    [
+      agenciesByIdsQuery,
+      agentsByIdsQuery,
+      harnessSyncError,
+      isEntitiesLoading,
+      isHarnessSyncing,
+      isProjectLoading,
+      isShared,
+      project,
+      projectId,
+      projectQuery,
+      remoteId,
+      scope,
+      syncStateQuery,
+    ],
   );
 
   return (

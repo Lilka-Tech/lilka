@@ -190,7 +190,7 @@ export class AcpWorkspaceBridge {
 
       // Execution identity belongs to the captured server context. Reject it
       // before either the direct dispatcher or a live SDK tool sees input.
-      if (Object.keys(parsed.arguments ?? {}).some((key) => key.startsWith('__active'))) throw new Error('Caller-owned execution context is forbidden');
+      if (hasForbiddenActiveKey(parsed.arguments)) throw new Error('Caller-owned execution context is forbidden');
 
       if (typeof toolName !== 'string' || !toolName.trim()) {
         this.respond(response, 400, { error: 'Tool name is required' });
@@ -206,15 +206,7 @@ export class AcpWorkspaceBridge {
       let result: unknown;
       if (tool) {
         if (!tool.execute) throw new Error(`Tool "${toolName}" cannot be executed by this bridge`);
-        const toolCallId = randomUUID();
-        this.onToolExecuteStart?.(executionContext.generationRunId ?? this.generationRunId);
-        try {
-          await this.authorizeExecution?.(toolName, this.executionContext.taskId);
-          this.onToolExecute?.(toolName, parsed.arguments ?? {});
-          result = await tool.execute(parsed.arguments ?? {}, { toolCallId, messages: [] });
-        } finally {
-          this.onToolExecuteEnd?.(executionContext.generationRunId ?? this.generationRunId);
-        }
+        result = await this.executeLiveToolWithHooks(toolName, tool.execute, parsed.arguments ?? {}, executionContext);
       } else result = await this.executePermittedTool(toolName, this.scopedArguments(parsed.arguments ?? {}, executionContext));
       this.onToolResult?.(toolName, parsed.arguments ?? {}, result);
       this.respond(response, 200, { result });
@@ -271,7 +263,8 @@ export class AcpWorkspaceBridge {
       if (errorPhaseEmitted) throw error;
       this.hookState.toolErrorCount += 1;
       this.onToolError?.(runId);
-      await this.hookSink?.execute(
+      const publicArgs = Object.fromEntries(Object.entries(args).filter(([key]) => !key.startsWith('__')));
+      const afterError = await this.hookSink?.execute(
         {
           ...event,
           phase: 'error',
@@ -280,8 +273,90 @@ export class AcpWorkspaceBridge {
           toolStatus: 'error',
           toolErrorCount: this.hookState.toolErrorCount,
         },
-        { ...this.hookState },
+        {
+          ...this.hookState,
+          toolInput: publicArgs,
+          toolError: { message: error instanceof Error ? error.message : String(error) },
+        },
       );
+      if (afterError?.toolRecovered && afterError.toolOutput !== undefined) {
+        return unwrapBridgeHookOutput(afterError, undefined);
+      }
+      throw error;
+    } finally {
+      this.onToolExecuteEnd?.(runId);
+    }
+  }
+
+  private async executeLiveToolWithHooks(
+    toolName: string,
+    execute: NonNullable<DomainToolSet[string]['execute']>,
+    rawArgs: Record<string, unknown>,
+    executionContext: AcpWorkspaceExecutionContext,
+  ): Promise<unknown> {
+    const toolCallId = randomUUID();
+    const runId = executionContext.generationRunId ?? this.generationRunId;
+    const effectiveToolName = toolName === 'execute_tool' && typeof rawArgs.name === 'string' ? rawArgs.name : toolName;
+    const rawInnerArgs =
+      toolName === 'execute_tool' && rawArgs.arguments && typeof rawArgs.arguments === 'object' && !Array.isArray(rawArgs.arguments)
+        ? (rawArgs.arguments as Record<string, unknown>)
+        : rawArgs;
+    const event = {
+      boundary: 'tool' as const,
+      phase: 'before' as const,
+      operationId: toolCallId,
+      runId: runId ?? toolCallId,
+      planRevision: 0,
+      projectId: this.activeProjectId,
+      agentId: this.activeAgentId,
+      conversationId: executionContext.conversationId,
+      taskId: executionContext.taskId,
+      signal: executionContext.abortSignal,
+      toolName: effectiveToolName,
+    };
+    this.onToolExecuteStart?.(runId);
+    let errorPhaseEmitted = false;
+    try {
+      await this.authorizeExecution?.(toolName, this.executionContext.taskId);
+      const before = await this.hookSink?.execute(event, { toolInput: rawInnerArgs });
+      const blocked = buildBridgeBlockedResult(before);
+      if (blocked) return blocked;
+      const patchedInner = (before?.toolInput as Record<string, unknown> | undefined) ?? rawInnerArgs;
+      const effectiveArgs = toolName === 'execute_tool' ? { ...rawArgs, arguments: patchedInner } : patchedInner;
+      this.onToolExecute?.(toolName, effectiveArgs);
+      const result = await execute(effectiveArgs, { toolCallId, messages: [] });
+      const failureCode = toolExecutionFailureCode(result);
+      if (failureCode) {
+        errorPhaseEmitted = true;
+        this.hookState.toolErrorCount += 1;
+        this.onToolError?.(runId);
+      }
+      const after = await this.hookSink?.execute(
+        { ...event, phase: failureCode ? 'error' : 'after', toolStatus: failureCode ? 'error' : 'success', toolErrorCount: this.hookState.toolErrorCount },
+        {
+          ...this.hookState,
+          toolInput: patchedInner,
+          toolOutput: { output: result },
+          ...(failureCode ? { toolError: { code: failureCode, message: String((result as { error?: unknown })?.error ?? 'Tool execution failed') } } : {}),
+        },
+      );
+      return unwrapBridgeHookOutput(after, result);
+    } catch (error) {
+      if (!errorPhaseEmitted) {
+        this.hookState.toolErrorCount += 1;
+        this.onToolError?.(runId);
+        const afterError = await this.hookSink?.execute(
+          { ...event, phase: 'error', trigger: 'conversation', toolStatus: 'error', toolErrorCount: this.hookState.toolErrorCount },
+          {
+            ...this.hookState,
+            toolInput: rawInnerArgs,
+            toolError: { message: error instanceof Error ? error.message : String(error) },
+          },
+        );
+        if (afterError?.toolRecovered && afterError.toolOutput !== undefined) {
+          return unwrapBridgeHookOutput(afterError, undefined);
+        }
+      }
       throw error;
     } finally {
       this.onToolExecuteEnd?.(runId);
@@ -306,6 +381,8 @@ export class AcpWorkspaceBridge {
     const before = await this.hookSink?.execute(event, {
       toolInput: publicArgs,
     });
+    const blocked = buildBridgeBlockedResult(before);
+    if (blocked) return blocked;
     const patchedArgs = {
       ...((before?.toolInput as Record<string, unknown> | undefined) ?? publicArgs),
       __activeProjectId: this.activeProjectId,
@@ -325,9 +402,9 @@ export class AcpWorkspaceBridge {
     }
     const after = await this.hookSink?.execute(
       { ...event, phase: failureCode ? 'error' : 'after', toolStatus: failureCode ? 'error' : 'success', toolErrorCount: this.hookState.toolErrorCount },
-      { ...this.hookState, toolOutput: { output: result } },
+      { ...this.hookState, toolInput: publicArgs, toolOutput: { output: result } },
     );
-    return (after?.toolOutput as { output?: unknown } | undefined)?.output ?? result;
+    return unwrapBridgeHookOutput(after, result);
   }
 
   private resolveFilteredTools(): WorkspaceToolSchema[] {
@@ -363,7 +440,7 @@ export class AcpWorkspaceBridge {
       memoryPrincipal: this.executionContext.memoryPrincipal ?? undefined,
     };
     if (definition.group === WORKSPACE_TOOL_GROUP) return this.dispatcher.execute(name, args, undefined, scope);
-    if (definition.execute) return definition.execute(args);
+    if (definition.execute) return definition.execute(args, this.executionContext.abortSignal, scope);
     return this.dispatcher.execute(name, args, undefined, scope);
   }
 
@@ -399,4 +476,39 @@ export class AcpWorkspaceBridge {
     response.writeHead(status, { 'Content-Type': 'application/json' });
     response.end(JSON.stringify(body));
   }
+}
+
+function hasForbiddenActiveKey(value: unknown, depth = 0): boolean {
+  if (depth > 4 || !value || typeof value !== 'object') return false;
+  if (Array.isArray(value)) return value.some((item) => hasForbiddenActiveKey(item, depth + 1));
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (key.startsWith('__active')) return true;
+    if (hasForbiddenActiveKey(entry, depth + 1)) return true;
+  }
+  return false;
+}
+
+function buildBridgeBlockedResult(beforeState: Record<string, unknown> | undefined): Record<string, unknown> | null {
+  if (!beforeState?.toolBlocked || typeof beforeState.toolBlocked !== 'object') return null;
+  const blocked = beforeState.toolBlocked as { reason?: string; hookRef?: string };
+  return {
+    success: false,
+    code: 'HOOK_BLOCKED',
+    error: blocked.reason ?? 'Tool execution blocked by lifecycle hook',
+    ...(blocked.hookRef ? { hookRef: blocked.hookRef } : {}),
+  };
+}
+
+function unwrapBridgeHookOutput(afterState: Record<string, unknown> | undefined, fallback: unknown): unknown {
+  if (!afterState || afterState.toolOutput === undefined) return fallback;
+  if (
+    afterState.toolOutput &&
+    typeof afterState.toolOutput === 'object' &&
+    !Array.isArray(afterState.toolOutput) &&
+    'output' in (afterState.toolOutput as Record<string, unknown>) &&
+    Object.keys(afterState.toolOutput as Record<string, unknown>).length === 1
+  ) {
+    return (afterState.toolOutput as { output: unknown }).output;
+  }
+  return afterState.toolOutput;
 }

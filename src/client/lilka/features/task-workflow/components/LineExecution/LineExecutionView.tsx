@@ -9,6 +9,7 @@ import {
   type TaskLike,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { buildLineExecutionModel, type LineCommentLike, type LineStationDefinition } from '@/client/lilka/features/task-workflow/utils/lineExecutionModel';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './LineExecution.module.css';
 import { LineProgressStrip } from './LineProgressStrip';
 import { StationExecutionBlock } from './StationExecutionBlock';
@@ -85,11 +86,11 @@ export function LineExecutionView({
       />
 
       {promptText || attachments.length > 0 ? (
-        <section className={styles.ioCard} aria-label="Entrada da Line">
+        <section className={styles.ioCard} aria-label={uiText('lines.execution.inputAria')}>
           <header className={styles.ioCardHeader}>
             <span className={styles.ioCardTitle}>
               <Icon name="Play" size="sm" aria-hidden="true" />
-              <span>Entrada da Line</span>
+              <span>{uiText('lines.execution.inputAria')}</span>
             </span>
           </header>
           <div className={styles.ioCardBody}>
@@ -147,12 +148,12 @@ export function LineExecutionView({
         <section
           className={mappedStatus === 'error' ? `${styles.ioCard} ${styles.ioCardError}` : styles.ioCard}
           data-testid="line-task-output"
-          aria-label="Resultado da Line"
+          aria-label={uiText('lines.execution.outputAria')}
         >
           <header className={styles.ioCardHeader}>
             <span className={styles.ioCardTitle}>
               <Icon name={mappedStatus === 'error' ? 'TriangleAlert' : 'Check'} size="sm" aria-hidden="true" />
-              <span>Resultado da Line</span>
+              <span>{uiText('lines.execution.outputAria')}</span>
             </span>
             {mappedStatus ? <StatusChip status={mappedStatus} /> : null}
           </header>

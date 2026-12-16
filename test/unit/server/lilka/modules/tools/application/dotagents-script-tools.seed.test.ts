@@ -71,7 +71,13 @@ describe('DotAgents script tool seeds (TS-first)', () => {
       'delete_line',
       'link_line_to_project',
       'unlink_line_from_project',
-      'list_steps',
+      'list_stations',
+      'create_station',
+      'create_parallel_station',
+      'add_parallel_station',
+      'set_station_sub_line',
+      'update_station',
+      'delete_station',
       'list_hook_packs',
       'create_hook_pack',
       'save_hook_pack_source',
@@ -90,7 +96,7 @@ describe('DotAgents script tool seeds (TS-first)', () => {
       expect(harnessSlugs.has(expected)).toBe(true);
     }
 
-    // Legacy agency slugs must not be seeded anymore
+    // Legacy agency & step slugs must not be seeded anymore
     const allSlugs = new Set(DOTAGENTS_SCRIPT_TOOLS.map((tool) => tool.slug));
     for (const retired of [
       'list_agencies',
@@ -100,6 +106,13 @@ describe('DotAgents script tool seeds (TS-first)', () => {
       'delete_agency',
       'link_agency_to_project',
       'list_tasks_by_agency',
+      'list_steps',
+      'create_step',
+      'create_parallel_step',
+      'add_parallel_step',
+      'set_step_sub_agency',
+      'update_step',
+      'delete_step',
     ]) {
       expect(allSlugs.has(retired)).toBe(false);
     }

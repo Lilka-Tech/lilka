@@ -24,7 +24,6 @@ import { QueryAgenciesByIdsUseCase } from './domain/use-cases/query-agencies-by-
 import { QueryAgencyByIdUseCase } from './domain/use-cases/query-agency-by-id.use-case';
 import { UpdateAgencyUseCase } from './domain/use-cases/update-agency.use-case';
 import { LineRouter } from './inbound/routers/line.router';
-import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
 
 @Module({
   imports: [
@@ -49,7 +48,6 @@ import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
     ImportMarketplacePackageUseCase,
     CopyAgencyToProjectUseCase,
     PublishAgencyCloudArtifactUseCase,
-    SystemAgenciesSeed,
   ],
   exports: [
     AgencyCoreModule,
@@ -60,7 +58,6 @@ import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
     UpdateAgencyUseCase,
     DeleteAgencyUseCase,
     CopyAgencyToProjectUseCase,
-    SystemAgenciesSeed,
   ],
 })
 export class AgencyModule {}

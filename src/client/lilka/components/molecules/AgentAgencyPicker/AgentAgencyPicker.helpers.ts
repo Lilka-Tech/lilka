@@ -74,7 +74,7 @@ export function isBuiltInChatAgent(agent: { name: string }): boolean {
 }
 
 export function displayChatAgentName(name: string | null | undefined): string {
-  if (!name) return 'lilkagent';
-  if (name.toLowerCase() === 'lilkagent') return 'lilkagent';
-  return GENERAL_ASSISTANT_AGENT_NAMES.some((candidate) => candidate.toLowerCase() === name.toLowerCase()) ? 'lilkagent' : name;
+  if (!name) return 'Lil K-agent';
+  if (name.toLowerCase() === 'lilkagent') return 'Lil K-agent';
+  return GENERAL_ASSISTANT_AGENT_NAMES.some((candidate) => candidate.toLowerCase() === name.toLowerCase()) ? 'Lil K-agent' : name;
 }

@@ -1,3 +1,45 @@
+.contextHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+}
+
+.contextSource {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--lk-fg-2);
+}
+
+.contextIcon {
+  flex-shrink: 0;
+  color: var(--lk-accent);
+}
+
+.contextPath {
+  font-family: var(--lk-ff-mono);
+  font-size: 11px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contextQuote {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--lk-fg-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .select {
   width: 100%;
   height: 30px;
@@ -42,6 +84,11 @@
   outline: none;
 }
 
+.textarea:focus {
+  border-color: var(--lk-accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--lk-accent) 18%, transparent);
+}
+
 .iconButton {
   display: inline-grid;
   place-items: center;
@@ -55,6 +102,16 @@
   color: var(--lk-fg-2);
 }
 
+.iconButton:hover:not(:disabled) {
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+}
+
+.iconButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .deleteButton {
   border-color: color-mix(in oklab, var(--lk-err) 35%, var(--lk-border));
   color: var(--lk-err);
@@ -62,7 +119,19 @@
 
 .submitButton {
   border: 1px solid transparent;
+  background: var(--lk-accent);
   color: var(--lk-on-accent, white);
+}
+
+.submitButton:hover:not(:disabled) {
+  background: var(--lk-accent);
+  color: var(--lk-on-accent, white);
+  filter: brightness(1.06);
+}
+
+.submitButton:disabled {
+  background: color-mix(in oklab, var(--lk-accent) 30%, var(--lk-bg-3));
+  opacity: 0.6;
 }
 
 .footer {

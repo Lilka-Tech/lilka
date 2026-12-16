@@ -217,6 +217,13 @@ export function DefaultCommandPaletteCommands() {
     };
     return [
       {
+        id: 'nav.home',
+        label: uiText('commandPalette.nav.home'),
+        group: uiText('commandPalette.group.navigate'),
+        icon: 'Agents',
+        run: go(projectsHubPath('home'), 'projects'),
+      },
+      {
         id: 'nav.projects',
         label: uiText('commandPalette.nav.projects'),
         group: uiText('commandPalette.group.navigate'),

@@ -55,7 +55,7 @@ export type GitMarketplaceCatalogEntry = {
   id: string;
   name: string;
   description: string;
-  type: 'agent' | 'agency' | 'skill' | 'plugin' | 'theme' | 'iconTheme' | 'tool' | 'toolPack' | 'hook';
+  type: 'agent' | 'line' | 'skill' | 'plugin' | 'theme' | 'iconTheme' | 'tool' | 'toolPack' | 'hook';
   version: string;
   downloads: number;
   tags: string[];
@@ -267,7 +267,7 @@ export function toAgencyCatalogMarketItems(entries: AgencyCatalogEntry[], _local
     sellerId: entry.publisherId,
     sellerName: sourceLabel(entry.publisherId),
     sellerAvatarUrl: null,
-    type: entry.type === 'agent' ? 'agent' : 'agency',
+    type: entry.type === 'agent' ? 'agent' : 'line',
     title: entry.name,
     description: entry.description,
     tags: entry.tags.slice(0, 10),

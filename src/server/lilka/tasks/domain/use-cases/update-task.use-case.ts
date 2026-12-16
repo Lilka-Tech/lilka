@@ -38,7 +38,7 @@ export class UpdateTaskUseCase {
               .catch(() => {});
           if (task.projectId && task.agencyId) {
             this.fireAgencyTaskCompleteTrigger
-              ?.execute(task.projectId, task.agencyId, `Task ${task.id} from agency ${task.agencyId} completed.`, task.id)
+              ?.execute(task.projectId, task.agencyId, `Task ${task.id} from line ${task.agencyId} completed.`, task.id)
               .catch(() => {});
           }
         }

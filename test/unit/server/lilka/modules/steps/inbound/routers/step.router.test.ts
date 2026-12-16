@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import { toStepPagedListResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
-import { StepRouter } from '@/server/lilka/steps/inbound/routers/step.router';
+import { StationRouter } from '@/server/lilka/steps/inbound/routers/station.router';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
-describe('StepRouter', () => {
-  it('delegates querySteps to use-case', async () => {
+describe('StationRouter', () => {
+  it('delegates queryStations to use-case', async () => {
     const result = {
       data: [
         {
@@ -18,7 +18,7 @@ describe('StepRouter', () => {
       total: 1,
     } as any;
 
-    const router = new StepRouter(
+    const router = new StationRouter(
       createPinoLoggerMock() as any,
       { execute: async () => result } as any, // queryStepsUseCase
       { execute: async () => null } as any, // queryStepByIdUseCase
@@ -29,7 +29,7 @@ describe('StepRouter', () => {
       { execute: async () => ({ updatedAgentIds: [] }) } as any, // applyModelConfigToAgencyAgentsUseCase
     );
 
-    const output = await router.querySteps();
+    const output = await router.queryStations();
     expect(output).toEqual(toStepPagedListResponse(result));
   });
 });

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T02:17:15.541Z",
+  "version": 105,
+  "commit": "c1ae812c896c092221e28b637b43c0cfbc65454e",
+  "entries": [
+    {
+      "id": "content-pipeline",
+      "name": "Content Pipeline Line",
+      "description": "A generic two-step line that researches a topic and delivers structured content.",
+      "type": "line",
+      "digest": "sha256:33f9d540e03de635248f2ff2ff7f902b7a8307c6e194d39314a29de9b50001fb",
+      "version": "1.0.0",
+      "downloads": 0,
+      "tags": [
+        "starter",
+        "line",
+        "workflow",
+        "content"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka",
+        "ref": "0000000000000000000000000000000000000000",
+        "path": "src/assets/marketplace/packages/free/lines/content-pipeline",
+        "format": "auto"
+      }
+    },
+    {
+      "id": "task-development",
+      "name": "Task Development Line",
+      "description": "A context-first delivery line with planning, implementation, and a review gate that returns inconsistencies to planning.",
+      "type": "line",
+      "digest": "sha256:b5c33816f02d9515b3aaa1d92dfd3562f9d0fedb1fd99f6ded43594880574919",
+      "version": "1.0.1",
+      "downloads": 0,
+      "tags": [
+        "starter",
+        "line",
+        "workflow",
+        "development"
+      ],
+      "publishedAt": "2026-08-29T00:00:00.000Z",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka",
+        "ref": "0000000000000000000000000000000000000000",
+        "path": "src/assets/marketplace/packages/free/lines/task-development",
+        "format": "auto"
+      }
+    }
+  ]
+}

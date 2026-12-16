@@ -15,7 +15,7 @@ describe('Marketplace installation ledger', () => {
       },
     };
     const router = new MarketplaceCatalogRouter({} as never, {} as never, repository as never);
-    const artifactTypes = ['agent', 'agency', 'skill', 'plugin', 'theme', 'iconTheme', 'tool', 'toolPack'] as const;
+    const artifactTypes = ['agent', 'line', 'skill', 'plugin', 'theme', 'iconTheme', 'tool', 'toolPack'] as const;
 
     for (const artifactType of artifactTypes) {
       await router.recordMarketplaceInstallation({
@@ -30,8 +30,8 @@ describe('Marketplace installation ledger', () => {
     }
     await router.recordMarketplaceInstallation({
       catalog: 'public',
-      artifactType: 'agency',
-      catalogId: 'agency-listing',
+      artifactType: 'line',
+      catalogId: 'line-listing',
       version: '0.9.0',
       digest: 'sha256:downgraded',
       projectId: 'project-1',
@@ -39,7 +39,7 @@ describe('Marketplace installation ledger', () => {
     });
 
     expect(rows).toHaveLength(artifactTypes.length);
-    expect(rows.find((row) => row.artifactType === 'agency')).toMatchObject({
+    expect(rows.find((row) => row.artifactType === 'line')).toMatchObject({
       version: '0.9.0',
       digest: 'downgraded',
       projectScope: 'project-1',

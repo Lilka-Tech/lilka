@@ -880,8 +880,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
     'The browser blocked automatic copying. Select the JSON in the panel and copy it manually.',
   'console.loading.the.agency.and.its.steps.to.build.the.1e96b2': 'Loading the line and its steps to build the snapshot.',
   'console.could.not.build.the.snapshot.984720': 'Could not build the snapshot',
-  'console.the.agency.or.its.steps.did.not.respond.close.7442f6':
-    'The line or its steps did not respond. Close the panel and reopen the line to try again.',
+  'console.the.agency.or.its.steps.did.not.respond.close.7442f6': 'The line or its steps did not respond. Close the panel and reopen the line to try again.',
   'console.run.completed.b70deb': 'Run completed',
   'console.run.completed.with.an.error.ea8413': 'Run completed with an error',
   'console.waiting.for.run.events.0f7362': 'Waiting for run events',
@@ -907,8 +906,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'console.the.list.shows.agency.configuration.versions.for.comparison.and.37ff35':
     'The list shows line configuration versions for comparison and restoration.',
   'console.could.not.load.versions.daf23d': 'Could not load versions',
-  'console.refresh.the.timeline.before.comparing.or.reverting.this.agency.47270d':
-    "Refresh the timeline before comparing or reverting this line's snapshots.",
+  'console.refresh.the.timeline.before.comparing.or.reverting.this.agency.47270d': "Refresh the timeline before comparing or reverting this line's snapshots.",
   'console.no.saved.versions.52fffb': 'No saved versions',
   'console.use.save.new.version.to.save.the.agency.s.fc240c': "Use Save new version to save the line's current configuration.",
   'console.unlabeled.version.cd4bff': 'Unlabeled version',
@@ -1015,8 +1013,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'console.loading.this.agent.s.runs.including.tasks.linked.to.44741f': "Loading this agent's runs, including tasks linked to its steps.",
   'console.no.runs.for.this.agent.5f221e': 'No runs for this agent',
   'console.when.this.agent.runs.a.conversation.or.task.its.436d53': 'When this agent runs a conversation or task, its history appears here.',
-  'console.the.agency.list.did.not.load.runs.are.still.b9a9bf':
-    'The line list did not load. Runs are still visible, but some names may appear as not loaded.',
+  'console.the.agency.list.did.not.load.runs.are.still.b9a9bf': 'The line list did not load. Runs are still visible, but some names may appear as not loaded.',
   'console.duration.92fabe': 'Duration',
   'console.agency.not.loaded.1a2b1a': 'Line not loaded',
   'console.pending.changes.81e965': 'pending changes',
@@ -1297,7 +1294,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
     'This package exceeds the preview detail limit; the displayed workflow is incomplete.',
   'console.sample.input.c954cf': 'Sample input:',
   'console.the.author.did.not.provide.a.public.input.and.8cfb80': 'The author did not provide a public input and output example.',
-  'console.agency.bb858c': 'line',
+  'console.agency.bb858c': 'Line',
   'console.icons.dbc999': 'icons',
   'console.open.the.preview.to.inspect.the.steps.declared.by.66b110': 'Open the preview to inspect the steps declared by the author.',
   'console.installs.0853da': 'installs',
@@ -1974,7 +1971,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
     'Principal injection uses user and project toggles; hooks control additional memory retrieval.',
   'memories.project.memory.98a4a4': 'Project memory',
   'memories.owned.by.the.project.stored.in.lilka.memory.and.87c528':
-    'Owned by the project · SQLite is the source of truth; shared wiki copies sync via `.agents/memory` when Harness sharing is on.',
+    'Owned by the project · SQLite is the source of truth; shared wiki copies sync via `.agents/memories` when Harness sharing is on.',
   'projects.opening.project.work.cf42c4': 'Opening project Work.',
   'projects.opening.project.harness.e6f0ca': 'Opening project Harness.',
   'projects.loading.project.and.shared.harness.f4d531': 'Loading project and shared Harness.',
@@ -2159,7 +2156,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'projects.add.a.description.in.settings.to.clarify.this.project.b2d513': "Add a description in Settings to clarify this project's purpose.",
   'projects.local.project.f4c40d': 'Local project',
   'projects.affects.this.project.ab301e': 'Affects this project',
-  'projects.tasks.and.runs.1c0514': 'Tasks and runs',
+  'projects.tasks.and.runs.1c0514': 'Tasks',
   'projects.prompts.commands.skills.and.model.requirements.e6e6aa': 'Prompts, commands, skills and model requirements',
   'projects.provider.and.model.metadata.name.endpoint.and.authentication.requirements.4b8e81':
     'Provider and model metadata: name, endpoint and authentication requirements',
@@ -2301,8 +2298,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'task-workflow.run.short': 'Run',
   'task-workflow.run.and.add.short': 'Run and add another',
   'task-workflow.run.locally.short': 'Run locally',
-  'task-workflow.can.be.left.empty.the.task.will.start.with.925d29':
-    'Can be left empty; the task will start with the context of the line and selected column.',
+  'task-workflow.can.be.left.empty.the.task.will.start.with.925d29': 'Can be left empty; the task will start with the context of the line and selected column.',
   'task-workflow.configure.execution.and.attachments.a0b790': 'Configure execution and attachments',
   'task-workflow.execution.and.attachments.2a72cd': 'Execution and attachments',
   'task-workflow.hide.bases.e18a86': 'Hide bases',

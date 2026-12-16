@@ -234,7 +234,7 @@ function DotAgentsToolPackEditor({
                     <Inline align="center" gap={6} wrap>
                       <strong className={`lk-mono ${styles.cardTitle}`}>{toolLabel}</strong>
                       <Chip className="lk-mono">{String(def.runtime ?? 'sandbox')}</Chip>
-                      {tool.linkKind === 'reexport' ? <Chip tone="ok">re-export</Chip> : null}
+                      {tool.linkKind === 'reexport' ? <Chip tone="ok">{uiText('tools.dotagents.reexportBadge')}</Chip> : null}
                     </Inline>
                     <div className={styles.muted}>{String(def.description ?? '')}</div>
                   </div>

@@ -1,4 +1,4 @@
-export type ListingType = 'agent' | 'agency' | 'skill' | 'plugin' | 'theme' | 'iconTheme' | 'tool' | 'toolPack' | 'hook';
+export type ListingType = 'agent' | 'line' | 'skill' | 'plugin' | 'theme' | 'iconTheme' | 'tool' | 'toolPack' | 'hook';
 
 export interface ListingSummary {
   id: string;

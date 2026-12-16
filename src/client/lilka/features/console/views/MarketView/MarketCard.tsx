@@ -59,7 +59,7 @@ export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps
   return (
     <article className={styles.card} aria-label={uiText('console.marketplace.item.12f59d', { value0: item.title })}>
       <div className={styles.header}>
-        <Chip tone={item.type === 'agency' ? 'accent' : 'default'} leftIcon={<Icon name={kindIcon(item.type)} size="sm" />} className={styles.typeChip}>
+        <Chip tone={item.type === 'line' ? 'accent' : 'default'} leftIcon={<Icon name={kindIcon(item.type)} size="sm" />} className={styles.typeChip}>
           {kindLabel(item.type)}
         </Chip>
         <div className={styles.spacer} />
@@ -81,7 +81,7 @@ export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps
       >
         {item.description}
       </div>
-      {!compact && item.type === 'agency' && (
+      {!compact && item.type === 'line' && (
         <Panel as="div" tone="muted" radius={6} className={styles.panelNote}>
           <Text as="span" size={11} tone="muted">
             {uiText('console.open.the.preview.to.inspect.the.steps.declared.by.66b110')}

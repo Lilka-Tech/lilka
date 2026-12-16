@@ -87,7 +87,7 @@ import { PromptDirectiveResolverService } from '../services/prompt-directive-res
 import { StableAgentLifecycle } from '../services/stable-agent-lifecycle';
 import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
 import { routerStreamIdleTimeout, StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
-import { mergePersistableStreamParts, narrativePartText } from '../services/stream-part-coalescence';
+import { isEphemeralStreamPartType, isNonJournaledStreamPartType, mergePersistableStreamParts, narrativePartText } from '../services/stream-part-coalescence';
 import { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 import type { StartConversationGenerationInput } from '../types/closed-conversation-execution.types';
@@ -403,7 +403,7 @@ export class GenerateConversationStreamUseCase {
 
     // Reset idle timers on every chat message (not agency/task executions)
     if (conversation.kind !== ConversationKind.AGENCY) {
-      this.resetIdleTimers();
+      this.resetIdleTimers(projectId);
     }
 
     const isContinuation = Boolean(input.continueGeneration);
@@ -476,6 +476,27 @@ export class GenerateConversationStreamUseCase {
     };
 
     const systemPrompt = agent.systemPrompt ?? undefined;
+
+    // Editing a past user message resends an edited prompt: supersede that
+    // message and everything after it BEFORE loading active context history so
+    // the model never receives stale superseded messages.
+    if (input.editFromMessageId && conversationId) {
+      try {
+        const editAnchor = await this.messagesRepository.findContextMessageById(input.editFromMessageId, contextOwner);
+        if (editAnchor.conversationId === conversationId) {
+          const superseded = await this.messagesRepository.deleteConversationMessagesFrom(editAnchor);
+          this.logger.info(`Edit truncation superseded ${superseded} message(s) from ${input.editFromMessageId} in ${conversationId}`);
+        }
+      } catch (error) {
+        this.logger.warn(
+          {
+            error: error instanceof Error ? error.message : String(error),
+            editFromMessageId: input.editFromMessageId,
+          },
+          'Edit truncation skipped: anchor message not found',
+        );
+      }
+    }
 
     const activeContextHistory = await this.messagesRepository.findContextHistoryByConversationId(conversationId, contextOwner);
     const recoveryAnchor = input.resumeUserMessageId ? activeContextHistory.findIndex((message) => message.id === input.resumeUserMessageId) : -1;
@@ -567,9 +588,9 @@ export class GenerateConversationStreamUseCase {
     let sessionContext: string | null = null;
     const capturedContextPlan = input.deliveryRecovery
       ? recoverySnapshot!.capturedContextPlan
-      : projectId && conversation.kind !== ConversationKind.AGENCY
+      : conversation.kind !== ConversationKind.AGENCY
         ? await this.contextHooks?.capture({
-            projectId,
+            projectId: projectId ?? undefined,
             agentId: input.agentId,
             conversationId,
             generationRunId,
@@ -609,27 +630,6 @@ export class GenerateConversationStreamUseCase {
           actionPath: input.hookActionPath,
         },
       });
-    }
-    // Editing a past user message resends an edited prompt: supersede that
-    // message and everything after it (marks them context-excluded/superseded)
-    // so the conversation is effectively truncated to just before the edit,
-    // then a fresh user message + generation continue from there.
-    if (input.editFromMessageId && conversationId) {
-      try {
-        const editAnchor = await this.messagesRepository.findContextMessageById(input.editFromMessageId, contextOwner);
-        if (editAnchor.conversationId === conversationId) {
-          const superseded = await this.messagesRepository.deleteConversationMessagesFrom(editAnchor);
-          this.logger.info(`Edit truncation superseded ${superseded} message(s) from ${input.editFromMessageId} in ${conversationId}`);
-        }
-      } catch (error) {
-        this.logger.warn(
-          {
-            error: error instanceof Error ? error.message : String(error),
-            editFromMessageId: input.editFromMessageId,
-          },
-          'Edit truncation skipped: anchor message not found',
-        );
-      }
     }
     const userMessage =
       resumedUser ??
@@ -795,10 +795,10 @@ export class GenerateConversationStreamUseCase {
             await startJournalAttempt(index + 1, entry.type, entry.type === 'model' ? entry.entity.id : entry.entity.name);
 
             if (entry.type === 'acp') {
-              if (input.warmSessionId && projectId) {
+              if (input.warmSessionId) {
                 try {
                   const borrowed = await this.acpWarmSession.acquireProvider(input.warmSessionId, entry.id, {
-                    projectId,
+                    projectId: projectId ?? null,
                     conversationId,
                     agentId: agent.id,
                     workspaceCwd: effectiveContext?.currentPath,
@@ -984,8 +984,11 @@ export class GenerateConversationStreamUseCase {
             });
             const onStreamChunk = async (chunk: MessageStreamChunk) => {
               observedMetrics.capture(chunk);
-              if (transcriptRetention && conversationTrace) transcriptRetention.append(observedStreamParts, chunk as StoredStreamPart);
-              else runRetention.append(observedStreamParts, chunk as StoredStreamPart);
+              if (isNonJournaledStreamPartType(chunk.type)) return chunk;
+              if (!isEphemeralStreamPartType(chunk.type)) {
+                if (transcriptRetention && conversationTrace) transcriptRetention.append(observedStreamParts, chunk as StoredStreamPart);
+                else runRetention.append(observedStreamParts, chunk as StoredStreamPart);
+              }
               const journaled = await journalState.buffer?.append(chunk);
               if (this.shouldTrackPartialStreamPart(chunk)) {
                 if (transcriptRetention && conversationTrace) transcriptRetention.append(partialStreamParts, chunk as StoredStreamPart);
@@ -1236,7 +1239,7 @@ export class GenerateConversationStreamUseCase {
 
       this.fireAgentResponseCompleteTriggers(conversationId, conversation.projectId ?? input.projectId);
       if (conversation.kind !== ConversationKind.AGENCY) {
-        this.resetIdleTimers();
+        this.resetIdleTimers(projectId);
       }
 
       await this.conversationService.touch(conversationId);
@@ -1668,12 +1671,16 @@ export class GenerateConversationStreamUseCase {
     }
   }
 
-  private resetIdleTimers(): void {
+  private resetIdleTimers(projectId?: string | null): void {
     try {
       const idleTimerRegistry = this.moduleRef.get(IdleTimerRegistryContract, {
         strict: false,
       });
-      idleTimerRegistry.resetAll();
+      if (projectId && typeof idleTimerRegistry.resetForProject === 'function') {
+        idleTimerRegistry.resetForProject(projectId);
+      } else {
+        idleTimerRegistry.resetAll();
+      }
     } catch {
       // Idle timer registry not available — skip silently
     }

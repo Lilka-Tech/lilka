@@ -2,7 +2,7 @@
 id: 11111111-1111-4111-8111-111111111101
 title: "Showcase completo: Think, Tool Calls, Code Mode, Prompt e Checkpoint"
 created_at: 2026-12-12T20:00:07.000Z
-updated_at: 2026-12-15T15:43:46.010Z
+updated_at: 2026-12-16T16:09:30.264Z
 ---
 
 # Showcase completo: Think, Tool Calls, Code Mode, Prompt e Checkpoint

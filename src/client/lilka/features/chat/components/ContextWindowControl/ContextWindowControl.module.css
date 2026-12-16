@@ -26,7 +26,7 @@
   position: absolute;
   inset: 4px;
   border-radius: 50%;
-  background: var(--lk-panel);
+  background: var(--lk-panel-solid);
 }
 
 .dialog {
@@ -37,8 +37,8 @@
   z-index: var(--lk-z-dropdown);
   border: 1px solid var(--lk-border-strong);
   border-radius: 12px;
-  background: var(--lk-panel);
-  box-shadow: var(--lk-sh-4);
+  background: var(--lk-panel-solid);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
   overflow: hidden;
 }
 
@@ -68,7 +68,7 @@
   padding: 7px 9px;
   border-radius: 7px;
   border: 1px solid var(--lk-border);
-  background: var(--lk-bg-2);
+  background: var(--lk-bg-2-solid);
   color: var(--lk-fg);
   font-size: 12px;
   font-family: inherit;

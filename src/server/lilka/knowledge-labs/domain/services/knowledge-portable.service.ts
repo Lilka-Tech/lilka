@@ -1,11 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource } from 'typeorm';
 import { z } from 'zod';
 import { PortableHistorySanitizer } from '@/server/lilka/harness/history/portable-history-sanitizer.service';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
+import { DOTAGENTS_LAYOUT, migrateDotAgentsPluralDirs } from '@/server/shared/dotagents';
 import { KnowledgeSourceStatus } from '@/server/shared/enums/knowledge-labs/knowledge-source-status.enum';
 import { KnowledgeSourceType } from '@/server/shared/enums/knowledge-labs/knowledge-source-type.enum';
 import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
@@ -58,9 +59,11 @@ const keyOf = (document: Pick<Document, 'kind' | 'ref'>) => `${document.kind}:${
 const digest = (document: Document | undefined | null): string | null =>
   document ? createHash('sha256').update(JSON.stringify(document)).digest('hex') : null;
 
+const KNOWLEDGE_PORTABLE_FILE_PATTERN = new RegExp(`^${DOTAGENTS_LAYOUT.knowledgeDir}/(lab|source)-[a-f0-9-]+\\.json$`);
+
 /** Called under the portable root's inter-process lock. Databases and indexes remain private. */
 @Injectable()
-export class KnowledgePortableService {
+export class KnowledgePortableService implements OnModuleInit {
   private readonly filesystem = new PortableFilesystem();
   private readonly metadataSafety = new PortableHistorySanitizer();
   constructor(
@@ -69,6 +72,25 @@ export class KnowledgePortableService {
     @Inject(ProcessKnowledgeSourceUseCase) private readonly processing: ProcessKnowledgeSourceUseCase,
     @Inject(RemoveKnowledgeSourceUseCase) private readonly removal: RemoveKnowledgeSourceUseCase,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    await this.migrateUploadUris().catch(() => undefined);
+  }
+
+  private async migrateUploadUris(): Promise<void> {
+    if (!this.database?.isInitialized) return;
+    const hasLegacy = await this.database
+      .query(
+        "SELECT 1 FROM knowledge_source_entity WHERE instr(uri, '/.agents/knowledge/uploads/') > 0 OR instr(uri, '\\.agents\\knowledge\\uploads\\') > 0 LIMIT 1",
+      )
+      .catch(() => [] as unknown[]);
+    if (!hasLegacy.length) return;
+    await runSerializedTransaction(this.database, async (manager) => {
+      await manager.query(
+        "UPDATE knowledge_source_entity SET uri = replace(replace(uri, '/.agents/knowledge/uploads/', '/.agents/knowledges/uploads/'), '\\.agents\\knowledge\\uploads\\', '\\.agents\\knowledges\\uploads\\') WHERE instr(uri, '/.agents/knowledge/uploads/') > 0 OR instr(uri, '\\.agents\\knowledge\\uploads\\') > 0",
+      );
+    });
+  }
 
   sync(projectId: string, portableRoot: string): Promise<void> {
     return serializeDataSourceWrite(this.database, () => {
@@ -127,17 +149,19 @@ export class KnowledgePortableService {
   }
 
   private async reconcile(projectId: string, portableRoot: string): Promise<void> {
+    await migrateDotAgentsPluralDirs(portableRoot);
+    await this.migrateUploadUris();
     const privateRoot = join(resolveLilkaDataDirectory(), 'knowledge-sharing');
     const statePath = `${projectId}.json`;
     await this.filesystem.ensureRoot(privateRoot);
     const state = await this.readState(projectId);
     const local = await this.localDocuments(projectId as UUID, state);
     const remote = new Map<string, Document>();
-    const paths = await this.filesystem.list(portableRoot, 'knowledge').catch((error: NodeJS.ErrnoException) => {
+    const paths = await this.filesystem.list(portableRoot, DOTAGENTS_LAYOUT.knowledgeDir).catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return [];
       throw error;
     });
-    for (const path of paths.filter((value) => /^knowledge\/(lab|source)-[a-f0-9-]+\.json$/.test(value))) {
+    for (const path of paths.filter((value) => KNOWLEDGE_PORTABLE_FILE_PATTERN.test(value))) {
       const document = documentSchema.parse(JSON.parse(await this.filesystem.readText(portableRoot, path)));
       if (path !== this.path(document)) throw new Error(`Knowledge document identity does not match its path: ${path}`);
       remote.set(keyOf(document), document);
@@ -179,7 +203,7 @@ export class KnowledgePortableService {
   }
 
   private path(document: Pick<Document, 'kind' | 'ref'>): string {
-    return `knowledge/${document.kind}-${document.ref}.json`;
+    return `${DOTAGENTS_LAYOUT.knowledgeDir}/${document.kind}-${document.ref}.json`;
   }
 
   private async localDocuments(projectId: UUID, state: State): Promise<Map<string, Document>> {

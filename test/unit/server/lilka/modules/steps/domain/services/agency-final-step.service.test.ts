@@ -19,7 +19,7 @@ describe('AgencyFinalStepService', () => {
     const fail = await service.ensureFailStep('agency' as never);
     expect(final.name).toBe('Completed');
     expect(fail.name).toBe('Failed');
-    expect(final.description).toContain('Agency terminal step');
+    expect(final.description).toContain('Line terminal station');
     expect(final.description).toContain('cancelado, concluído, or falha');
     expect(service.classifyTerminalStep({ name: 'Finalizado', stepKind: 'normal' })).toBe('final');
     expect(service.classifyTerminalStep({ name: 'Falha', stepKind: 'normal' })).toBe('fail');

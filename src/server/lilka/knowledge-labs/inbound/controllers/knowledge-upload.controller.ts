@@ -9,6 +9,7 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { FastifyInstance } from 'fastify';
 import { DataSource } from 'typeorm';
+import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents';
 import { KnowledgeSourceType } from '@/server/shared/enums/knowledge-labs/knowledge-source-type.enum';
 import { HARNESS_DIRECTORY_NAME } from '@/server/shared/schemas/harness-git.schema';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -139,7 +140,7 @@ export class KnowledgeUploadController implements OnModuleInit {
         return reply.status(403).send({ error: 'Project ownership is required for managed uploads' });
       const projectRoot = await realpath(rows[0].localFolderPath);
       let uploadDir = projectRoot;
-      for (const segment of [HARNESS_DIRECTORY_NAME, 'knowledge', 'uploads', labId]) {
+      for (const segment of [HARNESS_DIRECTORY_NAME, DOTAGENTS_LAYOUT.knowledgeDir, 'uploads', labId]) {
         const next = resolve(uploadDir, segment);
         await mkdir(next, { recursive: true });
         uploadDir = await realpath(next);

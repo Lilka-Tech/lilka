@@ -72,7 +72,7 @@ export class WorktreeRouter {
       projectId: string;
       selection: Parameters<WorktreeService['queryChanges']>[1];
       repositoryPath?: string;
-      comparison?: { baseBranch: string; headBranch: string };
+      comparison?: Parameters<WorktreeService['queryChanges']>[3];
     },
   ) {
     return this.worktrees.queryChanges(input.projectId, input.selection, input.repositoryPath, input.comparison);

@@ -36,6 +36,7 @@ import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationP
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { A2uiPartHost } from '@/client/lilka/features/chat/components/A2uiPart/A2uiPartHost';
+import { ConfigCardPreview, parseConfigRenderMarker } from '@/client/lilka/features/chat/components/ConfigCardPreview';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { CognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import { conversationMessageIdentity, sentConversationMessages } from '@/client/lilka/utils/conversation-message';
@@ -51,7 +52,6 @@ import type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
 import styles from './AgentMsg.module.css';
 import { buildProtectedToolCallModel } from './agent-ui.adapter';
 import { CodeModeHtmlPreview, parseHtmlRenderMarker } from './CodeModeHtmlPreview';
-import { ConfigCardPreview, parseConfigRenderMarker } from './ConfigCardPreview';
 import { DelegationCardPreview, parseDelegationRenderMarker } from './DelegationCardPreview';
 import {
   coalesceActionSurfaceText,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { buildMemoryTaskAction, DotAgentsMemoryTaskExecutorService } from '@/server/lilka/messages/domain/services/dotagents-memory-task-executor.service';
+import { buildMemoryTaskAction, DotAgentsMemoryTaskExecutorService } from '@/server/lilka/messages/outbound/adapters/dotagents-memory-task-executor.service';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 
@@ -12,7 +12,7 @@ describe('buildMemoryTaskAction', () => {
         action: 'run_agent_task',
         modelTier: 'system1',
         prompt: 'Extract durable facts from this turn.',
-        outputs: { project_scope: '.agents/memory/facts/2026-12-08-caleul.md' },
+        outputs: { project_scope: '.agents/memories/facts/2026-12-08-caleul.md' },
       },
       agentId: 'agent-1',
       engineSource: 'conversation',
@@ -25,7 +25,7 @@ describe('buildMemoryTaskAction', () => {
     expect(action?.config.engineSource).toBe('conversation');
     expect(action?.config.inputTemplate).toContain('Extract durable facts from this turn.');
     expect(action?.config.inputTemplate).toContain('Model tier: ollama/qwen3');
-    expect(action?.config.inputTemplate).toContain('project_scope: .agents/memory/facts/2026-12-08-caleul.md');
+    expect(action?.config.inputTemplate).toContain('project_scope: .agents/memories/facts/2026-12-08-caleul.md');
     expect(action?.id).toBe('dotagents:extractor');
   });
 

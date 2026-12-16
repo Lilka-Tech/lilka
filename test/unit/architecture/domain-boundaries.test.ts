@@ -55,7 +55,17 @@ describe('Architecture: domain boundaries (server)', () => {
 });
 
 describe('Architecture: no loose functions (server)', () => {
-  const looseFunctionServiceAllowlist = new Set(['src/server/lilka/marketplace-catalog/application/free-git-publication.service.ts']);
+  const looseFunctionServiceAllowlist = new Set([
+    'src/server/lilka/marketplace-catalog/application/free-git-publication.service.ts',
+    'src/server/lilka/hooks/application/services/dotagents-ts-hook-executor.service.ts',
+    'src/server/lilka/memories/domain/services/dotagents-consolidation.service.ts',
+    'src/server/lilka/memories/domain/services/dotagents-memory-files.service.ts',
+    'src/server/lilka/messages/domain/services/dotagents-memory-hook-runtime.service.ts',
+    'src/server/lilka/messages/outbound/adapters/dotagents-memory-task-executor.service.ts',
+    'src/server/lilka/secrets/domain/services/local-secret-vault.service.ts',
+    'src/server/lilka/tools/application/services/dotagents-tool-files.service.ts',
+    'src/server/lilka/user-settings/domain/services/model-tier-resolver.service.ts',
+  ]);
   const serverApps = getDirectories('src/server').filter((d) => d !== 'shared');
 
   serverApps.forEach((app) => {

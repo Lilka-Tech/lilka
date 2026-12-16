@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -177,5 +178,13 @@ export default defineToolPack({ slug: 'ops', name: 'Ops', description: 'Ops tool
 
     const bulk = await service.cloneAllGlobalToolsToProject({ projectId, overwriteExisting: false });
     expect(bulk.files).toBe(0);
+
+    // Zero .sdk/, node_modules/, or tsconfig.json created in user or project .agents/
+    expect(existsSync(join(sandbox, 'agents', '.sdk'))).toBe(false);
+    expect(existsSync(join(sandbox, 'agents', 'node_modules'))).toBe(false);
+    expect(existsSync(join(sandbox, 'agents', 'tsconfig.json'))).toBe(false);
+    expect(existsSync(join(sandbox, 'project', '.agents', '.sdk'))).toBe(false);
+    expect(existsSync(join(sandbox, 'project', '.agents', 'node_modules'))).toBe(false);
+    expect(existsSync(join(sandbox, 'project', '.agents', 'tsconfig.json'))).toBe(false);
   });
 });

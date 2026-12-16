@@ -5,6 +5,7 @@ import { progressiveCapabilityModes } from '@/server/lilka/agents/domain/service
 import { parseFrontmatterMarkdown } from '@/server/shared/dotagents';
 import { portableBackendId } from '@/server/shared/portable/backend-id';
 import { type ProjectSnapshot, ProjectSnapshotSchema, SkillSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
+import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { PortableFilesystem } from '../portable/portable-filesystem.service';
 import {
   PortableCommandCodec,
@@ -253,13 +254,63 @@ export class PortableConfigurationImportService {
         next.harness.skills = next.harness.skills.filter((item) => stableId(item.ref) !== id);
       }
     }
+    const diskAgentByNormalizedName = new Map(
+      imports
+        .filter((item): item is Extract<PortableConfigurationImport, { kind: 'agent' }> => item.kind === 'agent')
+        .map((item) => [item.document.metadata.name.trim().toLocaleLowerCase(), scopedRef('agent', item.id)]),
+    );
+    const remappedNativeAgentRefs = new Map<string, string>();
+    const skippedNativeAgentRefs = new Set<string>();
     for (const agent of baseSnapshot.harness.agents) {
       const id = stableId(agent.ref);
       if (!diskKeys.has(`agent:${id}`)) {
-        removedResources.push({ kind: 'agent', ref: scopedRef('agent', id) });
+        if (isNativeAgentIdentity(agent)) {
+          const replacementRef = diskAgentByNormalizedName.get(agent.name.trim().toLocaleLowerCase());
+          if (replacementRef) {
+            remappedNativeAgentRefs.set(agent.ref, replacementRef);
+          } else {
+            skippedNativeAgentRefs.add(agent.ref);
+          }
+        } else {
+          removedResources.push({ kind: 'agent', ref: scopedRef('agent', id) });
+        }
         next.harness.agents = next.harness.agents.filter((item) => stableId(item.ref) !== id);
         next.meta.linkedAgentRefs = next.meta.linkedAgentRefs.filter((item) => stableId(item) !== id);
       }
+    }
+    if (remappedNativeAgentRefs.size > 0 || skippedNativeAgentRefs.size > 0) {
+      const skippedConversationRefs = new Set<string>();
+      next.conversations.items = next.conversations.items
+        .filter((conversation) => {
+          if (conversation.targetRef && skippedNativeAgentRefs.has(conversation.targetRef)) {
+            skippedConversationRefs.add(conversation.ref);
+            return false;
+          }
+          return true;
+        })
+        .map((conversation) => {
+          const replacement = conversation.targetRef ? remappedNativeAgentRefs.get(conversation.targetRef) : undefined;
+          return replacement ? { ...conversation, targetRef: replacement } : conversation;
+        });
+      if (skippedConversationRefs.size > 0) {
+        next.tasks.traces = next.tasks.traces.filter((trace) => !trace.conversationRef || !skippedConversationRefs.has(trace.conversationRef));
+      }
+      next.triggers = next.triggers
+        .filter(
+          (trigger) =>
+            (!trigger.agentRef || !skippedNativeAgentRefs.has(trigger.agentRef)) &&
+            (!trigger.conversationRef || !skippedConversationRefs.has(trigger.conversationRef)),
+        )
+        .map((trigger) => {
+          const replacement = trigger.agentRef ? remappedNativeAgentRefs.get(trigger.agentRef) : undefined;
+          return replacement ? { ...trigger, agentRef: replacement } : trigger;
+        });
+      next.improvements = next.improvements
+        .filter((improvement) => !improvement.targetRef || !skippedNativeAgentRefs.has(improvement.targetRef))
+        .map((improvement) => {
+          const replacement = improvement.targetRef ? remappedNativeAgentRefs.get(improvement.targetRef) : undefined;
+          return replacement ? { ...improvement, targetRef: replacement } : improvement;
+        });
     }
     for (const agency of baseSnapshot.harness.agencies) {
       const id = stableId(agency.ref);
@@ -323,6 +374,15 @@ export class PortableConfigurationImportService {
       for (const requirement of config.builtinToolDependencies ?? []) {
         if (!next.harness.builtinToolRequirements) next.harness.builtinToolRequirements = [];
         if (!next.harness.builtinToolRequirements.some((item) => item.ref === requirement.ref)) next.harness.builtinToolRequirements.push(requirement);
+      }
+      for (const ref of config.toolRefs) {
+        if (!ref.startsWith('tool:builtin/')) continue;
+        const name = ref.slice('tool:builtin/'.length).trim();
+        if (!name) continue;
+        if (!next.harness.builtinToolRequirements) next.harness.builtinToolRequirements = [];
+        if (!next.harness.builtinToolRequirements.some((item) => item.ref === ref)) {
+          next.harness.builtinToolRequirements.push({ ref, name });
+        }
       }
       for (const provider of config.providerDependencies ?? []) {
         const existing = next.harness.providers.find((item) => item.ref === provider.ref);

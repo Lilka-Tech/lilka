@@ -37,6 +37,8 @@ export interface AgencyConversationExecutionPanelProps {
   projectId?: string | null;
   hideKanbanLink?: boolean;
   hideHeader?: boolean;
+  onViewLine?: () => void;
+  onTaskDeleted?: () => void;
 }
 
 export function AgencyConversationExecutionPanel({
@@ -48,6 +50,8 @@ export function AgencyConversationExecutionPanel({
   projectId,
   hideKanbanLink = false,
   hideHeader = false,
+  onViewLine,
+  onTaskDeleted,
 }: AgencyConversationExecutionPanelProps) {
   const navigate = useNavigate();
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -169,6 +173,8 @@ export function AgencyConversationExecutionPanel({
     <section
       className={styles.panelRoot}
       data-work-main={!hideHeader ? 'true' : undefined}
+      data-selection-source={`Task: ${resolvedAgencyName} (${toShortId(hydratedTask.id)})`}
+      data-selection-source-kind="line"
       aria-live="polite"
       aria-label={uiText('chat.agency.task.execution.0bfd31')}
     >
@@ -192,8 +198,13 @@ export function AgencyConversationExecutionPanel({
             </div>
             <Inline gap={6} align="center" wrap className={styles.headerActions}>
               {projectId && !hideKanbanLink && (
-                <Button variant="ghost" size="sm" leftIcon={<Icon name="Agency" size="sm" />} onClick={() => navigate(projectLinesPath(projectId, agencyId))}>
-                  Ver Line
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  leftIcon={<Icon name="Agency" size="sm" />}
+                  onClick={() => (onViewLine ? onViewLine() : navigate(projectLinesPath(projectId, agencyId)))}
+                >
+                  {uiText('lines.viewLine')}
                 </Button>
               )}
               {canCancel && (
@@ -307,7 +318,9 @@ export function AgencyConversationExecutionPanel({
           void (async () => {
             try {
               await deleteTask(hydratedTask.id);
-              if (projectId) {
+              if (onTaskDeleted) {
+                onTaskDeleted();
+              } else if (projectId) {
                 navigate(projectLinesPath(projectId, agencyId));
               } else {
                 navigate(-1);

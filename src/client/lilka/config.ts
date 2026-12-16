@@ -45,6 +45,17 @@ export function resolveApiRestOrigin(configuredUrl = API_URL, location = typeof 
   return new URL(configuredUrl, location.href).origin;
 }
 
+export const LILKA_WEBSITE_PRODUCTION_URL = 'https://lilka.tech';
+export const LILKA_WEBSITE_DEV_URL = 'http://localhost:5179';
+
+export function resolveLilkaWebsiteUrl(isDev = Boolean(env.DEV), location = typeof window === 'undefined' ? undefined : window.location): string {
+  if (isDev) return LILKA_WEBSITE_DEV_URL;
+  if (location && location.protocol !== 'file:' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    return LILKA_WEBSITE_DEV_URL;
+  }
+  return LILKA_WEBSITE_PRODUCTION_URL;
+}
+
 /** Route local REST requests to the same dynamic desktop server as tRPC. */
 export function resolveLocalApiUrl(path: string, trpcUrl = config.trpcUrl): string {
   if (!trpcUrl.startsWith('http')) return path;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CreateManagedWorktreeInputSchema, WorkspaceRequestSchema } from '@/server/lilka/projects/worktrees/inbound/dtos/worktree.dto';
+import { BranchComparisonSchema, CreateManagedWorktreeInputSchema, WorkspaceRequestSchema } from '@/server/lilka/projects/worktrees/inbound/dtos/worktree.dto';
 
 describe('WorkspaceRequestSchema.branchNames', () => {
   it('accepts an isolated request without branchNames', () => {
@@ -45,5 +45,17 @@ describe('CreateManagedWorktreeInputSchema.branchName', () => {
 
   it('rejects a blank branchName', () => {
     expect(CreateManagedWorktreeInputSchema.safeParse({ ...base, branchName: '' }).success).toBe(false);
+  });
+});
+
+describe('BranchComparisonSchema', () => {
+  it('accepts direct and merge-base modes with optional includeWorkingTree', () => {
+    expect(BranchComparisonSchema.safeParse({ baseBranch: 'main', headBranch: 'feature' }).success).toBe(true);
+    expect(BranchComparisonSchema.safeParse({ baseBranch: 'main', headBranch: 'feature', mode: 'merge-base', includeWorkingTree: true }).success).toBe(true);
+    expect(BranchComparisonSchema.safeParse({ baseBranch: 'main', headBranch: 'feature', mode: 'direct', includeWorkingTree: false }).success).toBe(true);
+  });
+
+  it('rejects invalid comparison mode', () => {
+    expect(BranchComparisonSchema.safeParse({ baseBranch: 'main', headBranch: 'feature', mode: 'three-dot' }).success).toBe(false);
   });
 });

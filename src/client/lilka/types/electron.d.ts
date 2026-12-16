@@ -13,6 +13,7 @@ export interface BrowserCookie {
   path: string;
   secure: boolean;
   httpOnly: boolean;
+  sameSite?: 'unspecified' | 'no_restriction' | 'lax' | 'strict';
   expirationDate?: number;
 }
 
@@ -91,9 +92,74 @@ export interface ElectronAPI {
     webContentsId?: number;
   }) => Promise<{ ok: boolean }>;
   unregisterWorkBrowserTab?: (payload: { projectId: string; tabId: string }) => Promise<{ ok: boolean }>;
-  onWorkBrowserAgentOpenTab?: (listener: (payload: { projectId: string; url: string; activate?: boolean }) => void) => () => void;
+  onWorkBrowserAgentOpenTab?: (listener: (payload: { projectId: string; tabId?: string; url: string; activate?: boolean }) => void) => () => void;
   onWorkBrowserAgentFocusTab?: (listener: (payload: { projectId: string; tabId: string }) => void) => () => void;
+  onWorkBrowserAgentCloseTab?: (listener: (payload: { projectId: string; tabId: string }) => void) => () => void;
+  onWorkBrowserAgentEnsurePanel?: (listener: (payload: { projectId: string; url?: string }) => void) => () => void;
   onWorkBrowserAgentActivity?: (listener: (payload: { projectId: string; command: string; tabId?: string }) => void) => () => void;
+  getWorkBrowserCollabStatus?: (projectId: string) => Promise<import('../electron/work-browser-collab').PublicCollabState | null>;
+  resolveWorkBrowserCollab?: (payload: {
+    projectId: string;
+    collabId: string;
+    resolution: 'resumed' | 'completed' | 'cancelled';
+  }) => Promise<{ ok: boolean; status?: string }>;
+  onWorkBrowserCollabState?: (
+    listener: (payload: { projectId: string; collab: import('../electron/work-browser-collab').PublicCollabState | null }) => void,
+  ) => () => void;
+  openWorkBrowserDevTools?: (webContentsId: number) => Promise<{ ok: boolean; opened?: boolean }>;
+  workBrowserProfile?: {
+    get: (projectId: string) => Promise<import('../features/projects/views/browser/workBrowserProfile.types').WorkBrowserProfileConfig>;
+    update: (
+      projectId: string,
+      patch: import('../features/projects/views/browser/workBrowserProfile.types').WorkBrowserProfilePatch,
+    ) => Promise<import('../features/projects/views/browser/workBrowserProfile.types').WorkBrowserProfileConfig>;
+    stats: (projectId: string) => Promise<import('../features/projects/views/browser/workBrowserProfile.types').WorkBrowserProfileStats>;
+    clear: (projectId: string, scope: import('../features/projects/views/browser/workBrowserProfile.types').WorkBrowserClearScope) => Promise<{ ok: boolean }>;
+    listCookies: (
+      projectId: string,
+      options?: { domain?: string; query?: string },
+    ) => Promise<import('../features/projects/views/browser/workBrowserProfile.types').WorkBrowserCookieRecord[]>;
+    setCookie: (
+      projectId: string,
+      cookie: {
+        domain: string;
+        name: string;
+        value: string;
+        path?: string;
+        secure?: boolean;
+        httpOnly?: boolean;
+        sameSite?: 'unspecified' | 'no_restriction' | 'lax' | 'strict';
+        expirationDate?: number;
+      },
+    ) => Promise<{ ok: boolean }>;
+    deleteCookies: (projectId: string, options?: { domain?: string; name?: string; path?: string; secure?: boolean }) => Promise<{ removed: number }>;
+    listHistory: (
+      projectId: string,
+      options?: { query?: string; limit?: number },
+    ) => Promise<import('../features/projects/views/browser/workBrowserProfile.types').WorkBrowserHistoryEntry[]>;
+    listAudit: (projectId: string, limit?: number) => Promise<import('../features/projects/views/browser/workBrowserProfile.types').WorkBrowserAuditEntry[]>;
+    clearAudit: (projectId: string) => Promise<{ ok: boolean }>;
+    detectBrowsers: (projectId?: string) => Promise<import('../features/projects/views/browser/workBrowserProfile.types').DetectedExternalBrowserSource[]>;
+    previewImport: (payload: {
+      browserId: Exclude<import('../features/projects/views/browser/workBrowserProfile.types').WorkBrowserImportSourceId, 'file'>;
+      profileId: string;
+      selection: import('../features/projects/views/browser/workBrowserProfile.types').BrowserImportSelection;
+    }) => Promise<import('../features/projects/views/browser/workBrowserProfile.types').BrowserImportPreview>;
+    executeImport: (payload: {
+      projectId: string;
+      browserId: Exclude<import('../features/projects/views/browser/workBrowserProfile.types').WorkBrowserImportSourceId, 'file'>;
+      profileId: string;
+      selection: import('../features/projects/views/browser/workBrowserProfile.types').BrowserImportSelection;
+    }) => Promise<import('../features/projects/views/browser/workBrowserProfile.types').BrowserImportResult>;
+    pickImportFile: () => Promise<string | null>;
+    importFile: (payload: {
+      projectId: string;
+      filePath: string;
+      kind?: import('../features/projects/views/browser/workBrowserProfile.types').BrowserFileImportKind;
+      domainFilter?: string[];
+    }) => Promise<import('../features/projects/views/browser/workBrowserProfile.types').BrowserImportResult>;
+    openFullDiskAccessSettings: () => Promise<{ ok: boolean }>;
+  };
   captureWebview?: (webContentsId: number) => Promise<string>;
   getAutoUpdateState?: () => Promise<AutoUpdateState>;
   onAutoUpdateState?: (listener: (state: AutoUpdateState) => void) => () => void;

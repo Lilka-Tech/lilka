@@ -11,6 +11,7 @@ import {
   MarketplacePurchaseEntitlementEntity,
   MarketplaceSellerAccountEntity,
 } from '@server/marketplace/marketplace/domain/entities/marketplace.entities';
+import { ApiKeyService } from '@server/marketplace/marketplace/domain/services/api-key.service';
 import { MarketplaceService } from '@server/marketplace/marketplace/domain/services/marketplace.service';
 import { MarketplaceEconomicsService } from '@server/marketplace/marketplace/domain/services/marketplace-economics.service';
 import { DataSource } from 'typeorm';
@@ -135,5 +136,17 @@ describe('paid marketplace transaction', () => {
     expect(appeal.details).toContain('false positive evidence');
     expect((await service.resolveAppeal(report.id, true, 'clean rescan')).decision).toContain('reinstated');
     await expect(service.requirePackageAccess('seller-tenant', listing.id)).resolves.toBeTruthy();
+  });
+
+  it('ApiKeyService reveals once, stores only hash, scopes and revokes tenant-locally', async () => {
+    const apiKeys = new ApiKeyService(db);
+    const created = await apiKeys.create({ tenantId: 'tenant-a', name: 'CI', scopes: ['runs:create'] });
+    expect(created.token.startsWith(`${created.key.prefix}.`)).toBe(true);
+    expect(created.key.secretHash).not.toContain(created.token);
+    await expect(apiKeys.authenticate(created.token, 'runs:create')).resolves.toMatchObject({ tenantId: 'tenant-a' });
+    await expect(apiKeys.authenticate(created.token, 'runs:read')).rejects.toThrow();
+    expect(JSON.stringify(await apiKeys.list('tenant-a'))).not.toContain(created.token);
+    await apiKeys.revoke('tenant-a', created.key.id);
+    await expect(apiKeys.authenticate(created.token, 'runs:create')).rejects.toThrow();
   });
 });

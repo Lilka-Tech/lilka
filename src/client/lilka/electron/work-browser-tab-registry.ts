@@ -1,6 +1,7 @@
 import type { WebContents } from 'electron';
 import { extractWorkBrowserProjectId, isWorkBrowserPartition } from '../features/projects/views/browser/workBrowserPartition';
 import { workBrowserContentsPartition } from './work-browser-session';
+import { deleteTabState, notifyTabRegistered, resolveTabIdOrAlias } from './work-browser-tab-state';
 
 export type RegisteredWorkBrowserTab = {
   projectId: string;
@@ -25,14 +26,18 @@ function projectMap(projectId: string): Map<string, RegisteredWorkBrowserTab> {
 
 export function registerWorkBrowserTab(entry: Omit<RegisteredWorkBrowserTab, 'updatedAt'>): void {
   const map = projectMap(entry.projectId);
-  for (const existing of map.values()) {
-    if (existing.tabId !== entry.tabId) existing.active = false;
+  if (entry.active) {
+    for (const existing of map.values()) {
+      if (existing.tabId !== entry.tabId) existing.active = false;
+    }
   }
   map.set(entry.tabId, { ...entry, active: entry.active, updatedAt: Date.now() });
+  notifyTabRegistered(entry.projectId, entry.tabId);
 }
 
 export function unregisterWorkBrowserTab(projectId: string, tabId: string): void {
   projectMap(projectId).delete(tabId);
+  deleteTabState(projectId, tabId);
 }
 
 export function updateWorkBrowserTabMeta(
@@ -54,10 +59,18 @@ export function listWorkBrowserTabs(projectId: string): RegisteredWorkBrowserTab
   return [...projectMap(projectId).values()].sort((a, b) => a.tabId.localeCompare(b.tabId));
 }
 
-export function resolveWorkBrowserWebContents(projectId: string, tabId?: string): WebContents | null {
+export function findWorkBrowserTab(projectId: string, tabIdOrAlias?: string): RegisteredWorkBrowserTab | null {
   const tabs = listWorkBrowserTabs(projectId);
   if (tabs.length === 0) return null;
-  const chosen = (tabId ? tabs.find((tab) => tab.tabId === tabId) : null) ?? tabs.find((tab) => tab.active) ?? tabs[0];
+  if (tabIdOrAlias) {
+    const resolvedId = resolveTabIdOrAlias(projectId, tabIdOrAlias);
+    return tabs.find((tab) => tab.tabId === resolvedId) ?? null;
+  }
+  return tabs.find((tab) => tab.active) ?? tabs[0] ?? null;
+}
+
+export function resolveWorkBrowserWebContents(projectId: string, tabIdOrAlias?: string): WebContents | null {
+  const chosen = findWorkBrowserTab(projectId, tabIdOrAlias);
   if (!chosen) return null;
   const { webContents } = require('electron') as typeof import('electron');
   const wc = webContents.fromId(chosen.webContentsId);

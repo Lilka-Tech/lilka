@@ -54,9 +54,9 @@ export class DotAgentsAgentCapabilityService {
   }
 
   private async get(projectId: string | null, id: string) {
-    if (!projectId) throw new Error('Agent inspection requires an active project');
     const agent = await this.queryAgentById.execute(id as never);
-    if (!agent || agent.scopeProjectId !== projectId) throw new Error('Agent does not belong to the active project');
+    if (!agent) throw new Error('Agent not found');
+    if (projectId && agent.scopeProjectId !== projectId) throw new Error('Agent does not belong to the active project');
     return {
       ...this.workspaceMappers.mapAgentSummary(agent),
       systemPrompt: agent.systemPrompt,
@@ -125,9 +125,10 @@ export class DotAgentsAgentCapabilityService {
 
   private async update(projectId: string | null, input: Record<string, unknown>) {
     const id = String(input.id ?? '');
-    if (projectId) {
-      const agent = await this.queryAgentById.execute(id as never);
-      if (!agent || agent.scopeProjectId !== projectId) throw new Error('Agent operation denied: agent does not belong to the active project');
+    const existing = await this.queryAgentById.execute(id as never);
+    if (!existing) throw new Error('Agent not found');
+    if (projectId && existing.scopeProjectId !== projectId) {
+      throw new Error('Agent operation denied: agent does not belong to the active project');
     }
     const executionSequence = input.executionSequence as ExecutionBackendEntry[] | undefined;
     const agent = await this.updateAgent.execute(id as never, {
@@ -142,13 +143,13 @@ export class DotAgentsAgentCapabilityService {
   }
 
   private async remove(projectId: string | null, id: string) {
-    if (projectId) {
-      const agent = await this.queryAgentById.execute(id as never);
-      if (!agent || agent.scopeProjectId !== projectId) throw new Error('Agent operation denied: agent does not belong to the active project');
-    }
     const agent = await this.queryAgentById.execute(id as never);
+    if (!agent) throw new Error('Agent not found');
+    if (projectId && agent.scopeProjectId !== projectId) {
+      throw new Error('Agent operation denied: agent does not belong to the active project');
+    }
     await this.deleteAgent.execute(id as never);
-    return { id, name: agent?.name ?? null };
+    return { id, name: agent.name ?? null };
   }
 
   private filterTools(tools: ToolEntity[], query?: string): ToolEntity[] {

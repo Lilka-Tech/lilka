@@ -16,8 +16,8 @@ test('local installation owns new projects without login and remains separate fr
   process.env.LILKA_DATA_DIR = root;
   process.env.LILKA_MEMORY_USER_ROOT = path.join(root, 'memory/users');
   process.env.LILKA_MEMORY_PROJECT_ROOT = path.join(root, 'memory/projects');
-  const { createCodeE2EServer } = await import('../../../../e2e/lilka/code/setup');
-  const server = await createCodeE2EServer();
+  const { createLilkaAppHarness } = await import('../../../../harnesses/lilka-server.harness');
+  const server = await createLilkaAppHarness({ skipSeeds: true, dataDir: root });
   const rpc = async (name: string, input: unknown, mutate = false) => {
     const response = await fetch(
       `${server.baseUrl}/trpc/${name}${mutate ? '' : '?input=' + encodeURIComponent(JSON.stringify(input))}`,
@@ -96,7 +96,7 @@ test('local installation owns new projects without login and remains separate fr
     expect((await rpc('hookConfigurationRouter.listHooks', { owner: { type: 'project', id: project.id } })).map((x: any) => x.id)).toContain(hook.id);
     expect((await db.getRepository(ProjectEntity).findOneByOrFail({ id: project.id })).ownerId).toBe(local.userId!);
   } finally {
-    await server.app.close();
+    await server.close();
     for (const [k, v] of Object.entries(old)) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;

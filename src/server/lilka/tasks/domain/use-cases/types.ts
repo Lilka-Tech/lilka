@@ -35,7 +35,7 @@ export type StepRunResult = {
   stepVisitId?: string;
   sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }>;
   serverContinuation?: { instruction: string; targetStepId: string; label?: AgencyOutcomeLabel | null };
-  subagencyExit?: { output: string; targetStepId?: string | null } | null;
+  subagencyExit?: { output: string; targetStepId?: string | null; failed?: boolean } | null;
   taskOutcome?: { label: AgencyOutcomeLabel; output: string; terminalOutcome?: TaskTerminalOutcome } | null;
 };
 

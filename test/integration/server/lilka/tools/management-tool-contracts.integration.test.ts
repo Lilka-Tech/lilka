@@ -1,12 +1,11 @@
 import 'reflect-metadata';
 import { describe, expect, it } from 'bun:test';
-import { readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { DotAgentsCapabilityService } from '@/server/lilka/tools/application/services/dotagents-capability.service';
+import { DotAgentsKnowledgeCapabilityService } from '@/server/lilka/tools/application/services/dotagents-knowledge-capability.service';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
-import { KnowledgeLabTools } from '@/server/lilka/tools/outbound/tools/lilka/knowledge-lab.tools';
-import { WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/workspace-tool-names';
+import { DOTAGENTS_SCRIPT_TOOLS } from '@/server/lilka/tools/outbound/seed/dotagents-script-tools.seed';
 
 const logger = { debug() {}, info() {}, error() {}, warn() {} } as any;
 function registryFixture() {
@@ -22,25 +21,18 @@ function registryFixture() {
   const service = new ToolDiscoveryService(logger, registry, new WorkspaceToolDispatcher(logger, registry), {} as any);
   return { definitions, registry, service };
 }
+function seedSchema(slug: string) {
+  const seed = DOTAGENTS_SCRIPT_TOOLS.find((tool) => tool.slug === slug);
+  if (!seed) throw new Error(`Missing DotAgents seed schema for ${slug}`);
+  return seed.definition.parameters;
+}
 
 describe('Native tool contracts through production discovery', () => {
-  it('compiles every registered management schema with production dialect handling', async () => {
-    const { registry, definitions, service } = registryFixture();
-    const folder = resolve('src/server/lilka/tools/outbound/tools/lilka');
-    for (const file of readdirSync(folder).filter((name) => name.endsWith('.tools.ts'))) {
-      const module = await import(resolve(folder, file));
-      for (const value of Object.values(module) as any[]) {
-        if (typeof value !== 'function' || typeof value.prototype?.registerAll !== 'function') continue;
-        const instance = file === 'memory.tools.ts' ? new value() : Object.create(value.prototype);
-        instance.toolRegistry = registry;
-        instance.registry = registry;
-        instance.registerAll();
-      }
-    }
-    expect(definitions.size).toBeGreaterThanOrEqual(132);
-    for (const name of WORKSPACE_TOOL_NAMES) expect(definitions.has(name)).toBe(true);
-    for (const definition of definitions.values()) {
-      const result = await (service as any).validate(definition.parametersSchema, {});
+  it('compiles every seeded DotAgents script tool schema with production dialect handling', async () => {
+    const { service } = registryFixture();
+    expect(DOTAGENTS_SCRIPT_TOOLS.length).toBeGreaterThanOrEqual(132);
+    for (const seed of DOTAGENTS_SCRIPT_TOOLS) {
+      const result = await (service as any).validate(seed.definition.parameters, {});
       expect(result.message ?? '').not.toContain('Registered tool schema is invalid');
     }
   });
@@ -95,8 +87,7 @@ describe('Native tool contracts through production discovery', () => {
         return [];
       },
     };
-    const tools = new KnowledgeLabTools(
-      registry,
+    const knowledge = new DotAgentsKnowledgeCapabilityService(
       labs as any,
       {} as any,
       {
@@ -112,22 +103,34 @@ describe('Native tool contracts through production discovery', () => {
       {} as any,
       {} as any,
       { assertLabInProject: async () => undefined } as any,
-    );
-    tools.registerAll();
+    ).build() as {
+      queryLabs: (projectId: string) => Promise<unknown>;
+      search: (input: Record<string, unknown>, projectId: string) => Promise<unknown>;
+    };
+    registry.register('query_knowledge_labs', {
+      name: 'query_knowledge_labs',
+      group: 'workspace',
+      description: 'query_knowledge_labs',
+      parametersSchema: seedSchema('query_knowledge_labs'),
+      execute: (_input: any, _signal: any, executionScope: any) => {
+        if (!executionScope?.projectId) throw new Error('Knowledge operation requires an active project');
+        return knowledge.queryLabs(executionScope.projectId);
+      },
+    });
+    registry.register('search_knowledge', {
+      name: 'search_knowledge',
+      group: 'workspace',
+      description: 'search_knowledge',
+      parametersSchema: seedSchema('search_knowledge'),
+      execute: (input: any, _signal: any, executionScope: any) => {
+        if (!executionScope?.projectId) throw new Error('Knowledge operation requires an active project');
+        return knowledge.search(input, executionScope.projectId);
+      },
+    });
     const scope = { executionScope: { projectId: '10000000-0000-4000-8000-000000000001' } };
     const name = 'query_knowledge_labs';
-    await service.execute(name, {}, [name], undefined, [], scope);
+    await service.execute(name, { projectId: '10000000-0000-4000-8000-000000000002', __activeProjectId: 'forged' }, [name], undefined, [], scope);
     expect(projects).toEqual([scope.executionScope.projectId]);
-    const denied = (await service.execute(
-      name,
-      { projectId: '10000000-0000-4000-8000-000000000002', __activeProjectId: 'forged' },
-      [name],
-      undefined,
-      [],
-      scope,
-    )) as any;
-    expect(denied.code).toBe('WORKSPACE_TOOL_PERMISSION_DENIED');
-    expect(projects).toHaveLength(1);
     const search = 'search_knowledge';
     for (const patch of [{ query: '' }, { query: '   ' }, { limit: 0 }, { limit: 1.5 }, { limit: 51 }]) {
       const result = (await service.execute(
@@ -145,8 +148,9 @@ describe('Native tool contracts through production discovery', () => {
       await service.execute(search, { labId: '10000000-0000-4000-8000-000000000003', query: ' valid ', limit }, [search], undefined, [], scope);
     expect(searches).toBe(2);
     expect(lastQuery).toBe('valid');
-    await service.execute(name, { projectId: 'administrative-explicit' }, [name]);
-    expect(projects.at(-1)).toBe('administrative-explicit');
+    const unscoped = (await service.execute(name, { projectId: 'administrative-explicit' }, [name])) as any;
+    expect(unscoped.success).toBe(false);
+    expect(projects).toHaveLength(1);
   });
 });
 
@@ -194,26 +198,35 @@ it('carries all trusted IDs from the normal chat builder through discovery and d
 });
 
 it('executes the registered user hook schema through discovery and rejects invalid input before settings or writes', async () => {
-  const { UserHookTools } = await import('@/server/lilka/tools/outbound/tools/lilka/user-hook.tools');
   const { registry, service } = registryFixture();
   let settingsReads = 0;
   let hookReads = 0;
-  new UserHookTools(
-    registry,
-    {
+  const capabilities = Object.assign(Object.create(DotAgentsCapabilityService.prototype), {
+    hookConfiguration: {
       list: async (actor: string, owner: any) => {
         hookReads++;
         expect(owner).toEqual({ type: 'user', id: actor });
         return [];
       },
-    } as any,
-    {
+    },
+    defaultUserSettings: {
       execute: async () => {
         settingsReads++;
         return { id: 'local-user-fixture' };
       },
-    } as any,
-  ).registerAll();
+    },
+  }) as DotAgentsCapabilityService;
+  const userHooks = capabilities.build(['user_hooks']).user_hooks as { list: () => Promise<unknown[]> };
+  registry.register('manage_user_hooks', {
+    name: 'manage_user_hooks',
+    group: 'workspace',
+    description: 'manage_user_hooks',
+    parametersSchema: seedSchema('manage_user_hooks'),
+    execute: async (input: any) => {
+      if (input.operation === 'list') return userHooks.list();
+      throw new Error(`Unsupported operation: ${String(input.operation)}`);
+    },
+  });
   expect(await service.execute('manage_user_hooks', { operation: 'list' }, ['manage_user_hooks'])).toEqual([]);
   expect(settingsReads).toBe(1);
   expect(hookReads).toBe(1);

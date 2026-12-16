@@ -5,6 +5,8 @@ import { assertUniqueProjectName } from '@/server/shared/domain/resource-name-un
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { ProjectDefaultKnowledgeLabContract } from '../contracts/project-default-knowledge-lab.contract';
+import { ProjectHarnessAdoptionContract } from '../contracts/project-harness-adoption.contract';
+import { ProjectSystemSeedContract } from '../contracts/project-system-seed.contract';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 import { ProjectHarnessCreationDetectorService } from '../services/project-harness-creation-detector.service';
@@ -28,6 +30,8 @@ export class CreateProjectUseCase {
     @Optional() private readonly harnessDetector?: ProjectHarnessCreationDetectorService,
     @Optional() private readonly defaultKnowledgeLab?: ProjectDefaultKnowledgeLabContract,
     @Optional() private readonly hookDefaults?: ProjectHookDefaultsService,
+    @Optional() private readonly systemSeed?: ProjectSystemSeedContract,
+    @Optional() private readonly harnessAdoption?: ProjectHarnessAdoptionContract,
   ) {}
 
   async execute(data: CreateProjectInput, actorId?: string | null): Promise<Result<ProjectEntity>> {
@@ -45,7 +49,7 @@ export class CreateProjectUseCase {
         ? await this.workspacePolicy.validateAndNormalize(data.localFolderPath, { fresh: true })
         : (data.localFolderPath ?? null);
       const harnessDiscovery = localFolderPath && this.harnessDetector ? await this.harnessDetector.inspect(localFolderPath) : null;
-      const project = await this.projectRepository.create({
+      let project = await this.projectRepository.create({
         // Identity is supplied by the trusted desktop context, never public input.
         ownerId: actorId ?? null,
         name: trimmedName,
@@ -55,7 +59,36 @@ export class CreateProjectUseCase {
         recordingsTtlDays: data.recordingsTtlDays ?? null,
         harnessAdoptionStatus: harnessDiscovery?.status ?? 'not_checked',
       });
-      project.harnessDiscovery = harnessDiscovery;
+      let effectiveDiscovery = harnessDiscovery;
+      if (harnessDiscovery?.status === 'pending_review' && this.harnessAdoption) {
+        try {
+          const adoption = await this.harnessAdoption.ensureSharingFromDisk(project.id);
+          const refreshed = await this.projectRepository.findById(project.id);
+          if (refreshed) project = refreshed;
+          if (adoption.enabled && project.harnessAdoptionStatus === 'adopted') {
+            effectiveDiscovery = {
+              ...harnessDiscovery,
+              status: 'adopted',
+              resourceCounts: adoption.status?.resourceCounts ?? harnessDiscovery.resourceCounts,
+              diagnostics: adoption.status?.error ? [...harnessDiscovery.diagnostics, adoption.status.error] : harnessDiscovery.diagnostics,
+            };
+          }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          this.logger.error(`Failed to auto-import .agents/ harness for project ${project.id}: ${message}`);
+          effectiveDiscovery = {
+            ...harnessDiscovery,
+            diagnostics: [...harnessDiscovery.diagnostics, message],
+          };
+        }
+      }
+      if (this.systemSeed) {
+        try {
+          await this.systemSeed.seedForProject(project.id);
+        } catch (error) {
+          this.logger.error(`Failed to seed default project lilkagent for project ${project.id}: ${error}`);
+        }
+      }
       await this.hookDefaults?.ensureProjectDefaults(project.id);
       if (this.defaultKnowledgeLab) {
         try {
@@ -66,6 +99,9 @@ export class CreateProjectUseCase {
           this.logger.error(`Failed to ensure default Knowledge Lab for project ${project.id}; will be reconciled on next bootstrap: ${error}`);
         }
       }
+      const latest = typeof this.projectRepository.findById === 'function' ? await this.projectRepository.findById(project.id) : null;
+      if (latest) project = latest;
+      project.harnessDiscovery = effectiveDiscovery;
       return project;
     });
     this.logger.debug('completed');

@@ -5,12 +5,11 @@ import { DataSource, type Repository } from 'typeorm';
 import { GiveToolCallPermissionUseCase } from '@/server/lilka/agents/capabilities/application/use-cases/give-tool-call-permission.use-case';
 import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { ProjectHookDefaultsService } from '@/server/lilka/hooks/domain/services/project-hook-defaults.service';
-import { CloneSkillToProjectUseCase } from '@/server/lilka/skills/domain/use-cases/clone-skill-to-project.use-case';
 import { QuerySkillByNameUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-name.use-case';
 import { CORE_SKILL_DEFINITIONS } from '@/server/lilka/skills/outbound/seed/core-skills.seed';
 import { QueryToolsUseCase } from '@/server/lilka/tools/domain/use-cases/query-tools.use-case';
 import { WEB_RESEARCH_AUTO_GRANT_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/system/general/web-research.constants';
-import { WORK_BROWSER_READ_TOOLS } from '@/server/lilka/tools/outbound/tools/system/work-browser/work-browser.constants';
+import { WORK_BROWSER_ALL_TOOLS } from '@/server/lilka/tools/outbound/tools/system/work-browser/work-browser.constants';
 import { LILKAGENT_DESCRIPTION, LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
@@ -23,6 +22,8 @@ import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
 import { DEFAULT_SYSTEM_PROMPT, DEFAULT_SYSTEM_PROMPT_VERSION } from '../../outbound/seed/agent-system.prompts';
 
+const MANAGED_PROJECT_PROMPT_VERSION_RE = /(?:^|\n)(2026-\d{2}-\d{2}\.project-assistant\.v\d+)$/;
+
 @Injectable()
 export class ProjectLilkagentSeedService {
   constructor(
@@ -34,7 +35,6 @@ export class ProjectLilkagentSeedService {
     private readonly querySkillByName: QuerySkillByNameUseCase,
     private readonly giveToolCallPermission: GiveToolCallPermissionUseCase,
     @InjectDataSource() private readonly database: DataSource,
-    private readonly cloneSkillToProject: CloneSkillToProjectUseCase,
     @Optional() private readonly queryToolsUseCase?: QueryToolsUseCase,
     @Optional()
     @InjectRepository(ToolCallPermissionEntity)
@@ -96,7 +96,10 @@ export class ProjectLilkagentSeedService {
   }
 
   private shouldMigrateDefaultPrompt(systemPrompt?: string | null): boolean {
-    return !(systemPrompt?.trim() ?? '');
+    const trimmed = systemPrompt?.trim() ?? '';
+    if (!trimmed) return true;
+    const match = MANAGED_PROJECT_PROMPT_VERSION_RE.exec(trimmed);
+    return Boolean(match && match[1] !== DEFAULT_SYSTEM_PROMPT_VERSION);
   }
 
   private async ensureCoreSkillsProvisioned(agentId: UUID, projectId: string, provision = true): Promise<void> {
@@ -109,7 +112,7 @@ export class ProjectLilkagentSeedService {
         // Existing project-owned packages respect the user's current bindings,
         // including an explicit revocation.
         if (bound) {
-          const source = await this.querySkillByName.execute(definition.name, undefined, true);
+          const source = await this.querySkillByName.execute(definition.name, null, true);
           if (source?.installationOrigin === 'system' && source.id !== owned.id && !source.originCapabilityId) {
             await this.toolCallPermissionRepo?.delete({ agentId, kind: ToolCallPermissionKind.SKILL, skillId: source.id as UUID });
           }
@@ -117,14 +120,16 @@ export class ProjectLilkagentSeedService {
         continue;
       }
       if (!provision) continue;
-      const skill = await this.querySkillByName.execute(definition.name, undefined, true);
-      if (!skill || skill.installationOrigin !== 'system' || skill.originCapabilityId) throw new Error(`NATIVE_CORE_SKILL_UNAVAILABLE: ${definition.name}`);
-      const projectSkill = await this.cloneSkillToProject.execute({ sourceSkillId: skill.id, targetProjectId: projectId });
+      // Attach the single global system skill directly instead of cloning duplicate copies into every project.
+      const skill = await this.querySkillByName.execute(definition.name, null, true);
+      if (!skill || skill.originProjectId || skill.installationOrigin !== 'system' || skill.originCapabilityId) {
+        throw new Error(`NATIVE_CORE_SKILL_UNAVAILABLE: ${definition.name}`);
+      }
       const existing = await this.toolCallPermissionRepo?.findOne({
-        where: { agentId, kind: ToolCallPermissionKind.SKILL, skillId: projectSkill.id as UUID },
+        where: { agentId, kind: ToolCallPermissionKind.SKILL, skillId: skill.id as UUID },
       });
       if (!existing) {
-        await this.giveToolCallPermission.execute({ agentId, kind: ToolCallPermissionKind.SKILL, skillId: projectSkill.id } as ToolCallPermissionEntity);
+        await this.giveToolCallPermission.execute({ agentId, kind: ToolCallPermissionKind.SKILL, skillId: skill.id } as ToolCallPermissionEntity);
       }
     }
   }
@@ -148,9 +153,10 @@ export class ProjectLilkagentSeedService {
     }
   }
 
+  /** Project default Lilkagent receives the full project-scoped Work Browser tool pack. */
   private async attachWorkBrowserReadPermissions(agentId: UUID): Promise<void> {
     if (!this.queryToolsUseCase || !this.giveToolCallPermission || !this.toolCallPermissionRepo) return;
-    for (const toolName of WORK_BROWSER_READ_TOOLS) {
+    for (const toolName of WORK_BROWSER_ALL_TOOLS) {
       const tools = await this.queryToolsUseCase.execute({ name: toolName });
       const tool = tools[0];
       if (!tool) continue;

@@ -10,7 +10,7 @@ it('counts every catalog type and counts active plus installed only once', () =>
   const items = (Object.keys(MARKETPLACE_TYPES) as ListingType[]).map((type) => ({ type, installed: true, active: true }));
   expect(countMarketplaceTypes([...items, { type: 'tool' }])).toEqual({
     agent: 1,
-    agency: 1,
+    line: 1,
     skill: 1,
     plugin: 1,
     theme: 1,

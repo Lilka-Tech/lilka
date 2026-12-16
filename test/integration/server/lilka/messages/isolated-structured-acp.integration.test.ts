@@ -15,7 +15,7 @@ import { join } from 'node:path';
     db.query('INSERT INTO acp_provider_entity VALUES (?,?,?,?)').run('Local-Controlled', process.execPath, 'unused-owned-fixture', null);
     db.close();
     try {
-      const child = Bun.spawn([process.execPath, 'test/scripts/validate-memory-production-acp.ts', 'Local-Controlled', output], {
+      const child = Bun.spawn([process.execPath, 'test/shared/validate-memory-production-acp.ts', 'Local-Controlled', output], {
         env: { ...process.env, LILKA_VALIDATION_SOURCE_DB: database, LILKA_VALIDATION_LOCAL_ACP_FIXTURE: '1', LILKA_VALIDATION_ISOLATION_MARKERS: '1' },
         stdout: 'pipe',
         stderr: 'pipe',

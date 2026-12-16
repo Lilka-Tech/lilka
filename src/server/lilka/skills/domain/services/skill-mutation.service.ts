@@ -57,6 +57,7 @@ export class SkillMutationService {
             sourceRevision,
             previousName: previous ? skillStorageKey(previous) : undefined,
             reuseIdentical: !previous,
+            overwriteExisting: !previous && next?.installationOrigin === 'system' && !next.originProjectId,
             nextName: next ? skillStorageKey(next) : undefined,
             files: next?.files ?? [],
           },

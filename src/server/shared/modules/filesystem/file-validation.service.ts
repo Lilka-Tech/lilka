@@ -1,9 +1,10 @@
 import { lstatSync, realpathSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { readWorkspaceBundleRoots } from '@/server/shared/helpers/workspace-bundle.helper';
 
@@ -45,6 +46,8 @@ export class FileValidationService {
       throw new BadRequestException(`Invalid path — ${error.message}`);
     }
 
+    this.assertNotProtectedSecretFile(resolved);
+
     if (projectRoot) {
       await this.assertWithinWorkspace(resolved, projectRoot, absolutePath, { allowUserDotAgentsReadOnly: true });
     }
@@ -77,11 +80,38 @@ export class FileValidationService {
       resolved = resolve(resolvedAncestor, relativeTarget);
     }
 
+    this.assertNotProtectedSecretFile(resolved);
+
     if (projectRoot) {
       await this.assertWithinWorkspace(resolved, projectRoot, absolutePath, { allowUserDotAgentsReadOnly: false });
     }
 
     return resolved;
+  }
+
+  private assertNotProtectedSecretFile(resolvedPath: string): void {
+    const normalized = resolvedPath.replaceAll('\\', '/');
+    const fileName = basename(normalized);
+    let userAgentsRootNormalized: string | null = null;
+    try {
+      userAgentsRootNormalized = realpathSync(resolveDotAgentsUserRoot()).replaceAll('\\', '/');
+    } catch {
+      userAgentsRootNormalized = resolve(resolveDotAgentsUserRoot()).replaceAll('\\', '/');
+    }
+    const inUserAgentsRoot = Boolean(
+      userAgentsRootNormalized && (normalized === `${userAgentsRootNormalized}/${fileName}` || normalized.startsWith(`${userAgentsRootNormalized}/`)),
+    );
+    if (
+      fileName === '.local-secret-cache-key' ||
+      fileName === '.oauth-key' ||
+      ((fileName === '.env' || fileName.startsWith('.env.')) &&
+        fileName !== '.env.example' &&
+        fileName !== '.env.sample' &&
+        fileName !== '.env.template' &&
+        (normalized.includes('/.agents/') || normalized.endsWith('/.agents/.env') || inUserAgentsRoot))
+    ) {
+      throw new BadRequestException(`Access to secret file "${fileName}" is blocked. Use request_secrets instead.`);
+    }
   }
 
   assertCanDeleteDirectory(dirPath: string): void {
@@ -131,7 +161,7 @@ export class FileValidationService {
   }
 
   private async getUserDotAgentsRealpath(): Promise<string | null> {
-    const rawRoot = resolve(homedir(), '.agents');
+    const rawRoot = resolveDotAgentsUserRoot();
     try {
       return await realpath(rawRoot);
     } catch {

@@ -12,6 +12,7 @@ import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-
 import { NativePluginService } from '@/server/lilka/plugins/application/services/native-plugin.service';
 import { PluginAgentBindingEntity } from '@/server/lilka/plugins/domain/entities/plugin-agent-binding.entity';
 import { PluginComponentEntity } from '@/server/lilka/plugins/domain/entities/plugin-component.entity';
+import { PluginResponseSchema } from '@/server/lilka/plugins/inbound/plugin.dto';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { SkillFilesystemContract } from '@/server/lilka/skills/domain/contracts/skill-filesystem.contract';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
@@ -70,7 +71,9 @@ describe('Native plugin Hook projections', () => {
 
     const trusted = await plugins.setTrust(imported.id, true);
     expect(trusted.trusted).toBe(true);
-    const projectedHooks = trusted.components.filter((component) => component.kind === 'hook' && component.projectionType === 'hook');
+    // Regression: tRPC output DTO must accept projectionType: 'hook' returned by setTrust/listPlugins.
+    const parsedTrusted = PluginResponseSchema.parse(trusted);
+    const projectedHooks = parsedTrusted.components.filter((component) => component.kind === 'hook' && component.projectionType === 'hook');
     expect(projectedHooks.length).toBe(3);
     const dataSource = app.get(DataSource) as DataSource;
     for (const component of projectedHooks) {

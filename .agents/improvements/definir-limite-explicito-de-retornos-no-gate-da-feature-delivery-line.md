@@ -9,8 +9,8 @@ proposed_change:
   station: Security & QA Sub-Line Gate
   max_retries: 2
   allow_return_to: Parallel Implementation
-created_at: 2026-12-16T03:52:52.000Z
-updated_at: 2026-12-16T03:52:52.000Z
+created_at: 2026-12-16T16:09:23.000Z
+updated_at: 2026-12-16T16:09:23.000Z
 ---
 
 ## Rationale

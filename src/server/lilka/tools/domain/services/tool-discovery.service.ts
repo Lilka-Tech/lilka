@@ -47,7 +47,15 @@ export class ToolDiscoveryService {
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
     const mcpTerms = this.extractMcpSearchTerms(query);
     const custom = context?.customTools ?? new Map<string, ToolDefinition>();
-    const nativeTools = [...this.getAllPermittedTools(permissions), ...permissions.flatMap((name) => custom.get(name) ?? [])];
+    const dedupedNative = new Map<string, ToolDefinition>();
+    for (const tool of this.getAllPermittedTools(permissions)) {
+      dedupedNative.set(tool.name, tool);
+    }
+    for (const name of permissions) {
+      const override = custom.get(name);
+      if (override) dedupedNative.set(override.name, override);
+    }
+    const nativeTools = [...dedupedNative.values()];
     const nativeNames = new Set(nativeTools.map((tool) => tool.name));
     const mcpTools = (await this.listPermittedMcpTools(context?.permittedMcpNames ?? [])).filter((tool) => {
       if (!nativeNames.has(tool.name)) return true;
@@ -122,7 +130,7 @@ export class ToolDiscoveryService {
       return result;
     }
 
-    if (name === 'list_skills' && Array.isArray(context?.attachedSkills)) {
+    if (name === 'list_skills' && Array.isArray(context?.attachedSkills) && args.scope !== 'workspace' && args.includeAll !== true) {
       if (!permissions.includes(name)) {
         this.logger.debug(`completed`);
         return { error: `Permission denied for tool "${name}"` };

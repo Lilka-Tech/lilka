@@ -1,11 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FolderFileChangeEvent } from '@/server/lilka/triggers/domain/filesystem-watcher/contracts/persistent-folder-watch.contract';
 import { ChokidarPersistentWatchAdapter } from '@/server/lilka/triggers/outbound/filesystem-watcher/outbound/adapters/chokidar-persistent-watch.adapter';
 import { isOutsideOrIgnoredWatchPath, normalizeWatchRoot } from '@/server/lilka/triggers/outbound/filesystem-watcher/outbound/adapters/persistent-watch-scope';
-import { createHarnessEnvironment } from '../../../../../../../harness/desktop/runner/environment.mjs';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -105,15 +104,17 @@ describe('N01 / SC29 persistent watcher private fixtures', () => {
     }
   }, 60_000);
 
-  test('rejects a newly added file symlink whose target is outside the watched root in private H01 data', async () => {
-    const environment = await createHarnessEnvironment();
-    const root = path.join(environment.paths.workspaces, 'watch-root');
-    const target = path.join(environment.paths.data, 'outside-root.txt');
+  test('rejects a newly added file symlink whose target is outside the watched root in private fixture data', async () => {
+    const base = await realpath(await mkdtemp(path.join(tmpdir(), 'lilka-watch-symlink-')));
+    const root = path.join(base, 'workspaces', 'watch-root');
+    const dataDir = path.join(base, 'data');
+    const target = path.join(dataDir, 'outside-root.txt');
     const adapter = new ChokidarPersistentWatchAdapter(createPinoLoggerMock() as any);
     const events: FolderFileChangeEvent[] = [];
     adapter.setHandler((event) => events.push(event));
     try {
-      await mkdir(root);
+      await mkdir(root, { recursive: true });
+      await mkdir(dataDir, { recursive: true });
       await writeFile(target, 'private fixture only');
       adapter.acquire(root);
       await ready(adapter, root);
@@ -131,7 +132,7 @@ describe('N01 / SC29 persistent watcher private fixtures', () => {
       expect(events.some((event) => event.filePath === swapped)).toBe(false);
     } finally {
       await adapter.onApplicationShutdown();
-      await environment.cleanup();
+      await rm(base, { recursive: true, force: true });
     }
   }, 60_000);
 
@@ -166,9 +167,12 @@ describe('N01 / SC29 persistent watcher private fixtures', () => {
       expect(events.find((event) => event.folderPath === alias)?.filePath).toBe(path.join(alias, 'src', 'one.txt'));
       adapter.release(root);
       adapter.release(alias);
-      await ready(adapter, child);
-      await until(() => watcher.closed, 'old broad watcher closed');
+      await until(() => {
+        const narrowed = (adapter as any).folders.get(normalizeWatchRoot(child))?.watcher;
+        return narrowed !== watcher && Boolean(narrowed?._readyEmitted) && watcher.closed && adapter.resourceSnapshot().closing === 0;
+      }, 'old broad watcher closed');
       expect(adapter.resourceSnapshot()).toMatchObject({ roots: 1, aliases: 1, watchers: 1, pendingBytes: 0 });
+      await wait(50);
       await writeFile(path.join(child, 'two.txt'), 'two');
       await until(() => events.some((event) => event.filePath.endsWith('two.txt')), 'after narrowed handoff');
       expect(events.filter((event) => event.filePath.endsWith('two.txt') && event.event === 'add').map((event) => event.folderPath)).toEqual([child]);
@@ -194,9 +198,14 @@ describe('N01 / SC29 persistent watcher private fixtures', () => {
         const watcher = (adapter as any).folders.get(normalizeWatchRoot(root))?.watcher;
         return watcher !== first && watcher?._readyEmitted;
       }, 'expanded pattern ready');
+      const expanded = (adapter as any).folders.get(normalizeWatchRoot(root))?.watcher;
       await writeFile(path.join(root, 'added.md'), 'new');
       await until(() => events.some((event) => event.filePath.endsWith('added.md')), 'expanded md');
       adapter.release(root, { filePattern: '\\.ts$' });
+      await until(() => {
+        const watcher = (adapter as any).folders.get(normalizeWatchRoot(root))?.watcher;
+        return watcher !== expanded && watcher?._readyEmitted;
+      }, 'narrowed pattern ready');
       await writeFile(path.join(root, 'hidden.ts'), 'hidden');
       await writeFile(path.join(root, 'visible.md'), 'visible');
       await until(() => events.some((event) => event.filePath.endsWith('visible.md')), 'remaining md');

@@ -369,9 +369,9 @@ export async function runResourceScenarios({ scenario, projects, rpc, mutate, ev
     equal((await listAgents('b')).filter((agent) => agent.name === agentName).length, 1);
     const agencyPackage = {
       ...packageBase,
-      type: 'agency',
-      entrypoint: { kind: 'agency', name: agencyName },
-      agency: {
+      type: 'line',
+      entrypoint: { kind: 'line', name: agencyName },
+      line: {
         name: agencyName,
         description: 'Installed workflow',
         outputFormat: 'md',
@@ -410,8 +410,8 @@ export async function runResourceScenarios({ scenario, projects, rpc, mutate, ev
     const nextAgency = {
       ...agencyPackage,
       semver: '1.1.0',
-      agency: {
-        ...agencyPackage.agency,
+      line: {
+        ...agencyPackage.line,
         description: 'Updated installed workflow',
         steps: [
           { name: 'Calculate', agentRef: agentName, nextStepRefs: ['Review'] },
@@ -493,7 +493,7 @@ export async function runResourceScenarios({ scenario, projects, rpc, mutate, ev
     equal(read.includes('MEMORY_SHARED_FIRST_3049'), false);
     const status = await rpc('b', 'memoryRouter.queryRuntimeStatus', memoryTarget('b'));
     equal(status.portableWikiMode, 'stopped-store-bridge');
-    equal(status.wikiRoot, '/workspace/.agents/memory');
+    equal(status.wikiRoot, '/workspace/.agents/memories');
     ok(status.dataDir.startsWith('/home/lilka/.lilka/'));
   });
   await scenario('private user memory stays isolated and project deletion propagates through the bridge', async () => {

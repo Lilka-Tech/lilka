@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import {
-  editorTabStyle,
+  editorPinnedTabStyle,
   editorTabsBarDockedStyle,
   editorTabsBarStyle,
   editorTabsScrollStyleFor,
@@ -17,7 +17,7 @@ import {
   workPanelTabsHostForView,
 } from './workPanelTabsHostContext';
 
-/** Pinned identity tab of each panel view; Files and Terminal own their own clickable pinned root tabs. */
+/** Pinned identity tab of each panel view; Files, Terminal, Browser, and Lines own their own clickable pinned root tabs. */
 const VIEW_TABS: Partial<Record<ReviewAuxiliaryView, { icon: IconName; label: string }>> = {
   conversations: { icon: 'Chat', label: uiText('work.threads') },
   changes: { icon: 'Git', label: uiText('chat.changes.bf529a') },
@@ -50,9 +50,9 @@ export function WorkPanelTopTabBar({
   navigation?: (middle: ReactNode) => ReactNode;
 }) {
   const host = useWorkPanelTabsHost();
-  const hasTabs = view === 'files' || view === 'terminal' || view === 'browser';
+  const hasTabs = view === 'files' || view === 'terminal' || view === 'browser' || view === 'tasks';
   const pinned =
-    view === 'files' || view === 'terminal'
+    view === 'files' || view === 'terminal' || view === 'browser' || view === 'tasks'
       ? null
       : (() => {
           const meta = VIEW_TABS[view];
@@ -65,17 +65,7 @@ export function WorkPanelTopTabBar({
               title={meta.label}
               aria-label={meta.label}
               className="lk-browser-tab lk-browser-tab--pinned"
-              style={{
-                ...editorTabStyle(true, false, true),
-                justifyContent: 'center',
-                flex: '0 0 38px',
-                width: 38,
-                minWidth: 38,
-                maxWidth: 38,
-                padding: 0,
-                marginRight: 2,
-                marginBottom: -1,
-              }}
+              style={editorPinnedTabStyle(true, true)}
             >
               <Icon name={meta.icon} size="sm" style={{ color: 'var(--lk-accent)' }} />
             </div>
@@ -88,6 +78,7 @@ export function WorkPanelTopTabBar({
       <div className="lk-work-panel-tabstrip__slot" data-active={view === 'terminal' ? 'true' : 'false'} ref={host?.setTerminalHostEl} />
       <div className="lk-work-panel-tabstrip__slot" data-active={view === 'browser' ? 'true' : 'false'} ref={host?.setBrowserHostEl} />
       <div className="lk-work-panel-tabstrip__slot" data-active={view === 'subagents' ? 'true' : 'false'} ref={host?.setSubagentsHostEl} />
+      <div className="lk-work-panel-tabstrip__slot" data-active={view === 'tasks' ? 'true' : 'false'} ref={host?.setTasksHostEl} />
     </>
   );
 

@@ -8,26 +8,77 @@ export type ShellToolSpec = {
 };
 
 export const SHELL_SHARED = `import { spawn } from 'node:child_process';
-import { resolve } from 'node:path';
+import { realpathSync } from 'node:fs';
+import { basename, isAbsolute, relative, resolve } from 'node:path';
 
 export type ToolContext = { projectRoot?: string | null };
 export type CommandResult = { output: string; exitCode: number | null; signal: string | null; timedOut: boolean };
 
 const MAX_OUTPUT = 2_000_000;
 const MAX_TIMEOUT_MS = 120_000;
+const SAFE_ENV_KEYS = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'TMPDIR', 'TEMP', 'TMP', 'TZ', 'TERM', 'SYSTEMROOT', 'COMSPEC', 'PATHEXT'] as const;
+
+function safeEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const key of SAFE_ENV_KEYS) {
+    const value = process.env[key];
+    if (value !== undefined) env[key] = value;
+  }
+  return env;
+}
 
 export function projectRoot(context: ToolContext): string {
   const root = context.projectRoot?.trim();
   if (!root) throw new Error('This tool requires an active project workspace');
-  return resolve(root);
+  try {
+    return realpathSync(resolve(root));
+  } catch {
+    return resolve(root);
+  }
 }
 
 export function resolveCwd(input: unknown, context: ToolContext): string {
   const root = projectRoot(context);
   if (typeof input !== 'string' || !input.trim()) return root;
-  const cwd = resolve(root, input);
-  if (cwd !== root && !cwd.startsWith(root + '/')) throw new Error('Working directory is outside the workspace');
-  return cwd;
+  const candidate = resolve(root, input);
+  let canonical = candidate;
+  try {
+    canonical = realpathSync(candidate);
+  } catch {
+    // Let spawn report ENOENT if missing, while still enforcing lexical boundary below.
+  }
+  const rel = relative(root, canonical);
+  if (rel.startsWith('..') || isAbsolute(rel)) throw new Error('Working directory is outside the workspace');
+  return canonical;
+}
+
+export function resolveWorkspaceArg(inputPath: string, cwd: string, context: ToolContext): string {
+  const root = projectRoot(context);
+  const candidate = resolve(cwd, inputPath);
+  let canonical = candidate;
+  try {
+    canonical = realpathSync(candidate);
+  } catch {
+    // Allow tool to surface ENOENT if missing while checking lexical containment.
+  }
+  const rel = relative(root, canonical);
+  if (rel.startsWith('..') || isAbsolute(rel)) {
+    throw new Error('Path "' + inputPath + '" is outside the workspace boundary');
+  }
+  const normalized = canonical.replaceAll('\\\\', '/');
+  const fileName = basename(normalized);
+  if (
+    fileName === '.local-secret-cache-key' ||
+    fileName === '.oauth-key' ||
+    ((fileName === '.env' || fileName.startsWith('.env.')) &&
+      fileName !== '.env.example' &&
+      fileName !== '.env.sample' &&
+      fileName !== '.env.template' &&
+      (normalized.includes('/.agents/') || normalized.endsWith('/.agents/.env')))
+  ) {
+    throw new Error('Access to secret file "' + fileName + '" is blocked. Use request_secrets instead.');
+  }
+  return canonical;
 }
 
 export function quote(value: string): string {
@@ -36,7 +87,9 @@ export function quote(value: string): string {
 
 export function run(command: string, cwd: string, timeoutMs = MAX_TIMEOUT_MS): Promise<CommandResult> {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn('/bin/zsh', ['-lc', command], { cwd, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const shell = process.platform === 'win32' ? 'cmd.exe' : (process.env.SHELL || '/bin/sh');
+    const shellArgs = process.platform === 'win32' ? ['/c', command] : ['-lc', command];
+    const child = spawn(shell, shellArgs, { cwd, env: safeEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '';
     let timedOut = false;
     const append = (chunk: Buffer) => {
@@ -150,12 +203,13 @@ export default async function execute(input: Record<string, unknown>, context: T
       },
       required: [],
     },
-    `import { quote, resolveCwd, run, type ToolContext } from './_shell';
+    `import { quote, resolveCwd, resolveWorkspaceArg, run, type ToolContext } from './_shell';
 
 export default async function execute(input: Record<string, unknown>, context: ToolContext) {
+  const cwd = resolveCwd(input.cwd, context);
   const flags = (input.long ? 'l' : '') + (input.all ? 'a' : '');
-  const target = typeof input.path === 'string' && input.path ? ' ' + quote(input.path) : '';
-  return run('ls' + (flags ? ' -' + flags : '') + target, resolveCwd(input.cwd, context));
+  const target = typeof input.path === 'string' && input.path ? ' -- ' + quote(resolveWorkspaceArg(input.path, cwd, context)) : '';
+  return run('ls' + (flags ? ' -' + flags : '') + target, cwd);
 }
 `,
   ),
@@ -171,12 +225,13 @@ export default async function execute(input: Record<string, unknown>, context: T
       },
       required: ['paths'],
     },
-    `import { quote, resolveCwd, run, type ToolContext } from './_shell';
+    `import { quote, resolveCwd, resolveWorkspaceArg, run, type ToolContext } from './_shell';
 
 export default async function execute(input: Record<string, unknown>, context: ToolContext) {
-  const paths = Array.isArray(input.paths) ? input.paths.map(String) : [];
+  const cwd = resolveCwd(input.cwd, context);
+  const paths = Array.isArray(input.paths) ? input.paths.map((item) => resolveWorkspaceArg(String(item), cwd, context)) : [];
   if (paths.length === 0) throw new Error('At least one path is required');
-  return run('cat' + (input.numberLines ? ' -n' : '') + ' ' + paths.map(quote).join(' '), resolveCwd(input.cwd, context));
+  return run('cat' + (input.numberLines ? ' -n' : '') + ' -- ' + paths.map(quote).join(' '), cwd);
 }
 `,
   ),
@@ -192,11 +247,13 @@ export default async function execute(input: Record<string, unknown>, context: T
       },
       required: ['path'],
     },
-    `import { quote, resolveCwd, run, type ToolContext } from './_shell';
+    `import { quote, resolveCwd, resolveWorkspaceArg, run, type ToolContext } from './_shell';
 
 export default async function execute(input: Record<string, unknown>, context: ToolContext) {
+  const cwd = resolveCwd(input.cwd, context);
   const lines = Math.max(1, Math.trunc(Number(input.lines ?? 10)));
-  return run('head -n ' + lines + ' ' + quote(String(input.path ?? '')), resolveCwd(input.cwd, context));
+  const target = resolveWorkspaceArg(String(input.path ?? ''), cwd, context);
+  return run('head -n ' + lines + ' -- ' + quote(target), cwd);
 }
 `,
   ),
@@ -212,11 +269,13 @@ export default async function execute(input: Record<string, unknown>, context: T
       },
       required: ['path'],
     },
-    `import { quote, resolveCwd, run, type ToolContext } from './_shell';
+    `import { quote, resolveCwd, resolveWorkspaceArg, run, type ToolContext } from './_shell';
 
 export default async function execute(input: Record<string, unknown>, context: ToolContext) {
+  const cwd = resolveCwd(input.cwd, context);
   const lines = Math.max(1, Math.trunc(Number(input.lines ?? 10)));
-  return run('tail -n ' + lines + ' ' + quote(String(input.path ?? '')), resolveCwd(input.cwd, context));
+  const target = resolveWorkspaceArg(String(input.path ?? ''), cwd, context);
+  return run('tail -n ' + lines + ' -- ' + quote(target), cwd);
 }
 `,
   ),
@@ -234,12 +293,13 @@ export default async function execute(input: Record<string, unknown>, context: T
       },
       required: ['pattern'],
     },
-    `import { quote, resolveCwd, run, type ToolContext } from './_shell';
+    `import { quote, resolveCwd, resolveWorkspaceArg, run, type ToolContext } from './_shell';
 
 export default async function execute(input: Record<string, unknown>, context: ToolContext) {
+  const cwd = resolveCwd(input.cwd, context);
   const flags = 'rn' + (input.ignoreCase ? 'i' : '') + (input.regex ? 'E' : 'F');
-  const target = typeof input.path === 'string' && input.path ? quote(input.path) : '.';
-  return run('grep -' + flags + ' -- ' + quote(String(input.pattern ?? '')) + ' ' + target, resolveCwd(input.cwd, context));
+  const target = typeof input.path === 'string' && input.path ? quote(resolveWorkspaceArg(input.path, cwd, context)) : '.';
+  return run('grep -' + flags + ' -- ' + quote(String(input.pattern ?? '')) + ' ' + target, cwd);
 }
 `,
   ),
@@ -255,11 +315,12 @@ export default async function execute(input: Record<string, unknown>, context: T
       },
       required: ['name'],
     },
-    `import { quote, resolveCwd, run, type ToolContext } from './_shell';
+    `import { quote, resolveCwd, resolveWorkspaceArg, run, type ToolContext } from './_shell';
 
 export default async function execute(input: Record<string, unknown>, context: ToolContext) {
-  const base = typeof input.path === 'string' && input.path ? quote(input.path) : '.';
-  return run('find ' + base + ' -name ' + quote(String(input.name ?? '')), resolveCwd(input.cwd, context));
+  const cwd = resolveCwd(input.cwd, context);
+  const base = typeof input.path === 'string' && input.path ? quote(resolveWorkspaceArg(input.path, cwd, context)) : '.';
+  return run('find ' + base + ' -name ' + quote(String(input.name ?? '')), cwd);
 }
 `,
   ),
@@ -275,10 +336,12 @@ export default async function execute(input: Record<string, unknown>, context: T
       },
       required: ['path'],
     },
-    `import { quote, resolveCwd, run, type ToolContext } from './_shell';
+    `import { quote, resolveCwd, resolveWorkspaceArg, run, type ToolContext } from './_shell';
 
 export default async function execute(input: Record<string, unknown>, context: ToolContext) {
-  return run('wc' + (input.lines ? ' -l' : '') + ' ' + quote(String(input.path ?? '')), resolveCwd(input.cwd, context));
+  const cwd = resolveCwd(input.cwd, context);
+  const target = resolveWorkspaceArg(String(input.path ?? ''), cwd, context);
+  return run('wc' + (input.lines ? ' -l' : '') + ' ' + quote(target), cwd);
 }
 `,
   ),

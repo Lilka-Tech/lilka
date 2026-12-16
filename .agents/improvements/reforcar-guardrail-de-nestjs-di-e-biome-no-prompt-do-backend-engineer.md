@@ -11,8 +11,8 @@ proposed_change:
 
     Always keep runtime value imports (never `import type`) for NestJS constructor dependencies and run Biome with
     `--config-path src/infrastructure/repo/configs/biome.json`.
-created_at: 2026-12-16T03:52:52.000Z
-updated_at: 2026-12-16T03:52:52.000Z
+created_at: 2026-12-16T16:09:23.000Z
+updated_at: 2026-12-16T16:09:23.000Z
 ---
 
 ## Rationale

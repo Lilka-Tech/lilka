@@ -1,12 +1,19 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import type { CommentTarget } from '@/client/lilka/features/chat/components/ChangesPanel/DiffSelectionCommentPopover';
-import { DiffSelectionCommentPopover } from '@/client/lilka/features/chat/components/ChangesPanel/DiffSelectionCommentPopover';
+import {
+  type CommentSubmitOptions,
+  type CommentTarget,
+  DiffSelectionCommentPopover,
+} from '@/client/lilka/features/chat/components/ChangesPanel/DiffSelectionCommentPopover';
+import {
+  broadcastSelectionCommentActive,
+  SELECTION_COMMENT_ACTIVE_EVENT,
+} from '@/client/lilka/features/chat/components/SelectionComment/universalSelectionEvents';
 import { dispatchReviewComment } from '@/client/lilka/features/chat/sideChatTargets';
 import { t as uiText } from '@/client/lilka/i18n';
 import styles from './MessageSelectionLayer.module.css';
-import { computeMessageCommentPopoverPosition, isPrintableCommentKey, type MessageCommentAnchor, type PinnedMessageComment } from './markdownSelectionModel';
+import { computeMessageCommentPopoverPosition, isPrintableCommentKey, type PinnedMessageComment } from './markdownSelectionModel';
 import { applyCompositeActiveSelection, clearCompositeActiveSelection, updateCompositeActiveSelectionMarks } from './messageActiveSelection';
 import { applyMessageHighlights, clearMessageHighlights } from './messageHighlights';
 import {
@@ -110,15 +117,7 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
 
   const currentFilePath = selectionRanges ? filePathForSelection(conversationId, messageId, selectionRanges) : messageCommentPath(conversationId, messageId);
   const editingPinned = openCommentId && openCommentId !== 'new' ? (pinned.find((entry) => entry.id === openCommentId) ?? null) : null;
-  const composerAnchor = useMemo<MessageCommentAnchor | null>(() => {
-    if (editingPinned) return editingPinned.anchor;
-    if (selectionRanges?.length === 1) {
-      const range = selectionRanges[0]!;
-      return { startChar: range.startChar, endChar: range.endChar };
-    }
-    return null;
-  }, [editingPinned, selectionRanges]);
-  const composerSegmentKey = editingPinned?.segmentKey ?? (selectionRanges?.length === 1 ? selectionRanges[0]!.segmentKey : undefined);
+  const hasComposerSelection = Boolean(editingPinned) || Boolean(selectionRanges && selectionRanges.length > 0);
   const composerSelectedText = useMemo(() => {
     if (editingPinned) return editingPinned.selectedText;
     const root = rootRef.current;
@@ -163,6 +162,7 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
     selectionRectRef.current = captured.rect;
     nativeSelection.removeAllRanges();
     window.dispatchEvent(new CustomEvent(ACTIVE_EVENT, { detail: { id: selectionId } }));
+    broadcastSelectionCommentActive(selectionId);
     window.dispatchEvent(new CustomEvent(CLEAR_EVENT, { detail: { id: selectionId } }));
     setSelectionRanges(captured.ranges);
     const bindings = listSegmentBindings(root, segmentSourcesRef.current);
@@ -218,10 +218,10 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
     };
   }, [applyEndpoints, draggingEdge, selectionEndpoints]);
 
-  const openComposer = useCallback((anchor: MessageCommentAnchor, segmentKey: string, initialComment = '', commentId: string | null = 'new') => {
-    setSelectionRanges([{ segmentKey, startChar: anchor.startChar, endChar: anchor.endChar }]);
+  const openComposer = useCallback((ranges: SelectionRange[], initialComment = '', commentId: string | null = 'new') => {
+    if (ranges.length === 0) return;
+    setSelectionRanges(ranges);
     setSelectionEndpoints(null);
-    selectionRectRef.current = null;
     setOpenCommentId(commentId);
     setComment(initialComment);
   }, []);
@@ -264,12 +264,16 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
       window.dispatchEvent(new CustomEvent(CLEAR_EVENT, { detail: { id: selectionId } }));
     };
     window.addEventListener(ACTIVE_EVENT, clearOnOther);
+    window.addEventListener(SELECTION_COMMENT_ACTIVE_EVENT, clearOnOther);
+    window.addEventListener('lilka:diff-selection-active', clearOnOther);
     window.addEventListener(CLEAR_EVENT, clearOnBroadcast);
     window.addEventListener('keydown', handleEscape);
     window.addEventListener(REMOVE_EVENT, handleExternalRemove);
     document.addEventListener('pointerdown', handleOutsidePointer, true);
     return () => {
       window.removeEventListener(ACTIVE_EVENT, clearOnOther);
+      window.removeEventListener(SELECTION_COMMENT_ACTIVE_EVENT, clearOnOther);
+      window.removeEventListener('lilka:diff-selection-active', clearOnOther);
       window.removeEventListener(CLEAR_EVENT, clearOnBroadcast);
       window.removeEventListener('keydown', handleEscape);
       window.removeEventListener(REMOVE_EVENT, handleExternalRemove);
@@ -278,15 +282,13 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
   }, [clearSelection, closeComposer, openCommentId, selectionId, selectionRanges]);
 
   useEffect(() => {
-    if (!selectionRanges || openCommentId || disabled) return;
+    if (!selectionRanges || selectionRanges.length === 0 || openCommentId || disabled) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
       if (target instanceof HTMLElement && target.closest('input, textarea, [contenteditable="true"]')) return;
       if (!isPrintableCommentKey(event)) return;
       event.preventDefault();
-      const range = selectionRanges[0];
-      if (!range) return;
-      openComposer({ startChar: range.startChar, endChar: range.endChar }, range.segmentKey, event.key, 'new');
+      openComposer(selectionRanges, event.key, 'new');
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -298,11 +300,26 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
     clearMessageHighlights(root);
     const bindings = listSegmentBindings(root, segmentSourcesRef.current);
     for (const binding of bindings) {
-      const segmentPins = pinned.filter((entry) => entry.segmentKey === binding.key);
+      const segmentPins: PinnedMessageComment[] = [];
+      for (const entry of pinned) {
+        if (entry.segmentKey === binding.key) {
+          segmentPins.push(entry);
+        } else if (entry.segmentKey === '__cross__' && entry.ranges?.length) {
+          const lastRange = entry.ranges[entry.ranges.length - 1];
+          if (lastRange?.segmentKey === binding.key) {
+            segmentPins.push({ ...entry, anchor: { startChar: lastRange.startChar, endChar: lastRange.endChar } });
+          }
+        }
+      }
       applyMessageHighlights(binding.element, binding.source, segmentPins, {
         onMarkerClick: (id) => {
-          const entry = segmentPins.find((pin) => pin.id === id);
-          if (entry) openComposer(entry.anchor, entry.segmentKey, entry.comment, entry.id);
+          const entry = pinned.find((pin) => pin.id === id);
+          if (!entry) return;
+          const ranges =
+            entry.ranges && entry.ranges.length > 0
+              ? entry.ranges
+              : [{ segmentKey: entry.segmentKey, startChar: entry.anchor.startChar, endChar: entry.anchor.endChar }];
+          openComposer(ranges, entry.comment, entry.id);
         },
         markerLabel: uiText('chat.open.comment.77358d'),
       });
@@ -332,7 +349,7 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
   const resolveAnchorRect = useCallback((): DOMRect | null => {
     const root = rootRef.current;
     if (!root) return null;
-    if (openCommentId && openCommentId !== 'new' && composerSegmentKey) {
+    if (openCommentId && openCommentId !== 'new') {
       const marker = root.querySelector(`[data-message-comment-id="${openCommentId}"]`);
       if (marker) return marker.getBoundingClientRect();
     }
@@ -340,16 +357,16 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
     const last = marks[marks.length - 1];
     if (last) return last.getBoundingClientRect();
     return selectionRectRef.current ?? root.getBoundingClientRect();
-  }, [composerSegmentKey, openCommentId]);
+  }, [openCommentId]);
 
   const updatePopoverPosition = useCallback(() => {
-    if (!openCommentId || !composerAnchor) {
+    if (!openCommentId || !hasComposerSelection) {
       setPopoverPosition(null);
       return;
     }
     const rect = resolveAnchorRect();
     setPopoverPosition(rect ? computeMessageCommentPopoverPosition(rect) : null);
-  }, [composerAnchor, openCommentId, resolveAnchorRect]);
+  }, [hasComposerSelection, openCommentId, resolveAnchorRect]);
 
   useLayoutEffect(() => {
     updatePopoverPosition();
@@ -383,10 +400,11 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
     if (!rect) rect = selectionRectRef.current;
     if (!rect) rect = root.getBoundingClientRect();
     const margin = 8;
-    const size = 24;
-    const centerX = rect.left + rect.width / 2 - size / 2;
-    const left = Math.max(margin, Math.min(centerX, window.innerWidth - size - margin));
-    const top = Math.max(margin, Math.min(rect.bottom + 6, window.innerHeight - size - margin));
+    const pillWidth = 104;
+    const pillHeight = 28;
+    const centerX = rect.left + rect.width / 2 - pillWidth / 2;
+    const left = Math.max(margin, Math.min(centerX, window.innerWidth - pillWidth - margin));
+    const top = Math.max(margin, Math.min(rect.bottom + 6, window.innerHeight - pillHeight - margin));
     setAddButtonPosition({ top, left });
   }, [selectionRanges, showAddButton]);
 
@@ -405,39 +423,83 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
     };
   }, [showAddButton, updateAddButtonPosition]);
 
-  const handleSubmit = (target: CommentTarget = { kind: 'main' }) => {
+  const handleSubmit = (target: CommentTarget = { kind: 'main' }, options?: CommentSubmitOptions) => {
     const trimmed = comment.trim();
     if (!trimmed || !selectionRanges || selectionRanges.length === 0) return;
     const selectedText = composerSelectedText;
-    const filePath = editingPinned?.segmentKey
-      ? messageCommentPath(conversationId, messageId, editingPinned.segmentKey)
-      : filePathForSelection(conversationId, messageId, selectionRanges);
+    const filePath =
+      editingPinned?.segmentKey && editingPinned.segmentKey !== '__cross__' && editingPinned.segmentKey !== 'default'
+        ? messageCommentPath(conversationId, messageId, editingPinned.segmentKey)
+        : editingPinned
+          ? messageCommentPath(conversationId, messageId)
+          : filePathForSelection(conversationId, messageId, selectionRanges);
     const primaryRange = selectionRanges[0]!;
 
+    const updatePinnedTarget = (id: string, targetPath: string, resolvedConversationId: string | undefined) => {
+      if (!resolvedConversationId) return;
+      setPinned((current) => {
+        const next = current.map((entry) =>
+          entry.id === id ? { ...entry, target: { kind: 'side' as const, conversationId: resolvedConversationId } } : entry,
+        );
+        writePinnedStore(targetPath, next);
+        return next;
+      });
+    };
+
     if (editingPinned) {
-      const nextPinned = pinned.map((entry) => (entry.id === editingPinned.id ? { ...entry, comment: trimmed, selectedText } : entry));
+      const previousTarget = editingPinned.target ?? { kind: 'main' as const };
+      const nextStoredTarget =
+        target.kind === 'main'
+          ? ({ kind: 'main' } as const)
+          : target.kind === 'side'
+            ? ({ kind: 'side', conversationId: target.conversationId } as const)
+            : previousTarget;
+      const nextPinned = pinned.map((entry) =>
+        entry.id === editingPinned.id ? { ...entry, comment: trimmed, selectedText, target: nextStoredTarget } : entry,
+      );
       setPinned(nextPinned);
       writePinnedStore(filePath, nextPinned);
-      if (target.kind === 'main') {
+      if (target.kind === 'main' && previousTarget.kind === 'main') {
         window.dispatchEvent(new CustomEvent(UPDATE_EVENT, { detail: { id: editingPinned.id, filePath, line: 0, content: selectedText, comment: trimmed } }));
-      } else {
+      } else if (target.kind === 'main') {
         movingIdsRef.current.add(editingPinned.id);
         window.dispatchEvent(new CustomEvent(REMOVE_EVENT, { detail: { id: editingPinned.id } }));
         void dispatchReviewComment(target, parentConversationId, { id: editingPinned.id, filePath, line: 0, content: selectedText, comment: trimmed });
+      } else {
+        movingIdsRef.current.add(editingPinned.id);
+        window.dispatchEvent(new CustomEvent(REMOVE_EVENT, { detail: { id: editingPinned.id } }));
+        void dispatchReviewComment(target, parentConversationId, {
+          id: editingPinned.id,
+          filePath,
+          line: 0,
+          content: selectedText,
+          comment: trimmed,
+        }).then((resolvedConversationId) => updatePinnedTarget(editingPinned.id, filePath, resolvedConversationId));
       }
       closeComposer();
       return;
     }
 
     const id = crypto.randomUUID();
-    void dispatchReviewComment(target, parentConversationId, { id, filePath, line: 0, content: selectedText, comment: trimmed });
+    const initialStoredTarget = target.kind === 'side' ? ({ kind: 'side', conversationId: target.conversationId } as const) : ({ kind: 'main' } as const);
+    void dispatchReviewComment(target, parentConversationId, {
+      id,
+      filePath,
+      line: 0,
+      content: selectedText,
+      comment: trimmed,
+      sourceKind: 'message',
+      autoSend: Boolean(options?.autoSend),
+    }).then((resolvedConversationId) => updatePinnedTarget(id, filePath, resolvedConversationId));
     const pin: PinnedMessageComment = {
       id,
       anchor:
         selectionRanges.length === 1 ? { startChar: primaryRange.startChar, endChar: primaryRange.endChar } : { startChar: 0, endChar: selectedText.length },
       segmentKey: selectionRanges.length === 1 ? primaryRange.segmentKey : '__cross__',
+      ranges: selectionRanges,
       selectedText,
       comment: trimmed,
+      target: initialStoredTarget,
     };
     const nextPinned = [...pinned, pin];
     setPinned(nextPinned);
@@ -477,13 +539,8 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
                 }}
                 onClick={(event) => {
                   event.stopPropagation();
-                  if (selectionRanges?.[0]) {
-                    openComposer(
-                      { startChar: selectionRanges[0].startChar, endChar: selectionRanges[selectionRanges.length - 1]!.endChar },
-                      selectionRanges[0].segmentKey,
-                      '',
-                      'new',
-                    );
+                  if (selectionRanges?.length) {
+                    openComposer(selectionRanges, '', 'new');
                   }
                 }}
                 className={styles.addButton}
@@ -493,11 +550,12 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
                 }}
               >
                 <Icon name="Plus" size="sm" className={styles.addButtonIcon} />
+                <span>{uiText('chat.selection.comment')}</span>
               </button>,
               document.body,
             )
           : null}
-        {openCommentId && composerAnchor && popoverPosition ? (
+        {openCommentId && hasComposerSelection && popoverPosition ? (
           <DiffSelectionCommentPopover
             top={popoverPosition.top}
             left={popoverPosition.left}
@@ -506,6 +564,7 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
             filePath={currentFilePath}
             line={0}
             parentConversationId={parentConversationId}
+            initialTarget={editingPinned?.target}
             onCommentChange={setComment}
             onCancel={closeComposer}
             onSubmit={handleSubmit}

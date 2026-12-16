@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { NodeCronScheduleAdapter } from '@/server/lilka/scheduler/outbound/adapters/node-cron-schedule.adapter';
-import { buildOneShotCronFromDelay } from '@/server/lilka/tools/outbound/tools/lilka/schedule.tools';
+import { SCHEDULE_SHARED } from '@/server/lilka/tools/outbound/seed/dotagents-schedule-tools.data';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { TriggerRepository } from '@/server/lilka/triggers/domain/repositories/trigger.repository';
 import { FireCronTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-cron-trigger.use-case';
@@ -11,12 +14,19 @@ import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 const log = { info() {}, debug() {}, warn() {}, error() {} } as any;
 let db: DataSource;
 let repository: TriggerRepository;
+let scheduleTempDir: string;
+let buildOneShotCronFromDelay: (delayMinutes: number, timezone?: string) => { cronExpression: string; scheduledAt: string; timezone: string };
 beforeAll(async () => {
+  scheduleTempDir = await mkdtemp(join(tmpdir(), 'lilka-sleep-contract-'));
+  const scheduleModulePath = join(scheduleTempDir, '_schedule.ts');
+  await writeFile(scheduleModulePath, SCHEDULE_SHARED, 'utf8');
+  ({ buildOneShotCronFromDelay } = await import(scheduleModulePath));
   db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [TriggerEntity], synchronize: true }).initialize();
   repository = new TriggerRepository(log, db.getRepository(TriggerEntity));
 });
 afterAll(async () => {
   await db?.destroy();
+  if (scheduleTempDir) await rm(scheduleTempDir, { recursive: true, force: true });
 });
 const seed = () =>
   repository.create({ projectId: 'project-A', type: TriggerType.CRON, agentId: 'agent-A', cronExpression: '* * * * *', isActive: true, runOnce: true });
@@ -123,7 +133,7 @@ describe('durable one-shot contract', () => {
     }
     expect(notifications).toBe(0);
     expect(await repository.findByProjectAndId('project-A', row.id)).toMatchObject({ agentId: 'agent-A', cronExpression: '* * * * *', isActive: true });
-    await useCase.execute({ id: row.id, projectId: 'project-A', type: TriggerType.IDLE, idleDuration: '2m' });
+    await useCase.execute({ id: row.id, projectId: 'project-A', type: TriggerType.IDLE, idleDuration: '2m', agencyId: 'agency-A' });
     expect(await repository.findByProjectAndId('project-A', row.id)).toMatchObject({
       type: 'idle',
       cronExpression: null,

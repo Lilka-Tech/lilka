@@ -38,6 +38,7 @@ const CODE_MODE_BLOCKED_TOOL_NAMES = new Set([
 ]);
 
 type ToolCallOptions = { abortSignal?: AbortSignal; toolCallId?: string };
+type ExecuteToolInput = { name: string; arguments?: Record<string, unknown>; args?: Record<string, unknown>; blocking?: boolean };
 
 @Injectable()
 export class DiscoveryToolSetBuilder {
@@ -59,7 +60,8 @@ export class DiscoveryToolSetBuilder {
     const permittedNames = permittedNamesInput.filter(
       (name) => Boolean(subagentDiscovery) || !isStreamInterceptedToolName(name) || this.discoveryService.hasExecutableTool(name),
     );
-    const directNames = new Set(permittedNames.filter((name) => this.discoveryService.getDefinition(name)?.directExpose === true));
+    const resolveDef = (name: string) => options.customTools?.get(name) ?? this.discoveryService.getDefinition(name);
+    const directNames = new Set(permittedNames.filter((name) => resolveDef(name)?.directExpose === true));
     // Direct tools are called by name outside the proxy. Keeping them out of the
     // proxy catalog prevents a second, non-streaming execution path.
     const proxiedNames = permittedNames.filter((name) => !directNames.has(name));
@@ -79,13 +81,21 @@ export class DiscoveryToolSetBuilder {
       ...options.executionScope,
       codeMode: {
         ...options.executionScope?.codeMode,
-        dispatch: (name, args, signal) => this.dispatchCodeMode(name, args, codeModeNames, signal, permittedSkillRefs, discoveryContext),
+        dispatch: (name, args, signal) =>
+          this.dispatchCodeMode(
+            name,
+            options.transformToolArgs ? options.transformToolArgs(name, args) : args,
+            codeModeNames,
+            signal,
+            permittedSkillRefs,
+            discoveryContext,
+          ),
       },
     };
     discoveryContext.executionScope = executionScope;
 
     for (const name of directNames) {
-      const definition = this.discoveryService.getDefinition(name);
+      const definition = resolveDef(name);
       if (!definition?.execute) continue;
       const execute = definition.execute as (input: unknown, abortSignal?: AbortSignal, scope?: ToolExecutionScope) => unknown;
       const streaming = definition.streaming === true || isAsyncGeneratorFunction(definition.execute);
@@ -96,6 +106,7 @@ export class DiscoveryToolSetBuilder {
       tools[name] = tool({
         description: definition.description,
         inputSchema: jsonSchema(definition.parametersSchema),
+        ...(definition.toModelOutput ? { toModelOutput: definition.toModelOutput as never } : {}),
         ...(streaming
           ? {
               execute: async function* (input: unknown, callOptions?: ToolCallOptions) {
@@ -125,7 +136,16 @@ export class DiscoveryToolSetBuilder {
 
       tools.execute_tool = tool({
         description: DiscoveryTools.execute_tool.description,
-        inputSchema: jsonSchema(executeToolSchema),
+        inputSchema: jsonSchema<ExecuteToolInput>(executeToolSchema),
+        toModelOutput: ({ toolCallId, input, output }) => {
+          const targetName = typeof input?.name === 'string' ? input.name : '';
+          const targetDef = targetName ? resolveDef(targetName) : undefined;
+          if (targetDef?.toModelOutput) {
+            return targetDef.toModelOutput({ toolCallId, input: this.extractToolArgs(input), output }) as never;
+          }
+          if (typeof output === 'string') return { type: 'text', value: output };
+          return { type: 'json', value: (output ?? null) as never };
+        },
         execute: async (input) => {
           const rawArgs = this.extractToolArgs(input);
           const args = options.transformToolArgs ? options.transformToolArgs(input.name, rawArgs) : rawArgs;
@@ -135,9 +155,17 @@ export class DiscoveryToolSetBuilder {
             const shouldBlock = explicitBlocking !== undefined ? explicitBlocking === true : true;
 
             if (!shouldBlock) {
-              const { processId } = this.backgroundProcessRegistry.register(input.name, (childAbortSignal) => {
-                return this.discoveryService.execute(input.name, args, proxiedNames, childAbortSignal, permittedSkillRefs, discoveryContext);
-              });
+              const { processId } = this.backgroundProcessRegistry.register(
+                input.name,
+                (childAbortSignal) => {
+                  return this.discoveryService.execute(input.name, args, proxiedNames, childAbortSignal, permittedSkillRefs, discoveryContext);
+                },
+                undefined,
+                {
+                  projectId: options.executionScope?.projectId ?? null,
+                  conversationId: options.executionScope?.conversationId ?? null,
+                },
+              );
               return { processId, status: 'running', tool: input.name };
             }
           }

@@ -3,12 +3,15 @@ import type { DiffLine } from '@/server/lilka/projects/worktrees/domain/file-cha
 export type SelectionPoint = { line: number; offset: number };
 export type DiffSelection = { start: SelectionPoint; end: SelectionPoint };
 
+export type PinnedCommentTarget = { kind: 'main' } | { kind: 'side'; conversationId: string };
+
 export type PinnedDiffComment = {
   id: string;
   selection: DiffSelection;
   line: number;
   selectedText: string;
   comment: string;
+  target?: PinnedCommentTarget;
 };
 
 export function pointComesBefore(left: SelectionPoint, right: SelectionPoint): boolean {

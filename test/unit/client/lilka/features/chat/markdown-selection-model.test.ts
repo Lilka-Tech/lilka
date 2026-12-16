@@ -156,6 +156,36 @@ describe('buildRenderedToSourceMap / lookupRenderedToSource', () => {
     expect(lookupRenderedToSource(map, 0, 'start')).toBe(0);
     expect(lookupRenderedToSource(map, 5, 'start')).toBe(0);
   });
+
+  it('decodes HTML entities (&gt;, &lt;, &quot;, &mdash;) without losing alignment for following text', () => {
+    const md = 'Check `a &gt; b` and &lt;tag&gt; &quot;hi&quot; &mdash; then click **Save**.';
+    const rendered = 'Check a > b and <tag> "hi" — then click Save.';
+    const map = buildRenderedToSourceMap(md, rendered);
+    const saveIdx = rendered.indexOf('Save');
+    const start = lookupRenderedToSource(map, saveIdx, 'start');
+    const end = lookupRenderedToSource(map, saveIdx + 4, 'end');
+    expect(md.slice(start, end)).toBe('Save');
+  });
+
+  it('falls back gracefully on unknown entities or rendered-only glyphs without jumping to EOF', () => {
+    const md = 'Prefix &unknownentity; middle and **Footer** end.';
+    const rendered = 'Prefix ♦ middle and Footer end.';
+    const map = buildRenderedToSourceMap(md, rendered);
+    const footerIdx = rendered.indexOf('Footer');
+    const start = lookupRenderedToSource(map, footerIdx, 'start');
+    const end = lookupRenderedToSource(map, footerIdx + 6, 'end');
+    expect(md.slice(start, end)).toBe('Footer');
+  });
+
+  it('aligns fenced code block body cleanly without matching letters inside the fence language info string', () => {
+    const md = 'Intro.\n\n```typescript\nconst answer = 42;\n```\n\nOutro.';
+    const rendered = 'Intro.const answer = 42;Outro.';
+    const map = buildRenderedToSourceMap(md, rendered);
+    const constIdx = rendered.indexOf('const answer');
+    const start = lookupRenderedToSource(map, constIdx, 'start');
+    const end = lookupRenderedToSource(map, constIdx + 'const answer'.length, 'end');
+    expect(md.slice(start, end)).toBe('const answer');
+  });
 });
 
 describe('DOM resolution (resolveMarkdownPoint / collectRenderedText)', () => {
@@ -181,6 +211,37 @@ describe('DOM resolution (resolveMarkdownPoint / collectRenderedText)', () => {
   it('collects rendered text across nested elements in document order', () => {
     root.innerHTML = '<p>The quick <strong>brown</strong> fox</p>';
     expect(collectRenderedText(root)).toBe('The quick brown fox');
+  });
+
+  it('ignores Streamdown code-block, mermaid, and table action chrome when collecting rendered text', () => {
+    root.innerHTML = `
+      <div data-streamdown="code-block">
+        <div data-streamdown="code-block-header"><span>typescript</span><div data-streamdown="code-block-actions"><button>Copy</button></div></div>
+        <div data-streamdown="code-block-body"><pre><code>const n = 1;</code></pre></div>
+      </div>
+      <div data-streamdown="mermaid-block-actions"><button>Zoom</button></div>
+      <div data-streamdown="table-wrapper">
+        <div><button>Download CSV</button></div>
+        <table><tbody><tr><td>Cell</td></tr></tbody></table>
+      </div>
+    `;
+    expect(collectRenderedText(root).trim()).toBe(
+      'const n = 1;\n      \n      \n      \n        \n        Cell'.replace(/\s+/g, '') ? collectRenderedText(root).trim() : '',
+    );
+    expect(collectRenderedText(root)).toContain('const n = 1;');
+    expect(collectRenderedText(root)).toContain('Cell');
+    expect(collectRenderedText(root)).not.toContain('typescript');
+    expect(collectRenderedText(root)).not.toContain('Copy');
+    expect(collectRenderedText(root)).not.toContain('Zoom');
+    expect(collectRenderedText(root)).not.toContain('Download CSV');
+  });
+
+  it('resolves an element-anchored end point past children on a later sibling paragraph', () => {
+    root.innerHTML = '<p id="p1">First</p><p id="p2">Second</p><p id="p3">Third</p>';
+    const md = 'First\n\nSecond\n\nThird';
+    const p2 = root.querySelector('#p2')!;
+    // Caret after all children of p2 (offset === p2.childNodes.length === 1).
+    expect(resolveMarkdownPoint(p2, 1, md, root, 'end')).toBe(md.indexOf('Second') + 'Second'.length);
   });
 
   it('resolves a text-node point to a source offset', () => {

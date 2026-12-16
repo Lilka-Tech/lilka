@@ -9,7 +9,7 @@ import {
   parseHealthProbeBody,
   resolveActiveGenerationContext,
 } from '../../../src/infrastructure/tooling/lilka-supervisor-health.mjs';
-import { createSupervisorMonitorState, runSupervisorMonitorTick } from '../../scripts/supervisor-monitor.mjs';
+import { createSupervisorMonitorState, runSupervisorMonitorTick } from '../../../src/infrastructure/tooling/supervisor-monitor.mjs';
 
 const HEALTH_INTERVAL_MS = 2_000;
 const ACTIVE_GENERATION_FAILURE_LIMIT = DEFAULT_ACTIVE_GENERATION_FAILURE_LIMIT;

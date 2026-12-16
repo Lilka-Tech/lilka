@@ -363,8 +363,8 @@ describe('search across merged marketplace sources', () => {
   });
 });
 
-it('uses recorded versions over legacy appearance IDs and permits agency updates', () => {
-  for (const type of ['theme', 'iconTheme', 'agency'] as const) {
+it('uses recorded versions over legacy appearance IDs and permits line updates', () => {
+  for (const type of ['theme', 'iconTheme', 'line'] as const) {
     const entry = {
       id: 'owner/item',
       name: 'Item',
@@ -388,8 +388,8 @@ it('uses recorded versions over legacy appearance IDs and permits agency updates
     const [next] = toGitMarketplaceItems([entry], local);
     expect(next).toMatchObject({ installed: false, active: false, versionChangeAvailable: true, sellerName: 'Author' });
     local.installedArtifacts = new Set([marketplaceArtifactKey('public', entry.id, '2.0.0', 'new')]);
-    expect(toGitMarketplaceItems([entry], local)[0]).toMatchObject({ installed: true, active: type !== 'agency', versionChangeAvailable: false });
-    if (type !== 'agency')
+    expect(toGitMarketplaceItems([entry], local)[0]).toMatchObject({ installed: true, active: type !== 'line', versionChangeAvailable: false });
+    if (type !== 'line')
       expect(toGitMarketplaceItems([entry], { ...local, installedArtifacts: new Set() })[0]).toMatchObject({ installed: true, active: true });
   }
 });

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { MessageResponse } from '@/client/lilka/components/vendor/ai-elements';
 import type { StationHandoffModel } from '@/client/lilka/features/task-workflow/utils/lineExecutionModel';
-import { UI_LOCALE } from '@/client/lilka/i18n';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import styles from './LineExecution.module.css';
 
 function formatHandoffTime(value: Date | string): string {
@@ -54,7 +54,7 @@ export function StationHandoffCard({ handoff, nested = false }: { handoff: Stati
           </div>
           <div className={styles.handoffMeta}>
             <span className={kindTagClass}>{kindLabel}</span>
-            <span className={styles.handoffToolLabel}>send_task</span>
+            <span className={styles.handoffToolLabel}>{'send_task'}</span>
             {formattedTime ? <span>{formattedTime}</span> : null}
           </div>
         </div>

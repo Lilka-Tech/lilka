@@ -4,3 +4,30 @@
   min-height: 28px;
   min-width: 28px;
 }
+
+.warmingStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--lk-fg-3);
+}
+
+.spinner {
+  animation: acp-options-spin 1s linear infinite;
+}
+
+@keyframes acp-options-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

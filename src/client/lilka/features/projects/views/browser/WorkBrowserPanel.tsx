@@ -4,18 +4,24 @@ import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog
 import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
-import { editorTabAddButtonStyleFor, editorTabStyle } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
+import {
+  editorPinnedTabStyle,
+  editorTabAddButtonStyleFor,
+  editorTabStyle,
+} from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
 import { t as uiText } from '@/client/lilka/i18n';
 import { ResizableWorkSidePanel } from '../ResizableWorkSidePanel';
 import { useWorkPanelTabBarDock, WorkPanelTabBarPortal } from '../WorkPanelTabBarPortal';
-import { normalizeWorkBrowserUrl, resolveWorkBrowserNavigationResult } from './normalizeWorkBrowserUrl';
+import { WorkSidePanelFooter } from '../WorkSidePanelFooter';
+import { resolveWorkBrowserNavigationResult } from './normalizeWorkBrowserUrl';
 import { useWorkBrowserAgentActivity } from './useWorkBrowserAgentActivity';
+import { WorkBrowserCollabBanner } from './WorkBrowserCollabBanner';
+import { WorkBrowserHomeView } from './WorkBrowserHomeView';
 import { type ElectronWebviewElement, WorkBrowserTabWebview } from './WorkBrowserTabWebview';
 import { WorkBrowserToolbar } from './WorkBrowserToolbar';
 import { resolveWorkBrowserTabFavicon } from './workBrowserFavicon';
 import { type GuestProtection, guestProtectionReason, residentGuestIds } from './workBrowserGuestBudget';
 import { createDefaultWorkBrowserTabs, createWorkBrowserTab, readWorkBrowserTabs, type WorkBrowserTab, writeWorkBrowserTabs } from './workBrowserTabsStorage';
-import { workSidePanelToolbarStyle } from './workSidePanelToolbarStyle';
 
 const DEFAULT_START_URL = 'https://www.google.com';
 
@@ -82,17 +88,38 @@ function tabLabel(tab: WorkBrowserTab): string {
   }
 }
 
-export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { projectId: string; visible: boolean; layout?: WorkBrowserPanelLayout }) {
+export function WorkBrowserPanel({
+  projectId,
+  visible,
+  layout = 'stacked',
+  homeResetKey,
+}: {
+  projectId: string;
+  visible: boolean;
+  layout?: WorkBrowserPanelLayout;
+  homeResetKey?: number;
+}) {
   const scopedProjectId = projectId.trim();
   const [tabsSnapshot, setTabsSnapshot] = useState<WorkBrowserTab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const [showHomeView, setShowHomeView] = useState(false);
   const [urlValue, setUrlValue] = useState('');
-  const [favoritesOpen, setFavoritesOpen] = useState(false);
-  const [pendingClose, setPendingClose] = useState<{ tabId: string; protection: string } | null>(null);
+  const [historyRevision, setHistoryRevision] = useState(0);
+  const [pendingClose, setPendingClose] = useState<{
+    tabId: string;
+    protection: string;
+  } | null>(null);
   const bootedProjectRef = useRef<string | null>(null);
   const webviewsRef = useRef(new Map<string, ElectronWebviewElement | null>());
   const [agentHighlightTabId, setAgentHighlightTabId] = useState<string | null>(null);
   const agentHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [activeCollab, setActiveCollab] = useState<import('@/client/lilka/electron/work-browser-collab').PublicCollabState | null>(null);
+  const [collabResolving, setCollabResolving] = useState(false);
+
+  useEffect(() => {
+    if (homeResetKey === undefined || homeResetKey === 0) return;
+    setShowHomeView(true);
+  }, [homeResetKey]);
 
   const [guestProtection, setGuestProtection] = useState<Map<string, GuestProtection>>(new Map());
   const [residentIds, setResidentIds] = useState<string[]>([]);
@@ -120,7 +147,10 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
 
   const persistTabs = useCallback(
     (tabs: WorkBrowserTab[], nextActiveTabId: string | null) => {
-      writeWorkBrowserTabs(scopedProjectId, { tabs, activeTabId: nextActiveTabId });
+      writeWorkBrowserTabs(scopedProjectId, {
+        tabs,
+        activeTabId: nextActiveTabId,
+      });
     },
     [scopedProjectId],
   );
@@ -137,15 +167,24 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
   );
 
   const openTab = useCallback(
-    (url: string, title?: string, activate = true) => {
-      const created = createWorkBrowserTab(url, title);
+    (url: string, title?: string, activate = true, explicitId?: string) => {
+      const created = createWorkBrowserTab(url, title, explicitId);
       if (!created) return null;
       setTabsSnapshot((current) => {
+        if (current.some((tab) => tab.id === created.id)) {
+          if (activate) {
+            setActiveTabId(created.id);
+            setShowHomeView(false);
+            setUrlValue(created.url);
+          }
+          return current;
+        }
         const next = [...current, created];
         const nextActive = activate ? created.id : (activeTabId ?? created.id);
         persistTabs(next, nextActive);
         if (activate) {
           setActiveTabId(created.id);
+          setShowHomeView(false);
           setUrlValue(created.url);
         }
         return next;
@@ -206,11 +245,6 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
     };
   }, [bootTabs, scopedProjectId, visible]);
 
-  useEffect(() => {
-    if (visible) return;
-    setFavoritesOpen(false);
-  }, [visible]);
-
   const updateTab = useCallback(
     (tabId: string, patch: Partial<Pick<WorkBrowserTab, 'url' | 'title' | 'faviconUrl'>>) => {
       setTabsSnapshot((current) => {
@@ -228,12 +262,16 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
       const result = resolveWorkBrowserNavigationResult(rawUrl);
       if (!result) return 'empty';
       if (result.kind === 'invalid') return 'invalid';
-      if (!activeTab) return 'empty';
+      if (!activeTab) {
+        openTab(result.url, undefined, true);
+        return 'ok';
+      }
       setUrlValue(result.url);
+      setShowHomeView(false);
       updateTab(activeTab.id, { url: result.url });
       return 'ok';
     },
-    [activeTab, updateTab],
+    [activeTab, openTab, updateTab],
   );
 
   const handleNewTab = useCallback(() => {
@@ -299,6 +337,7 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
 
   const handleSelectTab = useCallback(
     (tabId: string) => {
+      setShowHomeView(false);
       setActiveTabId(tabId);
       persistTabs(tabsSnapshot, tabId);
       const tab = tabsSnapshot.find((entry) => entry.id === tabId);
@@ -309,6 +348,20 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
       }
     },
     [persistTabs, syncTabRegistry, tabsSnapshot],
+  );
+
+  const handleOpenHomeView = useCallback(() => {
+    setShowHomeView(true);
+  }, []);
+
+  const handleHomeTabKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        handleOpenHomeView();
+      }
+    },
+    [handleOpenHomeView],
   );
 
   const handleTabKeyDown = useCallback(
@@ -333,7 +386,11 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
         webviewsRef.current.set(tabId, webview);
       } else {
         webviewsRef.current.delete(tabId);
-        if (scopedProjectId) void window.electronAPI?.unregisterWorkBrowserTab?.({ projectId: scopedProjectId, tabId });
+        if (scopedProjectId)
+          void window.electronAPI?.unregisterWorkBrowserTab?.({
+            projectId: scopedProjectId,
+            tabId,
+          });
       }
     },
     [scopedProjectId],
@@ -357,7 +414,11 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
       });
       if (tabId === activeTabId) setUrlValue(url);
       if (scopedProjectId) {
-        void window.electronAPI?.updateWorkBrowserTab?.({ projectId: scopedProjectId, tabId, url });
+        void window.electronAPI?.updateWorkBrowserTab?.({
+          projectId: scopedProjectId,
+          tabId,
+          url,
+        });
       }
     },
     [activeTabId, persistTabs, scopedProjectId],
@@ -367,7 +428,11 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
     (tabId: string, title: string) => {
       updateTab(tabId, { title });
       if (scopedProjectId) {
-        void window.electronAPI?.updateWorkBrowserTab?.({ projectId: scopedProjectId, tabId, title });
+        void window.electronAPI?.updateWorkBrowserTab?.({
+          projectId: scopedProjectId,
+          tabId,
+          title,
+        });
       }
     },
     [scopedProjectId, updateTab],
@@ -396,21 +461,118 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
     return () => unsubscribe?.();
   }, [navigateActiveTab, openTab, scopedProjectId, visible]);
 
+  const handleGoBack = useCallback(() => {
+    const webview = activeTab ? webviewsRef.current.get(activeTab.id) : null;
+    try {
+      if (webview?.canGoBack?.()) webview.goBack?.();
+    } catch {
+      /* guest may not be ready */
+    }
+  }, [activeTab]);
+
+  const handleGoForward = useCallback(() => {
+    const webview = activeTab ? webviewsRef.current.get(activeTab.id) : null;
+    try {
+      if (webview?.canGoForward?.()) webview.goForward?.();
+    } catch {
+      /* guest may not be ready */
+    }
+  }, [activeTab]);
+
+  const handleReloadActiveTab = useCallback(() => {
+    const webview = activeTab ? webviewsRef.current.get(activeTab.id) : null;
+    try {
+      webview?.reload?.();
+    } catch {
+      /* guest may not be ready */
+    }
+  }, [activeTab]);
+
+  const handleReloadAllTabs = useCallback(() => {
+    for (const webview of webviewsRef.current.values()) {
+      try {
+        webview?.reload?.();
+      } catch {
+        /* ignore detached guests */
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!scopedProjectId) {
+      setActiveCollab(null);
+      return;
+    }
+    let cancelled = false;
+    void window.electronAPI
+      ?.getWorkBrowserCollabStatus?.(scopedProjectId)
+      .then((collab) => {
+        if (!cancelled) setActiveCollab(collab ?? null);
+      })
+      .catch(() => undefined);
+
+    const offCollab = window.electronAPI?.onWorkBrowserCollabState?.((payload) => {
+      if (payload.projectId !== scopedProjectId) return;
+      setCollabResolving(false);
+      setActiveCollab(payload.collab);
+      if (payload.collab) {
+        setShowHomeView(false);
+        if (payload.collab.tabId) setActiveTabId(payload.collab.tabId);
+      }
+    });
+    return () => {
+      cancelled = true;
+      offCollab?.();
+    };
+  }, [scopedProjectId]);
+
+  const handleResolveCollab = useCallback(
+    (resolution: 'resumed' | 'completed' | 'cancelled') => {
+      if (!activeCollab || !scopedProjectId) return;
+      setCollabResolving(true);
+      void window.electronAPI
+        ?.resolveWorkBrowserCollab?.({
+          projectId: scopedProjectId,
+          collabId: activeCollab.collabId,
+          resolution,
+        })
+        .finally(() => setCollabResolving(false));
+    },
+    [activeCollab, scopedProjectId],
+  );
+
   useEffect(() => {
     if (!scopedProjectId) return;
     const offOpen = window.electronAPI?.onWorkBrowserAgentOpenTab?.((payload) => {
       if (payload.projectId !== scopedProjectId) return;
-      openTab(payload.url, undefined, payload.activate !== false);
+      openTab(payload.url, undefined, payload.activate !== false, payload.tabId);
     });
     const offFocus = window.electronAPI?.onWorkBrowserAgentFocusTab?.((payload) => {
       if (payload.projectId !== scopedProjectId) return;
       handleSelectTab(payload.tabId);
     });
+    const offClose = window.electronAPI?.onWorkBrowserAgentCloseTab?.((payload) => {
+      if (payload.projectId !== scopedProjectId) return;
+      closeTab(payload.tabId);
+    });
+    const offEnsure = window.electronAPI?.onWorkBrowserAgentEnsurePanel?.((payload) => {
+      if (payload.projectId !== scopedProjectId) return;
+      void (async () => {
+        try {
+          await window.electronAPI?.ensureWorkBrowserProfile?.(scopedProjectId);
+        } finally {
+          bootTabs();
+          if (payload.url) openTab(payload.url, undefined, true);
+        }
+      })();
+    });
     return () => {
       offOpen?.();
       offFocus?.();
+      offClose?.();
+      offEnsure?.();
     };
-  }, [handleSelectTab, openTab, scopedProjectId]);
+  }, [bootTabs, closeTab, handleSelectTab, openTab, scopedProjectId]);
 
   const { docked: tabsDocked } = useWorkPanelTabBarDock('browser', visible);
 
@@ -442,10 +604,27 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
     );
   }
 
+  const pinnedHomeTab = (
+    <div
+      role="tab"
+      aria-selected={showHomeView}
+      tabIndex={visible ? 0 : -1}
+      title={uiText('components.browser.d4fd11')}
+      aria-label={uiText('components.browser.d4fd11')}
+      data-browser-home-tab="true"
+      className="lk-browser-tab lk-browser-tab--pinned"
+      onClick={handleOpenHomeView}
+      onKeyDown={handleHomeTabKeyDown}
+      style={editorPinnedTabStyle(showHomeView, tabsDocked)}
+    >
+      <Icon name="Web" size="sm" style={{ color: showHomeView ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
+    </div>
+  );
+
   const tabBar = (
-    <WorkPanelTabBarPortal dockView="browser" dockActive={visible} ariaLabel={uiText('projects.work.browser.tabs.a8c311')}>
+    <WorkPanelTabBarPortal dockView="browser" dockActive={visible} ariaLabel={uiText('projects.work.browser.tabs.a8c311')} pinnedTab={pinnedHomeTab}>
       {tabsSnapshot.map((tab) => {
-        const selected = activeTab?.id === tab.id;
+        const selected = !showHomeView && activeTab?.id === tab.id;
         const agentActive = agentHighlightTabId === tab.id;
         const label = tabLabel(tab);
         return (
@@ -461,7 +640,17 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
             style={editorTabStyle(selected, false, tabsDocked)}
           >
             <WorkBrowserTabFavicon pageUrl={tab.url} faviconUrl={tab.faviconUrl} />
-            <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+            <span
+              style={{
+                flex: 1,
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {label}
+            </span>
             {tabsSnapshot.length > 1 ? (
               <button
                 type="button"
@@ -502,7 +691,7 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
   );
 
   const webviewHost = (
-    <div style={webviewHostStyle}>
+    <div style={{ ...webviewHostStyle, display: showHomeView ? 'none' : 'flex' }}>
       {tabsSnapshot
         .filter((tab) => residentIds.includes(tab.id))
         .map((tab) => (
@@ -511,7 +700,7 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
             projectId={scopedProjectId}
             protectionReason={guestProtectionReason(guestProtection.get(tab.id))}
             tabId={tab.id}
-            active={activeTab?.id === tab.id}
+            active={!showHomeView && activeTab?.id === tab.id}
             url={tab.url}
             onUrlChange={handleUrlChange}
             onTitleChange={handleTitleChange}
@@ -526,18 +715,42 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
     </div>
   );
 
+  const collabBanner = activeCollab ? (
+    <WorkBrowserCollabBanner
+      collab={activeCollab}
+      busy={collabResolving}
+      onPrimaryAction={() => handleResolveCollab(activeCollab.mode === 'demonstrate' ? 'completed' : 'resumed')}
+      onCancel={() => handleResolveCollab('cancelled')}
+    />
+  ) : null;
+
+  const homeView = showHomeView ? (
+    <WorkBrowserHomeView
+      projectId={scopedProjectId}
+      tabs={tabsSnapshot}
+      activeTabId={activeTab?.id ?? null}
+      onSelectTab={handleSelectTab}
+      onCloseTab={handleCloseTab}
+      onNewTab={handleNewTab}
+      onOpenUrl={(url) => {
+        navigateActiveTab(url);
+      }}
+      onProfileMutated={() => setHistoryRevision((rev) => rev + 1)}
+      onReloadTabs={handleReloadAllTabs}
+    />
+  ) : null;
+
   const toolbar = (
     <WorkBrowserToolbar
       projectId={scopedProjectId}
       urlValue={urlValue}
-      pageTitle={activeTab?.title ?? ''}
-      favoritesOpen={favoritesOpen}
       tabUrls={tabsSnapshot.map((tab) => tab.url)}
-      currentPageUrl={activeTab ? normalizeWorkBrowserUrl(activeTab.url) : null}
-      favoritesPlacement={layout === 'surface' ? 'down' : 'up'}
-      onFavoritesOpenChange={setFavoritesOpen}
+      historyRevision={historyRevision}
       onUrlValueChange={setUrlValue}
       onNavigate={navigateActiveTab}
+      onGoBack={handleGoBack}
+      onGoForward={handleGoForward}
+      onReload={handleReloadActiveTab}
     />
   );
 
@@ -545,7 +758,13 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
     <ConfirmDialog
       isOpen={pendingClose !== null}
       title={uiText('components.close.7b2006')}
-      message={pendingClose ? uiText('projects.work.browser.close.protected', { value0: pendingClose.protection }) : ''}
+      message={
+        pendingClose
+          ? uiText('projects.work.browser.close.protected', {
+              value0: pendingClose.protection,
+            })
+          : ''
+      }
       confirmLabel={uiText('components.close.7b2006')}
       onConfirm={() => {
         const pending = pendingClose;
@@ -558,12 +777,14 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
 
   if (layout === 'surface') {
     // Fase 4 (inverted laterality): the webview + tabs are the central
-    // protagonist; the navigation/favorites controls own the right panel.
+    // protagonist; the navigation controls own the right panel.
     return (
       <>
         <Stack className="lk-work-layout__workspace" style={{ minWidth: 0, minHeight: 0 }}>
           <section style={surfaceCentreStyle} data-work-surface="browser" aria-hidden={!visible}>
             {tabBar}
+            {collabBanner}
+            {homeView}
             {webviewHost}
           </section>
         </Stack>
@@ -587,10 +808,12 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
   return (
     <section style={panelRootStyle} data-work-surface="browser" aria-hidden={!visible}>
       {tabBar}
+      {collabBanner}
+      {homeView}
       {webviewHost}
-      <div style={workSidePanelToolbarStyle} role="toolbar" aria-label={uiText('projects.work.browser.toolbar.a8c30d')}>
+      <WorkSidePanelFooter role="toolbar" ariaLabel={uiText('projects.work.browser.toolbar.a8c30d')}>
         {toolbar}
-      </div>
+      </WorkSidePanelFooter>
       {closeConfirm}
     </section>
   );
@@ -608,7 +831,18 @@ function WorkBrowserTabFavicon({ pageUrl, faviconUrl }: { pageUrl: string; favic
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const src = resolveWorkBrowserTabFavicon(pageUrl, faviconUrl);
   if (!src || failedSrc === src) {
-    return <Icon name="Web" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: 'var(--lk-fg-4)' }} />;
+    return (
+      <Icon
+        name="Web"
+        size="sm"
+        style={{
+          width: 12,
+          height: 12,
+          flexShrink: 0,
+          color: 'var(--lk-fg-4)',
+        }}
+      />
+    );
   }
   return <img key={src} src={src} alt="" width={12} height={12} style={tabFaviconStyle} onError={() => setFailedSrc(src)} />;
 }

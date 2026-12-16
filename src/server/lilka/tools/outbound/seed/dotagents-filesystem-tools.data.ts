@@ -7,7 +7,7 @@ export type FileSystemToolSpec = {
 
 export const FILESYSTEM_SHARED = `import { opendir, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 export type ToolContext = { projectRoot?: string | null; agentsRoot?: string | null; projectId?: string | null };
 
@@ -28,6 +28,22 @@ export function isInside(root: string, candidate: string): boolean {
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 }
 
+export function assertNotSecretFile(resolved: string): void {
+  const normalized = resolved.replaceAll('\\\\', '/');
+  const name = basename(normalized);
+  if (
+    name === '.local-secret-cache-key' ||
+    name === '.oauth-key' ||
+    ((name === '.env' || name.startsWith('.env.')) &&
+      name !== '.env.example' &&
+      name !== '.env.sample' &&
+      name !== '.env.template' &&
+      (normalized.includes('/.agents/') || normalized.endsWith('/.agents/.env')))
+  ) {
+    throw new Error('Access to secret file "' + name + '" is blocked. Use request_secrets instead.');
+  }
+}
+
 async function canonical(path: string): Promise<string> {
   try {
     return await realpath(path);
@@ -40,6 +56,7 @@ export async function readablePath(input: string, context: ToolContext): Promise
   const requestedRoot = projectRoot(context);
   const root = await canonical(requestedRoot);
   const resolved = await canonical(resolveUserPath(input, requestedRoot));
+  assertNotSecretFile(resolved);
   const agents = await realpath(join(homedir(), '.agents')).catch(() => join(homedir(), '.agents'));
   if (!isInside(root, resolved) && !isInside(agents, resolved))
     throw new Error('Path "' + resolved + '" is outside the workspace boundary');
@@ -71,6 +88,7 @@ export async function writablePath(input: string, context: ToolContext): Promise
     const ancestor = await existingAncestor(dirname(absolute));
     resolved = resolve(await canonical(ancestor), relative(ancestor, absolute));
   }
+  assertNotSecretFile(resolved);
   if (!isInside(root, resolved)) throw new Error('Path "' + resolved + '" is outside the workspace boundary');
   return resolved;
 }
@@ -327,14 +345,14 @@ export default async function execute(input: Record<string, unknown>, context: T
       required: ['path', 'search', 'replace'],
     },
     source: `import { readFile, writeFile } from 'node:fs/promises';
-import { readablePath, type ToolContext } from './_workspace';
+import { writablePath, type ToolContext } from './_workspace';
 
 export default async function execute(input: Record<string, unknown>, context: ToolContext): Promise<string> {
   const requested = String(input.path ?? '');
   const search = String(input.search ?? '');
   const replace = String(input.replace ?? '');
   if (!search) throw new Error('Search text cannot be empty');
-  const path = await readablePath(requested, context);
+  const path = await writablePath(requested, context);
   const content = await readFile(path, 'utf-8');
   await writeFile(path, content.split(search).join(replace), 'utf-8');
   return 'Replaced all occurrences of "' + search + '" in ' + requested;
@@ -351,11 +369,11 @@ export default async function execute(input: Record<string, unknown>, context: T
       required: ['path'],
     },
     source: `import { rm } from 'node:fs/promises';
-import { readablePath, type ToolContext } from './_workspace';
+import { writablePath, type ToolContext } from './_workspace';
 
 export default async function execute(input: Record<string, unknown>, context: ToolContext): Promise<string> {
   const requested = String(input.path ?? '');
-  const path = await readablePath(requested, context);
+  const path = await writablePath(requested, context);
   await rm(path);
   return 'Deleted: ' + requested;
 }
@@ -374,12 +392,12 @@ export default async function execute(input: Record<string, unknown>, context: T
       required: ['from', 'to'],
     },
     source: `import { rename } from 'node:fs/promises';
-import { readablePath, writablePath, type ToolContext } from './_workspace';
+import { writablePath, type ToolContext } from './_workspace';
 
 export default async function execute(input: Record<string, unknown>, context: ToolContext): Promise<string> {
   const from = String(input.from ?? '');
   const to = String(input.to ?? '');
-  await rename(await readablePath(from, context), await writablePath(to, context));
+  await rename(await writablePath(from, context), await writablePath(to, context));
   return 'Moved ' + from + ' to ' + to;
 }
 `,
@@ -397,12 +415,12 @@ export default async function execute(input: Record<string, unknown>, context: T
       required: ['from', 'to'],
     },
     source: `import { rename } from 'node:fs/promises';
-import { readablePath, writablePath, type ToolContext } from './_workspace';
+import { writablePath, type ToolContext } from './_workspace';
 
 export default async function execute(input: Record<string, unknown>, context: ToolContext): Promise<string> {
   const from = String(input.from ?? '');
   const to = String(input.to ?? '');
-  await rename(await readablePath(from, context), await writablePath(to, context));
+  await rename(await writablePath(from, context), await writablePath(to, context));
   return 'Renamed ' + from + ' to ' + to;
 }
 `,

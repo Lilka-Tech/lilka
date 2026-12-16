@@ -4,6 +4,11 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 export type BackgroundProcessStatus = 'running' | 'completed' | 'failed';
 
+export type BackgroundProcessOwnerScope = {
+  projectId?: string | null;
+  conversationId?: string | null;
+};
+
 export type BackgroundProcess = {
   id: string;
   toolName: string;
@@ -13,6 +18,7 @@ export type BackgroundProcess = {
   createdAt: number;
   completedAt?: number;
   abortController: AbortController;
+  ownerScope?: BackgroundProcessOwnerScope;
 };
 
 type ProcessEntry = BackgroundProcess & {
@@ -55,7 +61,12 @@ export class BackgroundProcessRegistry implements OnModuleDestroy {
     this.processes.clear();
   }
 
-  register(toolName: string, executeFn: (abortSignal: AbortSignal) => Promise<unknown>, parentAbortSignal?: AbortSignal): { processId: string } {
+  register(
+    toolName: string,
+    executeFn: (abortSignal: AbortSignal) => Promise<unknown>,
+    parentAbortSignal?: AbortSignal,
+    ownerScope?: BackgroundProcessOwnerScope,
+  ): { processId: string } {
     const id = randomUUID();
     const abortController = new AbortController();
 
@@ -65,6 +76,7 @@ export class BackgroundProcessRegistry implements OnModuleDestroy {
       status: 'running',
       createdAt: Date.now(),
       abortController,
+      ownerScope,
       promise: null as never,
       resolveWaiter: [],
     };
@@ -107,9 +119,19 @@ export class BackgroundProcessRegistry implements OnModuleDestroy {
     return { processId: id };
   }
 
-  getStatus(processId: string): { processId: string; status: BackgroundProcessStatus; result?: unknown; error?: string; toolName?: string } | null {
+  private isAccessibleBy(entry: ProcessEntry, scope?: BackgroundProcessOwnerScope): boolean {
+    if (!entry.ownerScope || !scope) return true;
+    if (entry.ownerScope.projectId && scope.projectId && entry.ownerScope.projectId !== scope.projectId) return false;
+    if (entry.ownerScope.conversationId && scope.conversationId && entry.ownerScope.conversationId !== scope.conversationId) return false;
+    return true;
+  }
+
+  getStatus(
+    processId: string,
+    ownerScope?: BackgroundProcessOwnerScope,
+  ): { processId: string; status: BackgroundProcessStatus; result?: unknown; error?: string; toolName?: string } | null {
     const entry = this.processes.get(processId);
-    if (!entry) return null;
+    if (!entry || !this.isAccessibleBy(entry, ownerScope)) return null;
 
     if (entry.status === 'completed') {
       return { processId, status: 'completed', result: entry.result, toolName: entry.toolName };
@@ -124,9 +146,10 @@ export class BackgroundProcessRegistry implements OnModuleDestroy {
     processId: string,
     abortSignal?: AbortSignal,
     timeoutMs = 120_000,
+    ownerScope?: BackgroundProcessOwnerScope,
   ): Promise<{ processId: string; status: BackgroundProcessStatus; result?: unknown; error?: string }> {
     const entry = this.processes.get(processId);
-    if (!entry) return { processId, status: 'failed', error: `Process "${processId}" not found` };
+    if (!entry || !this.isAccessibleBy(entry, ownerScope)) return { processId, status: 'failed', error: `Process "${processId}" not found` };
 
     if (entry.status !== 'running') {
       return entry.status === 'completed' ? { processId, status: 'completed', result: entry.result } : { processId, status: 'failed', error: entry.error };

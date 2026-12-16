@@ -16,19 +16,10 @@
   background: transparent;
 }
 
-.listFooter {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
-  border-top: 1px solid var(--lk-border);
-  flex-shrink: 0;
-}
-
 .searchInput {
   flex: 1;
   min-width: 0;
-  height: 28px;
+  height: 30px;
   padding: 0 8px;
   border-radius: 6px;
   border: 1px solid var(--lk-border);
@@ -36,6 +27,7 @@
   color: var(--lk-fg);
   font: inherit;
   font-size: 12px;
+  box-sizing: border-box;
 }
 
 .searchInput::placeholder {
@@ -45,14 +37,15 @@
 .headerIconBtn {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 6px;
   border: 1px solid var(--lk-border);
   background: var(--lk-bg-2);
   color: var(--lk-fg-2);
   cursor: pointer;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .headerIconBtn:hover {
@@ -277,4 +270,81 @@
   min-height: 0;
   position: relative;
   display: flex;
+}
+
+.icon10 {
+  width: 10px;
+  height: 10px;
+}
+
+.icon11 {
+  width: 11px;
+  height: 11px;
+}
+
+.icon12 {
+  width: 12px;
+  height: 12px;
+}
+
+.icon13 {
+  width: 13px;
+  height: 13px;
+}
+
+.icon14 {
+  width: 14px;
+  height: 14px;
+}
+
+.rowTerminalIcon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--lk-fg-3);
+}
+
+.rowTerminalIconSelected {
+  color: var(--lk-accent);
+}
+
+.pinnedIcon {
+  color: var(--lk-fg-3);
+}
+
+.pinnedIconSelected {
+  color: var(--lk-accent);
+}
+
+.tabTerminalIcon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  color: var(--lk-fg-4);
+}
+
+.tabTerminalIconSelected {
+  color: var(--lk-accent);
+}
+
+.tabLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tabCloseBtn {
+  margin-left: 2px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  background: transparent;
+  color: var(--lk-fg-4);
+  cursor: pointer;
+  border-radius: 4px;
+  flex-shrink: 0;
 }

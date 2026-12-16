@@ -1,10 +1,10 @@
-import { lstat, mkdir, readdir, rename, rm } from 'node:fs/promises';
+import { lstat, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
-import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents';
-import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
+import { DOTAGENTS_LAYOUT, migrateDotAgentsPluralDirs } from '@/server/shared/dotagents';
+import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
 import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { MemoryStoreScopeType, type ResolveMemoryStoreInput } from '../memory-runtime.types';
 import { decodeNativeMemory, encodeNativeMemory } from './native-memory-document';
@@ -42,6 +42,8 @@ export interface NativeMemoryProjectionStatus {
   errors: string[];
 }
 
+const DOTAGENTS_MEMORY_FILES_RESERVED_DIRS = new Set(['facts', 'domains', 'chronicles', 'work']);
+
 @Injectable()
 export class NativeMemoryProjectionService {
   private readonly fs = new PortableFilesystem();
@@ -49,7 +51,11 @@ export class NativeMemoryProjectionService {
   constructor(private readonly store: NativeMemoryStoreService) {}
   async root(input: ResolveMemoryStoreInput): Promise<string | null> {
     nativeMemoryScope(input);
-    if (input.scope.type === MemoryStoreScopeType.USER) return join(resolveLilkaDataDirectory(), 'memory', 'users', input.scope.id);
+    if (input.scope.type === MemoryStoreScopeType.USER) {
+      const userRoot = resolveDotAgentsUserRoot();
+      await this.migrateLegacyLayout(userRoot);
+      return join(userRoot, DOTAGENTS_LAYOUT.memoryDir);
+    }
     if (!input.project?.harnessSharingEnabled) return null;
     // nestjs-doctor-ignore-next-line architecture/no-manual-instantiation
     const resolved = await new PortableRootResolver().resolveForProject(input.project);
@@ -58,31 +64,38 @@ export class NativeMemoryProjectionService {
   }
 
   /**
-   * DotAgents memory lives in `.agents/memory` (policy, facts, domains,
-   * chronicles and work). The previous projection used `.agents/memories` for
-   * `memory.md`; it is absorbed once. A newer file at the destination always wins.
+   * DotAgents memory lives in `.agents/memories` (policy, facts, domains,
+   * chronicles and work). Legacy `.agents/memory` directories are migrated
+   * losslessly into `.agents/memories`, and persisted SQLite projection roots
+   * are updated in place so 3-way checkpoints remain intact.
    */
   private async migrateLegacyLayout(portableRoot: string): Promise<void> {
-    const memory = join(portableRoot, DOTAGENTS_LAYOUT.memoryDir);
-    await this.absorbLegacyDirectory(join(portableRoot, DOTAGENTS_LAYOUT.legacyMemoriesDir), memory);
+    await migrateDotAgentsPluralDirs(portableRoot);
+    await this.migrateProjectionRootRows(portableRoot);
   }
 
-  private async absorbLegacyDirectory(legacy: string, destination: string): Promise<void> {
-    const entries = await readdir(legacy).catch(() => null);
-    if (!entries) return;
-    await mkdir(destination, { recursive: true });
-    for (const entry of entries) {
-      const from = join(legacy, entry);
-      const to = join(destination, entry);
-      if (
-        await lstat(to)
-          .then(() => true)
-          .catch(() => false)
-      )
-        continue;
-      await rename(from, to);
-    }
-    await rm(legacy, { recursive: true, force: true });
+  private async migrateProjectionRootRows(portableRoot: string): Promise<void> {
+    const db = this.store?.db;
+    if (!db?.isInitialized) return;
+    const legacyRoot = join(portableRoot, DOTAGENTS_LAYOUT.legacyMemoryDir);
+    const canonicalRoot = join(portableRoot, DOTAGENTS_LAYOUT.memoryDir);
+    const hasLegacyRows = await db
+      .query("SELECT 1 FROM native_memory_projection WHERE root=? OR substr(root, -15) IN ('/.agents/memory', '\\.agents\\memory') LIMIT 1", [legacyRoot])
+      .catch(() => [] as unknown[]);
+    if (!hasLegacyRows.length) return;
+    await serializeDataSourceWrite(db, async () => {
+      await runSerializedTransaction(db, async (manager) => {
+        await manager.query(
+          'INSERT OR IGNORE INTO native_memory_projection (scope, root, path, base, conflict, error) SELECT scope, ?, path, base, conflict, error FROM native_memory_projection WHERE root=?',
+          [canonicalRoot, legacyRoot],
+        );
+        await manager.query('DELETE FROM native_memory_projection WHERE root=?', [legacyRoot]);
+        await manager.query(
+          "INSERT OR IGNORE INTO native_memory_projection (scope, root, path, base, conflict, error) SELECT scope, substr(root, 1, length(root) - 6) || 'memories', path, base, conflict, error FROM native_memory_projection WHERE substr(root, -15) IN ('/.agents/memory', '\\.agents\\memory')",
+        );
+        await manager.query("DELETE FROM native_memory_projection WHERE substr(root, -15) IN ('/.agents/memory', '\\.agents\\memory')");
+      });
+    });
   }
   private async destination(input: ResolveMemoryStoreInput): Promise<{ root: string | null; enabled: boolean; error: string | null }> {
     const enabled = input.scope.type === MemoryStoreScopeType.USER || Boolean(input.project?.harnessSharingEnabled);
@@ -135,25 +148,40 @@ export class NativeMemoryProjectionService {
     this.locks.set(scope, result);
     return result;
   }
-  private async scan(root: string): Promise<Map<string, string>> {
+  private async scan(root: string, scopeType?: MemoryStoreScopeType): Promise<Map<string, string>> {
     const output = new Map<string, string>(),
       cases = new Set<string>();
-    const visit = async (relative: string) => {
+    const visit = async (relative: string, inReservedDir = false) => {
       const directory = relative ? join(root, relative) : root;
       for (const entry of await readdir(directory, { withFileTypes: true })) {
         if (entry.isSymbolicLink()) throw new Error('Memory projection contains a symbolic link');
         if (entry.name.startsWith('.')) continue;
         const path = relative ? `${relative}/${entry.name}` : entry.name;
-        if (entry.isDirectory()) await visit(path);
+        const reserved =
+          inReservedDir ||
+          (!relative && scopeType === MemoryStoreScopeType.PROJECT && entry.isDirectory() && DOTAGENTS_MEMORY_FILES_RESERVED_DIRS.has(entry.name));
+        if (entry.isDirectory()) await visit(path, reserved);
         else if (entry.isFile() && entry.name.endsWith('.md')) {
           try {
             nativeMemoryPath(path);
           } catch {
             continue;
           }
+          let text: string;
+          try {
+            text = await this.fs.readText(root, path, NATIVE_MEMORY_MAX_DOCUMENT_BYTES);
+          } catch (error) {
+            // DotAgentsMemoryFilesService managed subtrees may hold large non-native files; never fail projection on them.
+            if (reserved) continue;
+            throw error;
+          }
+          // Inside DotAgentsMemoryFilesService managed subtrees (`facts/`, `domains/`, `chronicles/`, `work/`),
+          // ignore raw YAML/plain DotAgents files and only track native-projected documents carrying the
+          // `<!-- lilka-memory-v1 ` header.
+          if (reserved && !text.startsWith('<!-- lilka-memory-v1 ')) continue;
           if (cases.has(path.toLowerCase())) throw new Error('Memory projection contains case collisions');
           cases.add(path.toLowerCase());
-          output.set(path, await this.fs.readText(root, path, NATIVE_MEMORY_MAX_DOCUMENT_BYTES));
+          output.set(path, text);
         }
       }
     };
@@ -203,7 +231,7 @@ export class NativeMemoryProjectionService {
       throw error;
     });
     if (rootStat?.isSymbolicLink()) throw new Error('Memory projection root is a symbolic link');
-    const files = rootStat ? await this.scan(root) : new Map<string, string>();
+    const files = rootStat ? await this.scan(root, input.scope.type) : new Map<string, string>();
     const previous = await this.store.db.query('SELECT * FROM native_memory_projection WHERE scope=? AND root=?', [nativeMemoryScope(input), root]);
     const checkpoints = new Map<string, ProjectionRow>(previous.map((row: ProjectionRow) => [row.path, row]));
     const records = new Map((await this.store.all(input)).map((row) => [row.path, row]));
@@ -211,7 +239,13 @@ export class NativeMemoryProjectionService {
     const paths = [...new Set([...files.keys(), ...records.keys()])];
     const isDeletedFile = (path: string) => {
       const text = files.get(path);
-      return text ? Number(decodeNativeMemory(path, text).deleted) : 0;
+      if (!text) return 0;
+      try {
+        return Number(decodeNativeMemory(path, text).deleted);
+      } catch {
+        // Defer decode error to the per-path try/catch so one corrupt file never aborts the entire scope.
+        return 0;
+      }
     };
     paths.sort((a, b) => isDeletedFile(b) - isDeletedFile(a));
     for (const path of paths) {

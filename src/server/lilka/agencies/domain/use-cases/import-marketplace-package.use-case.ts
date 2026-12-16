@@ -64,11 +64,11 @@ type MarketplacePackageStep = {
   returnToStepRef?: string | null;
   parentRef?: string | null;
   agentRef?: string | null;
-  subAgency?: unknown;
+  subLine?: unknown;
   parallelChildren?: MarketplacePackageStep[];
 };
 
-type MarketplacePackageAgency = {
+type MarketplacePackageLine = {
   name: string;
   description?: string;
   outputFormat?: string;
@@ -82,7 +82,7 @@ type MarketplacePackage = {
   type?: string;
   entrypoint?: { kind?: string; name?: string };
   agent?: MarketplacePackageAgent;
-  agency?: MarketplacePackageAgency;
+  line?: MarketplacePackageLine;
   agents?: MarketplacePackageAgent[];
 };
 
@@ -99,7 +99,7 @@ export type ImportMarketplacePackageInput = {
 
 export type ImportMarketplacePackageOutput = {
   success: boolean;
-  type: 'agent' | 'agency';
+  type: 'agent' | 'line';
   agentId?: string;
   agencyId?: string;
   agentIds: string[];
@@ -151,13 +151,13 @@ export class ImportMarketplacePackageUseCase {
     const normalized = normalizeMarketplaceAgencyPackage(input.packageJson);
     const pkg = parseMarketplacePackage(normalized.packageJson);
     // Validate the package before any agent creation or update can persist.
-    if (pkg.type === 'agency') {
-      const agencyDef = pkg.agency;
-      if (!agencyDef?.name?.trim()) throw new BadRequestException('Pacote de agência inválido: nome ausente.');
-      if (this.containsLegacyOrder(agencyDef.steps ?? []))
-        throw new BadRequestException('Pacote de agência v0 inválido: "order" não é mais aceito; use entryStepRef e nextStepRefs.');
+    if (pkg.type === 'line') {
+      const lineDef = pkg.line;
+      if (!lineDef?.name?.trim()) throw new BadRequestException('Pacote de line inválido: nome ausente.');
+      if (this.containsLegacyOrder(lineDef.steps ?? []))
+        throw new BadRequestException('Pacote de line v0 inválido: "order" não é mais aceito; use entryStepRef e nextStepRefs.');
 
-      this.validateAgencyGraph(agencyDef);
+      this.validateLineGraph(lineDef);
     }
     const source = input.source;
     if (source && !this.installations) throw new BadRequestException('Marketplace installation storage is unavailable.');
@@ -165,7 +165,7 @@ export class ImportMarketplacePackageUseCase {
       ? await this.installations!.findOneBy({
           catalog: source.catalog,
           catalogId: source.catalogId,
-          artifactType: pkg.type as 'agent' | 'agency',
+          artifactType: pkg.type as 'agent' | 'line',
           projectScope: projectId,
         })
       : null;
@@ -194,7 +194,7 @@ export class ImportMarketplacePackageUseCase {
     ) {
       return {
         success: true,
-        type: pkg.type as 'agent' | 'agency',
+        type: pkg.type as 'agent' | 'line',
         ...(pkg.type === 'agent' ? { agentId: priorTarget.agentId as string } : { agencyId: priorTarget.agencyId as string }),
         agentIds: Object.values(priorAgents),
         projectId,
@@ -207,7 +207,7 @@ export class ImportMarketplacePackageUseCase {
           ...(installation ?? {}),
           catalog: source.catalog,
           catalogId: source.catalogId,
-          artifactType: pkg.type as 'agent' | 'agency',
+          artifactType: pkg.type as 'agent' | 'line',
           version: source.version,
           digest: digest!,
           projectScope: projectId,
@@ -236,7 +236,7 @@ export class ImportMarketplacePackageUseCase {
       const entry = pkg.entrypoint?.name ?? pkg.agent?.name ?? agentDefs[0]?.name;
       if (!entry || !agentNames.has(entry)) throw new BadRequestException('Marketplace agent entrypoint was not found.');
     }
-    for (const step of (pkg.agency?.steps ?? []).flatMap((step) => [step, ...(step.parallelChildren ?? [])])) {
+    for (const step of (pkg.line?.steps ?? []).flatMap((step) => [step, ...(step.parallelChildren ?? [])])) {
       if (step.agentRef && !agentNames.has(step.agentRef)) throw new BadRequestException(`Agent reference was not found: ${step.agentRef}`);
     }
     for (const agentDef of agentDefs) {
@@ -259,22 +259,22 @@ export class ImportMarketplacePackageUseCase {
       };
     }
 
-    if (pkg.type === 'agency') {
-      const agencyDef = pkg.agency!;
+    if (pkg.type === 'line') {
+      const lineDef = pkg.line!;
       const existingAgency = projectAgencies.find((candidate) => candidate.id === priorTarget.agencyId);
-      const agencyName = resolveUniqueResourceName(agencyDef.name.trim(), existingAgency ? [] : projectAgencies, {
+      const agencyName = resolveUniqueResourceName(lineDef.name.trim(), existingAgency ? [] : projectAgencies, {
         projectName: project.name,
       });
-      const agencyDescription = agencyDef.description?.trim() || `Agência importada do marketplace: ${agencyName}`;
+      const agencyDescription = lineDef.description?.trim() || `Line importada do marketplace: ${agencyName}`;
       const agency = existingAgency
         ? await this.agencyRepository!.update(existingAgency.id, {
             description: agencyDescription,
-            outputFormat: normalizeOutputFormat(agencyDef.outputFormat),
+            outputFormat: normalizeOutputFormat(lineDef.outputFormat),
           })
         : await this.createAgencyUseCase.execute({
             name: agencyName,
             description: agencyDescription,
-            outputFormat: normalizeOutputFormat(agencyDef.outputFormat),
+            outputFormat: normalizeOutputFormat(lineDef.outputFormat),
             projectId: projectId as never,
           });
 
@@ -282,7 +282,7 @@ export class ImportMarketplacePackageUseCase {
       const persistedByName = new Map(persistedSteps.map((step) => [step.name, step]));
       const retainedStepIds = new Set<string>();
       const stepIdsByName = new Map<string, string>();
-      const steps = [...(agencyDef.steps ?? [])];
+      const steps = [...(lineDef.steps ?? [])];
       const terminalSteps = await this.agencyFinalStepService.ensureTerminalSteps(agency.id);
       for (const stepDef of steps) {
         const terminalKind = this.agencyFinalStepService.classifyTerminalStep({
@@ -348,8 +348,8 @@ export class ImportMarketplacePackageUseCase {
         }
       }
 
-      const entryStepId = agencyDef.entryStepRef ? stepIdsByName.get(agencyDef.entryStepRef) : undefined;
-      if (agencyDef.entryStepRef && !entryStepId) throw new BadRequestException(`Entrada da agência não encontrada: ${agencyDef.entryStepRef}`);
+      const entryStepId = lineDef.entryStepRef ? stepIdsByName.get(lineDef.entryStepRef) : undefined;
+      if (lineDef.entryStepRef && !entryStepId) throw new BadRequestException(`Entrada da line não encontrada: ${lineDef.entryStepRef}`);
       if (entryStepId) await this.agencyRepository?.update(agency.id, { entryStepId });
 
       for (const stepDef of steps) {
@@ -392,10 +392,10 @@ export class ImportMarketplacePackageUseCase {
       }
 
       await saveInstallation({ agencyId: agency.id });
-      this.logger.info(`Imported marketplace agency id=${agency.id}`);
+      this.logger.info(`Imported marketplace line id=${agency.id}`);
       return {
         success: true,
-        type: 'agency',
+        type: 'line',
         ...(normalized.migration ? { migration: normalized.migration } : {}),
         agencyId: agency.id,
         agentIds: [...agentIdsByName.values()],
@@ -410,12 +410,12 @@ export class ImportMarketplacePackageUseCase {
     return steps.some((step) => Object.hasOwn(step, 'order') || this.containsLegacyOrder(step.parallelChildren ?? []));
   }
 
-  private validateAgencyGraph(agency: MarketplacePackageAgency): void {
-    const flattened = (agency.steps ?? []).flatMap((step) => [step, ...(step.parallelChildren ?? [])]);
+  private validateLineGraph(line: MarketplacePackageLine): void {
+    const flattened = (line.steps ?? []).flatMap((step) => [step, ...(step.parallelChildren ?? [])]);
     const names = new Set(flattened.map((step) => step.name));
     if (names.size !== flattened.length || flattened.some((step) => !step.name?.trim()))
-      throw new BadRequestException('Agency step names must be present and unique.');
-    if (agency.entryStepRef && !names.has(agency.entryStepRef)) throw new BadRequestException(`Entrada da agência não encontrada: ${agency.entryStepRef}`);
+      throw new BadRequestException('Line step names must be present and unique.');
+    if (line.entryStepRef && !names.has(line.entryStepRef)) throw new BadRequestException(`Entrada da line não encontrada: ${line.entryStepRef}`);
     for (const step of flattened) {
       for (const ref of [...(step.nextStepRefs ?? []), ...(step.returnToStepRef ? [step.returnToStepRef] : []), ...(step.parentRef ? [step.parentRef] : [])]) {
         if (!names.has(ref)) throw new BadRequestException(`Referência de step não encontrada: ${step.name} -> ${ref}`);
@@ -552,8 +552,8 @@ export class ImportMarketplacePackageUseCase {
 function parseMarketplacePackage(value: Record<string, unknown>): MarketplacePackage {
   if (!value || typeof value !== 'object') throw new BadRequestException('Pacote inválido.');
   const type = typeof value.type === 'string' ? value.type : undefined;
-  if (type !== 'agent' && type !== 'agency') {
-    throw new BadRequestException('Somente pacotes de agente ou agência podem ser importados por este endpoint.');
+  if (type !== 'agent' && type !== 'line') {
+    throw new BadRequestException('Somente pacotes de agente ou line podem ser importados por este endpoint.');
   }
   return value as MarketplacePackage;
 }

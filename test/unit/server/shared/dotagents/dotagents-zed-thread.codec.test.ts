@@ -246,7 +246,7 @@ describe('Zed Thread Markdown Codec & DotAgents Chat v3 compatibility', () => {
     expect(markdown).toContain(`schema: ${CHAT_MARKDOWN_SCHEMA_VERSION}`);
     expect(markdown).toContain('## User\n\nExplain hexagonal architecture briefly.');
     expect(markdown).toContain('## Assistant\n\n<thinking>\nKeep it concise and practical.\n</thinking>');
-    expect(markdown).toContain('**Tool Call: search_docs**\nStatus: Completed\n\nFound 3 references');
+    expect(markdown).toContain('**Tool Call: search_docs**\nStatus: Completed\n\nInput:\n```json\n{\n  "q": "ports"\n}\n```\n\nOutput:\nFound 3 references');
     expect(markdown).toContain('<!-- dotagents:msg ');
     // Plain user text is NOT duplicated in the HTML metadata comment
     const firstCommentLine = markdown.split('\n').find((line) => line.startsWith('<!-- dotagents:msg ')) ?? '';

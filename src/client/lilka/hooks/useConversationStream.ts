@@ -1667,6 +1667,20 @@ function subscribeConversationGeneration(input: {
         refreshClosedInput(raw);
         return;
       }
+      if (raw.type === 'acp-commands') {
+        const commands = Array.isArray(raw.commands)
+          ? raw.commands.filter((command): command is { name: string; description: string; inputHint?: string | null } =>
+              Boolean(command && typeof command === 'object' && typeof (command as { name?: unknown }).name === 'string'),
+            )
+          : [];
+        input.setAvailableAcpCommands(commands);
+        publish(raw);
+        return;
+      }
+      if (raw.type === 'conversation-created') {
+        publish(raw);
+        return;
+      }
 
       const decision = sourceReconciler!.prepare(!durable && conversationReplayModes.has(input.streamState) ? { ...raw, journalSource: undefined } : raw);
       if (decision.duplicate) return;
@@ -1686,20 +1700,6 @@ function subscribeConversationGeneration(input: {
           publish({ type: p.type });
           return;
         }
-      }
-      if (p.type === 'conversation-created') {
-        publish(p);
-        return;
-      }
-      if (p.type === 'acp-commands') {
-        const commands = Array.isArray(p.commands)
-          ? p.commands.filter((command): command is { name: string; description: string; inputHint?: string | null } =>
-              Boolean(command && typeof command === 'object' && typeof (command as { name?: unknown }).name === 'string'),
-            )
-          : [];
-        input.setAvailableAcpCommands(commands);
-        publish(p);
-        return;
       }
       if (p.type === 'acp-user-prompt') {
         const runId = input.runId;
@@ -1819,7 +1819,7 @@ function subscribeConversationGeneration(input: {
     };
     apply();
     commitSource();
-    if (!durable) {
+    if (!durable && (part as Record<string, unknown>)?.type !== 'acp-commands') {
       const index = (part as Record<string, unknown>)?.eventIndex;
       input.eventIndexRef.current = typeof index === 'number' ? Math.max(input.eventIndexRef.current, index + 1) : input.eventIndexRef.current + 1;
     }
@@ -1831,7 +1831,13 @@ function subscribeConversationGeneration(input: {
         onData: (part) => {
           if (transportClosed || !current()) return;
           const event = part as unknown as Record<string, unknown>;
-          if (event.type !== 'stream-resync-required' && typeof event.eventIndex === 'number' && event.eventIndex < input.eventIndexRef.current) return;
+          if (
+            event.type !== 'stream-resync-required' &&
+            event.type !== 'acp-commands' &&
+            typeof event.eventIndex === 'number' &&
+            event.eventIndex < input.eventIndexRef.current
+          )
+            return;
           applyEvent(part);
         },
         onError: (err: unknown) => {

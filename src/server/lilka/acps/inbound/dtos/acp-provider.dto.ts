@@ -156,7 +156,7 @@ export type TestAcpProviderResponse = z.infer<typeof TestAcpProviderResponseSche
 // --- ACP warm session (chat surface) ---
 
 export const EnsureAcpWarmSessionSchema = z.object({
-  projectId: UuidSchema,
+  projectId: UuidSchema.nullable().optional(),
   conversationId: UuidSchema,
   agentId: UuidSchema,
   workspaceCwd: z.string().optional(),

@@ -578,4 +578,22 @@ describe('buildComposerSubmission', () => {
     expect(submission.text).toContain(review.comment);
     expect(submission.attachments).toEqual([file]);
   });
+
+  it('omits :0 for non-line-numbered sources and formats multi-line quotes cleanly', () => {
+    const webReview: ReviewCommentAttachment = {
+      kind: 'review-comment',
+      id: 'review-web-1',
+      filePath: 'Docs (https://example.com/docs)',
+      line: 0,
+      selectedText: 'First line\nSecond line',
+      comment: 'Follow this API spec.',
+      sourceKind: 'web',
+    };
+    const submission = buildComposerSubmission('', [webReview]);
+
+    expect(submission.text).toContain('Comment on Docs (https://example.com/docs)');
+    expect(submission.text).not.toContain(':0');
+    expect(submission.text).toContain('> First line\n> Second line');
+    expect(submission.text).toContain('Follow this API spec.');
+  });
 });

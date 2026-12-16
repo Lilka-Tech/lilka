@@ -40,7 +40,7 @@ import { AddSourceSchema, ArtifactListResponseSchema, ArtifactResponseSchema, Ch
 import { LspMessageResponseSchema, SubscribeLspSchema } from "../../../server/lilka/lsp/inbound/routers/../dtos/lsp.dto";
 import { PublicationRepositoriesOutputSchema, PublishFreePackageInputSchema, PublishFreePackageOutputSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/free-publication.schema";
 import { BrowseMarketplaceCatalogInputSchema, DownloadMarketplacePackageInputSchema, DownloadMarketplacePackageOutputSchema, InstallGitPluginInputSchema, MarketplaceCatalogEntriesSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/marketplace-catalog.schema";
-import { AgencyPublicPreviewSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/agency-public-preview";
+import { LinePublicPreviewSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/agency-public-preview";
 import { ConnectMcpSchema, CreateMcpSchema, DeleteMcpSchema, DisconnectMcpSchema, McpCatalogResponseSchema, McpListResponseSchema, McpResponseSchema, QueryMcpByIdSchema, UpdateMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
 import { HistoryDeletionIdSchema, HistoryDeletionListSchema, HistoryDeletionPageSchema, HistoryDeletionResponseSchema, ReassessHistoryDeletionResponseSchema, ReassessHistoryDeletionSchema, RequestHistoryDeletionSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/history-deletion.dto";
 import { ConfigureHistorySchema, HistoryJournalInputSchema, HistoryJournalOutputSchema, HistoryOverviewSchema, HistoryOverviewTargetSchema, HistorySourceIdSchema, HistoryStorageInputSchema, HistoryStorageUsageSchema, HistoryTargetSchema, ReadHistoryResponseSchema, ReauthorizeHistoryBatchSchema, RunHistoryResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/history.dto";
@@ -1060,7 +1060,7 @@ const appRouter = t.router({
     recordMarketplaceInstallation: publicProcedure
       .input(z.object({
       catalog: z.enum(['public', 'paid']),
-      artifactType: z.enum(['agent', 'agency', 'skill', 'plugin', 'theme', 'iconTheme', 'tool', 'toolPack', 'hook']),
+      artifactType: z.enum(['agent', 'line', 'skill', 'plugin', 'theme', 'iconTheme', 'tool', 'toolPack', 'hook']),
       catalogId: z.string().min(1),
       version: z.string().min(1),
       digest: z.string(),
@@ -1081,9 +1081,9 @@ const appRouter = t.router({
       .input(DownloadMarketplacePackageInputSchema)
       .output(DownloadMarketplacePackageOutputSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    previewMarketplaceAgency: publicProcedure
+    previewMarketplaceLine: publicProcedure
       .input(DownloadMarketplacePackageInputSchema)
-      .output(AgencyPublicPreviewSchema)
+      .output(LinePublicPreviewSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     installGitPlugin: publicProcedure
       .input(InstallGitPluginInputSchema)

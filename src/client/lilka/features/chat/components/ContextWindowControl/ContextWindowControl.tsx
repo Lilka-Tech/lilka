@@ -29,7 +29,7 @@ export function ContextWindowControl({
   fallbackContextWindow,
   disabled,
 }: {
-  conversationId: string;
+  conversationId?: string | null;
   projectId?: string | null;
   usage?: Usage;
   fallbackContextWindow?: number | null;
@@ -41,7 +41,9 @@ export function ContextWindowControl({
     onSuccess: () => void utils.userSettingsRouter.queryUserSettings.invalidate(),
   });
   const compactNow = trpc.messageRouter.compactConversationContextNow.useMutation({
-    onSuccess: () => void utils.conversationRouter.queryConversationById.invalidate({ id: conversationId }),
+    onSuccess: () => {
+      if (conversationId) void utils.conversationRouter.queryConversationById.invalidate({ id: conversationId });
+    },
   });
   const [open, setOpen] = useState(false);
   const [focusOpen, setFocusOpen] = useState(false);
@@ -52,6 +54,7 @@ export function ContextWindowControl({
   const effectiveWindow = declaredWindow ? Math.min(declaredWindow, configuredCap ?? declaredWindow) : (configuredCap ?? usage?.effectiveContextWindow ?? null);
   const totalWindow = declaredWindow;
   const usedTokens = Math.max(0, usage?.inputTokens ?? usage?.totalTokens ?? 0);
+  const showDraftZero = !conversationId && !usage;
   const compactAt = effectiveWindow ? Math.floor(effectiveWindow * 0.7) : null;
   const percentage = totalWindow ? Math.min(100, Math.round((usedTokens / totalWindow) * 100)) : 0;
   const sliderValue = compactAt ?? 0;
@@ -115,8 +118,8 @@ export function ContextWindowControl({
           <div className={styles.dialogSection}>
             <Inline gap={12} justify="between" align="stretch" className={styles.dialogMeta}>
               <span>
-                {usage?.estimated ? '≈ ' : ''}
-                {usage ? compactNumber(usedTokens) : '—'} / {totalWindow ? compactNumber(totalWindow) : '—'}
+                {usage?.estimated || showDraftZero ? '≈ ' : ''}
+                {usage || showDraftZero ? compactNumber(usedTokens) : '—'} / {totalWindow ? compactNumber(totalWindow) : '—'}
               </span>
               <span>
                 {uiText('components.compact.at.7f0d6e')} {draftThreshold ? compactNumber(draftThreshold) : '—'}
@@ -147,8 +150,9 @@ export function ContextWindowControl({
               <button
                 className="context-compress-now"
                 type="button"
-                disabled={disabled || compactNow.isPending}
+                disabled={!conversationId || disabled || compactNow.isPending}
                 onClick={() => {
+                  if (!conversationId) return;
                   const focusInstruction = focusText.trim();
                   void compactNow.mutateAsync({ conversationId, ...(focusInstruction ? { focusInstruction } : {}) }).catch(() => {});
                 }}
@@ -188,7 +192,7 @@ export function ContextWindowControl({
                     })}
               </Text>
             )}
-            {projectId && (
+            {projectId && conversationId && (
               <details>
                 <summary>{uiText('hooks.inspection.title')}</summary>
                 <HookExecutionInspection projectId={projectId} conversationId={conversationId} />

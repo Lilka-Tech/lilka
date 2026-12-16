@@ -119,6 +119,7 @@ function ModeRouteSync() {
     const query = new URLSearchParams(location.search);
     const section = query.get('section') ?? query.get('view') ?? segments.at(-1) ?? 'Projetos';
     const titles: Record<string, string> = {
+      home: uiText('home.title'),
       projects: uiText('components.projects.2ae76d'),
       work: uiText('projects.open.work.9312b8'),
       console: 'Console',

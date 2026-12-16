@@ -303,7 +303,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
             if (!executions.length)
               return {
                 executions: [],
-                message: 'No step executions recorded yet.',
+                message: 'No station executions recorded yet.',
               };
             return {
               executions: executions.map((exec, index) => ({
@@ -331,7 +331,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
             const resolveExecutions = options.taskContext?.resolveStepExecutions;
             if (!resolveExecutions) return { error: 'No execution history available.' };
             const executions = await resolveExecutions();
-            if (!executions.length) return { error: 'No step executions recorded.' };
+            if (!executions.length) return { error: 'No station executions recorded.' };
 
             let execution: (typeof executions)[number] | undefined;
             if (stepId) {
@@ -377,7 +377,11 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     const effectiveProgressiveNames = [...progressiveNames];
     if (projectDotAgentsTools) {
       for (const name of projectDotAgentsTools.keys()) {
-        if (permittedNames.includes(name) && !effectiveProgressiveNames.includes(name)) {
+        // Trusted project `.agents/tools/*.ts` tools are loaded only after project trust
+        // verification; expose them to project runs even before a DB ToolEntity row exists
+        // (while still honoring curation-task allowlists when active).
+        const allowedByCuration = !curationAllowed || curationAllowed.has(name);
+        if (allowedByCuration && !effectiveProgressiveNames.includes(name)) {
           effectiveProgressiveNames.push(name);
         }
       }
@@ -487,16 +491,64 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       const recordFailure = () => {
         if (!options.abortSignal?.aborted) diagnostics?.recordToolError(options.generationRunId!);
       };
+      const unwrapInput = (raw: unknown): Record<string, unknown> => {
+        if (name === 'execute_tool' && raw && typeof raw === 'object' && !Array.isArray(raw)) {
+          const inner = (raw as { arguments?: unknown }).arguments;
+          if (inner && typeof inner === 'object' && !Array.isArray(inner)) return inner as Record<string, unknown>;
+        }
+        return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+      };
+      const rewrapInput = (raw: unknown, patched: unknown): unknown => {
+        if (!patched || typeof patched !== 'object' || Array.isArray(patched)) return raw;
+        if (name === 'execute_tool' && raw && typeof raw === 'object' && !Array.isArray(raw)) {
+          return { ...(raw as Record<string, unknown>), arguments: patched };
+        }
+        return patched;
+      };
+      const buildBlockedResult = (beforeState: Record<string, unknown>): Record<string, unknown> | null => {
+        if (!beforeState.toolBlocked || typeof beforeState.toolBlocked !== 'object') return null;
+        const blocked = beforeState.toolBlocked as { reason?: string; hookRef?: string };
+        return {
+          success: false,
+          code: 'HOOK_BLOCKED',
+          error: blocked.reason ?? 'Tool execution blocked by lifecycle hook',
+          ...(blocked.hookRef ? { hookRef: blocked.hookRef } : {}),
+        };
+      };
+      const extractHookOutput = (afterState: Record<string, unknown>, fallback: unknown): unknown => {
+        if (afterState.toolOutput === undefined) return fallback;
+        if (
+          afterState.toolOutput &&
+          typeof afterState.toolOutput === 'object' &&
+          !Array.isArray(afterState.toolOutput) &&
+          'output' in (afterState.toolOutput as Record<string, unknown>) &&
+          Object.keys(afterState.toolOutput as Record<string, unknown>).length === 1
+        ) {
+          return (afterState.toolOutput as { output: unknown }).output;
+        }
+        return afterState.toolOutput;
+      };
+      const toToolError = (error: unknown): { code?: string; message: string } => ({
+        ...(error && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string' ? { code: (error as { code: string }).code } : {}),
+        message: error instanceof Error ? error.message : String(error),
+      });
       if (isAsyncGeneratorFunction(execute)) {
         const generator = execute as (...args: any[]) => AsyncGenerator<unknown>;
         const logger = this.logger;
         definition.execute = async function* (...args: any[]) {
           const event = eventFor(args);
+          const lifecycleInput = unwrapInput(args[0]);
           let errorPhaseEmitted = false;
           let last: unknown;
           try {
-            const before = await sink.execute(event, { toolInput: args[0] ?? {} });
-            const stream = generator(before.toolInput ?? args[0], ...args.slice(1));
+            const before = await sink.execute(event, { toolInput: lifecycleInput });
+            const blockedResult = buildBlockedResult(before);
+            if (blockedResult) {
+              yield blockedResult;
+              return;
+            }
+            const effectiveArg0 = rewrapInput(args[0], before.toolInput);
+            const stream = generator(effectiveArg0, ...args.slice(1));
             for await (const item of stream) {
               last = item;
               yield item;
@@ -504,12 +556,22 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
             const failed = toolExecutionFailureCode(last) !== null;
             errorPhaseEmitted = failed;
             if (failed) recordFailure();
-            await sink.execute({ ...event, phase: failed ? 'error' : 'after', toolStatus: failed ? 'error' : 'success' }, { toolOutput: { output: last } });
+            await sink.execute(
+              { ...event, phase: failed ? 'error' : 'after', toolStatus: failed ? 'error' : 'success' },
+              { toolInput: unwrapInput(effectiveArg0), toolOutput: { output: last } },
+            );
           } catch (error) {
             if (!errorPhaseEmitted) {
               recordFailure();
               try {
-                await sink.execute({ ...event, phase: options.abortSignal?.aborted ? 'cancel' : 'error', toolStatus: 'error' }, {});
+                const afterError = await sink.execute(
+                  { ...event, phase: options.abortSignal?.aborted ? 'cancel' : 'error', toolStatus: 'error' },
+                  { toolInput: lifecycleInput, toolError: toToolError(error) },
+                );
+                if (afterError.toolRecovered && afterError.toolOutput !== undefined) {
+                  yield extractHookOutput(afterError, undefined);
+                  return;
+                }
               } catch {
                 logger.warn('Unable to complete tool failure hook');
               }
@@ -521,23 +583,44 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       }
       definition.execute = async (...args: any[]) => {
         const event = eventFor(args);
+        const lifecycleInput = unwrapInput(args[0]);
         let errorPhaseEmitted = false;
         try {
-          const before = await sink.execute(event, { toolInput: args[0] ?? {} });
-          const result = await execute(before.toolInput ?? args[0], ...args.slice(1));
+          const before = await sink.execute(event, { toolInput: lifecycleInput });
+          const blockedResult = buildBlockedResult(before);
+          if (blockedResult) return blockedResult;
+          const effectiveArg0 = rewrapInput(args[0], before.toolInput);
+          const result = await execute(effectiveArg0, ...args.slice(1));
           const failed = toolExecutionFailureCode(result) !== null;
           errorPhaseEmitted = failed;
           if (failed) recordFailure();
           const after = await sink.execute(
             { ...event, phase: failed ? 'error' : 'after', toolStatus: failed ? 'error' : 'success' },
-            { toolOutput: { output: result } },
+            {
+              toolInput: unwrapInput(effectiveArg0),
+              toolOutput: { output: result },
+              ...(failed
+                ? {
+                    toolError: {
+                      code: toolExecutionFailureCode(result) ?? undefined,
+                      message: String((result as { error?: unknown })?.error ?? 'Tool execution failed'),
+                    },
+                  }
+                : {}),
+            },
           );
-          return (after.toolOutput as { output?: unknown } | undefined)?.output ?? result;
+          return extractHookOutput(after, result);
         } catch (error) {
           if (!errorPhaseEmitted) {
             recordFailure();
             try {
-              await sink.execute({ ...event, phase: options.abortSignal?.aborted ? 'cancel' : 'error', toolStatus: 'error' }, {});
+              const afterError = await sink.execute(
+                { ...event, phase: options.abortSignal?.aborted ? 'cancel' : 'error', toolStatus: 'error' },
+                { toolInput: lifecycleInput, toolError: toToolError(error) },
+              );
+              if (afterError.toolRecovered && afterError.toolOutput !== undefined) {
+                return extractHookOutput(afterError, undefined);
+              }
             } catch {
               this.logger.warn('Unable to complete tool failure hook');
             }

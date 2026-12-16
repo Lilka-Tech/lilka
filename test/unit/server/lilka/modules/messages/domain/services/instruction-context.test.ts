@@ -84,8 +84,8 @@ describe('Lilka instruction context', () => {
     expect(block).toEqual({
       source: 'project-instructions',
       content: [
-        'Project instructions loaded by Lilka from the active portable root agents.md.',
-        'Follow these instructions for work in this project. More specific instructions override broader ones.',
+        'Session and project instructions loaded by Lilka (from agents.md, active lifecycle hooks, or parent session context).',
+        'Follow these instructions for work in this session. More specific instructions override broader ones.',
         'Run the focused checks before finishing.',
       ].join('\n'),
     });

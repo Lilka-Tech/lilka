@@ -12,11 +12,16 @@ const execAsync = promisify(exec);
 export class AstGrepToolsProvider {
   constructor(@Optional() private readonly fileValidator?: FileValidationService) {}
 
-  private async resolveTarget(userPath: string, scope?: ToolExecutionScope): Promise<{ targetPath: string; workspaceRoot?: string }> {
+  private async resolveTarget(userPath: string, scope?: ToolExecutionScope, writable = false): Promise<{ targetPath: string; workspaceRoot?: string }> {
     const workspaceRoot = (await scope?.resolveWorkspaceRoot?.()) ?? scope?.workspacePath ?? undefined;
+    if (!workspaceRoot && this.fileValidator) {
+      throw new Error('This tool requires an active project workspace');
+    }
     const candidate = !workspaceRoot || isAbsolute(userPath) || userPath === '~' || userPath.startsWith('~/') ? userPath : resolve(workspaceRoot, userPath);
     if (this.fileValidator && workspaceRoot) {
-      const validated = await this.fileValidator.validatePath(candidate, workspaceRoot);
+      const validated = writable
+        ? await this.fileValidator.validateWritablePath(candidate, workspaceRoot)
+        : await this.fileValidator.validatePath(candidate, workspaceRoot);
       return { targetPath: validated, workspaceRoot };
     }
     return { targetPath: candidate, workspaceRoot };
@@ -44,10 +49,11 @@ export class AstGrepToolsProvider {
           }
 
           try {
-            const { targetPath, workspaceRoot } = await this.resolveTarget(path, scope);
-            const { stdout } = await execFileAsync('sg', ['run', '--pattern', pattern, '--json', targetPath], {
+            const { targetPath, workspaceRoot } = await this.resolveTarget(path, scope, false);
+            const { stdout } = await execFileAsync('sg', ['run', '--pattern', pattern, '--json', '--', targetPath], {
               ...(workspaceRoot ? { cwd: workspaceRoot } : {}),
               maxBuffer: 10 * 1024 * 1024,
+              timeout: 60_000,
             });
             return this.formatOutput(stdout);
           } catch (error: any) {
@@ -84,14 +90,15 @@ export class AstGrepToolsProvider {
             return 'Error: ast-grep (sg) is not installed. Please instruct the user to run "brew install ast-grep".';
           }
 
-          const { targetPath, workspaceRoot } = await this.resolveTarget(path, scope);
           const isDryRun = dryRun !== false; // defaults to true
+          const { targetPath, workspaceRoot } = await this.resolveTarget(path, scope, !isDryRun);
 
           if (isDryRun) {
             try {
-              const { stdout } = await execFileAsync('sg', ['run', '--pattern', pattern, '--rewrite', replacement, '--json', targetPath], {
+              const { stdout } = await execFileAsync('sg', ['run', '--pattern', pattern, '--rewrite', replacement, '--json', '--', targetPath], {
                 ...(workspaceRoot ? { cwd: workspaceRoot } : {}),
                 maxBuffer: 10 * 1024 * 1024,
+                timeout: 60_000,
               });
               const diffPreview = this.formatEditPreview(stdout);
               return `${diffPreview}\n\nReview the preview above. To apply, call again with dryRun: false`;
@@ -104,9 +111,10 @@ export class AstGrepToolsProvider {
             }
           } else {
             try {
-              const { stdout } = await execFileAsync('sg', ['run', '--pattern', pattern, '--rewrite', replacement, '--update-all', targetPath], {
+              const { stdout } = await execFileAsync('sg', ['run', '--pattern', pattern, '--rewrite', replacement, '--update-all', '--', targetPath], {
                 ...(workspaceRoot ? { cwd: workspaceRoot } : {}),
                 maxBuffer: 10 * 1024 * 1024,
+                timeout: 60_000,
               });
 
               // Try to generate a diff using git to show what actually changed

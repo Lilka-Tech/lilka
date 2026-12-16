@@ -1167,3 +1167,46 @@ it('rolls back restored live ownership and closed-state credit when a checkpoint
     service.onModuleDestroy();
   }
 });
+
+it('delivers large acp-commands live to subscribers without pushing them into ConversationLiveWindow or throwing capacity errors', async () => {
+  const commands = Array.from({ length: 700 }, (_, index) => ({
+    name: `skill-${index}`,
+    description: `Large ACP command catalog entry ${'x'.repeat(200)} #${index}`,
+    inputHint: '<args>',
+  }));
+  // Larger than half of the 256 KiB ConversationLiveWindow ceiling, so pushing into the live window would throw StreamCapacityError.
+  expect(Buffer.byteLength(JSON.stringify(commands))).toBeGreaterThan(150 * 1024);
+
+  const service = createService(async function* () {
+    yield { type: 'acp-commands', commands };
+    yield { type: 'text-delta', text: 'hello' };
+    yield { type: 'text-delta', text: ' world' };
+    return 'hello world';
+  });
+
+  try {
+    const run = await service.start({
+      conversationId: CONVERSATION_ID,
+      agentId: AGENT_ID,
+      userPrompt: 'hello',
+    } as any);
+    await waitForActive(CONVERSATION_ID, service, false);
+
+    const liveRun = service.getLiveRun(run.runId);
+    expect(liveRun?.events.some((event) => event.type === 'acp-commands')).toBe(false);
+    expect(liveRun?.events.map((event) => event.type)).toEqual(['text-delta', 'text-delta']);
+
+    const received: Array<Record<string, unknown>> = [];
+    for await (const event of service.subscribe(run.runId)) {
+      received.push(event as Record<string, unknown>);
+    }
+
+    expect(received.map((event) => event.type)).toEqual(['acp-commands', 'text-delta', 'text-delta']);
+    expect((received[0]?.commands as unknown[]).length).toBe(700);
+    expect(received[0]?.eventIndex).toBe(-1);
+    expect(received[1]).toMatchObject({ type: 'text-delta', text: 'hello', eventIndex: 0 });
+    expect(received[2]).toMatchObject({ type: 'text-delta', text: ' world', eventIndex: 1 });
+  } finally {
+    service.onModuleDestroy();
+  }
+});

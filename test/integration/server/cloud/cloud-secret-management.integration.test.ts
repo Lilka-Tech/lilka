@@ -1,12 +1,13 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { DataSource } from 'typeorm';
+import type { DataSource } from 'typeorm';
 import { SecretVaultJournalEntity } from '@/server/api/shared/secrets/entities/secret-vault-journal.entity';
 import { SecretVaultJournalService } from '@/server/api/shared/secrets/secret-vault-journal.service';
 import { CloudAuditEventEntity } from '@/server/apps/coding-agents/cloud/domain/entities/operations.entity';
 import { SecretBindingEntity, SecretMetadataEntity } from '@/server/apps/coding-agents/cloud/domain/entities/secret-metadata.entity';
 import { SecretManagementService } from '@/server/apps/coding-agents/cloud/domain/services/secret-management.service';
 import { SecretVaultPort } from '@/server/shared/ports/secret-vault.port';
+import { createPostgresDataSource, requireOrSkipPostgresDescribe } from '../../../harnesses/postgres.harness';
 
 class SyntheticVault extends SecretVaultPort {
   readonly values = new Map<string, string>();
@@ -26,7 +27,7 @@ class SyntheticVault extends SecretVaultPort {
     this.values.delete(ref);
   }
 }
-const suite = process.env.DATABASE_URL ? describe : describe.skip;
+const suite = requireOrSkipPostgresDescribe();
 suite('PostgreSQL tenant cloud secret management', () => {
   let db: DataSource;
   let service: SecretManagementService;
@@ -40,12 +41,7 @@ suite('PostgreSQL tenant cloud secret management', () => {
   const digest = `sha256:${randomUUID()}`;
   const trigger = `qa_secret_audit_${randomUUID().replaceAll('-', '')}`;
   beforeAll(async () => {
-    db = await new DataSource({
-      type: 'postgres',
-      url: process.env.DATABASE_URL,
-      ssl: false,
-      entities: [SecretMetadataEntity, SecretBindingEntity, CloudAuditEventEntity, SecretVaultJournalEntity],
-    }).initialize();
+    db = await createPostgresDataSource([SecretMetadataEntity, SecretBindingEntity, CloudAuditEventEntity, SecretVaultJournalEntity]);
     for (const user of [actor, failingActor])
       await db.query(`INSERT INTO marketplace_user_entity (id, "auth0Id", "displayName", email) VALUES ($1,$2,'Synthetic Secret QA',$3)`, [
         user,

@@ -2,6 +2,11 @@ export type ElectronWebviewElement = HTMLElement & {
   getURL?: () => string;
   getTitle?: () => string;
   getWebContentsId?: () => number;
+  canGoBack?: () => boolean;
+  canGoForward?: () => boolean;
+  goBack?: () => void;
+  goForward?: () => void;
+  reload?: () => void;
 };
 
 function canonicalWebviewUrl(url: string): string {

@@ -24,7 +24,7 @@ mock.module('@/client/lilka/service', () => ({
     useUtils: () => utils,
     memoryRouter: {
       listMemoryDirectoryTree: query('listMemoryDirectoryTree', () => ({
-        root: '/repo/.agents/memory',
+        root: '/repo/.agents/memories',
         entries: [
           {
             kind: 'directory',
@@ -71,7 +71,7 @@ mock.module('@/client/lilka/service', () => ({
   },
 }));
 
-it('renders only real .agents/memory folders and files without injection toggle or virtual Principal memory', async () => {
+it('renders only real .agents/memories folders and files without injection toggle or virtual Principal memory', async () => {
   const browser = new Window();
   Object.assign(globalThis, {
     window: browser,

@@ -16,6 +16,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { DotAgentsHookEventName, DotAgentsHookModelsConfig } from '@/shared/dotagents-sdk';
 import { HookModelsSelectorPanel } from './HookModelsSelectorPanel';
+import styles from './HookPackEditorShell.module.css';
 import { eventsByFamily, HOOK_EVENTS } from './hook-moments';
 
 export function encodeHookPackId(scope: 'user' | 'project', slug: string): string {
@@ -212,14 +213,7 @@ export function HookPackEditorShell({ packId, section, onSectionChange, onSelect
 
   if (packsQuery.isLoading && !pack) {
     return (
-      <div
-        style={{
-          flex: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
+      <div className={styles.loadingCenter}>
         <InlineStatus icon="Refresh">{uiText('components.loading.9e0a40')}</InlineStatus>
       </div>
     );
@@ -245,12 +239,7 @@ export function HookPackEditorShell({ packId, section, onSectionChange, onSelect
 
   if (!pack) {
     return (
-      <EmptyState
-        icon="Zap"
-        title="Pacote de hooks não encontrado"
-        description="Selecione outro pacote na lista à esquerda ou crie um novo pacote."
-        density="fill"
-      />
+      <EmptyState icon="Zap" title={uiText('hooks.packEditor.notFoundTitle')} description={uiText('hooks.packEditor.notFoundDescription')} density="fill" />
     );
   }
 
@@ -302,18 +291,18 @@ export function HookPackEditorShell({ packId, section, onSectionChange, onSelect
     <Inline gap={8} align="center" wrap>
       <Chip tone={pack.scope === 'project' ? 'ok' : 'accent'}>{pack.scope === 'project' ? 'Projeto' : '~/.agents'}</Chip>
       <Chip tone={activeEventsCount > 0 ? 'ok' : undefined} className="lk-mono">
-        {activeEventsCount}/{HOOK_EVENTS.length} ativos
+        {activeEventsCount}/{HOOK_EVENTS.length} {uiText('hooks.packEditor.activeSuffix')}
       </Chip>
       {pack.scope === 'user' && projectId && !pack.overriddenByProject ? (
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => linkGlobalPack.mutate({ projectId, packSlug: pack.slug })}>
-          <Icon name="FolderImport" size="sm" /> Clonar para este projeto
+          <Icon name="FolderImport" size="sm" /> {uiText('hooks.packEditor.cloneToProject')}
         </Button>
       ) : null}
       <Button
         size="sm"
         variant="ghost"
         aria-label={`Remover pacote ${packName}`}
-        title="Remover pacote"
+        title={uiText('hooks.packEditor.removePack')}
         disabled={busy}
         onClick={() => setConfirmDeletePack(true)}
       >
@@ -343,20 +332,22 @@ export function HookPackEditorShell({ packId, section, onSectionChange, onSelect
         headerActions={headerActions}
       >
         <div className={editorialStyles.flushDetailScroll}>
-          <div className={editorialStyles.stack} style={{ maxWidth: 'var(--lk-content-max)', marginInline: 'auto' }}>
+          <div className={`${editorialStyles.stack} ${styles.centeredStack}`}>
             {validSection === 'hooks' ? (
               <>
                 {isReexport ? (
                   <InlineStatus tone="info">
-                    Este pacote no projeto re-exporta o pacote global <code>{pack.linkedFrom}</code>. Para ativar, desativar ou editar ações individuais, abra o
-                    pacote global em <code>~/.agents</code> ou personalize o <code>index.ts</code> na aba Configuração do Pacote.
+                    {uiText('hooks.packEditor.reexportNoticePrefix')} <code>{pack.linkedFrom}</code>
+                    {uiText('hooks.packEditor.reexportNoticeMiddle')} <code>{'~/.agents'}</code> {uiText('hooks.packEditor.reexportNoticeOrCustomize')}{' '}
+                    <code>{'index.ts'}</code> {uiText('hooks.packEditor.reexportNoticeTabSuffix')}
                   </InlineStatus>
                 ) : null}
 
                 {!packEnabled ? (
                   <InlineStatus tone="warning">
-                    Este pacote está marcado como <strong>desativado</strong> no <code>index.ts</code>. Nenhum dos eventos abaixo executará até o pacote ser
-                    reativado.
+                    {uiText('hooks.packEditor.disabledNoticePrefix')} <strong>{uiText('hooks.packEditor.disabledWord')}</strong>{' '}
+                    {uiText('hooks.packEditor.inWord')} <code>{'index.ts'}</code>
+                    {uiText('hooks.packEditor.disabledNoticeSuffix')}
                   </InlineStatus>
                 ) : null}
 
@@ -383,7 +374,7 @@ export function HookPackEditorShell({ packId, section, onSectionChange, onSelect
                       title={uiText(`hooks.family.${family}`)}
                       badge={
                         <Chip tone={familyActiveCount > 0 ? 'ok' : undefined} className="lk-mono">
-                          {familyActiveCount}/{events.length} ativos
+                          {familyActiveCount}/{events.length} {uiText('hooks.packEditor.activeSuffix')}
                         </Chip>
                       }
                       flush
@@ -409,11 +400,7 @@ export function HookPackEditorShell({ packId, section, onSectionChange, onSelect
                           return (
                             <Fragment key={descriptor.event}>
                               <div
-                                className={editorialStyles.rowItem}
-                                style={{
-                                  background: isSelected ? 'var(--lk-accent-soft)' : undefined,
-                                  cursor: 'pointer',
-                                }}
+                                className={`${editorialStyles.rowItem} ${styles.eventRow}${isSelected ? ` ${styles.eventRowSelected}` : ''}`}
                                 onClick={() => toggleEventSelection(descriptor.event)}
                                 onKeyDown={(event) => {
                                   if (event.key === 'Enter' || event.key === ' ') {
@@ -432,9 +419,13 @@ export function HookPackEditorShell({ packId, section, onSectionChange, onSelect
                                     {isConfigured ? (
                                       <Chip tone={isEventActive ? 'ok' : 'run'}>{isEventActive ? 'Ativo' : 'Inativo'}</Chip>
                                     ) : (
-                                      <Chip>Inativo</Chip>
+                                      <Chip>{uiText('ui.inactive.74a14d')}</Chip>
                                     )}
-                                    {eventHooks.length > 1 ? <Chip className="lk-mono">{eventHooks.length} ações</Chip> : null}
+                                    {eventHooks.length > 1 ? (
+                                      <Chip className="lk-mono">
+                                        {eventHooks.length} {uiText('task-workflow.actions.b6c286')}
+                                      </Chip>
+                                    ) : null}
                                   </div>
                                   <Text as="span" size={12} tone={isConfigured ? 'secondary' : 'muted'}>
                                     {actionSummary}
@@ -476,24 +467,8 @@ export function HookPackEditorShell({ packId, section, onSectionChange, onSelect
                               </div>
 
                               {isSelected ? (
-                                <div
-                                  style={{
-                                    padding: '14px 18px 18px',
-                                    borderTop: '1px solid var(--lk-border)',
-                                    background: 'var(--lk-surface-2, var(--lk-bg-subtle))',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: 12,
-                                  }}
-                                >
-                                  <div
-                                    className={editorialStyles.panelTitleRow}
-                                    style={{
-                                      justifyContent: 'space-between',
-                                      flexWrap: 'wrap',
-                                      gap: 8,
-                                    }}
-                                  >
+                                <div className={styles.eventEditorBody}>
+                                  <div className={`${editorialStyles.panelTitleRow} ${styles.eventEditorHeader}`}>
                                     <div className={editorialStyles.inlineActions}>
                                       <Text as="span" size={12} tone="muted" className="lk-mono">
                                         {activeHook ? activeHook.relativePath : `${pack.relativePath.replace(/index\.ts$/, '')}${descriptor.event}.ts`}
@@ -507,7 +482,8 @@ export function HookPackEditorShell({ packId, section, onSectionChange, onSelect
                                               variant={activeHook?.slug === item.slug ? 'default' : 'ghost'}
                                               onClick={() => setSelectedHookSlug(item.slug)}
                                             >
-                                              {item.slug}.ts
+                                              {item.slug}
+                                              {'.ts'}
                                             </Button>
                                           ))}
                                         </div>
@@ -541,7 +517,7 @@ export function HookPackEditorShell({ packId, section, onSectionChange, onSelect
                                               aria-label={`Remover ação ${activeHook.slug}`}
                                               onClick={() => setPendingDeleteHook(activeHook.slug)}
                                             >
-                                              <Icon name="Trash" size="sm" /> Remover ação
+                                              <Icon name="Trash" size="sm" /> {uiText('hooks.packEditor.removeAction')}
                                             </Button>
                                           </>
                                         ) : null}
@@ -557,7 +533,7 @@ export function HookPackEditorShell({ packId, section, onSectionChange, onSelect
                                     ) : null}
                                   </div>
 
-                                  <Text as="p" size={12} tone="muted" style={{ margin: 0 }}>
+                                  <Text as="p" size={12} tone="muted" className={styles.helpText}>
                                     {uiText(descriptor.helpKey)}
                                   </Text>
 
@@ -601,31 +577,36 @@ export function HookPackEditorShell({ packId, section, onSectionChange, onSelect
               <>
                 <EditorialPanel
                   eyebrow="Como funciona"
-                  title="O que é o arquivo index.ts?"
-                  description="Entenda o papel deste arquivo na configuração do pacote de hooks."
+                  title={uiText('hooks.packEditor.aboutIndexTitle')}
+                  description={uiText('hooks.packEditor.aboutIndexDescription')}
                 >
-                  <Text as="p" size={13} tone="secondary" style={{ margin: 0, lineHeight: 1.55 }}>
-                    O arquivo <code>index.ts</code> é o registro central deste pacote de hooks: ele define o nome, a descrição, a versão, se o pacote inteiro
-                    está ativo (<code>enabled</code>) e quais arquivos de hook são exportados juntos. Quando você seleciona este pacote na aba{' '}
-                    <strong>Hooks</strong> de um agente, é este arquivo que o Lilka carrega.
+                  <Text as="p" size={13} tone="secondary" className={styles.aboutText}>
+                    {uiText('hooks.packEditor.aboutIndexBody1')} <code>{'index.ts'}</code> {uiText('hooks.packEditor.aboutIndexBody2')}
+                    <code>{'enabled'}</code>
+                    {uiText('hooks.packEditor.aboutIndexBody3')} <strong>{uiText('hooks.dotagents.title')}</strong> {uiText('hooks.packEditor.aboutIndexBody4')}
                   </Text>
-                  <div className={editorialStyles.inlineActions} style={{ flexWrap: 'wrap' }}>
+                  <div className={`${editorialStyles.inlineActions} ${styles.wrapActions}`}>
                     <Chip>{packName}</Chip>
                     <Chip className="lk-mono">v{String(def.version ?? '1.0.0')}</Chip>
                     <Chip tone={packEnabled ? 'ok' : 'run'}>{packEnabled ? 'Pacote ativo' : 'Pacote desativado'}</Chip>
                     <Chip tone={pack.scope === 'project' ? 'ok' : 'accent'}>{pack.scope === 'project' ? 'Projeto' : '~/.agents'}</Chip>
                     <Chip className="lk-mono">
-                      {activeEventsCount}/{HOOK_EVENTS.length} eventos ativos
+                      {activeEventsCount}/{HOOK_EVENTS.length} {uiText('hooks.packEditor.activeEvents')}
                     </Chip>
-                    {pack.linkKind === 'reexport' && pack.linkedFrom ? <Chip tone="ok">Re-export ({pack.linkedFrom})</Chip> : null}
-                    {pack.overridesGlobal ? <Chip tone="accent">Override local</Chip> : null}
+                    {pack.linkKind === 'reexport' && pack.linkedFrom ? (
+                      <Chip tone="ok">
+                        {uiText('hooks.packEditor.reexportPrefix')}
+                        {pack.linkedFrom})
+                      </Chip>
+                    ) : null}
+                    {pack.overridesGlobal ? <Chip tone="accent">{uiText('hooks.packEditor.localOverride')}</Chip> : null}
                   </div>
                 </EditorialPanel>
 
                 <EditorialPanel
                   eyebrow={pack.relativePath}
-                  title="Código do pacote (index.ts)"
-                  description="Edite diretamente o defineHookPack(...) para ajustar metadados, desativar o pacote inteiro ou reordenar os hooks."
+                  title={uiText('hooks.packEditor.codeTitle')}
+                  description={uiText('hooks.packEditor.codeDescription')}
                   actions={
                     <Button
                       size="sm"
@@ -671,7 +652,7 @@ export function HookPackEditorShell({ packId, section, onSectionChange, onSelect
 
       <ConfirmDialog
         isOpen={confirmDeletePack}
-        title="Remover pacote de hooks"
+        title={uiText('hooks.packEditor.deletePackTitle')}
         message={`Deseja remover o pacote "${packName}" (${pack.relativePath}) e todos os hooks dentro dele?`}
         confirmLabel={uiText('components.delete.ee4f5a')}
         isPending={deletePack.isPending}
@@ -688,7 +669,7 @@ export function HookPackEditorShell({ packId, section, onSectionChange, onSelect
 
       <ConfirmDialog
         isOpen={pendingDeleteHook !== null}
-        title="Remover ação do evento"
+        title={uiText('hooks.packEditor.deleteActionTitle')}
         message={pendingDeleteHook ? `Deseja remover "${pendingDeleteHook}.ts" do pacote "${packName}"?` : ''}
         confirmLabel={uiText('components.delete.ee4f5a')}
         isPending={deletePackHook.isPending}

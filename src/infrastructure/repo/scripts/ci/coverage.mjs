@@ -7,7 +7,7 @@ const roots = {
   generation: 'src/server/lilka/messages/',
   persistence: 'src/server/shared/database/',
   filesystem: 'src/server/lilka/filesystem/',
-  marketplace: 'src/server/api/marketplace/',
+  marketplace: 'src/server/marketplace/',
   billing: 'src/server/api/billing/',
 };
 const combined = readCoverage(process.argv[2] ?? 'reports/test/coverage');

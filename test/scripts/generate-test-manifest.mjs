@@ -52,7 +52,7 @@ export function buildManifestBatches(files) {
       id: key,
       tier: group.tier,
       mode: 'directory',
-      paths: [directory],
+      paths: sortedFiles,
       concurrency: tierConcurrency(group.tier),
       files: sortedFiles,
     });

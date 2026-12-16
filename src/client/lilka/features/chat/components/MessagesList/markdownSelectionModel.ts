@@ -17,18 +17,30 @@
 export type MessageCommentAnchor = { startChar: number; endChar: number };
 
 /** Decorative UI inside a selection root that must not participate in source mapping. */
-export const MESSAGE_SELECTION_CHROME_SELECTOR = '[data-message-selection-chrome], [data-message-selection-stick], [data-diff-selection-ui="stick"]';
+export const MESSAGE_SELECTION_CHROME_SELECTOR = [
+  '[data-message-selection-chrome]',
+  '[data-message-selection-stick]',
+  '[data-diff-selection-ui="stick"]',
+  '[data-streamdown="code-block-header"]',
+  '[data-streamdown="code-block-actions"]',
+  '[data-streamdown="mermaid-block-actions"]',
+  '[data-streamdown="table-wrapper"] > div:first-child',
+].join(', ');
 
 export function isMessageSelectionChrome(element: Element | null | undefined): boolean {
   return Boolean(element?.closest(MESSAGE_SELECTION_CHROME_SELECTOR));
 }
 
+export type PinnedMessageCommentTarget = { kind: 'main' } | { kind: 'side'; conversationId: string };
+
 export type PinnedMessageComment = {
   id: string;
   anchor: MessageCommentAnchor;
   segmentKey: string;
+  ranges?: Array<{ segmentKey: string; startChar: number; endChar: number }>;
   selectedText: string;
   comment: string;
+  target?: PinnedMessageCommentTarget;
 };
 
 /** Clamps a (possibly NaN/negative/out-of-range) character offset into [0, length]. */
@@ -135,14 +147,14 @@ export function resolveSourcePointFromPointer(x: number, y: number, source: stri
  *   sum the lengths of every text node that ends at or before that boundary. We
  *   resolve the boundary node and count text nodes strictly before it.
  */
-function renderedOffsetOfPoint(root: HTMLElement, node: Node, offset: number): number | null {
+export function renderedOffsetOfPoint(root: HTMLElement, node: Node, offset: number, options?: { allowChromeFallback?: boolean }): number | null {
   const doc = root.ownerDocument;
   if (!doc) return null;
 
   if (node.nodeType === Node.ELEMENT_NODE) {
     const el = node as Element;
     // Boundary node: caret before `offset`-th child. When offset is past the end,
-    // the boundary is "after all children" — count the whole subtree.
+    // the boundary is "after all children" — count every text node up through this subtree.
     const boundary = el.childNodes[offset] ?? null;
     return renderedTextBefore(root, doc, boundary, el);
   }
@@ -152,8 +164,12 @@ function renderedOffsetOfPoint(root: HTMLElement, node: Node, offset: number): n
   let current = walker.nextNode();
   while (current) {
     const parent = current.parentElement;
-    if (!isMessageSelectionChrome(parent)) {
-      if (current === node) return total + clampInt(offset, 0, current.textContent?.length ?? 0);
+    const isChrome = isMessageSelectionChrome(parent);
+    if (current === node) {
+      if (isChrome) return options?.allowChromeFallback ? total : null;
+      return total + clampInt(offset, 0, current.textContent?.length ?? 0);
+    }
+    if (!isChrome) {
       total += current.textContent?.length ?? 0;
     }
     current = walker.nextNode();
@@ -164,7 +180,7 @@ function renderedOffsetOfPoint(root: HTMLElement, node: Node, offset: number): n
 /**
  * Sum of the lengths of text nodes that occur before `boundary` in document order.
  * When `boundary` is null the caret is after all of `container`'s children, so every
- * text node within `container`'s subtree (and none after it) is counted.
+ * text node before or inside `container` (and none after it) is counted.
  *
  * A text node counts when it starts before the boundary point. For an element
  * boundary that means the text node precedes the boundary element in document order
@@ -178,10 +194,10 @@ function renderedTextBefore(root: HTMLElement, doc: Document, boundary: Node | n
     if (boundary) {
       // Stop once we reach or pass the boundary node (text inside the boundary, or
       // anything at/after it, is excluded).
-      if (boundary.contains(current) || !isBefore(current, boundary)) break;
+      if (current === boundary || boundary.contains(current) || !isBefore(current, boundary)) break;
     } else {
-      // No boundary: include the whole container subtree, stop once we leave it.
-      if (!container.contains(current)) break;
+      // No boundary: include text before `container` and inside `container`, stop once we pass it.
+      if (!container.contains(current) && !isBefore(current, container)) break;
     }
     const parent = current.parentElement;
     if (!isMessageSelectionChrome(parent)) total += current.textContent?.length ?? 0;
@@ -228,29 +244,7 @@ export function collectRenderedText(root: HTMLElement): string {
  *   end excludes trailing syntax).
  */
 export function mapRenderedToSource(source: string, rendered: string, renderedOffset: number, align: 'start' | 'end' = 'start'): number {
-  const target = clampInt(renderedOffset, 0, rendered.length);
-  let sourceIndex = 0;
-  let consumed = 0;
-  while (consumed < target && sourceIndex < source.length) {
-    const renderedChar = rendered[consumed];
-    // Advance source until it matches the current rendered character.
-    while (sourceIndex < source.length && !charsMatch(source[sourceIndex], renderedChar)) {
-      sourceIndex += 1;
-    }
-    if (sourceIndex < source.length) {
-      sourceIndex += 1;
-      consumed += 1;
-    }
-  }
-  // For a start boundary, skip forward over remaining source-only characters so the
-  // anchor sits on the next real rendered character rather than inside dropped syntax.
-  if (align === 'start' && consumed < rendered.length) {
-    const nextRendered = rendered[consumed];
-    while (sourceIndex < source.length && !charsMatch(source[sourceIndex], nextRendered)) {
-      sourceIndex += 1;
-    }
-  }
-  return clampChar(source, sourceIndex);
+  return lookupRenderedToSource(buildRenderedToSourceMap(source, rendered), renderedOffset, align);
 }
 
 /** Whitespace-insensitive character comparison used during source alignment. */
@@ -260,8 +254,163 @@ function charsMatch(sourceChar: string | undefined, renderedChar: string | undef
   return /\s/.test(sourceChar) && /\s/.test(renderedChar);
 }
 
+const NAMED_HTML_ENTITIES: Readonly<Record<string, string>> = {
+  gt: '>',
+  lt: '<',
+  amp: '&',
+  quot: '"',
+  apos: "'",
+  nbsp: '\u00a0',
+  mdash: '\u2014',
+  ndash: '\u2013',
+  hellip: '\u2026',
+  copy: '\u00a9',
+  reg: '\u00ae',
+  trade: '\u2122',
+  lsquo: '\u2018',
+  rsquo: '\u2019',
+  ldquo: '\u201c',
+  rdquo: '\u201d',
+  bull: '\u2022',
+  middot: '\u00b7',
+  rarr: '\u2192',
+  larr: '\u2190',
+  times: '\u00d7',
+};
+
+type SourceTokenMatch = { sourceStart: number; sourceEnd: number; renderedLen: number };
+
+const SHORT_SKIP_LIMIT = 12;
+const MAX_LOOKAHEAD = 512;
+const ADJACENT_SEARCH_LIMIT = 64;
+
+function matchSourceTokenAt(source: string, sourcePos: number, rendered: string, renderedPos: number): SourceTokenMatch | null {
+  if (sourcePos >= source.length || renderedPos >= rendered.length) return null;
+  const sourceChar = source[sourcePos];
+  const renderedChar = rendered[renderedPos];
+
+  if (charsMatch(sourceChar, renderedChar)) {
+    return { sourceStart: sourcePos, sourceEnd: sourcePos + 1, renderedLen: 1 };
+  }
+
+  // HTML entities in markdown source (&gt;, &lt;, &quot;, &mdash;, numeric &#...; / &#x...;).
+  if (sourceChar === '&') {
+    const semi = source.indexOf(';', sourcePos + 1);
+    if (semi > sourcePos + 1 && semi - sourcePos <= 16) {
+      const body = source.slice(sourcePos + 1, semi);
+      let decoded: string | null = null;
+      if (body.startsWith('#x') || body.startsWith('#X')) {
+        const code = Number.parseInt(body.slice(2), 16);
+        if (Number.isFinite(code) && code >= 0 && code <= 0x10ffff) decoded = String.fromCodePoint(code);
+      } else if (body.startsWith('#')) {
+        const code = Number.parseInt(body.slice(1), 10);
+        if (Number.isFinite(code) && code >= 0 && code <= 0x10ffff) decoded = String.fromCodePoint(code);
+      } else {
+        decoded = NAMED_HTML_ENTITIES[body] ?? NAMED_HTML_ENTITIES[body.toLowerCase()] ?? null;
+      }
+      if (decoded && decoded.length > 0) {
+        let allMatch = renderedPos + decoded.length <= rendered.length;
+        for (let i = 0; allMatch && i < decoded.length; i += 1) {
+          if (!charsMatch(decoded[i], rendered[renderedPos + i])) allMatch = false;
+        }
+        if (allMatch) {
+          return { sourceStart: sourcePos, sourceEnd: semi + 1, renderedLen: decoded.length };
+        }
+      }
+    }
+  }
+
+  // Escaped markdown punctuation (\*, \_, \<, \>, \\, etc.).
+  if (sourceChar === '\\' && sourcePos + 1 < source.length && charsMatch(source[sourcePos + 1], renderedChar)) {
+    return { sourceStart: sourcePos, sourceEnd: sourcePos + 2, renderedLen: 1 };
+  }
+
+  // Typographic substitutions produced by markdown / smartypants renderers.
+  if (renderedChar === '\u2014' && source.startsWith('---', sourcePos)) {
+    return { sourceStart: sourcePos, sourceEnd: sourcePos + 3, renderedLen: 1 };
+  }
+  if (renderedChar === '\u2013' && source.startsWith('--', sourcePos)) {
+    return { sourceStart: sourcePos, sourceEnd: sourcePos + 2, renderedLen: 1 };
+  }
+  if (renderedChar === '\u2026' && source.startsWith('...', sourcePos)) {
+    return { sourceStart: sourcePos, sourceEnd: sourcePos + 3, renderedLen: 1 };
+  }
+  if ((renderedChar === '\u2018' || renderedChar === '\u2019') && sourceChar === "'") {
+    return { sourceStart: sourcePos, sourceEnd: sourcePos + 1, renderedLen: 1 };
+  }
+  if ((renderedChar === '\u201c' || renderedChar === '\u201d') && sourceChar === '"') {
+    return { sourceStart: sourcePos, sourceEnd: sourcePos + 1, renderedLen: 1 };
+  }
+
+  return null;
+}
+
+/** Confirms that subsequent rendered characters also align right after a lookahead match. */
+function confirmLookahead(source: string, afterSourcePos: number, rendered: string, nextRenderedPos: number, maxStepGap: number): boolean {
+  const remaining = rendered.length - nextRenderedPos;
+  const required = Math.min(3, remaining);
+  if (required <= 0) return true;
+  let cursor = afterSourcePos;
+  let rCursor = nextRenderedPos;
+  let matched = 0;
+  while (matched < required && rCursor < rendered.length) {
+    const limit = Math.min(source.length, cursor + maxStepGap);
+    let found: SourceTokenMatch | null = null;
+    for (let p = cursor; p <= limit && p < source.length; p += 1) {
+      const m = matchSourceTokenAt(source, p, rendered, rCursor);
+      if (m) {
+        found = m;
+        break;
+      }
+    }
+    if (!found) return false;
+    cursor = found.sourceEnd;
+    rCursor += found.renderedLen;
+    matched += 1;
+  }
+  return true;
+}
+
+function findNextSourceMatch(source: string, sourceIndex: number, rendered: string, consumed: number): SourceTokenMatch | null {
+  const immediate = matchSourceTokenAt(source, sourceIndex, rendered, consumed);
+  if (immediate) return immediate;
+
+  const limit = Math.min(source.length, sourceIndex + MAX_LOOKAHEAD);
+  let firstShortCandidate: SourceTokenMatch | null = null;
+
+  for (let peek = sourceIndex + 1; peek < limit; peek += 1) {
+    const match = matchSourceTokenAt(source, peek, rendered, consumed);
+    if (!match) continue;
+    const distance = peek - sourceIndex;
+    const nextRenderedPos = consumed + match.renderedLen;
+
+    // A direct adjacent continuation (0-gap next char) confirms we didn't accidentally
+    // match a single letter inside skipped fence info strings like ```typescript before `const`.
+    const adjacentNext = nextRenderedPos >= rendered.length || Boolean(matchSourceTokenAt(source, match.sourceEnd, rendered, nextRenderedPos));
+    if (adjacentNext && (distance <= SHORT_SKIP_LIMIT || confirmLookahead(source, match.sourceEnd, rendered, nextRenderedPos, 8))) {
+      return match;
+    }
+
+    if (!firstShortCandidate && distance <= SHORT_SKIP_LIMIT) {
+      firstShortCandidate = match;
+      // Keep scanning briefly in case an adjacent multi-char match exists right after skipped info text.
+      continue;
+    }
+
+    if (distance > ADJACENT_SEARCH_LIMIT && firstShortCandidate) {
+      return firstShortCandidate;
+    }
+
+    if (distance > SHORT_SKIP_LIMIT && confirmLookahead(source, match.sourceEnd, rendered, nextRenderedPos, 12)) {
+      return match;
+    }
+  }
+
+  return firstShortCandidate;
+}
+
 /**
- * A precomputed rendered→source mapping produced in a single O(source) pass.
+ * A precomputed rendered→source mapping produced in a single bounded pass.
  * `endMap[i]` is the source offset immediately after consuming `i` rendered
  * characters (used for `end`-aligned boundaries — excludes trailing syntax).
  * `startMap[i]` additionally skips forward over source-only syntax so the offset
@@ -270,33 +419,45 @@ function charsMatch(sourceChar: string | undefined, renderedChar: string | undef
 export type RenderedSourceMap = { startMap: number[]; endMap: number[] };
 
 /**
- * Precomputes, in a single O(source) pass, the source offset that each rendered
- * offset maps to (both start- and end-aligned). This replaces per-offset
- * {@link mapRenderedToSource} calls (each O(source)) with O(1) array lookups, so
- * callers resolving many offsets against the same rendered/source pair (e.g.
- * highlighting many comments across many text nodes) run in O(source) total instead
- * of O(offsets × source).
+ * Precomputes, in a single bounded pass, the source offset that each rendered
+ * offset maps to (both start- and end-aligned). Uses entity/substitution decoding
+ * and bounded context-verified lookahead so a single rendered mismatch (HTML
+ * entities or formatted markdown glyphs) never shoots `sourceIndex` to EOF.
  */
 export function buildRenderedToSourceMap(source: string, rendered: string): RenderedSourceMap {
   const n = rendered.length;
   const startMap = new Array<number>(n + 1);
   const endMap = new Array<number>(n + 1);
   let sourceIndex = 0;
-  for (let consumed = 0; consumed <= n; consumed += 1) {
-    endMap[consumed] = clampChar(source, sourceIndex);
-    // Start alignment: peek forward past source-only syntax to the next rendered char.
-    if (consumed < n) {
-      let peek = sourceIndex;
-      const nextRendered = rendered[consumed];
-      while (peek < source.length && !charsMatch(source[peek], nextRendered)) peek += 1;
-      startMap[consumed] = clampChar(source, peek);
-      // Advance the real cursor to consume this rendered character.
-      sourceIndex = peek;
-      if (sourceIndex < source.length) sourceIndex += 1;
+  let consumed = 0;
+
+  while (consumed < n) {
+    const clampedCurrent = clampChar(source, sourceIndex);
+    endMap[consumed] = clampedCurrent;
+
+    const match = findNextSourceMatch(source, sourceIndex, rendered, consumed);
+    if (match) {
+      const clampedStart = clampChar(source, match.sourceStart);
+      const clampedEnd = clampChar(source, match.sourceEnd);
+      startMap[consumed] = clampedStart;
+      for (let k = 1; k < match.renderedLen && consumed + k < n; k += 1) {
+        endMap[consumed + k] = clampedEnd;
+        startMap[consumed + k] = clampedStart;
+      }
+      sourceIndex = match.sourceEnd;
+      consumed += match.renderedLen;
     } else {
-      startMap[consumed] = clampChar(source, sourceIndex);
+      // Unmatched rendered character (e.g. unknown entity or decorative glyph):
+      // keep sourceIndex anchored here rather than jumping to EOF so the rest of
+      // the message stays aligned and selectable.
+      startMap[consumed] = clampedCurrent;
+      consumed += 1;
     }
   }
+
+  const finalClamped = clampChar(source, sourceIndex);
+  endMap[n] = finalClamped;
+  startMap[n] = finalClamped;
   return { startMap, endMap };
 }
 

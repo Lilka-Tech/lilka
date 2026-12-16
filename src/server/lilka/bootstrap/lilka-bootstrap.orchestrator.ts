@@ -5,7 +5,6 @@ import { type Subscription, take } from 'rxjs';
 import { DataSource } from 'typeorm';
 import { LocalBootstrapState } from '@/server/shared/database/local-bootstrap-state.service';
 import { withSkillStartupPhase } from '@/server/shared/helpers/skill-startup-observability';
-import { SystemAgenciesSeed } from '../agencies/outbound/seed/system-agencies.seed';
 import { GlobalDefaultAgentSeed } from '../agents/outbound/seed/global-default-agent.seed';
 import { DotAgentsHooksSeed } from '../hooks/outbound/migration/dotagents-hooks.seed';
 import { HistoryTriggerService } from '../memories/domain/services/history-trigger.service';
@@ -63,10 +62,9 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap, OnMod
         await this.postListenBootstrap.runAll();
         await this.historyTriggers?.sync();
         await this.runtimeRegistration.syncRuntime();
-        await this.moduleRef.get(GlobalDefaultAgentSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(UserConfigSeed, { strict: false }).runBootstrap();
-        await this.moduleRef.get(SystemAgenciesSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(DotAgentsHooksSeed, { strict: false }).runBootstrap();
+        await this.moduleRef.get(GlobalDefaultAgentSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(ProjectsCatalogSeed, { strict: false }).runBootstrap();
         // Deferred seeds can introduce native resources on an existing install.
         await this.moduleRef.get(SkillsRegistry, { strict: false }).runBootstrap();

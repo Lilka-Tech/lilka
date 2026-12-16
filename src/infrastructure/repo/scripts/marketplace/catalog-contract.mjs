@@ -3,7 +3,7 @@ import { lstat, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { IMMUTABLE_REF, IN_REPO_REF, isCatalogRepository, isLegacyCatalogRepository, PACKAGES_ROOT } from './config.mjs';
 
-export const TYPES = ['agent', 'agency', 'skill', 'theme', 'iconTheme', 'plugin', 'tool', 'toolPack'];
+export const TYPES = ['agent', 'line', 'skill', 'theme', 'iconTheme', 'plugin', 'tool', 'toolPack'];
 const ALLOWED_FIELDS = ['id', 'name', 'description', 'type', 'source', 'digest', 'version', 'downloads', 'tags', 'publishedAt', 'pluginFormat', 'license'];
 const MAX_PACKAGE_BYTES = 10 * 1024 * 1024;
 const MAX_PLUGIN_FILE_BYTES = 8 * 1024 * 1024;

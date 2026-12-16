@@ -8,7 +8,8 @@ import {
   parseFactLines,
   withConsolidatedUntil,
 } from '@/server/shared/dotagents/dotagents-memory.schema';
-import { toDotAgentsSlug } from '@/server/shared/dotagents/dotagents-slug';
+import { migrateDotAgentsPluralDirs } from '@/server/shared/dotagents/dotagents-plural-migration';
+import { DOTAGENTS_LAYOUT, toDotAgentsSlug } from '@/server/shared/dotagents/dotagents-slug';
 import { DotAgentsFileMutex } from './dotagents-file-mutex';
 
 export type ConsolidationClassification = 'discard' | 'behavior' | 'skill' | 'domain';
@@ -40,8 +41,8 @@ export interface ConsolidationResult {
 const AXIOM_PATTERN = /\[AXI-(\d+)\]/g;
 
 /**
- * Applies the DotAgents fact lifecycle: checkpointed triage of `memory/facts`
- * into BEHAVIOR (agents.md), SKILL (skills/) or DOMAIN (memory/domains), with
+ * Applies the DotAgents fact lifecycle: checkpointed triage of `memories/facts`
+ * into BEHAVIOR (agents.md), SKILL (skills/) or DOMAIN (memories/domains), with
  * chronicle rollup and safe pruning. Classification is injected so the runtime
  * can wire an LLM task without embedding model calls in the file pipeline.
  */
@@ -50,7 +51,8 @@ export class DotAgentsConsolidationService {
   constructor(private readonly mutex: DotAgentsFileMutex) {}
 
   async consolidate(scopeRoot: string, classify: FactClassifier, policy: MemoryPolicyConfig): Promise<ConsolidationResult> {
-    const factsRoot = join(scopeRoot, 'memory', 'facts');
+    await migrateDotAgentsPluralDirs(scopeRoot);
+    const factsRoot = join(scopeRoot, DOTAGENTS_LAYOUT.memoryFactsDir);
     const files = (await readdir(factsRoot).catch(() => [])).filter((file) => file.endsWith('.md')).sort();
     const result: ConsolidationResult = { processed: 0, discarded: 0, behavior: 0, skill: 0, domain: 0, pending: 0, checkpoint: null };
     for (const file of files) {
@@ -106,7 +108,7 @@ export class DotAgentsConsolidationService {
     }
     const entity = toDotAgentsSlug(decision.target ?? content, 64, 'general');
     const event = toDotAgentsSlug(decision.event ?? content, 64, 'events');
-    const domainRoot = join(scopeRoot, 'memory', 'domains', entity);
+    const domainRoot = join(scopeRoot, DOTAGENTS_LAYOUT.memoryDomainsDir, entity);
     const overview = join(domainRoot, 'overview.md');
     const existingOverview = await readFile(overview, 'utf8').catch(() => null);
     if (existingOverview === null) {
@@ -147,10 +149,12 @@ export class DotAgentsConsolidationService {
   }
 
   private async rollupChronicle(scopeRoot: string, file: string, checkpoint: string, policy: MemoryPolicyConfig): Promise<void> {
-    const facts = parseFactLines(await readFile(join(scopeRoot, 'memory', 'facts', file), 'utf8').catch(() => '')).filter((fact) => fact.time <= checkpoint);
+    const facts = parseFactLines(await readFile(join(scopeRoot, DOTAGENTS_LAYOUT.memoryFactsDir, file), 'utf8').catch(() => '')).filter(
+      (fact) => fact.time <= checkpoint,
+    );
     if (facts.length === 0) return;
     const period = chroniclePeriod(checkpoint, policy.retention.chronicle_period, file);
-    const path = join(scopeRoot, 'memory', 'chronicles', `${period}.md`);
+    const path = join(scopeRoot, DOTAGENTS_LAYOUT.memoryChroniclesDir, `${period}.md`);
     const source = await readFile(path, 'utf8').catch(() => `# ${period}\n`);
     const existing = new Set(source.split(/\r?\n/));
     const lines = facts.map((fact) => `- [${fact.time}] ${fact.text}`).filter((line) => !existing.has(line));

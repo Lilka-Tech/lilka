@@ -143,7 +143,7 @@ describe('Knowledge managed upload validation', () => {
       },
       reply,
     );
-    const uploadDirectory = join(projectRoot, '.agents', 'knowledge', 'uploads', '00000000-0000-4000-8000-000000000002');
+    const uploadDirectory = join(projectRoot, '.agents', 'knowledges', 'uploads', '00000000-0000-4000-8000-000000000002');
     expect(response.status).toBe(422);
     expect(await readdir(uploadDirectory)).toEqual([]);
   });

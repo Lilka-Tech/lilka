@@ -55,6 +55,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     private readonly memoryTasks?: DotAgentsMemoryTaskExecutor,
     private readonly tsHookExecutor?: DotAgentsTsHookExecutorService,
     private readonly putHookContent?: (text: string) => string,
+    private readonly buildHostCapabilities?: (capabilities: readonly string[], event: SinkLifecycleEvent) => Record<string, unknown>,
   ) {
     this.repository = new HookConfigurationRepository(dataSource);
   }
@@ -142,7 +143,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
             identity: { agentId: event.agentId, taskId: event.taskId },
             metadata: {
               inspection: {
-                hookRef: '.agents/memory',
+                hookRef: '.agents/memories',
                 hookName: 'Memory Runtime',
                 eventName,
                 outcome: 'injected',
@@ -174,6 +175,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
         event: resolvedEvent,
         state,
         putContent: this.putHookContent,
+        buildHostCapabilities: this.buildHostCapabilities ? (capabilities) => this.buildHostCapabilities!(capabilities, resolvedEvent) : undefined,
       });
       state = tsOutcome.state;
       if (this.onEvent && tsOutcome.traces.length > 0) {

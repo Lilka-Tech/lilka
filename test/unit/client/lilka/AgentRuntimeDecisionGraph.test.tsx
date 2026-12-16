@@ -10,6 +10,7 @@ mock.module('@/client/lilka/service', () => ({
     useUtils: () => ({
       agentRouter: {
         invalidate: async () => undefined,
+        queryAgents: { invalidate: async () => undefined },
         queryAgentsByProject: { invalidate: async () => undefined },
       },
     }),

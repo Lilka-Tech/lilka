@@ -67,13 +67,20 @@ describe('conversation target project boundary', () => {
     });
   }
 
-  it('allows owned draft prewarm but requires persistence for acquisition and rejects foreign drafts', async () => {
+  it('allows owned draft prewarm and global Home prewarm, requires persistence for acquisition, and rejects foreign drafts', async () => {
     const scope = new ConversationTargetScopeService(
-      { findOne: async () => ({ id: 'owned', scopeType: 'project', scopeProjectId: 'project-a' }) } as never,
+      {
+        findOne: async ({ where }: any) =>
+          where.id === 'global'
+            ? { id: 'global', scopeType: 'global', scopeProjectId: null }
+            : { id: 'owned', scopeType: 'project', scopeProjectId: 'project-a' },
+      } as never,
       {} as never,
       { findOne: async () => null } as never,
     );
     await scope.assertAgentPrewarm({ agentId: 'owned', conversationId: 'draft', projectId: 'project-a' });
+    await scope.assertAgentPrewarm({ agentId: 'global', conversationId: 'home-draft', projectId: null });
+    await expect(scope.assertAgentPrewarm({ agentId: 'owned', conversationId: 'home-draft', projectId: null })).rejects.toThrow('outro projeto');
     await expect(scope.assertAgentPrewarm({ agentId: 'owned', conversationId: 'draft', projectId: 'project-b' })).rejects.toThrow('outro projeto');
     await expect(scope.assertAgentExecution({ agentId: 'owned', conversationId: 'draft', projectId: 'project-a' })).rejects.toThrow('Conversa não encontrada');
   });
@@ -81,7 +88,7 @@ describe('conversation target project boundary', () => {
   it('validates agency ownership and target/project changes before update', async () => {
     const { scope, conversation } = fixture();
     await scope.assertTarget({ kind: 'agency', targetId: 'agency', projectId: 'project-a' });
-    await expect(scope.assertTarget({ kind: 'agency', targetId: 'agency', projectId: 'project-b' })).rejects.toThrow('outro projeto');
+    await expect(scope.assertTarget({ kind: 'agency', targetId: 'agency', projectId: 'project-b' })).rejects.toThrow('A line pertence a outro projeto.');
     const updateConversation = mock(async (_id: string, data: object) => data);
     const update = new UpdateConversationUseCase(
       logger,

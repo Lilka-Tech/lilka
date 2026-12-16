@@ -9,6 +9,7 @@ import { Skeleton } from '@/client/lilka/components/ui/skeleton';
 import { ActionMenu, type ActionMenuItem } from '@/client/lilka/features/chat/components/ActionMenu';
 import type { ChatAction } from '@/client/lilka/features/chat/components/ChatActionsMenu';
 import { isPlaceholderConversation } from '@/client/lilka/features/chat/conversationPresentation';
+import { WorkSidePanelFooter } from '@/client/lilka/features/projects/views/WorkSidePanelFooter';
 import { t, UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { SIDEBAR_RAIL_MIN_WIDTH, useSidebarRail, WORK_SIDEBAR_MAX_WIDTH } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
@@ -419,37 +420,48 @@ export function ChatConversationList({
         )}
       </div>
 
-      <div className={`lk-chat-sidebar-footer ${rail ? styles.railFooter : styles.footer}`} data-rail={rail ? 'true' : undefined}>
-        {!rail && (
+      {rail ? (
+        <div className={`lk-chat-sidebar-footer ${styles.railFooter}`} data-rail="true">
+          {onNewConversation && <NewConversationButton onCurrent={onNewConversation} rail />}
+        </div>
+      ) : (
+        <WorkSidePanelFooter className="lk-chat-sidebar-footer">
           <div className={styles.searchWrap}>
             <Icon name="Search" size="sm" className={styles.searchIcon} />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={uiText('work.searchThreads')}
-              style={{ ...inputStyle, paddingLeft: 32, height: 34 }}
+              style={{
+                ...inputStyle,
+                paddingLeft: 28,
+                height: 30,
+                minHeight: 30,
+                borderRadius: 6,
+                fontSize: 12,
+              }}
               aria-label={uiText('work.searchThreads')}
             />
           </div>
-        )}
 
-        {!rail && onImportConversation && (
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            iconOnly
-            aria-label={uiText('chat.importMarkdown.button')}
-            title={uiText('chat.importMarkdown.button')}
-            onClick={onImportConversation}
-            className={styles.importButton}
-          >
-            <Icon name="FolderImport" size="sm" aria-hidden="true" />
-          </Button>
-        )}
+          {onImportConversation && (
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              iconOnly
+              aria-label={uiText('chat.importMarkdown.button')}
+              title={uiText('chat.importMarkdown.button')}
+              onClick={onImportConversation}
+              className={styles.importButton}
+            >
+              <Icon name="FolderImport" size="sm" aria-hidden="true" />
+            </Button>
+          )}
 
-        {onNewConversation && <NewConversationButton onCurrent={onNewConversation} rail={rail} />}
-      </div>
+          {onNewConversation && <NewConversationButton onCurrent={onNewConversation} />}
+        </WorkSidePanelFooter>
+      )}
     </>
   );
 }

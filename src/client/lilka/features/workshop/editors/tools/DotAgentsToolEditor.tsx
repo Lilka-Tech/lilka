@@ -163,7 +163,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
             <Chip tone={tool.scope === 'project' ? 'ok' : 'accent'}>{tool.scope === 'project' ? 'Projeto (./.agents)' : 'Referência (~/.agents)'}</Chip>
             <Chip className="lk-mono">{tool.packSlug}</Chip>
             <Chip className="lk-mono">{String(def.runtime ?? 'sandbox')}</Chip>
-            {def.readOnly ? <Chip>read-only</Chip> : null}
+            {def.readOnly ? <Chip>{uiText('marketplace.detail.readOnly')}</Chip> : null}
           </Inline>
           <span className={`lk-mono ${styles.muted}`}>{tool.absolutePath}</span>
         </div>
@@ -215,22 +215,25 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
 
       <div className={styles.modeRow}>
         <Button size="sm" variant={tab === 'source' ? 'primary' : 'ghost'} onClick={() => setTab('source')}>
-          TypeScript ({tool.slug}.ts)
+          {uiText('tools.dotagents.typescriptTabPrefix')}
+          {tool.slug}
+          {'.ts)'}
         </Button>
         <Button size="sm" variant={tab === 'meta' ? 'primary' : 'ghost'} onClick={() => setTab('meta')}>
-          Contrato & Schema
+          {uiText('tools.dotagents.contractAndSchemaTab')}
         </Button>
         <Button size="sm" variant={tab === 'helpers' ? 'primary' : 'ghost'} onClick={() => setTab('helpers')}>
-          Helpers ({helperEntries.length})
+          {uiText('tools.dotagents.helpersTabPrefix')}
+          {helperEntries.length})
         </Button>
       </div>
 
       {tab === 'source' ? (
         <section className={styles.section}>
           <InlineStatus>
-            Cada tool em <code>./.agents/tools/</code> é um arquivo TypeScript autocontido usando{' '}
-            <code>import &#123; defineTool, z &#125; from &apos;@dotagents/sdk&apos;</code> (portável para outros harnesses). <code>~/.agents/tools/</code>{' '}
-            serve como catálogo de referência.
+            {uiText('tools.dotagents.eachToolInPrefix')} <code>{'./.agents/tools/'}</code> {uiText('tools.dotagents.selfContainedTsMiddle')}{' '}
+            <code>{"import { defineTool, z } from '@dotagents/sdk'"}</code> {uiText('tools.dotagents.portableSuffix')} <code>{'~/.agents/tools/'}</code>{' '}
+            {uiText('tools.dotagents.referenceCatalogSuffix')}
           </InlineStatus>
           <MonacoCodeEditor
             ariaLabel={`${tool.slug}.ts`}
@@ -251,30 +254,34 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
           <div className={styles.metadataGrid}>
             <div>
               <Text size={12} weight={600}>
-                Descrição
+                {uiText('decisionFlow.colChoiceDescription')}
               </Text>
               <Text size={13}>{String(def.description ?? '')}</Text>
             </div>
             <div>
               <Text size={12} weight={600}>
-                Capabilities declaradas (ctx.host)
+                {uiText('tools.dotagents.declaredCapabilities')}
               </Text>
               <Inline gap={6} wrap>
-                {capabilities.length > 0 ? capabilities.map((cap) => <Chip key={cap}>{cap}</Chip>) : <span className={styles.muted}>Nenhuma</span>}
+                {capabilities.length > 0 ? (
+                  capabilities.map((cap) => <Chip key={cap}>{cap}</Chip>)
+                ) : (
+                  <span className={styles.muted}>{uiText('console.none.761716')}</span>
+                )}
               </Inline>
             </div>
             <div>
               <Text size={12} weight={600}>
-                Tags
+                {uiText('common.tags')}
               </Text>
               <Inline gap={6} wrap>
-                {tags.length > 0 ? tags.map((tag) => <Chip key={tag}>{tag}</Chip>) : <span className={styles.muted}>Nenhuma</span>}
+                {tags.length > 0 ? tags.map((tag) => <Chip key={tag}>{tag}</Chip>) : <span className={styles.muted}>{uiText('console.none.761716')}</span>}
               </Inline>
             </div>
           </div>
           <div>
             <Text size={12} weight={600}>
-              JSON Schema derivado do Zod input
+              {uiText('tools.dotagents.zodInputSchema')}
             </Text>
             <MonacoCodeEditor
               ariaLabel={`${tool.slug} input schema`}
@@ -293,16 +300,16 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
           <Inline gap={8} align="center">
             <input
               style={inputStyle}
-              placeholder="ex.: _helpers.ts ou helper.ts"
+              placeholder={uiText('tools.dotagents.helperPlaceholder')}
               value={newFileName}
               onChange={(event) => setNewFileName(event.target.value)}
             />
             <Button size="sm" variant="ghost" onClick={handleAddHelper} disabled={!newFileName.trim()}>
-              Adicionar helper
+              {uiText('tools.dotagents.addHelper')}
             </Button>
           </Inline>
           {helperEntries.length === 0 ? (
-            <InlineStatus>Nenhum arquivo auxiliar neste diretório.</InlineStatus>
+            <InlineStatus>{uiText('tools.dotagents.noHelpers')}</InlineStatus>
           ) : (
             helperEntries.map(([name, content]) => (
               <div key={name} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -320,7 +327,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
                       setRemovedFiles((current) => [...current, name]);
                     }}
                   >
-                    Remover
+                    {uiText('processing.remove')}
                   </Button>
                 </Inline>
                 <MonacoCodeEditor

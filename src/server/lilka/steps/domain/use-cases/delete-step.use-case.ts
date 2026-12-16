@@ -26,7 +26,7 @@ export class DeleteStepUseCase {
     try {
       const step = await this.stepRepository.findById(id);
       if (step?.stepKind === 'final') {
-        throw new Error(`Cannot delete the mandatory "${step.name}" step from an agency.`);
+        throw new Error(`Cannot delete the mandatory "${step.name}" station from a line.`);
       }
 
       // A parent can be deleted without destroying independently persisted
@@ -57,9 +57,9 @@ export class DeleteStepUseCase {
       if (this.isRestrictForeignKeyError(error)) {
         const step = await this.stepRepository.findById(id);
         this.logger.error(
-          `error=Cannot delete step "${step?.name ?? id}": it is the return target of a quality gate. Remove the quality gate configuration first.`,
+          `error=Cannot delete station "${step?.name ?? id}": it is the return target of a quality gate. Remove the quality gate configuration first.`,
         );
-        throw new Error(`Cannot delete step "${step?.name ?? id}": it is the return target of a quality gate. Remove the quality gate configuration first.`);
+        throw new Error(`Cannot delete station "${step?.name ?? id}": it is the return target of a quality gate. Remove the quality gate configuration first.`);
       }
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
       throw error;

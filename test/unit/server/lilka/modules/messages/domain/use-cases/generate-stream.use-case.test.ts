@@ -157,7 +157,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
     expect(result.output).toBe('assistant output');
     expect(capturedParsedPrompt[0].text).toBe('new prompt');
     expect(capturedSystemPrompt).toBe('Write the response');
-    expect(capturedAgencyContext).toContain('Agency task');
+    expect(capturedAgencyContext).toContain('Line task');
     expect(capturedAgencyContext).toContain('Role: Draft');
     expect(capturedAgencyContext).toContain('- step-2: Review — agente: Reviewer');
     expect(capturedAgencyContext).not.toContain('Review the response');

@@ -71,27 +71,12 @@ export class DotAgentsScriptRunnerService {
       }
 
       const userRoot = resolveDotAgentsUserRoot();
-      const sdkEntrypoint = resolveDotAgentsSdkEntrypoint(userRoot);
-      const zodEntrypoint = require.resolve('zod');
-      await writeFile(
-        join(tempRoot, 'tsconfig.json'),
-        JSON.stringify({
-          compilerOptions: {
-            baseUrl: '.',
-            paths: {
-              '@dotagents/sdk': [sdkEntrypoint],
-              '@agents/*': [join(userRoot, '*')],
-              zod: [zodEntrypoint],
-            },
-          },
-        }),
-        { encoding: 'utf8', mode: 0o600 },
-      );
+      const sdkEntrypoint = resolveDotAgentsSdkEntrypoint();
       const preloadPath = join(tempRoot, PRELOAD_FILE);
       await writeFile(preloadPath, buildDotAgentsPreloadSource({ userRoot, sdkEntrypoint }), { encoding: 'utf8', mode: 0o600 });
 
       const runnerPath = join(tempRoot, RUNNER_FILE);
-      await writeFile(runnerPath, runnerSource(targetModulePath), { encoding: 'utf8', mode: 0o600 });
+      await writeFile(runnerPath, runnerSource(targetModulePath, sdkEntrypoint), { encoding: 'utf8', mode: 0o600 });
 
       const stdinPayload = {
         input: invocation.args ?? {},
@@ -209,9 +194,10 @@ export class DotAgentsScriptRunnerService {
     const projectEnv = parseEnvFile(projectEnvSource);
     const userEnv = parseEnvFile(userEnvSource);
 
+    const NonSecretRuntimeEnv = new Set(['LILKA_SEARXNG_BASE_URL', 'LILKA_WEB_SEARCH_PROVIDER']);
     const resolved: Record<string, string> = {};
     for (const key of declaredEnv) {
-      const value = projectEnv.get(key) ?? userEnv.get(key) ?? process.env[key];
+      const value = projectEnv.get(key) ?? userEnv.get(key) ?? (NonSecretRuntimeEnv.has(key) ? process.env[key] : undefined);
       if (value !== undefined && value !== '') {
         resolved[key] = value;
       }
@@ -307,9 +293,9 @@ export class DotAgentsScriptRunnerService {
  * Wraps the target TS module inside the sandbox subprocess, supporting
  * `defineTool(...)` default exports and exposing the bridged `DotAgentsContext`.
  */
-function runnerSource(modulePath: string): string {
-  return `import { isDefinedTool, toolInputToJsonSchema } from '@dotagents/sdk';
-import * as mod from ${JSON.stringify(modulePath)};
+function runnerSource(modulePath: string, sdkEntrypoint: string): string {
+  return `import { isDefinedTool, toolInputToJsonSchema } from ${JSON.stringify(`dotagents:${resolve(sdkEntrypoint)}`)};
+import * as mod from ${JSON.stringify(`dotagents:${resolve(modulePath)}`)};
 
 const chunks: Uint8Array[] = [];
 for await (const chunk of Bun.stdin.stream()) chunks.push(chunk);

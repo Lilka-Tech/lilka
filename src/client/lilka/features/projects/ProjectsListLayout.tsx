@@ -9,6 +9,7 @@ import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell'
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { resolveLilkaWebsiteUrl } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { ConsoleContent } from '@/client/lilka/features/console/ConsolePage';
 import { type ConsoleSectionId, isConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
@@ -28,6 +29,7 @@ import {
 import { UsageView } from '@/client/lilka/features/usage/UsageView';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
+import { openExternalUrl } from '@/client/lilka/lib/electron';
 import { projectWorkspacePath, writeLastActiveProjectId } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { prefetchRouteChunk } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
@@ -44,7 +46,7 @@ function SidebarItem({
   active,
   badge,
 }: {
-  icon: 'FolderOpen' | 'Search' | 'Bell' | 'Market' | 'Box' | 'User' | 'Chat' | 'Settings' | 'Activity';
+  icon: 'FolderOpen' | 'Search' | 'Bell' | 'Market' | 'Box' | 'User' | 'Chat' | 'Settings' | 'Activity' | 'Web';
   label: string;
   onClick: () => void;
   active?: boolean;
@@ -101,6 +103,7 @@ function ProjectsSidebar({ view, onSelectView }: { view: ProjectsView; onSelectV
 
         <div className={styles.sidebarBottom}>
           <div className={styles.sidebarDivider} />
+          <SidebarItem icon="Web" label={uiText('home.website')} onClick={() => void openExternalUrl(resolveLilkaWebsiteUrl())} />
           <SidebarItem icon="Settings" label={uiText('chat.settings.cfe85a')} onClick={() => onSelectView('settings')} active={view === 'settings'} />
         </div>
       </nav>
@@ -212,8 +215,22 @@ export function ProjectsListLayout() {
         create.mutate(values, {
           onSuccess: (created) => {
             const discovery = created.harnessDiscovery;
+            const autoAdopted = created.harnessAdoptionStatus === 'adopted';
+            if (autoAdopted) {
+              void Promise.all([
+                utils.projectRouter.queryProjectById.invalidate({ id: created.id }),
+                utils.agentRouter.queryAgentsByIds.invalidate(),
+                utils.agentRouter.queryAgentsByProject.invalidate({ projectId: created.id }),
+                utils.lineRouter.queryLinesByIds.invalidate(),
+                utils.lineRouter.queryLinesByProject.invalidate({ projectId: created.id }),
+                utils.conversationRouter.queryConversations.invalidate({ projectId: created.id }),
+                utils.taskRouter.queryTasks.invalidate({ projectId: created.id }),
+                utils.harnessRouter.status.invalidate({ id: created.id }),
+              ]);
+            }
+            const needsHarnessReview = !autoAdopted && (discovery?.status === 'pending_review' || discovery?.status === 'invalid');
             toast.success(
-              discovery?.status === 'pending_review'
+              needsHarnessReview && discovery?.status === 'pending_review'
                 ? uiText('projects.project.created.harness.detected.at.review.the.import.5991a1', { value0: discovery.harnessPath })
                 : discovery?.status === 'invalid'
                   ? uiText('projects.project.created.the.discovered.lilka.is.invalid.and.was.2089d9')
@@ -221,7 +238,7 @@ export function ProjectsListLayout() {
             );
             resolve();
             setCreateOpen(false);
-            if (discovery?.status === 'pending_review' || discovery?.status === 'invalid') {
+            if (needsHarnessReview) {
               writeLastActiveProjectId(created.id);
               navigate(`${projectWorkspacePath(created.id, 'harness')}/resources/general`);
             } else openProject(created.id);
@@ -233,7 +250,7 @@ export function ProjectsListLayout() {
         }),
       );
     },
-    [create, openProject, toast, navigate],
+    [create, openProject, toast, navigate, utils],
   );
 
   return (

@@ -1,7 +1,8 @@
 import type { WebContents } from 'electron';
+import { isValidSnapshotRef } from './work-browser-snapshot';
 
 export async function actOnWorkBrowserRef(wc: WebContents, ref: string, text?: string, submit = false): Promise<void> {
-  if (!/^s[0-9a-f-]{36}-e[1-9][0-9]*$/.test(ref)) throw new Error('stale_ref: Take a new snapshot before interacting');
+  if (!isValidSnapshotRef(ref)) throw new Error('stale_ref: Take a new snapshot before interacting');
   const failure = await wc.executeJavaScript(
     `(() => {
     const el = window.__lilkaSnapshotRefs?.get(${JSON.stringify(ref)});
@@ -9,7 +10,7 @@ export async function actOnWorkBrowserRef(wc: WebContents, ref: string, text?: s
     const typing = ${text !== undefined};
     if (typing) {
       const input = el instanceof HTMLInputElement;
-      const textual = input && ['text','search','email','url','tel','password'].includes(el.type);
+      const textual = input && ['text','search','email','url','tel','password','number'].includes(el.type);
       const field = textual || el instanceof HTMLTextAreaElement;
       if ((field && (el.disabled || el.matches(':disabled') || el.readOnly)) || (!field && !el.isContentEditable))
         return 'target_not_editable';

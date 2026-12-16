@@ -90,6 +90,8 @@ export abstract class StableLifecycleSink {
   abstract emit(event: EmittableLifecycleEvent): void | Promise<void>;
 }
 
+const MAX_EMITTED_LIFECYCLE_KEYS = 10_000;
+
 export class StableAgentLifecycle {
   private readonly emitted = new Set<string>();
   constructor(private readonly sink: StableLifecycleSink) {}
@@ -141,6 +143,10 @@ export class StableAgentLifecycle {
     const key = `${input.boundary}:${phase}:${input.operationId}`;
     if (this.emitted.has(key)) return;
     this.emitted.add(key);
+    if (this.emitted.size > MAX_EMITTED_LIFECYCLE_KEYS) {
+      const oldest = this.emitted.values().next().value;
+      if (oldest !== undefined) this.emitted.delete(oldest);
+    }
     await this.sink.emit(Object.freeze({ ...input, phase, eventName }));
   }
 }

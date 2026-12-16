@@ -1,0 +1,129 @@
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--lk-border);
+  background: color-mix(in srgb, var(--lk-accent) 10%, var(--lk-bg-2));
+  color: var(--lk-fg);
+  font-size: 12px;
+  line-height: 1.35;
+  flex-shrink: 0;
+}
+
+.bannerDemonstrate {
+  background: color-mix(in srgb, var(--lk-danger) 10%, var(--lk-bg-2));
+}
+
+.lead {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--lk-accent);
+}
+
+.iconDemonstrate {
+  color: var(--lk-danger);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.title {
+  font-weight: 600;
+  color: var(--lk-fg);
+}
+
+.badge {
+  font-size: 10px;
+  font-family: var(--lk-ff-mono);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lk-fg) 10%, transparent);
+  color: var(--lk-fg-2);
+}
+
+.message {
+  color: var(--lk-fg-2);
+  word-break: break-word;
+}
+
+.privacyNote {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.primaryBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--lk-accent);
+  background: var(--lk-accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primaryBtn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.primaryBtn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.secondaryBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  color: var(--lk-fg-2);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.secondaryBtn:hover:not(:disabled) {
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+}
+
+.secondaryBtn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { DotAgentsFileMutex } from '@/server/lilka/memories/domain/services/dotagents-file-mutex';
 import { normalizeGlobList } from '@/server/shared/dotagents/dotagents-glob';
-import { toDotAgentsSlug } from '@/server/shared/dotagents/dotagents-slug';
+import { DOTAGENTS_LAYOUT, toDotAgentsSlug } from '@/server/shared/dotagents/dotagents-slug';
 import { parseFrontmatterMarkdown } from '@/server/shared/dotagents/dotagents-yaml.codec';
 
 export type ExternalRuleSource = 'claude' | 'agents' | 'gemini' | 'cursor';
@@ -76,7 +76,7 @@ export class ExternalRulesImportService {
       });
     }
     for (const domain of preview.domains) {
-      const directory = join(scopeRoot, 'memory', 'domains', domain.entity);
+      const directory = join(scopeRoot, DOTAGENTS_LAYOUT.memoryDomainsDir, domain.entity);
       await mkdir(directory, { recursive: true });
       const overview = join(directory, 'overview.md');
       const existingOverview = await readFile(overview, 'utf8').catch(() => null);

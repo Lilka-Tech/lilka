@@ -1,10 +1,14 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
+import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
 
 const MODULE_EXTENSIONS = ['', '.ts', '.mts', '.js', '.mjs', '/index.ts', '/index.mts', '/index.js', '/index.mjs'] as const;
+const LOCAL_EXTENSIONS = [...MODULE_EXTENSIONS, '.json'] as const;
+const DOTAGENTS_NAMESPACE = 'dotagents';
 
 let pluginRegistered = false;
 const moduleVersionByPath = new Map<string, string>();
@@ -22,21 +26,35 @@ function repoSdkEntrypoint(): string {
   return resolve(__dirname, '../../../shared/dotagents-sdk/index.ts');
 }
 
-function hostZodEntrypoint(userRoot = resolveDotAgentsUserRoot()): string {
-  const mirrored = join(resolve(userRoot), 'node_modules', 'zod', 'index.js');
-  if (existsSync(mirrored)) return mirrored;
-  return require.resolve('zod');
+function bundledRuntimeSdkEntrypoint(): string {
+  return resolve(__dirname, '../dotagents-sdk/index.ts');
 }
 
-export function resolveDotAgentsSdkEntrypoint(userRoot = resolveDotAgentsUserRoot()): string {
+function dataDirSdkEntrypoint(): string {
+  return join(resolveLilkaDataDirectory(), 'dotagents-sdk', 'index.ts');
+}
+
+const ZOD_SPECIFIER = 'zod';
+
+export function resolveHostZodEntrypoint(): string {
+  const runtimeNodeModules = resolve(__dirname, '../node_modules/zod/index.js');
+  if (existsSync(runtimeNodeModules)) return runtimeNodeModules;
+  const runtimeModules = resolve(__dirname, '../modules/zod/index.js');
+  if (existsSync(runtimeModules)) return runtimeModules;
+  return createRequire(__filename).resolve(ZOD_SPECIFIER);
+}
+
+export function resolveDotAgentsSdkEntrypoint(): string {
   const repoEntry = repoSdkEntrypoint();
   if (existsSync(repoEntry)) return repoEntry;
-  return join(userRoot, '.sdk', 'index.ts');
+  const bundledEntry = bundledRuntimeSdkEntrypoint();
+  if (existsSync(bundledEntry)) return bundledEntry;
+  return dataDirSdkEntrypoint();
 }
 
 export function resolveDotAgentsAliasPath(specifier: string, userRoot = resolveDotAgentsUserRoot()): string {
   if (specifier === '@dotagents/sdk') {
-    return resolveDotAgentsSdkEntrypoint(userRoot);
+    return resolveDotAgentsSdkEntrypoint();
   }
   if (!specifier.startsWith('@agents/')) {
     throw new Error(`Unsupported DotAgents alias specifier: ${specifier}`);
@@ -57,9 +75,20 @@ export function resolveDotAgentsAliasPath(specifier: string, userRoot = resolveD
   throw new Error(`DotAgents module not found for alias "${specifier}" under ${canonicalRoot}`);
 }
 
+function resolveLocalRelativePath(importerPath: string, specifier: string): string | null {
+  const baseDir = dirname(importerPath);
+  for (const suffix of LOCAL_EXTENSIONS) {
+    const candidate = resolve(baseDir, `${specifier}${suffix}`);
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
 /**
- * Registers a Bun runtime resolver plugin so any `.agents/**\/*.ts` module can
- * import `@dotagents/sdk` and `@agents/*` portably without hardcoded user paths.
+ * Registers a Bun runtime resolver plugin using the `dotagents:` namespace so
+ * any `.agents/**\/*.ts` module resolves `@dotagents/sdk`, `zod`, `@agents/*`,
+ * and relative sibling modules cleanly without any `.sdk/`, `node_modules/`, or
+ * `tsconfig.json` inside `~/.agents/` or `{project}/.agents/`.
  */
 export function registerDotAgentsModuleResolver(): void {
   if (pluginRegistered || typeof Bun === 'undefined' || typeof Bun.plugin !== 'function') return;
@@ -67,15 +96,69 @@ export function registerDotAgentsModuleResolver(): void {
   Bun.plugin({
     name: 'dotagents-module-resolver',
     setup(build) {
-      build.onResolve({ filter: /^@dotagents\/sdk$/ }, () => ({
-        path: resolveDotAgentsSdkEntrypoint(resolveDotAgentsUserRoot()),
+      build.onResolve({ filter: /.*/, namespace: DOTAGENTS_NAMESPACE }, (args) => ({
+        path: args.path,
+        namespace: DOTAGENTS_NAMESPACE,
       }));
-      build.onResolve({ filter: /^zod$/ }, () => ({
-        path: hostZodEntrypoint(resolveDotAgentsUserRoot()),
-      }));
-      build.onResolve({ filter: /^@agents\/.+$/ }, (args) => ({
-        path: resolveDotAgentsAliasPath(args.path, resolveDotAgentsUserRoot()),
-      }));
+      build.onLoad({ filter: /.*/, namespace: DOTAGENTS_NAMESPACE }, async (args) => {
+        const queryIdx = args.path.indexOf('?');
+        const cleanPath = queryIdx >= 0 ? args.path.slice(0, queryIdx) : args.path;
+        const versionQuery = queryIdx >= 0 ? args.path.slice(queryIdx) : '';
+        const sdkEntry = resolveDotAgentsSdkEntrypoint();
+        const zodEntry = resolveHostZodEntrypoint();
+        const userRoot = resolveDotAgentsUserRoot();
+
+        const built = await Bun.build({
+          entrypoints: [cleanPath],
+          target: 'bun',
+          format: 'esm',
+          plugins: [
+            {
+              name: 'dotagents-import-rewriter',
+              setup(inner) {
+                inner.onResolve({ filter: /^@dotagents\/sdk$/ }, () => ({
+                  path: `${DOTAGENTS_NAMESPACE}:${sdkEntry}`,
+                  external: true,
+                }));
+                inner.onResolve({ filter: /^zod$/ }, () => ({
+                  path: zodEntry,
+                  external: true,
+                }));
+                inner.onResolve({ filter: /^@agents\/.+$/ }, (req) => {
+                  const target = resolveDotAgentsAliasPath(req.path, userRoot);
+                  return {
+                    path: `${DOTAGENTS_NAMESPACE}:${target}${versionQuery}`,
+                    external: true,
+                  };
+                });
+                inner.onResolve({ filter: /^\.\.?\// }, (req) => {
+                  const hit = resolveLocalRelativePath(req.importer || cleanPath, req.path);
+                  if (!hit) return undefined;
+                  if (hit.endsWith('.json')) return { path: hit, external: true };
+                  return {
+                    path: `${DOTAGENTS_NAMESPACE}:${hit}${versionQuery}`,
+                    external: true,
+                  };
+                });
+                inner.onResolve({ filter: /^[^./]/ }, (req) => ({
+                  path: req.path,
+                  external: true,
+                }));
+              },
+            },
+          ],
+        });
+
+        if (!built.success) {
+          const message = built.logs.map((entry) => entry.message).join('\n') || `Failed to load DotAgents module: ${cleanPath}`;
+          throw new Error(message);
+        }
+
+        return {
+          contents: await built.outputs[0].text(),
+          loader: 'js',
+        };
+      });
     },
   });
 }
@@ -123,41 +206,105 @@ export async function importDotAgentsModule<TModule extends Record<string, unkno
     invalidateModuleCache(canonical);
   }
   moduleVersionByPath.set(canonical, token);
-  const specifier = typeof Bun !== 'undefined' ? `${canonical}?v=${token}` : `${pathToFileURL(canonical).href}?v=${token}`;
+  const specifier = typeof Bun !== 'undefined' ? `${DOTAGENTS_NAMESPACE}:${canonical}?v=${token}` : `${pathToFileURL(canonical).href}?v=${token}`;
   return (await import(specifier)) as TModule;
 }
 
 /**
  * Generates a standalone Bun `--preload` script used by isolated sandbox
- * subprocesses so they resolve `@dotagents/sdk` and `@agents/*` identically.
+ * subprocesses so they resolve `@dotagents/sdk`, `zod`, `@agents/*`, and
+ * relative modules via the `dotagents:` namespace without requiring any
+ * `.sdk/`, `node_modules/`, or `tsconfig.json` inside `.agents/`.
  */
 export function buildDotAgentsPreloadSource(options: { userRoot: string; sdkEntrypoint: string }): string {
-  const zodEntry = hostZodEntrypoint(options.userRoot);
+  const zodEntry = resolveHostZodEntrypoint();
   return `import { existsSync } from 'node:fs';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 
 const USER_ROOT = ${JSON.stringify(resolve(options.userRoot))};
 const SDK_ENTRYPOINT = ${JSON.stringify(resolve(options.sdkEntrypoint))};
 const ZOD_ENTRYPOINT = ${JSON.stringify(resolve(zodEntry))};
 const EXTENSIONS = ['', '.ts', '.mts', '.js', '.mjs', '/index.ts', '/index.mts', '/index.js', '/index.mjs'];
+const LOCAL_EXTENSIONS = [...EXTENSIONS, '.json'];
+
+function resolveAlias(specifier: string): string {
+  const subpath = specifier.slice('@agents/'.length);
+  if (!subpath || subpath.startsWith('/') || subpath.includes('\\\\') || subpath.split('/').includes('..')) {
+    throw new Error('Invalid @agents/ alias: ' + specifier);
+  }
+  for (const ext of EXTENSIONS) {
+    const candidate = resolve(USER_ROOT, subpath + ext);
+    const rel = relative(USER_ROOT, candidate);
+    if (rel.startsWith('..') || isAbsolute(rel)) throw new Error('Alias escapes global root: ' + specifier);
+    if (existsSync(candidate)) return candidate;
+  }
+  throw new Error('Module not found for alias: ' + specifier);
+}
+
+function resolveLocal(importerPath: string, specifier: string): string | null {
+  const baseDir = dirname(importerPath);
+  for (const ext of LOCAL_EXTENSIONS) {
+    const candidate = resolve(baseDir, specifier + ext);
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
 
 Bun.plugin({
   name: 'dotagents-sandbox-resolver',
   setup(build) {
-    build.onResolve({ filter: /^@dotagents\\/sdk$/ }, () => ({ path: SDK_ENTRYPOINT }));
-    build.onResolve({ filter: /^zod$/ }, () => ({ path: ZOD_ENTRYPOINT }));
-    build.onResolve({ filter: /^@agents\\/.+$/ }, (args) => {
-      const subpath = args.path.slice('@agents/'.length);
-      if (!subpath || subpath.startsWith('/') || subpath.includes('\\\\') || subpath.split('/').includes('..')) {
-        throw new Error('Invalid @agents/ alias: ' + args.path);
+    build.onResolve({ filter: /.*/, namespace: 'dotagents' }, (args) => ({
+      path: args.path,
+      namespace: 'dotagents',
+    }));
+    build.onLoad({ filter: /.*/, namespace: 'dotagents' }, async (args) => {
+      const queryIdx = args.path.indexOf('?');
+      const cleanPath = queryIdx >= 0 ? args.path.slice(0, queryIdx) : args.path;
+      const versionQuery = queryIdx >= 0 ? args.path.slice(queryIdx) : '';
+
+      const built = await Bun.build({
+        entrypoints: [cleanPath],
+        target: 'bun',
+        format: 'esm',
+        plugins: [
+          {
+            name: 'dotagents-sandbox-import-rewriter',
+            setup(inner) {
+              inner.onResolve({ filter: /^@dotagents\\/sdk$/ }, () => ({
+                path: 'dotagents:' + SDK_ENTRYPOINT,
+                external: true,
+              }));
+              inner.onResolve({ filter: /^zod$/ }, () => ({
+                path: ZOD_ENTRYPOINT,
+                external: true,
+              }));
+              inner.onResolve({ filter: /^@agents\\/.+$/ }, (req) => ({
+                path: 'dotagents:' + resolveAlias(req.path) + versionQuery,
+                external: true,
+              }));
+              inner.onResolve({ filter: /^\\.\\.?\\// }, (req) => {
+                const hit = resolveLocal(req.importer || cleanPath, req.path);
+                if (!hit) return undefined;
+                if (hit.endsWith('.json')) return { path: hit, external: true };
+                return { path: 'dotagents:' + hit + versionQuery, external: true };
+              });
+              inner.onResolve({ filter: /^[^./]/ }, (req) => ({
+                path: req.path,
+                external: true,
+              }));
+            },
+          },
+        ],
+      });
+
+      if (!built.success) {
+        throw new Error(built.logs.map((entry) => entry.message).join('\\n') || 'Failed to load sandbox module: ' + cleanPath);
       }
-      for (const ext of EXTENSIONS) {
-        const candidate = resolve(USER_ROOT, subpath + ext);
-        const rel = relative(USER_ROOT, candidate);
-        if (rel.startsWith('..') || isAbsolute(rel)) throw new Error('Alias escapes global root: ' + args.path);
-        if (existsSync(candidate)) return { path: candidate };
-      }
-      throw new Error('Module not found for alias: ' + args.path);
+
+      return {
+        contents: await built.outputs[0].text(),
+        loader: 'js',
+      };
     });
   },
 });

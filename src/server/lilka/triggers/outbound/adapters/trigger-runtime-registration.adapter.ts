@@ -25,6 +25,9 @@ export class TriggerRuntimeRegistrationAdapter extends TriggerRuntimeNotifierCon
 
   async syncRuntime(): Promise<void> {
     this.logger.info('Syncing active triggers with runtime registries');
+    await this.triggerRepository.reconcileInterruptedAttempts?.().catch((error) => {
+      this.logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'Failed to reconcile interrupted trigger attempts');
+    });
     const triggers = await this.triggerRepository.findAllOwned();
 
     for (const trigger of triggers) {
@@ -91,7 +94,7 @@ export class TriggerRuntimeRegistrationAdapter extends TriggerRuntimeNotifierCon
 
     if (trigger.type === TriggerType.IDLE) {
       if (!trigger.idleDuration) return;
-      this.idleTimerRegistry.register(trigger.id, trigger.idleDuration);
+      this.idleTimerRegistry.register(trigger.id, trigger.idleDuration, trigger.projectId);
     }
   }
 

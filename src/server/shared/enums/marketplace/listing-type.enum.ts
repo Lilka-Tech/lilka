@@ -1,5 +1,5 @@
 export enum ListingType {
-  AGENCY = 'agency',
+  LINE = 'line',
   AGENT = 'agent',
   SKILL = 'skill',
   THEME = 'theme',

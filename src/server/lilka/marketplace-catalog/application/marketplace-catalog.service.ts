@@ -25,6 +25,8 @@ import { MARKETPLACE_CATALOG_INDEX_URL } from '@/server/shared/marketplace/marke
 import { canonicalToolArtifactValue } from '@/server/shared/schemas/custom-tool.schema';
 import { resolveMarketplaceCatalogRevision } from '../../skills/outbound/adapters/catalog/marketplace-catalog-revision';
 
+const LOCAL_IN_REPO_REF = '0'.repeat(40);
+
 const CacheSchema = z.object({
   etag: z.string().optional(),
   sha256: z.string().length(64),
@@ -32,6 +34,27 @@ const CacheSchema = z.object({
   metadataVersion: z.number().int().nonnegative(),
   entries: MarketplaceCatalogEntrySchema.array(),
 });
+
+function normalizeCatalogEntryRecord(raw: unknown, allowInRepoRef: boolean): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const record = raw as Record<string, unknown>;
+  const next: Record<string, unknown> = record.type === 'agency' ? { ...record, type: 'line' } : { ...record };
+  if (allowInRepoRef && next.source && typeof next.source === 'object' && !Array.isArray(next.source)) {
+    const source = next.source as Record<string, unknown>;
+    if (source.ref === 'in-repo') next.source = { ...source, ref: LOCAL_IN_REPO_REF };
+  }
+  return next;
+}
+
+function normalizeCatalogPayload(raw: unknown, allowInRepoRef: boolean): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const record = raw as Record<string, unknown>;
+  if (!Array.isArray(record.entries)) return record;
+  return {
+    ...record,
+    entries: record.entries.map((entry) => normalizeCatalogEntryRecord(entry, allowInRepoRef)),
+  };
+}
 
 @Injectable()
 export class MarketplaceCatalogService {
@@ -70,7 +93,8 @@ export class MarketplaceCatalogService {
     const digest = `sha256:${createHash('sha256').update(JSON.stringify(digestInput)).digest('hex')}`;
     if (digest !== entry.digest) throw new Error(`Marketplace package digest mismatch: ${entry.id}@${entry.version}`);
     const packageVersion = packageJson.version ?? packageJson.semver;
-    if (packageJson.type !== entry.type || packageVersion !== entry.version) {
+    const packageType = packageJson.type === 'agency' ? 'line' : packageJson.type;
+    if (packageType !== entry.type || packageVersion !== entry.version) {
       throw new Error(`Marketplace package identity mismatch: ${entry.id}@${entry.version}`);
     }
     // Hook bundles ship their hooks as files, not as inline YAML: resolve them
@@ -150,14 +174,50 @@ export class MarketplaceCatalogService {
     return z.record(z.string(), z.unknown()).parse(JSON.parse(await this.fetchRawText(entry, 'package.json')));
   }
 
-  /** Bounded raw read of one package file at the resolved commit. */
+  /** Bounded raw read of one package file at the resolved commit (or local checkout in dev). */
   private async fetchRawText(entry: ResolvedMarketplaceCatalogEntry, relativePath: string): Promise<string> {
+    const { localRoot } = await resolveMarketplaceCatalogSource(MARKETPLACE_CATALOG_INDEX_URL, 'catalog');
+    if (localRoot && (entry.commit === LOCAL_IN_REPO_REF || entry.repository === 'Lilka-Tech/lilka')) {
+      const target = this.resolveLocalPackagePath(localRoot, this.packageRelativePath(entry, relativePath));
+      if (target && fs.existsSync(target)) {
+        const body = await fs.promises.readFile(target, 'utf8');
+        if (body.length > 2 * 1024 * 1024) throw new Error('Marketplace package exceeds 2 MiB');
+        return body;
+      }
+    }
     const url = `https://raw.githubusercontent.com/${entry.repository}/${entry.commit}/${this.packageRelativePath(entry, relativePath)}`;
     const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!response.ok) throw new Error(`Marketplace package download failed: HTTP ${response.status}`);
     const body = await response.text();
     if (body.length > 2 * 1024 * 1024) throw new Error('Marketplace package exceeds 2 MiB');
     return body;
+  }
+
+  private resolveLocalPackagePath(localRoot: string, relativePath: string): string | null {
+    const normalizedRoot = path.resolve(localRoot);
+    const trimmed = relativePath.replace(/^src\/assets\/marketplace\/+/, '');
+    const candidate = path.resolve(normalizedRoot, trimmed);
+    if (!candidate.startsWith(`${normalizedRoot}${path.sep}`)) return null;
+    return candidate;
+  }
+
+  private async readLocalCatalog(localRoot: string): Promise<MarketplaceCatalogEntry[]> {
+    const entriesDir = path.join(localRoot, 'catalog', 'entries');
+    const dirInfo = await fs.promises.lstat(entriesDir).catch(() => null);
+    if (dirInfo?.isDirectory()) {
+      const names = (await fs.promises.readdir(entriesDir)).filter((name) => name.endsWith('.json')).sort();
+      if (names.length > 0) {
+        const entries = await Promise.all(
+          names.map(async (name) => {
+            const raw = JSON.parse(await fs.promises.readFile(path.join(entriesDir, name), 'utf8'));
+            return MarketplaceCatalogEntrySchema.parse(normalizeCatalogEntryRecord(raw, true));
+          }),
+        );
+        return entries.sort((left, right) => `${left.type}:${left.id}@${left.version}`.localeCompare(`${right.type}:${right.id}@${right.version}`));
+      }
+    }
+    const body = await fs.promises.readFile(path.join(localRoot, 'catalog', 'index.json'), 'utf8');
+    return MarketplaceCatalogSchema.parse(normalizeCatalogPayload(JSON.parse(body), true)).entries;
   }
 
   private async fetchPluginManifest(entry: ResolvedMarketplaceCatalogEntry): Promise<Record<string, unknown>> {
@@ -196,8 +256,7 @@ export class MarketplaceCatalogService {
     // Development reads the catalog from this repository: the checkout is the
     // source of truth and its metadata is not re-signed on every local edit.
     if (localRoot) {
-      const body = await fs.promises.readFile(path.join(localRoot, 'catalog', 'index.json'), 'utf8');
-      return MarketplaceCatalogSchema.parse(JSON.parse(body)).entries;
+      return this.readLocalCatalog(localRoot);
     }
     await fs.promises.mkdir(path.dirname(this.cachePath), { recursive: true });
     const cached = await this.readCache();
@@ -211,7 +270,7 @@ export class MarketplaceCatalogService {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const body = await response.text();
       if (body.length > 2 * 1024 * 1024) throw new Error('Marketplace catalog exceeds 2 MiB');
-      const catalog = MarketplaceCatalogSchema.parse(JSON.parse(body));
+      const catalog = MarketplaceCatalogSchema.parse(normalizeCatalogPayload(JSON.parse(body), false));
       const metadataVersion = await this.metadata.verifyCatalog(resolvedUrl, body, cached?.metadataVersion ?? 0);
       const envelope = {
         etag: response.headers.get('etag') ?? undefined,

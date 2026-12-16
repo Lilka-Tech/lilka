@@ -4,12 +4,15 @@ import { useEffect, useRef } from 'react';
 import '@xterm/xterm/css/xterm.css';
 import { useTheme } from '@/client/lilka/contexts/ThemeContext';
 import { cssColorToHex } from '@/client/lilka/features/appearance/backgrounds/resolveBackgroundColor';
+import { clearExternalSelection, publishExternalSelection } from '@/client/lilka/features/chat/components/SelectionComment/universalSelectionEvents';
 import { trpcClient } from '@/client/lilka/service';
 import styles from './TerminalView.module.css';
 import { createTerminalInputQueue } from './terminal-input-queue';
 
 export interface TerminalViewProps {
   sessionId: string;
+  /** Optional display label used when annotating text selected from this terminal. */
+  label?: string;
   /** When true, the terminal is visible and should attach/fit. */
   active: boolean;
   /** Callback when the terminal process exits (subscription ends). */
@@ -52,12 +55,14 @@ function getTerminalTheme(): Record<string, string> {
  *   input  → terminalRouter.write
  *   output ← terminalRouter.subscribe (SSE via trpcClient.subscribe)
  */
-export function TerminalView({ sessionId, active, onExited }: TerminalViewProps) {
+export function TerminalView({ sessionId, label, active, onExited }: TerminalViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
+  const labelRef = useRef(label);
+  labelRef.current = label;
   const { colorTheme } = useTheme();
   const themeKey = colorTheme?.id ?? 'builtin';
 
@@ -139,8 +144,36 @@ export function TerminalView({ sessionId, active, onExited }: TerminalViewProps)
       void trpcClient.terminalRouter.resize.mutate({ sessionId, cols, rows }).catch(() => undefined);
     });
 
-    const focusTerminal = () => terminal.focus();
+    const selectionId = `terminal:${sessionId}`;
+    const selectionDisposable = terminal.onSelectionChange?.(() => {
+      if (!terminal.hasSelection?.()) clearExternalSelection(selectionId);
+    });
+
+    const focusTerminal = () => {
+      clearExternalSelection(selectionId);
+      terminal.focus();
+    };
+    const handleMouseUp = (event: MouseEvent) => {
+      if (!activeRef.current || !terminal.hasSelection()) return;
+      const text = terminal.getSelection().trim();
+      if (!text) return;
+      publishExternalSelection({
+        id: selectionId,
+        text,
+        sourceLabel: labelRef.current?.trim() || 'Terminal',
+        sourceKind: 'terminal',
+        rect: {
+          left: event.clientX,
+          top: event.clientY - 14,
+          right: event.clientX,
+          bottom: event.clientY + 4,
+          width: 1,
+          height: 18,
+        },
+      });
+    };
     container.addEventListener('mousedown', focusTerminal);
+    container.addEventListener('mouseup', handleMouseUp);
 
     const resizeObserver = new ResizeObserver(() => fitTerminal());
     resizeObserver.observe(container);
@@ -155,6 +188,9 @@ export function TerminalView({ sessionId, active, onExited }: TerminalViewProps)
       window.removeEventListener('resize', handleWindowResize);
       resizeObserver.disconnect();
       container.removeEventListener('mousedown', focusTerminal);
+      container.removeEventListener('mouseup', handleMouseUp);
+      selectionDisposable?.dispose();
+      clearExternalSelection(selectionId);
       dataDisposable.dispose();
       resizeDisposable.dispose();
       subscription.unsubscribe();
@@ -175,7 +211,10 @@ export function TerminalView({ sessionId, active, onExited }: TerminalViewProps)
   }, [themeKey]);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      clearExternalSelection(`terminal:${sessionId}`);
+      return;
+    }
     const frameId = requestAnimationFrame(() => {
       try {
         fitAddonRef.current?.fit();
@@ -185,11 +224,12 @@ export function TerminalView({ sessionId, active, onExited }: TerminalViewProps)
       terminalRef.current?.focus();
     });
     return () => cancelAnimationFrame(frameId);
-  }, [active]);
+  }, [active, sessionId]);
 
   return (
     <div
       ref={containerRef}
+      data-selection-comment-owner="terminal"
       className={`lk-terminal-view lk-glass-surface ${styles.container}`}
       style={{
         display: 'flex',

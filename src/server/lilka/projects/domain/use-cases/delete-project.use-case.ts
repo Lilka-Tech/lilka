@@ -3,6 +3,7 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { McpConnectionContract } from '@/server/lilka/mcps/domain/contracts/mcp-connection.contract';
 import { removeRecordingFileBestEffort } from '@/server/lilka/recordings/domain/services/recording-storage';
+import { WorkBrowserPort } from '@/server/lilka/tools/domain/contracts/work-browser.port';
 import { TriggerRuntimeNotifierContract } from '@/server/lilka/triggers/domain/contracts/trigger-runtime-notifier.contract';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -20,6 +21,7 @@ export class DeleteProjectUseCase {
     @Inject(DataSource) private readonly dataSource: DataSource,
     @Optional() private readonly triggerRuntimeNotifier?: TriggerRuntimeNotifierContract,
     @Optional() @Inject(McpConnectionContract) private readonly mcpConnection?: McpConnectionContract,
+    @Optional() private readonly workBrowser?: WorkBrowserPort,
   ) {}
 
   async execute(id: string): Promise<void> {
@@ -55,7 +57,7 @@ export class DeleteProjectUseCase {
         return effects;
       });
 
-      await this.runPostCommitSideEffects(sideEffects);
+      await this.runPostCommitSideEffects(id, sideEffects);
 
       this.logger.info(`cascade-deleted owned resources and project=${id} atomically`);
       this.logger.debug(`completed id=${id}`);
@@ -71,7 +73,7 @@ export class DeleteProjectUseCase {
    * gone, so a failure here is logged rather than propagated to avoid leaving the
    * project half-deleted.
    */
-  private async runPostCommitSideEffects(sideEffects: ProjectDeletionSideEffects): Promise<void> {
+  private async runPostCommitSideEffects(projectId: string, sideEffects: ProjectDeletionSideEffects): Promise<void> {
     for (const trigger of sideEffects.triggers) {
       try {
         this.triggerRuntimeNotifier?.notifyDeleted(trigger);
@@ -88,6 +90,13 @@ export class DeleteProjectUseCase {
     }
     for (const recording of sideEffects.recordings) {
       await removeRecordingFileBestEffort(recording.projectId, recording.filename);
+    }
+    if (this.workBrowser?.isAvailable()) {
+      try {
+        await this.workBrowser.deleteProfile(projectId);
+      } catch (error) {
+        this.logger.warn(`work browser profile cleanup failed projectId=${projectId}: ${error instanceof Error ? error.message : String(error)}`);
+      }
     }
   }
 }

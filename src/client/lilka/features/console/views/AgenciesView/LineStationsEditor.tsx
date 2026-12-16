@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Text } from '@/client/lilka/components/ui/text';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
@@ -92,19 +93,20 @@ export function LineStationsEditor({
       <div className={styles.toolbar}>
         <div className={styles.toolbarTitle}>
           <Text as="strong" size={13}>
-            Stations da Line ({topLevelSteps.length})
+            {uiText('lines.stations.countPrefix')}
+            {topLevelSteps.length})
           </Text>
           <Text as="span" size={11} tone="muted">
-            Cada station executa com contexto limpo e encaminha via send_task para os destinos permitidos.
+            {uiText('lines.stations.subtitle')}
           </Text>
         </div>
         <Button variant="default" size="sm" leftIcon={<Icon name="Plus" size="sm" />} disabled={isSaving} onClick={onAddStep}>
-          Adicionar Station
+          {uiText('lines.stations.add')}
         </Button>
       </div>
 
       {topLevelSteps.length === 0 ? (
-        <div className={styles.emptyState}>Nenhuma station configurada ainda. Adicione a primeira station para estruturar esta Line.</div>
+        <div className={styles.emptyState}>{uiText('lines.stations.empty')}</div>
       ) : (
         <div className={styles.track}>
           {topLevelSteps.map((step, idx) => {
@@ -144,7 +146,7 @@ export function LineStationsEditor({
                       }}
                     />
                     <span className={styles.kindBadge}>{stationKindLabel(step, parallelChildren.length > 0)}</span>
-                    {isEntry ? <span className={styles.entryBadge}>Entrada</span> : null}
+                    {isEntry ? <span className={styles.entryBadge}>{uiText('components.input.73f831')}</span> : null}
                   </div>
 
                   <div className={styles.headerActions}>
@@ -158,7 +160,7 @@ export function LineStationsEditor({
                           onSetEntryStep(step.id);
                         }}
                       >
-                        Definir entrada
+                        {uiText('decisionFlow.setEntry')}
                       </Button>
                     ) : null}
                     {!isTerminal ? (
@@ -183,14 +185,17 @@ export function LineStationsEditor({
                   <div className={styles.fieldsGrid}>
                     {!step.subAgencyId && parallelChildren.length === 0 ? (
                       <label className={styles.field}>
-                        <span className={styles.fieldLabel}>Agente responsável{assignedAgent?.model ? ` · ${assignedAgent.model}` : ''}</span>
+                        <span className={styles.fieldLabel}>
+                          {uiText('console.responsible.agent.06aeaf')}
+                          {assignedAgent?.model ? ` · ${assignedAgent.model}` : ''}
+                        </span>
                         <select
                           className={styles.selectControl}
                           value={step.agentId ?? ''}
                           disabled={isSaving}
                           onChange={(event) => onUpdateStep(step.id, { agentId: event.target.value || null })}
                         >
-                          <option value="">Sem agente atribuído</option>
+                          <option value="">{uiText('lines.stations.noAgentAssigned')}</option>
                           {agents.map((agent) => (
                             <option key={agent.id} value={agent.id}>
                               {agent.name}
@@ -202,7 +207,7 @@ export function LineStationsEditor({
 
                     {step.subAgencyId ? (
                       <label className={styles.field}>
-                        <span className={styles.fieldLabel}>Sub-line vinculada</span>
+                        <span className={styles.fieldLabel}>{uiText('lines.stations.linkedSubLine')}</span>
                         <select
                           className={styles.selectControl}
                           value={step.subAgencyId}
@@ -239,10 +244,10 @@ export function LineStationsEditor({
                 ) : null}
 
                 <label className={styles.field}>
-                  <span className={styles.fieldLabel}>Objetivo / Instruções da Station</span>
+                  <span className={styles.fieldLabel}>{uiText('lines.stations.objectiveLabel')}</span>
                   <textarea
                     className={styles.descriptionArea}
-                    placeholder="Descreva a responsabilidade exata desta station..."
+                    placeholder={uiText('lines.stations.objectivePlaceholder')}
                     value={descriptionValue}
                     disabled={isSaving}
                     onChange={(event) => setDraftDescriptions((prev) => ({ ...prev, [step.id]: event.target.value }))}
@@ -256,7 +261,10 @@ export function LineStationsEditor({
 
                 {parallelChildren.length > 0 ? (
                   <div className={styles.parallelChildrenBox}>
-                    <span className={styles.fieldLabel}>Tracks paralelas ({parallelChildren.length})</span>
+                    <span className={styles.fieldLabel}>
+                      {uiText('lines.stations.parallelTracksPrefix')}
+                      {parallelChildren.length})
+                    </span>
                     {parallelChildren.map((child) => {
                       const childAgent = child.agentId ? agentById.get(child.agentId) : undefined;
                       return (
@@ -275,9 +283,9 @@ export function LineStationsEditor({
                 {!isTerminal && possibleTargets.length > 0 ? (
                   <div className={styles.routesSection}>
                     <div className={styles.routesHeader}>
-                      <span className={styles.fieldLabel}>Destinos permitidos de send_task</span>
+                      <span className={styles.fieldLabel}>{uiText('lines.stations.allowedTargetsLabel')}</span>
                       <Text as="span" size={10} tone="muted">
-                        Avanço → · Retorno / Revisão ↩
+                        {uiText('lines.stations.flowDirectionHint')}
                       </Text>
                     </div>
                     <div className={styles.routesList}>
@@ -314,7 +322,7 @@ export function LineStationsEditor({
 
                 {isInvalid ? (
                   <div role="alert" className={styles.validationHint}>
-                    Stations paralelas ou sub-lines precisam ter exatamente 1 destino de saída configurado.
+                    {uiText('lines.stations.singleExitHint')}
                   </div>
                 ) : null}
               </article>

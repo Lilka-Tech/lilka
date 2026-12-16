@@ -2,8 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { DataSource } from 'typeorm';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
-import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
-import { ConversationTools } from '@/server/lilka/tools/outbound/tools/lilka/conversation.tools';
+import { DotAgentsConversationCapabilityService } from '@/server/lilka/tools/application/services/dotagents-conversation-capability.service';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
@@ -11,13 +10,18 @@ import { createTestApp, modules } from '../setup';
 
 let app: any;
 let dataSource: DataSource;
-const registered = new Map<string, ToolDefinition>();
+let conversationsCapability: {
+  search: (input: Record<string, unknown>, projectId: string | null) => Promise<any>;
+  readMessages: (input: Record<string, unknown>, projectId: string | null) => Promise<any>;
+};
 
 beforeAll(async () => {
   ({ app } = await createTestApp([modules.messages]));
   dataSource = app.get(DataSource);
-  const registry = { register: (name: string, definition: ToolDefinition) => registered.set(name, definition) };
-  new ConversationTools(registry as any, dataSource.getRepository(ConversationEntity), dataSource.getRepository(MessageEntity)).registerAll();
+  conversationsCapability = new DotAgentsConversationCapabilityService(
+    dataSource.getRepository(ConversationEntity),
+    dataSource.getRepository(MessageEntity),
+  ).build() as typeof conversationsCapability;
 });
 
 afterAll(async () => app.close());
@@ -40,13 +44,12 @@ describe('Conversation history tools with SQLite', () => {
       messages.create({ role: MessageRole.USER, content: 'segredo excluído', conversationId: visible.id, contextExcluded: true }),
     ]);
 
-    const search = registered.get('search_conversations')!;
-    const result = (await search.execute!({ projectId: otherProjectId, __activeProjectId: projectId, terms: ['conciliacao', 'bancaira'], mode: 'and' })) as any;
+    const result = await conversationsCapability.search({ projectId: otherProjectId, terms: ['conciliacao', 'bancaira'], mode: 'and' }, projectId);
     expect(result.conversations).toHaveLength(1);
     expect(result.conversations[0].id).toBe(visible.id);
     expect(result.conversations[0].matchedTerms).toEqual(['conciliacao', 'bancaira']);
 
-    const excluded = (await search.execute!({ projectId, __activeProjectId: projectId, query: 'segredo' })) as any;
+    const excluded = await conversationsCapability.search({ projectId, query: 'segredo' }, projectId);
     expect(excluded.conversations).toHaveLength(0);
   });
 
@@ -69,8 +72,7 @@ describe('Conversation history tools with SQLite', () => {
       );
     }
 
-    const read = registered.get('read_conversation_messages')!;
-    const page = (await read.execute!({ conversationId: conversation.id, projectId, __activeProjectId: projectId, limit: 2 })) as any;
+    const page = await conversationsCapability.readMessages({ conversationId: conversation.id, projectId, limit: 2 }, projectId);
     expect(page.messages.map((message: any) => message.content)).toEqual(['mensagem-3', 'mensagem-4']);
     expect(page.total).toBe(5);
     expect(page.nextCursor).toBe(2);
@@ -89,7 +91,7 @@ describe('Conversation history tools with SQLite', () => {
       }),
     );
     await conversations.save(rows, { chunk: 100 });
-    const result = (await registered.get('search_conversations')!.execute!({ projectId, __activeProjectId: projectId, query: 'ARCHIVE_NEEDLE_139' })) as any;
+    const result = await conversationsCapability.search({ projectId, query: 'ARCHIVE_NEEDLE_139' }, projectId);
     expect(result.conversations.map((c: any) => c.id)).toEqual([rows[0].id]);
   });
 
@@ -102,18 +104,20 @@ describe('Conversation history tools with SQLite', () => {
     );
     const content = 'a'.repeat(4000) + 'b'.repeat(4000) + 'EXCLUSIVE_END_139';
     const message = await messages.save(messages.create({ role: MessageRole.USER, content, conversationId: conversation.id, contextExcluded: false }));
-    const read = registered.get('read_conversation_messages')!.execute!;
-    const args = { conversationId: conversation.id, projectId, __activeProjectId: projectId };
-    const first = (await read(args)) as any;
+    const args = { conversationId: conversation.id, projectId };
+    const first = await conversationsCapability.readMessages(args, projectId);
     expect(first.messages[0].nextContentOffset).toBe(4000);
-    const second = (await read({ ...args, messageId: message.id, contentOffset: first.messages[0].nextContentOffset })) as any;
+    const second = await conversationsCapability.readMessages(
+      { ...args, messageId: message.id, contentOffset: first.messages[0].nextContentOffset },
+      projectId,
+    );
     expect(second.messages[0].nextContentOffset).toBe(8000);
-    const last = (await read({ ...args, messageId: message.id, contentOffset: second.messages[0].nextContentOffset })) as any;
+    const last = await conversationsCapability.readMessages({ ...args, messageId: message.id, contentOffset: second.messages[0].nextContentOffset }, projectId);
     expect(last.messages[0].nextContentOffset).toBeNull();
     expect(first.messages[0].content + second.messages[0].content + last.messages[0].content).toBe(content);
-    await expect(read({ ...args, __activeProjectId: '22222222-2222-4222-8222-222222222222', messageId: message.id, contentOffset: 4000 })).rejects.toThrow(
-      'not accessible',
-    );
+    await expect(
+      conversationsCapability.readMessages({ ...args, messageId: message.id, contentOffset: 4000 }, '22222222-2222-4222-8222-222222222222'),
+    ).rejects.toThrow('not accessible');
   });
 
   it('pages more than 100 messages deterministically and excludes hidden revisions', async () => {
@@ -139,15 +143,15 @@ describe('Conversation history tools with SQLite', () => {
     const superseded = await messages.save(
       messages.create({ role: MessageRole.USER, content: 'old-exclusive', conversationId: conversation.id, contextExcluded: false, supersededAt: new Date() }),
     );
-    const read = registered.get('read_conversation_messages')!.execute!;
-    const args = { conversationId: conversation.id, __activeProjectId: projectId, direction: 'oldest', limit: 100 };
-    const first = (await read(args)) as any;
-    const second = (await read({ ...args, cursor: first.nextCursor })) as any;
+    const args = { conversationId: conversation.id, direction: 'oldest', limit: 100 };
+    const first = await conversationsCapability.readMessages(args, projectId);
+    const second = await conversationsCapability.readMessages({ ...args, cursor: first.nextCursor }, projectId);
     expect(first.total).toBe(151);
     expect(second.nextCursor).toBeNull();
     expect([...first.messages, ...second.messages].map((m: any) => m.id)).toEqual(visible.map((m) => m.id).sort());
-    for (const message of [hidden, superseded]) expect(((await read({ ...args, messageId: message.id })) as any).messages).toHaveLength(0);
-    await expect(read({ ...args, contentOffset: 4000 })).rejects.toThrow('requires messageId');
+    for (const message of [hidden, superseded])
+      expect((await conversationsCapability.readMessages({ ...args, messageId: message.id }, projectId)).messages).toHaveLength(0);
+    await expect(conversationsCapability.readMessages({ ...args, contentOffset: 4000 }, projectId)).rejects.toThrow('requires messageId');
   });
 
   it('keeps ranked conversation pages stable and respects archive and deletion policy', async () => {
@@ -166,16 +170,15 @@ describe('Conversation history tools with SQLite', () => {
     const archived = await conversations.save(
       conversations.create({ title: 'ranked marker', kind: ConversationKind.AGENT, surface: ConversationSurface.CHAT, projectId, archived: true }),
     );
-    const search = registered.get('search_conversations')!.execute!;
-    const args = { __activeProjectId: projectId, query: 'ranked marker', limit: 50 };
-    const first = (await search(args)) as any;
-    const second = (await search({ ...args, offset: 50 })) as any;
+    const args = { query: 'ranked marker', limit: 50 };
+    const first = await conversationsCapability.search(args, projectId);
+    const second = await conversationsCapability.search({ ...args, offset: 50 }, projectId);
     expect(first.total).toBe(55);
     expect([...first.conversations, ...second.conversations].map((c: any) => c.id)).toEqual(rows.map((c) => c.id).sort());
     expect(second.hasMore).toBe(false);
-    expect(((await search({ ...args, includeArchived: true })) as any).total).toBe(56);
+    expect((await conversationsCapability.search({ ...args, includeArchived: true }, projectId)).total).toBe(56);
     await conversations.delete(archived.id);
-    expect(((await search({ ...args, includeArchived: true })) as any).total).toBe(55);
+    expect((await conversationsCapability.search({ ...args, includeArchived: true }, projectId)).total).toBe(55);
   });
 
   it('meets the predefined search budget on 1500 conversations and 6000 messages', async () => {
@@ -201,7 +204,6 @@ describe('Conversation history tools with SQLite', () => {
         { chunk: 100 },
       );
     }
-    const search = registered.get('search_conversations')!.execute!;
     const samples: number[] = [];
     for (const query of [
       { query: 'conciliacao' },
@@ -210,7 +212,7 @@ describe('Conversation history tools with SQLite', () => {
       { terms: ['conciliacao', 'bancaria'], mode: 'or' },
     ]) {
       const start = performance.now();
-      const result = (await search({ ...query, __activeProjectId: projectId })) as any;
+      const result = await conversationsCapability.search(query, projectId);
       samples.push(performance.now() - start);
       expect(result.total).toBe(1);
     }

@@ -60,6 +60,7 @@ import { ConversationProcessingPolicySchema } from '@/server/shared/types/conver
 import { type DecisionGraphV1, DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { MessageContentPart } from '@/server/shared/types/message-generation.type';
+import { hasNativeAgentName, isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectSnapshotUnitOfWorkContract } from '../contracts/project-snapshot-unit-of-work.contract';
 import type { ProjectEntity } from '../entities/project.entity';
@@ -519,7 +520,7 @@ export class ApplyProjectSnapshotUseCase {
       });
     }
     for (const item of snapshot.harness.agents) {
-      const existingId = await this.resolveExistingAgent(projectId, item.ref);
+      const existingId = await this.resolveExistingAgent(projectId, item.ref, item.name);
       const existingAgent = existingId && item.knowledgeLabRefs !== undefined ? await this.agents.findAgentById(existingId as UUID) : undefined;
       const knowledgeLabIds =
         item.knowledgeLabRefs !== undefined
@@ -530,6 +531,10 @@ export class ApplyProjectSnapshotUseCase {
         projectName: project.name,
         excludedId: existingId ?? undefined,
       });
+      const resolvedModelId = item.modelRef ? (this.requiredMapping(ids, item.modelRef, 'agent model') as UUID) : null;
+      const importedExecutionSequence = this.importExecutionSequence(item.executionSequence ?? [], snapshot, ids, credentialIds);
+      const executionSequence: ExecutionBackendEntry[] =
+        importedExecutionSequence.length > 0 ? importedExecutionSequence : resolvedModelId ? [{ type: 'model', id: resolvedModelId }] : [];
       const payload = {
         name: uniqueName,
         description: item.description,
@@ -556,12 +561,8 @@ export class ApplyProjectSnapshotUseCase {
         presencePenalty: item.presencePenalty ?? null,
         frequencyPenalty: item.frequencyPenalty ?? null,
         reasoningEffort: item.reasoningEffort ?? null,
-        executionSequence: this.importExecutionSequence(item.executionSequence ?? [], snapshot, ids, credentialIds),
-        model: item.modelRef
-          ? ({
-              id: this.requiredMapping(ids, item.modelRef, 'agent model'),
-            } as never)
-          : null,
+        executionSequence,
+        model: resolvedModelId ? ({ id: resolvedModelId } as never) : null,
       };
       const created = existingId ? await this.agents.updateAgent(existingId as UUID, payload) : await this.agents.createAgent(payload);
       if (knowledgeLabIds !== undefined) await this.knowledgeBindings!.replace(created, knowledgeLabIds as UUID[], 'portable-import');
@@ -998,6 +999,7 @@ export class ApplyProjectSnapshotUseCase {
       if (deleted.kind === 'agent') {
         const owned = await this.agents.findAgentById(localId as UUID).catch(() => null);
         if (owned?.scopeProjectId !== projectId) continue;
+        if (isNativeAgentIdentity(owned)) continue;
         if (!this.deleteAgent) throw new Error('Portable agent deletion service is unavailable');
         await this.deleteAgent.execute(localId as UUID);
       } else if (deleted.kind === 'agency') {
@@ -1019,12 +1021,20 @@ export class ApplyProjectSnapshotUseCase {
       }
     }
     await this.applyProjectHooks(projectId, snapshot, ids);
+    const importedLinkedAgentIds = snapshot.meta.linkedAgentRefs.map((ref) => this.requiredMapping(ids, ref, 'linked agent'));
+    const preservedNativeAgentIds =
+      typeof this.agents?.findByProjectId === 'function'
+        ? (await this.agents.findByProjectId(projectId as UUID))
+            .filter((agent) => isNativeAgentIdentity(agent) && (project.linkedAgentIds ?? []).includes(agent.id))
+            .map((agent) => agent.id)
+        : [];
+    const linkedAgentIds = Array.from(new Set([...importedLinkedAgentIds, ...preservedNativeAgentIds]));
     await this.projects.update(projectId, {
       name: resolveUniqueResourceName(snapshot.meta.name, await this.projects.findAll(), { excludedId: projectId }),
       emoji: snapshot.meta.emoji ?? null,
       description: snapshot.meta.description ?? null,
       visibility: snapshot.meta.visibility,
-      linkedAgentIds: snapshot.meta.linkedAgentRefs.map((ref) => this.requiredMapping(ids, ref, 'linked agent')),
+      linkedAgentIds,
       linkedAgencyIds: agencyIds,
       linkedAgencyId: agencyIds[0] ?? null,
       remoteVersion: snapshot.meta.remoteVersion ?? project.remoteVersion,
@@ -1324,15 +1334,34 @@ export class ApplyProjectSnapshotUseCase {
     }
   }
 
-  private async resolveExistingAgent(projectId: string, ref: string): Promise<string | null> {
+  private async resolveExistingAgent(projectId: string, ref: string, incomingName?: string): Promise<string | null> {
     const id = await this.refs.resolveMappedLocalId(projectId, ref);
-    if (!id) return null;
-    try {
-      const agent = await this.agents.findAgentById(id as UUID);
-      return agent.scopeProjectId === projectId ? agent.id : null;
-    } catch {
-      return null;
+    if (id) {
+      try {
+        const agent = await this.agents.findAgentById(id as UUID);
+        if (agent.scopeProjectId === projectId) return agent.id;
+      } catch {
+        // Fall through to native agent adoption below.
+      }
     }
+    if (incomingName && hasNativeAgentName(incomingName) && typeof this.agents?.findByProjectId === 'function') {
+      const normalizedIncoming = incomingName.trim().toLocaleLowerCase();
+      const projectAgents = await this.agents.findByProjectId(projectId as UUID);
+      const nativeMatch = projectAgents.find(
+        (candidate) => candidate.scopeProjectId === projectId && candidate.name.trim().toLocaleLowerCase() === normalizedIncoming,
+      );
+      if (nativeMatch) {
+        await this.refs.registerMapping({
+          projectId,
+          entityType: 'agent',
+          harnessRef: ref,
+          localId: nativeMatch.id,
+          remoteRef: ref,
+        });
+        return nativeMatch.id;
+      }
+    }
+    return null;
   }
 
   private async resolveExistingAgency(projectId: string, ref: string): Promise<string | null> {

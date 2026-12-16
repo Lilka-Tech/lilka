@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { ImportMarketplacePackageUseCase } from '@/server/lilka/agencies/domain/use-cases/import-marketplace-package.use-case';
-import { CONTEXT_COMPRESSOR_IO_PROFILE_V1 } from '@/server/lilka/agents/outbound/seed/context-compressor-agent.seed';
+import { CONTEXT_COMPRESSOR_IO_PROFILE_V1 } from '@/server/shared/constants/context-compressor.constants';
 import { emptyDecisionGraphFallback } from '../../../../../../../utils/decision-graph.fixture';
 
 const projectId = 'project-1';
@@ -49,10 +49,10 @@ const GENERAL_ASSISTANT_PACKAGE = {
 };
 const CONTENT_PIPELINE_PACKAGE = {
   ...packageBase,
-  type: 'agency',
-  entrypoint: { kind: 'agency', name: 'Content Pipeline' },
-  agency: {
-    name: 'Content Pipeline',
+  type: 'line',
+  entrypoint: { kind: 'line', name: 'Content Pipeline Line' },
+  line: {
+    name: 'Content Pipeline Line',
     outputFormat: 'md',
     entryStepRef: 'Research Topic',
     steps: ['Research Topic', 'Deliver Content'].map((name, index, steps) => ({
@@ -66,10 +66,10 @@ const CONTENT_PIPELINE_PACKAGE = {
 const taskStepNames = ['Gather Context', 'Plan Implementation', 'Implement Plan', 'Review Delivery'];
 const TASK_DEVELOPMENT_PACKAGE = {
   ...packageBase,
-  type: 'agency',
-  entrypoint: { kind: 'agency', name: 'Task Development' },
-  agency: {
-    name: 'Task Development',
+  type: 'line',
+  entrypoint: { kind: 'line', name: 'Task Development Line' },
+  line: {
+    name: 'Task Development Line',
     outputFormat: 'md',
     entryStepRef: 'Gather Context',
     steps: taskStepNames.map((name, order) => ({
@@ -312,7 +312,7 @@ describe('ImportMarketplacePackageUseCase', () => {
     const result = await useCase.execute(importInput(CONTENT_PIPELINE_PACKAGE));
 
     expect(result.success).toBe(true);
-    expect(result.type).toBe('agency');
+    expect(result.type).toBe('line');
     expect(result.agencyId).toBe('agency-1');
     expect(createdAgents).toHaveLength(1);
     expect(createdSteps).toHaveLength(2);
@@ -360,11 +360,11 @@ describe('ImportMarketplacePackageUseCase', () => {
   });
 
   it.each([
-    { name: 'legacy order', agency: { name: 'Invalid', steps: [{ name: 'Work', order: 0 }] } },
-    { name: 'missing name', agency: { steps: [] } },
-    { name: 'missing entry', agency: { name: 'Invalid', entryStepRef: 'Missing', steps: [] } },
-    { name: 'missing edge', agency: { name: 'Invalid', steps: [{ name: 'Work', nextStepRefs: ['Missing'] }] } },
-  ])('rejects $name before creating or changing agents', async ({ agency }) => {
+    { name: 'legacy order', line: { name: 'Invalid', steps: [{ name: 'Work', order: 0 }] } },
+    { name: 'missing name', line: { steps: [] } },
+    { name: 'missing entry', line: { name: 'Invalid', entryStepRef: 'Missing', steps: [] } },
+    { name: 'missing edge', line: { name: 'Invalid', steps: [{ name: 'Work', nextStepRefs: ['Missing'] }] } },
+  ])('rejects $name before creating or changing agents', async ({ line }) => {
     for (const existing of [false, true]) {
       const writes: string[] = [];
       const useCase = new ImportMarketplacePackageUseCase(
@@ -393,9 +393,9 @@ describe('ImportMarketplacePackageUseCase', () => {
       await expect(
         useCase.execute(
           importInput({
-            type: 'agency',
+            type: 'line',
             agents: [testAgent('Must not persist')],
-            agency,
+            line,
           }),
         ),
       ).rejects.toThrow();
@@ -429,8 +429,8 @@ describe('ImportMarketplacePackageUseCase', () => {
     await expect(
       useCase.execute(
         importInput({
-          type: 'agency',
-          agency: {
+          type: 'line',
+          line: {
             name: 'Legacy',
             steps: [
               { name: 'Finalizado', stepKind: 'final', order: 9_999 },
@@ -531,8 +531,8 @@ describe('Marketplace package identity', () => {
   });
 });
 
-it('does not overwrite an unrelated agency with the same catalog display name', async () => {
-  const local = { id: 'local-agency', name: 'Content Pipeline', projectId, description: 'KEEP LOCAL' };
+it('does not overwrite an unrelated line with the same catalog display name', async () => {
+  const local = { id: 'local-agency', name: 'Content Pipeline Line', projectId, description: 'KEEP LOCAL' };
   let createdName = '';
   let updated = false;
   const useCase = new ImportMarketplacePackageUseCase(
@@ -594,8 +594,8 @@ it.each(['missing second-agent tool', 'missing step agent'])('preflights %s befo
   const packageJson = {
     ...CONTENT_PIPELINE_PACKAGE,
     agents: [testAgent('General Assistant'), { ...testAgent('Second'), toolRefs: scenario === 'missing second-agent tool' ? ['not-installed'] : [] }],
-    agency: {
-      ...CONTENT_PIPELINE_PACKAGE.agency,
+    line: {
+      ...CONTENT_PIPELINE_PACKAGE.line,
       steps: [{ name: 'Research Topic', agentRef: scenario === 'missing step agent' ? 'Absent' : 'General Assistant' }],
     },
   };

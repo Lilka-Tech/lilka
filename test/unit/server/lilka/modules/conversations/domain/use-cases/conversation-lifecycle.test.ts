@@ -109,16 +109,17 @@ describe('conversation lifecycle', () => {
   it('skips SessionEnd when deleting an already archived conversation', async () => {
     const projectId = '22222222-2222-4222-8222-222222222222' as const;
     let hookCalled = false;
-    const lifecycleHooks = {
-      emitAndWait: async () => {
-        hookCalled = true;
-      },
-    };
     const moduleRef = {
       get: (token: { name: string }) =>
         token.name === 'ConversationGenerationRunService'
           ? { queryActiveByConversationId: async () => null, cancel: async () => {} }
-          : { releaseForConversation: async () => {} },
+          : token.name === 'ScopedLifecycleSink'
+            ? {
+                emit: async () => {
+                  hookCalled = true;
+                },
+              }
+            : { releaseForConversation: async () => {} },
     };
     const deletion = new DeleteConversationUseCase(
       logger,
@@ -129,7 +130,6 @@ describe('conversation lifecycle', () => {
       } as never,
       { cleanupOwnedSelection: async () => [] } as never,
       moduleRef as never,
-      lifecycleHooks as never,
     );
 
     await deletion.execute(id);

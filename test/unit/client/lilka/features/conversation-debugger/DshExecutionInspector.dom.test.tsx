@@ -94,7 +94,7 @@ describe('DshExecutionInspector DOM', () => {
     );
 
     // Default selection focuses the LLM node with its JSON sent to the agent
-    expect(host.textContent).toContain('JSON Enviado ao Agente');
+    expect(host.textContent).toContain('JSON Payload Sent to Agent');
     expect(host.textContent).toContain('You are Lilkagent. Injected brief!');
 
     // Click the hook node to inspect before vs after + injected content
@@ -104,10 +104,10 @@ describe('DshExecutionInspector DOM', () => {
       hookRow?.click();
     });
 
-    expect(host.textContent).toContain('O que o hook injetou / fez');
+    expect(host.textContent).toContain('What the hook injected / did');
     expect(host.textContent).toContain('Injected brief!');
-    expect(host.textContent).toContain('Antes do Hook');
-    expect(host.textContent).toContain('Depois do Hook');
+    expect(host.textContent).toContain('Before Hook');
+    expect(host.textContent).toContain('After Hook');
   });
 
   it('synthesizes timeline and waterfall for imported conversations without traces and opens deep inspect JSON', async () => {

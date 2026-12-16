@@ -1,6 +1,7 @@
 export type SkillDirectoryChange = {
   previousName?: string | null;
   reuseIdentical?: boolean;
+  overwriteExisting?: boolean;
   sourceRevision?: string | (() => Promise<string | undefined>);
   nextName?: string | null;
   files: { path: string; content: string }[];

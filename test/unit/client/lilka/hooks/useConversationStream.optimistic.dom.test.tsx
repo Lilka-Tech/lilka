@@ -1078,3 +1078,59 @@ it('exposes canContinue after a stopped generation and resumes via continueConve
   expect(api!.isGenerating).toBe(true);
   expect(api!.canContinue).toBe(false);
 });
+
+it('delivers 40 KB acp-commands and renders normal wire-enveloped text-deltas live without triggering preview display limit', async () => {
+  const React = require('react');
+  let api: ReturnType<typeof useConversationStream>;
+  function Harness() {
+    api = useConversationStream({ conversationId: 'conv-1', agentId: 'agent-1' });
+    return null;
+  }
+  await act(async () => root.render(React.createElement(Harness)));
+  await act(async () => {
+    await api!.send('run slash command check');
+  });
+  const attached = subscriptions.at(-1)!;
+  const commands = Array.from({ length: 200 }, (_, index) => ({
+    name: `skill-${index}`,
+    description: `Slash command description payload ${'c'.repeat(170)} #${index}`,
+    inputHint: '<args>',
+  }));
+  expect(Buffer.byteLength(JSON.stringify(commands))).toBeGreaterThan(40_000);
+
+  const chunks = Array.from({ length: 300 }, (_, index) => `word${index} `);
+  const expectedText = chunks.join('');
+
+  await act(async () => {
+    attached.onData({
+      type: 'acp-commands',
+      commands,
+      occurredAt: '2026-12-16T15:00:00.000Z',
+      eventIndex: -1,
+    });
+    let offset = 0;
+    for (let index = 0; index < chunks.length; index++) {
+      const text = chunks[index]!;
+      attached.onData({
+        type: 'text-delta',
+        text,
+        occurredAt: '2026-12-16T15:00:01.000Z',
+        eventIndex: index,
+        journalSource: {
+          streamKey: 'model-call-acp-budget',
+          sourceStart: index,
+          sourceEnd: index + 1,
+          textStart: offset,
+          textEnd: offset + text.length,
+        },
+      });
+      offset += text.length;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+
+  expect(api!.availableAcpCommands).toHaveLength(200);
+  expect(api!.availableAcpCommands[0]?.name).toBe('skill-0');
+  expect(api!.streaming?.text).toBe(expectedText);
+  expect(api!.streaming?.text).not.toContain('preview reached its display limit');
+});

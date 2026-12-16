@@ -118,6 +118,7 @@ export class DotAgentsTsHookExecutorService {
         hookModels: mergedHookModels,
         actor,
         host,
+        allowUnavailableModel: true,
       });
 
       const outcome = await this.runWithPolicy(entry.hook, entry.ref, payload, ctx);
@@ -210,11 +211,21 @@ export class DotAgentsTsHookExecutorService {
 
     let lastError: string | undefined;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const attemptController = new AbortController();
+      const parentSignal = ctx.signal;
+      const forwardAbort = () => attemptController.abort(parentSignal?.reason);
+      if (parentSignal?.aborted) {
+        attemptController.abort(parentSignal.reason);
+      } else {
+        parentSignal?.addEventListener('abort', forwardAbort, { once: true });
+      }
+      const attemptCtx = { ...ctx, signal: attemptController.signal };
       try {
         const value = await withTimeout(
-          Promise.resolve(hook.run(payload as never, ctx as never)),
+          Promise.resolve(hook.run(payload as never, attemptCtx as never)),
           hook.timeoutMs,
           `Hook "${ref}" timed out after ${hook.timeoutMs}ms`,
+          () => attemptController.abort(new Error(`Hook "${ref}" timed out after ${hook.timeoutMs}ms`)),
         );
         return { value, attempts: attempt };
       } catch (error) {
@@ -223,6 +234,8 @@ export class DotAgentsTsHookExecutorService {
         if (attempt < maxAttempts && delayMs > 0) {
           await new Promise((resolve) => setTimeout(resolve, delayMs));
         }
+      } finally {
+        parentSignal?.removeEventListener('abort', forwardAbort);
       }
     }
     return { error: lastError ?? 'HOOK_UNKNOWN_ERROR', attempts: maxAttempts };
@@ -284,7 +297,7 @@ function buildTypedPayload(eventName: DotAgentsHookEventName, event: EmittableLi
     ...(typeof contextState.contextWindow === 'number' ? { contextWindow: contextState.contextWindow } : {}),
     ...(event.toolName ? { toolName: event.toolName } : {}),
     ...(state.toolInput && typeof state.toolInput === 'object' ? { toolInput: state.toolInput } : {}),
-    ...(state.toolOutput !== undefined ? { toolOutput: state.toolOutput } : {}),
+    ...(state.toolOutput !== undefined ? { toolOutput: unwrapToolOutputValue(state.toolOutput) } : {}),
     ...(event.toolStatus ? { toolStatus: event.toolStatus } : {}),
     ...(state.toolError && typeof state.toolError === 'object' ? { error: state.toolError } : {}),
   };
@@ -387,7 +400,7 @@ function applyHookResult(input: {
       pushEffect({
         type: 'context.append',
         section: entry.section as 'instructions' | 'memory' | 'knowledge' | 'files',
-        contentRef: storeContent(entry.content),
+        contentRef: entry.content || 'empty',
       });
       appended.push({ section: entry.section, content: entry.content });
       if (sections) {
@@ -407,7 +420,7 @@ function applyHookResult(input: {
   if (typeof value.replaceInstructions === 'string') {
     const sections = ensureContextSections(input.state);
     const prevInstructions = sections?.instructions ? [...sections.instructions] : undefined;
-    pushEffect({ type: 'context.replace', target: 'instructions', contentRef: storeContent(value.replaceInstructions) });
+    pushEffect({ type: 'context.replace', target: 'instructions', contentRef: value.replaceInstructions || 'empty' });
     input.state.replacedInstructions = value.replaceInstructions;
     if (sections) {
       sections.instructions = [value.replaceInstructions];
@@ -422,8 +435,12 @@ function applyHookResult(input: {
   }
 
   if (typeof value.replaceMessages === 'string') {
-    pushEffect({ type: 'context.replace', target: 'messages', contentRef: storeContent(value.replaceMessages) });
+    const contentRef = storeContent(value.replaceMessages);
+    pushEffect({ type: 'context.replace', target: 'messages', contentRef: contentRef || 'empty' });
     input.state.replacedMessages = value.replaceMessages;
+    if (input.state.context && typeof input.state.context === 'object') {
+      (input.state.context as Record<string, unknown>).messages = contentRef;
+    }
     mutations.push({
       kind: 'context.replace',
       target: 'messages',
@@ -466,10 +483,10 @@ function applyHookResult(input: {
       type: 'tool.output.patch',
       patch: [{ op: 'replace', path: '/output', value: value.patchOutput as never }],
     });
-    input.state.toolOutput = value.patchOutput;
+    input.state.toolOutput = wrapToolOutputLike(prevOutput, value.patchOutput);
     mutations.push({
       kind: 'tool.output.patch',
-      before: boundInspectionValue(prevOutput),
+      before: boundInspectionValue(unwrapToolOutputValue(prevOutput)),
       after: boundInspectionValue(value.patchOutput),
     });
   }
@@ -480,12 +497,12 @@ function applyHookResult(input: {
       type: 'tool.output.patch',
       patch: [{ op: 'replace', path: '/output', value: value.fallbackOutput as never }],
     });
-    input.state.toolOutput = value.fallbackOutput;
+    input.state.toolOutput = wrapToolOutputLike(prevOutput, value.fallbackOutput);
     input.state.toolRecovered = true;
     mutations.push({
       kind: 'tool.output.patch',
       recovered: true,
-      before: boundInspectionValue(prevOutput),
+      before: boundInspectionValue(unwrapToolOutputValue(prevOutput)),
       after: boundInspectionValue(value.fallbackOutput),
     });
   }
@@ -523,9 +540,32 @@ function applyHookResult(input: {
   return { effects, mutations };
 }
 
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+function isWrappedToolOutput(value: unknown): value is { output: unknown } {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  return keys.length === 1 && keys[0] === 'output';
+}
+
+function unwrapToolOutputValue(value: unknown): unknown {
+  return isWrappedToolOutput(value) ? value.output : value;
+}
+
+function wrapToolOutputLike(previous: unknown, nextValue: unknown): unknown {
+  if (isWrappedToolOutput(previous)) {
+    return { output: nextValue };
+  }
+  return nextValue;
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string, onTimeout?: () => void): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(message)), Math.max(100, timeoutMs));
+    const timer = setTimeout(
+      () => {
+        onTimeout?.();
+        reject(new Error(message));
+      },
+      Math.max(100, timeoutMs),
+    );
     promise
       .then((value) => {
         clearTimeout(timer);

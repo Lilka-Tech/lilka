@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { AgencyRouter } from '@/server/lilka/agencies/inbound/routers/agency.router';
+import { LineRouter } from '@/server/lilka/agencies/inbound/routers/line.router';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 type UseCaseOverrides = {
@@ -11,10 +11,11 @@ type UseCaseOverrides = {
   deleteAgency?: any;
   importMarketplacePackage?: any;
   copyAgencyToProject?: any;
+  publishAgencyCloudArtifact?: any;
 };
 
 const buildRouter = (overrides: UseCaseOverrides = {}) =>
-  new AgencyRouter(
+  new LineRouter(
     createPinoLoggerMock() as any,
     overrides.queryAgencies ?? ({ execute: async () => [] } as any),
     overrides.queryAgencyById ?? ({ execute: async () => null } as any),
@@ -24,53 +25,54 @@ const buildRouter = (overrides: UseCaseOverrides = {}) =>
     overrides.deleteAgency ?? ({ execute: async () => undefined } as any),
     overrides.importMarketplacePackage ?? ({ execute: async () => ({}) } as any),
     overrides.copyAgencyToProject ?? ({ execute: async () => ({}) } as any),
+    overrides.publishAgencyCloudArtifact ?? ({ execute: async () => ({}) } as any),
   );
 
-describe('AgencyRouter', () => {
-  it('delegates queryAgencies to use-case', async () => {
+describe('LineRouter', () => {
+  it('delegates queryLines to use-case', async () => {
     const mockResult = [{ id: '1', name: 'Test' }] as any[];
     const router = buildRouter({
       queryAgencies: { execute: async () => mockResult },
     });
 
-    const result = await router.queryAgencies();
+    const result = await router.queryLines();
     expect(result).toEqual(mockResult);
   });
 
-  it('shows seeded agencies in queryAgencies', async () => {
-    const agencies = [
-      { id: '1', name: 'User Agency', behaviorKey: null },
+  it('shows seeded lines in queryLines', async () => {
+    const lines = [
+      { id: '1', name: 'User Line', behaviorKey: null },
       { id: '2', name: 'Conversation Titles', behaviorKey: 'conversation-title' },
     ] as any[];
     const router = buildRouter({
-      queryAgencies: { execute: async () => agencies },
+      queryAgencies: { execute: async () => lines },
     });
 
-    const result = await router.queryAgencies();
+    const result = await router.queryLines();
     expect(result.map((a) => a.id)).toEqual(['1', '2']);
   });
 
-  it('shows seeded agencies in queryAgenciesByIds', async () => {
-    const agencies = [
-      { id: '1', name: 'User Agency', behaviorKey: null },
+  it('shows seeded lines in queryLinesByIds', async () => {
+    const lines = [
+      { id: '1', name: 'User Line', behaviorKey: null },
       { id: '2', name: 'Self Improvement', behaviorKey: 'self-improvement' },
       { id: '3', name: 'Memory Extraction', behaviorKey: 'memory-extraction' },
     ] as any[];
     const router = buildRouter({
-      queryAgenciesByIds: { execute: async () => agencies },
+      queryAgenciesByIds: { execute: async () => lines },
     });
 
-    const result = await router.queryAgenciesByIds({ ids: ['1', '2', '3'] } as any);
+    const result = await router.queryLinesByIds({ ids: ['1', '2', '3'] } as any);
     expect(result.map((a) => a.id)).toEqual(['1', '2', '3']);
   });
 
-  it('delegates createAgency to use-case', async () => {
+  it('delegates createLine to use-case', async () => {
     const input = { name: 'New', description: 'desc', outputPath: '/out' };
     const router = buildRouter({
       createAgency: { execute: async (data: any) => ({ ...data, id: '1' }) },
     });
 
-    const result = await router.createAgency(input as any);
+    const result = await router.createLine(input as any);
     expect(result!.name).toBe('New');
   });
 
@@ -80,7 +82,7 @@ describe('AgencyRouter', () => {
       deleteAgency: { execute: async (id: string) => (deletedId = id) },
     });
 
-    const result = await router.deleteAgency({ id: '00000000-0000-0000-0000-000000000001' } as any);
+    const result = await router.deleteLine({ id: '00000000-0000-0000-0000-000000000001' } as any);
 
     expect(deletedId).toBe('00000000-0000-0000-0000-000000000001');
     expect(result).toEqual({ success: true });

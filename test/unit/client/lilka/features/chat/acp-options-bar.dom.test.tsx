@@ -109,11 +109,12 @@ it('renders ACP model and mode selectors inline in chat when the session is read
     await act(async () =>
       root.render(
         <MemoryRouter>
-          <AcpOptionsBar {...props} warmStatus="error" discovery={{ ok: false } as any} />
+          <AcpOptionsBar {...props} warmStatus="error" discovery={{ ok: false, error: 'Authentication expired' } as any} />
         </MemoryRouter>,
       ),
     );
     const retry = container.querySelector('button[aria-label="Reconnect session"]') as HTMLButtonElement;
+    expect(retry.getAttribute('title')).toContain('Authentication expired');
     await act(async () => retry.click());
     expect(refresh).toHaveBeenCalledTimes(1);
 
@@ -124,8 +125,9 @@ it('renders ACP model and mode selectors inline in chat when the session is read
         </MemoryRouter>,
       ),
     );
-    expect(container.textContent).toBe('');
-    expect(container.querySelector('.lk-acp-warming-dots')).toBeNull();
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('Warming up session');
+    expect(container.querySelector('svg')).not.toBeNull();
+    expect(container.textContent).not.toContain('Load options');
   } finally {
     await act(async () => root.unmount());
     browser.happyDOM.abort();
@@ -987,6 +989,70 @@ it('reports a live option saved only in session and retries persistence without 
     expect(setWarmSessionConfigOption).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(container.textContent).not.toContain('Save again');
+  } finally {
+    await act(async () => root.unmount());
+    browser.happyDOM.abort();
+  }
+});
+
+it('persists draft ACP selections via onPersistOptions without calling updateConversation or updateAgent', async () => {
+  const browser = new Window();
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  setWarmSessionConfigOption.mockClear();
+  updateConversation.mockClear();
+  updateAgent.mockClear();
+  const onPersistOptions = mock();
+  const discovery = {
+    ok: true,
+    configOptions: [
+      {
+        id: 'model',
+        type: 'select',
+        name: 'Modelo',
+        currentValue: 'qwen',
+        options: [
+          { value: 'qwen', name: 'Qwen' },
+          { value: 'fable', name: 'Claude Fable 5.1' },
+        ],
+      },
+    ],
+    modes: null,
+    availableCommands: [],
+  };
+  try {
+    await act(async () =>
+      root.render(
+        <AcpOptionsBar
+          {...({
+            agentId: 'agent',
+            conversationId: null,
+            warmSessionId: 'warm-1',
+            discovery,
+            warmStatus: 'ready',
+            onRefresh: mock(),
+            onPersistOptions,
+          } as any)}
+        />,
+      ),
+    );
+    await act(async () => {
+      const select = container.querySelector('select')!;
+      select.value = 'fable';
+      select.dispatchEvent(new browser.Event('change', { bubbles: true }));
+    });
+    expect(onPersistOptions).toHaveBeenCalledTimes(1);
+    expect(onPersistOptions).toHaveBeenCalledWith({ model: 'fable', reasoning: 'high' });
+    expect(updateConversation).not.toHaveBeenCalled();
+    expect(updateAgent).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   } finally {
     await act(async () => root.unmount());
     browser.happyDOM.abort();

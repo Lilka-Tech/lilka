@@ -32,7 +32,7 @@ export const PluginComponentResponseSchema = z.object({
   config: z.record(z.string(), z.unknown()),
   requiredSecrets: z.array(z.string()),
   projectionId: z.uuid().nullable().optional(),
-  projectionType: z.enum(['skill', 'mcp', 'agent', 'command', 'trigger']).nullable().optional(),
+  projectionType: z.enum(['skill', 'mcp', 'agent', 'command', 'trigger', 'hook']).nullable().optional(),
 });
 export const PluginInspectionResponseSchema = z.object({
   format: NativePluginFormatSchema,

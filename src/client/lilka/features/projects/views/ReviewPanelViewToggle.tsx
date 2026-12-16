@@ -20,6 +20,8 @@ export function ReviewPanelViewToggle({
   showTasksOption = false,
   onNavigateToFilesRoot,
   onNavigateToTerminalRoot,
+  onNavigateToBrowserRoot,
+  onNavigateToTasksRoot,
   expandToFill = false,
   split = false,
   middle,
@@ -31,6 +33,8 @@ export function ReviewPanelViewToggle({
   showTasksOption?: boolean;
   onNavigateToFilesRoot?: () => void;
   onNavigateToTerminalRoot?: () => void;
+  onNavigateToBrowserRoot?: () => void;
+  onNavigateToTasksRoot?: () => void;
   expandToFill?: boolean;
   /** Active view on the left, remaining views on the right, with `middle` between them. */
   split?: boolean;
@@ -68,11 +72,39 @@ export function ReviewPanelViewToggle({
   };
 
   const segments: Segment[] = [];
-  if (showConversationsOption) segments.push({ key: 'conversations', icon: 'Chat', label: uiText('work.threads'), onClick: handleConversationsClick });
+  if (showConversationsOption)
+    segments.push({
+      key: 'conversations',
+      icon: 'Chat',
+      label: uiText('work.threads'),
+      onClick: handleConversationsClick,
+    });
   if (showTasksOption || view === 'tasks')
-    segments.push({ key: 'tasks', icon: 'Agency', label: uiText('work.agencyTasks'), onClick: () => onViewChange('tasks') });
-  segments.push({ key: 'files', icon: 'Folder', label: uiText('components.files.be74c5'), onClick: handleFilesClick });
-  if (showChangesOption) segments.push({ key: 'changes', icon: 'Git', label: uiText('chat.changes.bf529a'), onClick: handleChangesClick });
+    segments.push({
+      key: 'tasks',
+      icon: 'Agency',
+      label: uiText('work.agencyTasks'),
+      onClick: () => {
+        if (view === 'tasks') {
+          onNavigateToTasksRoot?.();
+          return;
+        }
+        onViewChange('tasks');
+      },
+    });
+  segments.push({
+    key: 'files',
+    icon: 'Folder',
+    label: uiText('components.files.be74c5'),
+    onClick: handleFilesClick,
+  });
+  if (showChangesOption)
+    segments.push({
+      key: 'changes',
+      icon: 'Git',
+      label: uiText('chat.changes.bf529a'),
+      onClick: handleChangesClick,
+    });
   segments.push({
     key: 'terminal',
     icon: 'Terminal',
@@ -85,7 +117,18 @@ export function ReviewPanelViewToggle({
       onViewChange('terminal');
     },
   });
-  segments.push({ key: 'browser', icon: 'Web', label: uiText('components.browser.d4fd11'), onClick: () => onViewChange('browser') });
+  segments.push({
+    key: 'browser',
+    icon: 'Web',
+    label: uiText('components.browser.d4fd11'),
+    onClick: () => {
+      if (view === 'browser') {
+        onNavigateToBrowserRoot?.();
+        return;
+      }
+      onViewChange('browser');
+    },
+  });
 
   const others = segments.filter((segment) => segment.key !== view);
 

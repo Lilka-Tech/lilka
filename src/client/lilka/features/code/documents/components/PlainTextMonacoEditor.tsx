@@ -3,6 +3,7 @@ import { type CSSProperties, useEffect, useRef } from 'react';
 import { useTheme } from '@/client/lilka/contexts/ThemeContext';
 import { LILKA_MONACO_THEME_ID } from '@/client/lilka/features/appearance/workbenchTheme';
 import { defineLilkaMonacoTheme } from '@/client/lilka/features/code/hooks/useMonacoEditor';
+import { attachMonacoSelectionComment } from '@/client/lilka/features/code/utils/attachMonacoSelectionComment';
 
 const containerStyle: CSSProperties = { flex: 1, minHeight: 0, width: '100%' };
 
@@ -59,9 +60,15 @@ export function PlainTextMonacoEditor({ path, value, language = 'markdown', onCh
       onChangeRef.current?.(next);
     });
 
+    const selectionCommentBridge = attachMonacoSelectionComment(editor, () => ({
+      id: `plain-monaco:${path}`,
+      sourceLabel: path,
+    }));
+
     editorRef.current = editor;
 
     return () => {
+      selectionCommentBridge.dispose();
       changeDisposable.dispose();
       editor.dispose();
       model.dispose();

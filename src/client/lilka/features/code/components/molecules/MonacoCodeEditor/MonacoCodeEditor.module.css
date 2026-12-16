@@ -5,7 +5,9 @@
   border-radius: var(--lk-r-md);
   background: var(--lk-bg);
   overflow: hidden;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
 }
 
 .wrapper:focus-within {

@@ -11,7 +11,7 @@ function fixture(output: unknown, owner: 'native' | 'acp' = 'native') {
       return state;
     },
   };
-  const adapter = new ToolSetBuilderAdapter({ debug() {}, warn() {} } as any, {} as any, {} as any, {} as any, undefined, undefined, undefined, {
+  const adapter = new ToolSetBuilderAdapter({ debug() {}, warn() {} } as any, {} as any, {} as any, undefined, undefined, undefined, {
     get: (token: any) => (token === ScopedLifecycleSink ? sink : { recordToolError: (id: string) => errors.push(id) }),
   } as any);
   const tools = (adapter as any).withNativeLifecycle(

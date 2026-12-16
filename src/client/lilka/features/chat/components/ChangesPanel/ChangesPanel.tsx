@@ -6,12 +6,16 @@ import { Reveal } from '@/client/lilka/components/motion';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import type { ReviewLineCommentPayload } from '@/client/lilka/features/chat/components/ChatComposer/ChatComposer';
+import {
+  broadcastSelectionCommentActive,
+  SELECTION_COMMENT_ACTIVE_EVENT,
+} from '@/client/lilka/features/chat/components/SelectionComment/universalSelectionEvents';
 import { dispatchReviewComment, getActiveParentConversationId } from '@/client/lilka/features/chat/sideChatTargets';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { DiffLine, FileChangeEntry } from '@/server/lilka/projects/worktrees/domain/file-change.types';
 import styles from './ChangesPanel.module.css';
-import { type CommentTarget, DiffSelectionCommentPopover } from './DiffSelectionCommentPopover';
+import { type CommentSubmitOptions, type CommentTarget, DiffSelectionCommentPopover } from './DiffSelectionCommentPopover';
 import {
   computeDiffCommentPopoverPosition,
   type DiffSelection,
@@ -230,11 +234,15 @@ function HunkDiff({
       if (openCommentId === removedId) closeComposer();
     };
     window.addEventListener('lilka:diff-selection-active', clearSelection);
+    window.addEventListener(SELECTION_COMMENT_ACTIVE_EVENT, clearSelection);
+    window.addEventListener('lilka:message-selection-active', clearSelection);
     window.addEventListener('keydown', handleEscape);
     window.addEventListener('lilka:work:remove-review-from-chat', handleExternalRemove);
     document.addEventListener('pointerdown', handleOutsidePointer);
     return () => {
       window.removeEventListener('lilka:diff-selection-active', clearSelection);
+      window.removeEventListener(SELECTION_COMMENT_ACTIVE_EVENT, clearSelection);
+      window.removeEventListener('lilka:message-selection-active', clearSelection);
       window.removeEventListener('keydown', handleEscape);
       window.removeEventListener('lilka:work:remove-review-from-chat', handleExternalRemove);
       document.removeEventListener('pointerdown', handleOutsidePointer);
@@ -302,6 +310,7 @@ function HunkDiff({
     const normalized = normalizeSelection(lines, start, end);
     if (!normalized) return;
     window.dispatchEvent(new CustomEvent('lilka:diff-selection-active', { detail: { id: selectionId } }));
+    broadcastSelectionCommentActive(selectionId);
     setSelection(normalized);
     setOpenCommentId(null);
     setComment('');
@@ -381,9 +390,10 @@ function HunkDiff({
       return;
     }
     const margin = 8;
-    const size = 24;
-    const left = Math.max(margin, Math.min(rect.left + 6, window.innerWidth - size - margin));
-    const top = Math.max(margin, Math.min(rect.bottom + 4, window.innerHeight - size - margin));
+    const pillWidth = 104;
+    const pillHeight = 28;
+    const left = Math.max(margin, Math.min(rect.left + 6, window.innerWidth - pillWidth - margin));
+    const top = Math.max(margin, Math.min(rect.bottom + 6, window.innerHeight - pillHeight - margin));
     setAddButtonPosition({ top, left });
   }, [showAddButton, selection, resolveEndAnchorRect]);
 
@@ -412,46 +422,76 @@ function HunkDiff({
     [openComposer, pinnedComments],
   );
 
-  const handleSubmitComment = (target: CommentTarget = { kind: 'main' }) => {
+  const handleSubmitComment = (target: CommentTarget = { kind: 'main' }, options?: CommentSubmitOptions) => {
     if (!comment.trim() || !composerSelection || !onSendLineComment) return;
     const trimmed = comment.trim();
     const nextSelectedText = selectionText(lines, composerSelection);
     const nextLine = selectionLineNumber(lines, composerSelection);
+    const resolvedParentId = parentConversationId ?? getActiveParentConversationId();
+
+    const updatePinnedTarget = (id: string, resolvedConversationId: string | undefined) => {
+      if (!resolvedConversationId) return;
+      setPinnedComments((current) =>
+        current.map((entry) => (entry.id === id ? { ...entry, target: { kind: 'side', conversationId: resolvedConversationId } } : entry)),
+      );
+    };
 
     if (editingPinned) {
+      const previousTarget = editingPinned.target ?? { kind: 'main' as const };
+      const nextStoredTarget =
+        target.kind === 'main'
+          ? ({ kind: 'main' } as const)
+          : target.kind === 'side'
+            ? ({ kind: 'side', conversationId: target.conversationId } as const)
+            : previousTarget;
       setPinnedComments((current) =>
-        current.map((entry) => (entry.id === editingPinned.id ? { ...entry, comment: trimmed, selectedText: nextSelectedText, line: nextLine } : entry)),
+        current.map((entry) =>
+          entry.id === editingPinned.id ? { ...entry, comment: trimmed, selectedText: nextSelectedText, line: nextLine, target: nextStoredTarget } : entry,
+        ),
       );
-      if (target.kind === 'main') {
+      if (target.kind === 'main' && previousTarget.kind === 'main') {
         window.dispatchEvent(
           new CustomEvent('lilka:work:update-review-to-chat', {
             detail: { id: editingPinned.id, filePath, line: nextLine, content: nextSelectedText, comment: trimmed },
           }),
         );
+      } else if (target.kind === 'main') {
+        movingIdsRef.current.add(editingPinned.id);
+        window.dispatchEvent(new CustomEvent('lilka:work:remove-review-from-chat', { detail: { id: editingPinned.id } }));
+        onSendLineComment({ id: editingPinned.id, filePath, line: nextLine, content: nextSelectedText, comment: trimmed });
       } else {
         // Move to a different chat: drop from other drafts, re-add to the target
         // with the same id. Mark as "moving" so our own REMOVE listener keeps the pin.
         movingIdsRef.current.add(editingPinned.id);
         window.dispatchEvent(new CustomEvent('lilka:work:remove-review-from-chat', { detail: { id: editingPinned.id } }));
-        void dispatchReviewComment(target, parentConversationId ?? getActiveParentConversationId(), {
+        void dispatchReviewComment(target, resolvedParentId, {
           id: editingPinned.id,
           filePath,
           line: nextLine,
           content: nextSelectedText,
           comment: trimmed,
-        });
+        }).then((resolvedConversationId) => updatePinnedTarget(editingPinned.id, resolvedConversationId));
       }
       closeComposer();
       return;
     }
 
     const commentId = crypto.randomUUID();
-    const detail = { id: commentId, filePath, line: nextLine, content: nextSelectedText, comment: trimmed };
+    const detail: ReviewLineCommentPayload = {
+      id: commentId,
+      filePath,
+      line: nextLine,
+      content: nextSelectedText,
+      comment: trimmed,
+      sourceKind: 'diff',
+      ...(options?.autoSend ? { autoSend: true } : {}),
+    };
+    const initialStoredTarget = target.kind === 'side' ? ({ kind: 'side', conversationId: target.conversationId } as const) : ({ kind: 'main' } as const);
     if (target.kind === 'main') {
       // Preserve the existing main-chat delivery path (host wires onSendLineComment).
       onSendLineComment(detail);
     } else {
-      void dispatchReviewComment(target, parentConversationId ?? getActiveParentConversationId(), detail);
+      void dispatchReviewComment(target, resolvedParentId, detail).then((resolvedConversationId) => updatePinnedTarget(commentId, resolvedConversationId));
     }
     setPinnedComments((current) => [
       ...current,
@@ -461,6 +501,7 @@ function HunkDiff({
         line: nextLine,
         selectedText: nextSelectedText,
         comment: trimmed,
+        target: initialStoredTarget,
       },
     ]);
     closeComposer();
@@ -475,7 +516,7 @@ function HunkDiff({
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the diff block captures native text selection across multiple rows.
-    <div ref={rootRef} onMouseUp={captureSelection}>
+    <div ref={rootRef} data-selection-comment-owner="diff" onMouseUp={captureSelection}>
       {lines.map((line, lineIndex) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: diff lines are immutable within a parsed hunk.
         <DiffLineRow
@@ -507,6 +548,7 @@ function HunkDiff({
           filePath={filePath}
           line={composerLine}
           parentConversationId={parentConversationId}
+          initialTarget={editingPinned?.target}
           onCommentChange={setComment}
           onCancel={closeComposer}
           onSubmit={handleSubmitComment}
@@ -538,6 +580,7 @@ function AddCommentButton({ top, left, onClick }: { top: number; left: number; o
       style={{ top, left }}
     >
       <Icon name="Plus" size="sm" className={styles.addCommentIcon} />
+      <span>{uiText('chat.selection.comment')}</span>
     </button>,
     document.body,
   );

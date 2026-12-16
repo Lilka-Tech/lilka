@@ -23,7 +23,14 @@ mock.module('@/client/lilka/features/code/contexts/EditorContext', () => ({
 
 mock.module('@/client/lilka/features/code/components/organisms/TerminalView/TerminalView', () => ({
   TerminalView: ({ sessionId, active }: { sessionId: string; active: boolean }) =>
-    createElement('div', { 'data-mock-terminal': sessionId, 'data-terminal-active': String(active) }, `TerminalView:${sessionId}`),
+    createElement(
+      'div',
+      {
+        'data-mock-terminal': sessionId,
+        'data-terminal-active': String(active),
+      },
+      `TerminalView:${sessionId}`,
+    ),
 }));
 
 mock.module('@/client/lilka/service', () => ({
@@ -106,6 +113,7 @@ describe('ReviewTerminalPanel Files-style list/window switching', () => {
     expect(listSection).not.toBeNull();
     const footer = listSection.querySelector('[data-terminal-list-footer="true"]');
     expect(footer).not.toBeNull();
+    expect(footer?.getAttribute('data-work-panel-footer')).toBe('true');
     expect(listSection.lastElementChild).toBe(footer);
     expect(footer?.querySelector('input[type="search"]')).not.toBeNull();
     expect(footer?.querySelector('button')).not.toBeNull();
@@ -149,6 +157,10 @@ describe('ReviewTerminalPanel Files-style list/window switching', () => {
     // 4. Click pinned Terminal list tab -> returns to list while keeping both PTYs mounted
     const pinnedListTab = host.querySelector('[data-terminal-list-tab="true"]') as HTMLElement;
     expect(pinnedListTab).not.toBeNull();
+    expect(pinnedListTab.style.width).toBe('38px');
+    expect(pinnedListTab.style.minWidth).toBe('38px');
+    expect(pinnedListTab.style.maxWidth).toBe('38px');
+    expect(pinnedListTab.style.flex).toBe('0 0 38px');
     await act(async () => pinnedListTab.click());
 
     expect(host.querySelector('[data-terminal-mode="list"]')).not.toBeNull();

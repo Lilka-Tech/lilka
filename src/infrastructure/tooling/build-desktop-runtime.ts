@@ -32,9 +32,25 @@ function copyPrunedNativeDependencies(): void {
   }
 
   copySqliteVec();
+  copyDotAgentsRuntimeDependencies();
 
   const pty = ptyFilename();
   copy(`node_modules/bun-pty/rust-pty/target/release/${pty}`, `native/${pty}`);
+}
+
+/**
+ * Stages `@dotagents/sdk` sources and `zod` runtime modules so packaged
+ * Electron builds resolve DotAgents tools/hooks directly from the bundled
+ * runtime without writing `.sdk/` or `node_modules/` into `.agents/`.
+ */
+function copyDotAgentsRuntimeDependencies(): void {
+  copy('src/shared/dotagents-sdk', 'dotagents-sdk');
+  const zodEntries = ['package.json', 'index.js', 'index.cjs', 'v3', 'v4', 'v4-mini', 'mini', 'locales'];
+  for (const destinationRoot of ['node_modules', 'modules']) {
+    for (const entry of zodEntries) {
+      copy(`node_modules/zod/${entry}`, `${destinationRoot}/zod/${entry}`);
+    }
+  }
 }
 
 /**

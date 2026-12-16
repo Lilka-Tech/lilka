@@ -1,5 +1,6 @@
 // nestjs-doctor-ignore-file architecture/no-circular-module-deps
 import { forwardRef, Module } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { getRepositoryToken, TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource, type Repository } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
@@ -35,6 +36,7 @@ import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { TaskCommentsModule } from '@/server/lilka/task-comments/task-comments.module';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { DotAgentsCapabilityService } from '@/server/lilka/tools/application/services/dotagents-capability.service';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
@@ -79,7 +81,6 @@ import { ConversationGenerationSubscribeGuardService } from './domain/services/c
 import { ConversationHistoryWindowService } from './domain/services/conversation-history-window.service';
 import { ConversationOrphanPrefixRecoveryService } from './domain/services/conversation-orphan-prefix-recovery.service';
 import { DotAgentsMemoryHookRuntime } from './domain/services/dotagents-memory-hook-runtime.service';
-import { DotAgentsMemoryTaskExecutorService } from './domain/services/dotagents-memory-task-executor.service';
 import { FallbackContinuationService } from './domain/services/fallback-continuation.service';
 import { FreeResourceReadinessService } from './domain/services/free-resource-readiness.service';
 import { GenerationRunHookDiagnosticsService } from './domain/services/generation-run-hook-diagnostics.service';
@@ -131,6 +132,7 @@ import { CommandAdapter } from './outbound/adapters/command.adapter';
 import { ConversationAdapter } from './outbound/adapters/conversation.adapter';
 import { ConversationCompactionRepositoryAdapter } from './outbound/adapters/conversation-compaction.repository.adapter';
 import { ConversationGenerationRunRepositoryAdapter } from './outbound/adapters/conversation-generation-run.repository.adapter';
+import { DotAgentsMemoryTaskExecutorService } from './outbound/adapters/dotagents-memory-task-executor.service';
 import { FileContentAdapter } from './outbound/adapters/file-content.adapter';
 import { GitHubCopilotStreamAdapter } from './outbound/adapters/github-copilot-stream.adapter';
 import { HookLifecycleActionExecutor } from './outbound/adapters/hook-lifecycle-action.executor';
@@ -248,8 +250,10 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
         memoryTasks: DotAgentsMemoryTaskExecutorService,
         tsHooks: DotAgentsTsHookExecutorService,
         contentStore: HookContentStore,
-      ) =>
-        new ScopedLifecycleSink(
+        moduleRef: ModuleRef,
+      ) => {
+        const PrivilegedHookCaps = new Set(['remote_admin', 'user_hooks']);
+        return new ScopedLifecycleSink(
           db,
           async (preferred) => {
             const user = await settings.getOrCreateDefault();
@@ -265,7 +269,21 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
           memoryTasks,
           tsHooks,
           (text) => contentStore.put(text),
-        ),
+          (capabilities, event) => {
+            const capService = moduleRef.get(DotAgentsCapabilityService, { strict: false });
+            if (!capService) return {};
+            const filtered = event.projectId ? capabilities.filter((cap) => !PrivilegedHookCaps.has(cap)) : [...capabilities];
+            return capService.build(filtered, {
+              projectId: event.projectId,
+              agentId: event.agentId,
+              agentName: event.agentName,
+              conversationId: event.conversationId,
+              taskId: event.taskId,
+              runId: event.runId,
+            });
+          },
+        );
+      },
       inject: [
         DataSource,
         UserSettingsContract,
@@ -278,6 +296,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
         DotAgentsMemoryTaskExecutorService,
         DotAgentsTsHookExecutorService,
         HookContentStore,
+        ModuleRef,
       ],
     },
     { provide: StableLifecycleSink, useExisting: ScopedLifecycleSink },

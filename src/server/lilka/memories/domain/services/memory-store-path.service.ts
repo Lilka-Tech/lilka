@@ -2,7 +2,7 @@ import { lstatSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
 import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents';
-import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
+import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
 import { MemoryBackendKind, MemoryStoreScopeType, type ResolveMemoryStoreInput } from '../memory-runtime.types';
 
 const MEMORY_BACKEND_DIRECTORY: Record<MemoryBackendKind, string> = {
@@ -10,19 +10,28 @@ const MEMORY_BACKEND_DIRECTORY: Record<MemoryBackendKind, string> = {
   [MemoryBackendKind.INVESTIGATIVE]: '',
 };
 
+function resolveConfiguredRoot(value: string | undefined, label: string): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  if (!isAbsolute(trimmed)) throw new Error(`${label} must be an absolute path`);
+  return resolve(trimmed);
+}
+
 @Injectable()
 export class MemoryStorePathService {
   private readonly userMemoryRoot: string;
-  private readonly projectMemoryRoot: string;
+  private readonly projectMemoryRoot: string | null;
 
   constructor(
-    @Optional() @Inject('LILKA_MEMORY_USER_ROOT') userMemoryRoot = process.env.LILKA_MEMORY_USER_ROOT?.trim() ||
-      join(resolveLilkaDataDirectory(), 'memory', 'users'),
-    @Optional() @Inject('LILKA_MEMORY_PROJECT_ROOT') projectMemoryRoot = process.env.LILKA_MEMORY_PROJECT_ROOT?.trim() ||
-      join(resolveLilkaDataDirectory(), 'memory', 'projects'),
+    @Optional() @Inject('LILKA_MEMORY_USER_ROOT') userMemoryRoot?: string,
+    @Optional() @Inject('LILKA_MEMORY_PROJECT_ROOT') projectMemoryRoot?: string,
   ) {
-    this.userMemoryRoot = resolve(userMemoryRoot);
-    this.projectMemoryRoot = resolve(projectMemoryRoot);
+    const explicitUserRoot = resolveConfiguredRoot(userMemoryRoot ?? process.env.LILKA_MEMORY_USER_ROOT, 'LILKA_MEMORY_USER_ROOT');
+    if (!explicitUserRoot && process.env.LILKA_AGENTS_HOME?.trim() && !isAbsolute(process.env.LILKA_AGENTS_HOME.trim())) {
+      throw new Error('LILKA_AGENTS_HOME must be an absolute path');
+    }
+    this.userMemoryRoot = explicitUserRoot ?? join(resolveDotAgentsUserRoot(), DOTAGENTS_LAYOUT.memoryDir);
+    this.projectMemoryRoot = resolveConfiguredRoot(projectMemoryRoot ?? process.env.LILKA_MEMORY_PROJECT_ROOT, 'LILKA_MEMORY_PROJECT_ROOT');
   }
 
   resolveDataDir(input: ResolveMemoryStoreInput): string {
@@ -42,7 +51,14 @@ export class MemoryStorePathService {
       throw new BadRequestException('Project memory requires an absolute configured local folder');
     }
 
-    return this.containedPath(this.projectMemoryRoot, input.scope.id, backendDirectory);
+    if (this.projectMemoryRoot) {
+      return this.containedPath(this.projectMemoryRoot, input.scope.id, backendDirectory);
+    }
+    const portableBase = project.portableRoot?.trim() || join(projectRoot, '.agents');
+    if (!isAbsolute(portableBase)) {
+      throw new BadRequestException('Project memory requires an absolute portable root');
+    }
+    return this.containedPath(resolve(portableBase), DOTAGENTS_LAYOUT.memoryDir, backendDirectory);
   }
 
   resolvePortableWikiRoot(input: ResolveMemoryStoreInput): string | null {

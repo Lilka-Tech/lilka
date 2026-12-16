@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import { ConflictException } from '@nestjs/common';
-import { AgencyRouter } from '@/server/lilka/agencies/inbound/routers/agency.router';
+import { LineRouter } from '@/server/lilka/agencies/inbound/routers/line.router';
 import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
 
 for (const [Router, method, useCase, resourceType] of [
   [AgentRouter, 'deleteAgent', 'deleteAgentUseCase', 'agent'],
-  [AgencyRouter, 'deleteAgency', 'deleteAgencyUseCase', 'agency'],
+  [LineRouter, 'deleteLine', 'deleteAgencyUseCase', 'agency'],
 ] as const) {
   describe(`${resourceType} deletion boundary`, () => {
     it('exposes a conflict with the blocking dependency instead of a generic server error', async () => {
@@ -74,10 +74,10 @@ describe('resource CRUD domain error boundaries', () => {
     const { KnowledgeLabsRouter } = await import('@/server/lilka/knowledge-labs/inbound/routers/knowledge-labs.router');
     for (const [Router, methods] of [
       [
-        AgencyRouter,
+        LineRouter,
         [
-          ['createAgency', 'createAgencyUseCase'],
-          ['updateAgency', 'updateAgencyUseCase'],
+          ['createLine', 'createAgencyUseCase'],
+          ['updateLine', 'updateAgencyUseCase'],
         ],
       ],
       [

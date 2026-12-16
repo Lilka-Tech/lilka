@@ -8,6 +8,7 @@ import {
   serializeMemoryPolicyConfig,
   withConsolidatedUntil,
 } from '@/server/shared/dotagents/dotagents-memory.schema';
+import { migrateDotAgentsPluralDirs } from '@/server/shared/dotagents/dotagents-plural-migration';
 import { DOTAGENTS_LAYOUT, toDotAgentsSlug } from '@/server/shared/dotagents/dotagents-slug';
 import { DotAgentsFileMutex } from './dotagents-file-mutex';
 
@@ -72,6 +73,7 @@ export class DotAgentsMemoryFilesService {
   constructor(private readonly mutex: DotAgentsFileMutex) {}
 
   async ensureLayout(scopeRoot: string): Promise<string> {
+    await migrateDotAgentsPluralDirs(scopeRoot);
     const root = memoryRoot(scopeRoot);
     await Promise.all([
       mkdir(join(root, DOTAGENTS_LAYOUT.factsDir), { recursive: true }),
@@ -90,6 +92,7 @@ export class DotAgentsMemoryFilesService {
   }
 
   async appendFact(input: { scopeRoot: string; text: string; userName?: string | null; now?: Date }): Promise<{ path: string; line: string }> {
+    await migrateDotAgentsPluralDirs(input.scopeRoot);
     const now = input.now ?? new Date();
     const path = join(memoryRoot(input.scopeRoot), DOTAGENTS_LAYOUT.factsDir, factFileName(now, input.userName));
     const line = formatFactLine(timeStamp(now), input.text);
@@ -101,6 +104,7 @@ export class DotAgentsMemoryFilesService {
   }
 
   async readFacts(scopeRoot: string, fileName: string): Promise<string> {
+    await migrateDotAgentsPluralDirs(scopeRoot);
     return readFile(join(memoryRoot(scopeRoot), DOTAGENTS_LAYOUT.factsDir, fileName), 'utf8').catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return '';
       throw error;
@@ -108,6 +112,7 @@ export class DotAgentsMemoryFilesService {
   }
 
   async listFactFiles(scopeRoot: string): Promise<string[]> {
+    await migrateDotAgentsPluralDirs(scopeRoot);
     const entries = await readdir(join(memoryRoot(scopeRoot), DOTAGENTS_LAYOUT.factsDir)).catch(() => []);
     return entries.filter((entry) => entry.endsWith('.md')).sort();
   }
@@ -117,6 +122,7 @@ export class DotAgentsMemoryFilesService {
   }
 
   async writeConsolidatedUntil(scopeRoot: string, fileName: string, time: string): Promise<void> {
+    await migrateDotAgentsPluralDirs(scopeRoot);
     const path = join(memoryRoot(scopeRoot), DOTAGENTS_LAYOUT.factsDir, fileName);
     await this.mutex.runExclusive(path, async () => {
       const source = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
@@ -128,6 +134,7 @@ export class DotAgentsMemoryFilesService {
   }
 
   async listDomains(scopeRoot: string): Promise<{ slug: string; hasOverview: boolean }[]> {
+    await migrateDotAgentsPluralDirs(scopeRoot);
     const root = join(memoryRoot(scopeRoot), DOTAGENTS_LAYOUT.domainsDir);
     const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
     const domains: { slug: string; hasOverview: boolean }[] = [];
@@ -142,6 +149,7 @@ export class DotAgentsMemoryFilesService {
   }
 
   async updateWorkHistory(scopeRoot: string, maxBytes: number, entry: string): Promise<{ path: string; bytes: number }> {
+    await migrateDotAgentsPluralDirs(scopeRoot);
     const path = join(scopeRoot, DOTAGENTS_LAYOUT.memoryWorkHistoryFile);
     return this.mutex.runExclusive(path, async () => {
       const source = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
@@ -156,6 +164,7 @@ export class DotAgentsMemoryFilesService {
   }
 
   async readWorkArtifacts(scopeRoot: string, slug: string): Promise<{ investigation: boolean; direction: boolean; tasks: boolean }> {
+    await migrateDotAgentsPluralDirs(scopeRoot);
     const directory = join(scopeRoot, DOTAGENTS_LAYOUT.memoryWorkDir, slug);
     const exists = (name: string) =>
       readFile(join(directory, name), 'utf8')
@@ -169,10 +178,11 @@ export class DotAgentsMemoryFilesService {
   }
 
   /**
-   * Lists the exact directory/file hierarchy inside `{scopeRoot}/memory/`
+   * Lists the exact directory/file hierarchy inside `{scopeRoot}/memories/`
    * without creating synthetic folders or virtual entries.
    */
   async listDirectoryTree(scopeRoot: string): Promise<{ root: string; entries: MemoryDirectoryEntry[] }> {
+    await migrateDotAgentsPluralDirs(scopeRoot);
     const root = resolve(memoryRoot(scopeRoot));
     const exists = await stat(root)
       .then((info) => info.isDirectory())
@@ -230,6 +240,7 @@ export class DotAgentsMemoryFilesService {
   }
 
   private async resolveSafeMemoryPath(scopeRoot: string, rawPath: string): Promise<{ absolutePath: string; normalized: string }> {
+    await migrateDotAgentsPluralDirs(scopeRoot);
     const trimmed = rawPath
       .trim()
       .replaceAll('\\', '/')
@@ -239,19 +250,42 @@ export class DotAgentsMemoryFilesService {
     }
     const segments = trimmed.split('/');
     if (segments.some((segment) => !segment || segment === '.' || segment === '..')) {
-      throw new BadRequestException('Memory path must stay within .agents/memory');
+      throw new BadRequestException('Memory path must stay within .agents/memories');
     }
     const base = resolve(memoryRoot(scopeRoot));
     const candidate = resolve(base, ...segments);
     const rel = relative(base, candidate);
     if (!rel || rel.startsWith('..') || isAbsolute(rel)) {
-      throw new BadRequestException('Memory path escapes .agents/memory');
+      throw new BadRequestException('Memory path escapes .agents/memories');
     }
-    // Check existing ancestors/targets for symlink escape
-    const baseCanonical = await realpath(base).catch(() => base);
-    const candidateCanonical = await realpath(candidate).catch(() => null);
-    if (candidateCanonical && candidateCanonical !== baseCanonical && !candidateCanonical.startsWith(`${baseCanonical}${sep}`)) {
-      throw new BadRequestException('Memory symlink escapes .agents/memory');
+    // Check existing ancestors/targets inside .agents/memories for symlink escape
+    // (resolving canonical base via nearest existing ancestor handles macOS /var -> /private/var).
+    const canonicalizePath = async (targetPath: string): Promise<string> => {
+      let current = resolve(targetPath);
+      while (true) {
+        const resolved = await realpath(current).catch(() => null);
+        if (resolved) {
+          const suffix = relative(current, targetPath);
+          return suffix ? resolve(resolved, suffix) : resolved;
+        }
+        const parent = dirname(current);
+        if (parent === current) return targetPath;
+        current = parent;
+      }
+    };
+    const baseCanonical = await canonicalizePath(base);
+    let checkPath = candidate;
+    while (checkPath !== base && checkPath.startsWith(`${base}${sep}`)) {
+      const resolvedCheck = await realpath(checkPath).catch(() => null);
+      if (resolvedCheck) {
+        if (resolvedCheck !== baseCanonical && !resolvedCheck.startsWith(`${baseCanonical}${sep}`)) {
+          throw new BadRequestException('Memory symlink escapes .agents/memories');
+        }
+        break;
+      }
+      const parent = dirname(checkPath);
+      if (parent === checkPath) break;
+      checkPath = parent;
     }
     return { absolutePath: candidate, normalized: segments.join('/') };
   }

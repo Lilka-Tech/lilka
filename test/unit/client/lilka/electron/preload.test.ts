@@ -196,12 +196,15 @@ describe('Electron Preload Script', () => {
         'localServerUrl',
         'onAutoUpdateState',
         'onWorkBrowserAgentActivity',
+        'onWorkBrowserAgentCloseTab',
+        'onWorkBrowserAgentEnsurePanel',
         'onWorkBrowserAgentFocusTab',
         'onWorkBrowserAgentOpenTab',
         'onWorkBrowserGuestProtection',
         'onWorkBrowserOpenUrl',
         'openExternal',
         'openPath',
+        'openWorkBrowserDevTools',
         'platform',
         'platformApiOrigin',
         'registerWorkBrowserTab',
@@ -215,6 +218,7 @@ describe('Electron Preload Script', () => {
         'unregisterWorkBrowserTab',
         'updateAutoUpdatePreferences',
         'updateWorkBrowserTab',
+        'workBrowserProfile',
         'workBrowserWebviewPreloadPath',
       ]);
     });

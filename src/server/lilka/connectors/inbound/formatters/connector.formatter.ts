@@ -10,9 +10,9 @@ export class ConnectorFormatter {
       displayName: entity.displayName,
       authMethod: entity.authMethod,
       status: entity.status,
-      accountLabel: entity.accountLabel,
-      providerConfig: entity.providerConfig,
-      oauthConnectionId: entity.oauthConnectionId,
+      accountLabel: entity.accountLabel ?? undefined,
+      providerConfig: entity.providerConfig ?? undefined,
+      oauthConnectionId: entity.oauthConnectionId ?? undefined,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
     };

@@ -81,9 +81,14 @@ export function createDefaultWorkBrowserTabs(projectId: string, fallbackUrl: str
   return { tabs: [tab], activeTabId: tab.id };
 }
 
-export function createWorkBrowserTab(url: string, title?: string): WorkBrowserTab | null {
+export function createWorkBrowserTab(url: string, title?: string, explicitId?: string): WorkBrowserTab | null {
   const normalized = normalizeWorkBrowserUrl(url);
   if (!normalized) return null;
   const trimmedTitle = title?.trim();
-  return { id: newTabId(), url: normalized, title: trimmedTitle && trimmedTitle.length > 0 ? trimmedTitle : normalized };
+  const cleanId = explicitId?.trim();
+  return {
+    id: cleanId && cleanId.length > 0 ? cleanId : newTabId(),
+    url: normalized,
+    title: trimmedTitle && trimmedTitle.length > 0 ? trimmedTitle : normalized,
+  };
 }

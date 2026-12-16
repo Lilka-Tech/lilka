@@ -24,7 +24,7 @@ const spec = (slug: string, description: string, properties: Record<string, unkn
 export const MEMORY_ENGINE_TOOL_SPECS: readonly MemoryEngineToolSpec[] = [
   spec(
     'configure_chronicle_runtime',
-    'Configure the Chronicle Curation model for the captured account and active project/user scope. Does not enable capture or Chronicles and never edits the native agency. Requires a tool-capable model; null removes a disabled binding.',
+    'Configure the Chronicle Curation model for the captured account and active project/user scope. Does not enable capture or Chronicles and never edits the native line. Requires a tool-capable model; null removes a disabled binding.',
     { modelId: { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] } },
     ['modelId'],
   ),

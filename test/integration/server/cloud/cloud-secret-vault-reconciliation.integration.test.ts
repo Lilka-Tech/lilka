@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'bun:test';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -11,8 +11,9 @@ import { SecretVaultJournalService } from '@/server/api/shared/secrets/secret-va
 import { CloudAuditEventEntity } from '@/server/apps/coding-agents/cloud/domain/entities/operations.entity';
 import { SecretBindingEntity, SecretMetadataEntity } from '@/server/apps/coding-agents/cloud/domain/entities/secret-metadata.entity';
 import { SecretManagementService } from '@/server/apps/coding-agents/cloud/domain/services/secret-management.service';
+import { createPostgresDataSource, requireOrSkipPostgresDescribe, resolvePostgresUrl } from '../../../harnesses/postgres.harness';
 
-const suite = process.env.DATABASE_URL ? describe : describe.skip;
+const suite = requireOrSkipPostgresDescribe();
 suite('PostgreSQL durable cloud vault reconciliation (isolated schema + encrypted files)', () => {
   let db: DataSource;
   let other: DataSource;
@@ -29,7 +30,7 @@ suite('PostgreSQL durable cloud vault reconciliation (isolated schema + encrypte
   const open = (synchronize = false) =>
     new DataSource({
       type: 'postgres',
-      url: process.env.DATABASE_URL,
+      url: resolvePostgresUrl()!,
       ssl: false,
       uuidExtension: 'pgcrypto',
       schema,
@@ -52,7 +53,7 @@ suite('PostgreSQL durable cloud vault reconciliation (isolated schema + encrypte
   };
   beforeAll(async () => {
     root = await mkdtemp(path.join(tmpdir(), 'lilka-cloud-vault-journal-'));
-    admin = await new DataSource({ type: 'postgres', url: process.env.DATABASE_URL }).initialize();
+    admin = await createPostgresDataSource();
     await admin.query(`CREATE SCHEMA ${schema}`);
     db = await open(true);
     other = await open();

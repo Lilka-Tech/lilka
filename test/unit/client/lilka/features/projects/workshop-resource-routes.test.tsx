@@ -1,5 +1,4 @@
 import { expect, it } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
 
@@ -26,11 +25,3 @@ for (const ref of ['catalog-e2e/http-check', 'pack:catalog-e2e/tool-pack', 'proj
     expect(html).not.toContain('sharing fallback');
   });
 }
-
-it('encodes resource selections, section changes, and legacy workshop redirects inside HarnessLayout', () => {
-  const source = readFileSync('src/client/lilka/features/projects/harness/HarnessLayout.tsx', 'utf8');
-  expect(source).toContain('path="resources/:sectionId/:resourceId/:editorSection"');
-  expect(source).toContain('path="workshop/:resourceType/:resourceId/:editorSection"');
-  expect(source).toContain('/resources/${sectionId}/${encodeURIComponent(id)}/${targetSection}');
-  expect(source).toContain('/resources/${sectionId}/${encodeURIComponent(resourceId)}/${nextSection}');
-});

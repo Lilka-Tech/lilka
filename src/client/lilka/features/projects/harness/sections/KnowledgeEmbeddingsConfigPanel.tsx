@@ -9,6 +9,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { type ModelListItem, providerDisplayName } from '@/client/lilka/features/console/modelPresentation';
 import { projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 /**
@@ -92,8 +93,8 @@ export function KnowledgeEmbeddingsConfigPanel() {
   return (
     <EditorialPanel
       eyebrow="RAG Híbrido · sqlite-vec + FTS5"
-      title="Modelo de Embeddings"
-      description="Escolha um modelo da categoria Embeddings cadastrado em Console › Models. Sem modelo selecionado, a busca usa apenas FTS5 lexical."
+      title={uiText('knowledge.embeddings.title')}
+      description={uiText('knowledge.embeddings.description')}
       badge={
         currentVector ? (
           <Chip tone="ok" className="lk-mono">
@@ -108,8 +109,8 @@ export function KnowledgeEmbeddingsConfigPanel() {
     >
       <div className={editorialStyles.grid2}>
         <FormSelect
-          label="Modelo de embeddings"
-          aria-label="Modelo de embeddings para Knowledge Labs"
+          label={uiText('knowledge.embeddings.modelLabel')}
+          aria-label={uiText('knowledge.embeddings.modelAria')}
           helperText={
             embeddingModels.length === 0
               ? 'Nenhum modelo de embeddings cadastrado. Adicione um em Console › Models › Embeddings.'
@@ -124,7 +125,7 @@ export function KnowledgeEmbeddingsConfigPanel() {
             setCredentialId('');
           }}
         >
-          <option value="">Desativado (somente busca lexical FTS5)</option>
+          <option value="">{uiText('knowledge.embeddings.disabledOption')}</option>
           {embeddingModels.map((model) => (
             <option key={model.id} value={model.id}>
               {`${providerDisplayName(model.provider?.name)} / ${model.name}`}
@@ -134,8 +135,8 @@ export function KnowledgeEmbeddingsConfigPanel() {
 
         {providerCredentials.length > 0 ? (
           <FormSelect
-            label="Credencial do provider"
-            aria-label="Credencial do provider de embeddings"
+            label={uiText('knowledge.embeddings.credentialLabel')}
+            aria-label={uiText('knowledge.embeddings.credentialAria')}
             value={credentialId}
             disabled={updateMutation.isPending}
             onChange={(event) => {
@@ -143,7 +144,7 @@ export function KnowledgeEmbeddingsConfigPanel() {
               setCredentialId(event.target.value);
             }}
           >
-            <option value="">Chave principal do provider</option>
+            <option value="">{uiText('knowledge.embeddings.primaryKeyOption')}</option>
             {providerCredentials.map((cred) => (
               <option key={cred.id} value={cred.id}>
                 {cred.name}
@@ -161,7 +162,7 @@ export function KnowledgeEmbeddingsConfigPanel() {
           <Icon name="Refresh" size="sm" /> {testMutation.isPending ? 'Testando…' : 'Testar conexão'}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={() => navigate(projectsHubPath('console', 'models'))}>
-          <Icon name="Model" size="sm" /> Catálogo em Console › Models
+          <Icon name="Model" size="sm" /> {uiText('knowledge.embeddings.catalogLink')}
         </Button>
       </Inline>
 

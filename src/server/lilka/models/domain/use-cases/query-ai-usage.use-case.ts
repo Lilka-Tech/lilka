@@ -149,7 +149,7 @@ export class QueryAiUsageUseCase {
 
       const isHome = Boolean(row.projectLocalFolderPath && isHomeProjectPath(row.projectLocalFolderPath));
       const projectKey = row.projectId ?? UNASSIGNED_KEY;
-      const projectName = row.projectName?.trim() || (row.projectId ? `Projeto ${row.projectId.slice(0, 8)}` : 'Home / Sem projeto');
+      const projectName = row.projectName?.trim() || (row.projectId ? `Projeto ${row.projectId.slice(0, 8)}` : 'Lil K-agent');
 
       const providerName = row.providerName ?? (row.providerKind === 'acp' ? 'ACP' : '—');
       const providerKey = row.providerId ?? `kind:${row.providerKind ?? 'unknown'}`;

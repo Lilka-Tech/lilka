@@ -139,7 +139,7 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
     return installed;
   }
 
-  if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && (item.type === 'agent' || item.type === 'agency')) {
+  if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && (item.type === 'agent' || item.type === 'line')) {
     const entry = await dispatch.downloadPackage({
       id: item.marketplaceCatalogId,
       version: item.marketplaceCatalogVersion,

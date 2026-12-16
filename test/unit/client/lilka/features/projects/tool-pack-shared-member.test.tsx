@@ -1,40 +1,85 @@
 import { expect, it, mock } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+const inertMutation = { useMutation: () => ({ mutate: () => undefined, isPending: false }) };
+
+mock.module('@/client/lilka/contexts/ThemeContext', () => ({
+  useTheme: () => ({ effectiveTheme: 'dark', colorTheme: null, themeTokens: {} }),
+}));
+
 mock.module('@/client/lilka/service', () => ({
   trpc: {
-    useUtils: () => ({ customToolRouter: { list: { invalidate: () => undefined } } }),
-    customToolRouter: {
-      list: {
+    useUtils: () => ({
+      toolRouter: {
+        listScopedTools: { invalidate: () => undefined },
+        listGlobalToolCatalog: { invalidate: () => undefined },
+        listProjectTools: { invalidate: () => undefined },
+        listOfficialPacks: { invalidate: () => undefined },
+        queryTools: { invalidate: () => undefined },
+        queryCapabilityCatalog: { invalidate: () => undefined },
+      },
+      toolGroupRouter: { queryToolGroups: { invalidate: () => undefined } },
+      customToolRouter: { list: { invalidate: () => undefined } },
+    }),
+    toolRouter: {
+      listScopedTools: {
         useQuery: () => ({
+          isLoading: false,
           data: {
             packs: [
               {
-                ref: 'pack/shared',
-                name: 'Shared pack',
-                version: '1.0.0',
-                status: 'ready',
-                digest: 'abc',
-                artifact: { tools: [{ ref: 'standalone/member' }] },
+                scope: 'project',
+                slug: 'shared',
+                absolutePath: '/tmp/project/.agents/tools/shared/index.ts',
+                source: "export default { name: 'Shared pack', tools: [] };\n",
+                definition: { name: 'Shared pack', description: 'Pack description' },
               },
             ],
             tools: [
-              { id: 'shared', ref: 'standalone/member', packRef: null, name: 'Reused standalone', runtimeName: 'reused', status: 'ready' },
-              { id: 'owned', ref: 'owned/member', packRef: 'pack/shared', name: 'Owned member', runtimeName: 'owned', status: 'ready' },
-              { id: 'unrelated', ref: 'other/member', packRef: null, name: 'Unrelated tool', runtimeName: 'other', status: 'ready' },
+              {
+                scope: 'project',
+                packSlug: 'shared',
+                slug: 'reused-standalone',
+                linkKind: 'reexport',
+                definition: { name: 'Reused standalone', runtime: 'sandbox', description: 'Re-exported tool' },
+              },
+              {
+                scope: 'project',
+                packSlug: 'shared',
+                slug: 'owned-member',
+                linkKind: 'local',
+                definition: { name: 'Owned member', runtime: 'sandbox', description: 'Owned tool' },
+              },
+              {
+                scope: 'project',
+                packSlug: 'other',
+                slug: 'unrelated-tool',
+                linkKind: 'local',
+                definition: { name: 'Unrelated tool', runtime: 'sandbox', description: 'Other pack' },
+              },
             ],
           },
         }),
       },
-      savePack: { useMutation: () => ({ mutate: () => undefined }) },
-      setEnabled: { useMutation: () => ({ mutate: () => undefined }) },
+      saveToolPackSource: inertMutation,
+      linkGlobalPack: inertMutation,
+      deleteToolPack: inertMutation,
     },
   },
 }));
+
 const { ToolPackEditorShell } = await import('@/client/lilka/features/workshop/editors/tools/ToolPackEditorShell');
-it('shows reused declared members without requiring exclusive pack ownership', () => {
-  const html = renderToStaticMarkup(<ToolPackEditorShell packRef="pack/shared" projectId="p" toast={{ showSuccess() {}, showError() {} }} />);
+
+it('shows owned and re-exported members of a .agents tool pack without unrelated tools', () => {
+  const html = renderToStaticMarkup(<ToolPackEditorShell packRef="dotpack:project:shared" projectId="p" toast={{ showSuccess() {}, showError() {} }} />);
+  expect(html).toContain('Shared pack');
   expect(html).toContain('Reused standalone');
+  expect(html).toContain('re-export');
   expect(html).toContain('Owned member');
   expect(html).not.toContain('Unrelated tool');
+});
+
+it('reports non-dotagents pack refs as missing from .agents/tools', () => {
+  const html = renderToStaticMarkup(<ToolPackEditorShell packRef="pack/legacy" projectId="p" toast={{ showSuccess() {}, showError() {} }} />);
+  expect(html).toContain('.agents/tools/');
 });

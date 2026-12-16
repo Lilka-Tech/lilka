@@ -37,7 +37,7 @@ type HarnessGeneralContentProps = {
 export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGeneralContentProps) {
   const utils = trpc.useUtils();
   const navigate = useNavigate();
-  const { projectId, project, refetch } = useActiveProject();
+  const { projectId, project, refetch, isHarnessSyncing, harnessSyncError } = useActiveProject();
   const fieldPrefix = `proj-config-${useId().replace(/:/g, '')}`;
 
   const [name, setName] = useState('');
@@ -125,14 +125,6 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
 
   const requiredAcps = harnessStatus.data?.reconciliation?.acpBindings ?? [];
   const hasUnboundAcp = requiredAcps.some((item) => !item.localId);
-  const ensureSharingFromDisk = trpc.harnessRouter.ensureSharingFromDisk.useMutation({
-    onSuccess: async () => {
-      await harnessStatus.refetch();
-      refetch();
-    },
-  });
-  const { mutate: ensureSharingFromDiskMutate, isPending: isEnsureSharingPending } = ensureSharingFromDisk;
-  const ensureSharingAttemptedRef = useRef<string | null>(null);
   const [harnessRepoPath, setHarnessRepoPath] = useState('');
   const [harnessRepoPickerOpen, setHarnessRepoPickerOpen] = useState(false);
   const setHarnessRepository = trpc.harnessRouter.setHarnessRepository.useMutation({
@@ -146,20 +138,6 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   useEffect(() => {
     setHarnessRepoPath(project?.harnessRepositoryPath ?? '');
   }, [project?.harnessRepositoryPath]);
-
-  useEffect(() => {
-    if (!projectId) return;
-    ensureSharingAttemptedRef.current = null;
-  }, [projectId]);
-
-  useEffect(() => {
-    if (!projectId || !project || project.workspaceKind === 'home') return;
-    if (!project.localFolderPath?.trim() && !project.harnessRepositoryPath?.trim()) return;
-    if (project.harnessSharingEnabled && project.harnessAdoptionStatus === 'adopted') return;
-    if (ensureSharingAttemptedRef.current === projectId || isEnsureSharingPending) return;
-    ensureSharingAttemptedRef.current = projectId;
-    ensureSharingFromDiskMutate({ projectId });
-  }, [projectId, project, isEnsureSharingPending, ensureSharingFromDiskMutate]);
 
   const saveStatus: FormSaveStatus = updateMutation.isPending
     ? 'saving'
@@ -298,7 +276,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
         description={uiText('harness.general.identity.description')}
         badge={
           <Chip tone={isHomeProject ? 'accent' : 'default'}>
-            {isHomeProject ? 'Home (~/.agents)' : project.workspaceKind === 'repository_container' ? 'Multi-repo' : 'Workspace local'}
+            {isHomeProject ? 'Lil K-agent (~/.agents)' : project.workspaceKind === 'repository_container' ? 'Multi-repo' : 'Workspace local'}
           </Chip>
         }
       >
@@ -407,19 +385,19 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
         <EditorialPanel
           eyebrow="DotAgents"
           title={uiText('harness.general.controlFolder.title')}
-          description="A sincronização com .agents é sempre ativa. Escolha uma pasta dedicada como raiz .agents do projeto e gerencie subprojetos de memória e skills."
+          description={uiText('harness.general.dotagentsSyncDescription')}
           badge={
             <Inline gap={6} align="center">
-              <Chip tone="ok">Sync ativo</Chip>
+              <Chip tone="ok">{uiText('harness.general.syncActiveBadge')}</Chip>
               <Chip tone={project.harnessRepositoryPath ? 'ok' : 'default'}>{project.harnessRepositoryPath ? 'Pasta dedicada' : 'Padrão (.agents)'}</Chip>
             </Inline>
           }
         >
-          {ensureSharingFromDisk.isPending ? <InlineStatus compact>{uiText('components.validating.a82d53')}</InlineStatus> : null}
+          {isHarnessSyncing ? <InlineStatus compact>{uiText('components.validating.a82d53')}</InlineStatus> : null}
 
-          {ensureSharingFromDisk.isError ? (
+          {harnessSyncError ? (
             <InlineStatus tone="error" compact role="alert">
-              {ensureSharingFromDisk.error?.message ?? uiText('projects.could.not.verify.harness.6d4170')}
+              {harnessSyncError}
             </InlineStatus>
           ) : null}
 
@@ -543,7 +521,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                 </div>
                 <Text as="p" size={12} tone="muted" leading={1.5} className={styles.marginless}>
                   {uiText('harness.general.subprojects.help.prefix')}
-                  <code>.agents/memory/</code>
+                  <code>{'.agents/memories/'}</code>
                   {uiText('harness.general.subprojects.help.andSkills')} <code>{uiText('paths.skills')}</code> {uiText('harness.general.subprojects.help.in')}{' '}
                   <code>{uiText('paths.subprojectAgents')}</code>
                   {uiText('harness.general.subprojects.help.trailing')}

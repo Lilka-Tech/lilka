@@ -49,7 +49,8 @@ export function InlinePopover({ ariaLabel, trigger, children }: InlinePopoverPro
     const trigger = triggerRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
-    const left = Math.max(8, rect.left);
+    const maxLeft = Math.max(8, window.innerWidth - 228);
+    const left = Math.max(8, Math.min(rect.left, maxLeft));
     // Choose the side with more room so the menu stays on-screen regardless of
     // whether the trigger sits at the bottom bar or the top titlebar. When the
     // space below the trigger is enough (or larger than above), open downward.
@@ -353,7 +354,7 @@ export function PopoverActionItem({ icon, label, onClick, disabled = false }: { 
 // ─── Bar helpers ─────────────────────────────────────────────────────────────────
 
 /** Inline segment button that opens a popover; mirrors Zed's status-line entries. */
-function BarSegment({
+export function BarSegment({
   icon,
   label,
   triggerRef,

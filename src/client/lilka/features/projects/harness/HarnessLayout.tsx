@@ -13,6 +13,7 @@ import { HarnessSectionExplorer } from './HarnessSectionExplorer';
 import { getSectionsForCategory, HARNESS_SECTIONS, type HarnessCategory, type HarnessSectionDef } from './harness.types';
 import { HarnessAgenciesContent } from './sections/HarnessAgenciesContent';
 import { HarnessAgentsContent } from './sections/HarnessAgentsContent';
+import { HarnessBrowserContent } from './sections/HarnessBrowserContent';
 import { HarnessCommandsContent } from './sections/HarnessCommandsContent';
 import { HarnessConversationsContent } from './sections/HarnessConversationsContent';
 import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
@@ -248,7 +249,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   tasks: uiText('projects.completed.and.archived.tasks.from.this.project.s.harness.a1b2d4'),
   conversations: uiText('projects.broker.and.cowork.conversation.history.using.this.project.s.860673'),
   commands: uiText('projects.commands.available.to.agents.and.automations.in.this.project.434c79'),
-  memories: 'Memória principal (memory.md) e demais memórias em .agents/memory/.',
+  memories: 'Memória principal (memory.md) e demais memórias em .agents/memories/.',
   skills: 'Skills do projeto e subprojetos (.agents/skills/), com SKILL.md, scripts e tool.yaml.',
   tools: 'Tools declarativas instaladas em ~/.agents/tools/ (Global) e .agents/tools/ (Projeto), agrupadas por pack.',
   knowledge: uiText('projects.knowledge.labs.owned.by.this.project.312315'),
@@ -257,6 +258,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   triggers: uiText('projects.automations.and.triggers.configured.for.the.project.ed8e61'),
   improvements: uiText('projects.improvement.manager.proposals.automatic.approval.and.scheduling.through.self.346bdf'),
   general: uiText('projects.project.name.local.folder.and.general.settings.a8cdec'),
+  browser: uiText('browser.profile.sectionDescription'),
   hooks: 'Pacotes de hooks TypeScript (.agents/hooks/) atribuíveis a cada agente do projeto.',
 };
 
@@ -330,6 +332,8 @@ function renderSectionContent(sectionId: string, resourceRoute: HarnessResourceR
       return <HarnessTriggersContent />;
     case 'improvements':
       return <HarnessImprovementsContent />;
+    case 'browser':
+      return <HarnessBrowserContent />;
     case 'general':
       return null;
     case 'behaviors':

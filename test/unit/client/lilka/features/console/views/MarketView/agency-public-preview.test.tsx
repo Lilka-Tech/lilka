@@ -1,12 +1,12 @@
 import { expect, it } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AgencyPublicWorkflow } from '@/client/lilka/features/console/views/MarketView/AgencyPublicPreviewPanel';
-import { agencyPublicPreview } from '@/server/lilka/marketplace-catalog/domain/agency-public-preview';
+import { linePublicPreview } from '@/server/lilka/marketplace-catalog/domain/agency-public-preview';
 
 it('renders distinct declared workflows and keeps prompts and secrets out of the preview contract', () => {
-  const first = agencyPublicPreview({
-    type: 'agency',
-    agency: {
+  const first = linePublicPreview({
+    type: 'line',
+    line: {
       description: 'Publish a brief',
       outputFormat: 'md',
       steps: [
@@ -17,9 +17,9 @@ it('renders distinct declared workflows and keeps prompts and secrets out of the
     },
     agents: [{ name: 'Researcher', systemPrompt: 'PRIVATE_PROMPT_7391', apiKey: 'PRIVATE_KEY_7391', toolRefs: ['web-search'] }],
   });
-  const second = agencyPublicPreview({
-    type: 'agency',
-    agency: { steps: [{ name: 'Plan' }, { name: 'Implement', order: 1 }, { name: 'Review', order: 2, returnToStepRef: 'Plan' }] },
+  const second = linePublicPreview({
+    type: 'line',
+    line: { steps: [{ name: 'Plan' }, { name: 'Implement', order: 1 }, { name: 'Review', order: 2, returnToStepRef: 'Plan' }] },
   });
   const html = renderToStaticMarkup(<AgencyPublicWorkflow preview={first} />);
   const other = renderToStaticMarkup(<AgencyPublicWorkflow preview={second} />);
@@ -37,12 +37,12 @@ it('renders distinct declared workflows and keeps prompts and secrets out of the
 });
 
 it('does not invent a flow for missing metadata and limits deeply nested packages', () => {
-  const empty = agencyPublicPreview({ type: 'agency' });
+  const empty = linePublicPreview({ type: 'line' });
   expect(empty.steps).toEqual([]);
   expect(empty.example).toBeNull();
   expect(renderToStaticMarkup(<AgencyPublicWorkflow preview={empty} />)).toContain('No illustrative workflow was generated');
-  const large = agencyPublicPreview({ type: 'agency', agency: { steps: Array.from({ length: 101 }, (_, n) => ({ name: `Step ${n}` })) } });
+  const large = linePublicPreview({ type: 'line', line: { steps: Array.from({ length: 101 }, (_, n) => ({ name: `Step ${n}` })) } });
   expect(large.steps).toHaveLength(100);
   expect(large.truncated).toBe(true);
-  expect(() => agencyPublicPreview({ type: 'agent' })).toThrow('não é uma agência');
+  expect(() => linePublicPreview({ type: 'agent' })).toThrow('não é uma line');
 });

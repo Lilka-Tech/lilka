@@ -142,6 +142,7 @@ export function HomePage() {
           hideContextNav
           openInLocalDraft
           homeMode
+          defaultDraftTitle={showOnboardingThread || hasNoHomeConversations ? 'Welcome to Lilka' : undefined}
           onInterceptFirstSend={handleInterceptFirstSend}
           onReadyDraftSender={handleReadyDraftSender}
           onResetEmptyOverride={handleResetEmptyOverride}

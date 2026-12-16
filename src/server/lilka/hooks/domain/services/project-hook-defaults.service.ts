@@ -37,6 +37,64 @@ export class ProjectHookDefaultsService {
     await this.ensureForLilkagent(agentId, projectId);
   }
 
+  /** Ensures safe global-scope defaults for the single global `lilkagent` (`projectId === null`). */
+  async ensureForGlobalLilkagent(agentId: string): Promise<void> {
+    await this.ensureSchema();
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      await this.ensureDefinition(manager, {
+        sourceKind: 'lilkagent-memory-extraction-user-v2',
+        sourceId: agentId,
+        ownerType: 'agent',
+        ownerId: agentId,
+        enabled: true,
+        order: 5,
+        event: 'agent_message_after',
+        actionKind: 'transform',
+        referenceId: 'memory-extraction',
+        config: { scope: 'user' },
+        condition: LILKAGENT_MEMORY_EXTRACTION_CONDITION,
+      });
+      await this.ensureCompressionHook(manager, agentId, 'lilkagent-compression-default', 'context_compression_before');
+      await this.ensureCompressionHook(manager, agentId, 'lilkagent-compression-limit-default', 'context_limit_reached');
+      await this.ensureDefinition(manager, {
+        sourceKind: 'lilkagent-conversation-title-v2',
+        sourceId: agentId,
+        ownerType: 'agent',
+        ownerId: agentId,
+        enabled: true,
+        order: 50,
+        event: 'session_end',
+        actionKind: 'agent',
+        referenceId: CONVERSATION_TITLER_AGENT_ID,
+        config: {
+          inputTemplate: CONVERSATION_TITLE_HOOK_PROMPT,
+          engineSource: 'conversation',
+          memoryScope: 'none',
+          timeoutMs: 120_000,
+        },
+        condition: { op: 'eq', path: 'trigger.kind', value: 'conversation' },
+      });
+      await this.ensureDefinition(manager, {
+        sourceKind: 'lilkagent-user-improvement-default',
+        sourceId: agentId,
+        ownerType: 'agent',
+        ownerId: agentId,
+        enabled: true,
+        order: 56,
+        event: 'session_end',
+        actionKind: 'agent',
+        referenceId: IMPROVEMENT_MANAGER_AGENT_ID,
+        config: {
+          inputTemplate: LILKAGENT_USER_IMPROVEMENT_HOOK_PROMPT,
+          engineSource: 'conversation',
+          memoryScope: 'user',
+          timeoutMs: 120_000,
+        },
+        condition: LILKAGENT_USER_IMPROVEMENT_CONDITION,
+      });
+    });
+  }
+
   async ensureForLilkagent(agentId: string, _projectId: string): Promise<void> {
     await this.ensureSchema();
     await runSerializedTransaction(this.dataSource, async (manager) => {
@@ -309,7 +367,12 @@ export class ProjectHookDefaultsService {
       condition: null,
       revision: 1,
       config: this.buildActionConfig(actionId, input),
-      failurePolicy: { kind: input.sourceKind === 'lilkagent-conversation-title-v2' || input.actionKind !== 'agent' ? 'continue' : 'stop' },
+      failurePolicy: {
+        kind:
+          input.sourceKind === 'lilkagent-conversation-title-v2' || input.sourceKind === 'lilkagent-user-improvement-default' || input.actionKind !== 'agent'
+            ? 'continue'
+            : 'stop',
+      },
     } as never);
   }
 

@@ -79,8 +79,7 @@ export function prepareFreePublication(input: PublishFreePackageInput): { files:
     throw new BadRequestException('Package type/version does not match the publication.');
   if (input.type === 'agent' && (!manifest.agent || typeof manifest.agent !== 'object'))
     throw new BadRequestException('Agent package requires an agent definition.');
-  if (input.type === 'agency' && (!manifest.agency || typeof manifest.agency !== 'object'))
-    throw new BadRequestException('Agency package requires an agency definition.');
+  if (input.type === 'line' && (!manifest.line || typeof manifest.line !== 'object')) throw new BadRequestException('Line package requires a line definition.');
   if (input.type === 'skill' && !seen.has('SKILL.md')) throw new BadRequestException('Skill package requires SKILL.md at its root.');
   if (input.type === 'theme' && (!manifest.tokens || typeof manifest.tokens !== 'object')) throw new BadRequestException('Theme package requires tokens.');
   if (input.type === 'iconTheme' && (!manifest.definition || typeof manifest.definition !== 'object'))

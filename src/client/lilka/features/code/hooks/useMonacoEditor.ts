@@ -15,6 +15,7 @@ import {
   type WorkbenchThemeMode,
 } from '@/client/lilka/features/appearance/workbenchTheme';
 import { t as uiText } from '@/client/lilka/i18n';
+import { attachMonacoSelectionComment } from '../utils/attachMonacoSelectionComment';
 import { monacoModelPath, monacoPublicFilePath, originalModelPath } from '../utils/monacoModelIdentity';
 
 self.MonacoEnvironment = {
@@ -214,6 +215,13 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
       optionsRef.current.onCursorChange?.(e.position.lineNumber, e.position.column);
     });
 
+    const selectionCommentBridge = attachMonacoSelectionComment(editor, (model) => {
+      const path = originalModelPath(modelsRef.current, model);
+      if (!path) return null;
+      const publicPath = monacoPublicFilePath(path);
+      return { id: `monaco:${instanceId}:${publicPath}`, sourceLabel: publicPath };
+    });
+
     editor.addAction({
       id: 'add-to-chat',
       label: uiText('code.add.selection.to.chat.ai.2e3bfa'),
@@ -221,6 +229,7 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
       contextMenuGroupId: 'navigation',
       contextMenuOrder: 1.5,
       run: (ed) => {
+        if (selectionCommentBridge.openForCurrentSelection()) return;
         const selection = ed.getSelection();
         const model = ed.getModel();
         if (selection && model) {
@@ -243,13 +252,14 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
     setIsReady(true);
 
     return () => {
+      selectionCommentBridge.dispose();
       cursorChangeDisposable?.dispose();
       editorRef.current = null;
       editor.dispose();
       for (const model of modelsRef.current.values()) model.dispose();
       modelsRef.current.clear();
     };
-  }, []);
+  }, [instanceId]);
 
   useEffect(() => {
     const editor = editorRef.current;

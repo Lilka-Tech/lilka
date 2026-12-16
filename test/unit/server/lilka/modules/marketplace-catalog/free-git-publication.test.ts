@@ -31,8 +31,8 @@ function input(type = 'agent') {
               : {}),
             ...(type === 'agent'
               ? { agent: { name: 'Smoke', systemPrompt: 'A user prompt.' } }
-              : type === 'agency'
-                ? { agency: { name: 'Smoke', steps: [] }, agents: [] }
+              : type === 'line'
+                ? { line: { name: 'Smoke', steps: [] }, agents: [] }
                 : type === 'theme'
                   ? { tokens: { '--lk-bg': '#abcdef' } }
                   : type === 'iconTheme'
@@ -119,7 +119,7 @@ class FakeGithub {
 }
 
 describe('free Git publication', () => {
-  for (const type of ['agent', 'agency', 'skill', 'theme', 'iconTheme', 'plugin', 'tool', 'toolPack']) {
+  for (const type of ['agent', 'line', 'skill', 'theme', 'iconTheme', 'plugin', 'tool', 'toolPack']) {
     it(`${type}: publishes payload only to author and reference only to catalog, with repeat idempotence`, async () => {
       const gh = new FakeGithub();
       const publisher = new FreeGitPublicationService(gh as GhGithubClient);

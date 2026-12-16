@@ -93,18 +93,34 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
       throw new InternalServerErrorException(`MCP ${mcpId} is not connected`);
     }
 
-    const result = await client.callTool(
-      {
-        name: sourceName,
-        arguments: args,
-      },
-      undefined,
-      { signal: abortSignal },
-    );
+    const callTimeoutMs = 120_000;
+    const timeoutController = new AbortController();
+    const forwardAbort = () => timeoutController.abort(abortSignal?.reason);
+    if (abortSignal?.aborted) timeoutController.abort(abortSignal.reason);
+    else abortSignal?.addEventListener('abort', forwardAbort, { once: true });
+    const timer = setTimeout(() => timeoutController.abort(new Error(`MCP tool "${sourceName}" timed out after ${callTimeoutMs}ms`)), callTimeoutMs);
+
+    let result: Awaited<ReturnType<typeof client.callTool>>;
+    try {
+      result = await client.callTool(
+        {
+          name: sourceName,
+          arguments: args,
+        },
+        undefined,
+        { signal: timeoutController.signal },
+      );
+    } finally {
+      clearTimeout(timer);
+      abortSignal?.removeEventListener('abort', forwardAbort);
+    }
 
     this.logger.info({ mcpId, sourceName }, 'MCP tool call completed');
 
-    if (result.isError) throw new BadRequestException('MCP tool reported an execution error');
+    if (result.isError) {
+      const errorDetail = extractMcpErrorText(result.content);
+      throw new BadRequestException(errorDetail ? `MCP tool "${sourceName}" error: ${errorDetail}` : `MCP tool "${sourceName}" reported an execution error`);
+    }
     return result.structuredContent ?? result.content;
   }
 
@@ -216,4 +232,21 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
     this.logger.error({ mcpId: mcp.id }, 'Invalid MCP transport configuration');
     return null;
   }
+}
+
+function extractMcpErrorText(content: unknown): string {
+  if (typeof content === 'string') return content.trim().slice(0, 2000);
+  if (!Array.isArray(content)) return '';
+  return content
+    .map((part) => {
+      if (typeof part === 'string') return part;
+      if (part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string') {
+        return (part as { text: string }).text;
+      }
+      return '';
+    })
+    .filter(Boolean)
+    .join('\n')
+    .trim()
+    .slice(0, 2000);
 }

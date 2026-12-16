@@ -82,7 +82,8 @@ describe('AgentAgencyPicker helpers', () => {
 
     expect(findDefaultChatAgent(agents)?.id).toBe('default');
     expect(isBuiltInChatAgent({ name: 'Assistente Geral' })).toBe(true);
-    expect(displayChatAgentName('Assistente Geral')).toBe('lilkagent');
+    expect(displayChatAgentName('lilkagent')).toBe('Lil K-agent');
+    expect(displayChatAgentName('Assistente Geral')).toBe('Lil K-agent');
   });
 
   it('resolves chat agent selection to the first available agent', () => {

@@ -180,15 +180,31 @@ export class PortableConfigurationStore {
       for (const next of step.allowedNextStepIds) if (!ids.has(next)) throw new Error(`Agency step references missing next step: ${next}`);
       if (step.parentId && !ids.has(step.parentId)) throw new Error(`Agency step references missing parallel parent: ${step.parentId}`);
     }
-    const visiting = new Set<string>();
-    const visited = new Set<string>();
+    const stepById = new Map(document.config.steps.map((step) => [step.id, step]));
     const edges = new Map(document.config.steps.map((step) => [step.id, step.allowedNextStepIds]));
+    const stack: string[] = [];
+    const inStack = new Set<string>();
+    const visited = new Set<string>();
     const visit = (id: string) => {
-      if (visiting.has(id)) throw new Error('Agency routing contains a cycle');
+      if (inStack.has(id)) {
+        const cycleStart = stack.indexOf(id);
+        const cycleNodes = stack.slice(cycleStart);
+        // Bounded quality-gate feedback loops are valid cyclic topologies; reject only non-gate loops.
+        const hasQualityGate = cycleNodes.some((nodeId) => {
+          const step = stepById.get(nodeId);
+          return step?.kind === 'quality_gate' || Boolean(step?.qualityGate);
+        });
+        if (!hasQualityGate) {
+          throw new Error('Agency routing contains a cycle');
+        }
+        return;
+      }
       if (visited.has(id)) return;
-      visiting.add(id);
+      inStack.add(id);
+      stack.push(id);
       for (const next of edges.get(id) ?? []) visit(next);
-      visiting.delete(id);
+      stack.pop();
+      inStack.delete(id);
       visited.add(id);
     };
     for (const id of ids) visit(id);

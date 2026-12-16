@@ -2,7 +2,7 @@ import type { JournalPart } from '@/server/lilka/messages/journal/application/se
 import type { MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
 
-const EPHEMERAL_STREAM_PART_TYPES = new Set([
+export const EPHEMERAL_STREAM_PART_TYPES = new Set([
   'finish',
   'finish-step',
   'context-usage',
@@ -10,6 +10,7 @@ const EPHEMERAL_STREAM_PART_TYPES = new Set([
   'provider-fallback',
   'generation-interrupted',
   'conversation-created',
+  'generation-progress',
   'context-compacted',
   'context-compaction-started',
   'context-compaction-completed',
@@ -20,6 +21,18 @@ const EPHEMERAL_STREAM_PART_TYPES = new Set([
   'step-done',
   'quality-gate-result',
 ]);
+
+/** Ephemeral parts that still emit execution-trace lifecycle events when journaled. */
+const JOURNALED_LIFECYCLE_EPHEMERAL_PART_TYPES = new Set(['context-compaction-started', 'context-compaction-completed', 'context-compaction-failed']);
+
+export function isEphemeralStreamPartType(type: string): boolean {
+  return EPHEMERAL_STREAM_PART_TYPES.has(type);
+}
+
+/** True when a stream part should be excluded from journal batches and working-set retention. */
+export function isNonJournaledStreamPartType(type: string): boolean {
+  return EPHEMERAL_STREAM_PART_TYPES.has(type) && !JOURNALED_LIFECYCLE_EPHEMERAL_PART_TYPES.has(type);
+}
 
 export function filterPersistableStreamParts(parts: StoredStreamPart[]): StoredStreamPart[] {
   return parts.filter((part) => !EPHEMERAL_STREAM_PART_TYPES.has(part.type));

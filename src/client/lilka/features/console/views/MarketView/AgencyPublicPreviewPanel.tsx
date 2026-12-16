@@ -3,7 +3,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import type { AgencyPublicPreview } from '@/server/lilka/marketplace-catalog/domain/agency-public-preview';
+import type { LinePublicPreview } from '@/server/lilka/marketplace-catalog/domain/agency-public-preview';
 import styles from './AgencyPublicPreviewPanel.module.css';
 
 export function AgencyPublicPreviewPanel({ catalogId, version }: { catalogId?: string; version?: string }) {
@@ -12,7 +12,7 @@ export function AgencyPublicPreviewPanel({ catalogId, version }: { catalogId?: s
 }
 
 function VerifiedAgencyPreview({ catalogId, version }: { catalogId: string; version: string }) {
-  const query = trpc.marketplaceCatalogRouter.previewMarketplaceAgency.useQuery({ id: catalogId, version }, { staleTime: 60_000, retry: false });
+  const query = trpc.marketplaceCatalogRouter.previewMarketplaceLine.useQuery({ id: catalogId, version }, { staleTime: 60_000, retry: false });
   if (query.isPending) return <InlineStatus>{uiText('console.loading.the.verified.package.workflow.0dd625')}</InlineStatus>;
   if (query.isError)
     return (
@@ -26,7 +26,7 @@ function VerifiedAgencyPreview({ catalogId, version }: { catalogId: string; vers
   return query.data ? <AgencyPublicWorkflow preview={query.data} /> : null;
 }
 
-export function AgencyPublicWorkflow({ preview }: { preview: AgencyPublicPreview }) {
+export function AgencyPublicWorkflow({ preview }: { preview: LinePublicPreview }) {
   const unavailable = uiText('console.not.provided.by.the.author.e1edc5');
   return (
     <section aria-label={uiText('console.public.agency.workflow.110395')} className={styles.workflow}>

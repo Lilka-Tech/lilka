@@ -36,7 +36,6 @@ import type { ConversationTransition } from '@/server/shared/types/conversation-
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
 import { ConversationCheckpointHistory } from './ConversationCheckpointHistory';
 import { JournalTranscriptDetails } from './JournalTranscriptDetails';
-import { MessageDurableDetails } from './MessageDurableDetails';
 import { MessageSelectableSegment, MessageSelectionLayer } from './MessageSelectionLayer';
 import styles from './MessagesList.module.css';
 
@@ -452,13 +451,6 @@ export function MessagesList({
                 ))}
                 {messageNode}
                 <JournalTranscriptDetails ownerId={conversation.id} messageId={msg.id} parts={msg.streamParts} />
-                {'presentation' in msg && Boolean(msg.presentation) && (
-                  <MessageDurableDetails
-                    conversationId={conversation.id}
-                    messageId={msg.id}
-                    originalBytes={(msg.presentation as { originalBytes: number }).originalBytes}
-                  />
-                )}
                 {checkpointEvents.map((checkpoint) => (
                   <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} />
                 ))}

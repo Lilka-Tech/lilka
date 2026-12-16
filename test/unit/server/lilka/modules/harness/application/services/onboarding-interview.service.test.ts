@@ -28,12 +28,12 @@ describe('OnboardingInterviewService', () => {
     ]);
 
     expect(result.domains.map((domain) => domain.slug)).toEqual(['billing', 'auth']);
-    const overview = await readFile(join(root, 'memory', 'domains', 'billing', 'overview.md'), 'utf8');
+    const overview = await readFile(join(root, 'memories', 'domains', 'billing', 'overview.md'), 'utf8');
     expect(overview).toContain('globs: ["src/billing/**"]');
     expect(overview).toContain('Invoices and payments');
-    const decision = await readFile(join(root, 'memory', 'domains', 'billing', 'decision-1.md'), 'utf8');
+    const decision = await readFile(join(root, 'memories', 'domains', 'billing', 'decision-1.md'), 'utf8');
     expect(decision).toContain('[AXI-01]');
-    const catalog = await readFile(join(root, 'memory', 'domains', 'overview.md'), 'utf8');
+    const catalog = await readFile(join(root, 'memories', 'domains', 'overview.md'), 'utf8');
     expect(catalog).toContain('[billing]');
     expect(catalog).toContain('[auth]');
   });
@@ -44,7 +44,7 @@ describe('OnboardingInterviewService', () => {
     const answers = [{ context: 'Auth', summary: 'Sessions', globs: [], decisions: ['Rotate tokens'] }];
     await service.apply(root, answers);
     await service.apply(root, answers);
-    const decision = await readFile(join(root, 'memory', 'domains', 'auth', 'decision-1.md'), 'utf8');
+    const decision = await readFile(join(root, 'memories', 'domains', 'auth', 'decision-1.md'), 'utf8');
     expect(decision.match(/Rotate tokens/g)).toHaveLength(1);
   });
 });

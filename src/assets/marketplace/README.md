@@ -9,7 +9,7 @@ src/assets/marketplace/
   catalog/               published index and typed projections
   catalog/entries/       one immutable reference per type:id@version
   metadata/              signed root, snapshot and timestamp
-  packages/free/         official payloads (agents, agencies, appearances, skills, tools)
+  packages/free/         official payloads (agents, lines, appearances, skills, tools)
   policies/, schemas/    publication contract
 ```
 

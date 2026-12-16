@@ -91,7 +91,7 @@ mock.module('@/client/lilka/service', () => ({
       listMemories: query('listMemories', () => ({ records: [...memories.values()], total: 3 })),
       readMemory: query('readMemory', (input) => memories.get(input.path)),
       listMemoryDirectoryTree: query('listMemoryDirectoryTree', () => ({
-        root: '/test/.agents/memory',
+        root: '/test/.agents/memories',
         entries: [
           {
             kind: 'directory',
@@ -252,7 +252,7 @@ it('locks a genuinely pending memory save against editing, file navigation and c
     expect(writes).toHaveLength(1);
     expect(writes[0]).toMatchObject({ relativePath: 'facts/a.md', content: 'Saved A' });
     expect(editor.readOnly).toBe(true);
-    expect(ui.host.querySelector<HTMLInputElement>('input[aria-label="Novo arquivo de memória"]')?.disabled).toBe(true);
+    expect(ui.host.querySelector<HTMLInputElement>('input[aria-label="New memory file"]')?.disabled).toBe(true);
     expect(ui.button('b.md').disabled).toBe(true);
     await act(async () => ui.button('b.md').click());
     expect(editor.value).toBe('Saved A');

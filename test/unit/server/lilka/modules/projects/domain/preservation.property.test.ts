@@ -6,7 +6,7 @@ import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/c
 import { QueryProjectsUseCase } from '@/server/lilka/projects/domain/use-cases/query-projects.use-case';
 import { UnlinkAgencyFromProjectUseCase } from '@/server/lilka/projects/domain/use-cases/unlink-agency-from-project.use-case';
 import { UpdateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/update-project.use-case';
-import { WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/workspace-tool-names';
+import { DOTAGENTS_SCRIPT_TOOLS } from '@/server/lilka/tools/outbound/seed/dotagents-script-tools.seed';
 import { createPinoLoggerMock } from '../../../../../../utils/logger.mock';
 
 const makeLogger = () => createPinoLoggerMock() as any;
@@ -72,23 +72,25 @@ const descriptionArb = fc.option(fc.string({ minLength: 1, maxLength: 500 }), { 
 
 // ─── Existing Workspace Tool Names ──────────────────────────────────────────
 
-const AGENCY_TOOLS = ['list_agencies', 'create_agency', 'update_agency', 'delete_agency'] as const;
+const LINE_TOOLS = ['list_lines', 'create_line', 'update_line', 'delete_line'] as const;
 const AGENT_TOOLS = ['list_agents', 'list_tools', 'create_agent', 'update_agent', 'delete_agent'] as const;
 const SKILL_TOOLS = ['list_skills', 'create_skill', 'update_skill', 'delete_skill'] as const;
 const MCP_TOOLS = ['list_mcps', 'create_mcp', 'update_mcp', 'connect_mcp', 'disconnect_mcp', 'delete_mcp'] as const;
 const TRIGGER_TOOLS = ['list_triggers', 'create_trigger', 'update_trigger', 'delete_trigger'] as const;
-const STEP_TOOLS = ['list_steps', 'create_step', 'create_parallel_step', 'add_parallel_step', 'set_step_sub_agency', 'update_step', 'delete_step'] as const;
+const STEP_TOOLS = [
+  'list_stations',
+  'create_station',
+  'create_parallel_station',
+  'add_parallel_station',
+  'set_station_sub_line',
+  'update_station',
+  'delete_station',
+] as const;
 const COMMAND_TOOLS = ['create_command'] as const;
 
-const ALL_EXISTING_WORKSPACE_TOOLS = [
-  ...AGENCY_TOOLS,
-  ...AGENT_TOOLS,
-  ...SKILL_TOOLS,
-  ...MCP_TOOLS,
-  ...TRIGGER_TOOLS,
-  ...STEP_TOOLS,
-  ...COMMAND_TOOLS,
-] as const;
+const ALL_EXISTING_WORKSPACE_TOOLS = [...LINE_TOOLS, ...AGENT_TOOLS, ...SKILL_TOOLS, ...MCP_TOOLS, ...TRIGGER_TOOLS, ...STEP_TOOLS, ...COMMAND_TOOLS] as const;
+
+const SEEDED_TOOL_SLUGS = new Set(DOTAGENTS_SCRIPT_TOOLS.map((tool) => tool.slug));
 
 // ─── Tests ──────────────────────────────────────────────────────────────────
 
@@ -167,20 +169,20 @@ describe('Preservation: Existing Operations Unchanged', () => {
     });
   });
 
-  describe('Preservation 2: Workspace tools existentes estão no catálogo WORKSPACE_TOOL_NAMES', () => {
-    it('for any existing workspace tool, the name is registered in the workspace catalog', () => {
+  describe('Preservation 2: Workspace tools existentes estão no catálogo DOTAGENTS_SCRIPT_TOOLS', () => {
+    it('for any existing workspace tool, the name is registered in the seeded DotAgents catalog', () => {
       fc.assert(
         fc.property(fc.constantFrom(...ALL_EXISTING_WORKSPACE_TOOLS), (toolName) => {
-          expect(WORKSPACE_TOOL_NAMES).toContain(toolName);
+          expect(SEEDED_TOOL_SLUGS.has(toolName)).toBe(true);
         }),
         { numRuns: 100 },
       );
     });
 
-    it('agency CRUD tools are all registered', () => {
+    it('line CRUD tools are all registered', () => {
       fc.assert(
-        fc.property(fc.constantFrom(...AGENCY_TOOLS), (toolName) => {
-          expect(WORKSPACE_TOOL_NAMES).toContain(toolName);
+        fc.property(fc.constantFrom(...LINE_TOOLS), (toolName) => {
+          expect(SEEDED_TOOL_SLUGS.has(toolName)).toBe(true);
         }),
         { numRuns: 20 },
       );
@@ -189,7 +191,7 @@ describe('Preservation: Existing Operations Unchanged', () => {
     it('agent CRUD tools are all registered', () => {
       fc.assert(
         fc.property(fc.constantFrom(...AGENT_TOOLS), (toolName) => {
-          expect(WORKSPACE_TOOL_NAMES).toContain(toolName);
+          expect(SEEDED_TOOL_SLUGS.has(toolName)).toBe(true);
         }),
         { numRuns: 20 },
       );

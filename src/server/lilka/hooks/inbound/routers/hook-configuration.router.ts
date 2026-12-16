@@ -73,7 +73,8 @@ export class HookConfigurationRouter {
       sources: z.array(z.object({ scope: z.string(), path: z.string(), exists: z.boolean() })),
     }),
   })
-  async readMemoryHooks(@Input() input: { projectId: string }) {
+  async readMemoryHooks(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: { projectId: string }) {
+    requireActor(ctx);
     const project = await this.projects.findOneBy({ id: input.projectId });
     if (!project) throw new NotFoundException(`Project not found: ${input.projectId}`);
     return this.memoryHooks.effective(await this.memoryScope.rootsForProject(project));
@@ -89,6 +90,7 @@ export class HookConfigurationRouter {
     output: z.object({ path: z.string() }),
   })
   async writeMemoryHooks(
+    @Ctx() ctx: DesktopAuthenticatedContext,
     @Input() input: {
       projectId: string;
       scope: 'user' | 'project' | 'subproject';
@@ -96,6 +98,7 @@ export class HookConfigurationRouter {
       file: z.infer<typeof DotAgentsMemoryHooksFileSchema>;
     },
   ) {
+    requireActor(ctx);
     const project = await this.projects.findOneBy({ id: input.projectId });
     if (!project) throw new NotFoundException(`Project not found: ${input.projectId}`);
     const roots = await this.memoryScope.rootsForProject(project);
@@ -256,17 +259,20 @@ export class HookConfigurationRouter {
   }
 
   @Query({ input: ListDotAgentsTsHooksInputSchema, output: ScopedDotAgentsHookPacksSchema })
-  listDotAgentsHookPacks(@Input() input: z.infer<typeof ListDotAgentsTsHooksInputSchema>) {
+  listDotAgentsHookPacks(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof ListDotAgentsTsHooksInputSchema>) {
+    requireActor(ctx);
     return this.tsHooks.listPacks(input.projectId ?? null).catch(throwHookError);
   }
 
   @Query({ input: ListDotAgentsTsHooksInputSchema, output: OfficialHookPackListSchema })
-  listOfficialHookPacks(@Input() input: z.infer<typeof ListDotAgentsTsHooksInputSchema>) {
+  listOfficialHookPacks(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof ListDotAgentsTsHooksInputSchema>) {
+    requireActor(ctx);
     return this.tsHooks.listOfficialHookPacks(input.projectId ?? null).catch(throwHookError);
   }
 
   @Mutation({ input: InstallOfficialHookPackInputSchema, output: InstallOfficialHookPackOutputSchema })
-  installOfficialHookPack(@Input() input: z.infer<typeof InstallOfficialHookPackInputSchema>) {
+  installOfficialHookPack(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof InstallOfficialHookPackInputSchema>) {
+    requireActor(ctx);
     return this.tsHooks
       .installOfficialHookPack({
         packSlug: input.packSlug,
@@ -278,7 +284,8 @@ export class HookConfigurationRouter {
   }
 
   @Mutation({ input: CreateDotAgentsHookPackInputSchema, output: ScopedDotAgentsHookPackSchema })
-  createDotAgentsHookPack(@Input() input: z.infer<typeof CreateDotAgentsHookPackInputSchema>) {
+  createDotAgentsHookPack(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof CreateDotAgentsHookPackInputSchema>) {
+    requireActor(ctx);
     return this.tsHooks
       .createHookPack({
         scope: input.scope,
@@ -291,7 +298,8 @@ export class HookConfigurationRouter {
   }
 
   @Mutation({ input: SaveDotAgentsHookPackSourceInputSchema, output: ScopedDotAgentsHookPackSchema })
-  saveDotAgentsHookPackSource(@Input() input: z.infer<typeof SaveDotAgentsHookPackSourceInputSchema>) {
+  saveDotAgentsHookPackSource(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof SaveDotAgentsHookPackSourceInputSchema>) {
+    requireActor(ctx);
     return this.tsHooks
       .saveHookPackSource({
         scope: input.scope,
@@ -303,7 +311,8 @@ export class HookConfigurationRouter {
   }
 
   @Mutation({ input: SaveDotAgentsPackHookInputSchema, output: ScopedDotAgentsHookSchema })
-  saveDotAgentsPackHook(@Input() input: z.infer<typeof SaveDotAgentsPackHookInputSchema>) {
+  saveDotAgentsPackHook(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof SaveDotAgentsPackHookInputSchema>) {
+    requireActor(ctx);
     return this.tsHooks
       .savePackHookSource({
         scope: input.scope,
@@ -316,7 +325,8 @@ export class HookConfigurationRouter {
   }
 
   @Mutation({ input: SetDotAgentsPackHookEnabledInputSchema, output: ScopedDotAgentsHookSchema })
-  setDotAgentsPackHookEnabled(@Input() input: z.infer<typeof SetDotAgentsPackHookEnabledInputSchema>) {
+  setDotAgentsPackHookEnabled(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof SetDotAgentsPackHookEnabledInputSchema>) {
+    requireActor(ctx);
     return this.tsHooks
       .setPackHookEnabled({
         scope: input.scope,
@@ -329,7 +339,8 @@ export class HookConfigurationRouter {
   }
 
   @Mutation({ input: UpdateDotAgentsHookModelsInputSchema, output: z.object({ updated: z.boolean() }) })
-  updateDotAgentsHookModels(@Input() input: z.infer<typeof UpdateDotAgentsHookModelsInputSchema>) {
+  updateDotAgentsHookModels(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof UpdateDotAgentsHookModelsInputSchema>) {
+    requireActor(ctx);
     return this.tsHooks
       .updateHookModels({
         scope: input.scope,
@@ -342,7 +353,8 @@ export class HookConfigurationRouter {
   }
 
   @Mutation({ input: DeleteDotAgentsPackHookInputSchema, output: z.boolean() })
-  async deleteDotAgentsPackHook(@Input() input: z.infer<typeof DeleteDotAgentsPackHookInputSchema>) {
+  async deleteDotAgentsPackHook(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof DeleteDotAgentsPackHookInputSchema>) {
+    requireActor(ctx);
     await this.tsHooks
       .deletePackHook({
         scope: input.scope,
@@ -355,12 +367,14 @@ export class HookConfigurationRouter {
   }
 
   @Mutation({ input: LinkGlobalHookPackInputSchema, output: ScopedDotAgentsHookPackSchema })
-  linkGlobalHookPack(@Input() input: z.infer<typeof LinkGlobalHookPackInputSchema>) {
+  linkGlobalHookPack(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof LinkGlobalHookPackInputSchema>) {
+    requireActor(ctx);
     return this.tsHooks.linkGlobalHookPack(input).catch(throwHookError);
   }
 
   @Mutation({ input: DeleteDotAgentsHookPackInputSchema, output: z.boolean() })
-  async deleteDotAgentsHookPack(@Input() input: z.infer<typeof DeleteDotAgentsHookPackInputSchema>) {
+  async deleteDotAgentsHookPack(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof DeleteDotAgentsHookPackInputSchema>) {
+    requireActor(ctx);
     await this.tsHooks
       .deleteHookPack({
         scope: input.scope,
@@ -372,17 +386,20 @@ export class HookConfigurationRouter {
   }
 
   @Query({ input: ListDotAgentsTsHooksInputSchema, output: ScopedDotAgentsHooksSchema })
-  listDotAgentsTsHooks(@Input() input: z.infer<typeof ListDotAgentsTsHooksInputSchema>) {
+  listDotAgentsTsHooks(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof ListDotAgentsTsHooksInputSchema>) {
+    requireActor(ctx);
     return this.tsHooks.list(input.projectId ?? null).catch(throwHookError);
   }
 
   @Query({ output: ScopedDotAgentsHooksSchema })
-  listGlobalHookCatalog() {
+  listGlobalHookCatalog(@Ctx() ctx: DesktopAuthenticatedContext) {
+    requireActor(ctx);
     return this.tsHooks.listGlobalCatalog().catch(throwHookError);
   }
 
   @Mutation({ input: SaveDotAgentsTsHookInputSchema, output: ScopedDotAgentsHookSchema })
-  saveDotAgentsTsHook(@Input() input: z.infer<typeof SaveDotAgentsTsHookInputSchema>) {
+  saveDotAgentsTsHook(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof SaveDotAgentsTsHookInputSchema>) {
+    requireActor(ctx);
     return this.tsHooks
       .saveHookSource({
         scope: input.scope,
@@ -395,17 +412,20 @@ export class HookConfigurationRouter {
   }
 
   @Mutation({ input: LinkGlobalHookInputSchema, output: ScopedDotAgentsHookSchema })
-  linkGlobalHook(@Input() input: z.infer<typeof LinkGlobalHookInputSchema>) {
+  linkGlobalHook(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof LinkGlobalHookInputSchema>) {
+    requireActor(ctx);
     return this.tsHooks.linkGlobalHook(input).catch(throwHookError);
   }
 
   @Mutation({ input: CloneAllGlobalHooksInputSchema, output: CloneAllGlobalHooksResultSchema })
-  cloneAllGlobalHooksToProject(@Input() input: z.infer<typeof CloneAllGlobalHooksInputSchema>) {
+  cloneAllGlobalHooksToProject(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof CloneAllGlobalHooksInputSchema>) {
+    requireActor(ctx);
     return this.tsHooks.cloneAllGlobalHooksToProject(input).catch(throwHookError);
   }
 
   @Mutation({ input: DeleteDotAgentsTsHookInputSchema, output: z.boolean() })
-  async deleteDotAgentsTsHook(@Input() input: z.infer<typeof DeleteDotAgentsTsHookInputSchema>) {
+  async deleteDotAgentsTsHook(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof DeleteDotAgentsTsHookInputSchema>) {
+    requireActor(ctx);
     await this.tsHooks
       .deleteHook({
         scope: input.scope,
@@ -418,7 +438,8 @@ export class HookConfigurationRouter {
   }
 
   @Query({ input: AgentDotAgentsBindingsInputSchema, output: AgentDotAgentsBindingsSchema.nullable() })
-  readAgentDotAgentsBindings(@Input() input: z.infer<typeof AgentDotAgentsBindingsInputSchema>) {
+  readAgentDotAgentsBindings(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof AgentDotAgentsBindingsInputSchema>) {
+    requireActor(ctx);
     return this.tsHooks
       .readAgentBindings({
         projectId: input.projectId ?? null,
@@ -428,7 +449,8 @@ export class HookConfigurationRouter {
   }
 
   @Mutation({ input: SaveAgentDotAgentsBindingsInputSchema, output: AgentDotAgentsBindingsSchema })
-  saveAgentDotAgentsBindings(@Input() input: z.infer<typeof SaveAgentDotAgentsBindingsInputSchema>) {
+  saveAgentDotAgentsBindings(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof SaveAgentDotAgentsBindingsInputSchema>) {
+    requireActor(ctx);
     return this.tsHooks
       .writeAgentBindings({
         projectId: input.projectId ?? null,

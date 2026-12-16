@@ -260,7 +260,7 @@ export class PortableDatabaseHistoryProjector {
     const usedAgents = new Set(agentSlugs.values());
     const dbAgents = (await this.dataSource
       .query(
-        'SELECT id, name FROM agent_entity WHERE projectId = ? OR id IN (SELECT DISTINCT targetId FROM conversation_entity WHERE projectId = ? AND targetId IS NOT NULL) ORDER BY id',
+        'SELECT id, name FROM agent_entity WHERE scopeProjectId = ? OR id IN (SELECT DISTINCT targetId FROM conversation_entity WHERE projectId = ? AND targetId IS NOT NULL) ORDER BY id',
         [projectId, projectId],
       )
       .catch(() => [])) as Array<{ id: string; name: string }>;
