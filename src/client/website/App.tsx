@@ -16,12 +16,12 @@ export function App() {
   useEffect(() => {
     applyPageSeo(path);
   }, [path]);
-  if (path === '/lilka') return <LandingPage />;
+  if (path === '/company') return <CompanyPage />;
   if (path === '/contribute' || path === '/cla') return <ContributePage />;
   if (path === '/contributors') return <ContributorsPage />;
   if (path === '/security') return <SecurityPage />;
   if (path === '/privacy') return <LegalPage kind="privacy" />;
   if (path === '/retention') return <LegalPage kind="retention" />;
   if (path === '/terms') return <LegalPage kind="terms" />;
-  return <CompanyPage />;
+  return <LandingPage />;
 }

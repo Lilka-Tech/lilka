@@ -58,7 +58,7 @@ const sections: TrustSection[] = [
     id: 'memory',
     title: 'Memory: project vs. personal',
     paragraphs: [
-      'Project memory and personal memory are kept separate. The shareable project harness — agents, agencies, skills, tools, MCP configuration, commands — can be versioned in git for your team. Personal memory stores and credentials are excluded from that snapshot and stay on your machine.',
+      'Project memory and personal memory are kept separate. The shareable project harness — agents, lines, skills, tools, MCP configuration, commands — can be versioned in git for your team. Personal memory stores and credentials are excluded from that snapshot and stay on your machine.',
     ],
   },
   {

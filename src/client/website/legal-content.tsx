@@ -145,9 +145,9 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
         body: (
           <>
             <p>
-              <strong>Lilka Desktop</strong> stores projects, agents, agencies, memories, conversations, and settings primarily on the local device (including
-              an SQLite database in <code>~/.config/lilkatech/lilka/</code> — or <code>~/.lilka/</code> for installations created before the unified config root
-              — and workspace folders you designate).
+              <strong>Lilka Desktop</strong> stores projects, agents, lines, memories, conversations, and settings primarily on the local device — portable
+              resources (memories, skills, agents, lines, hooks, and tools) live in <code>~/.agents/</code> and <code>./.agents/</code>, while Lilka-exclusive
+              runtime state (such as the local SQLite database) lives in <code>~/.config/lilkatech/lilka/</code>.
             </p>
             <p>
               <strong>Work and Harness</strong> organize conversations, files, changes, and shared project resources. Sharing harness via Git replicates only
@@ -174,13 +174,13 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
                 <strong>Account and organization:</strong> name, email, tenant identifiers, preferences, and authentication records.
               </li>
               <li>
-                <strong>Agent configuration:</strong> prompts, instructions, skills, tools, permissions, triggers, and agency structure.
+                <strong>Agent configuration:</strong> prompts, instructions, skills, tools, permissions, triggers, and line structure.
               </li>
               <li>
                 <strong>Execution:</strong> messages, tool calls, traces, journals, diffs, and task metadata.
               </li>
               <li>
-                <strong>Memory:</strong> entries scoped to <em>user</em>, <em>project</em>, <em>agency</em>, or <em>agent</em>, per policies visible in the
+                <strong>Memory:</strong> entries scoped to <em>user</em>, <em>project</em>, <em>line</em>, or <em>agent</em>, per policies visible in the
                 product.
               </li>
               <li>
@@ -223,7 +223,7 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
         body: (
           <ul className="legal-list">
             <li>Authenticate users and administer organizations (contract performance).</li>
-            <li>Run agents, agencies, triggers, and requested workloads (contract performance).</li>
+            <li>Run agents, lines, triggers, and requested workloads (contract performance).</li>
             <li>Measure quotas, prevent abuse, and protect the platform (legitimate interest and security).</li>
             <li>Process payments and issue fiscal records (contract performance and legal obligation).</li>
             <li>Diagnose failures, improve reliability, and provide support (legitimate interest).</li>
@@ -346,11 +346,11 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
           <>
             <p>
               The local database, caches, recordings, and app state remain on the device. Uninstalling Lilka Desktop does not automatically remove project
-              folders or the local data directory (<code>~/.config/lilkatech/lilka/</code> for new installations, <code>~/.lilka/</code> for existing ones).
+              folders, portable <code>~/.agents/</code> files, or the local app data directory (<code>~/.config/lilkatech/lilka/</code>).
             </p>
             <p>
-              To delete local data, remove projects in the app, delete associated folders, and optionally delete the local data directory (
-              <code>~/.config/lilkatech/lilka/</code> or <code>~/.lilka/</code>) manually after backup.
+              To delete local data, remove projects in the app, delete associated folders, and optionally delete the local app data directory (
+              <code>~/.config/lilkatech/lilka/</code>) and portable profile (<code>~/.agents/</code>) manually after backup.
             </p>
           </>
         ),
@@ -467,13 +467,13 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
             <p>Lilka provides:</p>
             <ul className="legal-list">
               <li>
-                <strong>Desktop:</strong> local workspace for agents, agencies, memory, Work, Harness, and integrated marketplace.
+                <strong>Desktop:</strong> local workspace for agents, lines, memory, Work, Harness, and integrated marketplace.
               </li>
               <li>
                 <strong>Cloud (coming soon):</strong> continuous execution of authorized workloads, webhooks, schedules, logs, and artifacts.
               </li>
               <li>
-                <strong>Marketplace:</strong> catalog of agents, agencies, skills, themes, and packages published by Lilka and third parties.
+                <strong>Marketplace:</strong> catalog of agents, lines, skills, themes, and packages published by Lilka and third parties.
               </li>
             </ul>
             <p>Features may require a minimum app version, configured provider, or specific plan.</p>
