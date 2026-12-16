@@ -51,9 +51,9 @@ describe('website SEO', () => {
     });
   });
 
-  it('publishes organization structured data on the company home', () => {
-    withDom('https://lilka.tech/', () => {
-      applyPageSeo('/');
+  it('publishes organization structured data on the company page', () => {
+    withDom('https://lilka.tech/company', () => {
+      applyPageSeo('/company');
 
       const structuredData = document.getElementById('lilka-structured-data')?.textContent;
       expect(structuredData).toContain('"@type":"Organization"');
@@ -65,16 +65,18 @@ describe('website SEO', () => {
     });
   });
 
-  it('publishes software application structured data on product pages', () => {
-    withDom('https://lilka.tech/lilka', () => {
-      applyPageSeo('/lilka');
+  it('publishes software application structured data on the root and /lilka landing routes', () => {
+    for (const path of ['/', '/lilka']) {
+      withDom(`https://lilka.tech${path}`, () => {
+        applyPageSeo(path);
 
-      expect(document.title).toBe('Lilka — Runtime agêntico sem caixa-preta');
-      expect(document.documentElement.lang).toBe('pt-BR');
-      expect(document.querySelector('meta[property="og:locale"]')?.getAttribute('content')).toBe('pt_BR');
-      expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://lilka.tech/lilka');
-      expect(document.getElementById('lilka-structured-data')?.textContent).toContain('"@type":"SoftwareApplication"');
-      expect(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content')).toBe('Lilka');
-    });
+        expect(document.title).toBe('Lilka | Um sistema vivo para trabalho real');
+        expect(document.documentElement.lang).toBe('pt-BR');
+        expect(document.querySelector('meta[property="og:locale"]')?.getAttribute('content')).toBe('pt_BR');
+        expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(path === '/' ? 'https://lilka.tech' : 'https://lilka.tech/lilka');
+        expect(document.getElementById('lilka-structured-data')?.textContent).toContain('"@type":"SoftwareApplication"');
+        expect(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content')).toBe('Lilka');
+      });
+    }
   });
 });

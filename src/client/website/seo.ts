@@ -1,5 +1,5 @@
 export const SITE_ORIGIN = 'https://lilka.tech';
-export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/assets/tours/transparency.jpg`;
+export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/assets/landing/hero-modular.png`;
 const STRUCTURED_DATA_ID = 'lilka-structured-data';
 
 export type PageSeo = {
@@ -12,10 +12,10 @@ export type PageSeo = {
 };
 
 const COMPANY_TITLE = 'Lilka Tech — Software and AI systems that do the work';
-const COMPANY_DESCRIPTION = 'Lilka Tech builds custom software and integrated AI agencies that run real work, with human control over critical changes.';
-const LILKA_TITLE = 'Lilka — Runtime agêntico sem caixa-preta';
+const COMPANY_DESCRIPTION = 'Lilka Tech builds custom software and integrated AI lines that run real work, with human control over critical changes.';
+const LILKA_TITLE = 'Lilka | Um sistema vivo para trabalho real';
 const LILKA_DESCRIPTION =
-  'Runtime agêntico local-first alinhado ao padrão dotagents (.agents/ e ~/.agents/). Context switch limpo, agências definidas, tools claras e controle explícito.';
+  'Transforme agentes em linhas de produção transparentes com Lines & Stations, controle explícito de tools e processos compartilháveis em .agents/ no Git.';
 const GITHUB_ORG = 'https://github.com/Lilka-Tech';
 
 const COMPANY_STRUCTURED_DATA: Record<string, unknown>[] = [
@@ -40,21 +40,35 @@ const LILKA_STRUCTURED_DATA: Record<string, unknown>[] = [
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name: 'Lilka',
-    url: `${SITE_ORIGIN}/lilka`,
+    url: SITE_ORIGIN,
     applicationCategory: 'DeveloperApplication',
     operatingSystem: 'macOS, Windows, Linux',
     description: LILKA_DESCRIPTION,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'Lilka Tech',
+    url: SITE_ORIGIN,
+    logo: DEFAULT_OG_IMAGE,
+    sameAs: [GITHUB_ORG],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'Lilka',
+    url: SITE_ORIGIN,
+  },
 ];
 
 const pageSeoByPath: Record<string, PageSeo> = {
   '/': {
-    title: COMPANY_TITLE,
-    description: COMPANY_DESCRIPTION,
-    lang: 'en',
+    title: LILKA_TITLE,
+    description: LILKA_DESCRIPTION,
+    lang: 'pt-BR',
     canonicalPath: '/',
-    structuredData: COMPANY_STRUCTURED_DATA,
+    structuredData: LILKA_STRUCTURED_DATA,
   },
   '/lilka': {
     title: LILKA_TITLE,
@@ -62,6 +76,13 @@ const pageSeoByPath: Record<string, PageSeo> = {
     lang: 'pt-BR',
     canonicalPath: '/lilka',
     structuredData: LILKA_STRUCTURED_DATA,
+  },
+  '/company': {
+    title: COMPANY_TITLE,
+    description: COMPANY_DESCRIPTION,
+    lang: 'en',
+    canonicalPath: '/company',
+    structuredData: COMPANY_STRUCTURED_DATA,
   },
   '/security': {
     title: 'Security and trust — Lilka',
@@ -166,7 +187,7 @@ export function applyPageSeo(pathname: string) {
   setMeta('og:url', canonicalUrl, true);
   setMeta('og:image', DEFAULT_OG_IMAGE, true);
   setMeta('og:type', 'website', true);
-  setMeta('og:site_name', seo.canonicalPath === '/' ? 'Lilka Tech' : 'Lilka', true);
+  setMeta('og:site_name', seo.canonicalPath === '/company' ? 'Lilka Tech' : 'Lilka', true);
   setMeta('og:locale', ogLocale, true);
   setMeta('twitter:card', 'summary_large_image');
   setMeta('twitter:title', seo.title);

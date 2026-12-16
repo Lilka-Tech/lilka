@@ -1,0 +1,2405 @@
+/* ==========================================================================
+   Lilka Product Landing (/ & /lilka) — Modern Industrial Dark-Glass System
+   Scoped strictly to `.site-shell.landing.lilka-landing` so CompanyPage and
+   legal pages preserve their existing tokens and layout untouched.
+   ========================================================================== */
+
+html:has(.lilka-landing) {
+  background: #0b0d10;
+  color-scheme: dark;
+}
+
+.site-shell.landing.lilka-landing {
+  --lk-obsidian: #0b0d10;
+  --lk-obsidian-deep: #09090b;
+  --lk-surface-card: linear-gradient(180deg, #151921 0%, #0f1218 100%);
+  --lk-surface-card-hover: linear-gradient(180deg, #1b202b 0%, #12161e 100%);
+  --lk-surface-elevated: linear-gradient(180deg, #1a1f29 0%, #11151c 100%);
+  --lk-border-rim: linear-gradient(180deg, rgb(255 255 255 / 18%) 0%, rgb(255 255 255 / 5%) 100%);
+  --lk-border-rim-strong: linear-gradient(180deg, rgb(255 255 255 / 32%) 0%, rgb(255 255 255 / 10%) 100%);
+  --lk-hairline: rgb(255 255 255 / 8%);
+  --lk-border-subtle: rgb(255 255 255 / 11%);
+  --lk-inset-rim: inset 0 1px 0 rgb(255 255 255 / 9%);
+
+  --lk-ink-primary: #f5f7fa;
+  --lk-ink-secondary: #a4acb9;
+  --lk-ink-muted: #788190;
+  --lk-ink-tag: #a6b0bf;
+
+  --lk-container: 1220px;
+  --lk-container-hero: 1360px;
+  --lk-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --lk-mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  background: var(--lk-obsidian);
+  color: var(--lk-ink-primary);
+  font-family: var(--lk-sans);
+  font-size: 16px;
+  line-height: 1.58;
+  overflow-x: clip;
+}
+
+/* Backdrop: deep obsidian + architectural hairline grid + studio overhead light */
+.lilka-landing .landing-backdrop {
+  background-color: var(--lk-obsidian);
+  background-image:
+    radial-gradient(58% 42% at 72% 14%, rgb(226 232 240 / 7.5%) 0%, rgb(11 13 16 / 0%) 72%),
+    radial-gradient(48% 36% at 50% 54%, rgb(226 232 240 / 3.5%) 0%, rgb(11 13 16 / 0%) 74%),
+    linear-gradient(to right, rgb(255 255 255 / 2.4%) 1px, transparent 1px), linear-gradient(to bottom, rgb(255 255 255 / 2.4%) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    72px 72px,
+    72px 72px;
+  background-position: center top;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lilka-landing .landing-backdrop.is-animated::after {
+    content: "";
+    position: absolute;
+    inset: -8% -8% auto;
+    height: 76vh;
+    background: radial-gradient(46% 56% at 72% 24%, rgb(255 255 255 / 5%) 0%, transparent 72%);
+    animation: lk-studio-breath 16s ease-in-out infinite alternate;
+    will-change: opacity, transform;
+  }
+}
+
+@keyframes lk-studio-breath {
+  from {
+    opacity: 0.55;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(-1.5%, 1.2%, 0);
+  }
+}
+
+.lilka-landing .lk-shell {
+  width: min(var(--lk-container), calc(100% - 48px));
+  margin-inline: auto;
+}
+
+.lilka-landing .lk-shell--hero {
+  width: min(var(--lk-container-hero), calc(100% - 48px));
+}
+
+.lilka-landing a:focus-visible,
+.lilka-landing button:focus-visible {
+  outline: 2px solid rgb(244 246 249 / 80%);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+/* ==========================================================================
+   Official Lilka Brand Lockup (@brand/icon.png + @brand/logo.png)
+   ========================================================================== */
+.lk-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--lk-ink-primary);
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: opacity 160ms ease;
+}
+
+.lk-brand:hover {
+  opacity: 0.9;
+}
+
+.lk-brand-icon-wrap {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.lk-brand-icon-wrap--md {
+  width: 28px;
+  height: 28px;
+}
+
+.lk-brand-icon-wrap--sm {
+  width: 19px;
+  height: 19px;
+}
+
+.lk-brand-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.lk-brand-icon--light {
+  filter: invert(1) contrast(1.08);
+  mix-blend-mode: screen;
+}
+
+.lk-brand-icon--dark {
+  mix-blend-mode: multiply;
+}
+
+.lk-brand-wordmark {
+  display: inline-block;
+  width: 60px;
+  height: 24px;
+  background: linear-gradient(180deg, #ffffff 0%, #d8e0eb 100%);
+  -webkit-mask-image: url("@brand/logo.png");
+  mask-image: url("@brand/logo.png");
+  -webkit-mask-mode: alpha;
+  mask-mode: alpha;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-position: left center;
+  mask-position: left center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.lk-brand.is-compact {
+  gap: 8px;
+}
+
+.lk-brand.is-compact .lk-brand-wordmark {
+  width: 48px;
+  height: 19px;
+}
+
+/* ==========================================================================
+   Top Navigation Bar (Frosted Architectural Glass)
+   ========================================================================== */
+.lilka-landing .landing-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgb(11 13 16 / 78%);
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  border-bottom: 1px solid var(--lk-hairline);
+}
+
+.lilka-landing .lk-nav {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 24px;
+  min-height: 74px;
+}
+
+.lilka-landing .landing-nav-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 450;
+  color: var(--lk-ink-secondary);
+}
+
+.lk-nav-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lk-menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background:
+    var(--lk-surface-card) padding-box,
+    var(--lk-border-rim) border-box;
+  color: var(--lk-ink-primary);
+  cursor: pointer;
+}
+
+.lk-mobile-drawer {
+  display: none;
+  padding: 12px 16px 18px;
+  border-top: 1px solid var(--lk-hairline);
+  background: rgb(11 13 16 / 94%);
+  backdrop-filter: blur(22px);
+}
+
+.lk-mobile-drawer.is-open {
+  display: block;
+}
+
+.lk-mobile-drawer-card {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgb(22 26 34 / 92%) 0%, rgb(13 16 21 / 96%) 100%) padding-box,
+    var(--lk-border-rim) border-box;
+  box-shadow:
+    var(--lk-inset-rim),
+    0 18px 36px -18px rgb(0 0 0 / 95%);
+}
+
+.lk-mobile-drawer-cta {
+  margin-top: 8px;
+  width: 100%;
+}
+
+/* ==========================================================================
+   Modern Buttons — Machined Platinum & Optical Dark Glass
+   ========================================================================== */
+.lk-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 12px 22px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    color 180ms ease,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease;
+}
+
+/* Primary CTA: Brushed Platinum Hardware Finish */
+.lk-btn--primary {
+  background:
+    linear-gradient(180deg, #fafbfd 0%, #e4e9f1 62%, #cfd7e3 100%) padding-box,
+    linear-gradient(180deg, rgb(255 255 255 / 95%) 0%, rgb(185 196 212 / 65%) 100%) border-box;
+  color: #0b0d10;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 95%),
+    0 1px 2px rgb(0 0 0 / 40%),
+    0 14px 32px -12px rgb(226 232 240 / 28%),
+    0 16px 34px -14px rgb(0 0 0 / 95%);
+}
+
+.lk-btn--primary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 22%, rgb(255 255 255 / 55%) 50%, transparent 78%);
+  transform: translateX(-125%);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.lk-btn--primary:hover {
+  background:
+    linear-gradient(180deg, #ffffff 0%, #edf1f7 65%, #dce3ee 100%) padding-box,
+    linear-gradient(180deg, #ffffff 0%, rgb(215 224 238 / 80%) 100%) border-box;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 16px 36px -12px rgb(241 245 249 / 36%),
+    0 18px 36px -14px rgb(0 0 0 / 95%);
+}
+
+/* Secondary CTA: Machined Dark Optical Glass with Specular Border Rim */
+.lk-btn--secondary {
+  background:
+    linear-gradient(180deg, #1c212b 0%, #11151c 100%) padding-box,
+    var(--lk-border-rim-strong) border-box;
+  color: #edf1f7;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 14%),
+    0 12px 28px -14px rgb(0 0 0 / 95%);
+}
+
+.lk-btn--secondary:hover {
+  background:
+    linear-gradient(180deg, #252b38 0%, #161b24 100%) padding-box,
+    linear-gradient(180deg, rgb(255 255 255 / 44%) 0%, rgb(255 255 255 / 14%) 100%) border-box;
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 22%),
+    0 16px 32px -14px rgb(0 0 0 / 95%);
+}
+
+/* Top Bar CTA: Sleek Machined Crystal Capsule */
+.lk-btn--nav {
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 550;
+  background:
+    linear-gradient(180deg, #1d222c 0%, #12151d 100%) padding-box,
+    var(--lk-border-rim-strong) border-box;
+  color: #f4f6f9;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 16%),
+    0 10px 24px -14px rgb(0 0 0 / 95%);
+}
+
+.lk-btn--nav:hover {
+  background:
+    linear-gradient(180deg, #282f3d 0%, #171c26 100%) padding-box,
+    linear-gradient(180deg, rgb(255 255 255 / 48%) 0%, rgb(255 255 255 / 16%) 100%) border-box;
+  color: #ffffff;
+}
+
+/* Ghost Utility Button (Modal Trigger) */
+.lk-btn--ghost {
+  padding: 12px 18px;
+  border-radius: 11px;
+  background: rgb(255 255 255 / 2.5%);
+  border: 1px solid rgb(255 255 255 / 10%);
+  color: #c7d0dd;
+}
+
+.lk-btn--ghost:hover {
+  background: rgb(255 255 255 / 6.5%);
+  border-color: rgb(255 255 255 / 20%);
+  color: #f4f6f9;
+}
+
+.lk-btn-icon {
+  width: 16px;
+  height: 16px;
+  color: #cbd4e1;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Typography & Micro-Badge Section Tags
+   ========================================================================== */
+.lilka-landing .lk-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background:
+    var(--lk-surface-card) padding-box,
+    var(--lk-border-rim) border-box;
+  box-shadow: var(--lk-inset-rim);
+  font-family: var(--lk-mono);
+  font-size: 10.5px;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #c5cdd9;
+}
+
+.lk-eyebrow-dot,
+.lk-tag-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #9aa4b4 100%);
+  box-shadow: 0 0 10px rgb(241 245 249 / 55%);
+  flex-shrink: 0;
+}
+
+.lilka-landing .lk-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin: 0 0 18px;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background:
+    var(--lk-surface-card) padding-box,
+    var(--lk-border-rim) border-box;
+  box-shadow: var(--lk-inset-rim);
+  font-family: var(--lk-mono);
+  font-size: 10.5px;
+  line-height: 1.3;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lk-ink-tag);
+}
+
+.lilka-landing h1 {
+  margin: 0;
+  font-size: clamp(38px, 4.35vw, 60px);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.038em;
+  color: var(--lk-ink-primary);
+  text-wrap: balance;
+}
+
+.lilka-landing h2 {
+  margin: 0 0 18px;
+  font-size: clamp(27px, 2.7vw, 38px);
+  font-weight: 600;
+  line-height: 1.13;
+  letter-spacing: -0.028em;
+  color: var(--lk-ink-primary);
+  text-wrap: balance;
+}
+
+.lilka-landing h2.anim-text.is-animated {
+  margin-bottom: 18px;
+}
+
+.lilka-landing p {
+  margin: 0;
+  max-width: 58ch;
+  font-size: 15.5px;
+  line-height: 1.66;
+  color: var(--lk-ink-secondary);
+}
+
+.lilka-landing .chapter-body p + p {
+  margin-top: 14px;
+}
+
+/* Motion — opt-in on compositor properties only; static final state when reduced */
+.lilka-landing .anim-text.is-animated {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lilka-landing .anim-text.is-animated {
+    animation: lk-heading-rise 580ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes lk-heading-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* ==========================================================================
+   Section 1: Hero (Enlarged Monumental 3D Sculpture + Expanded Copy)
+   ========================================================================== */
+.lk-hero {
+  position: relative;
+  padding-block: clamp(36px, 4.6vw, 68px) clamp(52px, 6.2vw, 88px);
+}
+
+.lk-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.32fr);
+  gap: clamp(20px, 3vw, 44px);
+  align-items: center;
+}
+
+.lk-hero-copy {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+
+.lk-hero-subtitle {
+  max-width: 48ch;
+  font-size: clamp(16px, 1.28vw, 18px);
+  line-height: 1.62;
+  color: var(--lk-ink-secondary);
+}
+
+.lk-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+/* 3 Modern Glass Value Cards (Zero vanity metrics, zero em-dashes) */
+.lk-hero-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.lk-pillar-card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 14px 15px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background:
+    var(--lk-surface-card) padding-box,
+    var(--lk-border-rim) border-box;
+  box-shadow:
+    var(--lk-inset-rim),
+    0 14px 28px -18px rgb(0 0 0 / 95%);
+}
+
+.lk-pillar-card::before,
+.lk-card::before,
+.lk-usecase-card::before,
+.lk-detail-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16%;
+  right: 16%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 32%) 50%, transparent 100%);
+  pointer-events: none;
+}
+
+.lk-pillar-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  color: var(--lk-ink-primary);
+  line-height: 1.25;
+}
+
+.lk-pillar-detail {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--lk-ink-muted);
+}
+
+/* Seamless radial mask (50% semi-axis = exact edge fade with zero dark rectangle) */
+.lk-visual {
+  margin: 0;
+  position: relative;
+}
+
+.lk-picture {
+  display: block;
+  width: 100%;
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 58%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 58%, transparent 100%);
+}
+
+.lk-visual--hero {
+  width: 108%;
+  margin-left: -2%;
+}
+
+.lk-visual--hero .lk-picture {
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%);
+}
+
+.lk-visual--lines .lk-picture {
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 52%, #000 64%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 52%, #000 64%, transparent 100%);
+}
+
+.lk-visual-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+.lk-hero-stage {
+  position: relative;
+}
+
+.lk-hero-caption {
+  position: absolute;
+  right: 4%;
+  bottom: 4%;
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-family: var(--lk-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  line-height: 1.35;
+  color: rgb(226 232 240 / 64%);
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Architectural Hairline Bands (Sections 2, 3, 6)
+   ========================================================================== */
+.lk-band {
+  border-top: 1px solid var(--lk-hairline);
+}
+
+.lk-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.lk-split-cell {
+  position: relative;
+  padding-block: clamp(52px, 6vw, 88px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.lk-split-cell--left {
+  padding-right: clamp(28px, 4vw, 60px);
+  border-right: 1px solid var(--lk-hairline);
+}
+
+.lk-split-cell--right {
+  padding-left: clamp(28px, 4vw, 60px);
+}
+
+.lk-split-copy {
+  max-width: 530px;
+}
+
+.lk-split-copy .chapter-body {
+  max-width: none;
+}
+
+/* ==========================================================================
+   Section 2: Transparência Total (Exploded Layers + Harness Manager Cards)
+   ========================================================================== */
+.lk-layers-stage {
+  position: relative;
+  width: 100%;
+  max-width: 580px;
+  margin-inline: auto;
+}
+
+.lk-layers-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.lk-layers-labels {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.lk-layer-tag {
+  position: absolute;
+  font-size: clamp(11.5px, 1.05vw, 13.5px);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #e6ebf2;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  text-shadow: 0 2px 10px rgb(11 13 16 / 95%);
+}
+
+.lk-layer-tag--contexto {
+  top: 28%;
+  left: 3.5%;
+}
+
+.lk-layer-tag--regras {
+  top: 41.3%;
+  right: 3.5%;
+}
+
+.lk-layer-tag--tools {
+  top: 54.3%;
+  left: 6%;
+}
+
+.lk-layer-tag--permissoes {
+  top: 68.8%;
+  right: 2%;
+}
+
+.lk-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.lk-detail-card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background:
+    var(--lk-surface-card) padding-box,
+    var(--lk-border-rim) border-box;
+  box-shadow:
+    var(--lk-inset-rim),
+    0 14px 28px -18px rgb(0 0 0 / 95%);
+}
+
+.lk-detail-card h3 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  color: var(--lk-ink-primary);
+}
+
+.lilka-landing .lk-detail-card p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--lk-ink-secondary);
+}
+
+/* ==========================================================================
+   Section 3: Controle de Tools (Expanded Highlight Cards + Precision Rail)
+   ========================================================================== */
+.lk-highlights {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lk-highlight-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  padding: 14px 16px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background:
+    var(--lk-surface-card) padding-box,
+    var(--lk-border-rim) border-box;
+  box-shadow: var(--lk-inset-rim);
+}
+
+.lk-highlight-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  background: linear-gradient(180deg, rgb(255 255 255 / 9%) 0%, rgb(255 255 255 / 2%) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 16%);
+  color: #dce3ed;
+  flex-shrink: 0;
+}
+
+.lk-highlight-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.lk-highlight-text {
+  display: grid;
+  gap: 3px;
+}
+
+.lk-highlight-text strong {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--lk-ink-primary);
+}
+
+.lk-highlight-text span {
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--lk-ink-secondary);
+}
+
+.lk-tools-stage,
+.lk-dotagents-stage {
+  position: relative;
+  width: 100%;
+}
+
+/* ==========================================================================
+   Section 4: Linhas de Produção (Lines & Stations)
+   ========================================================================== */
+.lk-lines-section {
+  padding-block: clamp(68px, 7.8vw, 112px);
+}
+
+.lk-center-head {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  max-width: 740px;
+  margin-inline: auto;
+}
+
+.lk-center-head .chapter-body {
+  max-width: none;
+}
+
+.lk-center-head p {
+  max-width: 64ch;
+  margin-inline: auto;
+}
+
+.lk-visual--lines {
+  margin-top: clamp(28px, 4vw, 48px);
+}
+
+.lk-lines-stage {
+  position: relative;
+  width: 100%;
+  max-width: 1160px;
+  margin-inline: auto;
+}
+
+.lk-lines-arc {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.lk-return-pill {
+  position: absolute;
+  top: 17.8%;
+  left: 63.1%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgb(24 28 36 / 94%) 0%, rgb(13 16 22 / 96%) 100%) padding-box,
+    var(--lk-border-rim-strong) border-box;
+  backdrop-filter: blur(12px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 18%),
+    0 10px 24px -10px rgb(0 0 0 / 95%);
+  font-size: clamp(11px, 0.95vw, 12.5px);
+  font-weight: 500;
+  color: #edf1f7;
+  white-space: nowrap;
+}
+
+.lk-return-icon {
+  width: 12px;
+  height: 12px;
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.lk-stations-overlay {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.lk-station-plate {
+  position: absolute;
+  top: 48.2%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-width: 10.5%;
+  padding: clamp(5px, 0.65vw, 8px) clamp(8px, 0.95vw, 12px);
+  border-radius: 8px;
+  background: rgb(11 13 16 / 64%);
+  border: 1px solid rgb(255 255 255 / 15%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 8px 18px -8px rgb(0 0 0 / 80%);
+}
+
+.lk-station-plate--1 {
+  left: 23.6%;
+}
+
+.lk-station-plate--2 {
+  left: 50%;
+  border-color: rgb(255 255 255 / 24%);
+  background: rgb(11 13 16 / 72%);
+}
+
+.lk-station-plate--3 {
+  left: 76.2%;
+}
+
+.lk-station-index {
+  font-family: var(--lk-mono);
+  font-size: clamp(12.5px, 1.35vw, 18px);
+  font-weight: 500;
+  line-height: 1;
+  color: #f4f6f9;
+  letter-spacing: -0.02em;
+}
+
+.lk-station-name {
+  font-size: clamp(10.5px, 0.98vw, 13.5px);
+  font-weight: 500;
+  line-height: 1.25;
+  color: #dce2ec;
+  white-space: nowrap;
+}
+
+.lk-stations-mobile {
+  display: none;
+}
+
+/* 3 Explanatory Concept Cards below the rail */
+.lk-concepts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: clamp(22px, 3vw, 36px);
+}
+
+.lk-card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 24px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background:
+    var(--lk-surface-card) padding-box,
+    var(--lk-border-rim) border-box;
+  box-shadow:
+    var(--lk-inset-rim),
+    0 16px 32px -20px rgb(0 0 0 / 95%);
+  transition:
+    background 200ms ease,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease;
+}
+
+.lk-card:hover {
+  background:
+    var(--lk-surface-card-hover) padding-box,
+    var(--lk-border-rim-strong) border-box;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 16%),
+    0 20px 38px -18px rgb(0 0 0 / 95%);
+}
+
+.lk-card h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--lk-ink-primary);
+}
+
+.lk-card h3 code {
+  font-family: var(--lk-mono);
+  font-size: 15.5px;
+  font-weight: 500;
+  color: var(--lk-ink-primary);
+}
+
+.lilka-landing .lk-card p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--lk-ink-secondary);
+}
+
+/* ==========================================================================
+   Section 5: Casos de Uso (Header + Lead Left + 2x2 Bento Right)
+   ========================================================================== */
+.lk-usecases-section {
+  padding-block: clamp(68px, 7.8vw, 112px);
+}
+
+.lk-usecases-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.56fr) minmax(0, 1fr);
+  gap: clamp(32px, 4.5vw, 64px);
+  align-items: start;
+}
+
+.lk-usecases-head .chapter-body {
+  max-width: 36ch;
+}
+
+.lk-usecases-lead {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--lk-ink-secondary);
+}
+
+.lk-bento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.lk-usecase-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 24px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background:
+    var(--lk-surface-card) padding-box,
+    var(--lk-border-rim) border-box;
+  box-shadow:
+    var(--lk-inset-rim),
+    0 16px 32px -20px rgb(0 0 0 / 95%);
+  transition:
+    background 200ms ease,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease;
+}
+
+.lk-usecase-card:hover {
+  background:
+    var(--lk-surface-card-hover) padding-box,
+    var(--lk-border-rim-strong) border-box;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 16%),
+    0 20px 38px -18px rgb(0 0 0 / 95%);
+}
+
+.lk-usecase-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background:
+    var(--lk-surface-elevated) padding-box,
+    var(--lk-border-rim-strong) border-box;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 14%),
+    0 8px 18px -10px rgb(0 0 0 / 90%);
+  color: #e2e8f0;
+  flex-shrink: 0;
+}
+
+.lk-usecase-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.lk-usecase-body {
+  display: grid;
+  gap: 7px;
+}
+
+.lk-usecase-body h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--lk-ink-primary);
+}
+
+.lilka-landing .lk-usecase-body p {
+  font-size: 13.75px;
+  line-height: 1.58;
+  color: var(--lk-ink-secondary);
+}
+
+/* ==========================================================================
+   Section 5B: Detailed Line Use Cases (Automated Multi-Station Blueprints)
+   ========================================================================== */
+.lk-workflows-section {
+  padding-block: clamp(68px, 7.8vw, 112px);
+}
+
+.lk-workflows-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: clamp(28px, 4vw, 56px);
+  align-items: end;
+}
+
+.lk-workflows-head .chapter-body {
+  max-width: none;
+}
+
+.lk-contrast-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.lk-contrast-card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background:
+    var(--lk-surface-card) padding-box,
+    var(--lk-border-rim) border-box;
+  box-shadow:
+    var(--lk-inset-rim),
+    0 14px 28px -20px rgb(0 0 0 / 95%);
+}
+
+.lk-contrast-card--line {
+  background:
+    var(--lk-surface-elevated) padding-box,
+    var(--lk-border-rim-strong) border-box;
+}
+
+.lk-contrast-card-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--lk-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lk-ink-muted);
+}
+
+.lk-contrast-card--line .lk-contrast-card-head {
+  color: #edf1f7;
+}
+
+.lilka-landing .lk-contrast-card p {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--lk-ink-secondary);
+}
+
+.lk-workflows-toolbar {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: clamp(28px, 3.5vw, 40px);
+}
+
+.lk-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background:
+    var(--lk-surface-card) padding-box,
+    var(--lk-border-rim) border-box;
+  box-shadow: var(--lk-inset-rim);
+}
+
+.lk-segmented-btn {
+  padding: 8px 15px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--lk-ink-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    box-shadow 180ms ease;
+}
+
+.lk-segmented-btn:hover {
+  color: var(--lk-ink-primary);
+  background: rgb(255 255 255 / 5%);
+}
+
+.lk-segmented-btn.is-active {
+  background:
+    linear-gradient(180deg, #fafbfd 0%, #dde4ee 100%) padding-box,
+    linear-gradient(180deg, #ffffff 0%, rgb(190 202 218 / 70%) 100%) border-box;
+  color: #0b0d10;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 6px 16px -8px rgb(0 0 0 / 85%);
+}
+
+.lk-blueprints-stack {
+  display: grid;
+  gap: clamp(22px, 3vw, 32px);
+  margin-top: 24px;
+}
+
+.lk-flow-blueprint {
+  position: relative;
+  display: grid;
+  gap: 26px;
+  padding: clamp(22px, 3vw, 34px);
+  border: 1px solid transparent;
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, #131720 0%, #0d1016 100%) padding-box,
+    var(--lk-border-rim-strong) border-box;
+  box-shadow:
+    var(--lk-inset-rim),
+    0 24px 52px -28px rgb(0 0 0 / 95%);
+}
+
+.lk-flow-blueprint::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 38%) 50%, transparent 100%);
+  pointer-events: none;
+}
+
+.lk-flow-blueprint-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.85fr);
+  gap: clamp(20px, 3vw, 40px);
+  align-items: start;
+}
+
+.lk-flow-blueprint-title-wrap {
+  display: grid;
+  gap: 10px;
+}
+
+.lk-flow-badge-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lk-flow-domain-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background:
+    var(--lk-surface-elevated) padding-box,
+    var(--lk-border-rim-strong) border-box;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 16%);
+  color: #edf1f7;
+}
+
+.lk-flow-badge {
+  font-family: var(--lk-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--lk-ink-tag);
+}
+
+.lk-flow-blueprint-title-wrap h3 {
+  margin: 0;
+  font-size: clamp(20px, 2vw, 26px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.022em;
+  color: var(--lk-ink-primary);
+  text-wrap: balance;
+}
+
+.lilka-landing .lk-flow-blueprint-title-wrap p {
+  max-width: 62ch;
+  font-size: 14.5px;
+  line-height: 1.62;
+  color: var(--lk-ink-secondary);
+}
+
+.lk-flow-diff-strip {
+  display: grid;
+  gap: 10px;
+}
+
+.lk-flow-diff-item {
+  display: grid;
+  gap: 4px;
+  padding: 13px 15px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background:
+    var(--lk-surface-card) padding-box,
+    var(--lk-border-rim) border-box;
+}
+
+.lk-flow-diff-item.is-auto {
+  background:
+    var(--lk-surface-elevated) padding-box,
+    var(--lk-border-rim-strong) border-box;
+}
+
+.lk-flow-diff-label {
+  font-family: var(--lk-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--lk-ink-muted);
+}
+
+.lk-flow-diff-item.is-auto .lk-flow-diff-label {
+  color: #edf1f7;
+}
+
+.lilka-landing .lk-flow-diff-item p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--lk-ink-secondary);
+}
+
+/* Recessed Architectural Schematic Rail */
+.lk-flow-schematic {
+  position: relative;
+  padding: 18px 20px 22px;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 14px;
+  background-color: #090b0f;
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 2.2%) 1px, transparent 1px), linear-gradient(to bottom, rgb(255 255 255 / 2.2%) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.lk-flow-arc-wrap {
+  position: relative;
+  height: 76px;
+  margin-bottom: -4px;
+}
+
+.lk-flow-arc-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lk-flow-arc-pill {
+  position: absolute;
+  top: 18px;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, #1b202a 0%, #11151d 100%) padding-box,
+    var(--lk-border-rim-strong) border-box;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 16%),
+    0 10px 22px -10px rgb(0 0 0 / 95%);
+  font-size: 11.5px;
+  color: #edf1f7;
+  white-space: nowrap;
+}
+
+.lk-flow-arc-code {
+  font-family: var(--lk-mono);
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 9%);
+  color: #ffffff;
+}
+
+.lk-flow-rail {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lk-flow-node {
+  position: relative;
+  padding-inline: 10px;
+}
+
+.lk-flow-node-box {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background:
+    var(--lk-surface-card) padding-box,
+    var(--lk-border-rim) border-box;
+  box-shadow: var(--lk-inset-rim);
+}
+
+.lk-flow-node.is-gate .lk-flow-node-box {
+  background:
+    var(--lk-surface-elevated) padding-box,
+    var(--lk-border-rim-strong) border-box;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 18%),
+    0 12px 24px -16px rgb(0 0 0 / 95%);
+}
+
+.lk-flow-node-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lk-flow-node-index {
+  font-family: var(--lk-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--lk-ink-tag);
+}
+
+.lk-flow-gate-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  background: rgb(255 255 255 / 8%);
+  font-family: var(--lk-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f4f6f9;
+}
+
+.lk-flow-node-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--lk-ink-primary);
+}
+
+.lk-flow-node-role {
+  font-family: var(--lk-mono);
+  font-size: 11px;
+  color: var(--lk-ink-muted);
+}
+
+.lk-flow-connector {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translate(50%, -50%);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  background: #12161f;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 16%),
+    0 4px 12px -4px rgb(0 0 0 / 95%);
+  color: #e2e8f0;
+}
+
+/* Detailed 4-Station Breakdown Cards */
+.lk-flow-stations {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lk-station-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background:
+    var(--lk-surface-card) padding-box,
+    var(--lk-border-rim) border-box;
+  box-shadow: var(--lk-inset-rim);
+}
+
+.lk-station-detail.is-gate {
+  background:
+    var(--lk-surface-elevated) padding-box,
+    var(--lk-border-rim-strong) border-box;
+}
+
+.lk-station-detail-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.lk-station-detail-num {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  background: rgb(255 255 255 / 5%);
+  font-family: var(--lk-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #eef2f7;
+  flex-shrink: 0;
+}
+
+.lk-station-detail-head h4 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--lk-ink-primary);
+}
+
+.lk-station-detail-role {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--lk-mono);
+  font-size: 11px;
+  color: var(--lk-ink-muted);
+}
+
+.lilka-landing .lk-station-detail-desc {
+  font-size: 13px;
+  line-height: 1.56;
+  color: var(--lk-ink-secondary);
+}
+
+.lk-station-meta {
+  display: grid;
+  gap: 10px;
+  margin: auto 0 0;
+  padding-top: 12px;
+  border-top: 1px solid rgb(255 255 255 / 7%);
+}
+
+.lk-station-meta-row {
+  display: grid;
+  gap: 3px;
+}
+
+.lk-station-meta-row dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--lk-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lk-ink-muted);
+}
+
+.lk-station-meta-row dd {
+  margin: 0;
+  font-size: 12.25px;
+  line-height: 1.46;
+  color: #cfd6e2;
+}
+
+/* Loop & Outcome Footer Strip */
+.lk-flow-footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding-top: 20px;
+  border-top: 1px solid var(--lk-hairline);
+}
+
+.lk-flow-footer-block {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 15px 17px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background:
+    var(--lk-surface-card) padding-box,
+    var(--lk-border-rim) border-box;
+}
+
+.lk-flow-footer-block.is-outcome {
+  background:
+    var(--lk-surface-elevated) padding-box,
+    var(--lk-border-rim-strong) border-box;
+}
+
+.lk-flow-footer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--lk-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #eef2f7;
+}
+
+.lilka-landing .lk-flow-footer-block p {
+  font-size: 13.25px;
+  line-height: 1.55;
+  color: var(--lk-ink-secondary);
+}
+
+/* ==========================================================================
+   Section 6: dotagents (Machined Attribute Pills)
+   ========================================================================== */
+.lk-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 26px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lk-pills li {
+  padding: 7px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background:
+    var(--lk-surface-card) padding-box,
+    var(--lk-border-rim) border-box;
+  box-shadow: var(--lk-inset-rim);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #dde3ec;
+}
+
+/* ==========================================================================
+   Section 7: Final CTA & Minimalist Footer
+   ========================================================================== */
+.lk-closing {
+  position: relative;
+  padding-block: clamp(76px, 9vw, 128px);
+  text-align: center;
+  background: radial-gradient(56% 78% at 50% 0%, rgb(255 255 255 / 4.2%) 0%, transparent 72%);
+}
+
+.lk-closing-inner {
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+}
+
+.lk-closing-inner .lk-tag {
+  margin-bottom: 0;
+}
+
+.lk-closing h2 {
+  max-width: 24ch;
+  margin: 0 auto 14px;
+  font-size: clamp(28px, 3.2vw, 44px);
+  letter-spacing: -0.03em;
+}
+
+.lk-closing-lead {
+  max-width: 56ch;
+  margin-inline: auto;
+  font-size: 16px;
+  color: var(--lk-ink-secondary);
+}
+
+.lk-closing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.lk-closing-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  margin-top: 4px;
+  font-family: var(--lk-mono);
+  font-size: 12px;
+  color: var(--lk-ink-muted);
+}
+
+/* Footer */
+.lilka-landing footer.landing-footer {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border-top: 1px solid var(--lk-hairline);
+  background: var(--lk-obsidian-deep);
+}
+
+.lk-footer-inner {
+  display: grid;
+  gap: 16px;
+  padding-block: 28px 34px;
+}
+
+.lk-footer-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+
+.lk-footer-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+
+.lk-footer-copy {
+  font-size: 12.5px;
+  color: var(--lk-ink-muted);
+}
+
+.lk-footer-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 12.5px;
+  color: var(--lk-ink-secondary);
+}
+
+.lk-footer-dot {
+  color: rgb(255 255 255 / 22%);
+  user-select: none;
+}
+
+.lk-footer-version {
+  font-family: var(--lk-mono);
+  font-size: 12px;
+  color: var(--lk-ink-muted);
+}
+
+.lk-footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgb(255 255 255 / 5%);
+  font-size: 12px;
+  color: var(--lk-ink-muted);
+}
+
+/* ==========================================================================
+   Modern Native <dialog> Download Modal (Top-Layer Animated Dark Glass)
+   ========================================================================== */
+.lk-modal {
+  padding: 0;
+  width: min(560px, calc(100vw - 32px));
+  max-width: none;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgb(22 26 34 / 92%) 0%, rgb(11 13 18 / 96%) 100%) padding-box,
+    var(--lk-border-rim-strong) border-box;
+  color: var(--lk-ink-primary);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 20%),
+    0 32px 72px -18px rgb(0 0 0 / 95%);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 240ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lk-modal {
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
+.lk-modal::backdrop {
+  background-color: rgb(5 7 10 / 0%);
+  backdrop-filter: blur(0);
+  -webkit-backdrop-filter: blur(0);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 240ms;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+.lk-modal[open]:where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(0) scale(1);
+
+    @starting-style {
+      transform: translateY(10px) scale(0.97);
+    }
+  }
+
+  &::backdrop {
+    background-color: rgb(5 7 10 / 74%);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+
+    @starting-style {
+      background-color: rgb(5 7 10 / 0%);
+      backdrop-filter: blur(0);
+      -webkit-backdrop-filter: blur(0);
+    }
+  }
+}
+
+.lk-modal-panel {
+  position: relative;
+  display: grid;
+  gap: 20px;
+  padding: 24px;
+}
+
+.lk-modal-panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14%;
+  right: 14%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 45%) 50%, transparent 100%);
+  pointer-events: none;
+}
+
+.lk-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.lk-modal-title-group {
+  display: grid;
+  gap: 8px;
+}
+
+.lk-modal-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--lk-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lk-ink-tag);
+}
+
+.lk-modal-title-group h3 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.024em;
+  color: var(--lk-ink-primary);
+}
+
+.lilka-landing .lk-modal-title-group p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--lk-ink-secondary);
+}
+
+.lk-modal-close {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 9px;
+  background: rgb(255 255 255 / 4%);
+  color: #cbd4e1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.lk-modal-close:hover {
+  background: rgb(255 255 255 / 10%);
+  border-color: rgb(255 255 255 / 24%);
+  color: #ffffff;
+}
+
+.lk-modal-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.lk-modal-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 15px 16px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background:
+    var(--lk-surface-card) padding-box,
+    var(--lk-border-rim) border-box;
+  box-shadow: var(--lk-inset-rim);
+  text-decoration: none;
+  color: var(--lk-ink-primary);
+  transition:
+    background 180ms ease,
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.lk-modal-option.is-recommended {
+  background:
+    var(--lk-surface-elevated) padding-box,
+    var(--lk-border-rim-strong) border-box;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 16%),
+    0 12px 24px -16px rgb(0 0 0 / 95%);
+}
+
+.lk-modal-option:hover {
+  background:
+    linear-gradient(180deg, #212734 0%, #151a24 100%) padding-box,
+    linear-gradient(180deg, rgb(255 255 255 / 44%) 0%, rgb(255 255 255 / 14%) 100%) border-box;
+}
+
+.lk-modal-option-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgb(255 255 255 / 13%);
+  background: rgb(255 255 255 / 5%);
+  color: #e2e8f0;
+}
+
+.lk-modal-option-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.lk-modal-option-body {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+}
+
+.lk-modal-option-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lk-modal-option-head strong {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--lk-ink-primary);
+}
+
+.lk-modal-option-arch {
+  font-family: var(--lk-mono);
+  font-size: 11.5px;
+  color: var(--lk-ink-muted);
+}
+
+.lk-modal-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  background: rgb(255 255 255 / 10%);
+  font-family: var(--lk-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f4f6f9;
+}
+
+.lk-modal-option-detail {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--lk-ink-secondary);
+}
+
+.lk-modal-option-action {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 6%);
+  color: #e2e8f0;
+}
+
+.lk-modal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--lk-hairline);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--lk-ink-muted);
+}
+
+.lk-modal-changelog {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #dce3ed;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Link Styles Grouped in Ascending Specificity Order
+   ========================================================================== */
+.lk-mobile-drawer-card a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 12px;
+  border-radius: 9px;
+  font-size: 15px;
+  color: #dce2ec;
+  transition: background 150ms ease;
+}
+
+.lk-mobile-drawer-card a:hover {
+  background: rgb(255 255 255 / 6%);
+  color: #ffffff;
+}
+
+.lk-closing-platforms a,
+.lk-footer-legal a {
+  color: var(--lk-ink-muted);
+  transition: color 160ms ease;
+}
+
+.lk-footer-right a {
+  color: var(--lk-ink-secondary);
+  transition: color 160ms ease;
+}
+
+.lk-closing-platforms a:hover,
+.lk-footer-right a:hover,
+.lk-footer-legal a:hover,
+.lk-modal-changelog:hover {
+  color: var(--lk-ink-primary);
+}
+
+.lilka-landing .landing-nav-links a {
+  padding: 7px 12px;
+  border-radius: 999px;
+  color: var(--lk-ink-secondary);
+  transition:
+    color 160ms ease,
+    background 160ms ease;
+}
+
+.lilka-landing .landing-nav-links a::after {
+  display: none;
+}
+
+.lilka-landing .landing-nav-links a:hover {
+  background: rgb(255 255 255 / 5.5%);
+  color: var(--lk-ink-primary);
+}
+
+/* ==========================================================================
+   Responsive — Tablet & Mobile
+   ========================================================================== */
+@media (max-width: 1120px) {
+  .lk-hero-grid {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+  }
+
+  .lk-visual--hero {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 1023px) {
+  .lk-hero-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .lk-hero-copy {
+    max-width: 680px;
+  }
+
+  .lk-split {
+    grid-template-columns: 1fr;
+  }
+
+  .lk-split-cell--left {
+    padding-right: 0;
+    padding-bottom: 36px;
+    border-right: none;
+    border-bottom: 1px solid var(--lk-hairline);
+  }
+
+  .lk-split-cell--right {
+    padding-left: 0;
+    padding-top: 36px;
+  }
+
+  .lk-split--reverse .lk-split-cell--left {
+    order: 2;
+    border-bottom: none;
+    padding-top: 36px;
+    padding-bottom: clamp(44px, 6vw, 64px);
+  }
+
+  .lk-split--reverse .lk-split-cell--right {
+    order: 1;
+    border-bottom: 1px solid var(--lk-hairline);
+    padding-top: clamp(44px, 6vw, 64px);
+    padding-bottom: 36px;
+  }
+
+  .lk-split-copy {
+    max-width: 640px;
+  }
+
+  .lk-usecases-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .lk-concepts-grid,
+  .lk-workflows-top,
+  .lk-flow-blueprint-head,
+  .lk-flow-footer {
+    grid-template-columns: 1fr;
+  }
+
+  .lk-flow-stations {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .lilka-landing .lk-nav {
+    grid-template-columns: 1fr auto;
+  }
+
+  .lilka-landing .landing-nav-links {
+    display: none;
+  }
+
+  .lk-menu-toggle {
+    display: inline-flex;
+  }
+
+  .lk-flow-arc-wrap {
+    display: none;
+  }
+
+  .lk-flow-rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .lk-flow-node {
+    padding-inline: 0;
+  }
+
+  .lk-flow-connector {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .lilka-landing .lk-shell,
+  .lilka-landing .lk-shell--hero {
+    width: calc(100% - 32px);
+  }
+
+  .lk-hero-pillars,
+  .lk-detail-grid,
+  .lk-bento,
+  .lk-contrast-grid,
+  .lk-flow-rail,
+  .lk-flow-stations {
+    grid-template-columns: 1fr;
+  }
+
+  .lk-hero-actions .lk-btn {
+    width: 100%;
+  }
+
+  .lk-hero-caption {
+    right: 10px;
+    bottom: 8px;
+    font-size: 9.5px;
+  }
+
+  .lk-lines-arc,
+  .lk-return-pill,
+  .lk-stations-overlay {
+    display: none;
+  }
+
+  .lk-stations-mobile {
+    display: grid;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .lk-stations-mobile-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .lk-stations-mobile-item {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    background:
+      var(--lk-surface-card) padding-box,
+      var(--lk-border-rim) border-box;
+  }
+
+  .lk-stations-mobile-item .lk-station-index {
+    font-size: 14px;
+  }
+
+  .lk-stations-mobile-item .lk-station-name {
+    font-size: 14px;
+    white-space: normal;
+  }
+
+  .lk-stations-mobile-loop {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 14px;
+    border: 1px solid var(--lk-border-subtle);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 4%);
+    font-size: 12px;
+    color: #dce1ea;
+    justify-self: center;
+  }
+
+  .lk-layer-tag {
+    font-size: 11px;
+  }
+
+  .lk-closing-actions {
+    width: 100%;
+  }
+
+  .lk-closing-actions .lk-btn {
+    flex: 1 1 200px;
+  }
+}
+
+/* ==========================================================================
+   Motion & Reduced-Motion Overrides (kept last for clean cascade specificity)
+   ========================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  .lilka-landing:not(.is-reduced) .lk-btn--primary:hover::before {
+    transform: translateX(125%);
+  }
+
+  .lilka-landing:not(.is-reduced) .landing-cta-interactive:hover,
+  .lilka-landing:not(.is-reduced) .lk-btn--secondary:hover {
+    transform: translateY(-2px);
+  }
+
+  .lilka-landing:not(.is-reduced) .lk-card:hover,
+  .lilka-landing:not(.is-reduced) .lk-usecase-card:hover {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lk-modal,
+  .lk-modal::backdrop {
+    transition-duration: 100ms;
+  }
+
+  .lilka-landing .lk-btn,
+  .lilka-landing .lk-card,
+  .lilka-landing .lk-usecase-card {
+    transition: none;
+  }
+}
+
+.lilka-landing.is-reduced .lk-btn,
+.lilka-landing.is-reduced .lk-card,
+.lilka-landing.is-reduced .lk-usecase-card {
+  transition: none;
+  transform: none;
+}

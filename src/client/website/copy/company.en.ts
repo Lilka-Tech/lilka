@@ -8,7 +8,7 @@ export const companyCopy = {
     eyebrow: 'Lilka Tech',
     title: 'Software and AI systems that do the work.',
     subtitle:
-      'We build custom applications with integrated AI agencies — software where determinism matters, AI where it adds judgment, and a human decision wherever the risk is real.',
+      'We build custom applications with integrated AI lines — software where determinism matters, AI where it adds judgment, and a human decision wherever the risk is real.',
     primaryCta: 'Explore Lilka',
     note: 'Built in the open. Local by default. Designed for outcomes, not demos.',
   },
@@ -28,7 +28,7 @@ export const companyCopy = {
         name: 'Lilka',
         kind: 'Desktop workspace',
         description:
-          'A local workspace for agentic systems: agents, agencies, tools, permissions, memory, and the full trail of what ran. Download it and run it on your machine.',
+          'A local workspace for agentic systems: agents, lines, tools, permissions, memory, and the full trail of what ran. Download it and run it on your machine.',
         href: '/lilka',
         cta: 'Download Lilka',
       },

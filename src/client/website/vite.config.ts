@@ -28,7 +28,8 @@ export default defineConfig(({ mode }) => {
     root: 'src/client/website',
     plugins: [react({})],
     server: {
-      port: 5174,
+      port: Number(process.env.LILKA_WEBSITE_PORT ?? 5179),
+      strictPort: true,
     },
     resolve: {
       alias: {
