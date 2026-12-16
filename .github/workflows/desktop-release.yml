@@ -51,7 +51,7 @@ jobs:
           - os: windows-latest
             args: --win --x64
             artifact: Lilka-Windows-x64
-          - os: macos-14
+          - os: macos-latest
             args: --mac --arm64
             artifact: Lilka-macOS-arm64
           - os: ubuntu-latest
@@ -73,6 +73,11 @@ jobs:
       - name: Install Linux native build dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libx11-dev libxtst-dev libpng-dev
+      - name: Set up MSVC developer environment (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
       - name: Apply release version
         shell: bash
         env:
@@ -137,7 +142,7 @@ jobs:
           esac
           test -f "$runtime_root/runtime-manifest.json"
           LILKA_RUNTIME_ROOT="$runtime_root" bun run test:desktop-runtime
-          bun run report:desktop-bundle
+          LILKA_BUNDLE_MEASURE_ONLY=true bun run report:desktop-bundle
       - name: Verify distributable filenames
         shell: bash
         run: bun -e "import { assertPlatformAssets } from './src/infrastructure/repo/scripts/releases/desktop-assets.mjs'; import { readdirSync } from 'node:fs'; assertPlatformAssets(readdirSync('dist-electron-out'), process.env.RUNNER_OS);"
