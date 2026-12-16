@@ -1,5 +1,4 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents/dotagents-slug';
@@ -11,6 +10,7 @@ import {
   serializeProjectsCatalog,
 } from '@/server/shared/dotagents/dotagents-user-config.schema';
 import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
+import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectConfigFileService } from './project-config-file.service';
 
@@ -48,7 +48,7 @@ export class ProjectsCatalogFileService {
     const entries: ProjectsCatalogEntry[] = [];
     for (const project of projects) {
       const path = project.localFolderPath?.trim();
-      if (!path || path === homedir()) continue;
+      if (!path || isHomeProjectPath(path)) continue;
       const subprojects = (await this.projectConfig.readSubprojects(project).catch(() => [])).map((subproject) => subproject.path);
       entries.push({ id: project.id, name: project.name, path, subprojects });
     }

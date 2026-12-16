@@ -1,12 +1,12 @@
 import { normalizeProjectWorkspaceTab } from '@/client/lilka/lib/routes';
 
 /**
- * True when a harness subview owns a collapsible left sidebar (sections list or
- * workshop explorer). Used by the titlebar to decide whether to offer a docked
- * collapse toggle for the current surface.
+ * True when a harness subview owns a collapsible left sidebar (sections list).
+ * Used by the titlebar to decide whether to offer a docked collapse toggle for
+ * the current surface.
  */
 export function harnessHasLeftSidebar(harnessSubview: string | null | undefined): boolean {
-  return harnessSubview === 'workshop' || harnessSubview === 'resources' || harnessSubview === 'settings';
+  return harnessSubview === 'resources' || harnessSubview === 'settings';
 }
 
 /**

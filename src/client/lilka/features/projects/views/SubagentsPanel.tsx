@@ -138,6 +138,8 @@ export function SubagentsPanel({ parentConversationId, parentAgentId, workspaceC
                 title: childById.get(id)?.title ?? uiText('subagents.title'),
                 generating: activity.generatingIds.has(id),
                 unread: activity.unreadIds.has(id),
+                isSubagent: Boolean(childById.get(id)?.isSubagent || liveSubagents.has(id)),
+                userControlled: Boolean(childById.get(id)?.userControlled),
               }))}
               activeId={activeTabId}
               onSelectSibling={openTab}
@@ -195,6 +197,8 @@ export interface SubagentSibling {
   title: string;
   generating: boolean;
   unread: boolean;
+  isSubagent?: boolean;
+  userControlled?: boolean;
 }
 
 interface SubagentTabContentProps {
@@ -258,9 +262,10 @@ function SubagentTabContent({
   }
 
   const resolvedAgentId = agentId ?? (typeof conversation.targetId === 'string' ? conversation.targetId : null);
-  // A live subagent entry means this child is driven by the agent (spawned/messaged
-  // by it), so its context is owned by the agent and the user must not edit it.
-  const editableContext = !liveSubagent;
+  // A live subagent or persisted agent-delegated subagent owns its own isolated context;
+  // user-created side chats keep the editable "Main chat context" toggle before the first message.
+  const isSubagent = Boolean(conversation.isSubagent || liveSubagent);
+  const editableContext = !isSubagent;
   return (
     <SubagentPane
       conversation={conversation}
@@ -269,6 +274,7 @@ function SubagentTabContent({
       active={active}
       onBack={onBack}
       editableContext={editableContext}
+      isSubagent={isSubagent}
       siblings={siblings}
       activeId={activeId}
       onSelectSibling={onSelectSibling}

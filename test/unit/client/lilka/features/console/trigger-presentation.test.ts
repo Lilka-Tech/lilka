@@ -41,7 +41,7 @@ describe('triggerPresentation', () => {
   it('flags incomplete file-watch triggers', () => {
     const incomplete = trigger({ folderPath: null, agencyId: null });
     expect(isTriggerIncomplete(incomplete, lookup)).toBe(true);
-    expect(getTriggerIssues(incomplete, lookup).map((issue) => issue.message)).toEqual(['File or folder path is not set.', 'No linked agency.']);
+    expect(getTriggerIssues(incomplete, lookup).map((issue) => issue.message)).toEqual(['File or folder path is not set.', 'No linked line.']);
   });
 
   it('explains paused triggers and execution blockers', () => {
@@ -50,7 +50,7 @@ describe('triggerPresentation', () => {
     expect(getTriggerExecutionStatus(paused, lookup)).toContain('Will not run');
 
     const broken = trigger({ agencyId: 'missing-agency' });
-    expect(getTriggerExecutionStatus(broken, lookup)).toContain('Linked agency not found');
+    expect(getTriggerExecutionStatus(broken, lookup)).toContain('Linked line not found');
   });
 
   it('groups triggers by type in stable order', () => {

@@ -18,16 +18,12 @@ export class MemoryEngineRetrievalService {
    * from query text, searches candidates, or injects the principal. */
   async retrieve(input: ResolveMemoryStoreInput, options: { query?: string; domainId?: string; skillId?: string; maxCharacters?: number } = {}) {
     await this.domains.assertLinks(input, options.domainId, options.skillId ? [options.skillId] : []);
-    const imported = await this.engines.readPortableImport(input);
-    if (imported?.state === 'pending-review') throw new Error('Engine configuration import requires review');
     const effective = await this.engines.read(input);
     if (!effective.binding.configuration.enabled || !effective.revision.document.stages.some((stage) => stage.kind === 'retrieval'))
       return { records: [], omitted: 0, budget: 0, bytes: 0, total: 0 };
     return selectEngineMemories(effective.revision.document, await this.store.all(input), options);
   }
   async catalog(input: ResolveMemoryStoreInput, options: { offset?: number; limit?: number } = {}) {
-    const imported = await this.engines.readPortableImport(input);
-    if (imported?.state === 'pending-review') throw new Error('Engine configuration import requires review');
     const effective = await this.engines.read(input);
     if (!effective.binding.configuration.enabled || !effective.revision.document.stages.some((stage) => stage.kind === 'retrieval'))
       return { records: [], total: 0, nextOffset: null };

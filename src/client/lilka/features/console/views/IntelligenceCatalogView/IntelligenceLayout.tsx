@@ -80,7 +80,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
 
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
+  const agenciesQuery = trpc.lineRouter.queryLines.useQuery(undefined, { staleTime: 30_000 });
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
   const skillsQuery = trpc.skillRouter.querySkillCatalog.useInfiniteQuery(
     { limit: 100, search: search || undefined },

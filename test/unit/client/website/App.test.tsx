@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '@/client/website/App';
-import { landingCopy, landingSectionOrder } from '@/client/website/copy/landing.en';
+import { landingCopy, landingSectionOrder } from '@/client/website/copy/landing.pt';
 import { tourScenes } from '@/client/website/landing-media';
 
 const ORIGINAL_ENV = {
@@ -55,9 +55,10 @@ describe('website App routes', () => {
     expect(html).toContain('href="https://downloads.lilka.test/lilka.AppImage"');
   });
 
-  it('follows the narrative section order with product tours', () => {
+  it('follows the 8-section narrative order with real product tours', () => {
     const html = renderLilka();
     const positions = landingSectionOrder.map((id) => html.indexOf(`id="${id}"`));
+    expect(landingSectionOrder).toEqual(['top', 'pilares', 'contexto', 'agencias', 'tools', 'dotagents', 'comparativo', 'download']);
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     expect((html.match(/<video/g) || []).length).toBe(4);
@@ -68,18 +69,22 @@ describe('website App routes', () => {
     expect(html).toContain('type="video/webm"');
     expect(html).toContain('playsInline=""');
     expect(html).toContain(landingCopy.tourNote);
-    expect(html).toContain(landingCopy.hero.trustCue);
-    expect(html).toContain('Your agent doesn');
-    expect(html).toContain('need a room full of other agents');
-    expect(html).toContain(landingCopy.share.marketplaceNote);
+    expect(html).toContain(landingCopy.hero.title);
+    expect(html).toContain('GrokBot');
+    expect(html).toContain(landingCopy.agencies.jab);
+    expect(html).toContain('.agents/');
+    expect(html).toContain('~/.agents/');
+    expect(html).not.toContain('Katec');
     expect(html).not.toContain('assets/motion/');
     expect(html).not.toContain('id="remotion"');
   });
 
-  it('shows the calm water scene in the hero, with no run ledger anywhere on the page', () => {
+  it('shows a real app screenshot in the hero, with no conceptual water scene or run ledger', () => {
     const html = renderLilka();
     expect(html).toContain(landingCopy.hero.title);
-    expect(html).toContain('water-scene');
+    expect(html).toContain('hero-screenshot');
+    expect(html).toContain('src="/assets/tours/transparency.jpg"');
+    expect(html).not.toContain('water-scene');
     expect(html).not.toContain('hero-ledger');
     expect(html).not.toContain('Where do invoice totals get rounded?');
   });
@@ -96,9 +101,11 @@ describe('website App routes', () => {
 
   it('provides narrative navigation, product navigation and a security link', () => {
     const html = renderLilka();
-    expect(html).toContain(`href="#${landingCopy.product.id}"`);
-    expect(html).toContain(`href="#${landingCopy.inspect.id}"`);
-    expect(html).toContain(`href="#${landingCopy.intent.id}"`);
+    expect(html).toContain(`href="#${landingCopy.pillars.id}"`);
+    expect(html).toContain(`href="#${landingCopy.context.id}"`);
+    expect(html).toContain(`href="#${landingCopy.agencies.id}"`);
+    expect(html).toContain(`href="#${landingCopy.tools.id}"`);
+    expect(html).toContain(`href="#${landingCopy.dotagents.id}"`);
     expect(html).toContain('href="https://github.com/Lilka-Tech/lilka#readme"');
     expect(html).toContain('href="/security"');
     expect(html).toContain('href="/"');

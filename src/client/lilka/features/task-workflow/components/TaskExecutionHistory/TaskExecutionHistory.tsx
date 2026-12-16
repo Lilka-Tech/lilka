@@ -1,11 +1,8 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Grid } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
-import { JournalTranscriptDetails } from '@/client/lilka/features/chat/components/MessagesList/JournalTranscriptDetails';
-import { MessageDurableDetails } from '@/client/lilka/features/chat/components/MessagesList/MessageDurableDetails';
 import type { StepExecutionRecord, TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { HookExecutionInspection } from '@/client/lilka/features/hooks/inspection/HookExecutionInspection';
+import { LineExecutionView } from '@/client/lilka/features/task-workflow/components/LineExecution';
 import { TaskRelationChain } from '@/client/lilka/features/task-workflow/components/TaskRelationChain';
 import {
   type CloudTaskCommentPayload,
@@ -13,12 +10,12 @@ import {
   fetchCloudTaskComments,
   isCloudExecutionTask,
 } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
-import { extractSendTaskHandoffs, type SendTaskHandoffItem } from '@/client/lilka/features/task-workflow/utils/taskSendTaskHandoffs';
+import type { LineStationDefinition } from '@/client/lilka/features/task-workflow/utils/lineExecutionModel';
+import type { SendTaskHandoffItem } from '@/client/lilka/features/task-workflow/utils/taskSendTaskHandoffs';
 import { useConversationHistoryWindow } from '@/client/lilka/hooks/useConversationHistoryWindow';
 import { rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { codingAgentsTrpc, trpc } from '@/client/lilka/service';
-import type { UUID } from '@/server/shared/types/uuid';
 import { TaskActivityTimeline } from './TaskActivityTimeline';
 import styles from './TaskExecutionHistory.module.css';
 
@@ -193,27 +190,12 @@ export function buildInterleavedCommentTimeline(grouped: { rootStepGroups: StepC
   return entries.sort((left, right) => left.sortAt - right.sortAt || left.tieKey.localeCompare(right.tieKey, UI_LOCALE));
 }
 
-type SubagencyGroupChildEntry = { kind: 'step-group'; sortAt: number; stepGroup: StepCommentGroup } | { kind: 'group'; sortAt: number; group: CommentGroup };
-
-function buildSubagencyGroupChildren(group: CommentGroup, records: StepExecutionRecord[]): SubagencyGroupChildEntry[] {
-  const entries: SubagencyGroupChildEntry[] = [
-    ...groupItemsByStep(group.items, records).map((stepGroup) => ({
-      kind: 'step-group' as const,
-      sortAt: stepCommentGroupSortTime(stepGroup),
-      stepGroup,
-    })),
-    ...group.children.map((child) => ({
-      kind: 'group' as const,
-      sortAt: commentGroupSortTime(child),
-      group: child,
-    })),
-  ];
-  return entries.sort((left, right) => left.sortAt - right.sortAt);
-}
-
 export interface TaskExecutionHistoryProps {
   records: StepExecutionRecord[];
   messages?: TaskExecutionMessageLike[];
+  stationDefinitions?: LineStationDefinition[];
+  entryStepId?: string | null;
+  projectId?: string | null;
   emptyText?: string;
   originalTaskInput?: string | null;
   task?: TaskLike | null;
@@ -222,20 +204,24 @@ export interface TaskExecutionHistoryProps {
   onSelectTask?: (taskId: string) => void;
   historyError?: string | null;
   liveExecution?: ReactNode;
-  initialTab?: ActivityTab;
+  initialTab?: ActivityTab | 'execution' | 'traces';
   /** When omitted, resolved from the task project via queryProjectById. */
 }
 
 type ActivityTab = 'live' | 'comments' | 'actions';
-const tabLabels: Record<ActivityTab, string> = {
-  live: uiText('task-workflow.live.execution.821fb0'),
-  comments: uiText('console.comments.6fe305'),
-  actions: uiText('task-workflow.agent.actions.c2f479'),
-};
+type UnifiedMode = 'execution' | 'traces';
+
+function resolveInitialMode(initialTab?: ActivityTab | UnifiedMode): UnifiedMode {
+  if (initialTab === 'actions' || initialTab === 'traces') return 'traces';
+  return 'execution';
+}
 
 export function TaskExecutionHistory({
   records,
   messages: providedMessages = [],
+  stationDefinitions = [],
+  entryStepId = null,
+  projectId = null,
   emptyText = uiText('task-workflow.no.steps.recorded.for.this.execution.yet.3c3bce'),
   originalTaskInput,
   task,
@@ -244,32 +230,27 @@ export function TaskExecutionHistory({
   onSelectTask,
   historyError,
   liveExecution,
-  initialTab = 'comments',
+  initialTab = 'execution',
 }: TaskExecutionHistoryProps) {
-  const [activityTab, setActivityTab] = useState<ActivityTab>(initialTab);
+  const [mode, setMode] = useState<UnifiedMode>(() => resolveInitialMode(initialTab));
   const { getAccessToken } = useAuth();
   const isCloudTask = isCloudExecutionTask(task);
-  const history = useConversationHistoryWindow(
-    task?.id ?? '00000000-0000-0000-0000-000000000000',
-    Boolean(task?.id && !isCloudTask && activityTab === 'actions'),
-    0,
-    'task',
-  );
-  const messages = isCloudTask ? providedMessages : (history.messages as unknown as TaskExecutionMessageLike[]);
+  const history = useConversationHistoryWindow(task?.id ?? '00000000-0000-0000-0000-000000000000', Boolean(task?.id && !isCloudTask), 0, 'task');
+  const messages = isCloudTask
+    ? providedMessages
+    : (history.messages as unknown as TaskExecutionMessageLike[]).length > 0
+      ? (history.messages as unknown as TaskExecutionMessageLike[])
+      : providedMessages;
   const [cloudComments, setCloudComments] = useState<CloudTaskCommentPayload[]>([]);
-  const [cloudCommentsLoading, setCloudCommentsLoading] = useState(false);
   const [cloudCommentsError, setCloudCommentsError] = useState<string | null>(null);
 
   const loadCloudComments = useCallback(async () => {
     if (!task?.id || !isCloudTask) return;
-    setCloudCommentsLoading(true);
     setCloudCommentsError(null);
     try {
       setCloudComments(await fetchCloudTaskComments(task.id, getAccessToken));
     } catch (error) {
       setCloudCommentsError(error instanceof Error ? error.message : 'Failed to load cloud task comments');
-    } finally {
-      setCloudCommentsLoading(false);
     }
   }, [getAccessToken, isCloudTask, task?.id]);
 
@@ -322,24 +303,13 @@ export function TaskExecutionHistory({
       .map((comment) => ({ ...comment, kind: 'comment' as const })) as CommentItem[];
   }, [cloudComments, commentsQuery.data, isCloudTask]);
 
-  const activityItems = useMemo(() => {
-    const handoffs = extractSendTaskHandoffs(messages, records, task);
-    return [...loadedComments, ...handoffs].sort((left, right) => itemSortTime(left) - itemSortTime(right));
-  }, [loadedComments, messages, records, task]);
-
-  const commentTimeline = useMemo(() => buildInterleavedCommentTimeline(groupSubagencyComments(activityItems, records)), [activityItems, records]);
-  const tabs: ActivityTab[] = ['comments', 'live', 'actions'];
+  const unifiedTabs: Array<{ id: UnifiedMode; label: string }> = [
+    { id: 'execution', label: 'Execução' },
+    { id: 'traces', label: 'Inspect' },
+  ];
 
   return (
     <div className={styles.root}>
-      {task && !isCloudTask && (
-        <MessageDurableDetails
-          kind="task-row"
-          conversationId={task.id as UUID}
-          messageId={task.id as UUID}
-          originalBytes={task.presentation?.originalBytes ?? 0}
-        />
-      )}
       {task && (
         <div
           role="tablist"
@@ -347,234 +317,72 @@ export function TaskExecutionHistory({
           className={styles.tabList}
           onKeyDown={(event) => rovingFocusOnKeyDown(event, { horizontal: true })}
         >
-          {tabs.map((tab) => (
+          {unifiedTabs.map((tab) => (
             <button
-              key={tab}
+              key={tab.id}
               type="button"
               role="tab"
-              aria-selected={activityTab === tab}
-              onClick={() => setActivityTab(tab)}
-              className={activityTab === tab ? `${styles.tab} ${styles.tabActive}` : styles.tab}
+              aria-selected={mode === tab.id}
+              onClick={() => setMode(tab.id)}
+              className={mode === tab.id ? `${styles.tab} ${styles.tabActive}` : styles.tab}
             >
-              {tabLabels[tab]}
+              {tab.label}
             </button>
           ))}
         </div>
       )}
 
-      {activityTab === 'live' && (
-        <div className={styles.fullTab}>
-          {liveExecution ?? <div className={styles.emptyState}>{uiText('task-workflow.no.records.available.for.this.execution.b10e11')}</div>}
-        </div>
-      )}
-      {task && activityTab === 'comments' && (
-        <div className={styles.commentsColumn}>
-          {(task.attachments ?? []).map((attachment) => {
-            const filename = attachment.path.split(/[\\/]/).pop() || attachment.path;
-            return (
-              <div key={`${attachment.path}-${attachment.mimeType ?? ''}`} className={styles.attachment}>
-                <Icon name="Paperclip" size="sm" />
-                <div className={styles.attachmentBody}>
-                  <div className={styles.attachmentLabel}>{uiText('components.attachment.707a79')}</div>
-                  <Text as="div" size={13} tone="default" className={styles.ellipsis}>
-                    {filename}
-                  </Text>
-                </div>
-              </div>
-            );
-          })}
-          {(isCloudTask ? cloudCommentsLoading : commentsQuery.isLoading) && (
-            <div className={styles.mutedText}>{uiText('task-workflow.loading.comments.43cd1d')}</div>
-          )}
+      {mode === 'execution' && (
+        <>
           {(isCloudTask ? cloudCommentsError : commentsQuery.error?.message) && (
             <div role="alert" className={styles.error}>
               {uiText('task-workflow.could.not.load.comments.1774d3')} {isCloudTask ? cloudCommentsError : commentsQuery.error?.message}
             </div>
           )}
-          {!isCloudTask && commentsQuery.data?.nextCursor && (
-            <div className={styles.mutedText}>{uiText('task-workflow.showing.the.100.most.recent.comments.earlier.comments.are.c2c41e')}</div>
-          )}
-          {!(isCloudTask ? cloudCommentsLoading : commentsQuery.isLoading) &&
-            !(isCloudTask ? cloudCommentsError : commentsQuery.error) &&
-            (task.attachments?.length ?? 0) === 0 &&
-            activityItems.length === 0 && <div className={styles.emptyState}>{uiText('task-workflow.no.comments.or.agent.routing.yet.a1b047')}</div>}
-          {commentTimeline.map((entry) =>
-            entry.kind === 'step-group' ? (
-              <StepCommentGroupPanel key={entry.group.key} group={entry.group} records={records} />
-            ) : (
-              <SubagencyCommentGroup key={entry.group.key} group={entry.group} records={records} />
-            ),
-          )}
-        </div>
-      )}
-
-      {activityTab === 'actions' && (
-        <>
           {historyError && (
             <div role="alert" className={styles.error}>
               {uiText('task-workflow.could.not.load.detailed.activity.448f7f')} {historyError}
             </div>
           )}
-          {task && (
-            <>
-              <nav aria-label={uiText('chat.history.navigation')}>
-                <input
-                  aria-label={uiText('chat.history.search')}
-                  maxLength={200}
-                  value={history.navigation.search}
-                  onChange={(event) => history.navigation.setSearch(event.target.value)}
-                />
-                <button type="button" disabled={!history.navigation.older || history.navigation.isLoading} onClick={() => history.navigation.older?.()}>
-                  {uiText('chat.history.older')}
-                </button>
-                <button type="button" disabled={!history.navigation.newer || history.navigation.isLoading} onClick={() => history.navigation.newer?.()}>
-                  {uiText('chat.history.newer')}
-                </button>
-              </nav>
-              {history.error && <p role="alert">{history.error.message}</p>}
-              <TaskActivityTimeline task={task} records={records} messages={messages} originalTaskInput={originalTaskInput} />
-              {history.messages.map((message) => (
-                <JournalTranscriptDetails
-                  key={`journal:${message.id}`}
-                  kind="task"
-                  ownerId={task.id as UUID}
-                  messageId={message.id}
-                  parts={message.streamParts}
-                />
-              ))}
-              {history.messages
-                .filter((message) => message.presentation?.detailAvailable)
-                .map((message) => (
-                  <MessageDurableDetails
-                    key={message.id}
-                    kind="task"
-                    conversationId={task.id as UUID}
-                    messageId={message.id}
-                    originalBytes={message.presentation!.originalBytes}
-                  />
-                ))}
-            </>
-          )}
-          {!task && records.length === 0 && <div className={styles.emptyState}>{emptyText}</div>}
+          <LineExecutionView
+            task={task}
+            records={records}
+            messages={messages}
+            comments={loadedComments}
+            stationDefinitions={stationDefinitions}
+            entryStepId={entryStepId}
+            originalTaskInput={originalTaskInput}
+            liveExecution={liveExecution}
+            emptyText={emptyText}
+            onInspectTraces={() => setMode('traces')}
+          />
           {task && <TaskRelationChain task={task} relatedTasks={relatedTasks} agencyName={agencyName} onSelectTask={onSelectTask} />}
         </>
       )}
-    </div>
-  );
-}
 
-function formatCommentCreatedAt(value: Date | string): string {
-  return new Intl.DateTimeFormat(UI_LOCALE, {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).format(new Date(value));
-}
-
-function ActivityCard({ item, records }: { item: TaskActivityItem; records: StepExecutionRecord[] }) {
-  if (item.kind === 'send_task') return <SendTaskCard handoff={item} records={records} />;
-  return <CommentCard comment={item} records={records} />;
-}
-
-function SendTaskCard({ handoff, records }: { handoff: SendTaskHandoffItem; records: StepExecutionRecord[] }) {
-  const execution = records.find(
-    (record) =>
-      record.stepId === handoff.stepId &&
-      (record.attempt ?? 1) === (handoff.attempt ?? 1) &&
-      (!handoff.executionScope?.stepVisitId || record.visitId === handoff.executionScope.stepVisitId),
-  );
-  return (
-    <article className={styles.sendTaskCard}>
-      <div className={styles.cardMeta}>
-        {execution?.stepName ? `${execution.stepName} · ` : ''}
-        {uiText('components.attempt.e7a939')} {handoff.attempt ?? execution?.attempt ?? 1} · send_task · {formatCommentCreatedAt(handoff.createdAt)}
-      </div>
-      <div className={styles.cardTitle}>
-        {handoff.fromAgentName} → {handoff.toAgentName}
-      </div>
-      <div className={styles.cardBody}>{handoff.instruction}</div>
-    </article>
-  );
-}
-
-function CommentCard({ comment, records }: { comment: CommentItem; records: StepExecutionRecord[] }) {
-  const execution = records.find(
-    (record) =>
-      record.stepId === comment.stepId &&
-      (record.attempt ?? 1) === (comment.attempt ?? 1) &&
-      (!comment.executionScope?.stepVisitId || record.visitId === comment.executionScope.stepVisitId),
-  );
-  return (
-    <article className={styles.commentCard}>
-      <div className={styles.cardMeta}>
-        {execution?.stepName ? `${execution.stepName} · ` : ''}
-        {uiText('components.attempt.e7a939')} {comment.attempt ?? execution?.attempt ?? 1} · {comment.authorName ?? uiText('components.agent.354b2d')} ·{' '}
-        {formatCommentCreatedAt(comment.createdAt)}
-      </div>
-      <div className={styles.cardBody}>{comment.body}</div>
-      {comment.evidence?.length ? (
-        <div className={styles.cardEvidence}>
-          {uiText('task-workflow.evidence.ee01ae')} {comment.evidence.map((item) => item.label ?? `${item.kind}: ${item.ref}`).join(' · ')}
-        </div>
-      ) : null}
-    </article>
-  );
-}
-
-function StepCommentGroupPanel({ group, records, nested = false }: { group: StepCommentGroup; records: StepExecutionRecord[]; nested?: boolean }) {
-  const { title, subtitle } = resolveStepGroupLabel(group.key, records);
-  const body = (
-    <Grid gap={6}>
-      {group.items.map((item) => (
-        <ActivityCard key={item.id} item={item} records={records} />
-      ))}
-    </Grid>
-  );
-
-  if (nested) {
-    return (
-      <div className={styles.subagencyStep}>
-        <div className={styles.stepGroupLabel}>
-          {title} · {subtitle}
-        </div>
-        {body}
-      </div>
-    );
-  }
-
-  return (
-    <section className={styles.stepGroup}>
-      <Text as="div" size={12} weight={700} tone="default">
-        {title}
-      </Text>
-      <div className={styles.groupSubtitle}>{subtitle}</div>
-      <div className={styles.groupBodyIndent}>{body}</div>
-    </section>
-  );
-}
-
-function SubagencyCommentGroup({ group, records }: { group: CommentGroup; records: StepExecutionRecord[] }) {
-  const children = buildSubagencyGroupChildren(group, records);
-  return (
-    <section className={styles.subagencyGroup}>
-      <Text as="div" size={12} weight={700} tone="default">
-        {uiText('task-workflow.subagency.908f2e')} {group.agencyName}
-      </Text>
-      <div className={styles.groupSubtitle}>
-        {group.wrapperStepName} {uiText('components.attempt.e156a6')} {group.wrapperAttempt}
-      </div>
-      <Grid gap={8} className={styles.childrenGrid}>
-        {children.map((entry) =>
-          entry.kind === 'step-group' ? (
-            <StepCommentGroupPanel key={entry.stepGroup.key} group={entry.stepGroup} records={records} nested />
+      {mode === 'traces' && (
+        <div className={styles.inspectStack}>
+          {historyError && (
+            <div role="alert" className={styles.error}>
+              {uiText('task-workflow.could.not.load.detailed.activity.448f7f')} {historyError}
+            </div>
+          )}
+          {task ? (
+            <TaskActivityTimeline task={task} records={records} messages={messages} originalTaskInput={originalTaskInput} />
           ) : (
-            <SubagencyCommentGroup key={entry.group.key} group={entry.group} records={records} />
-          ),
-        )}
-      </Grid>
-    </section>
+            <div className={styles.emptyState}>{emptyText}</div>
+          )}
+          {task && projectId && (
+            <details className={styles.hookDetails}>
+              <summary className={styles.hookSummary}>{uiText('hooks.inspection.title')}</summary>
+              <div className={styles.hookBody}>
+                <HookExecutionInspection projectId={projectId} taskId={task.id} />
+              </div>
+            </details>
+          )}
+          {task && <TaskRelationChain task={task} relatedTasks={relatedTasks} agencyName={agencyName} onSelectTask={onSelectTask} />}
+        </div>
+      )}
+    </div>
   );
 }

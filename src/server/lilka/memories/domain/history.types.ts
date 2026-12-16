@@ -19,7 +19,11 @@ export const CurationStageBindingsSchema = z
         systemPrompt: z.string().max(100000).optional(),
         description: z.string().max(24000).nullable().optional(),
         acpSnapshot: z
-          .object({ providerId: z.uuid(), configDigest: z.string().regex(/^[a-f0-9]{64}$/), options: z.record(z.string(), z.union([z.string(), z.boolean()])) })
+          .object({
+            providerId: z.uuid(),
+            configDigest: z.string().regex(/^[a-f0-9]{64}$/),
+            options: z.record(z.string(), z.union([z.string(), z.boolean()])),
+          })
           .strict()
           .optional(),
         modelSnapshot: z
@@ -32,7 +36,7 @@ export const CurationStageBindingsSchema = z
             supportsStreaming: z.boolean(),
             inputModalities: z.array(z.string()).nullable().optional(),
             outputModalities: z.array(z.string()).nullable().optional(),
-            interactionKind: z.enum(['generative', 'choice']),
+            interactionKind: z.enum(['generative', 'choice', 'embedding', 'transcription']),
           })
           .strict()
           .optional(),
@@ -79,7 +83,11 @@ export const HistoryPolicySchema = z
   .strict()
   .superRefine((policy, ctx) => {
     if (policy.screenshotDays > policy.textDays)
-      ctx.addIssue({ code: 'custom', path: ['screenshotDays'], message: 'Screenshot retention cannot exceed text retention' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['screenshotDays'],
+        message: 'Screenshot retention cannot exceed text retention',
+      });
   });
 
 export const HistorySourceReferenceSchema = z
@@ -113,7 +121,11 @@ export const CurationAuthoritySchema = z
   .strict()
   .superRefine((authority, ctx) => {
     if (authority.target.type === 'user' && authority.target.id !== authority.principalId) {
-      ctx.addIssue({ code: 'custom', path: ['target', 'id'], message: 'Personal curation must target its responsible principal' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['target', 'id'],
+        message: 'Personal curation must target its responsible principal',
+      });
     }
   });
 

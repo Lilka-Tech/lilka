@@ -6,7 +6,6 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ActionFailurePolicySchema, HookActionConfigSchema, HookConditionSchema, type HookEventName } from '@/server/shared/hooks';
 import type { HookDecisionPrelude } from '@/server/shared/hooks/hook-decision-prelude.schema';
-import { DotAgentsHookPanel } from './DotAgentsHookPanel';
 import { emptyHookDraft, HookActionEditor, type HookActionEditorItem, type HookAgentOption, type HookDraft } from './HookActionEditor';
 import { parseHookCondition } from './hook-condition-helpers';
 import { eventsByFamily, findEvent, HOOK_EVENTS } from './hook-moments';
@@ -54,7 +53,7 @@ function useHookActionOptions(owner: HookOwner) {
   const mcpsQuery = trpc.mcpRouter?.queryMcps?.useQuery?.();
   const agents = agentsQuery?.data ?? [];
   const projectId = projectIdForOwner(owner, agents);
-  const agenciesQuery = trpc.agencyRouter?.queryAgencies?.useQuery?.();
+  const agenciesQuery = trpc.lineRouter?.queryLines?.useQuery?.();
   const skillsQuery = trpc.skillRouter?.querySkills?.useQuery?.({
     projectId: projectId ?? undefined,
   });
@@ -316,7 +315,6 @@ function ScopedHookConfiguration({
   return (
     <section aria-label={uiText('hooks.scope.configuration', { scope: owner.type })} data-hook-scope={owner.type} className="lk-scoped-hooks">
       <ScopeHeader owner={owner} inheritedScopes={inheritedScopes} ownedCount={definitions?.length ?? 0} />
-      {owner.type === 'project' ? <DotAgentsHookPanel projectId={owner.id} onChanged={() => void query.refetch()} /> : null}
 
       <div className="lk-scoped-hooks__layout">
         <aside className="lk-scoped-hooks__sidebar" aria-label={uiText('hooks.event.nav')}>

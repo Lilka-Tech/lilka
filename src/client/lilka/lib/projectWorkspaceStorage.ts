@@ -34,10 +34,10 @@ export function writeProjectLastTab(projectId: string, tab: ProjectWorkspaceTab)
   }
 }
 
-export function projectAgenciesPath(projectId: string, agencyId?: string | null): string {
+export function projectLinesPath(projectId: string, lineId?: string | null): string {
   const base = `${projectWorkspacePath(projectId, 'work')}?view=agencies`;
-  if (!agencyId) return base;
-  return `${base}&agency=${agencyId}`;
+  if (!lineId) return base;
+  return `${base}&agency=${lineId}`;
 }
 
 export function projectWorkConversationPath(projectId: string, conversationId?: string | null): string {
@@ -49,16 +49,20 @@ export function projectWorkConversationPath(projectId: string, conversationId?: 
 /** @deprecated Use projectWorkConversationPath */
 export const projectBrokerConversationPath = projectWorkConversationPath;
 
-export function projectAgencyTaskPath(projectId: string, agencyId: string, taskId: string): string {
-  return `${projectAgenciesPath(projectId, agencyId)}&task=${encodeURIComponent(taskId)}`;
+export function projectLineTaskPath(projectId: string, lineId: string, taskId: string): string {
+  return `${projectLinesPath(projectId, lineId)}&task=${encodeURIComponent(taskId)}`;
 }
 
-export function projectHarnessWorkshopPath(projectId: string, resourceType?: string, resourceId?: string, section?: string): string {
-  let path = `/projects/${projectId}/harness/workshop`;
-  if (resourceType) path += `/${resourceType}`;
-  if (resourceId) path += `/${resourceId}`;
-  if (section) path += `/${section}`;
+export function projectHarnessResourcePath(projectId: string, resourceType = 'agents', resourceId?: string, section?: string): string {
+  let path = `/projects/${projectId}/harness/resources/${resourceType}`;
+  if (resourceId) path += `/${encodeURIComponent(resourceId)}`;
+  if (resourceId && section) path += `/${section}`;
   return path;
+}
+
+/** @deprecated Use projectHarnessResourcePath. Workshop routes now live inside Harness Resources. */
+export function projectHarnessWorkshopPath(projectId: string, resourceType?: string, resourceId?: string, section?: string): string {
+  return projectHarnessResourcePath(projectId, resourceType ?? 'agents', resourceId, section);
 }
 
 export function projectHarnessPath(projectId: string, options?: { section?: string; proposal?: string | null; trigger?: string | null }): string {
@@ -73,7 +77,7 @@ export function projectHarnessPath(projectId: string, options?: { section?: stri
       'harness-overview': 'resources/agents',
       'harness-sharing-boundary': 'resources/general',
       'harness-agents': 'resources/agents',
-      'harness-agencies': 'resources/agencies',
+      'harness-lines': 'resources/lines',
       'harness-tasks': 'resources/tasks',
       'harness-conversations': 'resources/conversations',
       'harness-commands': 'resources/commands',
@@ -107,6 +111,15 @@ export function readLastActiveProjectId(): string | null {
 export function writeLastActiveProjectId(projectId: string): void {
   try {
     localStorage.setItem(LAST_ACTIVE_PROJECT_KEY, projectId);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearLastActiveProjectId(expectedProjectId?: string): void {
+  try {
+    if (expectedProjectId && localStorage.getItem(LAST_ACTIVE_PROJECT_KEY) !== expectedProjectId) return;
+    localStorage.removeItem(LAST_ACTIVE_PROJECT_KEY);
   } catch {
     /* ignore */
   }

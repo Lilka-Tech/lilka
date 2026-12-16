@@ -43,11 +43,9 @@ export class DotAgentsTaskCapabilityService {
       create: (input: Record<string, unknown>, scope: ToolScope) => this.create(input, scope),
       listByAgency: (agencyId: string) => this.listByAgency(agencyId),
       listByStatus: (status: string) => this.listByStatus(status),
-      waitForTask: (taskId: string, timeoutSeconds?: number, pollIntervalSeconds?: number) =>
-        this.waitForTask(taskId, timeoutSeconds, pollIntervalSeconds),
+      waitForTask: (taskId: string, timeoutSeconds?: number, pollIntervalSeconds?: number) => this.waitForTask(taskId, timeoutSeconds, pollIntervalSeconds),
       listComments: (input: Record<string, unknown>, projectId: string | null) => this.listComments(input, projectId),
-      postComments: (input: Record<string, unknown>, projectId: string | null, agentId: string | null) =>
-        this.postComments(input, projectId, agentId),
+      postComments: (input: Record<string, unknown>, projectId: string | null, agentId: string | null) => this.postComments(input, projectId, agentId),
     };
   }
 
@@ -161,6 +159,14 @@ export class DotAgentsTaskCapabilityService {
       authorId: agentId ?? null,
       externalAgent: true,
     });
-    return { success: true, entity: 'task_comment', action: 'posted', id: comment.id, taskId: task.id, createdAt: comment.createdAt, authorId: comment.authorId };
+    return {
+      success: true,
+      entity: 'task_comment',
+      action: 'posted',
+      id: comment.id,
+      taskId: task.id,
+      createdAt: comment.createdAt,
+      authorId: comment.authorId,
+    };
   }
 }

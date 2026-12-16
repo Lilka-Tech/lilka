@@ -1,5 +1,5 @@
 import { describe, expect, it, mock, setSystemTime } from 'bun:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
@@ -17,25 +17,29 @@ type Mocks = {
   location?: unknown;
   dataSource?: unknown;
   history?: unknown;
-  configuration?: unknown;
-  manifests?: unknown;
+  configurationProjection?: unknown;
+  configurationImport?: unknown;
+  applySnapshot?: unknown;
+  historyImport?: unknown;
 };
 
 function service(mocks: Mocks = {}) {
   return new HarnessProjectionRefreshService(
     (mocks.projects ?? {}) as never,
-    (mocks.snapshots ?? {}) as never,
+    (mocks.snapshots ?? { execute: async () => ({}) }) as never,
     (mocks.location ?? {}) as never,
     (mocks.dataSource ?? { subscribers: [] }) as never,
     createPinoLoggerMock() as never,
     mocks.history as never,
-    mocks.configuration as never,
-    mocks.manifests as never,
+    mocks.configurationProjection as never,
+    mocks.configurationImport as never,
+    mocks.applySnapshot as never,
+    mocks.historyImport as never,
   );
 }
 
 describe('HarnessProjectionRefreshService', () => {
-  it('does not queue another projection when a poll overlaps an in-flight refresh', async () => {
+  it('does not queue another refresh when a poll overlaps an in-flight refresh', async () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -60,16 +64,13 @@ describe('HarnessProjectionRefreshService', () => {
     refresh.onApplicationShutdown();
   });
 
-  it('reports history failures for the affected project/root until a complete refresh succeeds', async () => {
+  it('reports sync failures for the affected project/root until a complete refresh succeeds', async () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-refresh-history-error-'));
     const project = { id: 'local', localFolderPath: root, harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' };
     const location = { root, mode: 'workspace', migrationState: 'migrated' };
-    const manifests = {
-      read: async () => ({ resources: [], extensions: {}, migration: {}, checkpoint: { reconciledAt: null } }),
-    };
     const configuration = { inspect: async () => [] };
-    const sync = new PortableSyncStateService({ resolveForProject: async () => location } as never, manifests as never, configuration as never);
-    let historyError: Error | null = new Error('Portable conversation metadata conflict: conversation-1');
+    const sync = new PortableSyncStateService({ resolveForProject: async () => location } as never, configuration as never);
+    let historyError: Error | null = new Error('Portable history read error');
     const refresh = service({
       projects: { findAll: async () => [project], findById: async () => project },
       location: { resolvePortableForProject: async () => location },
@@ -78,12 +79,11 @@ describe('HarnessProjectionRefreshService', () => {
           if (historyError) throw historyError;
         },
       },
-      configuration: { synchronize: async () => ({ conflicts: [] }) },
-      manifests,
+      configurationProjection: { project: async () => undefined },
     });
     Object.assign(refresh, { portableSyncState: sync });
     try {
-      await writeFile(join(root, 'lilka.json'), '{}');
+      await writeFile(join(root, 'agents.md'), '# Test\n');
       await refresh.refresh();
       const failed = await sync.inspect(project, true);
       expect(failed.error).toBe(historyError.message);
@@ -95,7 +95,7 @@ describe('HarnessProjectionRefreshService', () => {
       expect((await sync.inspect(project, true)).error).toBeNull();
       location.root = originalRoot;
       historyError = null;
-      await writeFile(join(root, 'lilka.json'), JSON.stringify({ revision: 'resolved' }));
+      await writeFile(join(root, 'agents.md'), '# Resolved\n');
       await refresh.refresh();
       expect((await sync.inspect(project, true)).error).toBeNull();
       expect((await sync.inspect(project, true)).conflicts).toBe(0);
@@ -111,7 +111,7 @@ describe('HarnessProjectionRefreshService', () => {
     const project = { id: 'local', localFolderPath: root, harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' };
     const conversations = new ConversationRepositoryAdapter(db.getRepository(ConversationEntity), createPinoLoggerMock());
     const conversation = await conversations.createConversation({
-      title: 'Conflicting title',
+      title: 'Initial title',
       kind: ConversationKind.AGENT,
       projectId: project.id as never,
     });
@@ -120,19 +120,19 @@ describe('HarnessProjectionRefreshService', () => {
       await writeFile(join(root, 'agents.md'), `# Projection attempt ${++attempts}`);
       await conversations.updateConversation(conversation.id, { updatedAt: new Date() });
       const local = await conversations.findConversationById(conversation.id);
-      const shared = JSON.parse(await readFile(join(root, 'lilka.json'), 'utf8'));
-      if (local.title !== 'Reviewed title' && shared.title !== 'Reviewed title') throw new Error('Portable conversation metadata conflict: pending review');
+      const shared = await readFile(join(root, 'skills', 'watched.md'), 'utf8');
+      if (local.title !== 'Reviewed title' && !shared.includes('Reviewed')) throw new Error('Simulated failure');
     });
     const refresh = service({
       projects: { findAll: async () => [project], findById: async () => project },
       location: { resolvePortableForProject: async () => ({ root, migrationState: 'migrated' }) },
       dataSource: db,
       history: { projectProject },
-      configuration: { synchronize: async () => ({ conflicts: [] }) },
-      manifests: { read: async () => ({ resources: [], checkpoint: { reconciledAt: null }, migration: {} }) },
+      configurationProjection: { project: async () => undefined },
     });
     try {
-      await writeFile(join(root, 'lilka.json'), JSON.stringify({ title: 'Conflicting title' }));
+      await mkdir(join(root, 'skills'), { recursive: true });
+      await writeFile(join(root, 'skills', 'watched.md'), '# Initial\n');
       let time = new Date('2030-01-01T00:00:00.000Z').getTime();
       setSystemTime(time);
       refresh.onApplicationBootstrap();
@@ -147,7 +147,7 @@ describe('HarnessProjectionRefreshService', () => {
       await refresh.refresh();
       await refresh.refresh(new Set([project.id]));
       expect(projectProject).toHaveBeenCalledTimes(7);
-      if (change === 'filesystem') await writeFile(join(root, 'lilka.json'), JSON.stringify({ title: 'Reviewed title' }));
+      if (change === 'filesystem') await writeFile(join(root, 'skills', 'watched.md'), '# Reviewed\n');
       else await conversations.updateConversation(conversation.id, { title: 'Reviewed title' });
       await refresh.refresh();
       expect(projectProject).toHaveBeenCalledTimes(8);
@@ -168,8 +168,7 @@ describe('HarnessProjectionRefreshService', () => {
       projects: { findAll: async () => [project], findById: async () => project },
       location: { resolvePortableForProject: async () => ({ root, migrationState: 'migrated' }) },
       history: { projectProject },
-      configuration: { synchronize: async () => ({ conflicts: [] }) },
-      manifests: { read: async () => ({ resources: [], checkpoint: { reconciledAt: null }, migration: {} }) },
+      configurationProjection: { project: async () => undefined },
     });
     const state = new LocalBootstrapState();
     Object.assign(refresh, { bootstrapState: state });
@@ -183,6 +182,47 @@ describe('HarnessProjectionRefreshService', () => {
       (refresh as any).dirtyProjects.add('*');
       await (refresh as any).refreshDirty();
       expect(projectProject).toHaveBeenCalledTimes(2);
+    } finally {
+      refresh.onApplicationShutdown();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('hydrates from .agents when disk changes and writes to .agents when only local SQLite changes', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-refresh-file-first-'));
+    const project = { id: 'local', localFolderPath: root, harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' };
+    const buildSnapshotFromDisk = mock(async () => ({ snapshot: {}, imports: [], removedResources: [] }));
+    const applyExecute = mock(async () => undefined);
+    const importProject = mock(async () => ({ conversations: 0, tasks: 0, records: 0 }));
+    const projectConfig = mock(async () => undefined);
+    const projectHistory = mock(async () => ({ conversations: 0, tasks: 0, records: 0 }));
+    const refresh = service({
+      projects: { findAll: async () => [project], findById: async () => project },
+      location: { resolvePortableForProject: async () => ({ root, migrationState: 'migrated' }) },
+      history: { projectProject: projectHistory },
+      configurationProjection: { project: projectConfig },
+      configurationImport: { buildSnapshotFromDisk },
+      applySnapshot: { execute: applyExecute },
+      historyImport: { importProject },
+    });
+    try {
+      await writeFile(join(root, 'agents.md'), '# First\n');
+      // First pass sees new disk fingerprint -> hydrates from .agents (source of truth).
+      await refresh.refresh();
+      expect(buildSnapshotFromDisk).toHaveBeenCalledTimes(1);
+      expect(importProject).toHaveBeenCalledTimes(1);
+      expect(projectConfig).not.toHaveBeenCalled();
+
+      // Local UI edit with unchanged disk -> projects to .agents.
+      await refresh.refresh(new Set([project.id]), true);
+      expect(projectConfig).toHaveBeenCalledTimes(1);
+      expect(projectHistory).toHaveBeenCalledTimes(1);
+
+      // External edit on disk -> .agents wins again.
+      await writeFile(join(root, 'agents.md'), '# ExternalEdit\n');
+      await refresh.refresh();
+      expect(buildSnapshotFromDisk).toHaveBeenCalledTimes(2);
+      expect(importProject).toHaveBeenCalledTimes(2);
     } finally {
       refresh.onApplicationShutdown();
       await rm(root, { recursive: true, force: true });
@@ -260,11 +300,10 @@ describe('HarnessProjectionRefreshService', () => {
       location: { resolvePortableForProject: async () => ({ root, migrationState: 'migrated' }) },
       dataSource: { subscribers: [], isInitialized: true },
       history: { projectProject },
-      configuration: { synchronize: async () => ({ conflicts: [] }) },
-      manifests: { read: async () => ({ resources: [], checkpoint: { reconciledAt: null }, migration: {} }) },
+      configurationProjection: { project: async () => undefined },
     });
     try {
-      await writeFile(join(root, 'lilka.json'), '{}');
+      await writeFile(join(root, 'config.yaml'), 'schema: 1\nproject:\n  name: Drain\nsubprojects: []\n');
       const inFlight = refresh.refresh();
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(projectProject).toHaveBeenCalledTimes(1);
@@ -290,11 +329,10 @@ describe('HarnessProjectionRefreshService', () => {
       location: { resolvePortableForProject: async () => ({ root, migrationState: 'migrated' }) },
       dataSource,
       history: { projectProject },
-      configuration: { synchronize: async () => ({ conflicts: [] }) },
-      manifests: { read: async () => ({ resources: [], checkpoint: { reconciledAt: null }, migration: {} }) },
+      configurationProjection: { project: async () => undefined },
     });
     try {
-      await writeFile(join(root, 'lilka.json'), '{}');
+      await writeFile(join(root, 'config.yaml'), 'schema: 1\nproject:\n  name: Closed\nsubprojects: []\n');
       dataSource.isInitialized = false;
       await refresh.refresh();
       expect(projectProject).not.toHaveBeenCalled();

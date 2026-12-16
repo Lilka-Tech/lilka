@@ -11,8 +11,8 @@ import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity'
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import {
-  type DotAgentsHookBindingsDocument,
   DOTAGENTS_DIR,
+  type DotAgentsHookBindingsDocument,
   type DotAgentsHookBundleDocument,
   type DotAgentsHookLockPackage,
   type HookReferenceDescriber,
@@ -30,9 +30,8 @@ import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home
 import { HookActionGraphSchema } from '@/server/shared/hooks';
 import { HookDefinitionEntity } from '../../domain/entities/hook-definition.entity';
 import { HookConfigurationRepository } from '../../domain/hook-configuration.repository';
-import { resolveHookBindings } from '../planning/hook-binding-resolver';
 import type { HookPlanDefinition } from '../planning/effective-hook-plan-resolver';
-import { DotAgentsHookDefinitionSource } from '../../outbound/sources/dotagents-hook-definition.source';
+import { resolveHookBindings } from '../planning/hook-binding-resolver';
 
 const HOOK_FILE_PATTERN = /^[a-z0-9][a-z0-9._-]{0,120}\.(?:yaml|yml)$/i;
 /** Package metadata lives next to the hooks but is not a hook definition. */
@@ -55,7 +54,6 @@ export type HookImportSummary = { imported: number; created: number; diagnostics
 @Injectable()
 export class HookDotAgentsService {
   private readonly repository: HookConfigurationRepository;
-  private readonly definitionSources = new Map<string, DotAgentsHookDefinitionSource>();
 
   constructor(@Optional() @InjectDataSource() private readonly dataSource?: DataSource) {
     this.repository = new HookConfigurationRepository(dataSource as DataSource);
@@ -149,50 +147,17 @@ export class HookDotAgentsService {
 
   private assertHookPath(path: string): void {
     const normalized = path.replaceAll('\\', '/');
-    if (!/\.(?:yaml|yml)$/i.test(normalized) || !normalized.includes('/.agents/hooks/'))
-      throw new BadRequestException('HOOK_DOTAGENTS_PATH_INVALID');
+    if (!/\.(?:yaml|yml)$/i.test(normalized) || !normalized.includes('/.agents/hooks/')) throw new BadRequestException('HOOK_DOTAGENTS_PATH_INVALID');
   }
 
-  /** Global scan across the user home and every project, for id-based reads. */
-  async findDefinitionById(id: string): Promise<HookPlanDefinition | null> {
-    if (!this.dataSource) return null;
-    const projects = await this.dataSource.getRepository(ProjectEntity).find();
-    const source = new DotAgentsHookDefinitionSource({
-      roots: async () => [
-        { scope: 'user', root: resolveDotAgentsUserRoot() },
-        ...projects.flatMap((project) =>
-          project.localFolderPath
-            ? [{ scope: 'project' as const, root: join(project.localFolderPath, DOTAGENTS_DIR), projectId: project.id }]
-            : [],
-        ),
-      ],
-      owners: () => ({ user: '', project: '', agent: '' }),
-      resolveAgent: async (name) => (await this.dataSource?.getRepository(AgentEntity).findOne({ where: { name } }))?.id ?? null,
-    });
-    return source.findDefinition(id);
+  /** Legacy YAML definition lookup removed in v0 TS-first hooks. */
+  async findDefinitionById(_id: string): Promise<HookPlanDefinition | null> {
+    return null;
   }
 
-  /** File-backed hook definitions owned by one scope, with UUID identities. */
-  async listOwnerDefinitions(owner: { type: 'user' | 'project' | 'agent'; id: string }): Promise<HookPlanDefinition[]> {
-    const key = `${owner.type}:${owner.id}`;
-    let source = this.definitionSources.get(key);
-    if (!source) {
-      const projectRoot = owner.type === 'user' ? null : await this.ownerRoot(owner);
-      source = new DotAgentsHookDefinitionSource({
-        roots: async () => [
-          ...(projectRoot ? [{ scope: 'project' as const, root: projectRoot }] : []),
-          { scope: 'user' as const, root: resolveDotAgentsUserRoot() },
-        ],
-        owners: () => ({
-          user: owner.type === 'user' ? owner.id : '',
-          project: owner.type === 'project' ? owner.id : '',
-          agent: owner.type === 'agent' ? owner.id : '',
-        }),
-      });
-      if (this.definitionSources.size > 64) this.definitionSources.clear();
-      this.definitionSources.set(key, source);
-    }
-    return source.listForOwner(owner.type, owner.id);
+  /** Legacy YAML owner definition lookup removed in v0 TS-first hooks. */
+  async listOwnerDefinitions(_owner: { type: 'user' | 'project' | 'agent'; id: string }): Promise<HookPlanDefinition[]> {
+    return [];
   }
 
   private async ownerRoot(owner: { type: 'user' | 'project' | 'agent'; id: string }): Promise<string> {

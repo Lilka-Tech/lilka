@@ -2,9 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class LilkaToolsOrchestrator {
-  constructor(
-  ) {}
+  constructor() {}
 
-  registerAll(): void {
-  }
+  registerAll(): void {}
 }

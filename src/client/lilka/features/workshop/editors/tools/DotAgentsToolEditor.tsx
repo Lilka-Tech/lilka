@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import YAML from 'yaml';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { MonacoCodeEditor } from '@/client/lilka/features/code/components/molecules/MonacoCodeEditor';
+import { registerMonacoDotAgentsTypings } from '@/client/lilka/features/code/utils/monacoDotAgentsTypes';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import styles from './DotAgentsToolEditor.module.css';
@@ -15,7 +15,7 @@ import { type DotAgentsScope, encodeDotAgentsToolId } from './dotagentsToolId';
 
 export interface ScopedDotAgentsToolItem {
   slug: string;
-  packSlug: string | null;
+  packSlug: string;
   scope: DotAgentsScope;
   projectId: string | null;
   scopeRoot: string;
@@ -23,9 +23,11 @@ export interface ScopedDotAgentsToolItem {
   absolutePath: string;
   overridesGlobal: boolean;
   overriddenByProject: boolean;
+  linkKind: 'reexport' | 'extended' | 'local';
+  linkedFrom: string | null;
   definition: Record<string, unknown>;
+  source: string;
   sourceFiles?: Record<string, string>;
-  yaml: string;
 }
 
 interface DotAgentsToolEditorProps {
@@ -40,60 +42,47 @@ interface DotAgentsToolEditorProps {
   embedded?: boolean;
 }
 
-type EditorMode = 'guided' | 'yaml' | 'code';
-
-function sourceTemplate(slug: string): string {
-  return `/**
- * Implementação da tool "${slug}".
- *
- * Este arquivo fica ao lado do YAML em .agents/tools/ e mostra como a tool é
- * configurada. O runtime chama a função exportada com os parâmetros validados
- * pelo JSON Schema declarado em ${slug}.yaml.
- */
-export default async function run(input: Record<string, unknown>): Promise<unknown> {
-  const value = String(input.value ?? '');
-  return { ok: true, value };
-}
-`;
-}
+type EditorTab = 'source' | 'meta' | 'helpers';
 
 export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDeleted, embedded = false }: DotAgentsToolEditorProps) {
   const utils = trpc.useUtils();
-  const [mode, setMode] = useState<EditorMode>('guided');
-  const [draftDef, setDraftDef] = useState<Record<string, unknown>>(() => structuredClone(tool.definition));
-  const [rawYaml, setRawYaml] = useState<string>(() => tool.yaml);
-  const [paramsText, setParamsText] = useState<string>(() => JSON.stringify(tool.definition.parameters ?? {}, null, 2));
-  const [paramsError, setParamsError] = useState<string | null>(null);
-  const [yamlError, setYamlError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [sourceFiles, setSourceFiles] = useState<Record<string, string>>(() => ({ ...tool.sourceFiles }));
-  const [removedSourceFiles, setRemovedSourceFiles] = useState<string[]>([]);
+  const [tab, setTab] = useState<EditorTab>('source');
+  const [source, setSource] = useState<string>(() => tool.source);
+  const [extraFiles, setExtraFiles] = useState<Record<string, string>>(() => ({ ...tool.sourceFiles }));
+  const [removedFiles, setRemovedFiles] = useState<string[]>([]);
   const [newFileName, setNewFileName] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const toolKey = `${tool.scope}:${tool.packSlug ?? '_'}:${tool.slug}:${tool.yaml}`;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `toolKey` is the identity fingerprint; keying on object identity would discard in-progress edits
+  const sdkTypesQuery = trpc.toolRouter.getDotAgentsSdkTypes.useQuery(undefined, { staleTime: 60_000 });
   useEffect(() => {
-    setDraftDef(structuredClone(tool.definition));
-    setRawYaml(tool.yaml);
-    setParamsText(JSON.stringify(tool.definition.parameters ?? {}, null, 2));
-    setParamsError(null);
-    setYamlError(null);
-    setConfirmDelete(false);
-    setSourceFiles({ ...tool.sourceFiles });
-    setRemovedSourceFiles([]);
+    if (sdkTypesQuery.data) {
+      registerMonacoDotAgentsTypings({
+        files: sdkTypesQuery.data.files,
+        globalTools: sdkTypesQuery.data.globalTools,
+      });
+    }
+  }, [sdkTypesQuery.data]);
+
+  const toolKey = `${tool.scope}:${tool.packSlug}:${tool.slug}:${tool.source}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `toolKey` fingerprints edits cleanly
+  useEffect(() => {
+    setSource(tool.source);
+    setExtraFiles({ ...tool.sourceFiles });
+    setRemovedFiles([]);
     setNewFileName('');
-  }, [toolKey, tool.definition, tool.yaml, tool.sourceFiles]);
+    setConfirmDelete(false);
+  }, [toolKey, tool.source, tool.sourceFiles]);
 
   const invalidateAll = () => {
     void utils.toolRouter.listScopedTools.invalidate();
+    void utils.toolRouter.listGlobalToolCatalog.invalidate();
+    void utils.toolRouter.listProjectTools.invalidate();
     void utils.toolRouter.queryTools.invalidate();
     void utils.toolRouter.queryCapabilityCatalog.invalidate();
     void utils.toolRouter.listOfficialPacks.invalidate();
-    void utils.toolGroupRouter.queryToolGroups.invalidate();
-    void utils.customToolRouter.list.invalidate();
   };
 
-  const saveMutation = trpc.toolRouter.saveDeclarativeTool.useMutation({
+  const saveMutation = trpc.toolRouter.saveToolSource.useMutation({
     onSuccess: (saved) => {
       invalidateAll();
       toast.showSuccess(`Tool salva em ${saved.relativePath || '.agents/tools'}.`);
@@ -101,10 +90,10 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
     onError: (error) => toast.showError(error.message),
   });
 
-  const overrideMutation = trpc.toolRouter.saveDeclarativeTool.useMutation({
+  const linkMutation = trpc.toolRouter.linkGlobalTool.useMutation({
     onSuccess: (saved) => {
       invalidateAll();
-      toast.showSuccess(`Override criado no projeto em ${saved.relativePath}.`);
+      toast.showSuccess(`Tool clonada integralmente para ${saved.relativePath}.`);
       onSelectTool?.(encodeDotAgentsToolId('project', saved.packSlug, saved.slug));
     },
     onError: (error) => toast.showError(error.message),
@@ -121,160 +110,91 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
   });
 
   const isDirty = useMemo(() => {
-    if (JSON.stringify(sourceFiles) !== JSON.stringify(tool.sourceFiles ?? {}) || removedSourceFiles.length > 0) return true;
-    if (mode === 'yaml') return rawYaml.trim() !== tool.yaml.trim();
-    return JSON.stringify(draftDef) !== JSON.stringify(tool.definition);
-  }, [draftDef, mode, rawYaml, removedSourceFiles, sourceFiles, tool.definition, tool.sourceFiles, tool.yaml]);
-
-  const updateField = (patch: Record<string, unknown>) => {
-    setDraftDef((current) => {
-      const next = { ...current, ...patch };
-      setRawYaml(YAML.stringify(next));
-      return next;
-    });
-  };
-
-  const applyYamlToGuided = () => {
-    try {
-      const parsed = YAML.parse(rawYaml);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        setYamlError('O YAML precisa representar um objeto válido.');
-        return;
-      }
-      const nextDef = parsed as Record<string, unknown>;
-      setDraftDef(nextDef);
-      setParamsText(JSON.stringify(nextDef.parameters ?? {}, null, 2));
-      setParamsError(null);
-      setYamlError(null);
-      setMode('guided');
-    } catch (error) {
-      setYamlError(error instanceof Error ? error.message : 'YAML inválido.');
-    }
-  };
-
-  const handleModeSwitch = (nextMode: EditorMode) => {
-    if (nextMode === mode) return;
-    if (nextMode === 'yaml') {
-      setRawYaml(YAML.stringify(draftDef));
-      setYamlError(null);
-      setMode('yaml');
-    } else if (nextMode === 'code') {
-      setMode('code');
-    } else {
-      applyYamlToGuided();
-    }
-  };
-
-  const resolveDefinitionToSave = (): Record<string, unknown> | null => {
-    if (mode === 'yaml') {
-      try {
-        const parsed = YAML.parse(rawYaml);
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          setYamlError('O YAML precisa representar um objeto válido.');
-          return null;
-        }
-        setYamlError(null);
-        return parsed as Record<string, unknown>;
-      } catch (error) {
-        setYamlError(error instanceof Error ? error.message : 'YAML inválido.');
-        return null;
-      }
-    }
-    if (paramsError) {
-      toast.showError(`Corrija o JSON Schema de parameters: ${paramsError}`);
-      return null;
-    }
-    return draftDef;
-  };
+    if (source !== tool.source) return true;
+    if (removedFiles.length > 0) return true;
+    return JSON.stringify(extraFiles) !== JSON.stringify(tool.sourceFiles ?? {});
+  }, [extraFiles, removedFiles.length, source, tool.source, tool.sourceFiles]);
 
   const handleSave = () => {
-    const defToSave = resolveDefinitionToSave();
-    if (!defToSave) return;
-    const packValue = typeof defToSave.pack === 'string' && defToSave.pack.trim() ? defToSave.pack.trim() : tool.packSlug;
+    const cleanExtras = Object.fromEntries(Object.entries(extraFiles).filter(([name]) => name !== `${tool.slug}.ts`));
     saveMutation.mutate({
       scope: tool.scope,
-      projectId: tool.scope === 'project' ? (tool.projectId ?? projectId) : null,
-      slug: tool.slug,
-      packSlug: packValue ?? null,
-      definition: defToSave,
-      sourceFiles: Object.keys(sourceFiles).length > 0 ? sourceFiles : undefined,
-      removeSourceFiles: removedSourceFiles.length > 0 ? removedSourceFiles : undefined,
-    });
-  };
-
-  const handleCreateProjectOverride = () => {
-    if (!projectId) return;
-    const defToSave = resolveDefinitionToSave() ?? tool.definition;
-    const packValue = typeof defToSave.pack === 'string' && defToSave.pack.trim() ? defToSave.pack.trim() : tool.packSlug;
-    overrideMutation.mutate({
-      scope: 'project',
-      projectId,
-      slug: tool.slug,
-      packSlug: packValue ?? null,
-      definition: defToSave,
-      sourceFiles: Object.keys(sourceFiles).length > 0 ? sourceFiles : undefined,
-      removeSourceFiles: removedSourceFiles.length > 0 ? removedSourceFiles : undefined,
-    });
-  };
-
-  const handleDelete = () => {
-    deleteMutation.mutate({
-      scope: tool.scope,
-      projectId: tool.scope === 'project' ? (tool.projectId ?? projectId) : null,
-      slug: tool.slug,
+      projectId: tool.scope === 'project' ? projectId : null,
       packSlug: tool.packSlug,
+      slug: tool.slug,
+      source,
+      ...(Object.keys(cleanExtras).length > 0 ? { extraFiles: cleanExtras } : {}),
+      ...(removedFiles.length > 0 ? { removeSourceFiles: removedFiles } : {}),
     });
   };
 
-  const kind = String(draftDef.kind ?? 'builtin');
-  const handler = typeof draftDef.handler === 'string' ? draftDef.handler : null;
-  const displayName = String(draftDef.display_name ?? draftDef.name ?? tool.slug);
-  const enabled = draftDef.enabled !== false;
-  const requiresApproval = draftDef.requires_approval === true;
-  const readOnly = draftDef.read_only === true;
-  const tags = Array.isArray(draftDef.tags) ? draftDef.tags.map(String) : [];
-  const busy = saveMutation.isPending || overrideMutation.isPending || deleteMutation.isPending;
+  const handleLinkToProject = () => {
+    if (!projectId) return;
+    linkMutation.mutate({
+      projectId,
+      globalPackSlug: tool.packSlug,
+      globalToolSlug: tool.slug,
+    });
+  };
+
+  const handleAddHelper = () => {
+    const trimmed = newFileName.trim();
+    if (!trimmed) return;
+    const normalized = trimmed.endsWith('.ts') ? trimmed : `${trimmed}.ts`;
+    const helperName = normalized.startsWith('_') || normalized.startsWith(`${tool.slug}-`) ? normalized : `${tool.slug}-${normalized}`;
+    setExtraFiles((current) => ({ ...current, [helperName]: `// Helper for ${tool.slug}\nexport {};\n` }));
+    setNewFileName('');
+  };
+
+  const busy = saveMutation.isPending || linkMutation.isPending || deleteMutation.isPending;
+  const def = tool.definition;
+  const capabilities = Array.isArray(def.capabilities) ? def.capabilities.map(String) : [];
+  const tags = Array.isArray(def.tags) ? def.tags.map(String) : [];
+  const helperEntries = Object.entries(extraFiles).filter(([name]) => name !== `${tool.slug}.ts`);
 
   return (
-    <div className={embedded ? styles.embeddedRoot : styles.panel}>
+    <section className={embedded ? styles.embedded : styles.panel}>
       <header className={styles.header}>
         <div className={styles.headerText}>
           <Inline align="center" gap={8} wrap>
-            <Text as="h2" size={16} weight={600} className={styles.title}>
-              {displayName}
+            <Text as="h2" size={16} weight={600} className={styles.heading}>
+              {String(def.name ?? tool.slug)}
             </Text>
-            <Chip tone={tool.scope === 'project' ? 'ok' : 'accent'}>{tool.scope === 'project' ? 'Projeto (.agents)' : 'Global (~/.agents)'}</Chip>
-            <Chip className="lk-mono">{kind}</Chip>
-            {tool.overridesGlobal ? <Chip tone="accent">{uiText('workshop.tool.overridesGlobal')}</Chip> : null}
-            {tool.overriddenByProject ? <Chip tone="run">{uiText('workshop.tool.overriddenByProject')}</Chip> : null}
-            {!enabled ? <Chip tone="run">{uiText('workshop.tool.disabled')}</Chip> : null}
+            <Chip tone={tool.scope === 'project' ? 'ok' : 'accent'}>{tool.scope === 'project' ? 'Projeto (./.agents)' : 'Referência (~/.agents)'}</Chip>
+            <Chip className="lk-mono">{tool.packSlug}</Chip>
+            <Chip className="lk-mono">{String(def.runtime ?? 'sandbox')}</Chip>
+            {def.readOnly ? <Chip>read-only</Chip> : null}
           </Inline>
-          <div className={styles.pathRow} title={tool.absolutePath}>
-            <Icon name="File" size="sm" />
-            <span className={`lk-mono ${styles.pathText}`}>{tool.absolutePath || tool.relativePath}</span>
-          </div>
-          {handler ? (
-            <div className={styles.muted}>
-              {uiText('workshop.tool.nativeHandler')} <code className="lk-mono">{handler}</code>
-            </div>
-          ) : null}
+          <span className={`lk-mono ${styles.muted}`}>{tool.absolutePath}</span>
         </div>
-
-        <Inline gap={8} wrap align="center">
-          {tool.scope === 'user' && projectId && !tool.overriddenByProject ? (
-            <Button variant="ghost" size="sm" onClick={handleCreateProjectOverride} disabled={busy}>
-              {overrideMutation.isPending ? 'Criando override...' : 'Criar override no projeto'}
+        <Inline gap={8} align="center" wrap>
+          {tool.scope === 'user' && projectId ? (
+            <Button variant="ghost" size="sm" onClick={handleLinkToProject} disabled={busy}>
+              {linkMutation.isPending ? 'Clonando...' : tool.overriddenByProject ? 'Re-clonar da referência' : 'Clonar para ./.agents'}
             </Button>
           ) : null}
           <Button variant="primary" size="sm" onClick={handleSave} disabled={busy || !isDirty}>
-            {saveMutation.isPending ? 'Salvando...' : 'Salvar YAML'}
+            {saveMutation.isPending ? 'Salvando...' : 'Salvar .ts'}
           </Button>
           {confirmDelete ? (
             <>
               <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)} disabled={busy}>
                 {uiText('common.cancel')}
               </Button>
-              <Button variant="ghost" size="sm" onClick={handleDelete} disabled={busy} className={styles.danger}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  deleteMutation.mutate({
+                    scope: tool.scope,
+                    projectId: tool.scope === 'project' ? projectId : null,
+                    packSlug: tool.packSlug,
+                    slug: tool.slug,
+                  })
+                }
+                disabled={busy}
+                className={styles.dangerText}
+              >
                 {deleteMutation.isPending ? 'Removendo...' : 'Confirmar remoção'}
               </Button>
             </>
@@ -282,10 +202,10 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
             <Button
               variant="ghost"
               size="sm"
-              aria-label={uiText('chat.delete.8e7c13')}
+              aria-label={uiText('common.remove')}
               onClick={() => setConfirmDelete(true)}
               disabled={busy}
-              className={styles.danger}
+              className={styles.dangerText}
             >
               <Icon name="Trash" size="sm" />
             </Button>
@@ -293,227 +213,132 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
         </Inline>
       </header>
 
-      {tool.overriddenByProject ? (
-        <InlineStatus tone="warning" className={styles.statusSpacing}>
-          {uiText('workshop.tool.localOverride.prefix')} <code>{uiText('paths.dotAgentsTools')}</code> {uiText('workshop.tool.localOverride.suffix')}
-        </InlineStatus>
-      ) : null}
-
       <div className={styles.modeRow}>
-        <Inline gap={6} align="stretch">
-          <Button size="sm" variant={mode === 'guided' ? 'primary' : 'ghost'} onClick={() => handleModeSwitch('guided')}>
-            {uiText('components.guided.editor.cc102d')}
-          </Button>
-          <Button size="sm" variant={mode === 'yaml' ? 'primary' : 'ghost'} onClick={() => handleModeSwitch('yaml')}>
-            {uiText('workshop.tool.rawYaml')}
-          </Button>
-          <Button size="sm" variant={mode === 'code' ? 'primary' : 'ghost'} onClick={() => handleModeSwitch('code')}>
-            {uiText('workshop.tool.code')}
-          </Button>
-        </Inline>
-        {isDirty ? (
-          <Text as="span" size={11} className={styles.unsaved}>
-            {uiText('workshop.tool.unsavedChanges')}
-          </Text>
-        ) : null}
+        <Button size="sm" variant={tab === 'source' ? 'primary' : 'ghost'} onClick={() => setTab('source')}>
+          TypeScript ({tool.slug}.ts)
+        </Button>
+        <Button size="sm" variant={tab === 'meta' ? 'primary' : 'ghost'} onClick={() => setTab('meta')}>
+          Contrato & Schema
+        </Button>
+        <Button size="sm" variant={tab === 'helpers' ? 'primary' : 'ghost'} onClick={() => setTab('helpers')}>
+          Helpers ({helperEntries.length})
+        </Button>
       </div>
 
-      {yamlError ? (
-        <InlineStatus tone="error" className={styles.statusSpacing}>
-          {yamlError}
-        </InlineStatus>
-      ) : null}
-
-      {mode === 'code' ? (
-        <div className={styles.section}>
-          <Text as="p" size={12} tone="muted" style={{ margin: 0 }}>
-            {uiText('workshop.tool.codeHelp', { slug: tool.slug })}
-          </Text>
-          {Object.keys(sourceFiles).length === 0 ? (
-            <Text as="p" size={12} tone="muted" style={{ margin: 0 }}>
-              {uiText('workshop.tool.codeEmpty')}
-            </Text>
-          ) : null}
-          {Object.entries(sourceFiles).map(([name, content]) => (
-            <div key={name} className={styles.sourceCard}>
-              <div className={styles.sourceHeader}>
-                <span className={styles.sourceName}>{name}</span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className={styles.danger}
-                  onClick={() => {
-                    setSourceFiles((current) => {
-                      const next = { ...current };
-                      delete next[name];
-                      return next;
-                    });
-                    if ((tool.sourceFiles ?? {})[name] !== undefined)
-                      setRemovedSourceFiles((current) => (current.includes(name) ? current : [...current, name]));
-                  }}
-                >
-                  <Icon name="Trash" size="sm" />
-                </Button>
-              </div>
-              <textarea
-                aria-label={name}
-                spellCheck={false}
-                className={styles.editor}
-                value={content}
-                onChange={(event) => setSourceFiles((current) => ({ ...current, [name]: event.target.value }))}
-              />
-            </div>
-          ))}
-          <div className={styles.addRow}>
-            <input
-              style={{ ...inputStyle, maxWidth: 260 }}
-              value={newFileName}
-              placeholder={`${tool.slug}.ts`}
-              aria-label={uiText('workshop.tool.codeFileName')}
-              onChange={(event) => setNewFileName(event.target.value)}
-            />
-            <Button
-              size="sm"
-              variant="default"
-              disabled={Boolean(sourceFiles[newFileName.trim()])}
-              onClick={() => {
-                const name = newFileName.trim() || `${tool.slug}.ts`;
-                if (name !== tool.slug && !name.startsWith(`${tool.slug}.`) && !name.startsWith(`${tool.slug}-`)) {
-                  toast.showError(uiText('workshop.tool.codeInvalidName', { slug: tool.slug }));
-                  return;
-                }
-                if (!/\.(ts|mts|js|mjs|py|sh|md|json)$/i.test(name)) {
-                  toast.showError(uiText('workshop.tool.codeInvalidExtension'));
-                  return;
-                }
-                if (sourceFiles[name] !== undefined) return;
-                setSourceFiles((current) => ({ ...current, [name]: sourceTemplate(tool.slug) }));
-                setRemovedSourceFiles((current) => current.filter((item) => item !== name));
-                setNewFileName('');
-              }}
-            >
-              {uiText('workshop.tool.codeAdd')}
-            </Button>
-          </div>
-        </div>
-      ) : mode === 'yaml' ? (
-        <label className={styles.label}>
-          <span>{uiText('workshop.tool.manifestTitle')}</span>
-          <textarea
-            aria-label={uiText('workshop.tool.manifestLabel')}
-            spellCheck={false}
-            className={`${styles.editor} ${styles.editorManifest}`}
-            value={rawYaml}
-            onChange={(event) => {
-              setRawYaml(event.target.value);
-              setYamlError(null);
+      {tab === 'source' ? (
+        <section className={styles.section}>
+          <InlineStatus>
+            Cada tool em <code>./.agents/tools/</code> é um arquivo TypeScript autocontido usando{' '}
+            <code>import &#123; defineTool, z &#125; from &apos;@dotagents/sdk&apos;</code> (portável para outros harnesses). <code>~/.agents/tools/</code>{' '}
+            serve como catálogo de referência.
+          </InlineStatus>
+          <MonacoCodeEditor
+            ariaLabel={`${tool.slug}.ts`}
+            filePath={tool.relativePath || `.agents/tools/${tool.packSlug}/${tool.slug}.ts`}
+            language="typescript"
+            height={420}
+            value={source}
+            onChange={setSource}
+            onSave={() => {
+              if (isDirty && !saveMutation.isPending) handleSave();
             }}
           />
-        </label>
-      ) : (
-        <div className={styles.section}>
-          <div className={styles.grid}>
-            <label className={styles.label}>
-              {uiText('workshop.tool.displayName')}
-              <input
-                style={inputStyle}
-                value={String(draftDef.display_name ?? '')}
-                placeholder={String(draftDef.name ?? tool.slug)}
-                onChange={(event) => updateField({ display_name: event.target.value || undefined })}
-              />
-            </label>
-            <label className={styles.label}>
-              {uiText('workshop.tool.identifier')}
-              <input
-                style={inputStyle}
-                value={String(draftDef.name ?? '')}
-                disabled={kind === 'builtin'}
-                onChange={(event) => updateField({ name: event.target.value })}
-              />
-            </label>
-            <label className={styles.label}>
-              {uiText('workshop.tool.pack')}
-              <input
-                style={inputStyle}
-                value={String(draftDef.pack ?? tool.packSlug ?? '')}
-                placeholder={uiText('workshop.tool.packPlaceholder')}
-                onChange={(event) => updateField({ pack: event.target.value.trim() || undefined })}
-              />
-            </label>
-            <label className={styles.label}>
-              {uiText('workshop.tool.tags')}
-              <input
-                style={inputStyle}
-                value={tags.join(', ')}
-                placeholder={uiText('workshop.tool.tagsPlaceholder')}
-                onChange={(event) =>
-                  updateField({
-                    tags: event.target.value
-                      .split(',')
-                      .map((item) => item.trim())
-                      .filter(Boolean),
-                  })
-                }
-              />
-            </label>
-          </div>
+        </section>
+      ) : null}
 
-          <div className={styles.toggleRow}>
-            <Toggle on={enabled} onChange={(next) => updateField({ enabled: next })} label={uiText('workshop.tool.enabled')} ariaLabel="Habilitar tool" />
-            <Toggle
-              on={requiresApproval}
-              onChange={(next) => updateField({ requires_approval: next })}
-              label={uiText('workshop.tool.requiresApproval')}
-              ariaLabel="Requer aprovação humana"
-            />
-            <Toggle
-              on={readOnly}
-              onChange={(next) => updateField({ read_only: next })}
-              label={uiText('workshop.tool.readOnly')}
-              ariaLabel="Tool somente leitura"
-            />
-          </div>
-
-          <label className={styles.label}>
-            {uiText('workshop.tool.description')}
-            <textarea
-              className={`${styles.editor} ${styles.editorDescription}`}
-              value={String(draftDef.description ?? '')}
-              onChange={(event) => updateField({ description: event.target.value })}
-            />
-          </label>
-
-          <label className={styles.label}>
-            <span>{uiText('workshop.tool.parameters')}</span>
-            {paramsError ? (
-              <Text as="span" size={11} tone="err">
-                {paramsError}
+      {tab === 'meta' ? (
+        <section className={styles.section}>
+          <div className={styles.metadataGrid}>
+            <div>
+              <Text size={12} weight={600}>
+                Descrição
               </Text>
-            ) : null}
-            <textarea
-              aria-label={uiText('workshop.tool.parametersLabel')}
-              spellCheck={false}
-              className={`${styles.editor} ${styles.editorParameters}`}
-              value={paramsText}
-              onChange={(event) => {
-                const raw = event.target.value;
-                setParamsText(raw);
-                try {
-                  const parsed = JSON.parse(raw);
-                  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-                    setParamsError('Precisa ser um objeto JSON.');
-                    return;
-                  }
-                  setParamsError(null);
-                  updateField({ parameters: parsed });
-                } catch (error) {
-                  setParamsError(error instanceof Error ? error.message : 'JSON inválido');
-                }
-              }}
+              <Text size={13}>{String(def.description ?? '')}</Text>
+            </div>
+            <div>
+              <Text size={12} weight={600}>
+                Capabilities declaradas (ctx.host)
+              </Text>
+              <Inline gap={6} wrap>
+                {capabilities.length > 0 ? capabilities.map((cap) => <Chip key={cap}>{cap}</Chip>) : <span className={styles.muted}>Nenhuma</span>}
+              </Inline>
+            </div>
+            <div>
+              <Text size={12} weight={600}>
+                Tags
+              </Text>
+              <Inline gap={6} wrap>
+                {tags.length > 0 ? tags.map((tag) => <Chip key={tag}>{tag}</Chip>) : <span className={styles.muted}>Nenhuma</span>}
+              </Inline>
+            </div>
+          </div>
+          <div>
+            <Text size={12} weight={600}>
+              JSON Schema derivado do Zod input
+            </Text>
+            <MonacoCodeEditor
+              ariaLabel={`${tool.slug} input schema`}
+              filePath={`${tool.slug}.schema.json`}
+              language="json"
+              height={260}
+              readOnly
+              value={JSON.stringify(def.parameters ?? {}, null, 2)}
             />
-          </label>
-        </div>
-      )}
-    </div>
+          </div>
+        </section>
+      ) : null}
+
+      {tab === 'helpers' ? (
+        <section className={styles.section}>
+          <Inline gap={8} align="center">
+            <input
+              style={inputStyle}
+              placeholder="ex.: _helpers.ts ou helper.ts"
+              value={newFileName}
+              onChange={(event) => setNewFileName(event.target.value)}
+            />
+            <Button size="sm" variant="ghost" onClick={handleAddHelper} disabled={!newFileName.trim()}>
+              Adicionar helper
+            </Button>
+          </Inline>
+          {helperEntries.length === 0 ? (
+            <InlineStatus>Nenhum arquivo auxiliar neste diretório.</InlineStatus>
+          ) : (
+            helperEntries.map(([name, content]) => (
+              <div key={name} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <Inline justify="between" align="center">
+                  <span className="lk-mono">{name}</span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setExtraFiles((current) => {
+                        const next = { ...current };
+                        delete next[name];
+                        return next;
+                      });
+                      setRemovedFiles((current) => [...current, name]);
+                    }}
+                  >
+                    Remover
+                  </Button>
+                </Inline>
+                <MonacoCodeEditor
+                  ariaLabel={name}
+                  filePath={`.agents/tools/${tool.packSlug}/${name}`}
+                  language="typescript"
+                  height={220}
+                  value={content}
+                  onChange={(nextValue) => setExtraFiles((current) => ({ ...current, [name]: nextValue }))}
+                  onSave={() => {
+                    if (isDirty && !saveMutation.isPending) handleSave();
+                  }}
+                />
+              </div>
+            ))
+          )}
+        </section>
+      ) : null}
+    </section>
   );
 }

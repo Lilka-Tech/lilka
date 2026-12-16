@@ -1,66 +1,100 @@
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t } from '@/client/lilka/i18n';
+import type { MemoryDirectoryEntryDto } from '@/server/lilka/memories/inbound/dtos/memory.dto';
 
-export type MemoryTreeRecord = { path: string; title: string };
-type Branch = { files: MemoryTreeRecord[]; folders: Map<string, Branch> };
-function branch(): Branch {
-  return { files: [], folders: new Map() };
-}
-export function buildMemoryTree(records: MemoryTreeRecord[]): Branch {
-  const root = branch();
-  for (const record of records.filter((item) => item.path !== 'memory.md').sort((a, b) => a.path.localeCompare(b.path))) {
-    const parts = record.path.split('/');
-    let node = root;
-    for (const part of parts.slice(0, -1)) {
-      const child = node.folders.get(part) ?? branch();
-      node.folders.set(part, child);
-      node = child;
+export type MemoryDirectoryNode = MemoryDirectoryEntryDto;
+
+export function filterMemoryDirectoryTree(entries: readonly MemoryDirectoryNode[], query: string): MemoryDirectoryNode[] {
+  const term = query.trim().toLowerCase();
+  if (!term) return [...entries];
+
+  const filtered: MemoryDirectoryNode[] = [];
+  for (const entry of entries) {
+    const selfMatches = entry.name.toLowerCase().includes(term) || entry.relativePath.toLowerCase().includes(term);
+    if (entry.kind === 'directory') {
+      const matchingChildren = filterMemoryDirectoryTree(entry.children ?? [], term);
+      if (selfMatches || matchingChildren.length > 0) {
+        filtered.push({
+          ...entry,
+          children: selfMatches ? (entry.children ?? []) : matchingChildren,
+        });
+      }
+      continue;
     }
-    node.files.push(record);
+    if (selfMatches) {
+      filtered.push(entry);
+    }
   }
-  return root;
+  return filtered;
 }
+
+function countTreeItems(entries: readonly MemoryDirectoryNode[]): number {
+  let count = 0;
+  for (const entry of entries) {
+    if (entry.kind === 'file') count += 1;
+    else count += countTreeItems(entry.children ?? []);
+  }
+  return count;
+}
+
 export function MemoryTree({
-  records,
+  entries,
   selectedPath,
   onSelect,
   disabled = false,
+  searchQuery = '',
 }: {
-  records: MemoryTreeRecord[];
-  selectedPath: string;
-  onSelect: (path: string) => void;
+  entries: readonly MemoryDirectoryNode[];
+  selectedPath: string | null;
+  onSelect: (relativePath: string) => void;
   disabled?: boolean;
+  searchQuery?: string;
 }) {
-  const render = (node: Branch) => (
+  const visible = filterMemoryDirectoryTree(entries, searchQuery);
+
+  const renderNodes = (nodes: readonly MemoryDirectoryNode[]) => (
     <>
-      {[...node.folders].map(([name, child]) => (
-        <details key={name} open>
-          <summary>{name}</summary>
-          <div style={{ paddingLeft: 12 }}>{render(child)}</div>
-        </details>
-      ))}
-      {node.files.map((item) => (
-        <button
-          type="button"
-          className="memory-tree-row"
-          disabled={disabled}
-          key={item.path}
-          aria-pressed={selectedPath === item.path}
-          onClick={() => onSelect(item.path)}
-        >
-          <Icon name="File" size="md" />
-          <span>{item.title || item.path.split('/').at(-1)}</span>
-        </button>
-      ))}
+      {nodes.map((node) => {
+        if (node.kind === 'directory') {
+          const children = node.children ?? [];
+          const fileCount = countTreeItems(children);
+          return (
+            <details key={`dir:${node.relativePath}`} open>
+              <summary className="memory-tree-folder" title={node.relativePath}>
+                <Icon name="Folder" size="sm" aria-hidden="true" />
+                <span>{node.name}</span>
+                <span className="memory-tree-folder-count">{fileCount}</span>
+              </summary>
+              <div className="memory-tree-children">{children.length > 0 ? renderNodes(children) : <div className="memory-tree-empty">Pasta vazia</div>}</div>
+            </details>
+          );
+        }
+
+        return (
+          <button
+            type="button"
+            className="memory-tree-row"
+            disabled={disabled}
+            key={`file:${node.relativePath}`}
+            aria-pressed={selectedPath === node.relativePath}
+            title={node.relativePath}
+            onClick={() => onSelect(node.relativePath)}
+          >
+            <Icon name="File" size="sm" aria-hidden="true" />
+            <span>{node.name}</span>
+          </button>
+        );
+      })}
     </>
   );
+
   return (
     <nav className="memory-tree" aria-label={t('memory.native.navigation')}>
-      <button type="button" className="memory-tree-row" disabled={disabled} aria-pressed={selectedPath === 'memory.md'} onClick={() => onSelect('memory.md')}>
-        <Icon name="File" size="md" />
-        <span>{t('memory.native.principal')}</span>
-      </button>
-      {render(buildMemoryTree(records))}
+      {visible.length === 0 ? (
+        <div className="memory-tree-empty">{searchQuery.trim() ? 'Nenhum arquivo ou pasta encontrado.' : 'Nenhum arquivo em .agents/memory/ ainda.'}</div>
+      ) : (
+        renderNodes(visible)
+      )}
     </nav>
   );
 }

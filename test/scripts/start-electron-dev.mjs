@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { watch } from 'node:fs';
 import { createRequire } from 'node:module';
 import { connect } from 'node:net';
@@ -20,6 +20,7 @@ const mainOutput = resolve(clientRoot, 'dist-electron-dev/main.js');
 const preloadOutput = resolve(clientRoot, 'dist-electron-dev/preload.js');
 const webviewGuestPreloadOutput = resolve(clientRoot, 'dist-electron-dev/webview-guest-preload.js');
 const vitePort = Number(process.env.LILKA_VITE_PORT ?? 5173);
+const watchSources = process.env.LILKA_ELECTRON_WATCH !== 'false';
 const initialPpid = process.ppid;
 const ownerPid = Number(process.env.LILKA_DEV_OWNER_PID ?? 0);
 const windows = process.platform === 'win32';
@@ -254,15 +255,77 @@ parentWatchTimer = setInterval(() => {
 }, 500);
 parentWatchTimer.unref();
 
+function findStaleElectronPidsForDataDir() {
+  const pids = new Set();
+  if (stackPaths) {
+    const recorded = readJsonFileIfPresent(stackPaths.electronChildFile);
+    if (recorded?.pid && isPidAlive(recorded.pid)) {
+      pids.add(recorded.pid);
+    }
+  }
+  if (!windows && process.env.LILKA_DATA_DIR) {
+    const userDataMarker = `--user-data-dir=${resolve(process.env.LILKA_DATA_DIR, 'electron')}`;
+    try {
+      const output = execFileSync('ps', ['-ax', '-o', 'pid=,ppid=,command='], { encoding: 'utf8' });
+      const byPid = new Map();
+      const matchingParents = new Set();
+      for (const line of output.split('\n')) {
+        const match = line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/);
+        if (!match) continue;
+        const pid = Number(match[1]);
+        const ppid = Number(match[2]);
+        const command = match[3];
+        byPid.set(pid, { pid, ppid, command });
+        if (command.includes(userDataMarker) && ppid > 1) {
+          matchingParents.add(ppid);
+        }
+      }
+      for (const parentPid of matchingParents) {
+        const parent = byPid.get(parentPid);
+        if (parent?.command.includes('dist-electron-dev/main.js')) {
+          pids.add(parentPid);
+        }
+      }
+    } catch {
+      // Best-effort cleanup when `ps` is unavailable.
+    }
+  }
+  return [...pids];
+}
+
+async function reclaimStaleElectronForDataDir() {
+  const stalePids = findStaleElectronPidsForDataDir();
+  if (stalePids.length === 0) return;
+  for (const pid of stalePids) {
+    sendSignalToTarget({ pid, pgid: windows ? undefined : pid }, 'SIGTERM');
+  }
+  const deadline = Date.now() + 2_500;
+  while (Date.now() < deadline && stalePids.some((pid) => isPidAlive(pid))) {
+    await new Promise((resolveWait) => setTimeout(resolveWait, 100));
+  }
+  for (const pid of stalePids) {
+    if (isPidAlive(pid)) {
+      sendSignalToTarget({ pid, pgid: windows ? undefined : pid }, 'SIGKILL');
+    }
+  }
+  if (stackPaths) removeFileIfPresent(stackPaths.electronChildFile);
+  process.stdout.write(`[electron-dev] stopped stale Electron instance (${stalePids.join(', ')}) before launch\n`);
+}
+
 await buildElectron();
 await waitForVite();
 if (stopping) process.exit(0);
+await reclaimStaleElectronForDataDir();
 startElectron();
-process.stdout.write('[electron-dev] ready; watching Electron sources\n');
+process.stdout.write(
+  watchSources ? '[electron-dev] ready; watching Electron sources\n' : '[electron-dev] ready; source watch disabled for the frozen test instance\n',
+);
 
-watcher = watch(clientRoot, { recursive: true }, (_event, filename) => {
-  if (stopping) return;
-  if (!filename || (!filename.startsWith('electron/') && filename !== 'types/electron.ts')) return;
-  clearTimeout(rebuildTimer);
-  rebuildTimer = setTimeout(() => void rebuildAndRestart(), 100);
-});
+if (watchSources) {
+  watcher = watch(clientRoot, { recursive: true }, (_event, filename) => {
+    if (stopping) return;
+    if (!filename || (!filename.startsWith('electron/') && filename !== 'types/electron.ts')) return;
+    clearTimeout(rebuildTimer);
+    rebuildTimer = setTimeout(() => void rebuildAndRestart(), 100);
+  });
+}

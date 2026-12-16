@@ -39,6 +39,8 @@ import {
   QuerySideChildrenSchema,
   type SetSideChatHistoryAccessInput,
   SetSideChatHistoryAccessSchema,
+  type TakeOverSubagentInput,
+  TakeOverSubagentSchema,
   type UpdateConversationInput,
   UpdateConversationSchema,
 } from '../dtos/conversation.dto';
@@ -77,7 +79,10 @@ export class ConversationRouter {
   async queryConversations(@Input() input: QueryConversationsInput) {
     this.logger.info(`Querying conversations with options ${JSON.stringify(input)}`);
 
-    return this.queryConversationsUseCase.execute(input.projectId ? { projectId: input.projectId } : undefined);
+    return this.queryConversationsUseCase.execute({
+      ...(input.projectId ? { projectId: input.projectId } : {}),
+      ...(input.scope ? { scope: input.scope } : {}),
+    });
   }
 
   @Query({
@@ -194,6 +199,20 @@ export class ConversationRouter {
         conversationId: input.conversationId,
         parentHistoryAccess: input.parentHistoryAccess,
       });
+    } catch (error) {
+      throwConversationMutationError(error);
+    }
+  }
+
+  @Mutation({
+    input: TakeOverSubagentSchema,
+    output: ConversationResponseSchema,
+  })
+  async takeOverSubagent(@Input() input: TakeOverSubagentInput) {
+    this.logger.info(`Taking user control of subagent ${input.conversationId}`);
+
+    try {
+      return await this.createSideChatUseCase.takeOverSubagent(input.conversationId);
     } catch (error) {
       throwConversationMutationError(error);
     }

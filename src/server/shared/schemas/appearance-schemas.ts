@@ -499,6 +499,7 @@ export const AppearanceWorkspacePreferencesSchema = z.object({
   codeHiddenFilePatterns: z.array(z.string()).default(['node_modules', '.git', '.DS_Store', 'dist', 'build', '.cache', '.next', '.nuxt']),
   codeExplorerViewMode: CodeExplorerViewModeSchema.default('tree'),
   codeExplorerTreeDensity: CodeExplorerTreeDensitySchema.default('default'),
+  workShowGitTab: z.boolean().default(true),
 });
 
 export const AppearanceSettingsSchema = z.object({

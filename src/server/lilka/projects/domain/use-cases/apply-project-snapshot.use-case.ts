@@ -192,7 +192,13 @@ export class ApplyProjectSnapshotUseCase {
         name: requirement.name,
         kind: 'builtin',
       });
-      if (!tool) throw new BadRequestException(`Required built-in tool is unavailable: ${requirement.name}`);
+      if (!tool) {
+        if (options.reviewedHarness === false) {
+          this._logger.warn(`Skipping unavailable built-in tool during portable .agents hydration: ${requirement.name}`);
+          continue;
+        }
+        throw new BadRequestException(`Required built-in tool is unavailable: ${requirement.name}`);
+      }
       ids.set(requirement.ref, tool.id);
       resolvedToolRefs.add(requirement.ref);
     }
@@ -1004,6 +1010,12 @@ export class ApplyProjectSnapshotUseCase {
           where: { id: localId, originProjectId: projectId },
         });
         if (owned) await this.skillMutations?.remove(localId);
+      } else if (deleted.kind === 'command') {
+        await this.commands.deleteCommand(projectId, localId).catch(() => undefined);
+      } else if (deleted.kind === 'trigger') {
+        await this.triggers.delete({ id: localId as UUID, projectId: projectId as UUID });
+      } else if (deleted.kind === 'improvement') {
+        await this.improvements.delete({ id: localId as UUID, projectId: projectId as UUID });
       }
     }
     await this.applyProjectHooks(projectId, snapshot, ids);
@@ -1619,7 +1631,7 @@ export class ApplyProjectSnapshotUseCase {
         throw new NotFoundException(`Snapshot trigger conversation ref is missing: ${trigger.conversationRef}`);
     }
     for (const improvement of snapshot.improvements) {
-      if (improvement.targetRef && !agents.has(improvement.targetRef) && !agencies.has(improvement.targetRef)) {
+      if (improvement.targetRef && !agents.has(improvement.targetRef) && !agencies.has(improvement.targetRef) && !skills.has(improvement.targetRef)) {
         throw new NotFoundException(`Snapshot improvement target ref is missing: ${improvement.targetRef}`);
       }
     }

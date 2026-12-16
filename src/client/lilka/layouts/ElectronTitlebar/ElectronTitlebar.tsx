@@ -6,9 +6,6 @@ import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { RecordingsDropdown } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
 import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
-import { ProjectWorktreeSwitcher } from '@/client/lilka/features/projects/components/ProjectWorktreeSwitcher';
-import { HarnessCategorySwitcher } from '@/client/lilka/features/projects/harness/HarnessCategorySwitcher';
-import { projectHasGitWorkspace } from '@/client/lilka/features/projects/projectGitWorkspace';
 import { harnessHasLeftSidebar, projectWorkspaceContextFromPath } from '@/client/lilka/features/projects/workspacePathContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
@@ -18,13 +15,13 @@ export { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 
 import { trpc } from '@/client/lilka/service';
 
-type LeftPanelKind = 'none' | 'work' | 'harness-sections' | 'harness-workshop';
+type LeftPanelKind = 'none' | 'work' | 'harness-sections';
 
 interface ElectronTitlebarProps {
   projectTitle?: string | null;
   projectId?: string | null;
-  hasGitRepositories?: boolean;
   leftPanel?: LeftPanelKind;
+  isHarness?: boolean;
 }
 
 function projectIdFromPath(pathname: string): string | null {
@@ -63,44 +60,44 @@ function TitlebarDockToggle({
   );
 }
 
-export function ElectronTitlebar({ projectTitle, projectId, hasGitRepositories = false, leftPanel = 'none' }: ElectronTitlebarProps) {
+export function ElectronTitlebar({ projectTitle, projectId, leftPanel = 'none', isHarness: isHarnessProp }: ElectronTitlebarProps) {
   const { codeSidebarHidden, toggleCodeSidebarHidden } = useWorkspaceChrome();
+  const navigate = useNavigate();
   const inProjectWorkspace = Boolean(projectId);
 
   // Right toggle: fixed at the right extreme, always present on the work surface
   // (the changes/files side panel). Toggles open/close.
   const rightDock = inProjectWorkspace && leftPanel === 'work';
 
-  // Harness surfaces host the category switcher (resources / workshop / settings)
-  // in the titlebar center, replacing the former vertical category column.
-  const isHarness = leftPanel === 'harness-sections' || leftPanel === 'harness-workshop';
+  const isHarness = isHarnessProp ?? leftPanel === 'harness-sections';
+  const harnessToggleLabel = isHarness
+    ? uiText('layouts.open.project.chat.7c3d9e')
+    : uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b');
 
   return (
     <div className="lk-electron-titlebar" data-left-panel={leftPanel}>
-      {isHarness && projectId ? (
-        <div className="lk-electron-titlebar__center">
-          <HarnessCategorySwitcher projectId={projectId} />
-        </div>
-      ) : null}
-
       <nav className="lk-electron-titlebar__nav lk-electron-titlebar__nav--primary" aria-label={uiText('console.project.a29580')}>
-        <ProjectSwitcherDropdown currentProjectId={projectId} currentProjectName={projectTitle} />
-        {inProjectWorkspace && hasGitRepositories && projectId ? <ProjectWorktreeSwitcher projectId={projectId} projectName={projectTitle} /> : null}
+        {projectId ? (
+          <div className="lk-electron-titlebar__group">
+            <Tooltip label={harnessToggleLabel}>
+              <button
+                type="button"
+                className="lk-electron-titlebar__item"
+                data-testid="titlebar-surface-switch"
+                aria-label={harnessToggleLabel}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => navigate(isHarness ? `/projects/${projectId}/work` : `/projects/${projectId}/harness/resources/agents`)}
+              >
+                <Icon name={isHarness ? 'Chat' : 'Settings'} size="sm" style={{ width: 15, height: 15 }} />
+              </button>
+            </Tooltip>
+            <span className="lk-electron-titlebar__divider" aria-hidden="true" />
+            <ProjectSwitcherDropdown currentProjectId={projectId} currentProjectName={projectTitle} />
+          </div>
+        ) : null}
       </nav>
 
       <nav className="lk-electron-titlebar__actions" aria-label={uiText('components.projects.2ae76d')}>
-        {isHarness && projectId ? (
-          <Tooltip label={uiText('layouts.open.project.chat.7c3d9e')}>
-            <NavLink
-              to={`/projects/${projectId}/work`}
-              className="lk-electron-titlebar__item"
-              aria-label={uiText('layouts.open.project.chat.7c3d9e')}
-              onMouseDown={(event) => event.preventDefault()}
-            >
-              <Icon name="Chat" size="sm" style={{ width: 15, height: 15 }} />
-            </NavLink>
-          </Tooltip>
-        ) : null}
         <RecordingsDropdown />
         <Tooltip label={uiText('components.projects.2ae76d')}>
           <NavLink
@@ -133,17 +130,22 @@ export function ElectronTitlebarContainer() {
   const activeProjectId = useMemo(() => projectIdFromPath(location.pathname), [location.pathname]);
   const projectQuery = trpc.projectRouter.queryProjectById.useQuery({ id: activeProjectId ?? '' }, { enabled: Boolean(activeProjectId), staleTime: 30_000 });
 
+  const workspaceContext = useMemo(
+    () => (activeProjectId ? projectWorkspaceContextFromPath(location.pathname, location.search) : null),
+    [activeProjectId, location.pathname, location.search],
+  );
+  const isHarness = workspaceContext?.activeTab === 'harness';
+
   // Which left-side panel the current surface exposes, so the titlebar can dock
   // the matching collapse toggle and center the project dropdown correctly.
-  const leftPanel = useMemo<'none' | 'work' | 'harness-sections' | 'harness-workshop'>(() => {
-    if (!activeProjectId) return 'none';
-    const { activeTab, harnessSubview } = projectWorkspaceContextFromPath(location.pathname, location.search);
-    if (activeTab === 'work') return 'work';
-    if (activeTab === 'harness' && harnessHasLeftSidebar(harnessSubview)) {
-      return harnessSubview === 'workshop' ? 'harness-workshop' : 'harness-sections';
+  const leftPanel = useMemo<'none' | 'work' | 'harness-sections'>(() => {
+    if (!workspaceContext) return 'none';
+    if (workspaceContext.activeTab === 'work') return 'work';
+    if (workspaceContext.activeTab === 'harness' && harnessHasLeftSidebar(workspaceContext.harnessSubview)) {
+      return 'harness-sections';
     }
     return 'none';
-  }, [activeProjectId, location.pathname, location.search]);
+  }, [workspaceContext]);
 
   const goTo = useCallback(
     (next: AppMode) => {
@@ -170,12 +172,5 @@ export function ElectronTitlebarContainer() {
     return () => window.removeEventListener('keydown', handler);
   }, [goTo]);
 
-  return (
-    <ElectronTitlebar
-      projectTitle={projectQuery.data?.name ?? null}
-      projectId={activeProjectId}
-      hasGitRepositories={projectHasGitWorkspace(projectQuery.data)}
-      leftPanel={leftPanel}
-    />
-  );
+  return <ElectronTitlebar projectTitle={projectQuery.data?.name ?? null} projectId={activeProjectId} leftPanel={leftPanel} isHarness={isHarness} />;
 }

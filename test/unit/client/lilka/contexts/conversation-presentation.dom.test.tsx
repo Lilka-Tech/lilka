@@ -38,6 +38,8 @@ it('isolates personal presentation and disclosure choices by account and persist
       value!.setShowMetrics(true);
       value!.setExpansions({ 'project-A:conversation-A:run-A:tool-1': true });
     });
+    // Inline chat metrics stay hidden by default now that metrics live in Inspect
+    expect(value!.showMetrics).toBe(false);
     await render('B');
     expect(value!.mode).toBe('summary');
     expect(value!.showMetrics).toBe(false);
@@ -45,13 +47,18 @@ it('isolates personal presentation and disclosure choices by account and persist
     await act(async () => value!.setExpansions({ 'project-B:conversation-B:run-B': false }));
     await render('A');
     expect(value!.mode).toBe('detailed');
-    expect(value!.showMetrics).toBe(true);
+    expect(value!.showMetrics).toBe(false);
     expect(value!.expansions).toEqual({ 'project-A:conversation-A:run-A:tool-1': true });
+    // Even stale localStorage with showMetrics: true must default to false
+    window.localStorage.setItem(
+      'lilka:conversation-presentation:A',
+      JSON.stringify({ mode: 'detailed', showMetrics: true, expansions: { 'project-A:conversation-A:run-A:tool-1': true } }),
+    );
     await act(async () => root.unmount());
     root = createRoot(container);
     await render('A');
     expect(value!.mode).toBe('detailed');
-    expect(value!.showMetrics).toBe(true);
+    expect(value!.showMetrics).toBe(false);
     expect(value!.expansions['project-A:conversation-A:run-A:tool-1']).toBe(true);
     await act(async () => value!.setExpansions(Object.fromEntries(Array.from({ length: 1001 }, (_, index) => [`long-run:tool:${index}`, true]))));
     await act(async () => root.unmount());

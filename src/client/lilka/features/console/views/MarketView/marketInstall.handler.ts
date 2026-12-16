@@ -35,6 +35,7 @@ export type MarketInstallDispatch = {
   downloadPackage: (input: { id: string; version: string }) => Promise<DownloadedPackage>;
   installGitPlugin?: (input: { id: string; version: string; scope: 'personal' | 'project'; projectId?: string | null }) => Promise<unknown>;
   installOfficialPack?: (input: { packSlug: string; scope: 'user' | 'project'; projectId?: string | null }) => Promise<unknown>;
+  installOfficialHookPack?: (input: { packSlug: string; scope: 'user' | 'project'; projectId?: string | null; agentName?: string }) => Promise<unknown>;
   saveTool: (input: { projectId?: string | null; artifact: Record<string, unknown>; approve: boolean }) => Promise<unknown>;
   savePack: (input: { projectId?: string | null; artifact: Record<string, unknown> }) => Promise<unknown>;
   installDotAgentsHook?: (input: { projectId: string; name: string; yaml: string }) => Promise<unknown>;
@@ -60,6 +61,16 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
       packSlug: item.officialPackSlug,
       scope: dispatch.projectId ? 'project' : 'user',
       projectId: dispatch.projectId ?? null,
+    });
+  }
+
+  if (item.officialHookPackSlug) {
+    if (!dispatch.installOfficialHookPack) throw new Error('Official hook pack installation is unavailable.');
+    return dispatch.installOfficialHookPack({
+      packSlug: item.officialHookPackSlug,
+      scope: dispatch.projectId ? 'project' : 'user',
+      projectId: dispatch.projectId ?? null,
+      ...(dispatch.agentName ? { agentName: dispatch.agentName } : {}),
     });
   }
 

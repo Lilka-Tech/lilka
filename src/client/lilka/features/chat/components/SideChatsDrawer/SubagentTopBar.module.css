@@ -5,7 +5,9 @@
   padding: 5px 10px;
   border-bottom: 1px solid var(--lk-border);
   flex-shrink: 0;
-  min-height: 34px;
+  min-height: 36px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .iconButton {
@@ -27,19 +29,56 @@
   height: 14px;
 }
 
+.titleGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
 .title {
   min-width: 0;
-  max-width: 48%;
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.subagentBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--lk-info) 38%, var(--lk-border));
+  background: var(--lk-info-soft);
+  color: var(--lk-info);
+  font-family: var(--lk-ff-mono);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.subagentBadgeControlled {
+  border-color: color-mix(in oklab, var(--lk-ok) 38%, var(--lk-border));
+  background: color-mix(in oklab, var(--lk-ok) 12%, transparent);
+  color: var(--lk-ok);
+}
+
 .contextToggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.contextLabel {
+  white-space: nowrap;
 }
 
 .layersIcon {
@@ -51,7 +90,9 @@
 .toggleWrap {
   display: inline-flex;
   align-items: center;
-  margin: -10px -8px;
+  justify-content: center;
+  height: 24px;
+  margin: 0;
   flex-shrink: 0;
 }
 
@@ -59,6 +100,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .historyIcon {

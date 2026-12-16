@@ -1,19 +1,16 @@
 ---
-name: "Release"
-schemaVersion: 1
+id: release
+name: Release
+entry: review
+steps:
+  - id: review
+    name: Review
+    agent: agent:reviewer
+    next:
+      - done
+  - id: done
+    name: Done
+    kind: final
 ---
 
-# Release workflow
-
-```lilka-config
-{
-  "entryStep": "inspect",
-  "outputContract": "release-report",
-  "steps": [
-    { "agent": "reviewer", "id": "inspect", "next": ["test", "security"] },
-    { "id": "test", "next": ["publish"], "retries": 2 },
-    { "id": "security", "next": ["publish"], "retries": 1 },
-    { "id": "publish", "next": [] }
-  ]
-}
-```
+Coordinates release verification before publishing.

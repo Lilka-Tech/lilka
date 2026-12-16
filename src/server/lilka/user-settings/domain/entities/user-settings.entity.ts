@@ -71,25 +71,23 @@ export class UserSettingsEntity {
   @Column({ type: 'int', nullable: true })
   contextWindowCapTokens?: number | null;
 
-  @Column({ type: 'varchar', default: 'whisper-local' })
-  transcriptionBackend!: 'whisper-local' | 'openai-compatible';
-
+  /** Selected catalog model (`interactionKind: 'transcription'`) for audio transcription. */
   @Column({ type: 'varchar', nullable: true })
-  transcriptionProviderId?: string | null;
-
-  @Column({ type: 'varchar', nullable: true })
-  transcriptionModel?: string | null;
+  transcriptionModelId?: string | null;
 
   @Column({ type: 'varchar', nullable: true })
   transcriptionCredentialId?: string | null;
 
-  /** Local Whisper model used when a transcription call does not override it. */
-  @Column({ type: 'varchar', default: 'base' })
-  transcriptionWhisperModel!: string;
-
-  /** Optional Whisper language hint. Null keeps automatic language detection. */
+  /** Optional transcription language hint. Null keeps automatic language detection. */
   @Column({ type: 'varchar', nullable: true })
   transcriptionLanguage?: string | null;
+
+  /** Selected catalog model (`interactionKind: 'embedding'`) for Knowledge Labs hybrid RAG. */
+  @Column({ type: 'varchar', nullable: true })
+  embeddingModelId?: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  embeddingCredentialId?: string | null;
 
   /** Active file-tree view preset. Drives the type filter applied client-side (AD-009/AD-010). */
   @Column({ type: 'varchar', default: 'finder' })

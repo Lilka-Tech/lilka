@@ -17,6 +17,8 @@ import { SyncProviderModelsUseCase } from '../../domain/use-cases/sync-provider-
 
 type ModelExtractor = (payload: Record<string, unknown>) => string[];
 
+const WHISPER_LOCAL_MODEL_NAMES = ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3'] as const;
+
 @Injectable()
 export class ModelsSeed {
   constructor(
@@ -58,6 +60,37 @@ export class ModelsSeed {
       });
     }
 
+    if (providerConfig.name === ProviderName.WHISPER_LOCAL) {
+      return ResultHelper.execute(async () => {
+        const existing = await this.modelsRepository.findByProvider(providerId);
+        const byName = new Map(existing.map((model) => [model.name, model]));
+        for (const modelName of WHISPER_LOCAL_MODEL_NAMES) {
+          const found = byName.get(modelName);
+          if (!found) {
+            await this.modelsRepository.create({
+              providerId,
+              name: modelName,
+              interactionKind: 'transcription',
+              inputModalities: ['audio'],
+              outputModalities: ['text'],
+              supportsTools: false,
+              supportsStreaming: false,
+            });
+            continue;
+          }
+          if (found.interactionKind !== 'transcription' || found.supportsTools || found.supportsStreaming) {
+            await this.modelsRepository.update(found.id, {
+              interactionKind: 'transcription',
+              inputModalities: ['audio'],
+              outputModalities: ['text'],
+              supportsTools: false,
+              supportsStreaming: false,
+            });
+          }
+        }
+      });
+    }
+
     this.logger.info(`Fetching models from ${providerConfig.name} API...`);
 
     return ResultHelper.execute(async () => {
@@ -69,7 +102,7 @@ export class ModelsSeed {
 
       this.logger.info(`Found ${discoveredModelNames.length} models for ${providerConfig.name}, syncing...`);
 
-      const syncResult = await this.syncProviderModelsUseCase.execute(providerId, discoveredModelNames);
+      const syncResult = await this.syncProviderModelsUseCase.execute(providerId, discoveredModelNames, providerConfig.name);
 
       this.logger.info(
         `Synced ${providerConfig.name} models. created=${syncResult.created} removed=${syncResult.removed} deduplicated=${syncResult.deduplicated}`,
@@ -106,7 +139,10 @@ export class ModelsSeed {
     }
     const probe = async (key: string) => {
       const auth = this.buildProviderAuth(providerConfig, key);
-      const query = { ...(providerConfig.name === ProviderName.GOOGLE ? { key } : {}), ...(auth.query ?? {}) };
+      const query = {
+        ...(providerConfig.name === ProviderName.GOOGLE ? { key } : {}),
+        ...(auth.query ?? {}),
+      };
       const [response, error] = await this.httpPort.get({
         url: endpoint,
         headers: auth.headers,
@@ -136,11 +172,18 @@ export class ModelsSeed {
     const isLocal = ProviderClassifier.isLocal(providerConfig.name);
 
     if (!hasConfiguredAuth && !isLocal && ProviderClassifier.needsApiKey(providerConfig.name)) {
-      return { ok: false, error: serverMessage('errors.models.configureAnApiKeyOrAuthenticationFields') };
+      return {
+        ok: false,
+        error: serverMessage('errors.models.configureAnApiKeyOrAuthenticationFields'),
+      };
     }
 
     if (providerConfig.name === ProviderName.TYPESAFE) {
       return this.testTypesafeConnection(apiKey);
+    }
+
+    if (providerConfig.name === ProviderName.WHISPER_LOCAL) {
+      return { ok: true, modelCount: WHISPER_LOCAL_MODEL_NAMES.length };
     }
 
     const authConfig = this.buildProviderAuth(providerConfig, apiKey);
@@ -158,7 +201,11 @@ export class ModelsSeed {
 
   private async testTypesafeConnection(apiKey?: string): Promise<{ ok: true; modelCount: number } | { ok: false; error: string }> {
     const key = apiKey?.trim();
-    if (!key) return { ok: false, error: serverMessage('errors.models.configureAnApiKeyOrAuthenticationFields') };
+    if (!key)
+      return {
+        ok: false,
+        error: serverMessage('errors.models.configureAnApiKeyOrAuthenticationFields'),
+      };
     try {
       const response = await fetch('https://api.typesafe.ai/v1/systemone', {
         method: 'POST',
@@ -178,7 +225,10 @@ export class ModelsSeed {
       if (response.ok || response.status === 400 || response.status === 422) {
         return { ok: true, modelCount: 1 };
       }
-      return { ok: false, error: `TypeSafe API returned HTTP ${response.status}.` };
+      return {
+        ok: false,
+        error: `TypeSafe API returned HTTP ${response.status}.`,
+      };
     } catch {
       return { ok: false, error: 'Could not reach the TypeSafe API.' };
     }
@@ -203,7 +253,10 @@ export class ModelsSeed {
     return { headers: { Authorization: `Bearer ${apiKey}` } };
   }
 
-  private buildCustomAuth(authFields?: ProviderAuthField[]): { headers: Record<string, string>; query?: Record<string, string> } {
+  private buildCustomAuth(authFields?: ProviderAuthField[]): {
+    headers: Record<string, string>;
+    query?: Record<string, string>;
+  } {
     const headers: Record<string, string> = {};
     const query: Record<string, string> = {};
 

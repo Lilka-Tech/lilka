@@ -40,11 +40,11 @@ import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { ISOLATED_KIRO_AGENT_NAME, isolatedAcpExecutableFingerprint } from '@/server/shared/helpers/acp-executable-identity.helper';
 import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
+import { resolveWorkspaceTempDirectory } from '@/server/shared/helpers/lilka-data-directory';
 import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helper';
 import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
-import { WORKSPACE_EPHEMERAL_DIRECTORY_NAME } from '@/server/shared/schemas/harness-git.schema';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import type { AcpUserPrompt, AcpUserPromptResponse } from '@/server/shared/types/acp-user-prompt.type';
 import type { AssistantGenerationResult, DomainToolSet, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
@@ -187,20 +187,24 @@ function numericLimit(value: unknown): number {
  * initial cwd. Otherwise `cd ..` or an absolute path escapes the project after
  * the process starts.
  */
-export function createSandboxedTerminalCommand(command: string, args: string[], workspaceCwd: string): SandboxedCommand {
+export function createSandboxedTerminalCommand(command: string, args: string[], workspaceCwd: string, sandboxTmp?: string): SandboxedCommand {
   const workspaceRoot = realpathSync(resolve(workspaceCwd));
   if (process.platform === 'darwin') {
     const quotedRoot = escapeSandboxLiteral(workspaceRoot);
     const quotedHome = escapeSandboxLiteral(realpathSync(homedir()));
+    const quotedTmp = sandboxTmp ? escapeSandboxLiteral(realpathSync(resolve(sandboxTmp))) : null;
+    const allowTmpClause = quotedTmp ? ` (require-not (subpath "${quotedTmp}"))` : '';
     const deniedGitPaths = resolveGitMetadataPaths(workspaceRoot).map((path) => `(deny file-write* (subpath "${escapeSandboxLiteral(path)}"))`);
     const profile = [
       '(version 1)',
       '(allow default)',
-      `(deny file-read-data (require-all (subpath "${quotedHome}") (require-not (subpath "${quotedRoot}")) (require-not (subpath "${quotedHome}/.nvm")) (require-not (subpath "${quotedHome}/.bun")) (require-not (subpath "${quotedHome}/.local/bin")) (require-not (subpath "${quotedHome}/Library")) (require-not (literal "${quotedHome}/.CFUserTextEncoding"))))`,
-      `(deny file-read-data (require-all (subpath "/private/tmp") (require-not (subpath "${quotedRoot}"))))`,
-      `(deny file-read-data (require-all (subpath "/private/var/folders") (require-not (subpath "${quotedRoot}"))))`,
-      `(deny file-read-data (require-all (subpath "/Volumes") (require-not (subpath "${quotedRoot}"))))`,
-      `(deny file-write* (require-not (subpath "${quotedRoot}")))`,
+      `(deny file-read-data (require-all (subpath "${quotedHome}") (require-not (subpath "${quotedRoot}"))${allowTmpClause} (require-not (subpath "${quotedHome}/.nvm")) (require-not (subpath "${quotedHome}/.bun")) (require-not (subpath "${quotedHome}/.local/bin")) (require-not (subpath "${quotedHome}/Library")) (require-not (literal "${quotedHome}/.CFUserTextEncoding"))))`,
+      `(deny file-read-data (require-all (subpath "/private/tmp") (require-not (subpath "${quotedRoot}"))${allowTmpClause}))`,
+      `(deny file-read-data (require-all (subpath "/private/var/folders") (require-not (subpath "${quotedRoot}"))${allowTmpClause}))`,
+      `(deny file-read-data (require-all (subpath "/Volumes") (require-not (subpath "${quotedRoot}"))${allowTmpClause}))`,
+      quotedTmp
+        ? `(deny file-write* (require-all (require-not (subpath "${quotedRoot}")) (require-not (subpath "${quotedTmp}"))))`
+        : `(deny file-write* (require-not (subpath "${quotedRoot}")))`,
       ...deniedGitPaths,
     ].join(' ');
     return {
@@ -1999,7 +2003,7 @@ export class AcpStreamAdapter {
     this.workspaceCommandSafety.assertExecutableAllowed(command, args);
     const cwd = await this.fileValidator.validatePath(requestedCwd, workspaceCwd);
     const env = await this.createTerminalEnvironment(workspaceCwd, envEntries);
-    const sandboxed = createSandboxedTerminalCommand(command, args, workspaceCwd);
+    const sandboxed = createSandboxedTerminalCommand(command, args, workspaceCwd, env.TMPDIR);
     const child = spawn(sandboxed.command, sandboxed.args, {
       cwd,
       env,
@@ -2032,7 +2036,7 @@ export class AcpStreamAdapter {
   }
 
   private async createTerminalEnvironment(workspaceCwd: string, envEntries: Array<{ name?: unknown; value?: unknown }>): Promise<NodeJS.ProcessEnv> {
-    const sandboxTmp = resolve(workspaceCwd, WORKSPACE_EPHEMERAL_DIRECTORY_NAME);
+    const sandboxTmp = resolveWorkspaceTempDirectory(workspaceCwd);
     await mkdir(sandboxTmp, { recursive: true });
     const env: NodeJS.ProcessEnv = {
       // biome-ignore lint/style/useNamingConvention: environment variable name

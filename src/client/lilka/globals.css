@@ -1,4 +1,5 @@
 @import "./components/ui/form-controls.css";
+@import "./styles/agent-ui-bridge.css";
 
 /* Inter (OFL) and IBM Plex Mono (OFL) are bundled with the app: a local-first
    desktop tool must render its own type offline, never depend on a font CDN. */
@@ -754,7 +755,8 @@ body[data-electron="true"] .lk-shell {
  * so they clear the drag region; the left sidebar reserves it internally with a
  * spacer band above its segmented control.
  */
-body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="work"] .lk-shell {
+body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="work"] .lk-shell,
+body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="harness"] .lk-shell {
   padding-top: 0;
 }
 
@@ -776,6 +778,12 @@ body[data-electron="true"][data-project-workspace="true"] {
  */
 body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="work"] [data-work-main] {
   padding-top: var(--lk-titlebar-h);
+}
+
+body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="harness"] [data-harness-explorer],
+body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="harness"] [data-harness-content-shell] {
+  padding-top: var(--lk-titlebar-h);
+  box-sizing: border-box;
 }
 
 body[data-electron="true"] .lk-topbar {
@@ -833,6 +841,26 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
 }
 body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="work"][data-work-right-panel="false"] .lk-electron-titlebar::before { right: 0; }
 
+/* Harness surface: share the same translucent full-bleed titlebar glass as Work
+   so the sidebar divider runs cleanly up to y=0. */
+body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="harness"] .lk-electron-titlebar {
+  border-bottom: 1px solid color-mix(in oklab, var(--lk-border) 82%, transparent);
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="harness"] .lk-electron-titlebar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--lk-bg-2) 78%, transparent);
+  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  pointer-events: none;
+  z-index: -1;
+}
+
 body[data-electron="true"] .lk-electron-titlebar__nav--primary {
   position: absolute;
   top: 6px;
@@ -853,7 +881,8 @@ body[data-electron="true"] .lk-electron-titlebar__nav--primary {
  * Project work surface: Fase 5 removed the left content sidebar (and its toggle),
  * so the project dropdown docks right after the macOS traffic lights.
  */
-body[data-electron="true"][data-project-workspace="true"] .lk-electron-titlebar[data-left-panel="work"] .lk-electron-titlebar__nav--primary {
+body[data-electron="true"][data-project-workspace="true"] .lk-electron-titlebar[data-left-panel="work"] .lk-electron-titlebar__nav--primary,
+body[data-electron="true"][data-project-workspace="true"] .lk-electron-titlebar[data-left-panel="harness-sections"] .lk-electron-titlebar__nav--primary {
   left: var(--lk-titlebar-nav-min-left, 96px);
   transform: none;
   justify-content: flex-start;
@@ -965,12 +994,33 @@ body[data-electron="true"][data-project-workspace="true"][data-work-right-panel=
   transform: none;
 }
 
-body[data-electron="true"] .lk-electron-titlebar__item {
-  width: 28px;
+body[data-electron="true"] .lk-electron-titlebar__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   height: 28px;
+  padding: 2px;
+  box-sizing: border-box;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md);
+  background: color-mix(in oklab, var(--lk-panel) 88%, var(--lk-bg));
+  box-shadow: var(--lk-sh-1);
+}
+
+body[data-electron="true"] .lk-electron-titlebar__divider {
+  width: 1px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin: 0 2px;
+  background: var(--lk-border);
+}
+
+body[data-electron="true"] .lk-electron-titlebar__item {
+  width: 24px;
+  height: 24px;
   flex: 0 0 auto;
   border: none;
-  border-radius: 6px;
+  border-radius: calc(var(--lk-r-md) - 2px);
   background: transparent;
   color: var(--lk-fg-3);
   display: inline-flex;
@@ -984,7 +1034,7 @@ body[data-electron="true"] .lk-electron-titlebar__item {
 }
 
 body[data-electron="true"] .lk-electron-titlebar__item:hover {
-  background: color-mix(in oklab, var(--lk-bg-2) 88%, transparent);
+  background: var(--lk-bg-2);
   color: var(--lk-fg);
 }
 

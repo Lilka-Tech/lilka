@@ -27,6 +27,14 @@ export type OfficialToolPreview = {
   readOnly?: boolean;
 };
 
+export type OfficialHookPreview = {
+  slug: string;
+  name: string;
+  event: string;
+  description: string;
+  enabled?: boolean;
+};
+
 export type MarketItem = ListingSummary & {
   apiCatalogRef?: string;
   appearanceExtensionId?: string;
@@ -44,6 +52,8 @@ export type MarketItem = ListingSummary & {
   officialPackSlug?: string;
   isDefaultPack?: boolean;
   officialTools?: OfficialToolPreview[];
+  officialHookPackSlug?: string;
+  officialHooks?: OfficialHookPreview[];
   sourceLabel?: string;
   installed?: boolean;
   installable?: boolean;
@@ -60,6 +70,7 @@ export type MarketItem = ListingSummary & {
   };
   removalTarget?:
     | { kind: 'officialToolPack'; packSlug: string; scope: 'user' | 'project'; projectId?: string | null }
+    | { kind: 'officialHookPack'; packSlug: string; scope: 'user' | 'project'; projectId?: string | null }
     | { kind: 'tool'; projectId: string | null; ref: string }
     | { kind: 'toolPack'; projectId: string | null; ref: string }
     | { kind: 'plugin'; pluginId: string }

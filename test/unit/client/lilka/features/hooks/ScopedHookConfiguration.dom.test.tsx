@@ -30,8 +30,8 @@ mock.module('@/client/lilka/service', () => ({
         }),
       },
     },
-    agencyRouter: {
-      queryAgencies: {
+    lineRouter: {
+      queryLines: {
         useQuery: () => ({ data: [] }),
       },
     },

@@ -1,7 +1,8 @@
-import { homedir } from 'node:os';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { isHomeProjectPathResolved } from '@/server/shared/helpers/git-workspace.helper';
 import { ProjectRepository } from '../../domain/repositories/project.repository';
+import { ProjectsCatalogFileService } from '../../domain/services/projects-catalog-file.service';
 import { DeleteProjectUseCase } from '../../domain/use-cases/delete-project.use-case';
 
 /**
@@ -17,19 +18,26 @@ export class LegacyHomeProjectCleanupSeed {
     @InjectPinoLogger(LegacyHomeProjectCleanupSeed.name) private readonly logger: PinoLogger,
     private readonly projects: ProjectRepository,
     private readonly deleteProject: DeleteProjectUseCase,
+    @Optional() private readonly catalog?: ProjectsCatalogFileService,
   ) {}
 
   async runBootstrap(): Promise<void> {
-    const home = homedir();
+    let removedAny = false;
     for (const project of await this.projects.findAll()) {
-      if (project.localFolderPath !== home) continue;
+      if (!(await isHomeProjectPathResolved(project.localFolderPath))) continue;
       // Best-effort cleanup: a project still referenced by durable rows must
       // never abort the whole server bootstrap.
       try {
         await this.deleteProject.execute(project.id);
+        removedAny = true;
       } catch (error) {
         this.logger.warn(`Keeping home project ${project.id}: ${error instanceof Error ? error.message : String(error)}`);
       }
+    }
+    if (removedAny && this.catalog) {
+      await this.catalog.sync(await this.projects.findAll()).catch((error) => {
+        this.logger.warn(`Could not sync projects catalog after home cleanup: ${error instanceof Error ? error.message : String(error)}`);
+      });
     }
   }
 }

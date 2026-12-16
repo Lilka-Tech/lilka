@@ -168,8 +168,8 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
           const portable = buildAgentPublication(agent, tools);
           artifact = { manifestVersion: '1.0', entrypoint: { kind: 'agent', name: portable.name }, agent: portable };
         } else {
-          const agency = await localClient.agencyRouter.queryAgencyById.query({ id: trimmedEntityId });
-          const steps = await localClient.stepRouter.queryStepsByAgency.query(trimmedEntityId);
+          const agency = await localClient.lineRouter.queryLineById.query({ id: trimmedEntityId });
+          const steps = await localClient.stationRouter.queryStationsByLine.query(trimmedEntityId);
           const agentIds = [...new Set(steps.flatMap((step) => (step.agentId ? [step.agentId] : [])))];
           const agents = await Promise.all(agentIds.map((id) => localClient.agentRouter.queryAgentById.query({ id })));
           artifact = {
@@ -881,7 +881,7 @@ function EntityPicker({
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, {
     enabled: type === 'agent',
   });
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, {
+  const agenciesQuery = trpc.lineRouter.queryLines.useQuery(undefined, {
     enabled: type === 'agency',
   });
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({ metadataOnly: true }, { enabled: type === 'skill' });

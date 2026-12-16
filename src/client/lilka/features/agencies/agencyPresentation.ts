@@ -22,12 +22,12 @@ export function getAgencyAgentCount(agency: AgencyStepsSource): number {
   return agentIds.size;
 }
 
-/** Short summary for agency list rows — workflow shape at a glance. */
+/** Short summary for line list rows — workflow shape at a glance. */
 export function getAgencyWorkflowMeta(agency: AgencyStepsSource): string {
   const stepCount = getAgencyStepCount(agency);
   const agentCount = getAgencyAgentCount(agency);
-  if (stepCount === 0) return uiText('agencies.no.steps.601e70');
-  const stepLabel = stepCount === 1 ? '1 etapa' : uiText('agencies.steps.d7a7d0', { value0: stepCount });
+  if (stepCount === 0) return 'Sem stations';
+  const stepLabel = stepCount === 1 ? '1 station' : `${stepCount} stations`;
   const agentLabel = agentCount === 1 ? uiText('agencies.1.agent.03499d') : uiText('agencies.agents.b60236', { value0: agentCount });
   return `${stepLabel} · ${agentLabel}`;
 }

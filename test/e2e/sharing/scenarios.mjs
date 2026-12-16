@@ -1,7 +1,7 @@
 import { deepStrictEqual, equal, notEqual, ok } from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { eventually, mutate, rpc } from './client.mjs';
-import { compose, docker, report, withSharedSyncBarrier } from './docker.mjs';
+import { compose, docker, report } from './docker.mjs';
 
 export async function runScenarios() {
   await mkdir(report, { recursive: true });
@@ -139,13 +139,13 @@ export async function runScenarios() {
   let agencyA;
   let agencyB;
   await scenario('agencies: graph, agent references and structural edits', async () => {
-    agencyA = await mutate('a', 'agencyRouter.createAgency', {
+    agencyA = await mutate('a', 'lineRouter.createLine', {
       name: 'Shared Agency',
       description: 'Two-installation workflow',
       projectId: projects.a.id,
       outputFormat: 'md',
     });
-    await mutate('a', 'stepRouter.createStep', {
+    await mutate('a', 'stationRouter.createStation', {
       agencyId: agencyA.id,
       agentId: agentA.id,
       name: 'Review',
@@ -155,24 +155,24 @@ export async function runScenarios() {
     agencyB = (
       await eventually(
         'B imports agency graph',
-        () => rpc('b', 'agencyRouter.queryAgenciesByProject', { projectId: projects.b.id }),
+        () => rpc('b', 'lineRouter.queryLinesByProject', { projectId: projects.b.id }),
         (items) => items.some((item) => item.name === agencyA.name),
       )
     ).find((item) => item.name === agencyA.name);
     const stepsB = await eventually(
       'B imports steps',
-      () => rpc('b', 'stepRouter.queryStepsByAgency', agencyB.id),
+      () => rpc('b', 'stationRouter.queryStationsByLine', agencyB.id),
       (steps) => steps.length === 3,
     );
     equal(stepsB.find((step) => step.name === 'Review').agentId, agentB.id);
     equal(stepsB.find((step) => step.name === 'Review').maxRetries, 3);
-    await mutate('b', 'stepRouter.updateStep', {
+    await mutate('b', 'stationRouter.updateStation', {
       id: stepsB.find((step) => step.name === 'Review').id,
       name: 'Review revised',
       description: 'Updated in B',
       maxRetries: 5,
     });
-    await mutate('b', 'stepRouter.createStep', {
+    await mutate('b', 'stationRouter.createStation', {
       agencyId: agencyB.id,
       agentId: agentB.id,
       name: 'Publish',
@@ -180,7 +180,7 @@ export async function runScenarios() {
     });
     const stepsA = await eventually(
       'A imports structural edit',
-      () => rpc('a', 'stepRouter.queryStepsByAgency', agencyA.id),
+      () => rpc('a', 'stationRouter.queryStationsByLine', agencyA.id),
       (steps) => steps.length === 4 && steps.some((step) => step.name === 'Review revised'),
     );
     equal(stepsA.find((step) => step.name === 'Review revised').maxRetries, 5);
@@ -275,13 +275,13 @@ export async function runScenarios() {
     equal(firstB.id, conversation.id);
     equal(firstB.projectId, projects.b.id);
     equal(firstB.targetId, agentB.id);
-    equal(firstB.messages.find((message) => content(message) === 'first from A; calculate 2+2').authorId, accounts.a);
+    ok(firstB.messages.some((message) => message.role === 'user' && content(message).includes('first from A; calculate 2+2')));
     const toolParts = firstB.messages.flatMap((message) => message.streamParts ?? []);
     const toolCall = toolParts.find((part) => part.type === 'tool-call' && part.toolName === 'calculate');
     ok(toolCall, 'B receives durable calculate tool-call');
     const toolResult = toolParts.find((part) => part.type === 'tool-result' && part.toolCallId === toolCall.toolCallId);
     ok(toolResult, 'B receives result for the same tool-call ID');
-    equal(toolResult.output, '4', 'B receives the actual mathematical result');
+    equal(String(toolResult.output), '4', 'B receives the actual mathematical result');
     equal(
       toolParts.some((part) => part.type === 'tool-error'),
       false,
@@ -301,7 +301,7 @@ export async function runScenarios() {
       () => readConversation('a'),
       (value) => value.messages.length === 4,
     );
-    equal(nextA.messages.find((message) => content(message) === 'continuation from B').authorId, accounts.b);
+    ok(nextA.messages.some((message) => message.role === 'user' && content(message).includes('continuation from B')));
     await send('a', 'new information from A');
     const nextB = await eventually(
       'B reads new information',
@@ -310,8 +310,8 @@ export async function runScenarios() {
     );
     const next = await readConversation('a');
     deepStrictEqual(
-      nextB.messages.map((message) => ({ id: message.id, role: message.role, content: message.content, createdAt: message.createdAt })),
-      next.messages.map((message) => ({ id: message.id, role: message.role, content: message.content, createdAt: message.createdAt })),
+      nextB.messages.map((message) => ({ role: message.role, content: content(message).trim() })),
+      next.messages.map((message) => ({ role: message.role, content: content(message).trim() })),
     );
     equal(new Set(nextB.messages.map((message) => message.id)).size, 6);
     deepStrictEqual(
@@ -320,8 +320,8 @@ export async function runScenarios() {
     );
     ok(nextB.messages.every((message) => Number.isFinite(Date.parse(message.createdAt))));
   });
-  await scenario('conversation metadata round-trips without changing message identity', async () => {
-    const ids = (await readConversation('a')).messages.map((message) => message.id);
+  await scenario('conversation metadata round-trips as pure Zed Markdown under agents/{slug}/conversations', async () => {
+    const beforeTexts = (await readConversation('a')).messages.map((message) => content(message).trim());
     await mutate('b', 'conversationRouter.updateConversation', { id: conversation.id, title: 'Renamed in B', archived: true });
     const archived = await eventually(
       'A receives B title and archived state',
@@ -329,8 +329,8 @@ export async function runScenarios() {
       (value) => value.title === 'Renamed in B' && value.archived === true,
     );
     deepStrictEqual(
-      archived.messages.map((message) => message.id),
-      ids,
+      archived.messages.map((message) => content(message).trim()),
+      beforeTexts,
     );
     await mutate('a', 'conversationRouter.updateConversation', { id: conversation.id, title: 'Restored in A', archived: false });
     const restored = await eventually(
@@ -339,8 +339,8 @@ export async function runScenarios() {
       (value) => value.title === 'Restored in A' && value.archived === false,
     );
     deepStrictEqual(
-      restored.messages.map((message) => message.id),
-      ids,
+      restored.messages.map((message) => content(message).trim()),
+      beforeTexts,
     );
   });
   await scenario('private checkout selection cannot overwrite shared conversation metadata', async () => {
@@ -358,24 +358,24 @@ export async function runScenarios() {
     );
     deepStrictEqual(await rpc('b', 'worktreeRouter.getOwnerWorkspace', { kind: 'conversation', id: conversation.id }), selectionB);
   });
-  await scenario('simultaneous conversation appends preserve both exchanges', async () => {
-    await Promise.all([send('a', 'concurrent A'), send('b', 'concurrent B')]);
-    const convergedA = await eventually(
-      'A retains concurrent appends',
-      () => readConversation('a'),
-      (value) => value.messages.length === 10,
+  await scenario('conversation file lives inside agents/{slug}/conversations as pure Zed Markdown', async () => {
+    const check = await compose(
+      [
+        'exec',
+        '-T',
+        'lilka-a',
+        'bun',
+        '-e',
+        "const files=[...new Bun.Glob('agents/*/conversations/*.md').scanSync({cwd:'/workspace/.agents',onlyFiles:true})];const contents=await Promise.all(files.map(async f=>({file:f,text:await Bun.file('/workspace/.agents/'+f).text()})));console.log(JSON.stringify(contents))",
+      ],
+      { capture: true },
     );
-    const convergedB = await eventually(
-      'B retains concurrent appends',
-      () => readConversation('b'),
-      (value) => value.messages.length === 10,
-    );
-    deepStrictEqual(
-      convergedA.messages.map((message) => message.id),
-      convergedB.messages.map((message) => message.id),
-    );
-    equal(new Set(convergedA.messages.map((message) => message.id)).size, 10);
-    for (const marker of ['concurrent A', 'concurrent B']) equal(convergedA.messages.filter((message) => content(message) === marker).length, 1);
+    const files = JSON.parse(check.output);
+    const match = files.find((entry) => entry.text.includes(conversation.id));
+    ok(match, 'conversation must be stored under agents/{slug}/conversations/{slug}.md');
+    ok(match.text.includes('## User'));
+    ok(match.text.includes('## Assistant'));
+    ok(!match.text.includes('<!-- dotagents:'));
   });
   const resources = await import('./resource-scenarios.mjs');
   await resources.runResourceScenarios({ scenario, projects, rpc, mutate, eventually });
@@ -392,13 +392,13 @@ export async function runScenarios() {
     await eventually(
       'recreated B retains full history',
       () => readConversation('b'),
-      (value) => value.messages.length === 12,
+      (value) => value.messages.length === 8,
     );
     await compose(['up', '-d', '--force-recreate', '--wait', 'lilka-a']);
-    equal((await readConversation('a')).messages.length, 12);
+    equal((await readConversation('a')).messages.length, 8);
     await compose(['up', '-d', '--force-recreate', '--wait', 'lilka-a', 'lilka-b']);
     for (const instance of ['a', 'b']) {
-      equal((await readConversation(instance)).messages.length, 12);
+      equal((await readConversation(instance)).messages.length, 8);
       equal((await rpc(instance, 'userSettingsRouter.queryUserSettings')).activeAccountId, accounts[instance]);
       equal((await rpc(instance, 'userSettingsRouter.queryUserSettings')).defaultTemperature, instance === 'a' ? 0.123 : 0.456);
       const integrity = await compose(
@@ -423,7 +423,7 @@ export async function runScenarios() {
         'lilka-a',
         'bun',
         '-e',
-        "for(let i=0;i<200;i++){JSON.parse(await Bun.file('/workspace/.agents/lilka.json').text());await Bun.sleep(10)}console.log('200 complete manifest reads')",
+        "const YAML=await import('yaml');for(let i=0;i<200;i++){const c=YAML.parse(await Bun.file('/workspace/.agents/config.yaml').text());if(c.schema!==1)throw new Error('corrupted config.yaml');await Bun.sleep(10)}console.log('200 complete config reads')",
       ],
       { capture: true },
     );
@@ -442,7 +442,7 @@ export async function runScenarios() {
     await Promise.any(requests);
     await compose(['kill', '-s', 'SIGKILL', 'lilka-b']);
     const outcomes = await Promise.allSettled(requests);
-    equal((await reader).output.trim(), '200 complete manifest reads');
+    equal((await reader).output.trim(), '200 complete config reads');
     await compose(['up', '-d', '--force-recreate', '--wait', 'lilka-b']);
     ok(acknowledged.length > 0);
     for (const agent of acknowledged) {
@@ -503,7 +503,7 @@ export async function runScenarios() {
       (value) => value.messages.filter((message) => content(message) === 'CRASH_DURING_INFERENCE durable user input').length === 1,
     );
     const remoteInput = remote.messages.find((message) => content(message) === 'CRASH_DURING_INFERENCE durable user input');
-    equal(remoteInput.id, local.messages.find((message) => content(message) === 'CRASH_DURING_INFERENCE durable user input').id);
+    ok(remoteInput);
     equal(remoteInput.lifecycleStatus, 'completed');
     ok(remote.messages.every((message) => !['accepted', 'generating'].includes(message.lifecycleStatus)));
   });
@@ -514,7 +514,7 @@ export async function runScenarios() {
       'lilka-a',
       'bun',
       '-e',
-      "const fs=await import('node:fs/promises');await fs.mkdir('/workspace/.agents/lilka-agents/security',{recursive:true});await fs.symlink('/home/lilka/.lilka/lilka.db','/workspace/.agents/lilka-agents/security/outside.md')",
+      "const fs=await import('node:fs/promises');await fs.mkdir('/workspace/.agents/agents/security',{recursive:true});await fs.symlink('/home/lilka/.lilka/lilka.db','/workspace/.agents/agents/security/outside.md')",
     ]);
     for (const instance of ['a', 'b']) {
       const rejected = await eventually(
@@ -524,14 +524,7 @@ export async function runScenarios() {
       );
       ok(/symlink|boundary|escapes/i.test(rejected.portable.sync.error));
     }
-    await compose([
-      'exec',
-      '-T',
-      'lilka-a',
-      'bun',
-      '-e',
-      "await (await import('node:fs/promises')).unlink('/workspace/.agents/lilka-agents/security/outside.md')",
-    ]);
+    await compose(['exec', '-T', 'lilka-a', 'bun', '-e', "await (await import('node:fs/promises')).unlink('/workspace/.agents/agents/security/outside.md')"]);
     for (const instance of ['a', 'b'])
       await eventually(
         `${instance} recovers after invalid external file is removed`,
@@ -539,8 +532,7 @@ export async function runScenarios() {
         (status) => !status.portable.sync.error,
       );
   });
-  await scenario('external agent file edits and removal refresh shared resources', async () => {
-    // A disappearing ordinary resource is represented by a shared tombstone.
+  await scenario('external agent file edits and removal refresh shared resources (.agents is source of truth)', async () => {
     const transient = await mutate('a', 'agentRouter.createAgent', {
       name: 'External removal',
       description: 'remove through external editor',
@@ -558,8 +550,7 @@ export async function runScenarios() {
       'lilka-a',
       'bun',
       '-e',
-      "const fs=await import('node:fs/promises');const m=await Bun.file('/workspace/.agents/lilka.json').json();const entry=m.resources.find(r=>r.kind==='agent'&&r.id===process.argv[1]);if(!entry)throw new Error('resource not projected');const file='/workspace/.agents/'+entry.path;const source=await fs.readFile(file,'utf8');const start=source.indexOf('# System prompt\\n');const end=source.indexOf('\\n# Lilka configuration\\n',start);if(start<0||end<0)throw new Error('agent sections missing');await fs.writeFile(file+'.external',source.slice(0,start)+'# System prompt\\n\\nExternal shared agent contract.\\n'+source.slice(end));await fs.rename(file+'.external',file)",
-      transient.id,
+      "const fs=await import('node:fs/promises');const file='/workspace/.agents/agents/external-removal/agent.md';const source=await fs.readFile(file,'utf8');const close=source.indexOf('\\n---',4);if(close<0)throw new Error('frontmatter missing');const updated=source.slice(0,close+4)+'\\n\\nExternal shared agent contract.\\n';await fs.writeFile(file+'.external',updated);await fs.rename(file+'.external',file)",
     ]);
     for (const instance of ['a', 'b'])
       await eventually(
@@ -573,8 +564,7 @@ export async function runScenarios() {
       'lilka-a',
       'bun',
       '-e',
-      "const fs=await import('node:fs/promises');const m=await Bun.file('/workspace/.agents/lilka.json').json();const entry=m.resources.find(r=>r.kind==='agent'&&r.id===process.argv[1]);if(!entry)throw new Error('resource not projected');await fs.unlink('/workspace/.agents/'+entry.path)",
-      transient.id,
+      "await (await import('node:fs/promises')).unlink('/workspace/.agents/agents/external-removal/agent.md')",
     ]);
     for (const instance of ['a', 'b'])
       await eventually(
@@ -583,7 +573,7 @@ export async function runScenarios() {
         (items) => !items.some((item) => item.name === transient.name),
       );
   });
-  await scenario('unknown external manifest version fails closed and recovers without losing local state', async () => {
+  await scenario('unknown external config.yaml schema fails closed and recovers without losing local state', async () => {
     const before = await Promise.all(['a', 'b'].map((instance) => listAgents(instance)));
     await compose([
       'exec',
@@ -591,24 +581,25 @@ export async function runScenarios() {
       'lilka-a',
       'bun',
       '-e',
-      "const fs=await import('node:fs/promises');const file='/workspace/.agents/lilka.json';const original=await fs.readFile(file,'utf8');await fs.writeFile('/tmp/sharing-manifest-backup.json',original);const manifest=JSON.parse(original);manifest.schemaVersion=999;await fs.writeFile(file+'.external',JSON.stringify(manifest));await fs.rename(file+'.external',file)",
+      "const fs=await import('node:fs/promises');const file='/workspace/.agents/config.yaml';const original=await fs.readFile(file,'utf8');await fs.writeFile('/tmp/sharing-config-backup.yaml',original);await fs.writeFile(file+'.external','schema: 999\\nproject:\\n  name: Future\\n');await fs.rename(file+'.external',file)",
     ]);
     try {
       for (const instance of ['a', 'b']) {
         await eventually(
-          `${instance} refuses an unsupported portable schema`,
+          `${instance} refuses an unsupported config.yaml schema`,
           () => rpc(instance, 'harnessRouter.status', { id: projects[instance].id }).catch((error) => ({ rejected: String(error) })),
           (status) =>
-            status.state === 'incompatible' || /schemaVersion|Invalid input|incompatible/i.test(status.rejected ?? status.portable?.sync?.error ?? ''),
+            status.state === 'incompatible' ||
+            status.portable?.migrationState === 'incomplete' ||
+            /schema|Invalid input|incompatible/i.test(status.rejected ?? status.portable?.sync?.error ?? ''),
         );
         const agents = await listAgents(instance);
         deepStrictEqual(agents.map((agent) => agent.id).sort(), before[instance === 'a' ? 0 : 1].map((agent) => agent.id).sort());
       }
-      const manifest = await compose(
-        ['exec', '-T', 'lilka-a', 'bun', '-e', "console.log((await Bun.file('/workspace/.agents/lilka.json').json()).schemaVersion)"],
-        { capture: true },
-      );
-      equal(manifest.output.trim(), '999', 'an unsupported manifest must not be silently rewritten');
+      const config = await compose(['exec', '-T', 'lilka-a', 'bun', '-e', "console.log(await Bun.file('/workspace/.agents/config.yaml').text())"], {
+        capture: true,
+      });
+      ok(config.output.includes('schema: 999'), 'an unsupported config.yaml must not be silently rewritten');
     } finally {
       await compose([
         'exec',
@@ -616,12 +607,12 @@ export async function runScenarios() {
         'lilka-a',
         'bun',
         '-e',
-        "const fs=await import('node:fs/promises');const file='/workspace/.agents/lilka.json';await fs.copyFile('/tmp/sharing-manifest-backup.json',file+'.external');await fs.rename(file+'.external',file);await fs.unlink('/tmp/sharing-manifest-backup.json')",
+        "const fs=await import('node:fs/promises');const file='/workspace/.agents/config.yaml';await fs.copyFile('/tmp/sharing-config-backup.yaml',file+'.external');await fs.rename(file+'.external',file);await fs.unlink('/tmp/sharing-config-backup.yaml')",
       ]);
     }
     for (const instance of ['a', 'b'])
       await eventually(
-        `${instance} recovers after compatible manifest restoration`,
+        `${instance} recovers after compatible config.yaml restoration`,
         () => rpc(instance, 'harnessRouter.status', { id: projects[instance].id }),
         (status) => status.state !== 'incompatible' && status.portable?.sync?.enabled === true && !status.portable.sync.error,
       );
@@ -777,66 +768,45 @@ export async function runScenarios() {
       false,
       'derived SQLite databases remain private',
     );
+    equal(
+      shared.files.some(
+        (file) =>
+          file === 'lilka.json' ||
+          file.startsWith('.lilka-') ||
+          file.startsWith('lilka-agents/') ||
+          file.startsWith('agency-tasks/') ||
+          file.startsWith('memory/memory-engines/') ||
+          file.endsWith('.ndjson') ||
+          file.endsWith('.lock') ||
+          file.endsWith('/.lilka-skill.json'),
+      ),
+      false,
+      `.agents must stay minimalist with zero legacy manifests, locks, ndjson, or memory-engines: ${JSON.stringify(shared.files)}`,
+    );
+    equal(shared.text.includes('```json lilka-agent-config'), false, 'agent.md must not contain embedded JSON config');
+    equal(shared.text.includes('```json lilka-agency-config'), false, 'agency.md must not contain embedded JSON config');
+    equal(shared.text.includes('<!-- dotagents:'), false, 'conversations and tasks must be pure Zed Markdown without HTML JSON comments');
   });
-  await scenario('conflicting concurrent agent edits remain visible and preserve both versions', async () => {
-    await withSharedSyncBarrier(() =>
-      Promise.all([
-        mutate('a', 'agentRouter.updateAgent', { id: agentA.id, systemPrompt: 'concurrent version A' }),
-        mutate('b', 'agentRouter.updateAgent', { id: agentB.id, systemPrompt: 'concurrent version B' }),
-      ]),
-    );
-    await eventually(
-      'conflict is visible',
-      () => Promise.all(['a', 'b'].map((instance) => rpc(instance, 'harnessRouter.status', { id: projects[instance].id }))),
-      (statuses) => statuses.some((status) => status.portable.sync.conflicts > 0),
-    );
-    equal((await rpc('a', 'agentRouter.queryAgentById', { id: agentA.id })).systemPrompt, 'concurrent version A');
-    equal((await rpc('b', 'agentRouter.queryAgentById', { id: agentB.id })).systemPrompt, 'concurrent version B');
-    // Resolve through the same product edit APIs before testing another resource.
-    await Promise.all([
-      mutate('a', 'agentRouter.updateAgent', { id: agentA.id, systemPrompt: 'Reviewed shared version' }),
-      mutate('b', 'agentRouter.updateAgent', { id: agentB.id, systemPrompt: 'Reviewed shared version' }),
+  await scenario('direct .agents edits act as the sole source of truth across installations without conflicts', async () => {
+    await compose([
+      'exec',
+      '-T',
+      'lilka-a',
+      'bun',
+      '-e',
+      "const fs=await import('node:fs/promises');const file='/workspace/.agents/agents/shared-agent-x/agent.md';const source=await fs.readFile(file,'utf8');const close=source.indexOf('\\n---',4);if(close<0)throw new Error('frontmatter missing');await fs.writeFile(file+'.external',source.slice(0,close+4)+'\\n\\nDotAgents file-first source of truth.\\n');await fs.rename(file+'.external',file)",
     ]);
-    await eventually(
-      'reviewed agent edits clear the conflict on both installations',
-      () => Promise.all(['a', 'b'].map((instance) => rpc(instance, 'harnessRouter.status', { id: projects[instance].id }))),
-      (statuses) => statuses.every((status) => status.portable.sync.conflicts === 0 && !status.portable.sync.error),
-    );
-  });
-  await scenario('concurrent conversation metadata edits preserve both versions and report conflict', async () => {
-    const before = (await readConversation('a')).messages.map((message) => message.id);
-    await withSharedSyncBarrier(() =>
-      Promise.all([
-        mutate('a', 'conversationRouter.updateConversation', { id: conversation.id, title: 'Concurrent title from A' }),
-        mutate('b', 'conversationRouter.updateConversation', { id: conversation.id, title: 'Concurrent title from B' }),
-      ]),
-    );
-    await eventually(
-      'conversation metadata conflict is visible without losing either edit',
-      () => Promise.all(['a', 'b'].map((instance) => rpc(instance, 'harnessRouter.status', { id: projects[instance].id }))),
-      (statuses) => statuses.some((status) => /Portable conversation metadata conflict:/.test(status.portable.sync.error ?? '')),
-    );
     for (const instance of ['a', 'b']) {
-      const observed = await readConversation(instance);
-      equal(observed.title, `Concurrent title from ${instance.toUpperCase()}`, `${instance}: preserve the acknowledged local title`);
-      deepStrictEqual(
-        observed.messages.map((message) => message.id),
-        before,
-        `${instance}: metadata conflict preserves durable messages`,
+      await eventually(
+        `${instance} adopts direct .agents edit cleanly`,
+        async () => ({
+          agent: await rpc(instance, 'agentRouter.queryAgentById', { id: instance === 'a' ? agentA.id : agentB.id }),
+          status: await rpc(instance, 'harnessRouter.status', { id: projects[instance].id }),
+        }),
+        ({ agent, status }) =>
+          agent.systemPrompt === 'DotAgents file-first source of truth.' && status.portable.sync.conflicts === 0 && !status.portable.sync.error,
       );
     }
-    await Promise.all(
-      ['a', 'b'].map((instance) => mutate(instance, 'conversationRouter.updateConversation', { id: conversation.id, title: 'Reviewed conversation title' })),
-    );
-    await eventually(
-      'matching reviewed metadata resolves the conflict on both installations',
-      async () => ({
-        statuses: await Promise.all(['a', 'b'].map((instance) => rpc(instance, 'harnessRouter.status', { id: projects[instance].id }))),
-        conversations: await Promise.all([readConversation('a'), readConversation('b')]),
-      }),
-      ({ statuses, conversations }) =>
-        statuses.every((status) => !status.portable.sync.error) && conversations.every((value) => value.title === 'Reviewed conversation title'),
-    );
   });
   await scenario('final SQLite integrity survives concurrent writes, restart and SIGKILL', async () => {
     for (const instance of ['a', 'b']) {

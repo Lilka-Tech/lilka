@@ -22,12 +22,14 @@ function inferConversationSurface(conversation: ConversationListItemResponse): C
  * importMarkdown mutations with auto-invalidation, so consumers don't have to
  * wire `utils.conversationRouter.queryConversations.invalidate()` themselves.
  */
-export function useConversations(options: { surface?: ConversationSurfaceFilter; enabled?: boolean } = {}) {
+export function useConversations(options: { surface?: ConversationSurfaceFilter; scope?: 'all' | 'home'; enabled?: boolean } = {}) {
   const utils = trpc.useUtils();
-  const list = trpc.conversationRouter.queryConversations.useQuery(
-    {},
-    { enabled: options.enabled !== false, staleTime: CONVERSATIONS_STALE_TIME_MS, placeholderData: (previous) => previous },
-  );
+  const queryInput = options.scope ? { scope: options.scope } : {};
+  const list = trpc.conversationRouter.queryConversations.useQuery(queryInput, {
+    enabled: options.enabled !== false,
+    staleTime: CONVERSATIONS_STALE_TIME_MS,
+    placeholderData: (previous) => previous,
+  });
   const surface = options.surface ?? 'all';
 
   const invalidate = () => utils.conversationRouter.queryConversations.invalidate();

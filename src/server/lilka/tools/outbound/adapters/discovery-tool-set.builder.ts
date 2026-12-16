@@ -4,11 +4,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { isAsyncGeneratorFunction, isAsyncIterable } from '@/server/shared/helpers/async-iterable.helper';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
-import {
-  type AttachedSkillMetadata,
-  isStreamInterceptedToolName,
-  type SubagentDiscoveryContext,
-} from '@/server/shared/types/message-generation.type';
+import { type AttachedSkillMetadata, isStreamInterceptedToolName, type SubagentDiscoveryContext } from '@/server/shared/types/message-generation.type';
 import { BackgroundProcessRegistry } from '../../domain/services/background-process-registry.service';
 import { ToolDiscoveryService } from '../../domain/services/tool-discovery.service';
 import type { ToolDefinition, ToolExecutionScope } from '../../domain/types/tool.types';

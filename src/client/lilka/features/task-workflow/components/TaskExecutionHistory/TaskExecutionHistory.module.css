@@ -9,32 +9,64 @@
 
 .tabList {
   display: flex;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--lk-border-strong);
-  border-radius: 9px;
-  background: var(--lk-bg-2);
-  width: fit-content;
-  max-width: 100%;
+  align-items: center;
+  gap: 2px;
+  border-bottom: 1px solid var(--lk-border);
+  width: 100%;
   flex-wrap: wrap;
 }
 
 .tab {
-  min-height: 34px;
-  padding: 0 13px;
+  min-height: 32px;
+  padding: 0 12px 6px;
   border: 0;
-  border-radius: 6px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
   background: transparent;
-  color: var(--lk-fg-2);
+  color: var(--lk-fg-3);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    color 120ms ease,
+    border-color 120ms ease;
+}
+
+.tab:hover {
+  color: var(--lk-fg);
 }
 
 .tabActive {
-  background: var(--lk-panel);
   color: var(--lk-fg);
-  box-shadow: 0 1px 3px color-mix(in oklab, var(--lk-fg) 12%, transparent);
+  border-bottom-color: var(--lk-accent);
+}
+
+.inspectStack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.hookDetails {
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-panel-solid);
+  overflow: hidden;
+}
+
+.hookSummary {
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lk-fg-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+.hookBody {
+  padding: 0 12px 12px;
+  border-top: 1px solid var(--lk-border);
 }
 
 .attachment {

@@ -12,7 +12,7 @@ import { AgencyPublicPreviewPanel } from './AgencyPublicPreviewPanel';
 import styles from './MarketplacePreviewDialog.module.css';
 import { marketplaceTypeLabel as kindLabel, marketplaceTypeIcon } from './marketplaceTypes';
 import { ThemePalettePreview } from './ThemePalettePreview';
-import type { ListingSummary } from './types';
+import type { ListingSummary, OfficialHookPreview } from './types';
 
 type MarketplacePreviewItem = ListingSummary & {
   sourceLabel?: string;
@@ -25,6 +25,8 @@ type MarketplacePreviewItem = ListingSummary & {
   themePreviewTokens?: Record<string, string>;
   appearanceIconThemeId?: string;
   installUnavailableReason?: string;
+  officialHookPackSlug?: string;
+  officialHooks?: OfficialHookPreview[];
 };
 
 export interface MarketplacePreviewDialogProps {
@@ -113,6 +115,27 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
           {item.type === 'agency' && (
             <Panel as="section" tone="muted" radius={8} padding={10}>
               <AgencyPublicPreviewPanel catalogId={item.marketplaceCatalogId} version={item.marketplaceCatalogVersion} />
+            </Panel>
+          )}
+
+          {item.type === 'hook' && item.officialHooks && item.officialHooks.length > 0 && (
+            <Panel as="section" tone="muted" radius={8} padding={10}>
+              <Stack gap={8}>
+                <div className={styles.label}>Hooks incluídos ({item.officialHooks.length})</div>
+                {item.officialHooks.map((hook) => (
+                  <div key={hook.slug} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <Text as="span" size={12} weight={600}>
+                        {hook.name}
+                      </Text>
+                      <Chip className={`lk-mono ${styles.chipSmall}`}>{hook.event}</Chip>
+                    </div>
+                    <Text as="span" size={12} tone="muted">
+                      {hook.description}
+                    </Text>
+                  </div>
+                ))}
+              </Stack>
             </Panel>
           )}
         </div>

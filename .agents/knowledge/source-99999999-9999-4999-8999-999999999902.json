@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "ref": "99999999-9999-4999-8999-999999999902",
+  "deleted": false,
+  "kind": "source",
+  "labRef": "99999999-9999-4999-8999-999999999901",
+  "name": "Lines, Stations & send_task Protocol",
+  "sourceType": "text",
+  "content": "# Lines, Stations & Protocolo send_task\n\nNo Lilka, processos reproduzíveis orientados à qualidade são modelados como **Lines** compostas por **Stations**.\n\n## Princípios\n- Cada Station executa com contexto limpo, agente dedicado e conjunto explícito de ferramentas e permissões.\n- Não existe bate-papo livre entre bots: toda passagem de bastão acontece formalmente via `send_task` para uma das Stations permitidas no campo `next` do arquivo `.agents/lines/{slug}/line.md`.\n- Uma Station paralela divide a execução em tracks simultâneos (ex.: Frontend Track + Backend Track) antes de convergir na próxima Station.\n- Um Quality Gate pode delegar para uma **Sub-Line** dedicada (ex.: Security & QA Sub-Line), registrando cada visita e retorno com `visitId` UUID determinístico.\n",
+  "mimeType": "text/markdown",
+  "metadata": {
+    "domain": "architecture",
+    "version": "v1"
+  },
+  "indexed": false,
+  "disabled": false
+}

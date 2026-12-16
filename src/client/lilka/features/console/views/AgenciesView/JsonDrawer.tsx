@@ -34,8 +34,8 @@ export function JsonDrawer({ agencyId, onClose }: JsonDrawerProps) {
 }
 
 export function JsonPanel({ agencyId }: JsonDrawerProps) {
-  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId });
-  const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId);
+  const agencyQuery = trpc.lineRouter.queryLineById.useQuery({ id: agencyId });
+  const stepsQuery = trpc.stationRouter.queryStationsByLine.useQuery(agencyId);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
 

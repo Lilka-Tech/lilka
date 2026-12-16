@@ -12,6 +12,10 @@ const ALLOWED = new Set([
   'components/atoms/Icon/iconMap.ts',
 ]);
 
+// Vendor UI primitives (AI Elements, AgentPrism) live in components/vendor/ so
+// upstream registry updates stay drop-in without hand-patching every file.
+const ALLOWED_PREFIXES = ['components/vendor/'];
+
 const CLIENT_ROOT = path.resolve(import.meta.dir, '../../../../src/client/lilka');
 
 function walk(dir: string, acc: string[] = []): string[] {
@@ -26,7 +30,12 @@ function walk(dir: string, acc: string[] = []): string[] {
 it('features never import an icon library directly', () => {
   const offenders = walk(CLIENT_ROOT)
     .map((file) => ({ file, relative: path.relative(CLIENT_ROOT, file) }))
-    .filter(({ file, relative }) => !ALLOWED.has(relative) && /from ['"]lucide-react['"]/.test(readFileSync(file, 'utf8')))
+    .filter(
+      ({ file, relative }) =>
+        !ALLOWED.has(relative) &&
+        !ALLOWED_PREFIXES.some((prefix) => relative.startsWith(prefix)) &&
+        /from ['"]lucide-react['"]/.test(readFileSync(file, 'utf8')),
+    )
     .map(({ relative }) => relative);
   expect(offenders).toEqual([]);
 });

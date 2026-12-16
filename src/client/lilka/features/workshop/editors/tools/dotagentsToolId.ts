@@ -2,7 +2,7 @@ export type DotAgentsScope = 'user' | 'project';
 
 export type ParsedDotAgentsToolId = {
   scope: DotAgentsScope;
-  packSlug: string | null;
+  packSlug: string;
   slug: string;
 };
 
@@ -11,11 +11,8 @@ export type ParsedDotAgentsPackId = {
   slug: string;
 };
 
-const STANDALONE_SEGMENT = '_';
-
-export function encodeDotAgentsToolId(scope: DotAgentsScope, packSlug: string | null | undefined, slug: string): string {
-  const packSegment = packSlug && packSlug.trim().length > 0 ? packSlug.trim() : STANDALONE_SEGMENT;
-  return `dottool:${scope}:${packSegment}:${slug}`;
+export function encodeDotAgentsToolId(scope: DotAgentsScope, packSlug: string, slug: string): string {
+  return `dottool:${scope}:${packSlug.trim()}:${slug}`;
 }
 
 export function parseDotAgentsToolId(value: string): ParsedDotAgentsToolId | null {
@@ -24,12 +21,12 @@ export function parseDotAgentsToolId(value: string): ParsedDotAgentsToolId | nul
   if (parts.length < 4) return null;
   const scope = parts[1];
   if (scope !== 'user' && scope !== 'project') return null;
-  const packSegment = parts[2];
+  const packSlug = parts[2]?.trim();
   const slug = parts.slice(3).join(':');
-  if (!slug) return null;
+  if (!packSlug || !slug) return null;
   return {
     scope,
-    packSlug: packSegment === STANDALONE_SEGMENT ? null : packSegment,
+    packSlug,
     slug,
   };
 }

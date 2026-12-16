@@ -49,7 +49,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
   const [floatingStyle, setFloatingStyle] = useState<CSSProperties | null>(null);
 
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
+  const agenciesQuery = trpc.lineRouter.queryLines.useQuery();
 
   const agentAllowlist = useMemo(() => (allowedAgentIds ? new Set(allowedAgentIds) : null), [allowedAgentIds]);
   const agencyAllowlist = useMemo(() => (allowedAgencyIds ? new Set(allowedAgencyIds) : null), [allowedAgencyIds]);

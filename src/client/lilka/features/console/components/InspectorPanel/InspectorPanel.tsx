@@ -140,12 +140,12 @@ function SelectWrap({ children }: { children: React.ReactNode }) {
 
 export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStepCreated }: InspectorPanelProps) {
   const utils = trpc.useUtils();
-  const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { enabled: !!agencyId });
-  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { enabled: !!agencyId, staleTime: 30_000 });
+  const stepsQuery = trpc.stationRouter.queryStationsByLine.useQuery(agencyId, { enabled: !!agencyId });
+  const agencyQuery = trpc.lineRouter.queryLineById.useQuery({ id: agencyId }, { enabled: !!agencyId, staleTime: 30_000 });
   const projectId = (agencyQuery.data as AgencyResponse | undefined)?.projectId ?? null;
   // biome-ignore lint/style/noNonNullAssertion: guarded by enabled: !!projectId
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId: projectId! }, { enabled: !!projectId });
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
+  const agenciesQuery = trpc.lineRouter.queryLines.useQuery();
 
   const [name, setName] = useState('');
   const [task, setTask] = useState('');
@@ -194,22 +194,22 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
   }, [agencyId, agencies, agents, nextSequentialStep, step]);
 
   const invalidateFlow = () => {
-    void utils.stepRouter.queryStepsByAgency.invalidate(agencyId);
-    void utils.agencyRouter.queryAgencyById.invalidate({ id: agencyId });
-    void utils.agencyRouter.queryAgencies.invalidate();
+    void utils.stationRouter.queryStationsByLine.invalidate(agencyId);
+    void utils.lineRouter.queryLineById.invalidate({ id: agencyId });
+    void utils.lineRouter.queryLines.invalidate();
   };
 
-  const createStep = trpc.stepRouter.createStep.useMutation({
+  const createStep = trpc.stationRouter.createStation.useMutation({
     onSuccess: invalidateFlow,
     onError: (error) => setErrorMessage(error.message || uiText('console.could.not.create.the.step.27d31b')),
   });
 
-  const updateStep = trpc.stepRouter.updateStep.useMutation({
+  const updateStep = trpc.stationRouter.updateStation.useMutation({
     onSuccess: invalidateFlow,
     onError: (error) => setErrorMessage(error.message || uiText('console.could.not.update.the.step.18286b')),
   });
 
-  const deleteStep = trpc.stepRouter.deleteStep.useMutation({
+  const deleteStep = trpc.stationRouter.deleteStation.useMutation({
     onSuccess: () => {
       invalidateFlow();
       onStepDeleted?.();
@@ -217,7 +217,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
     onError: (error) => setErrorMessage(error.message || uiText('console.could.not.remove.the.step.82522a')),
   });
 
-  const applyModelConfig = trpc.stepRouter.applyModelConfigToAgencyAgents.useMutation({
+  const applyModelConfig = trpc.stationRouter.applyModelConfigToLineAgents.useMutation({
     onSuccess: (result) => {
       invalidateFlow();
       if (projectId) void utils.agentRouter.queryAgentsByProject.invalidate({ projectId });

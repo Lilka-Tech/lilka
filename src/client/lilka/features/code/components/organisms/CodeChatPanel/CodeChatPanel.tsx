@@ -1,4 +1,4 @@
-import lilkaLogo from '@brand/logo-mark.jpeg';
+import lilkaLogo from '@brand/icon.png';
 import {
   type KeyboardEvent,
   type DragEvent as ReactDragEvent,
@@ -600,6 +600,8 @@ function ActiveAgentChat({
     streaming,
     isGenerating,
     send,
+    canContinue,
+    continueGeneration,
     resend,
     queue,
     steer,
@@ -659,11 +661,15 @@ function ActiveAgentChat({
       {error && (
         <div className="px-3 py-1.5 text-[11px] text-err text-center" role="alert">
           <span>{error.message}</span>
-          {resend && (
+          {canContinue ? (
+            <button type="button" className="ml-2 underline font-semibold" onClick={() => void continueGeneration()}>
+              {uiText('chat.continue.action')}
+            </button>
+          ) : resend ? (
             <button type="button" className="ml-2 underline font-semibold" onClick={() => void resend()}>
               {uiText('components.resend.7ab7bf')}
             </button>
-          )}
+          ) : null}
         </div>
       )}
 
@@ -691,6 +697,8 @@ function ActiveAgentChat({
         onRemoveQueuedMessage={removeQueuedMessage}
         onSteerQueuedMessage={steer}
         onStop={cancel}
+        canContinue={canContinue}
+        onContinue={continueGeneration}
         generating={isGenerating}
         disabled={isLoading}
         placeholder={uiText('components.describe.the.task.press.enter.to.send.3d986a')}

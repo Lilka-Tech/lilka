@@ -4,7 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
-import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
+import { WorkspaceShellOrFrame } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import {
@@ -97,7 +97,7 @@ function toRegistryGridItem(agent: AcpCatalogAgent, installingId: string | null,
   };
 }
 
-export function AcpLayout() {
+export function AcpLayout({ embedded = false }: { embedded?: boolean } = {}) {
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [panelMode, setPanelMode] = useState<PanelMode>('detail');
@@ -196,7 +196,7 @@ export function AcpLayout() {
 
   if (panelMode === 'create') {
     return (
-      <WorkspaceShell>
+      <WorkspaceShellOrFrame embedded={embedded}>
         <ContentShell
           breadcrumbs={['Console', 'ACP', uiText('console.new.provider.ea5c07')]}
           title={uiText('console.new.acp.provider.76edad')}
@@ -219,13 +219,13 @@ export function AcpLayout() {
             onOpenCatalog={() => setPanelMode('detail')}
           />
         </ContentShell>
-      </WorkspaceShell>
+      </WorkspaceShellOrFrame>
     );
   }
 
   if (selected) {
     return (
-      <WorkspaceShell>
+      <WorkspaceShellOrFrame embedded={embedded}>
         <ContentShell
           breadcrumbs={['Console', 'ACP', selected.name]}
           title={selected.name}
@@ -246,7 +246,7 @@ export function AcpLayout() {
             onOpenCatalog={() => setSelectedId(null)}
           />
         </ContentShell>
-      </WorkspaceShell>
+      </WorkspaceShellOrFrame>
     );
   }
 
@@ -262,12 +262,13 @@ export function AcpLayout() {
     installedProviders.length === 0 && unconfiguredRegistryAgents.length === 0 && !isLoading && !providersQuery.isError && !registryQuery.isError;
 
   return (
-    <WorkspaceShell>
+    <WorkspaceShellOrFrame embedded={embedded}>
       <ContentShell
         breadcrumbs={['Console', 'ACP', uiText('components.configured.949a53')]}
         title={uiText('components.configured.providers.4eee73')}
         description={uiText('components.manage.agent.communication.protocol.providers.6f3770')}
         icon="Model"
+        hideHeader={embedded}
       >
         {statusNotice && (
           <InlineStatus tone="success" compact>
@@ -301,6 +302,6 @@ export function AcpLayout() {
           />
         )}
       </ContentShell>
-    </WorkspaceShell>
+    </WorkspaceShellOrFrame>
   );
 }

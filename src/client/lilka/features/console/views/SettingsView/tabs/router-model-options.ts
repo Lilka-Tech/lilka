@@ -13,13 +13,16 @@ export type RouterConfig = {
   criteria: string;
 };
 export function isRouterModelEligible(model: CustomModelStepCandidate, role: 'candidate' | 'decision' | 'synthesis'): boolean {
+  const kind = model.interactionKind ?? 'generative';
   return (
     !model.executionSequence?.length &&
     !model.routerConfig &&
     model.provider?.name !== 'custom-models' &&
     model.provider?.name !== 'lilka-free' &&
     model.provider?.name !== 'github-copilot-account' &&
-    (role === 'decision' || model.interactionKind !== 'choice')
+    kind !== 'embedding' &&
+    kind !== 'transcription' &&
+    (role === 'decision' || kind !== 'choice')
   );
 }
 export function createRouterConfig(): RouterConfig {

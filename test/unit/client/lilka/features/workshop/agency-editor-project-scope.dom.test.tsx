@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 let agency: Record<string, unknown> = { id: 'agency-a', projectId: 'project-a', name: 'Private agency A', description: 'Private flow' };
 mock.module('@/client/lilka/service', () => ({
-  trpc: { agencyRouter: { queryAgencyById: { useQuery: () => ({ data: agency, isLoading: false, isError: false }) } } },
+  trpc: { lineRouter: { queryLineById: { useQuery: () => ({ data: agency, isLoading: false, isError: false }) } } },
 }));
 mock.module('@/client/lilka/features/chat/components/AgencyConfigDrawer', () => ({ AgencyConfigPanel: () => null }));
 for (const name of [
@@ -49,7 +49,7 @@ it('does not mount foreign or global agency editors under a project URL', async 
     );
   try {
     await render('project-b');
-    expect(container.textContent).toContain('Agency not found');
+    expect(container.textContent).toContain('Line not found');
     expect(container.textContent).not.toContain('Private agency A');
     expect(container.textContent).not.toContain('Open execution');
     await render('project-a');
@@ -57,7 +57,7 @@ it('does not mount foreign or global agency editors under a project URL', async 
     expect(container.textContent).toContain('Open execution');
     agency = { ...agency, projectId: null };
     await render('project-a');
-    expect(container.textContent).toContain('Agency not found');
+    expect(container.textContent).toContain('Line not found');
     expect(container.textContent).not.toContain('Private editor content');
   } finally {
     await act(async () => root.unmount());

@@ -1,12 +1,15 @@
-import { homedir } from 'node:os';
-import { type GitWorkspaceInspection, GitWorkspaceKind } from '@/server/shared/helpers/git-workspace.helper';
+import { type GitWorkspaceInspection, GitWorkspaceKind, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import type { ProjectEntity } from '../../domain/entities/project.entity';
 import type { ProjectDetailResponse, ProjectListItemResponse } from '../dtos/project.dto';
 
 export function toProjectListItemResponse(entity: ProjectEntity, workspace?: GitWorkspaceInspection): ProjectListItemResponse {
   const workspaceKind =
     workspace?.kind ??
-    (entity.localFolderPath ? (entity.localFolderPath === homedir() ? GitWorkspaceKind.Home : GitWorkspaceKind.PlainFolder) : GitWorkspaceKind.Unconfigured);
+    (entity.localFolderPath
+      ? isHomeProjectPath(entity.localFolderPath)
+        ? GitWorkspaceKind.Home
+        : GitWorkspaceKind.PlainFolder
+      : GitWorkspaceKind.Unconfigured);
   return {
     id: entity.id,
     name: entity.name,

@@ -1,7 +1,8 @@
-import { access, realpath } from 'node:fs/promises';
+import { realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join, parse as parsePath, relative, resolve } from 'node:path';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { hasDotAgentsProjectRoot } from '@/server/shared/dotagents/dotagents-project-config.schema';
 import { HARNESS_DIRECTORY_NAME } from '@/server/shared/schemas/harness-git.schema';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
@@ -89,8 +90,6 @@ export class HarnessRepositoryPolicyService {
   async hasEmbeddedHarness(project: Pick<ProjectEntity, 'localFolderPath'>): Promise<boolean> {
     const localFolderPath = project.localFolderPath?.trim();
     if (!localFolderPath) return false;
-    return access(join(localFolderPath, HARNESS_DIRECTORY_NAME, 'lilka.json'))
-      .then(() => true)
-      .catch(() => false);
+    return hasDotAgentsProjectRoot(join(localFolderPath, HARNESS_DIRECTORY_NAME));
   }
 }

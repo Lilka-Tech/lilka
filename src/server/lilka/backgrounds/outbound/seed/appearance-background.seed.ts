@@ -5,7 +5,7 @@ import { AppearanceBackgroundRepository } from '../../domain/repositories/appear
 
 type Preset = { name: string; description: string; definition: AppearanceBackgroundDefinition };
 
-export const DEFAULT_ACTIVE_BACKGROUND_NAME = 'O meu passado';
+export const DEFAULT_ACTIVE_BACKGROUND_NAME = 'Sem efeito';
 
 /** Accent tokens only — decorative backgrounds stay in the theme accent family. */
 const THEME_COLORS = ['var(--lk-accent)', 'var(--lk-accent-2)', 'var(--lk-accent)'] as const;
@@ -47,15 +47,6 @@ export const BUILTIN_BACKGROUND_PRESETS: readonly Preset[] = [
     definition: definition('none', 'none', 'css', ['var(--lk-accent)'], { opacity: 0, speed: 0 }),
   },
   {
-    name: DEFAULT_ACTIVE_BACKGROUND_NAME,
-    description: 'Fundo pessoal padrão do Lilka — pontos sutis nas cores do tema ativo.',
-    definition: definition('dots', 'static', 'css', themeColors(3), {
-      opacity: 0.14,
-      scale: 16,
-      speed: 0,
-    }),
-  },
-  {
     name: 'Grade técnica',
     description: 'Grade regular e mais aberta para o workspace.',
     definition: definition('grid', 'static', 'css', themeColors(2), { opacity: 0.09, scale: 32, speed: 0 }),
@@ -64,21 +55,6 @@ export const BUILTIN_BACKGROUND_PRESETS: readonly Preset[] = [
     name: 'Linhas',
     description: 'Linhas horizontais espaçadas.',
     definition: definition('lines', 'static', 'css', ['var(--lk-accent-2)'], { opacity: 0.12, scale: 22, speed: 0 }),
-  },
-  {
-    name: 'Noise',
-    description: 'Textura granular fina de baixa intensidade.',
-    definition: definition('noise', 'static', 'css', ['var(--lk-accent)'], { opacity: 0.07, scale: 28, speed: 0 }),
-  },
-  {
-    name: 'Aurora',
-    description: 'Gradiente ambiente amplo nas cores do tema, com posição própria por superfície.',
-    definition: definition('aurora', 'ambient', 'css', themeColors(3), {
-      opacity: 0.28,
-      scale: 64,
-      speed: 0.18,
-      intensity: 0.55,
-    }),
   },
 ] as const;
 

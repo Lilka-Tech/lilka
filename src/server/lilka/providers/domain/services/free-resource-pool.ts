@@ -16,7 +16,7 @@ export function buildFreeResourcePool(models: readonly ModelEntity[], acps: read
     ...models
       .filter(
         (model) =>
-          model.interactionKind !== 'choice' &&
+          model.interactionKind === 'generative' &&
           !model.executionSequence?.length &&
           !['custom-models', 'lilka-free'].includes(model.provider?.name) &&
           isFreeModel(model),

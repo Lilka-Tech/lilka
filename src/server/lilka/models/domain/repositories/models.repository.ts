@@ -1,13 +1,14 @@
 import type { CustomModelRouterConfig } from '@/server/shared/types/custom-model-router';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
-import { ModelEntity } from '../entities/model.entity';
+import type { ModelEntity } from '../entities/model.entity';
+import type { ModelInteractionKind } from '../services/model-kind-classifier';
 
 export type ModelCreatePayload = {
   executionSequence?: ExecutionBackendEntry[] | null;
   routerConfig?: CustomModelRouterConfig | null;
   providerId: string;
   name: string;
-  interactionKind?: 'generative' | 'choice';
+  interactionKind?: ModelInteractionKind;
   supportsTools?: boolean;
   supportsStreaming?: boolean;
   contextWindow?: number;
@@ -23,7 +24,7 @@ export type ModelUpdatePayload = {
   executionSequence?: ExecutionBackendEntry[] | null;
   routerConfig?: CustomModelRouterConfig | null;
   name?: string;
-  interactionKind?: 'generative' | 'choice';
+  interactionKind?: ModelInteractionKind;
   pricePerMTokensIn?: number | null;
   pricePerMTokensOut?: number | null;
   pricePerMTokensCachedIn?: number | null;
@@ -42,9 +43,8 @@ export type ModelCapabilityData = {
   pricePerMTokensIn?: number;
   pricePerMTokensOut?: number;
   pricePerMTokensCachedIn?: number;
-  // Jev-family models are classified as System 1 decision models on import: the seed
-  // forces `interactionKind: 'choice'` and the decision output modalities.
-  interactionKind?: 'generative' | 'choice';
+  // Seed/capability enrichment may force the interaction kind (e.g. Jev -> choice, Whisper -> transcription, embeddings -> embedding).
+  interactionKind?: ModelInteractionKind;
   supportsTools?: boolean;
   supportsStreaming?: boolean;
 };

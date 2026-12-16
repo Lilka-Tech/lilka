@@ -1,26 +1,24 @@
 import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { Inline } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { memoryCardStyle, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
 
 const previewStyle: CSSProperties = {
-  marginTop: 10,
   padding: 12,
-  borderRadius: 8,
-  border: '1px solid var(--lk-divider)',
+  borderRadius: 'var(--lk-r-md)',
+  border: '1px solid var(--lk-border)',
   background: 'var(--lk-bg)',
   fontSize: 11,
   fontFamily: 'var(--lk-ff-mono)',
   color: 'var(--lk-fg-2)',
   whiteSpace: 'pre-wrap',
-  lineHeight: 1.45,
+  lineHeight: 1.5,
   maxHeight: 280,
   overflowY: 'auto',
+  margin: 0,
 };
 
 type MemoryInjectionPreviewProps = {
@@ -45,51 +43,55 @@ export function MemoryInjectionPreview({ projectId, title = uiText('memories.pre
   const warnings = contextQuery.data?.warnings ?? [];
 
   return (
-    <div style={memoryCardStyle}>
-      <Inline gap={8} align="center" wrap>
-        <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-          <div style={memorySectionTitleStyle}>{title}</div>
-          <Text as="div" size={12} tone="muted" style={{ marginTop: 4 }}>
-            {uiText('memories.text.injected.into.the.system.prompt.when.these.scopes.6bca94')}
-          </Text>
-        </div>
+    <EditorialPanel
+      eyebrow="Injeção efetiva"
+      title={title}
+      description={uiText('memories.text.injected.into.the.system.prompt.when.these.scopes.6bca94')}
+      actions={
         <Button size="sm" variant="ghost" onClick={() => setExpanded((value) => !value)}>
           {expanded ? uiText('components.hide.4f5841') : uiText('memories.show.preview.b656f8')}
         </Button>
-      </Inline>
-
-      {expanded && contextQuery.isLoading && <InlineStatus compact>{uiText('memories.building.memory.context.5eb07d')}</InlineStatus>}
-      {expanded && contextQuery.isError && <InlineStatus tone="error">{uiText('memories.could.not.build.the.preview.1f2a30')}</InlineStatus>}
-      {expanded && !contextQuery.isLoading && !contextQuery.isError && warnings.length > 0 && (
-        <InlineStatus tone="warning" style={{ marginTop: 10 }}>
-          <strong>{uiText('memories.preview.incomplete')}</strong>
-          <ul>
-            {warnings.map((warning) => (
-              <li key={`${warning.scopeType}:${warning.scopeId}:${warning.reason}`}>{warning.reason}</li>
-            ))}
-          </ul>
-          <div>{uiText('memories.preview.recovery')}</div>
-          <Button size="sm" variant="ghost" onClick={() => void contextQuery.refetch()}>
-            {uiText('memories.preview.retry')}
-          </Button>
-        </InlineStatus>
-      )}
-      {expanded && contextQuery.isError && (
-        <Button size="sm" variant="ghost" onClick={() => void contextQuery.refetch()}>
-          {uiText('memories.preview.retry')}
-        </Button>
-      )}
-      {expanded && !contextQuery.isLoading && !contextQuery.isError && !context && !warnings.length && (
-        <InlineStatus compact style={{ marginTop: 10 }}>
-          {uiText('memories.no.active.memory.to.inject.into.this.context.b92411')}
-        </InlineStatus>
-      )}
-      {expanded && context && (
+      }
+      flush={!expanded}
+    >
+      {expanded ? (
         <>
-          <div style={memoryLabelStyle}>{uiText('memory.native.principal')}</div>
-          <pre style={previewStyle}>{context}</pre>
+          {contextQuery.isLoading ? <InlineStatus compact>{uiText('memories.building.memory.context.5eb07d')}</InlineStatus> : null}
+          {contextQuery.isError ? (
+            <>
+              <InlineStatus tone="error">{uiText('memories.could.not.build.the.preview.1f2a30')}</InlineStatus>
+              <div>
+                <Button size="sm" variant="ghost" onClick={() => void contextQuery.refetch()}>
+                  {uiText('memories.preview.retry')}
+                </Button>
+              </div>
+            </>
+          ) : null}
+          {!contextQuery.isLoading && !contextQuery.isError && warnings.length > 0 ? (
+            <InlineStatus tone="warning">
+              <strong>{uiText('memories.preview.incomplete')}</strong>
+              <ul>
+                {warnings.map((warning) => (
+                  <li key={`${warning.scopeType}:${warning.scopeId}:${warning.reason}`}>{warning.reason}</li>
+                ))}
+              </ul>
+              <div>{uiText('memories.preview.recovery')}</div>
+              <Button size="sm" variant="ghost" onClick={() => void contextQuery.refetch()}>
+                {uiText('memories.preview.retry')}
+              </Button>
+            </InlineStatus>
+          ) : null}
+          {!contextQuery.isLoading && !contextQuery.isError && !context && !warnings.length ? (
+            <InlineStatus compact>{uiText('memories.no.active.memory.to.inject.into.this.context.b92411')}</InlineStatus>
+          ) : null}
+          {context ? (
+            <>
+              <span className={editorialStyles.eyebrow}>{uiText('memory.native.principal')}</span>
+              <pre style={previewStyle}>{context}</pre>
+            </>
+          ) : null}
         </>
-      )}
-    </div>
+      ) : null}
+    </EditorialPanel>
   );
 }

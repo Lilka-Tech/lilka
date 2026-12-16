@@ -40,7 +40,7 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
     { projectId: projectId ?? '' },
     { enabled: Boolean(projectId) && menuOpen, staleTime: 60000 },
   );
-  const agenciesQuery = trpc.agencyRouter.queryAgenciesByProject.useQuery(
+  const agenciesQuery = trpc.lineRouter.queryLinesByProject.useQuery(
     { projectId: projectId ?? '' },
     { enabled: Boolean(projectId) && menuOpen, staleTime: 60000 },
   );

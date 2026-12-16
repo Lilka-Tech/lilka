@@ -1,5 +1,5 @@
 import { t as uiText } from '@/client/lilka/i18n';
-import type { MarketFilterId, MarketItem, MarketSortId, OfficialToolPreview } from './types';
+import type { MarketFilterId, MarketItem, MarketSortId, OfficialHookPreview, OfficialToolPreview } from './types';
 
 type AgencyCatalogEntry = {
   id: string;
@@ -140,6 +140,46 @@ export function toGitMarketplaceItems(entries: GitMarketplaceCatalogEntry[], loc
   });
 }
 
+export type OfficialHookPackCatalogEntry = {
+  slug: string;
+  name: string;
+  description: string;
+  version: string;
+  publisher: string;
+  tags: string[];
+  publishedAt: string;
+  hooks: OfficialHookPreview[];
+  installedInUser: boolean;
+  installedInProject: boolean;
+};
+
+export function toOfficialHookPackItems(entries: readonly OfficialHookPackCatalogEntry[]): MarketItem[] {
+  return entries.map((entry) => ({
+    id: `official-hook-pack:${entry.slug}@${entry.version}`,
+    sellerId: 'lilka',
+    sellerName: entry.publisher || 'Lilka Official',
+    sellerAvatarUrl: null,
+    type: 'hook',
+    title: entry.name,
+    description: entry.description,
+    tags: entry.tags.slice(0, 10),
+    price: 0,
+    currency: 'usd',
+    status: 'published',
+    downloadCount: 0,
+    createdAt: entry.publishedAt,
+    publishedAt: entry.publishedAt,
+    marketplaceCatalogId: entry.slug,
+    marketplaceCatalogVersion: entry.version,
+    officialHookPackSlug: entry.slug,
+    officialHooks: entry.hooks,
+    sourceLabel: 'Lilka Official',
+    installed: entry.installedInUser || entry.installedInProject,
+    installable: true,
+    removalTarget: entry.installedInUser ? { kind: 'officialHookPack', packSlug: entry.slug, scope: 'user', projectId: null } : undefined,
+  }));
+}
+
 export type BuildMarketItemsInput = {
   agencyEntries: AgencyCatalogEntry[];
   skills: SkillCatalogEntry[];
@@ -183,8 +223,16 @@ export function filterMarketItemsBySearch(items: MarketItem[], search: string): 
           item.description.toLowerCase().includes(query) ||
           item.tags.some((tag) => tag.toLowerCase().includes(query)) ||
           item.officialPackSlug?.toLowerCase().includes(query) ||
+          item.officialHookPackSlug?.toLowerCase().includes(query) ||
           item.officialTools?.some(
             (tool) => tool.name.toLowerCase().includes(query) || tool.slug.toLowerCase().includes(query) || tool.description.toLowerCase().includes(query),
+          ) ||
+          item.officialHooks?.some(
+            (hook) =>
+              hook.name.toLowerCase().includes(query) ||
+              hook.slug.toLowerCase().includes(query) ||
+              hook.event.toLowerCase().includes(query) ||
+              hook.description.toLowerCase().includes(query),
           ),
       )
     : items;

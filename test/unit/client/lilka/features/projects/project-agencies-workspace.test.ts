@@ -2,8 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import { projectWorkspaceHeading, projectWorkspaceTabLabel } from '@/client/lilka/features/projects/projectWorkspacePresentation';
 import { AGENCY_SECTIONS } from '@/client/lilka/features/workshop/workshop.types';
 import {
-  projectAgenciesPath,
-  projectAgencyTaskPath,
+  projectLinesPath,
+  projectLineTaskPath,
   projectWorkspacePath,
   readProjectLastTab,
   writeProjectLastTab,
@@ -12,9 +12,9 @@ import {
 describe('project agencies workspace', () => {
   it('builds agencies tab paths with optional agency query', () => {
     expect(projectWorkspacePath('project-1', 'work')).toBe('/projects/project-1/work');
-    expect(projectAgenciesPath('project-1')).toBe('/projects/project-1/work?view=agencies');
-    expect(projectAgenciesPath('project-1', 'agency-abc')).toBe('/projects/project-1/work?view=agencies&agency=agency-abc');
-    expect(projectAgencyTaskPath('project-1', 'agency-abc', 'task-123')).toBe('/projects/project-1/work?view=agencies&agency=agency-abc&task=task-123');
+    expect(projectLinesPath('project-1')).toBe('/projects/project-1/work?view=agencies');
+    expect(projectLinesPath('project-1', 'agency-abc')).toBe('/projects/project-1/work?view=agencies&agency=agency-abc');
+    expect(projectLineTaskPath('project-1', 'agency-abc', 'task-123')).toBe('/projects/project-1/work?view=agencies&agency=agency-abc&task=task-123');
   });
 
   it('migrates legacy broker tab storage to work', () => {

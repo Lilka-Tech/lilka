@@ -7,7 +7,7 @@ export type CustomModelStepCandidate = {
 
 export function isCustomModelStepEligible(model: CustomModelStepCandidate): boolean {
   return (
-    model.interactionKind !== 'choice' &&
+    (!model.interactionKind || model.interactionKind === 'generative') &&
     !model.routerConfig &&
     !model.executionSequence?.length &&
     model.provider?.name !== 'lilka-free' &&

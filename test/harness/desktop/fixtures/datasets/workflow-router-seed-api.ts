@@ -29,32 +29,32 @@ export async function seedWorkflowQuality({ client, workspace, modelFixture }: {
     contextWindow: 32768,
   });
   const secondAgent = await client.agentRouter.createAgent.mutate(agentConfig(base.projectId, secondModel.id, 'Fixture workflow second agent'));
-  const agency = await client.agencyRouter.createAgency.mutate({
+  const agency = await client.lineRouter.createLine.mutate({
     name: `Fixture workflow ${path.basename(workspace)}`,
     description: 'Two real model steps and explicit server-acknowledged terminal routing.',
     projectId: base.projectId,
     outputFormat: 'txt',
   });
-  const terminals = await client.stepRouter.queryStepsByAgency.query(agency.id);
+  const terminals = await client.stationRouter.queryStationsByLine.query(agency.id);
   const finals = terminals.filter((step: any) => step.stepKind === 'final');
   if (finals.length !== 1) throw new Error('WORKFLOW_FIXTURE_FINAL_STEP_MISSING');
-  const first = await client.stepRouter.createStep.mutate({
+  const first = await client.stationRouter.createStation.mutate({
     agencyId: agency.id,
     agentId: base.http.agentId,
     name: 'Fixture workflow first step',
     stepKind: 'normal',
     maxRetries: 1,
   });
-  const second = await client.stepRouter.createStep.mutate({
+  const second = await client.stationRouter.createStation.mutate({
     agencyId: agency.id,
     agentId: secondAgent.id,
     name: 'Fixture workflow second step',
     stepKind: 'normal',
     maxRetries: 1,
   });
-  await client.stepRouter.updateStep.mutate({ id: first.id, allowedNextStepIds: [second.id] });
-  await client.stepRouter.updateStep.mutate({ id: second.id, allowedNextStepIds: [finals[0].id] });
-  await client.agencyRouter.updateAgency.mutate({ id: agency.id, entryStepId: first.id });
+  await client.stationRouter.updateStation.mutate({ id: first.id, allowedNextStepIds: [second.id] });
+  await client.stationRouter.updateStation.mutate({ id: second.id, allowedNextStepIds: [finals[0].id] });
+  await client.lineRouter.updateLine.mutate({ id: agency.id, entryStepId: first.id });
   return { ...base, agencyId: agency.id, firstStepId: first.id, secondStepId: second.id, finalStepId: finals[0].id };
 }
 export async function seedRouterQuality({ client, workspace, modelFixture }: { client: any; workspace: string; modelFixture: { baseUrl: string } }) {

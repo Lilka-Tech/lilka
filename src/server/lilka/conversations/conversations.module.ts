@@ -4,11 +4,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
+import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
+import { HomeDotAgentsConversationService } from './application/services/home-dotagents-conversation.service';
 import { ConversationEntity } from './domain/entities/conversation.entity';
 import { ConversationRepository } from './domain/repositories/conversation.repository';
 import { ConversationLinkedTaskService } from './domain/services/conversation-linked-task.service';
@@ -25,7 +27,7 @@ import { ConversationRepositoryAdapter } from './outbound/adapters/conversation.
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ConversationEntity, TaskEntity, ProjectEntity, AgentEntity, AgencyEntity]),
+    TypeOrmModule.forFeature([ConversationEntity, MessageEntity, TaskEntity, ProjectEntity, AgentEntity, AgencyEntity]),
     ToolsModule,
     forwardRef(() => ProjectsModule),
     KnowledgeLabsModule,
@@ -37,6 +39,7 @@ import { ConversationRepositoryAdapter } from './outbound/adapters/conversation.
     ConversationLinkedTaskService,
     ConversationTargetScopeService,
     ConversationTransitionService,
+    HomeDotAgentsConversationService,
     QueryConversationsUseCase,
     QueryConversationByIdUseCase,
     CreateConversationUseCase,
@@ -47,6 +50,7 @@ import { ConversationRepositoryAdapter } from './outbound/adapters/conversation.
   exports: [
     forwardRef(() => MessagesModule),
     ConversationTargetScopeService,
+    HomeDotAgentsConversationService,
     ConversationRepository,
     CreateConversationUseCase,
     CreateSideChatUseCase,

@@ -3,7 +3,9 @@ import {
   isPersonalSettingsSection,
   legacyVoiceSettingsPath,
   PERSONAL_SETTINGS_SECTIONS,
+  parseProjectsHubView,
   personalSettingsPath,
+  projectsHubPath,
 } from '@/client/lilka/features/settings/settings-navigation';
 
 describe('personal settings navigation', () => {
@@ -11,8 +13,15 @@ describe('personal settings navigation', () => {
     for (const section of PERSONAL_SETTINGS_SECTIONS) expect(personalSettingsPath(section.id).startsWith('/projects?view=settings&section=')).toBe(true);
   });
 
-  it('contains only the profile surfaces: account, appearance and notifications', () => {
-    expect(PERSONAL_SETTINGS_SECTIONS.map((section) => section.id)).toEqual(['account', 'appearance', 'notifications']);
+  it('contains personal settings including transcription and execution moved out of Console', () => {
+    expect(PERSONAL_SETTINGS_SECTIONS.map((section) => section.id)).toEqual([
+      'account',
+      'lilkagent',
+      'appearance',
+      'transcription',
+      'execution',
+      'notifications',
+    ]);
     // Memory and hooks are project/agent scoped, never profile settings.
     expect(isPersonalSettingsSection('memory')).toBe(false);
     expect(isPersonalSettingsSection('hooks')).toBe(false);
@@ -26,13 +35,25 @@ describe('personal settings navigation', () => {
 });
 
 describe('legacy Voice navigation', () => {
-  it('redirects saved profile Voice links to Console transcription', () => {
-    expect(legacyVoiceSettingsPath('voice')).toBe('/projects?view=console&section=transcription');
+  it('redirects saved profile Voice links to Settings › Transcription', () => {
+    expect(legacyVoiceSettingsPath('voice')).toBe('/projects?view=settings&section=transcription');
     expect(isPersonalSettingsSection('voice')).toBe(false);
   });
 
   it('preserves other personal sections', () => {
     expect(legacyVoiceSettingsPath('account')).toBeNull();
     expect(legacyVoiceSettingsPath(undefined)).toBeNull();
+  });
+});
+
+describe('top-level hub navigation', () => {
+  it('supports opening Usage & Costs at the same level as Console and filtering by project', () => {
+    expect(parseProjectsHubView('usage')).toBe('usage');
+    expect(projectsHubPath('usage')).toBe('/projects?view=usage');
+    expect(projectsHubPath('usage', 'proj-123')).toBe('/projects?view=usage&project=proj-123');
+  });
+
+  it('supports opening Marketplace directly on the themes category', () => {
+    expect(projectsHubPath('marketplace', 'theme')).toBe('/projects?view=marketplace&category=theme');
   });
 });

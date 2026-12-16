@@ -21,6 +21,9 @@ import { applyWorkBrowserWebMcpToGuest, registerWorkBrowserWebMcpCommandLine } f
 
 const MAIN_PRELOAD_PATH = resolveElectronCompanionScript('preload.js');
 const WEBVIEW_GUEST_PRELOAD_PATH = resolveElectronCompanionScript('webview-guest-preload.js');
+if (!existsSync(MAIN_PRELOAD_PATH)) {
+  console.error(`[electron-main] Missing preload script at ${MAIN_PRELOAD_PATH}; window.electronAPI will be unavailable.`);
+}
 
 // Keep native menus and OS-facing labels independent of the bundle filename.
 // The bundle extension is packaging metadata, not the product's display name.
@@ -128,13 +131,20 @@ function configureWebviewContents(contents: WebContents): void {
   });
 }
 
-// Packaged builds get their icon from `src/assets/packaging/icon.png` via electron-builder.
-// Setting it here too covers
-// the dev/unpackaged window icon on Windows/Linux (macOS ignores `icon` on
-// BrowserWindow; the Dock icon comes from the app bundle).
-const APP_ICON_PATH = path.join(__dirname, '../../../../src/assets/packaging/icon.png');
+// Packaged builds get their icon from `src/assets/packaging/icon.icns` / `icon.ico`
+// via electron-builder. Resolving it here covers the dev/unpackaged window icon on
+// Windows/Linux and the macOS Dock icon during local development.
+function resolveAppIconPath(): string | undefined {
+  const candidates = [
+    path.join(__dirname, '../../../../src/assets/packaging/icon.png'),
+    path.join(process.cwd(), 'src/assets/packaging/icon.png'),
+    path.join(app.getAppPath(), 'src/assets/packaging/icon.png'),
+  ];
+  return candidates.find((candidate) => existsSync(candidate));
+}
 
 function createWindow(): BrowserWindow {
+  const appIconPath = resolveAppIconPath();
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -142,7 +152,7 @@ function createWindow(): BrowserWindow {
     minHeight: 600,
     backgroundColor: '#fbf9fb',
     titleBarStyle: 'hiddenInset',
-    icon: APP_ICON_PATH,
+    ...(appIconPath ? { icon: appIconPath } : {}),
     trafficLightPosition: {
       x: 16,
       y: 13,
@@ -251,6 +261,10 @@ app.on('second-instance', () => {
 
 app.whenReady().then(async () => {
   if (!singleInstance) return;
+  if (process.platform === 'darwin' && !app.isPackaged) {
+    const dockIconPath = resolveAppIconPath();
+    if (dockIconPath) app.dock?.setIcon(dockIconPath);
+  }
   const version = app.getVersion();
   appendMainLog('desktop-starting', { version, platform: process.platform, arch: process.arch });
 

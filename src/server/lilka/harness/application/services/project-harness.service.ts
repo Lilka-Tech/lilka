@@ -1,4 +1,4 @@
-import { access, lstat, mkdir } from 'node:fs/promises';
+import { access, mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { ZodError } from 'zod';
@@ -7,26 +7,30 @@ import { HarnessGitStatusService } from '@/server/lilka/harness/domain/services/
 import { harnessGit } from '@/server/lilka/harness/domain/services/harness-native-filesystem';
 import { PortableDatabaseHistoryImporter } from '@/server/lilka/harness/history/portable-database-history-importer.service';
 import { PortableDatabaseHistoryProjector } from '@/server/lilka/harness/history/portable-database-history-projector.service';
-import type { PortableManifest } from '@/server/lilka/harness/portable/portable-manifest.schema';
-import { PortableManifestStore } from '@/server/lilka/harness/portable/portable-manifest.store';
+import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { portableRootIsReady } from '@/server/lilka/harness/portable/portable-root.helpers';
-import { withPortableRootLock } from '@/server/lilka/harness/portable/portable-root-lock';
 import { type PortableSyncState, PortableSyncStateService } from '@/server/lilka/harness/portable/portable-sync-state.service';
+import { PortableConfigurationImportService } from '@/server/lilka/harness/portable-resources/portable-configuration-import.service';
 import { PortableConfigurationProjectionService } from '@/server/lilka/harness/portable-resources/portable-configuration-projection.service';
-import { PortableConfigurationReconciliationService } from '@/server/lilka/harness/portable-resources/portable-configuration-reconciliation.service';
+import { cloneGlobalHooksDirectory } from '@/server/lilka/hooks/application/services/dotagents-hook-loader.service';
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
+import { DotAgentsFileMutex } from '@/server/lilka/memories/domain/services/dotagents-file-mutex';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { UpdateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/update-project.use-case';
+import { cloneGlobalToolsDirectory } from '@/server/lilka/tools/application/services/dotagents-tool-files.service';
+import { hasDotAgentsProjectRoot } from '@/server/shared/dotagents/dotagents-project-config.schema';
+import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
 import { cloneGitRepository } from '@/server/shared/helpers/git-origin-url.helper';
 import { GitWorkspaceKind, inspectGitWorkspace, invalidateGitRepositoryDiscoveryCache, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { type HarnessEventV1, HarnessEventV1Schema } from '@/server/shared/schemas/harness-git.schema';
 import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
-import { resolveLilkaDataDirectory } from '../../../../shared/helpers/lilka-data-directory';
 
 @Injectable()
 export class ProjectHarnessService {
+  private readonly fallbackMutex = new DotAgentsFileMutex();
+
   constructor(
     private readonly updateProject: UpdateProjectUseCase,
     private readonly snapshots: BuildProjectSnapshotUseCase,
@@ -36,18 +40,23 @@ export class ProjectHarnessService {
     @Optional() private readonly portableHistoryImport?: PortableDatabaseHistoryImporter,
     @Optional() private readonly portableHistoryProjection?: PortableDatabaseHistoryProjector,
     @Optional() private readonly portableConfiguration?: PortableConfigurationProjectionService,
-    @Optional() private readonly portableManifests?: PortableManifestStore,
-    @Optional() private readonly portableConfigurationReconciliation?: PortableConfigurationReconciliationService,
+    @Optional() private readonly portableConfigurationImport?: PortableConfigurationImportService,
     @Optional() private readonly applySnapshot?: ApplyProjectSnapshotUseCase,
     @Optional() private readonly portableSyncState?: PortableSyncStateService,
     @Optional() @Inject(KnowledgePortableService) private readonly knowledgePortable?: KnowledgePortableService,
+    @Optional() private readonly portableFilesystem?: PortableFilesystem,
+    @Optional() private readonly fileMutex?: DotAgentsFileMutex,
   ) {}
 
   private readonly initializingProjects = new Set<string>();
 
+  private runExclusive<T>(root: string, operation: () => Promise<T>): Promise<T> {
+    return (this.fileMutex ?? this.fallbackMutex).runExclusive(resolve(root), operation);
+  }
+
   async initialize(projectId: string) {
     const portable = await this.location.resolvePortable(projectId);
-    return withPortableRootLock(portable.root, () =>
+    return this.runExclusive(portable.root, () =>
       this.initializeSnapshot(projectId, async () => {
         await this.knowledgePortable?.sync(projectId, portable.root);
         return this.snapshots.execute(projectId, {
@@ -64,8 +73,7 @@ export class ProjectHarnessService {
     try {
       const portable = await this.location.resolvePortable(projectId);
       if (portable.migrationState === 'migrated') throw new ConflictException('The project portable root is already configured');
-      if (!this.portableManifests || !this.portableConfiguration || !this.portableHistoryProjection)
-        throw new ConflictException('Portable Harness services are unavailable');
+      if (!this.portableConfiguration || !this.portableHistoryProjection) throw new ConflictException('Portable Harness services are unavailable');
       const snapshot = ProjectSnapshotSchema.parse(await buildSnapshot());
       const project = portable.project;
       if (project.harnessAdoptionStatus === 'initializing') throw new ConflictException('A ativação anterior do Harness precisa ser recuperada no reinício.');
@@ -75,48 +83,13 @@ export class ProjectHarnessService {
         harnessSharingEnabled: false,
       });
       try {
-        const interrupted = portable.migrationState === 'incomplete' ? await this.portableManifests.read(portable.root) : null;
-        await this.portableManifests.write(
-          portable.root,
-          {
-            ...(interrupted ?? {
-              schemaVersion: 1 as const,
-              resources: [],
-              aliases: {},
-              tombstones: [],
-              extensions: {},
-            }),
-            project: { id: projectId, name: project.name },
-            migration: {
-              source: null,
-              sourceVersion: null,
-              migratedAt: null,
-              backupPath: null,
-              incomplete: true,
-            },
-            checkpoint: interrupted?.checkpoint ?? {
-              reconciledAt: null,
-              revision: 0,
-            },
-          },
-          { expected: interrupted },
-        );
+        await mkdir(portable.root, { recursive: true });
         await this.portableConfiguration.project(portable.root, snapshot);
+        await cloneGlobalToolsDirectory(resolveDotAgentsUserRoot(), portable.root, { overwriteExisting: false }).catch(() => undefined);
+        await cloneGlobalHooksDirectory(resolveDotAgentsUserRoot(), portable.root, { overwriteExisting: false }).catch(() => undefined);
         const history = await this.portableHistoryProjection.projectProject(portable.root, projectId);
-        if (this.portableConfigurationReconciliation) {
-          const observedManifest = await this.portableManifests.read(portable.root);
-          const indexed = await this.portableConfigurationReconciliation.reconcile(portable.root, snapshot, observedManifest);
-          await this.portableManifests.write(
-            portable.root,
-            {
-              ...indexed.manifest,
-              migration: { ...indexed.manifest.migration, incomplete: false },
-            },
-            { expected: observedManifest },
-          );
-        }
         await this.ensureGitOwnership(portable.root, portable.mode === 'workspace' ? 'project' : 'dedicated');
-        await this.portableConfigurationReconciliation?.checkpoint(portable.root, projectId, await this.portableManifests.read(portable.root));
+        this.portableSyncState?.recordSynced(projectId);
         await this.projects.update(projectId, {
           harnessAdoptionStatus: 'adopted',
           harnessSharingEnabled: true,
@@ -175,21 +148,12 @@ export class ProjectHarnessService {
     }
 
     const status = await this.gitStatus.inspect(portable.root, portable.mode === 'workspace' ? 'project' : 'dedicated');
-    let manifest: PortableManifest | undefined;
+    const counts: Record<string, number> = {};
     let sync: PortableSyncState | undefined;
     try {
-      manifest = await this.portableManifests?.read(portable.root);
-      const localResources = this.portableConfigurationReconciliation
-        ? await this.portableConfigurationReconciliation.previewSnapshot(
-            await this.snapshots.execute(projectId, {
-              includePortableKnowledge: true,
-              automaticSharing: true,
-            }),
-          )
-        : [];
-      sync = await this.portableSyncState?.inspect(portable.project, Boolean(portable.project.harnessSharingEnabled), localResources);
-      // An invalid filesystem has already produced a useful diagnostic. Do
-      // not inspect it again outside that diagnostic boundary and throw 500.
+      const diskResources = (await this.portableConfigurationImport?.inspect(portable.root)) ?? [];
+      for (const resource of diskResources) counts[resource.kind] = (counts[resource.kind] ?? 0) + 1;
+      sync = await this.portableSyncState?.inspect(portable.project, Boolean(portable.project.harnessSharingEnabled));
     } catch (error) {
       if (!this.isPortableInspectionError(error)) throw error;
       sync = {
@@ -197,15 +161,13 @@ export class ProjectHarnessService {
         mode: portable.mode,
         root: portable.root,
         migrationState: 'incomplete',
-        lastReconciledAt: manifest?.checkpoint.reconciledAt ?? null,
+        lastReconciledAt: null,
         pendingLocalChanges: 0,
         pendingFilesystemChanges: 0,
         conflicts: 1,
         error: error instanceof Error ? error.message : String(error),
       };
     }
-    const counts: Record<string, number> = {};
-    for (const resource of manifest?.resources ?? []) counts[resource.kind] = (counts[resource.kind] ?? 0) + 1;
     return {
       ...status,
       ...(sync?.error ? { state: 'incompatible' as const, error: sync.error } : {}),
@@ -215,7 +177,7 @@ export class ProjectHarnessService {
       harnessPath: portable.root,
       provenanceMismatch: false,
       originReview: null,
-      manifestVersion: manifest?.schemaVersion ?? 1,
+      manifestVersion: 1,
       resourceCounts: counts,
       reconciliation: sync
         ? {
@@ -225,8 +187,8 @@ export class ProjectHarnessService {
             conflicts: [],
             pendingReview: [],
             rejected: [],
-            pendingLocalChanges: sync?.pendingLocalChanges,
-            pendingFilesystemChanges: sync?.pendingFilesystemChanges,
+            pendingLocalChanges: sync.pendingLocalChanges,
+            pendingFilesystemChanges: sync.pendingFilesystemChanges,
           }
         : null,
       portable: {
@@ -237,41 +199,35 @@ export class ProjectHarnessService {
     };
   }
 
+  /**
+   * File-first reload: reads `.agents/` (the sole source of truth) and hydrates
+   * the local SQLite index directly without 3-way reconciliation or conflicts.
+   */
   async reconcile(projectId: string, acpBindings?: Record<string, string>) {
     await this.assertSharingEnabled(projectId);
     const portable = await this.location.resolvePortable(projectId).catch(() => null);
     if (!portable || !portableRootIsReady(portable.migrationState)) throw new ConflictException('Initialize the project Harness before reconciling');
-    if (!this.portableHistoryImport || !this.portableConfigurationReconciliation || !this.portableManifests)
-      throw new ConflictException('Portable reconciliation services are unavailable');
-    return withPortableRootLock(portable.root, async () => {
+    if (!this.portableHistoryImport || !this.portableConfigurationImport) throw new ConflictException('Portable services are unavailable');
+    return this.runExclusive(portable.root, async () => {
       await this.knowledgePortable?.sync(projectId, portable.root);
-      const configuration = await this.portableConfigurationReconciliation!.synchronize(
-        portable.root,
-        projectId,
-        () =>
-          this.snapshots.execute(projectId, {
-            includePortableKnowledge: true,
-            automaticSharing: true,
-          }),
-        async (snapshot, removedResources) => {
-          if (!this.applySnapshot) throw new ConflictException('Portable configuration importer is unavailable');
-          await this.applySnapshot.execute(projectId, snapshot, {
-            reviewedHarness: false,
-            acpBindings,
-            portableDeletions: removedResources,
-          });
-        },
-      );
-      const dataRoot = resolveLilkaDataDirectory();
-      const imported = await this.portableHistoryImport!.importProject(portable.root, join(dataRoot, 'portable', projectId), projectId);
+      const baseSnapshot = await this.snapshots.execute(projectId, {
+        includePortableKnowledge: true,
+        automaticSharing: true,
+      });
+      const hydrated = await this.portableConfigurationImport!.buildSnapshotFromDisk(portable.root, baseSnapshot);
+      if (!this.applySnapshot) throw new ConflictException('Portable configuration importer is unavailable');
+      await this.applySnapshot.execute(projectId, hydrated.snapshot, {
+        reviewedHarness: false,
+        acpBindings,
+        portableDeletions: hydrated.removedResources,
+      });
+      const imported = await this.portableHistoryImport!.importProject(portable.root, projectId);
+      this.portableSyncState?.recordSynced(projectId);
       return {
         created: [],
-        updated: [`conversations:${imported.conversations}`, `agency-tasks:${imported.tasks}`, `journal-records:${imported.records}`],
+        updated: [`conversations:${imported.conversations}`, `tasks:${imported.tasks}`, `records:${imported.records}`],
         archived: [],
-        conflicts: configuration.conflicts.map((item) => ({
-          path: item.identity,
-          message: item.reason,
-        })),
+        conflicts: [],
         pendingReview: [],
         rejected: [],
       };
@@ -280,17 +236,15 @@ export class ProjectHarnessService {
 
   private portableEventPath(event: HarnessEventV1): string {
     const id = event.entityRef.includes(':') ? event.entityRef.slice(event.entityRef.indexOf(':') + 1) : event.entityRef;
-    if (event.type === 'conversation') return `conversations/${id}/messages.ndjson`;
-    if (event.type === 'task' || event.type === 'task-comment' || event.type === 'trace') return `agency-tasks/${id}.ndjson`;
-    return `lilka.json#${event.type}:${event.id}`;
+    if (event.type === 'conversation') return `conversations/${id}.md`;
+    if (event.type === 'task' || event.type === 'task-comment' || event.type === 'trace') return `lines/${id}/tasks`;
+    return `${event.type}:${event.id}`;
   }
 
   async setSharing(input: { projectId: string; enabled: boolean }) {
     const portable = await this.location.resolvePortable(input.projectId);
     if (!input.enabled) {
-      const configured = await lstat(join(portable.root, 'lilka.json'))
-        .then(() => true)
-        .catch(() => false);
+      const configured = await hasDotAgentsProjectRoot(portable.root);
       await this.projects.update(input.projectId, {
         harnessSharingEnabled: false,
         harnessAdoptionStatus: 'declined',
@@ -309,14 +263,24 @@ export class ProjectHarnessService {
         status: initialized.status,
       };
     }
+    const previousStatus = portable.project.harnessAdoptionStatus;
+    const previousSharing = portable.project.harnessSharingEnabled;
     await this.projects.update(input.projectId, {
       harnessSharingEnabled: true,
       harnessAdoptionStatus: 'pending_review',
     });
-    const result = await this.reconcile(input.projectId);
+    try {
+      await this.reconcile(input.projectId);
+    } catch (error) {
+      await this.projects.update(input.projectId, {
+        harnessSharingEnabled: previousSharing && previousStatus === 'adopted',
+        harnessAdoptionStatus: previousStatus,
+      });
+      throw error;
+    }
     await this.projects.update(input.projectId, {
       harnessSharingEnabled: true,
-      harnessAdoptionStatus: result.conflicts.length ? 'pending_review' : 'adopted',
+      harnessAdoptionStatus: 'adopted',
     });
     return {
       enabled: true,
@@ -325,34 +289,24 @@ export class ProjectHarnessService {
     };
   }
 
-  /**
-   * When a configured harness already exists on disk, adopt it without asking the
-   * user to confirm. Skips projects where sharing was explicitly declined.
-   */
   async ensureSharingFromDisk(projectId: string) {
     const portable = await this.location.resolvePortable(projectId).catch(() => null);
     const status = await this.status(projectId);
 
-    if (portable?.project.harnessSharingEnabled) {
+    if (!portable) {
+      return {
+        adopted: false,
+        enabled: false,
+        preservedHarnessPath: null,
+        status,
+      };
+    }
+
+    if (portable.project.harnessSharingEnabled && portable.project.harnessAdoptionStatus === 'adopted') {
+      await cloneGlobalToolsDirectory(resolveDotAgentsUserRoot(), portable.root, { overwriteExisting: false }).catch(() => undefined);
       return {
         adopted: false,
         enabled: true,
-        preservedHarnessPath: null,
-        status,
-      };
-    }
-    if (portable?.project.harnessAdoptionStatus === 'declined') {
-      return {
-        adopted: false,
-        enabled: false,
-        preservedHarnessPath: null,
-        status,
-      };
-    }
-    if (!portable || portable.migrationState === 'not-required') {
-      return {
-        adopted: false,
-        enabled: false,
         preservedHarnessPath: null,
         status,
       };
@@ -362,22 +316,11 @@ export class ProjectHarnessService {
     return { adopted: true, ...result };
   }
 
-  /**
-   * Link (and optionally clone) a dedicated external harness repository for a
-   * project. Passing `repositoryPath: null` clears the link and reverts to the
-   * embedded `.agents` layout. Uniqueness (1:1) is enforced by the project update
-   * policy.
-   */
   async setHarnessRepository(input: { projectId: string; repositoryPath: string | null; cloneUrl?: string }) {
-    // Capture the harness location in effect *before* the switch so the caller
-    // can warn about content that will be left behind on disk (I1).
     const previous = await this.location.resolvePortable(input.projectId).catch(() => null);
     const previousRoot = previous?.root ?? null;
     if (previous?.project.harnessAdoptionStatus === 'initializing')
       throw new ConflictException('Aguarde a ativação do Harness antes de alterar sua localização.');
-    if (previous?.project.harnessSharingEnabled) {
-      throw new ConflictException('Desative o compartilhamento do Harness antes de alterar sua localização. Os arquivos existentes serão preservados.');
-    }
 
     let targetPath = input.repositoryPath?.trim() || null;
 
@@ -398,17 +341,17 @@ export class ProjectHarnessService {
       harnessRepositoryPath: targetPath,
     });
 
-    // Determine whether a harness remains behind at the old location, now
-    // detached from this project (I1: orphaned harness on disk).
-    const newRoot = (await this.location.resolvePortable(input.projectId).catch(() => null))?.root ?? null;
-    const orphanedHarnessPath =
-      previousRoot &&
-      previousRoot !== newRoot &&
-      (await lstat(join(previousRoot, 'lilka.json'))
-        .then(() => true)
-        .catch(() => false))
-        ? previousRoot
-        : null;
+    const newPortable = await this.location.resolvePortable(input.projectId).catch(() => null);
+    const newRoot = newPortable?.root ?? null;
+    const orphanedHarnessPath = previousRoot && previousRoot !== newRoot && (await hasDotAgentsProjectRoot(previousRoot)) ? previousRoot : null;
+
+    // Keep .agents synchronization continuously active after switching the control folder.
+    if (newRoot && newRoot !== previousRoot) {
+      await this.setSharing({
+        projectId: input.projectId,
+        enabled: true,
+      }).catch(() => undefined);
+    }
 
     return {
       harnessRepositoryPath: updated.harnessRepositoryPath ?? null,
@@ -417,16 +360,6 @@ export class ProjectHarnessService {
     };
   }
 
-  /**
-   * Ensure the harness root has an owning Git repository.
-   *
-   * - Dedicated external repositories: initialise a repository at the harness
-   *   root when the folder is not already a Git repository.
-   * - Embedded `.agents` in a composite multi-repo workspace: initialise an
-   *   independent control repository inside `.agents`.
-   * - Embedded `.agents` in a single-repo workspace: no action; the harness is
-   *   versioned by the enclosing project repository.
-   */
   private async ensureGitOwnership(harnessRoot: string, mode: HarnessRepositoryMode): Promise<void> {
     if (mode === 'dedicated') {
       const alreadyGit = await access(join(harnessRoot, '.git'))
@@ -437,7 +370,6 @@ export class ProjectHarnessService {
       }
       return;
     }
-    // Embedded harness: only take Git ownership for composite multi-repo workspaces.
     const projectRoot = join(harnessRoot, '..');
     if (isHomeProjectPath(projectRoot)) return;
     const inspection = await inspectGitWorkspace(projectRoot, { fresh: true });
@@ -474,7 +406,7 @@ export class ProjectHarnessService {
     if (error instanceof Error && ['ENOENT', 'EACCES', 'EPERM', 'ENOTDIR', 'ELOOP'].includes((error as NodeJS.ErrnoException).code ?? '')) return true;
     return (
       error instanceof Error &&
-      /^(?:Automatic \.agents sharing |Symlink escapes portable root:|Cyclic or duplicate symlink path:|Unsafe portable |The portable root |Portable |Agency |Duplicate portable resource |Conflicting cognitive decision requirement:|Interrupted Skill publication |Ambiguous interrupted Skill publication)/.test(
+      /^(?:Automatic \.agents sharing |Symlink escapes portable root:|Cyclic or duplicate symlink path:|Unsafe portable |The portable root |Portable |Agency |Duplicate portable resource )/.test(
         error.message,
       )
     );

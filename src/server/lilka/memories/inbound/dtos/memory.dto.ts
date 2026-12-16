@@ -138,3 +138,59 @@ export const DotAgentsMemoryTreeResponseSchema = z.object({
   domains: z.array(z.object({ slug: z.string(), hasOverview: z.boolean() })),
   workHistoryBytes: z.number().int().nonnegative(),
 });
+
+export interface MemoryDirectoryEntryDto {
+  kind: 'directory' | 'file';
+  name: string;
+  relativePath: string;
+  sizeBytes?: number;
+  updatedAt?: string;
+  children?: MemoryDirectoryEntryDto[];
+}
+
+export const MemoryDirectoryEntrySchema: z.ZodType<MemoryDirectoryEntryDto> = z.lazy(() =>
+  z.object({
+    kind: z.enum(['directory', 'file']),
+    name: z.string(),
+    relativePath: z.string(),
+    sizeBytes: z.number().int().nonnegative().optional(),
+    updatedAt: z.string().optional(),
+    children: z.array(MemoryDirectoryEntrySchema).optional(),
+  }),
+);
+
+export const MemoryDirectoryTreeResponseSchema = z.object({
+  root: z.string(),
+  entries: z.array(MemoryDirectoryEntrySchema),
+});
+
+export const MemoryDirectoryFilePathSchema = DotAgentsMemoryScopeTargetSchema.extend({
+  relativePath: z.string().min(1).max(512),
+});
+
+export const MemoryDirectoryFileReadResponseSchema = z
+  .object({
+    relativePath: z.string(),
+    content: z.string(),
+    sizeBytes: z.number().int().nonnegative(),
+    updatedAt: z.string(),
+  })
+  .nullable();
+
+export const MemoryDirectoryFileWriteSchema = MemoryDirectoryFilePathSchema.extend({
+  content: z.string(),
+});
+
+export const MemoryDirectoryFileWriteResponseSchema = z.object({
+  relativePath: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+  updatedAt: z.string(),
+});
+
+export const MemoryDirectoryCreateResponseSchema = z.object({
+  relativePath: z.string(),
+});
+
+export const MemoryDirectoryDeleteResponseSchema = z.object({
+  deleted: z.boolean(),
+});

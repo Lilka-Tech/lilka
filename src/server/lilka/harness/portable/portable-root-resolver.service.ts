@@ -1,6 +1,7 @@
-import { lstat, readFile, realpath } from 'node:fs/promises';
+import { lstat, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { hasDotAgentsProjectRoot } from '@/server/shared/dotagents/dotagents-project-config.schema';
 import { PORTABLE_ROOT_FORMAT_VERSION, PORTABLE_WORKSPACE_DIRECTORY, type PortableProjectLocation, type ResolvedPortableRoot } from './portable-root.types';
 
 async function existingCanonicalPath(path: string): Promise<string> {
@@ -54,17 +55,7 @@ export class PortableRootResolver {
     if (existing?.isSymbolicLink()) throw new Error('The portable root cannot be a symbolic link');
     if (mode === 'dedicated' && root === projectRoot) throw new Error('The project workspace root cannot be the portable control folder');
 
-    const manifestExists = await lstat(join(root, 'lilka.json'))
-      .then(() => true)
-      .catch((error: NodeJS.ErrnoException) => {
-        if (error.code === 'ENOENT') return false;
-        throw error;
-      });
-    const migrationIncomplete = manifestExists
-      ? await readFile(join(root, 'lilka.json'), 'utf8')
-          .then((source) => Boolean((JSON.parse(source) as { migration?: { incomplete?: boolean } }).migration?.incomplete))
-          .catch(() => true)
-      : false;
+    const hasPortableRoot = await hasDotAgentsProjectRoot(root);
     return {
       mode,
       root,
@@ -72,7 +63,7 @@ export class PortableRootResolver {
       repositoryRoot: mode === 'dedicated' && !isInside(projectRoot, root) ? root : projectRoot,
       ownershipBoundary: root,
       formatVersion: PORTABLE_ROOT_FORMAT_VERSION,
-      migrationState: migrationIncomplete ? 'incomplete' : manifestExists ? 'migrated' : 'not-required',
+      migrationState: hasPortableRoot ? 'migrated' : 'not-required',
     };
   }
 }

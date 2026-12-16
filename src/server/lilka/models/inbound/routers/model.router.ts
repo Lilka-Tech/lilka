@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { TRPCError } from '@trpc/server';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { CustomModelRouterConfigSchema } from '@/server/shared/types/custom-model-router';
@@ -27,6 +27,7 @@ import {
   EstimateCostSchema,
   ModelListResponseSchema,
   ModelResponseSchema,
+  QueryAiUsageInputSchema,
   type QueryModelByIdInput,
   QueryModelByIdSchema,
   type QueryModelsByProviderInput,
@@ -89,9 +90,9 @@ export class ModelRouter {
     return models;
   }
 
-  @Query({ output: AiUsageReportSchema })
-  queryAiUsage() {
-    return this.queryAiUsageUseCase.execute();
+  @Query({ input: QueryAiUsageInputSchema, output: AiUsageReportSchema })
+  queryAiUsage(@Input() input?: z.infer<typeof QueryAiUsageInputSchema>) {
+    return this.queryAiUsageUseCase.execute(input);
   }
 
   @Mutation({ output: SyncAccountModelsResultSchema })

@@ -374,7 +374,12 @@ describe('SubagentExecutorAdapter', () => {
       const service = createService();
       const result = {
         fullStream: (async function* () {
-          yield { type: 'tool-call', toolCallId: 's1', toolName: 'execute_tool', input: { name: 'spawn_subagent', arguments: { prompt: 'p', systemPrompt: 's' } } };
+          yield {
+            type: 'tool-call',
+            toolCallId: 's1',
+            toolName: 'execute_tool',
+            input: { name: 'spawn_subagent', arguments: { prompt: 'p', systemPrompt: 's' } },
+          };
           yield {
             type: 'tool-result',
             toolCallId: 's1',

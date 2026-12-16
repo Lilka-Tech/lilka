@@ -1,28 +1,24 @@
-import { access, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { InjectDataSource } from '@nestjs/typeorm';
+import { BadRequestException } from '@nestjs/common';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
-import { DataSource } from 'typeorm';
 import { z } from 'zod';
-import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { DOTAGENTS_DIR } from '@/server/shared/dotagents';
 import { LocalSecretVaultService } from '../../domain/services/local-secret-vault.service';
 import {
   CreateLocalUserProjectSecretSchema,
   LocalSecretListSchema,
   LocalUserProjectScopeSchema,
   ProjectEnvInfoSchema,
+  QueryScopedSecretsStatusInputSchema,
   RevealLocalSecretResponseSchema,
   RevokeLocalUserProjectSecretSchema,
+  SaveScopedSecretsInputSchema,
+  SaveScopedSecretsResponseSchema,
+  ScopedSecretsStatusResponseSchema,
   UpsertLocalUserProjectSecretSchema,
 } from '../dtos/local-secret.dto';
 
 @Router()
 export class LocalSecretRouter {
-  constructor(
-    private readonly vault: LocalSecretVaultService,
-    @InjectDataSource() private readonly dataSource: DataSource,
-  ) {}
+  constructor(private readonly vault: LocalSecretVaultService) {}
 
   @Query({ input: LocalUserProjectScopeSchema, output: LocalSecretListSchema })
   async listUserProjectSecrets(@Input() input: z.infer<typeof LocalUserProjectScopeSchema>) {
@@ -44,24 +40,48 @@ export class LocalSecretRouter {
 
   @Query({ input: LocalUserProjectScopeSchema, output: ProjectEnvInfoSchema })
   async getProjectEnvInfo(@Input() input: z.infer<typeof LocalUserProjectScopeSchema>) {
-    const project = await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: input.projectId as never });
-    const root = project?.localFolderPath?.trim();
-    if (!root) return { envPath: null, examplePath: null, requiredKeys: [], missingKeys: [] };
-    const envPath = join(root, DOTAGENTS_DIR, '.env');
-    const examplePath = join(root, DOTAGENTS_DIR, '.env.example');
-    const env = await readFile(envPath, 'utf8').catch(() => null);
-    const example = await readFile(examplePath, 'utf8').catch(() => null);
-    const keys = (content: string | null) => (content ? [...content.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/gm)].map((match) => match[1]!) : []);
-    const requiredKeys = keys(example);
-    const present = new Set(keys(env));
-    const exists = await access(envPath)
-      .then(() => true)
-      .catch(() => false);
+    const principalId = await this.vault.resolvePrincipalId();
+    return this.vault.getProjectEnvInfo(principalId, input.projectId);
+  }
+
+  @Query({ input: QueryScopedSecretsStatusInputSchema, output: ScopedSecretsStatusResponseSchema })
+  async queryScopedSecretsStatus(@Input() input: z.infer<typeof QueryScopedSecretsStatusInputSchema>) {
+    const projectId = input.scope === 'project' ? input.projectId : undefined;
+    if (projectId) {
+      const principalId = await this.vault.resolvePrincipalId();
+      const info = await this.vault.getProjectEnvInfo(principalId, projectId);
+      const configuredSet = new Set(info.configuredKeys);
+      const configuredNames = input.names?.length ? input.names.filter((name) => configuredSet.has(name)) : info.configuredKeys;
+      return { scope: 'project' as const, targetPath: info.targetEnvPath, configuredNames };
+    }
+    const allNames = await this.vault.listUserEnvSecretNames();
+    const configuredSet = new Set(allNames);
+    const configuredNames = input.names?.length ? input.names.filter((name) => configuredSet.has(name)) : allNames;
+    return { scope: 'user' as const, targetPath: this.vault.getUserEnvPath(), configuredNames };
+  }
+
+  @Mutation({ input: SaveScopedSecretsInputSchema, output: SaveScopedSecretsResponseSchema })
+  async saveScopedSecrets(@Input() input: z.infer<typeof SaveScopedSecretsInputSchema>) {
+    const record = Object.fromEntries(input.entries.map((entry) => [entry.name, entry.value]));
+    if (input.scope === 'project') {
+      if (!input.projectId) {
+        throw new BadRequestException('projectId is required when saving project-scoped secrets.');
+      }
+      const principalId = await this.vault.resolvePrincipalId();
+      const saved = await this.vault.upsertUserProjectSecrets(principalId, input.projectId, record);
+      const paths = await this.vault.resolveProjectEnvPaths(principalId, input.projectId);
+      return {
+        scope: 'project' as const,
+        targetPath: paths.envPath,
+        savedNames: saved.map((item) => item.name),
+      };
+    }
+
+    const savedNames = await this.vault.upsertUserEnvSecrets(record);
     return {
-      envPath: exists ? envPath : null,
-      examplePath: example !== null ? examplePath : null,
-      requiredKeys,
-      missingKeys: requiredKeys.filter((key) => !present.has(key)),
+      scope: 'user' as const,
+      targetPath: this.vault.getUserEnvPath(),
+      savedNames,
     };
   }
 

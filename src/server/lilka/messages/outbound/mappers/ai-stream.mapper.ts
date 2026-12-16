@@ -59,6 +59,7 @@ export type BuildStreamResultInput = {
   maxToolSteps?: number;
   stopAfterAcceptedSubmit?: boolean;
   onProviderRequest?: () => Promise<void> | void;
+  onStepRequestCaptured?: (payload: { stepIndex: number; requestBody: unknown; capturedAt: string }) => Promise<void> | void;
   recoverFromContextBudget?: (
     error: AiContextBudgetExceededError,
   ) => Promise<
@@ -185,6 +186,7 @@ export class AiStreamMapper {
         }) as typeof execute,
       };
     }
+    let capturedStepCounter = 0;
     return streamText({
       ...preparedInput.settings,
       model: preparedInput.model,
@@ -192,6 +194,33 @@ export class AiStreamMapper {
       ...(providerPrompt.system ? { system: providerPrompt.system } : {}),
       messages: providerPrompt.messages,
       tools: guardedTools,
+      ...(preparedInput.onStepRequestCaptured
+        ? {
+            onStepFinish: async (stepResult: { request?: { body?: unknown } }) => {
+              const rawBody = stepResult?.request?.body;
+              if (rawBody === undefined || rawBody === null) return;
+              const stepIndex = capturedStepCounter;
+              capturedStepCounter += 1;
+              let parsedBody: unknown = rawBody;
+              if (typeof rawBody === 'string') {
+                try {
+                  parsedBody = JSON.parse(rawBody);
+                } catch {
+                  parsedBody = rawBody;
+                }
+              }
+              try {
+                await preparedInput.onStepRequestCaptured?.({
+                  stepIndex,
+                  requestBody: parsedBody,
+                  capturedAt: new Date().toISOString(),
+                });
+              } catch {
+                // Exact transport telemetry must never interrupt model streaming.
+              }
+            },
+          }
+        : {}),
       stopWhen: [
         () => {
           if (resourceFailure) throw resourceFailure;

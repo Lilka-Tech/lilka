@@ -1,8 +1,10 @@
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
+import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
-import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import { DataSource } from 'typeorm';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import type { UserSettingsEntity } from '../entities/user-settings.entity';
 import { UserSettingsRepository, type UserSettingsUpdateData } from '../repositories/user-settings.repository';
 import { GetUserSettingsByIdUseCase } from './get-user-settings-by-id.use-case';
@@ -14,24 +16,44 @@ export class UpdateUserSettingsUseCase {
     private readonly logger: PinoLogger,
     private readonly userSettingsRepository: UserSettingsRepository,
     private readonly getUserSettingsByIdUseCase: GetUserSettingsByIdUseCase,
-    @Optional() @InjectRepository(ProviderEntity) private readonly providers?: Repository<ProviderEntity>,
+    @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
   ) {}
 
   async execute(data: UserSettingsUpdateData): Promise<UserSettingsEntity | null> {
     const { id, ...payload } = data;
-    if (['transcriptionBackend', 'transcriptionProviderId', 'transcriptionModel', 'transcriptionCredentialId'].some((key) => key in payload)) {
+    if (['transcriptionModelId', 'transcriptionCredentialId'].some((key) => key in payload) && this.dataSource) {
       const current = await this.getUserSettingsByIdUseCase.execute(id);
       const selection = { ...current, ...payload };
-      if (selection.transcriptionBackend === 'openai-compatible') {
-        if (!selection.transcriptionProviderId || !selection.transcriptionModel?.trim())
-          throw new BadRequestException('Choose a transcription provider and model.');
-        const provider = await this.providers?.findOneBy({ id: selection.transcriptionProviderId });
-        if (!provider || provider.configurationRequired)
-          throw new BadRequestException('The selected transcription provider is unavailable or requires configuration.');
-        if (selection.transcriptionCredentialId && !provider.credentials?.some((entry) => entry.id === selection.transcriptionCredentialId && entry.apiKey))
-          throw new BadRequestException('The selected transcription credential does not exist.');
-        if (!selection.transcriptionCredentialId && provider.credentials?.length && !provider.apiKey && !provider.authFields?.some((field) => field.value))
-          throw new BadRequestException('Select an explicit transcription credential.');
+      if (selection.transcriptionModelId) {
+        const model = await this.dataSource.getRepository(ModelEntity).findOne({
+          where: { id: selection.transcriptionModelId as UUID },
+          relations: { provider: true },
+        });
+        if (!model || !model.provider) {
+          throw new BadRequestException('O modelo de transcrição selecionado não existe mais no catálogo.');
+        }
+        if (model.interactionKind !== 'transcription') {
+          throw new BadRequestException('Selecione um modelo da categoria Transcrição (Console › Models).');
+        }
+        if (model.provider.name !== ProviderName.WHISPER_LOCAL) {
+          if (model.provider.configurationRequired) {
+            throw new BadRequestException('O provider do modelo de transcrição selecionado precisa ser configurado em Console › Providers.');
+          }
+          if (
+            selection.transcriptionCredentialId &&
+            !model.provider.credentials?.some((entry) => entry.id === selection.transcriptionCredentialId && entry.apiKey)
+          ) {
+            throw new BadRequestException('A credencial de transcrição selecionada não existe neste provider.');
+          }
+          if (
+            !selection.transcriptionCredentialId &&
+            model.provider.credentials?.length &&
+            !model.provider.apiKey &&
+            !model.provider.authFields?.some((field) => field.value)
+          ) {
+            throw new BadRequestException('Selecione uma credencial explícita para este provider.');
+          }
+        }
       }
     }
     this.logger.info(`Updating user settings: ${id}`);

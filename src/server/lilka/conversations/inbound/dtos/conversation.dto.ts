@@ -96,6 +96,8 @@ export const ConversationMessageSchema = z.object({
   contextExclusionReason: z.string().nullable().optional(),
   contextExcludedAt: z.date().nullable().optional(),
   providerMetadata: z.record(z.string(), z.unknown()).nullable().optional(),
+  stepId: z.string().nullable().optional(),
+  taskId: z.string().nullable().optional(),
   createdAt: z.date(),
 });
 
@@ -160,6 +162,7 @@ export const QueryConversationByIdSchema = z.object({
 
 export const QueryConversationsSchema = z.object({
   projectId: UuidSchema.optional(),
+  scope: z.enum(['all', 'home']).optional(),
 });
 
 export const CreateSideChatSchema = z.object({
@@ -179,6 +182,10 @@ export const SetSideChatHistoryAccessSchema = z.object({
   parentHistoryAccess: z.boolean(),
 });
 
+export const TakeOverSubagentSchema = z.object({
+  conversationId: UuidSchema,
+});
+
 export const DeleteConversationSchema = z.object({
   id: UuidSchema,
 });
@@ -196,6 +203,8 @@ export const ConversationListItemResponseSchema = z.object({
   linkedTaskId: z.string().nullable().optional(),
   parentConversationId: z.string().nullable().optional(),
   parentHistoryAccess: z.boolean().optional(),
+  isSubagent: z.boolean().optional(),
+  userControlled: z.boolean().optional(),
   baselineSha: z.string().nullable().optional(),
   workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
   lastMemoryExtractionAt: z.coerce.date().nullable().optional(),
@@ -232,6 +241,7 @@ export type QueryConversationsInput = z.infer<typeof QueryConversationsSchema>;
 export type CreateSideChatInput = z.infer<typeof CreateSideChatSchema>;
 export type QuerySideChildrenInput = z.infer<typeof QuerySideChildrenSchema>;
 export type SetSideChatHistoryAccessInput = z.infer<typeof SetSideChatHistoryAccessSchema>;
+export type TakeOverSubagentInput = z.infer<typeof TakeOverSubagentSchema>;
 export type DeleteConversationInput = z.infer<typeof DeleteConversationSchema>;
 export type ConversationMessageInput = z.infer<typeof ConversationMessageSchema>;
 export type ConversationMessageContentPart = z.infer<typeof ConversationMessageContentPartSchema>;

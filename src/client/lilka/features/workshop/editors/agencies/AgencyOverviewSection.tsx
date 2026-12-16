@@ -102,10 +102,10 @@ export function AgencyOverviewSection({ agency, onNavigate }: AgencyOverviewSect
   const { getAccessToken } = useAuth();
   const [publishError, setPublishError] = useState<string | null>(null);
   const [publishedDigest, setPublishedDigest] = useState<string | null>(null);
-  const updateAgency = trpc.agencyRouter.updateAgency.useMutation({
-    onSuccess: () => void utils.agencyRouter.queryAgencyById.invalidate({ id: agency.id }),
+  const updateAgency = trpc.lineRouter.updateLine.useMutation({
+    onSuccess: () => void utils.lineRouter.queryLineById.invalidate({ id: agency.id }),
   });
-  const publishCloudArtifact = trpc.agencyRouter.publishAgencyCloudArtifact.useMutation({
+  const publishCloudArtifact = trpc.lineRouter.publishLineCloudArtifact.useMutation({
     onSuccess: (result) => {
       setPublishError(null);
       setPublishedDigest(result.digest);

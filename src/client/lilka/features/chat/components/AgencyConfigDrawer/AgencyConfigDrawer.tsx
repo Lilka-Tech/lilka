@@ -56,7 +56,7 @@ export interface AgencyConfigPanelProps {
 export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequestDelete, variant = 'drawer' }: AgencyConfigPanelProps) {
   const embedded = variant === 'embedded';
   const utils = trpc.useUtils();
-  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId });
+  const agencyQuery = trpc.lineRouter.queryLineById.useQuery({ id: agencyId });
   const agency = (agencyQuery.data ?? null) as AgencyResponse | null;
 
   const [name, setName] = useState('');
@@ -64,13 +64,13 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
 
-  const updateAgency = trpc.agencyRouter.updateAgency.useMutation({
+  const updateAgency = trpc.lineRouter.updateLine.useMutation({
     onSuccess: (updatedAgency) => {
-      utils.agencyRouter.queryAgencyById.setData({ id: agencyId }, updatedAgency);
-      void utils.agencyRouter.queryAgencies.invalidate();
-      void utils.agencyRouter.queryAgenciesByIds.invalidate();
+      utils.lineRouter.queryLineById.setData({ id: agencyId }, updatedAgency);
+      void utils.lineRouter.queryLines.invalidate();
+      void utils.lineRouter.queryLinesByIds.invalidate();
       if (updatedAgency.projectId) {
-        void utils.agencyRouter.queryAgenciesByProject.invalidate({ projectId: updatedAgency.projectId });
+        void utils.lineRouter.queryLinesByProject.invalidate({ projectId: updatedAgency.projectId });
       }
       setSavedMessage(uiText('chat.settings.saved.5bc006'));
       onSaved?.();

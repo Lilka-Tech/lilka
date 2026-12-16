@@ -1,5 +1,5 @@
 import { t as uiText } from '@/client/lilka/i18n';
-export type WorkshopResourceType = 'agents' | 'agencies' | 'commands' | 'tools';
+export type WorkshopResourceType = 'agents' | 'agencies' | 'commands' | 'tools' | 'hooks';
 
 export interface WorkshopResourceTypeConfig {
   id: WorkshopResourceType;
@@ -23,6 +23,7 @@ export const WORKSHOP_RESOURCE_TYPES: WorkshopResourceTypeConfig[] = [
     icon: 'Terminal',
   },
   { id: 'tools', label: 'Tools', labelSingular: 'Tool', icon: 'Tool' },
+  { id: 'hooks', label: uiText('hooks.dotagents.title'), labelSingular: 'Hook Pack', icon: 'Zap' },
 ];
 
 export interface ResourceSectionDef {
@@ -80,6 +81,11 @@ export const TOOL_SECTIONS: ResourceSectionDef[] = [
   },
 ];
 
+export const HOOK_PACK_SECTIONS: ResourceSectionDef[] = [
+  { id: 'hooks', label: 'Eventos (16)', icon: 'Zap', group: uiText('components.general.b6748d') },
+  { id: 'manifest', label: 'Configuração do Pacote', icon: 'Code', group: uiText('components.general.b6748d') },
+];
+
 export function getSectionsForType(type: WorkshopResourceType): ResourceSectionDef[] {
   switch (type) {
     case 'agents':
@@ -90,6 +96,8 @@ export function getSectionsForType(type: WorkshopResourceType): ResourceSectionD
       return COMMAND_SECTIONS;
     case 'tools':
       return TOOL_SECTIONS;
+    case 'hooks':
+      return HOOK_PACK_SECTIONS;
   }
 }
 

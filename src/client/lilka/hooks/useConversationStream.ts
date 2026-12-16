@@ -152,6 +152,35 @@ export function isStaleConversationGenerationRunError(message: string): boolean 
   return normalized.includes('conversation generation run not found') || normalized.includes('geração não está mais ativa');
 }
 
+export function isConversationGenerationResumable(input: {
+  isGenerating: boolean;
+  isLoading?: boolean;
+  queuedCount?: number;
+  latestRun?: { status?: string; executorKind?: string } | null;
+  messages: Array<Pick<ConversationMessage, 'id' | 'role' | 'lifecycleStatus' | 'contextExclusionReason'>>;
+}): boolean {
+  if (input.isGenerating || input.isLoading || (input.queuedCount ?? 0) > 0) return false;
+  if (input.latestRun?.executorKind === 'closed') return false;
+  const visible = input.messages.filter(
+    (message) =>
+      !String(message.id ?? '').startsWith('pending-') &&
+      message.contextExclusionReason !== 'superseded_by_continuation' &&
+      message.contextExclusionReason !== 'superseded_by_revision',
+  );
+  const lastMessage = visible.at(-1);
+  if (lastMessage) {
+    if (lastMessage.role === MessageRole.ASSISTANT) {
+      if (lastMessage.lifecycleStatus === 'completed') return false;
+      if (lastMessage.lifecycleStatus === 'cancelled' || lastMessage.lifecycleStatus === 'failed') return true;
+    }
+    if (lastMessage.role === MessageRole.USER) return true;
+  }
+  if (visible.length > 0 && (input.latestRun?.status === 'cancelled' || input.latestRun?.status === 'error')) {
+    return true;
+  }
+  return false;
+}
+
 export function updateQueuedConversationMessage(messages: QueuedConversationMessage[], id: string, userPrompt: string): QueuedConversationMessage[] {
   return messages.map((message) => (message.id === id ? { ...message, userPrompt } : message));
 }
@@ -196,6 +225,10 @@ export interface UseConversationStreamReturn {
   isGenerating: boolean;
   /** Latest stream error (if any). Cleared on the next `send()`. */
   error: Error | null;
+  /** True when the latest generation stopped or failed and can be continued without a new user message. */
+  canContinue: boolean;
+  /** Continues the latest interrupted/failed generation without creating a new user message. */
+  continueGeneration: () => Promise<void>;
   /** Replays the last explicitly sent prompt after a recoverable interruption. */
   resend: (() => Promise<void>) | null;
   /** Whether the conversation query is loading. */
@@ -250,6 +283,7 @@ export function useConversationStream({
   const [pendingUserMessage, setPendingUserMessage] = useState<ConversationMessage | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [canResend, setCanResend] = useState(false);
+  const [latestRun, setLatestRun] = useState<{ status: string; executorKind?: string } | null>(null);
   const lastSentRef = useRef<{
     userPrompt: string;
     attachments?: ConversationStreamAttachmentInput[];
@@ -439,6 +473,7 @@ export function useConversationStream({
     resetStreaming();
     setPendingUserMessage(null);
     setError(null);
+    setLatestRun(null);
     setAvailableAcpCommands([]);
     acpUserPromptRef.current = null;
     setHasActiveSubscription(false);
@@ -494,14 +529,17 @@ export function useConversationStream({
         (activeRun.status !== 'pending' && activeRun.status !== 'running')
       ) {
         if (!disposed && mountedRef.current && visibleConversationIdRef.current === conversationId) {
-          const latestRun = await trpcClient.messageRouter.queryLatestConversationGeneration.query({ conversationId }).catch(() => null);
-          if (latestRun?.status === 'error' && latestRun.error) {
-            const latestErrorCode = typeof latestRun.errorCode === 'string' ? latestRun.errorCode : undefined;
+          const latestRunSnapshot = await trpcClient.messageRouter.queryLatestConversationGeneration.query({ conversationId }).catch(() => null);
+          if (!disposed && mountedRef.current && visibleConversationIdRef.current === conversationId) {
+            setLatestRun(latestRunSnapshot ? { status: latestRunSnapshot.status, executorKind: latestRunSnapshot.executorKind } : null);
+          }
+          if (latestRunSnapshot?.status === 'error' && latestRunSnapshot.error) {
+            const latestErrorCode = typeof latestRunSnapshot.errorCode === 'string' ? latestRunSnapshot.errorCode : undefined;
             if (
               maybeAutoResumeInterruptedRunRef.current?.({
-                runId: typeof latestRun.runId === 'string' ? latestRun.runId : undefined,
+                runId: typeof latestRunSnapshot.runId === 'string' ? latestRunSnapshot.runId : undefined,
                 errorCode: latestErrorCode,
-                canResend: latestRun.canResend === true,
+                canResend: latestRunSnapshot.canResend === true,
               })
             ) {
               return;
@@ -510,13 +548,13 @@ export function useConversationStream({
               new Error(
                 formatStructuredInterruptionMessage(
                   latestErrorCode,
-                  latestRun.error,
-                  typeof latestRun.interruptedBackend === 'string' ? latestRun.interruptedBackend : undefined,
-                  typeof latestRun.interruptionTimeoutMs === 'number' ? latestRun.interruptionTimeoutMs : undefined,
+                  latestRunSnapshot.error,
+                  typeof latestRunSnapshot.interruptedBackend === 'string' ? latestRunSnapshot.interruptedBackend : undefined,
+                  typeof latestRunSnapshot.interruptionTimeoutMs === 'number' ? latestRunSnapshot.interruptionTimeoutMs : undefined,
                 ),
               ),
             );
-            setCanResend(latestRun.canResend === true);
+            setCanResend(latestRunSnapshot.canResend === true);
           }
         }
         return;
@@ -549,6 +587,7 @@ export function useConversationStream({
           subscriptionRef.current = null;
         }
         markSubscriptionActive(false);
+        setLatestRun({ status: status === 'failed' ? 'error' : status, executorKind: 'generative' });
         void refreshServerActiveRun();
         if (retain) retainCompletedResponse(activeRun.runId, streamState, transcriptParts, status);
         resetStreaming();
@@ -691,7 +730,8 @@ export function useConversationStream({
         acpUserPromptRef.current = null;
         return true;
       }
-      await trpcClient.messageRouter.cancelConversationGeneration.mutate({ runId: target.runId, conversationId });
+      const cancelledRun = await trpcClient.messageRouter.cancelConversationGeneration.mutate({ runId: target.runId, conversationId });
+      setLatestRun({ status: cancelledRun?.status ?? 'cancelled', executorKind: cancelledRun?.executorKind });
       await Promise.all([
         utils.conversationRouter.queryConversationById.invalidate({ id: conversationId }),
         utils.conversationRouter.queryConversations.invalidate(),
@@ -771,6 +811,7 @@ export function useConversationStream({
       const optimisticUserMessage = buildPendingUserMessage(trimmed, attachments);
       setError(null);
       setCanResend(false);
+      setLatestRun(null);
       setPendingUserMessage(optimisticUserMessage);
       setStreaming(createEmptyStreamingState());
 
@@ -817,6 +858,7 @@ export function useConversationStream({
             subscriptionRef.current = null;
           }
           markSubscriptionActive(false);
+          setLatestRun({ status: status === 'failed' ? 'error' : status, executorKind: 'generative' });
           void refreshServerActiveRun();
           void utils.goalRouter.queryGoal.invalidate({ conversationId });
           if (retain) retainCompletedResponse(streamStateRunId, streamState, transcriptParts, status);
@@ -975,7 +1017,7 @@ export function useConversationStream({
               return;
             }
             setError(new Error(formatStreamRecoveryMessage(goalErrorMessage(extractStreamErrorMessage(err)))));
-            settle();
+            settle('failed', false);
             resolve();
           });
       });
@@ -1006,6 +1048,203 @@ export function useConversationStream({
     },
     [conversationId, send, utils],
   );
+  const continueGeneration = useCallback(async () => {
+    const requestProjectId = projectIdRef.current;
+    if (subscriptionRef.current || pendingStartRef.current?.conversationId === conversationId) return;
+
+    const owner = Symbol(conversationId);
+    streamOwnerRef.current = owner;
+    let completeStart!: (success: boolean) => void;
+    const pendingStart = {
+      owner,
+      conversationId,
+      phase: 'guard' as 'guard' | 'request',
+      cancelled: false,
+      completion: new Promise<boolean>((resolve) => {
+        completeStart = resolve;
+      }),
+      complete: (success: boolean) => completeStart(success),
+    };
+    pendingStartRef.current = pendingStart;
+    setError(null);
+    setCanResend(false);
+    setLatestRun(null);
+    setStreaming(createEmptyStreamingState());
+
+    const active = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
+    if (pendingStart.cancelled) return;
+    if (streamOwnerRef.current !== owner) {
+      if (pendingStartRef.current === pendingStart) pendingStartRef.current = null;
+      pendingStart.complete(false);
+      return;
+    }
+    if (active?.status === 'pending' || active?.status === 'running') {
+      if (pendingStartRef.current === pendingStart) pendingStartRef.current = null;
+      pendingStart.complete(true);
+      resetStreaming();
+      void refreshServerActiveRun().then(() => attachActiveRunRef.current?.());
+      return;
+    }
+
+    autoResumeAttemptsRef.current = 0;
+    autoResumedRunIdsRef.current = new Set();
+    const streamState = createStreamUiState();
+    const transcriptParts: Array<{ type: string } & Record<string, unknown>> = [];
+    const agencySteps: ConversationAgencyStep[] = [];
+    const fallbackEvents: ProviderFallbackEvent[] = [];
+    const contextCheckpoints: ConversationContextCheckpoint[] = [];
+    setStreaming(createEmptyStreamingState());
+
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      let streamStateRunId: string | undefined;
+      const settle = (status: 'completed' | 'failed' | 'cancelled' = 'completed', retain = true) => {
+        if (settled) return;
+        settled = true;
+        if (streamOwnerRef.current !== owner) return;
+        if (subscriptionRef.current?.conversationId === conversationId) {
+          subscriptionRef.current.unsubscribe();
+          subscriptionRef.current = null;
+        }
+        markSubscriptionActive(false);
+        setLatestRun({ status: status === 'failed' ? 'error' : status, executorKind: 'generative' });
+        void refreshServerActiveRun();
+        void utils.goalRouter.queryGoal.invalidate({ conversationId });
+        if (retain) retainCompletedResponse(streamStateRunId, streamState, transcriptParts, status);
+        resetStreaming();
+        void utils.conversationRouter.queryConversationById.fetch({ id: conversationId }).catch(() => undefined);
+        setTimeout(() => {
+          void Promise.all([
+            utils.conversationRouter.queryConversationById.invalidate({ id: conversationId }),
+            utils.conversationRouter.queryConversations.invalidate(),
+          ]).finally(() => {
+            const projectId = projectIdRef.current;
+            if (projectId) projectSyncOrchestrator.markDirtyAndSchedule(projectId);
+          });
+        }, 150);
+      };
+
+      pendingStart.phase = 'request';
+      trpcClient.messageRouter.continueConversationGeneration
+        .mutate({
+          conversationId,
+          ...(requestProjectId ? { projectId: requestProjectId } : {}),
+          ...(resolvedAgentId ? { agentId: resolvedAgentId } : {}),
+          ...(context ? { context } : {}),
+          ...(warmSessionIdRef.current ? { warmSessionId: warmSessionIdRef.current } : {}),
+        })
+        .then(async (run) => {
+          streamStateRunId = run.runId;
+          void utils.goalRouter.queryGoal.invalidate({ conversationId });
+          if (pendingStart.cancelled) {
+            try {
+              await trpcClient.messageRouter.cancelConversationGeneration.mutate({ runId: run.runId });
+              if (pendingStartRef.current === pendingStart) pendingStartRef.current = null;
+              pendingStart.complete(true);
+              if (streamOwnerRef.current === owner) setError(null);
+              settle('cancelled', false);
+              resolve();
+              return;
+            } catch (cause) {
+              pendingStart.complete(false);
+              if (streamOwnerRef.current === owner)
+                setError(new Error(uiText('hooks.could.not.stop.generation.2f6366', { value0: extractStreamErrorMessage(cause) })));
+            }
+          }
+          if (pendingStartRef.current === pendingStart) pendingStartRef.current = null;
+          pendingStart.complete(!pendingStart.cancelled);
+          if (settled) return;
+          if (streamOwnerRef.current !== owner || !mountedRef.current || visibleConversationIdRef.current !== conversationId) {
+            resolve();
+            return;
+          }
+          if (!surfaceActiveRef.current) {
+            setHasServerActiveRun(true);
+            resetStreaming();
+            resolve();
+            return;
+          }
+          setStreaming((current) =>
+            current ? { ...current, runId: run.runId, progress: { phase: 'preparing', runId: run.runId, startedAt: run.startedAt } } : current,
+          );
+          // Refresh transcript immediately so any superseded empty attempt disappears cleanly.
+          void utils.conversationRouter.queryConversationById.invalidate({ id: conversationId });
+          const eventIndexRef = { current: 0 };
+          const terminalPollingRef = { current: false };
+          const replaceSubscription = (sub: { unsubscribe: () => void }) => {
+            subscriptionRef.current = {
+              runId: run.runId,
+              conversationId,
+              unsubscribe: () => sub.unsubscribe(),
+              resolve: () => settle('cancelled', false),
+              eventIndexRef,
+            };
+            markSubscriptionActive(true);
+            setHasServerActiveRun(true);
+          };
+          const sub = subscribeConversationGeneration({
+            runId: run.runId,
+            startedAt: run.startedAt,
+            conversationId,
+            projectId: projectIdRef.current,
+            streamState,
+            transcriptParts,
+            agencySteps,
+            fallbackEvents,
+            contextCheckpoints,
+            eventIndexRef,
+            terminalPollingRef,
+            settle,
+            isCurrentConversation: () =>
+              !settled && streamOwnerRef.current === owner && mountedRef.current && visibleConversationIdRef.current === conversationId,
+            replaceSubscription,
+            setError,
+            setCanResend,
+            maybeAutoResumeInterruptedRun: (autoResumeInput) => maybeAutoResumeInterruptedRunRef.current?.(autoResumeInput) ?? false,
+            setStreaming: throttledSetStreaming,
+            setAvailableAcpCommands,
+            setAcpUserPrompt: replaceAcpUserPrompt,
+            getAcpUserPrompt: () => acpUserPromptRef.current,
+            utils,
+          });
+          if (settled) {
+            sub.unsubscribe();
+          } else {
+            replaceSubscription(sub);
+          }
+          resolve();
+        })
+        .catch((err: unknown) => {
+          if (pendingStartRef.current === pendingStart) pendingStartRef.current = null;
+          pendingStart.complete(false);
+          if (streamOwnerRef.current !== owner) {
+            resolve();
+            return;
+          }
+          const message = err instanceof Error ? err.message : String(err);
+          if (/already has an active generation/i.test(message)) {
+            settle('completed', false);
+            void refreshServerActiveRun().then(() => attachActiveRunRef.current?.());
+            resolve();
+            return;
+          }
+          setError(new Error(formatStreamRecoveryMessage(goalErrorMessage(extractStreamErrorMessage(err)))));
+          settle('failed', false);
+          resolve();
+        });
+    });
+  }, [
+    context,
+    conversationId,
+    resolvedAgentId,
+    utils,
+    throttledSetStreaming,
+    resetStreaming,
+    retainCompletedResponse,
+    markSubscriptionActive,
+    refreshServerActiveRun,
+    replaceAcpUserPrompt,
+  ]);
   sendRef.current = sendWithGoalCommand;
   const queueRef = useRef<(userPrompt: string, attachments?: ConversationStreamAttachmentInput[], command?: ConversationCommandInvocation) => Promise<void>>(
     async () => {},
@@ -1197,8 +1436,17 @@ export function useConversationStream({
   );
 
   const conversationMessages = ((conversation.data as { messages?: ConversationMessage[] } | undefined)?.messages ?? []) as ConversationMessage[];
+  const mergedMessages = mergePendingUserMessage(mergeCompletedResponses(conversationMessages, completedResponses), pendingUserMessage);
+  const isLoading = (conversation.isLoading || history.isLoading) && conversationMessages.length === 0;
+  const canContinue = isConversationGenerationResumable({
+    isGenerating,
+    isLoading,
+    queuedCount,
+    latestRun,
+    messages: mergedMessages,
+  });
   return {
-    messages: mergePendingUserMessage(mergeCompletedResponses(conversationMessages, completedResponses), pendingUserMessage),
+    messages: mergedMessages,
     historyNavigation: history.navigation,
     contextCheckpoints: conversation.data?.contextCheckpoints ?? [],
     streaming,
@@ -1207,8 +1455,10 @@ export function useConversationStream({
       error ??
       (surfaceActive && (!liveAdmitted || history.waitingForBudget) ? new Error(uiText('chat.history.budget.waiting')) : null) ??
       (conversation.error ? new Error(conversation.error.message) : null),
+    canContinue,
+    continueGeneration,
     resend: canResend ? resend : null,
-    isLoading: (conversation.isLoading || history.isLoading) && conversationMessages.length === 0,
+    isLoading,
     send: sendWithGoalCommand,
     queue,
     steer,

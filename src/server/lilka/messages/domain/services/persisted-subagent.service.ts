@@ -93,6 +93,8 @@ export class PersistedSubagentService {
       projectId: parent.projectId ?? null,
       parentConversationId: parent.id,
       parentHistoryAccess: false,
+      isSubagent: true,
+      userControlled: false,
     });
   }
 

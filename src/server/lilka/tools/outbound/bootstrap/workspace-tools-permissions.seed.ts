@@ -11,7 +11,7 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import type { UUID } from '@/server/shared/types/uuid';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
 import { isToolPermissionSelectable } from '../../domain/services/capability-permission-policy.helpers';
-import { SKILL_TOOL_GROUP, WORKSPACE_TOOL_GROUP } from '../../domain/types/tool.types';
+import { HARNESS_CONTROL_TOOL_GROUP, SKILL_TOOL_GROUP, WORKSPACE_TOOL_GROUP } from '../../domain/types/tool.types';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 import { WEB_RESEARCH_AUTO_GRANT_TOOL_NAMES } from '../tools/system/general/web-research.constants';
 
@@ -53,7 +53,18 @@ const CURATOR_COMMON_TOOLS = new Set([
   'transcribe_audio',
   'transcribe_video',
 ]);
-const PERMISSION_TOOL_GROUPS = new Set([WORKSPACE_TOOL_GROUP, SKILL_TOOL_GROUP, 'ai', 'code', 'filesystem', 'git', 'connectors', 'office', 'code_mode']);
+const PERMISSION_TOOL_GROUPS = new Set([
+  WORKSPACE_TOOL_GROUP,
+  HARNESS_CONTROL_TOOL_GROUP,
+  SKILL_TOOL_GROUP,
+  'ai',
+  'code',
+  'filesystem',
+  'git',
+  'connectors',
+  'office',
+  'code_mode',
+]);
 
 @Injectable()
 export class WorkspaceToolsPermissionsSeed {

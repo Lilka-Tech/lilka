@@ -1,5 +1,6 @@
 import { t as uiText } from '@/client/lilka/i18n';
-export type HarnessCategory = 'resources' | 'workshop';
+
+export type HarnessCategory = 'resources';
 
 export interface HarnessCategoryConfig {
   id: HarnessCategory;
@@ -7,39 +8,35 @@ export interface HarnessCategoryConfig {
   icon: string;
 }
 
-export const HARNESS_CATEGORIES: HarnessCategoryConfig[] = [
-  { id: 'resources', label: uiText('components.resources.fb7f24'), icon: 'Layers' },
-  { id: 'workshop', label: 'Workshop', icon: 'Sparkles' },
-];
+export const HARNESS_CATEGORIES: HarnessCategoryConfig[] = [{ id: 'resources', label: uiText('components.resources.fb7f24'), icon: 'Layers' }];
 
 export interface HarnessSectionDef {
   id: string;
   label: string;
   icon: string;
   category: HarnessCategory;
-  /** Route segment appended after the category. */
+  /** Route segment appended after `/harness/`. */
   path: string;
   /** Where this resource lives inside the project's portable `.agents/` root. */
   sourcePath?: string;
 }
 
 export const HARNESS_SECTIONS: HarnessSectionDef[] = [
-  // Resources
   {
     id: 'agents',
-    label: uiText('projects.linked.agents.1e2a03'),
+    label: uiText('components.agents.9930c6'),
     icon: 'Agents',
     category: 'resources',
     path: 'resources/agents',
     sourcePath: '.agents/agents/',
   },
   {
-    id: 'agencies',
-    label: uiText('projects.linked.agencies.d20415'),
+    id: 'lines',
+    label: 'Lines',
     icon: 'Agency',
     category: 'resources',
-    path: 'resources/agencies',
-    sourcePath: '.agents/agencies/',
+    path: 'resources/lines',
+    sourcePath: '.agents/lines/',
   },
   { id: 'tasks', label: uiText('projects.tasks.and.runs.1c0514'), icon: 'Check', category: 'resources', path: 'resources/tasks', sourcePath: '.agents/tasks/' },
   {
@@ -103,34 +100,13 @@ export const HARNESS_SECTIONS: HarnessSectionDef[] = [
     sourcePath: '.agents/improvements/',
   },
   { id: 'general', label: uiText('chat.settings.cfe85a'), icon: 'Settings', category: 'resources', path: 'resources/general', sourcePath: '.agents/' },
-
-  // Workshop
-  {
-    id: 'workshop-agents',
-    label: uiText('components.agents.9930c6'),
-    icon: 'Agents',
-    category: 'workshop',
-    path: 'workshop/agents',
-    sourcePath: '.agents/agents/',
-  },
-  {
-    id: 'workshop-agencies',
-    label: uiText('components.agencies.24a882'),
-    icon: 'Agency',
-    category: 'workshop',
-    path: 'workshop/agencies',
-    sourcePath: '.agents/agencies/',
-  },
-  {
-    id: 'workshop-commands',
-    label: uiText('components.commands.0c3e00'),
-    icon: 'Terminal',
-    category: 'workshop',
-    path: 'workshop/commands',
-    sourcePath: '.agents/commands/',
-  },
-  { id: 'workshop-tools', label: 'Tools', icon: 'Tool', category: 'workshop', path: 'workshop/tools', sourcePath: '.agents/tools/' },
 ];
+
+const MASTER_DETAIL_SECTION_IDS = new Set(['agents', 'lines', 'commands', 'tools', 'hooks', 'skills', 'knowledge']);
+
+export function isEditableMasterDetailSection(sectionId: string): boolean {
+  return MASTER_DETAIL_SECTION_IDS.has(sectionId);
+}
 
 export function getSectionsForCategory(category: HarnessCategory): HarnessSectionDef[] {
   return HARNESS_SECTIONS.filter((s) => s.category === category);
@@ -144,25 +120,12 @@ export function getCategoryForSection(sectionId: string): HarnessCategory | unde
   return HARNESS_SECTIONS.find((s) => s.id === sectionId)?.category;
 }
 
-/**
- * Resolve the active harness category from a pathname. Shared by the titlebar
- * category switcher and the harness shells so both agree on which segment is
- * active. Falls back to `resources`.
- */
-export function resolveHarnessCategoryFromPath(pathname: string): HarnessCategory {
-  const pathAfterHarness = pathname.split('/harness/')[1] ?? 'resources/agents';
-  if (pathAfterHarness.startsWith('workshop')) return 'workshop';
-  const section = HARNESS_SECTIONS.find((s) => s.path === pathAfterHarness);
-  return section?.category ?? 'resources';
+export function resolveHarnessCategoryFromPath(_pathname: string): HarnessCategory {
+  return 'resources';
 }
 
-/**
- * Build the canonical harness route for a category. Workshop opens on its agents
- * tab; resources/settings open on their first section.
- */
-export function harnessCategoryTarget(projectId: string, category: HarnessCategory): string {
+export function harnessCategoryTarget(projectId: string, category: HarnessCategory = 'resources'): string {
   const base = `/projects/${projectId}/harness`;
-  if (category === 'workshop') return `${base}/workshop/agents`;
   const firstSection = getSectionsForCategory(category)[0];
   return firstSection ? `${base}/${firstSection.path}` : `${base}/resources/agents`;
 }

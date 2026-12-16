@@ -1,6 +1,4 @@
-
-export const WORKSPACE_TOOL_NAMES = [
-] as const;
+export const WORKSPACE_TOOL_NAMES = [] as const;
 
 /** Conversation tools that require a project-scoped execution context. */
 export const CONVERSATION_WORKSPACE_TOOL_NAMES = [

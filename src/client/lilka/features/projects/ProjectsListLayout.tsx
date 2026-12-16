@@ -25,6 +25,7 @@ import {
   parseProjectsHubView,
   projectsHubPath,
 } from '@/client/lilka/features/settings/settings-navigation';
+import { UsageView } from '@/client/lilka/features/usage/UsageView';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
 import { projectWorkspacePath, writeLastActiveProjectId } from '@/client/lilka/lib/projectWorkspaceStorage';
@@ -43,7 +44,7 @@ function SidebarItem({
   active,
   badge,
 }: {
-  icon: 'FolderOpen' | 'Search' | 'Bell' | 'Market' | 'Box' | 'User' | 'Chat';
+  icon: 'FolderOpen' | 'Search' | 'Bell' | 'Market' | 'Box' | 'User' | 'Chat' | 'Settings' | 'Activity';
   label: string;
   onClick: () => void;
   active?: boolean;
@@ -69,7 +70,7 @@ function SidebarItem({
   );
 }
 
-function ProjectCard({ name, onOpen, onOpenHarness, onPrefetch }: { name: string; onOpen: () => void; onOpenHarness: () => void; onPrefetch: () => void }) {
+function ProjectCard({ name, onOpen, onPrefetch }: { name: string; onOpen: () => void; onPrefetch: () => void }) {
   return (
     <li className={styles.cardItem}>
       <button type="button" className={`lk-project-card ${styles.item}`} onClick={onOpen} onMouseEnter={onPrefetch} onFocus={onPrefetch}>
@@ -77,21 +78,6 @@ function ProjectCard({ name, onOpen, onOpenHarness, onPrefetch }: { name: string
           <span className={styles.cardName}>{name}</span>
         </span>
       </button>
-      <Button
-        variant="default"
-        size="sm"
-        iconOnly
-        aria-label={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
-        title={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
-        onClick={(event) => {
-          event.stopPropagation();
-          onOpenHarness();
-        }}
-        onMouseEnter={onPrefetch}
-        className={styles.manageButton}
-      >
-        <Icon name="Settings" size="sm" />
-      </Button>
     </li>
   );
 }
@@ -110,11 +96,12 @@ function ProjectsSidebar({ view, onSelectView }: { view: ProjectsView; onSelectV
           badge
         />
         <SidebarItem icon="Market" label="Marketplace" onClick={() => onSelectView('marketplace')} active={view === 'marketplace'} />
+        <SidebarItem icon="Activity" label={uiText('components.usage.and.costs.5fc88f')} onClick={() => onSelectView('usage')} active={view === 'usage'} />
         <SidebarItem icon="Box" label="Console" onClick={() => onSelectView('console')} active={view === 'console'} />
 
         <div className={styles.sidebarBottom}>
           <div className={styles.sidebarDivider} />
-          <SidebarItem icon="User" label={uiText('settings.profile.d197d5')} onClick={() => onSelectView('settings')} active={view === 'settings'} />
+          <SidebarItem icon="Settings" label={uiText('chat.settings.cfe85a')} onClick={() => onSelectView('settings')} active={view === 'settings'} />
         </div>
       </nav>
     </aside>
@@ -134,10 +121,12 @@ export function ProjectsListLayout() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const requestedView = parseProjectsHubView(searchParams.get('view'));
   const legacyVoicePath = requestedView === 'settings' ? legacyVoiceSettingsPath(searchParams.get('section')) : null;
-  const view = legacyVoicePath ? 'console' : requestedView;
-  const settingsSection = parsePersonalSettingsSection(searchParams.get('section'));
-  const consoleSectionParam = legacyVoicePath ? 'transcription' : (searchParams.get('section') ?? undefined);
+  const view = requestedView;
+  const settingsSection = parsePersonalSettingsSection(legacyVoicePath ? 'transcription' : searchParams.get('section'));
+  const consoleSectionParam = searchParams.get('section') ?? undefined;
   const consoleSection: ConsoleSectionId | undefined = isConsoleSectionId(consoleSectionParam) ? consoleSectionParam : undefined;
+  const usageProjectParam = searchParams.get('project') ?? undefined;
+  const marketplaceCategory = searchParams.get('category') ?? searchParams.get('section') ?? undefined;
 
   useEffect(() => {
     if (legacyVoicePath) navigate(legacyVoicePath, { replace: true });
@@ -182,16 +171,9 @@ export function ProjectsListLayout() {
       writeLastActiveProjectId(projectId);
       // Cover keyboard/touch clicks that never fire hover/focus prefetch.
       prefetchProject(projectId);
-      navigate(projectWorkspacePath(projectId, 'work'), { state: { newProjectConversation: crypto.randomUUID() } });
-    },
-    [navigate, prefetchProject],
-  );
-
-  const openHarness = useCallback(
-    (projectId: string) => {
-      writeLastActiveProjectId(projectId);
-      prefetchProject(projectId);
-      navigate(projectWorkspacePath(projectId, 'harness'));
+      navigate(projectWorkspacePath(projectId, 'work'), {
+        state: { newProjectConversation: crypto.randomUUID() },
+      });
     },
     [navigate, prefetchProject],
   );
@@ -213,6 +195,13 @@ export function ProjectsListLayout() {
   const selectConsoleSection = useCallback(
     (section: ConsoleSectionId) => {
       navigate(projectsHubPath('console', section));
+    },
+    [navigate],
+  );
+
+  const selectUsageProject = useCallback(
+    (projectId: string | undefined) => {
+      navigate(projectsHubPath('usage', projectId));
     },
     [navigate],
   );
@@ -256,14 +245,16 @@ export function ProjectsListLayout() {
           view === 'home'
             ? uiText('home.title')
             : view === 'settings'
-              ? uiText('settings.personal.settings.50603a')
+              ? uiText('chat.settings.cfe85a')
               : view === 'notifications'
                 ? uiText('inbox.notifications.e9c967')
-                : view === 'console'
-                  ? 'Console'
-                  : view === 'marketplace'
-                    ? 'Marketplace'
-                    : uiText('components.projects.2ae76d')
+                : view === 'usage'
+                  ? uiText('components.usage.and.costs.5fc88f')
+                  : view === 'console'
+                    ? 'Console'
+                    : view === 'marketplace'
+                      ? 'Marketplace'
+                      : uiText('components.projects.2ae76d')
         }
         constrainWidth={false}
       >
@@ -277,12 +268,14 @@ export function ProjectsListLayout() {
               <Stack className={styles.navFill}>
                 <InboxPanel layout="page" />
               </Stack>
+            ) : view === 'usage' ? (
+              <UsageView selectedProject={usageProjectParam} onSelectProject={selectUsageProject} />
             ) : view === 'console' ? (
               <ConsoleContent section={consoleSection} onSectionChange={selectConsoleSection} />
             ) : view === 'settings' ? (
               <SettingsContent section={settingsSection} onSectionChange={selectSettingsSection} />
             ) : view === 'marketplace' ? (
-              <MarketView />
+              <MarketView initialCategory={marketplaceCategory} />
             ) : (
               <div className={styles.projectsArea}>
                 <Inline gap={8} align="center" className={styles.searchInline}>
@@ -336,7 +329,6 @@ export function ProjectsListLayout() {
                           key={project.id}
                           name={project.name || uiText('components.unnamed.54e5aa')}
                           onOpen={() => openProject(project.id)}
-                          onOpenHarness={() => openHarness(project.id)}
                           onPrefetch={() => prefetchProject(project.id)}
                         />
                       );

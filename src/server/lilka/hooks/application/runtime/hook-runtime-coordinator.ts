@@ -21,6 +21,31 @@ export interface RuntimePlan {
   definitions: Array<{ id: string; actions: RuntimeAction[] }>;
 }
 
+export interface HookMutationTrace {
+  kind: 'context.append' | 'context.replace' | 'tool.input.patch' | 'tool.output.patch' | 'metadata.patch' | 'memory.inject' | 'block' | 'reaction.dispatch';
+  section?: string;
+  target?: string;
+  content?: string;
+  charsAdded?: number;
+  patchedKeys?: string[];
+  before?: unknown;
+  after?: unknown;
+  reason?: string;
+  recovered?: boolean;
+}
+
+export interface HookInspectionMetadata {
+  hookRef: string;
+  hookName: string;
+  eventName: string;
+  outcome: 'passed' | 'mutated' | 'injected' | 'blocked' | 'failed' | 'skipped';
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
+  mutations: HookMutationTrace[];
+  rawResult?: unknown;
+  error?: string;
+}
+
 export interface ActionExecutionResult {
   effects?: HookEffect[];
   identity?: { agentId?: string; engineId?: string; toolId?: string; taskId?: string };
@@ -30,6 +55,7 @@ export interface ActionExecutionResult {
     cacheDecision?: string;
     auxiliaryKind?: 'conversation-title';
     recoverableAction?: 'rename-conversation';
+    inspection?: HookInspectionMetadata;
   };
 }
 
@@ -51,6 +77,7 @@ export interface HookRuntimeEvent {
     cacheDecision?: string;
     auxiliaryKind?: 'conversation-title';
     recoverableAction?: 'rename-conversation';
+    inspection?: HookInspectionMetadata;
   };
   errorCode: string | null;
   cancellationReason: string | null;

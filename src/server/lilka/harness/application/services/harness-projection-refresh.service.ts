@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { lstat, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { type BeforeApplicationShutdown, Inject, Injectable, type OnApplicationBootstrap, type OnApplicationShutdown, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
@@ -10,11 +10,11 @@ import { ConversationEntity } from '@/server/lilka/conversations/domain/entities
 import { HarnessLocationResolver } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
 import { PortableDatabaseHistoryImporter } from '@/server/lilka/harness/history/portable-database-history-importer.service';
 import { PortableDatabaseHistoryProjector } from '@/server/lilka/harness/history/portable-database-history-projector.service';
-import { PortableManifestStore } from '@/server/lilka/harness/portable/portable-manifest.store';
-import { withPortableRootLock } from '@/server/lilka/harness/portable/portable-root-lock';
 import { PortableSyncStateService } from '@/server/lilka/harness/portable/portable-sync-state.service';
-import { PortableConfigurationReconciliationService } from '@/server/lilka/harness/portable-resources/portable-configuration-reconciliation.service';
+import { PortableConfigurationImportService } from '@/server/lilka/harness/portable-resources/portable-configuration-import.service';
+import { PortableConfigurationProjectionService } from '@/server/lilka/harness/portable-resources/portable-configuration-projection.service';
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
+import { DotAgentsFileMutex } from '@/server/lilka/memories/domain/services/dotagents-file-mutex';
 import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
@@ -23,14 +23,9 @@ import { LocalBootstrapState } from '@/server/shared/database/local-bootstrap-st
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 import type { UUID } from '@/server/shared/types/uuid';
-import { resolveLilkaDataDirectory } from '../../../../shared/helpers/lilka-data-directory';
 import type { ResolvedPortableRoot } from '../../portable/portable-root.types';
 
 const INVALIDATION_DEBOUNCE_MS = 300;
-// A projection that keeps failing (e.g. a resource changed outside projection)
-// must not be retried on every mutation. Back off per project with exponential
-// growth so a persistent failure settles into occasional retries instead of a
-// tight reconcile loop, while healthy projects stay responsive.
 const FAILURE_BACKOFF_BASE_MS = 5_000;
 const FAILURE_BACKOFF_MAX_MS = 5 * 60_000;
 type ProjectionBackoff = { until: number; failures: number; fingerprint?: string; mutationVersion: number };
@@ -57,7 +52,6 @@ const PROJECTED_TABLES = new Set([
   'message_entity',
   'task_entity',
   'task_comment_entity',
-  'execution_trace_entity',
   'recording_entity',
   'tools',
   'custom_tool_pack',
@@ -75,9 +69,18 @@ const PROJECTED_TABLES = new Set([
   'project_workspace_promotion_entity',
 ]);
 
-/** Keeps configured Git-owned Harness projections and their incremental journal current. */
+/**
+ * File-first `.agents/` synchronizer:
+ * - When `.agents/` changes on disk (external edit / git pull / another agent),
+ *   `.agents/` is the source of truth and hydrates SQLite directly.
+ * - When the user edits resources through Lilka's UI/API while disk is unchanged,
+ *   the updated `.md` files are written atomically directly into `.agents/`.
+ *
+ * Zero OS locks, zero `lilka.json`, zero checkpoints/tombstones, zero 3-way reconciliation.
+ */
 @Injectable()
 export class HarnessProjectionRefreshService implements OnApplicationBootstrap, BeforeApplicationShutdown, OnApplicationShutdown {
+  private readonly fallbackMutex = new DotAgentsFileMutex();
   private timer?: ReturnType<typeof setInterval>;
   private pollTimer?: ReturnType<typeof setInterval>;
   private readonly portableFingerprints = new Map<string, string>();
@@ -102,23 +105,22 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(HarnessProjectionRefreshService.name) private readonly logger: PinoLogger,
     @Optional() private readonly portableDatabaseHistory?: PortableDatabaseHistoryProjector,
-    @Optional() private readonly portableConfigurationReconciliation?: PortableConfigurationReconciliationService,
-    @Optional() private readonly portableManifests?: PortableManifestStore,
+    @Optional() private readonly portableConfigurationProjection?: PortableConfigurationProjectionService,
+    @Optional() private readonly portableConfigurationImport?: PortableConfigurationImportService,
     @Optional() private readonly applySnapshot?: ApplyProjectSnapshotUseCase,
     @Optional() private readonly portableHistoryImport?: PortableDatabaseHistoryImporter,
     @Optional() @Inject(KnowledgePortableService) private readonly knowledgePortable?: KnowledgePortableService,
     @Optional() private readonly bootstrapState?: LocalBootstrapState,
     @Optional() private readonly portableSyncState?: PortableSyncStateService,
     @Optional() private readonly runtimeLiveness?: RuntimeLivenessService,
+    @Optional() private readonly fileMutex?: DotAgentsFileMutex,
   ) {}
 
   onApplicationBootstrap(): void {
     this.stopped = false;
-    // The bootstrap state is completed by the root orchestrator after migrations,
-    // canonical seeds and runtime registration. A timer alone cannot establish this ordering.
     setTimeout(() => {
       if (this.stopped) return;
-      void this.refresh().catch((error) => this.logger.warn(`Initial Harness projection refresh failed: ${this.message(error)}`));
+      void this.refresh().catch((error) => this.logger.warn(`Initial Harness refresh failed: ${this.message(error)}`));
     }, INVALIDATION_DEBOUNCE_MS).unref?.();
     this.subscriber = {
       afterTransactionStart: (event) => {
@@ -132,20 +134,12 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       afterRemove: (event: RemoveEvent<unknown>) => this.captureMutation(event),
     };
     this.dataSource.subscribers.push(this.subscriber);
-    // Files can be replaced by Git, another installation or an editor. Polling
-    // also works on Docker bind mounts where fs.watch delivery is unreliable.
     this.pollTimer = setInterval(() => {
       void this.refresh().catch((error) => this.logger.warn(`Portable filesystem refresh failed: ${this.message(error)}`));
     }, 1_000);
     this.pollTimer.unref?.();
   }
 
-  /**
-   * Runs before the TypeORM DataSource is torn down. Stop scheduling new work
-   * and drain any refresh already in flight so a long async projection does not
-   * issue queries against a handle the shutdown is about to close, which would
-   * surface as SQLITE_MISUSE: Database handle is closed.
-   */
   async beforeApplicationShutdown(): Promise<void> {
     this.stopped = true;
     this.rerun = false;
@@ -158,7 +152,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     try {
       await this.activeRefresh;
     } catch {
-      // A failing in-flight refresh already logs its own warning; shutdown must proceed regardless.
+      // In-flight refresh already logged its warning.
     }
   }
 
@@ -201,15 +195,13 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = undefined;
-      void this.refreshDirty().catch((error) => this.logger.warn(`Harness projection refresh failed: ${this.message(error)}`));
+      void this.refreshDirty().catch((error) => this.logger.warn(`Harness refresh failed: ${this.message(error)}`));
     }, INVALIDATION_DEBOUNCE_MS);
     this.timer.unref?.();
   }
 
   private captureMutation(event: InsertEvent<unknown> | UpdateEvent<unknown> | RemoveEvent<unknown>): void {
     if (!PROJECTED_TABLES.has(event.metadata.tableName)) return;
-    // A projection imports its own snapshot into SQLite. Publishing those
-    // writes again creates a permanent refresh loop and races chat trace writes.
     if (this.projectionContext.getStore()) return;
     const entity = (event.entity ?? ('databaseEntity' in event ? event.databaseEntity : null)) as Record<string, unknown> | null;
     const projectId =
@@ -223,15 +215,10 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     if (event.metadata.tableName === 'message_entity' && !projectId) {
       const conversationId = typeof entity?.conversationId === 'string' ? entity.conversationId : null;
       if (!conversationId) {
-        // Repository.update emits only the supplied partial fields; no owning
-        // conversation can be recovered from this event. Preserve the mutation
-        // instead of silently leaving portable history stale.
         this.mutationVersions.set('*', ++this.mutationVersion);
         this.invalidate();
         return;
       }
-      // Messages do not store projectId. Resolve their conversation instead of
-      // refreshing every unrelated project after each chat message.
       void event.manager
         .getRepository(ConversationEntity)
         .findOne({ where: { id: conversationId as UUID } })
@@ -243,8 +230,6 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
         .catch((error) => this.logger.warn(`Message projection invalidation failed: ${this.message(error)}`));
       return;
     }
-    // Projection/import writes emit the same TypeORM events as user edits. Only
-    // mutations outside this async operation can resolve its failed input.
     this.mutationVersions.set(projectId ?? '*', ++this.mutationVersion);
     this.invalidate(projectId);
   }
@@ -261,14 +246,6 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
 
   async refresh(projectIds?: Set<string>, localInvalidation = false): Promise<void> {
     if (this.shouldAbort() || (this.bootstrapState && !this.bootstrapState.isComplete())) return;
-    // The projection imports snapshots into SQLite. SQLite has ONE transaction
-    // per connection, so running a projection import while a conversation
-    // generation is writing (messages/traces) makes their transactions collide
-    // on the shared connection — surfacing as "cannot start a transaction
-    // within a transaction", "cannot commit - no transaction is active" or
-    // "Transaction is not started yet", which aborts the generation. Projection
-    // is bookkeeping and can wait: defer while any generation is active and let
-    // the 1s poll (and mutation invalidations) retry once they finish.
     if ((this.runtimeLiveness?.snapshot().activeGenerations ?? 0) > 0) {
       if (projectIds || localInvalidation) this.rerun = true;
       return;
@@ -281,8 +258,6 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       if (projectIds || localInvalidation) this.rerun = true;
       return;
     }
-    // Track the in-flight run so shutdown can await it before the DataSource is
-    // torn down, preventing queries against a closed SQLite handle.
     const run = this.runRefresh(projectIds, localInvalidation);
     this.activeRefresh = run.finally(() => {
       if (this.activeRefresh === run) this.activeRefresh = undefined;
@@ -372,9 +347,13 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     if (!current?.harnessSharingEnabled || current.harnessAdoptionStatus !== 'adopted') return false;
     if (this.shouldAbort()) return true;
     if (this.projectionTransactionChanged(project.id, attempt.mutationVersion)) return false;
-    await this.projectPortableConfiguration(project, portable);
+
+    const previousFingerprint = this.portableFingerprints.get(project.id);
+    const diskChanged = previousFingerprint === undefined || previousFingerprint !== fingerprint;
+    await this.syncFileFirst(project, portable, diskChanged);
     this.failureBackoff.delete(project.id);
     this.portableSyncState?.clearProjectionFailure(project.id);
+    this.portableSyncState?.recordSynced(project.id);
     return false;
   }
 
@@ -410,51 +389,51 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
   }
 
   private projectionTransactionChanged(projectId: string, mutationVersion: number): boolean {
-    // Snapshot reads can open their own short transactions. Only a concurrent
-    // mutation (or a transaction still in progress) makes this snapshot stale.
     if (this.activeTransactions.size === 0 && this.projectMutationVersion(projectId) === mutationVersion) return false;
     this.rerun = true;
     return true;
   }
 
-  private async projectPortableConfiguration(project: ProjectEntity, portable: ResolvedPortableRoot): Promise<void> {
-    if (!this.portableConfigurationReconciliation || !this.portableManifests) throw new Error('Portable configuration reconciler is unavailable');
+  private async syncFileFirst(project: ProjectEntity, portable: ResolvedPortableRoot, diskChanged: boolean): Promise<void> {
+    const mutex = this.fileMutex ?? this.fallbackMutex;
     await this.projectionContext.run(true, () =>
-      withPortableRootLock(portable.root, async () => {
+      mutex.runExclusive(resolve(portable.root), async () => {
         await this.knowledgePortable?.sync(project.id, portable.root);
-        const reconciliation = await this.portableConfigurationReconciliation!.synchronize(
-          portable.root,
-          project.id,
-          () => this.snapshots.execute(project.id, { includePortableKnowledge: true, automaticSharing: true }),
-          async (snapshot, removedResources) => {
-            const applySnapshot = this.applySnapshot;
-            if (!applySnapshot) throw new Error('Portable configuration importer is unavailable');
-            await applySnapshot.execute(project.id, snapshot, { reviewedHarness: false, portableDeletions: removedResources });
-          },
-        );
-        if (reconciliation.conflicts.length) throw new Error(`Portable configuration conflicts require review: ${JSON.stringify(reconciliation.conflicts)}`);
-        await this.projectPortableHistory(project, portable);
+        if (diskChanged && this.portableConfigurationImport && this.applySnapshot) {
+          // `.agents/` is the source of truth: external changes win and hydrate SQLite.
+          const baseSnapshot = await this.snapshots.execute(project.id, {
+            includePortableKnowledge: true,
+            automaticSharing: true,
+          });
+          const hydrated = await this.portableConfigurationImport.buildSnapshotFromDisk(portable.root, baseSnapshot);
+          await this.applySnapshot.execute(project.id, hydrated.snapshot, {
+            reviewedHarness: false,
+            portableDeletions: hydrated.removedResources,
+          });
+          await this.portableHistoryImport?.importProject(portable.root, project.id);
+        } else {
+          // Local UI/API edit with unchanged disk: write directly to `.agents/`.
+          if (this.portableConfigurationProjection) {
+            const snapshot = await this.snapshots.execute(project.id, {
+              includePortableKnowledge: true,
+              automaticSharing: true,
+            });
+            await this.portableConfigurationProjection.project(portable.root, snapshot, { pruneMissing: true });
+          }
+          await this.portableDatabaseHistory?.projectProject(portable.root, project.id);
+        }
         this.portableFingerprints.set(project.id, await this.portableFingerprint(portable.root));
       }),
     );
-  }
-
-  private async projectPortableHistory(project: ProjectEntity, portable: ResolvedPortableRoot): Promise<void> {
-    const localRoot = join(resolveLilkaDataDirectory(), 'portable', project.id);
-    if (this.portableHistoryImport) await this.portableHistoryImport.importProject(portable.root, localRoot, project.id);
-    if (!this.portableDatabaseHistory) throw new Error('Portable history projector is unavailable');
-    await this.portableDatabaseHistory.projectProject(portable.root, project.id);
-    if (this.portableHistoryImport) await this.portableHistoryImport.importProject(portable.root, localRoot, project.id);
   }
 
   private async recordPortableFailure(project: ProjectEntity, portable: ResolvedPortableRoot, mutationVersion: number, error: unknown): Promise<void> {
     this.portableSyncState?.recordProjectionFailure(project.id, portable.root, error);
     const fingerprint = await this.portableFingerprint(portable.root).catch(() => undefined);
     this.registerFailure(project.id, fingerprint, mutationVersion);
-    this.logger.warn(`projectId="${project.id}" portable history projection failed: ${this.message(error)}`);
+    this.logger.warn(`projectId="${project.id}" portable sync failed: ${this.message(error)}`);
   }
 
-  /** Record an exponentially growing cooldown so a persistently failing project stops looping. */
   private registerFailure(projectId: string, fingerprint?: string, mutationVersion = this.projectMutationVersion(projectId)): void {
     const previous = this.failureBackoff.get(projectId);
     const failures = (previous?.failures ?? 0) + 1;
@@ -462,7 +441,6 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     this.failureBackoff.set(projectId, { until: Date.now() + delay, failures, fingerprint, mutationVersion });
   }
 
-  /** Wake up once the nearest cooldown elapses so a backed-off project is retried without new mutations. */
   private scheduleBackoffRetry(): void {
     if (this.stopped || this.backoffTimer) return;
     let soonest = Number.POSITIVE_INFINITY;
@@ -484,10 +462,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     return error instanceof Error ? error.message : String(error);
   }
 
-  /** A refresh must not touch the database once shutdown began or the handle was closed. */
   private shouldAbort(): boolean {
-    // A real DataSource reports isInitialized === false once destroyed. Test doubles
-    // omit the flag entirely, so only an explicit false aborts an in-flight refresh.
     return this.stopped || this.dataSource.isInitialized === false;
   }
 
@@ -504,22 +479,12 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       }
       if (stats.isDirectory()) {
         for (const entry of (await readdir(path)).sort()) {
-          if (entry.endsWith('.lock') || entry.endsWith('.tmp') || entry.startsWith('.lilka-sync')) continue;
+          if (entry.endsWith('.tmp')) continue;
           await visit(join(path, entry));
         }
       } else hash.update(`${path}:${stats.ino}:${stats.size}:${stats.mtimeNs}:${stats.ctimeNs}\n`);
     };
-    for (const path of [
-      'agents.md',
-      'lilka.json',
-      '.lilka-skill-publication.json',
-      'skills',
-      'lilka-agents',
-      'agencies',
-      'conversations',
-      'agency-tasks',
-      'knowledge',
-    ])
+    for (const path of ['agents.md', 'tools', 'hooks', 'skills', 'agents', 'lines', 'commands', 'triggers', 'improvements', 'conversations', 'knowledge'])
       await visit(join(root, path));
     return hash.digest('hex');
   }

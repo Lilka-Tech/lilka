@@ -23,7 +23,7 @@ import { QueryAgenciesUseCase } from './domain/use-cases/query-agencies.use-case
 import { QueryAgenciesByIdsUseCase } from './domain/use-cases/query-agencies-by-ids.use-case';
 import { QueryAgencyByIdUseCase } from './domain/use-cases/query-agency-by-id.use-case';
 import { UpdateAgencyUseCase } from './domain/use-cases/update-agency.use-case';
-import { AgencyRouter } from './inbound/routers/agency.router';
+import { LineRouter } from './inbound/routers/line.router';
 import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
 
 @Module({
@@ -38,7 +38,7 @@ import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
     HarnessModule,
   ],
   providers: [
-    AgencyRouter,
+    LineRouter,
     CloudAgencyArtifactSourceBuilder,
     QueryAgenciesUseCase,
     QueryAgencyByIdUseCase,

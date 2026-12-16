@@ -92,3 +92,53 @@
   color: var(--lk-warning);
   line-height: 1.4;
 }
+
+.historyBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--lk-border);
+  background: color-mix(in oklab, var(--lk-panel) 85%, transparent);
+}
+
+.historySearchInput {
+  flex: 1 1 200px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  font: inherit;
+  font-size: 12px;
+}
+
+.historySearchInput::placeholder {
+  color: var(--lk-fg-4);
+}
+
+.historyNavButton {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.historyNavButton:hover:not(:disabled) {
+  border-color: var(--lk-border-strong);
+  color: var(--lk-fg);
+}
+
+.historyNavButton:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

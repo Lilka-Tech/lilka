@@ -39,7 +39,7 @@ it('a public query cannot observe a partially imported agency graph on the share
   let observed = false;
   const reading = new SqliteQueryIsolationMiddleware(db).use({
     type: 'query',
-    path: 'stepRouter.queryStepsByAgency',
+    path: 'stationRouter.queryStationsByLine',
     next: async () => {
       observed = true;
       return {
@@ -147,7 +147,7 @@ it('a step creation publishes its row and agency entry together to other operati
   let observed = false;
   const reading = new SqliteQueryIsolationMiddleware(db).use({
     type: 'query',
-    path: 'agencyRouter.queryAgencyById',
+    path: 'lineRouter.queryLineById',
     next: async () => {
       observed = true;
       return { ok: true, data: await db.query('SELECT * FROM agency') };

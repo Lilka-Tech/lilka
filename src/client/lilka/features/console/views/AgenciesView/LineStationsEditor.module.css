@@ -1,0 +1,281 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--lk-bg-solid);
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--lk-divider);
+}
+
+.toolbarTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.track {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 880px;
+  width: 100%;
+}
+
+.stationCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md);
+  background: var(--lk-panel-solid);
+  transition: border-color 120ms ease;
+}
+
+.stationCardSelected {
+  border-color: var(--lk-accent);
+}
+
+.stationCardInvalid {
+  border-color: var(--lk-err);
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cardTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+}
+
+.indexBadge {
+  font-family: var(--lk-ff-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--lk-r-xs);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2-solid);
+  color: var(--lk-fg-3);
+}
+
+.nameInput {
+  flex: 1 1 180px;
+  min-width: 140px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--lk-r-xs);
+  background: transparent;
+  color: var(--lk-fg);
+  font-family: var(--lk-ff);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.nameInput:hover,
+.nameInput:focus {
+  border-color: var(--lk-border-strong);
+  background: var(--lk-bg-solid);
+  outline: none;
+}
+
+.entryBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--lk-ok-soft);
+  color: var(--lk-ok);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.kindBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--lk-bg-2-solid);
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff-mono);
+  font-size: 10px;
+}
+
+.headerActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.fieldsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fieldLabel {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--lk-fg-3);
+}
+
+.selectControl {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-xs);
+  background: var(--lk-bg-solid);
+  color: var(--lk-fg);
+  font-family: var(--lk-ff);
+  font-size: 12px;
+}
+
+.numberControl {
+  height: 30px;
+  width: 96px;
+  padding: 0 8px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-xs);
+  background: var(--lk-bg-solid);
+  color: var(--lk-fg);
+  font-family: var(--lk-ff-mono);
+  font-size: 12px;
+}
+
+.descriptionArea {
+  width: 100%;
+  min-height: 54px;
+  padding: 7px 9px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-xs);
+  background: var(--lk-bg-solid);
+  color: var(--lk-fg);
+  font-family: var(--lk-ff);
+  font-size: 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.routesSection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--lk-divider);
+}
+
+.routesHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.routesList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.routeChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid var(--lk-border);
+  border-radius: 999px;
+  background: var(--lk-bg-solid);
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.routeChip:hover {
+  border-color: var(--lk-border-strong);
+  color: var(--lk-fg);
+}
+
+.routeChipForwardActive {
+  border-color: var(--lk-info);
+  background: var(--lk-info-soft);
+  color: var(--lk-info);
+}
+
+.routeChipReturnActive {
+  border-color: var(--lk-run);
+  background: var(--lk-run-soft);
+  color: var(--lk-run);
+}
+
+.parallelChildrenBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px dashed var(--lk-border-strong);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-bg-solid);
+}
+
+.parallelChildRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--lk-fg-2);
+}
+
+.validationHint {
+  padding: 6px 9px;
+  border-radius: var(--lk-r-xs);
+  background: var(--lk-err-soft);
+  color: var(--lk-err);
+  font-size: 11px;
+}
+
+.emptyState {
+  padding: 32px 16px;
+  border: 1px dashed var(--lk-border);
+  border-radius: var(--lk-r-md);
+  text-align: center;
+  color: var(--lk-fg-3);
+  font-size: 12px;
+}

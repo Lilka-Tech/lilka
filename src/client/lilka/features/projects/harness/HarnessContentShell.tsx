@@ -71,14 +71,11 @@ export function HarnessContentShell({
   const categoryConfig = HARNESS_CATEGORIES.find((c) => c.id === category);
 
   return (
-    <div style={shellStyle} className={styles.shell}>
+    <div style={shellStyle} className={styles.shell} data-harness-content-shell>
       <PageHeader
         beforeTitle={
           <div className={styles.headerContext}>
-            <PageBreadcrumbs
-              segments={['Harness', categoryConfig?.label ?? category, section.label]}
-              style={{ padding: 0, border: 0, background: 'transparent' }}
-            />
+            <PageBreadcrumbs segments={['Harness', section.label]} style={{ padding: 0, border: 0, background: 'transparent' }} />
             {section.sourcePath ? <code className={`lk-mono ${styles.sourcePath}`}>{section.sourcePath}</code> : null}
           </div>
         }

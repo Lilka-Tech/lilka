@@ -10,21 +10,23 @@ const tool = (name: string, status: 'done' | 'error' = 'done'): AgentMsgPart => 
 });
 
 describe('segmentExecutionParts', () => {
-  it('keeps reasoning and tool calls in the activity dropdown after leading text', () => {
+  it('keeps reasoning as an independent foreground sibling instead of nesting it inside a single tool command', () => {
     const parts = [text('intro'), reasoning(), tool('shell', 'error'), text('final answer')];
     const segments = segmentExecutionParts(parts);
-    expect(segments.map((segment) => segment.kind)).toEqual(['foreground', 'activity', 'foreground']);
-    expect(segments[1]?.kind === 'activity' ? segments[1].parts.map((part) => part.type) : []).toEqual(['reasoning', 'tool-call']);
+    expect(segments.map((segment) => segment.kind)).toEqual(['foreground', 'foreground', 'foreground', 'foreground']);
+    expect(segments.map((segment) => (segment.kind === 'foreground' ? segment.part.type : 'activity'))).toEqual(['text', 'reasoning', 'tool-call', 'text']);
   });
 
-  it('preserves chronological order when activity follows an opening response', () => {
-    const parts = [text('intro'), reasoning(), tool('shell')];
+  it('groups 2+ consecutive tool calls into an activity dropdown while keeping reasoning separate', () => {
+    const parts = [text('intro'), reasoning(), tool('read_file'), tool('shell')];
     const segments = segmentExecutionParts(parts);
-    expect(segments.map((segment) => segment.kind)).toEqual(['foreground', 'activity']);
+    expect(segments.map((segment) => segment.kind)).toEqual(['foreground', 'foreground', 'activity']);
+    expect(segments[1]?.kind === 'foreground' ? segments[1].part.type : null).toBe('reasoning');
+    expect(segments[2]?.kind === 'activity' ? segments[2].parts.map((part) => part.type) : []).toEqual(['tool-call', 'tool-call']);
   });
 
-  it('groups consecutive activity parts even when sandwiched between responses', () => {
-    const parts = [text('first'), reasoning(), tool('shell'), text('second')];
+  it('groups consecutive tool calls sandwiched between responses', () => {
+    const parts = [text('first'), tool('read_file'), tool('shell'), text('second')];
     const segments = segmentExecutionParts(parts);
     expect(segments.map((segment) => segment.kind)).toEqual(['foreground', 'activity', 'foreground']);
   });
@@ -45,11 +47,11 @@ describe('segmentExecutionParts', () => {
 });
 
 describe('partitionExecutionParts', () => {
-  it('keeps sequential reasoning and tool calls in the activity bucket', () => {
+  it('keeps sequential tool calls in the activity bucket while reasoning stays foreground', () => {
     const parts = [reasoning(), tool('shell', 'error'), tool('shell', 'error'), text('final answer')];
     const { activityParts, foregroundParts } = partitionExecutionParts(parts);
-    expect(activityParts.map((part) => part.type)).toEqual(['reasoning', 'tool-call', 'tool-call']);
-    expect(foregroundParts.map((part) => part.type)).toEqual(['text']);
+    expect(activityParts.map((part) => part.type)).toEqual(['tool-call', 'tool-call']);
+    expect(foregroundParts.map((part) => part.type)).toEqual(['reasoning', 'text']);
   });
 
   it('keeps failed tools in the activity bucket when they are not awaiting attention', () => {

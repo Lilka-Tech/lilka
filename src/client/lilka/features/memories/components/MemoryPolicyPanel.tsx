@@ -1,38 +1,48 @@
-import { type CSSProperties, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
+import { FormSelect } from '@/client/lilka/components/molecules/FormField/FormSelect';
+import { EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import type { MemoryPolicyConfig } from '@/server/shared/dotagents/dotagents-memory.schema';
-import { memoryCardStyle, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
-
-const rowStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, minWidth: 160, flex: '1 1 200px' };
-const controlStyle: CSSProperties = {
-  height: 30,
-  borderRadius: 7,
-  border: '1px solid var(--lk-divider)',
-  background: 'var(--lk-bg)',
-  color: 'var(--lk-fg)',
-  padding: '0 8px',
-  fontSize: 12,
-};
-const headerCopyStyle: CSSProperties = { flex: '1 1 220px', minWidth: 0 };
-const descriptionStyle: CSSProperties = { marginTop: 4 };
-const scopeSelectStyle: CSSProperties = { ...controlStyle, maxWidth: 190 };
-const subprojectInputStyle: CSSProperties = { ...controlStyle, marginTop: 10, width: '100%' };
-const groupLabelStyle: CSSProperties = { ...memoryLabelStyle, marginTop: 14 };
-const checkboxRowStyle: CSSProperties = { ...rowStyle, flexDirection: 'row', alignItems: 'center', gap: 8 };
-const sourcesStyle: CSSProperties = { fontFamily: 'var(--lk-ff-mono)', marginTop: 4 };
-const actionsStyle: CSSProperties = { marginTop: 14 };
+import type { DotAgentsMemoryScope, MemoryPolicyConfig } from '@/server/shared/dotagents/dotagents-memory.schema';
 
 type MemoryScope = 'user' | 'project' | 'subproject';
 
+const PRECEDENCE_PRESETS: Array<{ key: string; scopes: DotAgentsMemoryScope[] }> = [
+  { key: 'subproject>project>user', scopes: ['subproject', 'project', 'user'] },
+  { key: 'project>subproject>user', scopes: ['project', 'subproject', 'user'] },
+  { key: 'user>project>subproject', scopes: ['user', 'project', 'subproject'] },
+  { key: 'project>user>subproject', scopes: ['project', 'user', 'subproject'] },
+];
+
+function serializePrecedence(scopes: DotAgentsMemoryScope[]): string {
+  return scopes.join('>');
+}
+
+function parsePrecedence(key: string): DotAgentsMemoryScope[] {
+  const preset = PRECEDENCE_PRESETS.find((item) => item.key === key);
+  if (preset) return [...preset.scopes];
+  const parsed = key.split('>').filter((entry): entry is DotAgentsMemoryScope => entry === 'subproject' || entry === 'project' || entry === 'user');
+  return parsed.length > 0 ? parsed : ['subproject', 'project', 'user'];
+}
+
+function formatPrecedenceLabel(scopes: DotAgentsMemoryScope[]): string {
+  const names: Record<DotAgentsMemoryScope, string> = {
+    subproject: uiText('memories.dotagents.policy.scope.subproject'),
+    project: uiText('memories.dotagents.policy.scope.project'),
+    user: uiText('memories.dotagents.policy.scope.user'),
+  };
+  return scopes.map((scope) => names[scope]).join(' → ');
+}
+
 /**
- * Edits the declarative `memory/config.yaml` of one scope and shows which
- * files feed the effective policy. The backend writes the YAML directly, so
- * the same values are versioned with the project Harness.
+ * Edits the injection precedence rules stored in `.agents/memory/config.yaml`.
+ * Extraction, consolidation, pruning and chronicles are governed exclusively
+ * by DotAgents hooks and intentionally omitted from this surface.
  */
 export function MemoryPolicyPanel({ projectId, editable = true }: { projectId?: string | null; editable?: boolean }) {
   const [scope, setScope] = useState<MemoryScope>(projectId ? 'project' : 'user');
@@ -57,161 +67,106 @@ export function MemoryPolicyPanel({ projectId, editable = true }: { projectId?: 
     if (policy.data) setDraft(policy.data.config);
   }, [policy.data]);
 
-  const update = (patch: Partial<MemoryPolicyConfig>) => setDraft((current) => (current ? { ...current, ...patch } : current));
+  const updatePrecedence = (patch: Partial<MemoryPolicyConfig['precedence']>) =>
+    setDraft((current) => (current ? { ...current, precedence: { ...current.precedence, ...patch } } : current));
 
-  // biome-ignore-start lint/style/useNamingConvention: memory/config.yaml keys are portable snake_case
+  const technicalKey = draft ? serializePrecedence(draft.precedence.technical) : PRECEDENCE_PRESETS[0].key;
+  const communicationKey = draft ? serializePrecedence(draft.precedence.communication) : PRECEDENCE_PRESETS[2].key;
+
+  const technicalOptions = PRECEDENCE_PRESETS.some((item) => item.key === technicalKey)
+    ? PRECEDENCE_PRESETS
+    : [...PRECEDENCE_PRESETS, { key: technicalKey, scopes: draft?.precedence.technical ?? PRECEDENCE_PRESETS[0].scopes }];
+
+  const communicationOptions = PRECEDENCE_PRESETS.some((item) => item.key === communicationKey)
+    ? PRECEDENCE_PRESETS
+    : [...PRECEDENCE_PRESETS, { key: communicationKey, scopes: draft?.precedence.communication ?? PRECEDENCE_PRESETS[2].scopes }];
+
   return (
-    <div style={memoryCardStyle}>
-      <Inline gap={8} align="center" wrap>
-        <div style={headerCopyStyle}>
-          <div style={memorySectionTitleStyle}>{uiText('memories.dotagents.policy.title')}</div>
-          <Text as="div" size={12} tone="muted" style={descriptionStyle}>
-            {uiText('memories.dotagents.policy.description')}
-          </Text>
-        </div>
+    <EditorialPanel
+      eyebrow="DotAgents · memory/config.yaml"
+      title={uiText('memories.dotagents.policy.title')}
+      description={uiText('memories.dotagents.policy.description')}
+      actions={
         <select
+          className={editorialStyles.scopeSelect}
           aria-label={uiText('memories.dotagents.policy.scope')}
           value={scope}
           onChange={(event) => setScope(event.target.value as MemoryScope)}
-          style={scopeSelectStyle}
         >
           <option value="user">{uiText('memories.dotagents.policy.scope.user')}</option>
           {projectId && <option value="project">{uiText('memories.dotagents.policy.scope.project')}</option>}
           {projectId && <option value="subproject">{uiText('memories.dotagents.policy.scope.subproject')}</option>}
         </select>
-      </Inline>
-
-      {scope === 'subproject' && (
-        <input
+      }
+    >
+      {scope === 'subproject' ? (
+        <FormField
+          label={uiText('memories.dotagents.policy.subproject.path')}
           aria-label={uiText('memories.dotagents.policy.subproject.path')}
           placeholder={uiText('memories.dotagents.policy.subproject.path')}
           value={subprojectPath}
           onChange={(event) => setSubprojectPath(event.target.value)}
-          style={subprojectInputStyle}
         />
-      )}
+      ) : null}
 
-      {policy.isLoading && <InlineStatus compact>{uiText('memories.dotagents.policy.loading')}</InlineStatus>}
-      {policy.isError && <InlineStatus tone="error">{uiText('memories.dotagents.policy.error')}</InlineStatus>}
+      {policy.isLoading ? <InlineStatus compact>{uiText('memories.dotagents.policy.loading')}</InlineStatus> : null}
+      {policy.isError ? <InlineStatus tone="error">{uiText('memories.dotagents.policy.error')}</InlineStatus> : null}
 
-      {draft && (
+      {draft ? (
         <>
-          <div style={groupLabelStyle}>{uiText('memories.dotagents.policy.work')}</div>
-          <Inline gap={12} align="end" wrap>
-            <label style={checkboxRowStyle}>
-              <input
-                type="checkbox"
-                checked={draft.work.enforce_artifacts}
-                disabled={!editable}
-                onChange={(event) => update({ work: { ...draft.work, enforce_artifacts: event.target.checked } })}
-              />
-              <Text as="span" size={12}>
-                {uiText('memories.dotagents.policy.enforce.artifacts')}
-              </Text>
-            </label>
-            <label style={rowStyle}>
-              <Text as="span" size={11} tone="muted">
-                {uiText('memories.dotagents.policy.history.max.bytes')}
-              </Text>
-              <input
-                type="number"
-                min={1024}
-                max={10_000_000}
-                value={draft.work.history_max_bytes}
-                disabled={!editable}
-                onChange={(event) => update({ work: { ...draft.work, history_max_bytes: Number(event.target.value) || 0 } })}
-                style={controlStyle}
-              />
-            </label>
-          </Inline>
+          <div className={editorialStyles.grid2}>
+            <FormSelect
+              label={uiText('memories.dotagents.policy.precedence.technical')}
+              aria-label={uiText('memories.dotagents.policy.precedence.technical')}
+              value={technicalKey}
+              disabled={!editable}
+              onChange={(event) => updatePrecedence({ technical: parsePrecedence(event.target.value) })}
+            >
+              {technicalOptions.map((preset) => (
+                <option key={preset.key} value={preset.key}>
+                  {formatPrecedenceLabel(preset.scopes)}
+                </option>
+              ))}
+            </FormSelect>
 
-          <div style={groupLabelStyle}>{uiText('memories.dotagents.policy.consolidation')}</div>
-          <Inline gap={12} align="end" wrap>
-            <label style={rowStyle}>
-              <Text as="span" size={11} tone="muted">
-                {uiText('memories.dotagents.policy.trigger')}
-              </Text>
-              <select
-                value={draft.consolidation.trigger}
-                disabled={!editable}
-                onChange={(event) =>
-                  update({ consolidation: { ...draft.consolidation, trigger: event.target.value as MemoryPolicyConfig['consolidation']['trigger'] } })
-                }
-                style={controlStyle}
-              >
-                {(['on_fact', 'threshold', 'hybrid', 'manual'] as const).map((trigger) => (
-                  <option key={trigger} value={trigger}>
-                    {trigger}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label style={rowStyle}>
-              <Text as="span" size={11} tone="muted">
-                {uiText('memories.dotagents.policy.threshold')}
-              </Text>
-              <input
-                type="number"
-                min={1}
-                value={draft.consolidation.pending_facts_threshold}
-                disabled={!editable}
-                onChange={(event) => update({ consolidation: { ...draft.consolidation, pending_facts_threshold: Number(event.target.value) || 1 } })}
-                style={controlStyle}
-              />
-            </label>
-          </Inline>
+            <FormSelect
+              label={uiText('memories.dotagents.policy.precedence.communication')}
+              aria-label={uiText('memories.dotagents.policy.precedence.communication')}
+              value={communicationKey}
+              disabled={!editable}
+              onChange={(event) => updatePrecedence({ communication: parsePrecedence(event.target.value) })}
+            >
+              {communicationOptions.map((preset) => (
+                <option key={preset.key} value={preset.key}>
+                  {formatPrecedenceLabel(preset.scopes)}
+                </option>
+              ))}
+            </FormSelect>
+          </div>
 
-          <div style={groupLabelStyle}>{uiText('memories.dotagents.policy.retention')}</div>
-          <Inline gap={12} align="center" wrap>
-            <label style={rowStyle}>
-              <Text as="span" size={11} tone="muted">
-                {uiText('memories.dotagents.policy.chronicle.period')}
-              </Text>
-              <select
-                value={draft.retention.chronicle_period}
-                disabled={!editable}
-                onChange={(event) =>
-                  update({ retention: { ...draft.retention, chronicle_period: event.target.value as MemoryPolicyConfig['retention']['chronicle_period'] } })
-                }
-                style={controlStyle}
-              >
-                {(['daily', 'weekly', 'monthly'] as const).map((period) => (
-                  <option key={period} value={period}>
-                    {period}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label style={checkboxRowStyle}>
-              <input
-                type="checkbox"
-                checked={draft.retention.auto_prune_consolidated}
-                disabled={!editable}
-                onChange={(event) => update({ retention: { ...draft.retention, auto_prune_consolidated: event.target.checked } })}
-              />
-              <Text as="span" size={12}>
-                {uiText('memories.dotagents.policy.auto.prune')}
-              </Text>
-            </label>
-          </Inline>
+          {(policy.data?.sources ?? []).length > 0 ? (
+            <div className={editorialStyles.scopePath}>
+              {(policy.data?.sources ?? []).map((source) => `${source.exists ? '●' : '○'} ${source.scope}: ${source.path}`).join('   ')}
+            </div>
+          ) : null}
 
-          <div style={groupLabelStyle}>{uiText('memories.dotagents.policy.sources')}</div>
-          <Text as="div" size={11} tone="muted" style={sourcesStyle}>
-            {(policy.data?.sources ?? []).map((source) => `${source.exists ? '●' : '○'} ${source.scope}: ${source.path}`).join('\n')}
-          </Text>
-
-          {editable && (
-            <Inline gap={8} align="center" style={actionsStyle}>
+          {editable ? (
+            <Inline gap={8} align="center">
               <Button size="sm" variant="primary" disabled={write.isPending} onClick={() => write.mutate({ ...target, config: draft })}>
                 {write.isPending ? uiText('memories.dotagents.policy.saving') : uiText('memories.dotagents.policy.save')}
               </Button>
-              {write.isSuccess && <InlineStatus compact>{uiText('memories.dotagents.policy.saved')}</InlineStatus>}
-              {write.isError && <InlineStatus tone="error">{uiText('memories.dotagents.policy.error')}</InlineStatus>}
+              {write.isSuccess ? <InlineStatus compact>{uiText('memories.dotagents.policy.saved')}</InlineStatus> : null}
+              {write.isError ? <InlineStatus tone="error">{uiText('memories.dotagents.policy.error')}</InlineStatus> : null}
             </Inline>
-          )}
+          ) : null}
         </>
-      )}
-    </div>
+      ) : null}
+
+      {!policy.isLoading && !policy.isError && !draft ? (
+        <Text as="div" size={12} tone="muted">
+          {uiText('memories.dotagents.policy.description')}
+        </Text>
+      ) : null}
+    </EditorialPanel>
   );
-  // biome-ignore-end lint/style/useNamingConvention: end of portable key block
 }

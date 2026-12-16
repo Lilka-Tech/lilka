@@ -2,12 +2,11 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { PageBreadcrumbs, PageHeader } from '@/client/lilka/components/shells/pageHeader';
+import { EditorialTabs } from '@/client/lilka/components/ui/EditorialSurface';
 import { t as uiText } from '@/client/lilka/i18n';
 import responsiveStyles from './ResourceEditorShell.module.css';
 import type { ResourceSectionDef, SaveStatus, WorkshopResourceType } from './workshop.types';
 import { WORKSHOP_RESOURCE_TYPES } from './workshop.types';
-
-// --- Styles ---
 
 const shellStyle: CSSProperties = {
   flex: 1,
@@ -15,8 +14,7 @@ const shellStyle: CSSProperties = {
   minHeight: 0,
   display: 'flex',
   flexDirection: 'column',
-  overflow: 'hidden',
-  background: 'var(--lk-bg-2)',
+  background: 'var(--lk-panel)',
 };
 
 const saveStatusStyle: CSSProperties = {
@@ -94,8 +92,6 @@ const contentStyle: CSSProperties = {
   overflow: 'auto',
 };
 
-// --- Component ---
-
 const readOnlyBadgeStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
@@ -122,6 +118,7 @@ export interface ResourceEditorShellProps {
   readOnlyLabel?: string;
   hideBreadcrumb?: boolean;
   hideProjectContext?: boolean;
+  layout?: 'tabs' | 'sidebar';
   children: ReactNode;
 }
 
@@ -136,22 +133,22 @@ export function ResourceEditorShell({
   headerActions,
   readOnly,
   readOnlyLabel = uiText('components.read.only.355af7'),
-  hideBreadcrumb = false,
-  hideProjectContext = false,
+  hideBreadcrumb = true,
+  hideProjectContext = true,
+  layout = 'tabs',
   children,
 }: ResourceEditorShellProps) {
   const typeConfig = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType) ?? WORKSHOP_RESOURCE_TYPES[0];
-
-  // Group sections by group
   const groups = groupSections(sections);
 
   return (
     <div className={responsiveStyles.shell} style={shellStyle}>
-      {!hideBreadcrumb && <PageBreadcrumbs segments={['Workshop', typeConfig.label, resourceName || uiText('components.unnamed.54e5aa')]} />}
+      {!hideBreadcrumb && <PageBreadcrumbs segments={['Harness', typeConfig.label, resourceName || uiText('components.unnamed.54e5aa')]} />}
 
       <PageHeader
         title={resourceName || uiText('components.unnamed.54e5aa')}
         description={resourceDescription}
+        className={responsiveStyles.header}
         actions={
           <>
             {readOnly ? (
@@ -168,46 +165,68 @@ export function ResourceEditorShell({
         }
       />
 
-      {/* Body: section nav + content */}
-      <div className={responsiveStyles.body} style={bodyStyle} data-resource-editor-body>
-        <nav className={responsiveStyles.navigation} data-resource-editor-nav style={sectionNavStyle} aria-label={uiText('workshop.editor.sections.1b6a2e')}>
-          {groups.map(({ group, items }) => (
-            <div key={group}>
-              <div data-section-group-label style={sectionGroupLabelStyle}>
-                {group}
-              </div>
-              {items.map((section) => {
-                const isActive = section.id === activeSection;
-                return (
-                  <button
-                    key={section.id}
-                    type="button"
-                    onClick={() => onSectionChange(section.id)}
-                    style={{
-                      ...sectionItemStyle,
-                      ...(isActive ? sectionItemActiveStyle : {}),
-                    }}
-                    aria-current={isActive ? 'page' : undefined}
-                  >
-                    <Icon
-                      name={section.icon as IconName}
-                      size="sm"
-                      style={{
-                        color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
-                      }}
-                    />
-                    {section.label}
-                  </button>
-                );
-              })}
+      {layout === 'tabs' ? (
+        <>
+          {sections.length > 1 ? (
+            <div className={responsiveStyles.tabsBarWrap} data-resource-editor-tabs>
+              <EditorialTabs
+                items={sections.map((section) => ({
+                  id: section.id,
+                  label: section.label,
+                  icon: <Icon name={section.icon as IconName} size="sm" />,
+                }))}
+                activeId={activeSection}
+                onChange={onSectionChange}
+                ariaLabel={uiText('workshop.editor.sections.1b6a2e')}
+              />
             </div>
-          ))}
-        </nav>
+          ) : null}
 
-        <section style={contentStyle} aria-label={uiText('workshop.editor.content.179180')}>
-          {children}
-        </section>
-      </div>
+          <section style={contentStyle} aria-label={uiText('workshop.editor.content.179180')}>
+            {children}
+          </section>
+        </>
+      ) : (
+        <div className={responsiveStyles.body} style={bodyStyle} data-resource-editor-body>
+          <nav className={responsiveStyles.navigation} data-resource-editor-nav style={sectionNavStyle} aria-label={uiText('workshop.editor.sections.1b6a2e')}>
+            {groups.map(({ group, items }) => (
+              <div key={group}>
+                <div data-section-group-label style={sectionGroupLabelStyle}>
+                  {group}
+                </div>
+                {items.map((section) => {
+                  const isActive = section.id === activeSection;
+                  return (
+                    <button
+                      key={section.id}
+                      type="button"
+                      onClick={() => onSectionChange(section.id)}
+                      style={{
+                        ...sectionItemStyle,
+                        ...(isActive ? sectionItemActiveStyle : {}),
+                      }}
+                      aria-current={isActive ? 'page' : undefined}
+                    >
+                      <Icon
+                        name={section.icon as IconName}
+                        size="sm"
+                        style={{
+                          color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
+                        }}
+                      />
+                      {section.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+
+          <section style={contentStyle} aria-label={uiText('workshop.editor.content.179180')}>
+            {children}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

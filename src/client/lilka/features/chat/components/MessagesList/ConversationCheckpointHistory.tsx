@@ -98,8 +98,8 @@ function Page({ id }: { id: string }) {
 export function ConversationCheckpointHistory({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>{t('chat.history.checkpoints')}</summary>
+    <details className={styles.checkpoint} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className={styles.checkpointSummary}>{t('chat.history.checkpoints')}</summary>
       {open && <Page id={id} />}
     </details>
   );

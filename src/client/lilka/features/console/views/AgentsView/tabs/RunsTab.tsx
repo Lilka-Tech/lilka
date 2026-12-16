@@ -292,8 +292,8 @@ function RunDetails({
  */
 export function RunsTab({ agent, projectId }: RunsTabProps) {
   const tasksQuery = trpc.taskRouter.queryTasks.useQuery(projectId ? { projectId } : undefined);
-  const stepsQuery = trpc.stepRouter.querySteps.useQuery();
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
+  const stepsQuery = trpc.stationRouter.queryStations.useQuery();
+  const agenciesQuery = trpc.lineRouter.queryLines.useQuery();
   const conversationRunsQuery = trpc.messageRouter.queryConversationGenerationRunsByAgent.useQuery({
     agentId: agent.id,
     projectId,

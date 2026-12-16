@@ -142,6 +142,10 @@ export const DotAgentsDefaultResponseSchema = z
   })
   .passthrough();
 
+export const DotAgentsAgentHooksByEventSchema = z.partialRecord(HookEventNameSchema, z.string().min(1).nullable()).optional();
+
+export type DotAgentsAgentHooksByEvent = z.infer<typeof DotAgentsAgentHooksByEventSchema>;
+
 export const DotAgentsAgentFrontmatterSchema = z
   .object({
     schema: z.number().int().positive().default(DOTAGENTS_SCHEMA_VERSION),
@@ -150,6 +154,9 @@ export const DotAgentsAgentFrontmatterSchema = z
     type: z.enum(AgentType).default(AgentType.INTERNAL),
     model: DotAgentsBackendEntrySchema.optional(),
     models: z.array(DotAgentsBackendEntrySchema).optional(),
+    support_model: DotAgentsBackendEntrySchema.optional(),
+    hook_pack: z.string().min(1).nullable().optional(),
+    hooks: DotAgentsAgentHooksByEventSchema,
     acp_command: z.string().nullable().optional(),
     acp_args: z.array(z.string()).nullable().optional(),
     acp_options: z.record(z.string(), z.unknown()).nullable().optional(),
@@ -257,6 +264,9 @@ const AGENT_MANAGED_KEYS = [
   'type',
   'model',
   'models',
+  'support_model',
+  'hook_pack',
+  'hooks',
   'acp_command',
   'acp_args',
   'acp_options',

@@ -18,6 +18,7 @@ import { useConversationPresentation, usePresentationDisclosure } from '@/client
 import { resolveAgentMsgParts } from '@/client/lilka/features/chat/components/MessagesList/MessagesList';
 import type { StepExecutionRecord, TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { sortStepExecutions } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { DshExecutionInspector } from '@/client/lilka/features/conversation-debugger/DshExecutionInspector';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { parseActionSurfaceActivity } from '@/client/lilka/utils/action-surface-activity';
@@ -1400,7 +1401,7 @@ export function TaskActivityTimeline({
     ),
   );
   const traceError = traceQueries.find((query) => query.isError)?.error;
-  if ((runsQuery.isLoading || traceQueries.some((query) => query.isLoading)) && messages.length === 0)
+  if ((runsQuery.isLoading || traceQueries.some((query) => query.isLoading)) && messages.length === 0 && records.length === 0)
     return <div className={styles.empty}>{uiText('conversation-debugger.loading.agent.activity.d573b2')}</div>;
   if (runsQuery.isError)
     return (
@@ -1415,19 +1416,23 @@ export function TaskActivityTimeline({
       </div>
     );
   return (
-    <AgentActivityTimeline
-      presentationKey={`${projectId}:${task.id}:activity`}
+    <DshExecutionInspector
       events={events}
       snapshots={snapshots}
       responsePartBatches={responsePartBatches}
       records={records}
       messages={messages}
+      task={task}
       originalTaskInput={originalTaskInput}
     />
   );
 }
 
-const TimelineMetrics = createContext<{ records: StepExecutionRecord[]; messages: TaskExecutionMessageLike[] }>({ records: [], messages: [] });
+const TimelineMetrics = createContext<{ records: StepExecutionRecord[]; messages: TaskExecutionMessageLike[]; alwaysShowMetrics: boolean }>({
+  records: [],
+  messages: [],
+  alwaysShowMetrics: false,
+});
 const TimelinePresentationKey = createContext<string | undefined>(undefined);
 
 export function AgentActivityTimeline({
@@ -1442,6 +1447,7 @@ export function AgentActivityTimeline({
   scopeSubtitle = uiText('task-workflow.overall.execution.context.7cf0a4'),
   grouped = true,
   showToolbar = true,
+  alwaysShowMetrics = false,
 }: {
   presentationKey?: string;
   events: TraceEvent[];
@@ -1454,6 +1460,7 @@ export function AgentActivityTimeline({
   scopeSubtitle?: string;
   grouped?: boolean;
   showToolbar?: boolean;
+  alwaysShowMetrics?: boolean;
 }) {
   const presentationSecrets = useMemo(() => collectPresentationSecrets(messages), [messages]);
   const root = useRef<HTMLDivElement>(null);
@@ -1497,7 +1504,7 @@ export function AgentActivityTimeline({
   if (items.length === 0) return <div className={styles.empty}>{uiText('task-workflow.no.detailed.activity.was.recorded.835fe9')}</div>;
   return (
     <ToolPresentationSecretsContext.Provider value={presentationSecrets}>
-      <TimelineMetrics.Provider value={{ records, messages }}>
+      <TimelineMetrics.Provider value={{ records, messages, alwaysShowMetrics }}>
         <TimelinePresentationKey.Provider value={prefix}>
           <div ref={root} className={styles.timelineRoot} style={{ gap: showToolbar ? 8 : 0 }}>
             {showToolbar && (
@@ -1604,10 +1611,11 @@ function ActivityGroupPanel({ group, nested = false }: { group: ActivityGroup; n
         </div>
       </details>
       {!open && attentionItems(group).map((item) => <TimelineRow key={item.id} item={item} />)}
-      {preference?.showMetrics &&
+      {(metricSource.alwaysShowMetrics || preference?.showMetrics) &&
         metricMessages.map((message, index) => (
           <GenerationMetricsView
             key={message.id ?? index}
+            forceShow={metricSource.alwaysShowMetrics}
             outputText={message.output ?? (typeof message.content === 'string' ? message.content : undefined)}
             telemetry={message.generationMetrics}
             usage={message.usage as Parameters<typeof GenerationMetricsView>[0]['usage']}

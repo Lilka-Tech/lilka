@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-09T03:24:27.714Z",
-  "totalFiles": 1476,
-  "totalBatches": 1346,
+  "generatedAt": "2026-12-13T04:12:43.768Z",
+  "totalFiles": 1486,
+  "totalBatches": 1354,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -1720,6 +1720,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/components/molecules/AgentMsg/file-edit-diff.helpers.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/components/molecules/AgentMsg/file-edit-diff.helpers.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/components/molecules/AgentMsg/file-edit-diff.helpers.test.ts"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/components/molecules/AgentMsg/partition-execution-parts.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -1741,6 +1753,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/components/molecules/AgentMsg/streaming-blocks.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/components/molecules/AgentMsg/tool-action-summary.helpers.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/components/molecules/AgentMsg/tool-action-summary.helpers.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/components/molecules/AgentMsg/tool-action-summary.helpers.test.ts"
       ]
     },
     {
@@ -3352,18 +3376,6 @@
       ]
     },
     {
-      "id": "pure:file:test/unit/client/lilka/features/chat/NewChatWorktreeBasePicker.test.tsx",
-      "tier": "pure",
-      "mode": "file",
-      "paths": [
-        "test/unit/client/lilka/features/chat/NewChatWorktreeBasePicker.test.tsx"
-      ],
-      "concurrency": 8,
-      "files": [
-        "test/unit/client/lilka/features/chat/NewChatWorktreeBasePicker.test.tsx"
-      ]
-    },
-    {
       "id": "pure:file:test/unit/client/lilka/features/chat/projectOpeningConversation.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -4516,6 +4528,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/home/HomePage.contract.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/home/HomePage.contract.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/home/HomePage.contract.test.ts"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/home/HomeProjectCatalog.dom.test.tsx",
       "tier": "pure",
       "mode": "file",
@@ -4525,6 +4549,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/home/HomeProjectCatalog.dom.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/home/lilkagent-onboarding.helpers.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/home/lilkagent-onboarding.helpers.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/home/lilkagent-onboarding.helpers.test.ts"
       ]
     },
     {
@@ -5197,18 +5233,6 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/projects/ProjectSwitcherDropdown.dom.test.tsx"
-      ]
-    },
-    {
-      "id": "pure:file:test/unit/client/lilka/features/projects/ProjectWorktreeSwitcher.dom.test.tsx",
-      "tier": "pure",
-      "mode": "file",
-      "paths": [
-        "test/unit/client/lilka/features/projects/ProjectWorktreeSwitcher.dom.test.tsx"
-      ],
-      "concurrency": 8,
-      "files": [
-        "test/unit/client/lilka/features/projects/ProjectWorktreeSwitcher.dom.test.tsx"
       ]
     },
     {
@@ -6858,18 +6882,6 @@
       ]
     },
     {
-      "id": "sqlite:file:test/integration/server/lilka/harness/portable-skill-publication.integration.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/integration/server/lilka/harness/portable-skill-publication.integration.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/integration/server/lilka/harness/portable-skill-publication.integration.test.ts"
-      ]
-    },
-    {
       "id": "sqlite:file:test/integration/server/lilka/hooks/agent-action.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -7026,6 +7038,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/hooks/hook-bundle-installation.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/hooks/hook-bundle-installation.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/hooks/hook-bundle-installation.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/hooks/hook-configuration-api.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -7035,6 +7059,42 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/hooks/hook-configuration-api.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/hooks/hook-configuration-yaml-sync.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/hooks/hook-configuration-yaml-sync.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/hooks/hook-configuration-yaml-sync.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/hooks/hook-definition-source-equivalence.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/hooks/hook-definition-source-equivalence.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/hooks/hook-definition-source-equivalence.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/hooks/hook-dotagents-owner-write.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/hooks/hook-dotagents-owner-write.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/hooks/hook-dotagents-owner-write.integration.test.ts"
       ]
     },
     {
@@ -8838,6 +8898,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/hooks/dotagents-hook-definition-source.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/hooks/dotagents-hook-definition-source.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/hooks/dotagents-hook-definition-source.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/hooks/dotagents-hook-transform.registry.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -8862,6 +8934,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/hooks/hook-command-stdin.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/hooks/hook-command-stdin.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/hooks/hook-command-stdin.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/hooks/hook-multi-step-contract.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -8871,6 +8955,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/hooks/hook-multi-step-contract.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/hooks/hook-source-policy.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/hooks/hook-source-policy.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/hooks/hook-source-policy.test.ts"
       ]
     },
     {
@@ -8931,6 +9027,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/local-subscriptions.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/marketplace-catalog/hook-bundle-download.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/marketplace-catalog/hook-bundle-download.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/marketplace-catalog/hook-bundle-download.test.ts"
       ]
     },
     {
@@ -10002,42 +10110,6 @@
       ]
     },
     {
-      "id": "sqlite:file:test/unit/server/lilka/modules/harness/portable-journal.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/harness/portable-journal.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/harness/portable-journal.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/harness/portable-manifest-publication.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/harness/portable-manifest-publication.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/harness/portable-manifest-publication.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/harness/portable-manifest-reconciliation.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/harness/portable-manifest-reconciliation.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/harness/portable-manifest-reconciliation.test.ts"
-      ]
-    },
-    {
       "id": "sqlite:file:test/unit/server/lilka/modules/harness/portable-multi-installation.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -10083,6 +10155,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/harness/portable-sync-state.service.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/harness/portable-zed-history.codec.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/harness/portable-zed-history.codec.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/harness/portable-zed-history.codec.test.ts"
       ]
     },
     {
@@ -13110,6 +13194,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/projects/remote-branches/remote-git-branch.service.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/projects/remote-branches/remote-git-branch.service.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/projects/remote-branches/remote-git-branch.service.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/projects/snapshot-repository-wiring.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -14082,6 +14178,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/terminal/domain/services/terminal-process-tree.helper.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/terminal/domain/services/terminal-process-tree.helper.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/terminal/domain/services/terminal-process-tree.helper.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/terminal/domain/use-cases/destroy-terminal-session.use-case.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -14214,6 +14322,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/themes/outbound/seed/appearance-theme.seed.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/themes/outbound/seed/appearance-theme.seed.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/themes/outbound/seed/appearance-theme.seed.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/themes/outbound/seed/default-appearance-theme.data.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -14223,42 +14343,6 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/themes/outbound/seed/default-appearance-theme.data.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/themes/outbound/seed/lilka-dark-appearance-theme.data.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/themes/outbound/seed/lilka-dark-appearance-theme.data.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/themes/outbound/seed/lilka-dark-appearance-theme.data.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/themes/outbound/seed/lilka-light-appearance-theme.data.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/themes/outbound/seed/lilka-light-appearance-theme.data.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/themes/outbound/seed/lilka-light-appearance-theme.data.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/themes/outbound/seed/lilka-medium-light-appearance-theme.data.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/themes/outbound/seed/lilka-medium-light-appearance-theme.data.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/themes/outbound/seed/lilka-medium-light-appearance-theme.data.test.ts"
       ]
     },
     {
@@ -14535,6 +14619,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/tools/dotagents-tool-files.service.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/tools/git-workspace-redirection.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/tools/git-workspace-redirection.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/tools/git-workspace-redirection.test.ts"
       ]
     },
     {
@@ -16068,7 +16164,9 @@
       "files": [
         "test/unit/server/shared/dotagents/dotagents-codecs.test.ts",
         "test/unit/server/shared/dotagents/dotagents-hook-claude.codec.test.ts",
+        "test/unit/server/shared/dotagents/dotagents-hook-claude.stdin.test.ts",
         "test/unit/server/shared/dotagents/dotagents-hook-package.schema.test.ts",
+        "test/unit/server/shared/dotagents/dotagents-hook-stdin.codec.test.ts",
         "test/unit/server/shared/dotagents/dotagents-task-markdown.codec.test.ts",
         "test/unit/server/shared/dotagents/dotagents-zed-thread.codec.test.ts"
       ]

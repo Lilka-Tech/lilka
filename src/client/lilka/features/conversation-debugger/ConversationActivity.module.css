@@ -6,23 +6,65 @@
   overflow: hidden;
   border: 1px solid var(--lk-border);
   border-radius: 9px;
-  background: var(--lk-bg);
+  background: var(--lk-bg-solid);
+  isolation: isolate;
 }
 
 .overlayRoot {
   border: 0;
   border-radius: 0;
+  background: var(--lk-bg-solid);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg-2-solid);
+  flex-shrink: 0;
+}
+
+.headerTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lk-fg-2);
+}
+
+.closeBtn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--lk-border);
+  border-radius: 7px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+  cursor: pointer;
+}
+
+.closeBtn:hover {
+  border-color: var(--lk-border-strong);
+  color: var(--lk-fg);
 }
 
 .body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   min-height: 0;
   flex: 1;
-  overflow: auto;
-  padding: 16px clamp(12px, 3vw, 28px);
+  overflow: hidden;
+  padding: 12px;
 }
 
 .state {
-  padding: 0;
+  padding: 16px;
   color: var(--lk-fg-2);
   font-size: 13px;
 }

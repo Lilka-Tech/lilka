@@ -1,21 +1,9 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
-import { personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
+import { personalSettingsPath, projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export type ConsoleCategoryId = 'intelligence' | 'capabilities' | 'integrations' | 'system';
-export type ConsoleSectionId =
-  | 'catalog'
-  | 'knowledge'
-  | 'plugins'
-  | 'mcp'
-  | 'acp'
-  | 'models'
-  | 'providers'
-  | 'oauth'
-  | 'usage'
-  | 'transcription'
-  | 'execution'
-  | 'updates';
+export type ConsoleSectionId = 'catalog' | 'knowledge' | 'plugins' | 'mcp' | 'acp' | 'models' | 'providers' | 'oauth' | 'updates';
 
 export interface ConsoleSectionDefinition {
   id: ConsoleSectionId;
@@ -37,8 +25,18 @@ export const CONSOLE_CATEGORIES: readonly ConsoleCategoryDefinition[] = [
     label: uiText('console.intelligence.b8e0b1'),
     icon: 'Agents',
     sections: [
-      { id: 'catalog', label: 'Intelligence', icon: 'Agents', owner: 'runtime' },
-      { id: 'knowledge', label: 'Knowledge', icon: 'Sparkles', owner: 'runtime' },
+      {
+        id: 'catalog',
+        label: 'Intelligence',
+        icon: 'Agents',
+        owner: 'runtime',
+      },
+      {
+        id: 'knowledge',
+        label: 'Knowledge',
+        icon: 'Sparkles',
+        owner: 'runtime',
+      },
     ],
   },
   {
@@ -64,20 +62,25 @@ export const CONSOLE_CATEGORIES: readonly ConsoleCategoryDefinition[] = [
     label: uiText('components.system.c00416'),
     icon: 'Settings',
     sections: [
-      { id: 'usage', label: uiText('components.usage.and.costs.5fc88f'), icon: 'Activity', owner: 'runtime' },
-      { id: 'transcription', label: uiText('console.transcription.cd57aa'), icon: 'Mic', owner: 'device' },
-      { id: 'execution', label: uiText('console.execution.52a6ac'), icon: 'Activity', owner: 'device' },
-      { id: 'updates', label: uiText('console.updates.cfeb11'), icon: 'Download', owner: 'device' },
+      {
+        id: 'updates',
+        label: uiText('console.updates.cfeb11'),
+        icon: 'Download',
+        owner: 'device',
+      },
     ],
   },
 ];
 
-export const DEFAULT_CONSOLE_LOCATION = { category: 'intelligence' as const, section: 'catalog' as const };
+export const DEFAULT_CONSOLE_LOCATION = {
+  category: 'intelligence' as const,
+  section: 'catalog' as const,
+};
 
 /** All console sections flattened, each tagged with its owning category. */
-export const CONSOLE_SECTIONS: readonly (ConsoleSectionDefinition & { category: ConsoleCategoryId })[] = CONSOLE_CATEGORIES.flatMap((category) =>
-  category.sections.map((section) => ({ ...section, category: category.id })),
-);
+export const CONSOLE_SECTIONS: readonly (ConsoleSectionDefinition & {
+  category: ConsoleCategoryId;
+})[] = CONSOLE_CATEGORIES.flatMap((category) => category.sections.map((section) => ({ ...section, category: category.id })));
 
 /** Resolve a section by id alone (embedded hub does not carry the category in the URL). */
 export function findConsoleSection(section: string | undefined): (ConsoleSectionDefinition & { category: ConsoleCategoryId }) | null {
@@ -112,6 +115,9 @@ export function legacyConsolePath(nav: string | null): string {
     mcp: consolePath('integrations', 'mcp'),
     acp: consolePath('integrations', 'acp'),
     ai: consolePath('integrations', 'models'),
+    usage: projectsHubPath('usage'),
+    transcription: personalSettingsPath('transcription'),
+    execution: personalSettingsPath('execution'),
     appearance: personalSettingsPath('appearance'),
     settings: personalSettingsPath('appearance'),
   };
@@ -123,5 +129,8 @@ export function retiredConsoleDestination(path: string): string {
   if (/^\/console\/intelligence\/behaviors(?:[/?#]|$)/.test(path)) return '/projects';
   if (/^\/console\/capabilities\/skills(?:[/?#]|$)/.test(path)) return consolePath('intelligence', 'catalog');
   if (/^\/console\/system\/secrets(?:[/?#]|$)/.test(path)) return '/projects';
+  if (/^\/console\/system\/usage(?:[/?#]|$)/.test(path)) return projectsHubPath('usage');
+  if (/^\/console\/system\/transcription(?:[/?#]|$)/.test(path)) return personalSettingsPath('transcription');
+  if (/^\/console\/system\/execution(?:[/?#]|$)/.test(path)) return personalSettingsPath('execution');
   return path;
 }

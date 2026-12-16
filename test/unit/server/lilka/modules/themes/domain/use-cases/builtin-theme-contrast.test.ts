@@ -1,9 +1,6 @@
 import { expect, it } from 'bun:test';
 import { DefaultAppearanceThemeData } from '@/server/lilka/themes/outbound/seed/default-appearance-theme.data';
-import { SolarizedAppearanceThemeData } from '@/server/lilka/themes/outbound/seed/lilka-dark-appearance-theme.data';
 import { LilkaDarkAppearanceThemeData } from '@/server/lilka/themes/outbound/seed/lilka-dark-theme.data';
-import { LilkaLightAppearanceThemeData } from '@/server/lilka/themes/outbound/seed/lilka-light-appearance-theme.data';
-import { LilkaMediumLightAppearanceThemeData } from '@/server/lilka/themes/outbound/seed/lilka-medium-light-appearance-theme.data';
 
 function luminance(hex: string) {
   return [1, 3, 5]
@@ -11,13 +8,7 @@ function luminance(hex: string) {
     .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
     .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
 }
-for (const source of [
-  new DefaultAppearanceThemeData(),
-  new LilkaDarkAppearanceThemeData(),
-  new SolarizedAppearanceThemeData(),
-  new LilkaLightAppearanceThemeData(),
-  new LilkaMediumLightAppearanceThemeData(),
-]) {
+for (const source of [new DefaultAppearanceThemeData(), new LilkaDarkAppearanceThemeData()]) {
   it(`${source.name} keeps small conversation text and semantic states at 4.5:1 on reading surfaces`, () => {
     const tokens = source.create().tokens!;
     const failures: string[] = [];

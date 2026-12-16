@@ -71,10 +71,6 @@ it('activates capture using the actual USER engine extraction agency and model o
     await expect(activate()).rejects.toThrow('disabled');
     expect(saved).toBe(1);
     await db.query('UPDATE memory_engine_bindings SET payload=? WHERE scope=?', [JSON.stringify(effective.binding), `user:${principal}`]);
-    await db.query('INSERT INTO memory_engine_imports VALUES (?,?)', [`user:${principal}`, JSON.stringify({ state: 'pending-review' })]);
-    await expect(activate()).rejects.toThrow('import requires review');
-    expect(saved).toBe(1);
-    await db.query('DELETE FROM memory_engine_imports');
     const preview = migration.preview.bind(migration);
     migration.preview = async () => ({ pending: true }) as any;
     await expect(activate()).rejects.toThrow('migration requires resolution');

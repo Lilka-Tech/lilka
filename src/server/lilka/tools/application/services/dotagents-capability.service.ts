@@ -1,3 +1,4 @@
+import { isAbsolute, resolve } from 'node:path';
 import { ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import cron from 'node-cron';
@@ -27,6 +28,7 @@ import { ConversationEntity } from '@/server/lilka/conversations/domain/entities
 import { QueryGoalUseCase } from '@/server/lilka/goals/domain/use-cases/query-goal.use-case';
 import { UpdateGoalStatusUseCase } from '@/server/lilka/goals/domain/use-cases/update-goal-status.use-case';
 import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
+import { DotAgentsHookLoaderService } from '@/server/lilka/hooks/application/services/dotagents-hook-loader.service';
 import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
 import {
@@ -90,7 +92,9 @@ import { QueryProjectsUseCase } from '@/server/lilka/projects/domain/use-cases/q
 import { UnlinkAgencyFromProjectUseCase } from '@/server/lilka/projects/domain/use-cases/unlink-agency-from-project.use-case';
 import { UnlinkAgentFromProjectUseCase } from '@/server/lilka/projects/domain/use-cases/unlink-agent-from-project.use-case';
 import { UpdateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/update-project.use-case';
+import { RemoteGitBranchService } from '@/server/lilka/projects/remote-branches/domain/services/remote-git-branch.service';
 import { QueryProvidersUseCase } from '@/server/lilka/providers/domain/use-cases/query-providers.use-case';
+import { LocalSecretVaultService } from '@/server/lilka/secrets/domain/services/local-secret-vault.service';
 import { SkillGroupService } from '@/server/lilka/skills/domain/services/skill-group.service';
 import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
 import { DeleteSkillWithFileUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill-with-file.use-case';
@@ -273,6 +277,9 @@ export class DotAgentsCapabilityService {
     private readonly dotAgentsScope: DotAgentsMemoryScopeService,
     private readonly dotAgentsFiles: DotAgentsMemoryFilesService,
     @Optional() private readonly curationSources?: CurationSourceAccessService,
+    @Optional() private readonly remoteGitBranches?: RemoteGitBranchService,
+    @Optional() private readonly localSecretVault?: LocalSecretVaultService,
+    @Optional() private readonly dotAgentsHooks?: DotAgentsHookLoaderService,
   ) {}
 
   build(capabilities: string[], scope?: ToolExecutionScope): Record<string, unknown> {
@@ -286,9 +293,43 @@ export class DotAgentsCapabilityService {
       };
     }
     if (granted.has('workspace')) {
+      const resolveWorkspacePath = async (inputPath: string): Promise<{ resolved: string; root: string | undefined }> => {
+        const activeRoot =
+          (await scope?.resolveWorkspaceRoot?.()) ?? (await this.remoteGitBranches?.resolveActiveCheckoutPath(scope)) ?? scope?.workspacePath ?? undefined;
+        if (!activeRoot || isAbsolute(inputPath) || inputPath === '~' || inputPath.startsWith('~/')) {
+          return { resolved: inputPath, root: activeRoot };
+        }
+        return { resolved: resolve(activeRoot, inputPath), root: activeRoot };
+      };
       api.workspace = {
-        validateRead: (path: string) => this.fileValidator.validatePath(path),
-        validateWrite: (path: string) => this.fileValidator.validateWritablePath(path),
+        validateRead: async (path: string) => {
+          const { resolved, root } = await resolveWorkspacePath(path);
+          return this.fileValidator.validatePath(resolved, root);
+        },
+        validateWrite: async (path: string) => {
+          const { resolved, root } = await resolveWorkspacePath(path);
+          return this.fileValidator.validateWritablePath(resolved, root);
+        },
+      };
+    }
+    if (granted.has('git_workspace')) {
+      const requireGitWorkspace = () => {
+        if (!this.remoteGitBranches) throw new Error('Git workspace service is unavailable.');
+        return this.remoteGitBranches;
+      };
+      api.git_workspace = {
+        listBranches: (input: Record<string, unknown>) => requireGitWorkspace().listBranches(scope, input as never),
+        useBranch: (input: Record<string, unknown>) => requireGitWorkspace().useBranch(scope, input as never),
+        branchStatus: (input: Record<string, unknown>) => requireGitWorkspace().getStatus(scope, input as never),
+        syncBranch: (input: Record<string, unknown>) => requireGitWorkspace().syncBranch(scope, input as never),
+        publishBranch: (input: Record<string, unknown>) => requireGitWorkspace().publishBranch(scope, input as never),
+        readFile: (input: Record<string, unknown>) => requireGitWorkspace().readFile(scope, input as never),
+        writeFile: (input: Record<string, unknown>) => requireGitWorkspace().writeFile(scope, input as never),
+        editFile: (input: Record<string, unknown>) => requireGitWorkspace().editFile(scope, input as never),
+        deleteFile: (input: Record<string, unknown>) => requireGitWorkspace().deleteFile(scope, input as never),
+        listFiles: (input: Record<string, unknown>) => requireGitWorkspace().listFiles(scope, input as never),
+        searchCode: (input: Record<string, unknown>) => requireGitWorkspace().searchCode(scope, input as never),
+        runCommand: (input: Record<string, unknown>, abortSignal?: AbortSignal) => requireGitWorkspace().runCommand(scope, input as never, abortSignal),
       };
     }
     if (granted.has('office')) {
@@ -534,6 +575,36 @@ export class DotAgentsCapabilityService {
         },
       };
     }
+    if (granted.has('secrets_status')) {
+      api.secrets_status = {
+        inspect: async (input: { scope?: 'project' | 'user'; projectId?: string | null; keys?: string[] }) => {
+          const projectId = input.projectId ?? scope?.projectId ?? null;
+          const effectiveScope = input.scope === 'user' || !projectId ? 'user' : 'project';
+          const requested = Array.isArray(input.keys)
+            ? [...new Set(input.keys.filter((key): key is string => typeof key === 'string' && key.trim().length > 0).map((key) => key.trim()))]
+            : [];
+          if (effectiveScope === 'project' && this.localSecretVault && projectId) {
+            const principalId = await this.localSecretVault.resolvePrincipalId();
+            const info = await this.localSecretVault.getProjectEnvInfo(principalId, projectId);
+            const configured = new Set(info.configuredKeys);
+            return {
+              scope: 'project' as const,
+              targetPath: info.targetEnvPath,
+              alreadyConfigured: requested.length > 0 ? requested.filter((key) => configured.has(key)) : info.configuredKeys,
+              missing: requested.filter((key) => !configured.has(key)),
+            };
+          }
+          const userNames = this.localSecretVault ? await this.localSecretVault.listUserEnvSecretNames() : [];
+          const configured = new Set(userNames);
+          return {
+            scope: 'user' as const,
+            targetPath: this.localSecretVault?.getUserEnvPath() ?? '~/.agents/.env',
+            alreadyConfigured: requested.length > 0 ? requested.filter((key) => configured.has(key)) : userNames,
+            missing: requested.filter((key) => !configured.has(key)),
+          };
+        },
+      };
+    }
     if (granted.has('subagents')) api.subagents = this.subagentCapability.build(scope);
     if (granted.has('code_mode')) api.code_mode = this.codeModeCapability.build(scope);
     if (granted.has('agents')) api.agents = this.agentCapability.build();
@@ -655,6 +726,11 @@ export class DotAgentsCapabilityService {
     if (granted.has('hooks')) {
       api.hooks = {
         execute: (name: string, input: Record<string, unknown>, projectId: string) => this.executeHookTool(name, input, projectId),
+      };
+    }
+    if (granted.has('hook_packs')) {
+      api.hook_packs = {
+        execute: (name: string, input: Record<string, unknown>, projectId: string | null) => this.executeHookPackTool(name, input, projectId),
       };
     }
     if (granted.has('memory_engine')) {
@@ -1080,6 +1156,94 @@ export class DotAgentsCapabilityService {
       .find((candidate) => candidate.kind === 'transform' && candidate.config.kind === 'transform' && candidate.config.transform.id === 'compression');
     if (!action || action.config.kind !== 'transform') throw new NotFoundException('HOOK_COMPRESSION_NOT_CONFIGURED');
     return action as HookActionEntity & { config: Extract<HookActionEntity['config'], { kind: 'transform' }> };
+  }
+
+  private async executeHookPackTool(name: string, input: Record<string, unknown>, projectId: string | null): Promise<unknown> {
+    if (!this.dotAgentsHooks) throw new Error('HOOK_PACK_SERVICE_UNAVAILABLE');
+    const resolveScope = (raw: unknown): 'project' | 'user' => (raw === 'user' ? 'user' : 'project');
+    switch (name) {
+      case 'list_hook_packs':
+        return this.dotAgentsHooks.listPacks(projectId);
+      case 'create_hook_pack': {
+        const scope = resolveScope(input.scope);
+        return this.dotAgentsHooks.createHookPack({
+          scope,
+          projectId: scope === 'project' ? projectId : null,
+          packSlug: String(input.packSlug ?? ''),
+          name: typeof input.name === 'string' ? input.name : undefined,
+          description: typeof input.description === 'string' ? input.description : undefined,
+        });
+      }
+      case 'save_hook_pack_source': {
+        const scope = resolveScope(input.scope);
+        return this.dotAgentsHooks.saveHookPackSource({
+          scope,
+          projectId: scope === 'project' ? projectId : null,
+          packSlug: String(input.packSlug ?? ''),
+          source: String(input.source ?? ''),
+        });
+      }
+      case 'save_pack_hook': {
+        const scope = resolveScope(input.scope);
+        return this.dotAgentsHooks.savePackHookSource({
+          scope,
+          projectId: scope === 'project' ? projectId : null,
+          packSlug: String(input.packSlug ?? ''),
+          slug: String(input.slug ?? ''),
+          source: String(input.source ?? ''),
+        });
+      }
+      case 'toggle_pack_hook': {
+        const scope = resolveScope(input.scope);
+        return this.dotAgentsHooks.setPackHookEnabled({
+          scope,
+          projectId: scope === 'project' ? projectId : null,
+          packSlug: String(input.packSlug ?? ''),
+          slug: String(input.slug ?? ''),
+          enabled: Boolean(input.enabled),
+        });
+      }
+      case 'delete_pack_hook': {
+        const scope = resolveScope(input.scope);
+        await this.dotAgentsHooks.deletePackHook({
+          scope,
+          projectId: scope === 'project' ? projectId : null,
+          packSlug: String(input.packSlug ?? ''),
+          slug: String(input.slug ?? ''),
+        });
+        return { deleted: true, scope, packSlug: String(input.packSlug ?? ''), slug: String(input.slug ?? '') };
+      }
+      case 'link_global_hook_pack': {
+        if (!projectId) throw new Error('Linking a global hook pack requires an active project');
+        return this.dotAgentsHooks.linkGlobalHookPack({
+          projectId,
+          packSlug: String(input.packSlug ?? ''),
+        });
+      }
+      case 'delete_hook_pack': {
+        const scope = resolveScope(input.scope);
+        await this.dotAgentsHooks.deleteHookPack({
+          scope,
+          projectId: scope === 'project' ? projectId : null,
+          packSlug: String(input.packSlug ?? ''),
+        });
+        return { deleted: true, scope, packSlug: String(input.packSlug ?? '') };
+      }
+      case 'get_agent_hook_pack':
+        return this.dotAgentsHooks.readAgentBindings({
+          projectId,
+          agentName: String(input.agentName ?? ''),
+        });
+      case 'set_agent_hook_pack':
+        return this.dotAgentsHooks.writeAgentBindings({
+          projectId,
+          agentName: String(input.agentName ?? ''),
+          ...(input.hookPack !== undefined ? { hookPack: input.hookPack === null ? null : String(input.hookPack) } : {}),
+          ...(input.supportModel !== undefined ? { supportModel: input.supportModel === null ? null : String(input.supportModel) } : {}),
+        });
+      default:
+        throw new Error(`Unknown hook pack tool: ${name}`);
+    }
   }
 
   private async executeHookTool(name: string, input: Record<string, unknown>, projectId: string): Promise<unknown> {

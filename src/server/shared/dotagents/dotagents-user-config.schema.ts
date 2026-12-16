@@ -106,11 +106,22 @@ export function parseEnvFile(source: string): Map<string, string> {
   for (const line of source.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('#')) continue;
-    const separator = trimmed.indexOf('=');
+    const normalized = trimmed.startsWith('export ') ? trimmed.slice('export '.length).trim() : trimmed;
+    const separator = normalized.indexOf('=');
     if (separator <= 0) continue;
-    const key = trimmed.slice(0, separator).trim();
-    let value = trimmed.slice(separator + 1).trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
+    const key = normalized.slice(0, separator).trim();
+    if (!key) continue;
+    let value = normalized.slice(separator + 1).trim();
+    if (value.startsWith('"') && value.endsWith('"') && value.length >= 2) {
+      try {
+        const parsed = JSON.parse(value);
+        value = typeof parsed === 'string' ? parsed : value.slice(1, -1);
+      } catch {
+        value = value.slice(1, -1);
+      }
+    } else if (value.startsWith("'") && value.endsWith("'") && value.length >= 2) {
+      value = value.slice(1, -1);
+    }
     values.set(key, value);
   }
   return values;
@@ -119,11 +130,11 @@ export function parseEnvFile(source: string): Map<string, string> {
 /** Upserts keys in place, preserving comments and unrelated lines. */
 export function upsertEnvFile(source: string, entries: Record<string, string>): string {
   const remaining = new Map(Object.entries(entries));
-  const lines = source.split(/\r?\n/);
+  const lines = source ? source.split(/\r?\n/) : [];
   const next = lines.map((line) => {
-    const match = /^(\s*)([A-Za-z_][A-Za-z0-9_]*)(\s*)=/.exec(line);
+    const match = /^(\s*(?:export\s+)?)([^=\r\n#]+?)(\s*)=/.exec(line);
     if (!match) return line;
-    const key = match[2];
+    const key = match[2].trim();
     if (!remaining.has(key)) return line;
     const value = remaining.get(key) ?? '';
     remaining.delete(key);
@@ -131,19 +142,20 @@ export function upsertEnvFile(source: string, entries: Record<string, string>): 
   });
   let output = next.join('\n').replace(/\s*$/, '');
   for (const [key, value] of remaining) output += `${output ? '\n' : ''}${key}=${quoteEnvValue(value)}`;
-  return `${output}\n`;
+  return output ? `${output}\n` : '';
 }
 
 export function removeEnvKeys(source: string, keys: string[]): string {
   const removed = new Set(keys);
-  return `${source
+  const filtered = source
     .split(/\r?\n/)
     .filter((line) => {
-      const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
-      return !match || !removed.has(match[1]);
+      const match = /^\s*(?:export\s+)?([^=\r\n#]+?)\s*=/.exec(line);
+      return !match || !removed.has(match[1].trim());
     })
     .join('\n')
-    .replace(/\s*$/, '')}\n`;
+    .replace(/\s*$/, '');
+  return filtered ? `${filtered}\n` : '';
 }
 
 export function envExampleFrom(source: string): string {

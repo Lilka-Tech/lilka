@@ -1,0 +1,289 @@
+/* =========================================================================
+   Agent UI Bridge — connects AI Elements, streamdown, and AgentPrism
+   directly to Lilka's canonical --lk-* design tokens.
+   Zero hardcoded colors: adapts automatically to light, dark, custom themes,
+   BackgroundCanvas translucency, and ConversationReadabilityContext.
+   ========================================================================= */
+
+:root {
+  --agent-ui-bg: var(--lk-bg-solid);
+  --agent-ui-surface: var(--lk-panel-solid);
+  --agent-ui-surface-muted: var(--lk-bg-2-solid);
+  --agent-ui-surface-subtle: var(--lk-bg-3-solid);
+  --agent-ui-border: var(--lk-border);
+  --agent-ui-border-strong: var(--lk-border-strong);
+  --agent-ui-fg: var(--lk-fg);
+  --agent-ui-fg-2: var(--lk-fg-2);
+  --agent-ui-fg-3: var(--lk-fg-3);
+  --agent-ui-fg-4: var(--lk-fg-4);
+  --agent-ui-accent: var(--lk-accent);
+  --agent-ui-accent-soft: var(--lk-accent-soft);
+  --agent-ui-ok: var(--lk-ok);
+  --agent-ui-ok-soft: var(--lk-ok-soft);
+  --agent-ui-run: var(--lk-run);
+  --agent-ui-run-soft: var(--lk-run-soft);
+  --agent-ui-err: var(--lk-err);
+  --agent-ui-err-soft: var(--lk-err-soft);
+  --agent-ui-info: var(--lk-info);
+  --agent-ui-info-soft: var(--lk-info-soft);
+  --agent-ui-radius-sm: var(--lk-r-xs);
+  --agent-ui-radius-md: var(--lk-r-sm);
+  --agent-ui-radius-lg: var(--lk-r-md);
+  --agent-ui-font-sans: var(--lk-ff);
+  --agent-ui-font-mono: var(--lk-ff-mono);
+}
+
+/* Streamdown prose alignment with Lilka chat typography and readability scale */
+.lk-streamdown {
+  color: var(--lk-fg);
+  font-family: var(--lk-ff);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.lk-streamdown > :first-child {
+  margin-top: 0;
+}
+
+.lk-streamdown > :last-child {
+  margin-bottom: 0;
+}
+
+.lk-streamdown p {
+  margin: 0 0 0.65em;
+}
+
+.lk-streamdown h1,
+.lk-streamdown h2,
+.lk-streamdown h3,
+.lk-streamdown h4 {
+  color: var(--lk-fg);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  margin: 1em 0 0.45em;
+}
+
+.lk-streamdown h1 {
+  font-size: 1.35em;
+}
+
+.lk-streamdown h2 {
+  font-size: 1.18em;
+}
+
+.lk-streamdown h3 {
+  font-size: 1.05em;
+}
+
+.lk-streamdown ul,
+.lk-streamdown ol {
+  margin: 0.4em 0 0.65em;
+  padding-left: 1.45em;
+}
+
+.lk-streamdown ul {
+  list-style: disc;
+}
+
+.lk-streamdown ol {
+  list-style: decimal;
+}
+
+.lk-streamdown li {
+  margin: 0.2em 0;
+}
+
+.lk-streamdown blockquote {
+  margin: 0.65em 0;
+  padding: 0.25em 0.85em;
+  border-left: 2px solid var(--lk-border-strong);
+  color: var(--lk-fg-2);
+}
+
+.lk-streamdown hr {
+  border: 0;
+  border-top: 1px solid var(--lk-divider);
+  margin: 0.9em 0;
+}
+
+.lk-streamdown a {
+  color: var(--lk-info);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.lk-streamdown code {
+  font-family: var(--lk-ff-mono);
+  font-size: 0.88em;
+}
+
+.lk-streamdown :not(pre) > code {
+  background: var(--lk-bg-3-solid);
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-xs);
+  padding: 0.08em 0.35em;
+  color: var(--lk-fg);
+}
+
+.lk-streamdown pre {
+  margin: 0.65em 0;
+  padding: 0.75em 0.9em;
+  border-radius: var(--lk-r-sm);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2-solid);
+  overflow-x: auto;
+  font-family: var(--lk-ff-mono);
+  font-size: 0.86em;
+  line-height: 1.5;
+}
+
+.lk-streamdown table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75em 0;
+  font-size: 0.92em;
+}
+
+.lk-streamdown th,
+.lk-streamdown td {
+  border: 1px solid var(--lk-border);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.lk-streamdown th {
+  background: var(--lk-bg-2-solid);
+  color: var(--lk-fg);
+  font-weight: 600;
+}
+
+/* Streamdown structured code blocks & tables: prevent icon overlap and align cleanly with --lk-* tokens */
+.lk-streamdown [data-streamdown="code-block"] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin: 0.75em 0;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md);
+  background: var(--lk-bg-2-solid);
+  overflow: hidden;
+  padding: 0;
+  gap: 0;
+}
+
+.lk-streamdown [data-streamdown="code-block-header"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg-3-solid);
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff-mono);
+  font-size: 11px;
+}
+
+.lk-streamdown [data-streamdown="code-block-actions"] {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  margin-left: auto;
+}
+
+.lk-streamdown [data-streamdown="code-block-actions"] button,
+.lk-streamdown [data-streamdown="table-wrapper"] button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lk-r-xs);
+  background: transparent;
+  color: var(--lk-fg-3);
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.lk-streamdown [data-streamdown="code-block-actions"] button:hover,
+.lk-streamdown [data-streamdown="table-wrapper"] button:hover {
+  background: var(--lk-bg-2-solid);
+  color: var(--lk-fg);
+}
+
+.lk-streamdown [data-streamdown="code-block-body"] {
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--lk-bg-2-solid);
+  overflow-x: auto;
+}
+
+.lk-streamdown [data-streamdown="code-block-body"] pre {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.lk-streamdown [data-streamdown="table-wrapper"] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0.75em 0;
+  border: 0;
+  padding: 0;
+}
+
+.lk-streamdown [data-streamdown="table-wrapper"] > div:first-child:has(button) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 0 2px;
+}
+
+.lk-streamdown [data-streamdown="table-wrapper"] table {
+  margin: 0;
+}
+
+@keyframes lk-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.lk-ai-shimmer {
+  background: linear-gradient(90deg, var(--lk-fg-3) 25%, var(--lk-fg) 50%, var(--lk-fg-3) 75%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: lk-shimmer 2.1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lk-ai-shimmer {
+    animation: none;
+    background: none;
+    color: var(--lk-fg-2);
+  }
+}

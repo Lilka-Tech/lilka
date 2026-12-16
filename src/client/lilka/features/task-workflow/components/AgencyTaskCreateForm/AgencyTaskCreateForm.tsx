@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useEffect, useId, useMemo, useState } from 'react';
+import { type ReactNode, type RefObject, useId, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { type AttachmentItem, AttachmentPicker } from '@/client/lilka/components/molecules/AttachmentPicker';
@@ -92,32 +92,7 @@ function AgencyTaskCreateFormContent({
   const [targetStepId, setTargetStepId] = useState('');
   const [startStepId, setStartStepId] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
-  const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery(
-    { projectId: projectId ?? '00000000-0000-0000-0000-000000000000' },
-    { enabled: Boolean(projectId), staleTime: 5_000 },
-  ).data;
-  const [workspacePaths, setWorkspacePaths] = useState<Record<string, string>>({});
-  const [isolatedWorkspace, setIsolatedWorkspace] = useState(false);
-  const [workspaceAdvancedOpen, setWorkspaceAdvancedOpen] = useState(false);
   const [taskAdvancedOpen, setTaskAdvancedOpen] = useState(false);
-
-  useEffect(() => {
-    if (!worktrees?.repositories.length) return;
-    setWorkspacePaths((current) =>
-      Object.fromEntries(
-        worktrees.repositories.map((repository) => [
-          repository.repositoryPath,
-          current[repository.repositoryPath] ??
-            `__new__:${
-              worktrees.selection?.members.find((member) => member.repositoryPath === repository.repositoryPath)?.branch ??
-              repository.worktrees.find((entry) => entry.isMain)?.branch ??
-              repository.branches[0] ??
-              ''
-            }`,
-        ]),
-      ),
-    );
-  }, [worktrees]);
 
   const createTask = trpc.taskRouter.createTask.useMutation({
     onSuccess: (task, variables) => {
@@ -135,8 +110,6 @@ function AgencyTaskCreateFormContent({
       setDependsOnTaskId('');
       setTargetStepId('');
       setStartStepId('');
-      setIsolatedWorkspace(false);
-      setWorkspaceAdvancedOpen(false);
       setTaskAdvancedOpen(false);
       setLocalError(null);
     },
@@ -180,11 +153,6 @@ function AgencyTaskCreateFormContent({
     if (isInlineDock && autoStart && onLaunchAnimation) {
       onLaunchAnimation(input);
     }
-    const baseBranches = worktrees?.repositories.reduce<Record<string, string>>((result, repository) => {
-      const value = workspacePaths[repository.repositoryPath] ?? '';
-      if (value.startsWith('__new__:')) result[repository.repositoryPath] = value.slice('__new__:'.length);
-      return result;
-    }, {});
     const platformAuth = options.executionVenue === 'local' ? undefined : cloudEnabled ? await resolvePlatformAuth(getAccessToken) : undefined;
     createTask.mutate({
       type: TaskType.AGENCY,
@@ -199,7 +167,7 @@ function AgencyTaskCreateFormContent({
       dependsOnTaskId: startMode === 'dependency' ? dependsOnTaskId : undefined,
       targetStepId: startMode === 'dependency' && targetStepId ? targetStepId : undefined,
       startStepId: startStepId || undefined,
-      workspace: projectId ? (isolatedWorkspace ? { mode: 'isolated' as const, baseBranches } : { mode: 'current' as const }) : undefined,
+      workspace: projectId ? { mode: 'current' as const } : undefined,
       executionVenue: options.executionVenue,
       platformAuth,
       ...options,
@@ -357,47 +325,6 @@ function AgencyTaskCreateFormContent({
           )}
           <Inline gap={8} align="center" wrap>
             <AttachmentPicker filesOnly disabled={controlsDisabled} onAttachmentsSelected={(next) => setAttachments((current) => [...current, ...next])} />
-            {worktrees?.repositories.length ? (
-              <button
-                type="button"
-                role="switch"
-                aria-checked={isolatedWorkspace}
-                disabled={controlsDisabled}
-                onClick={() => setIsolatedWorkspace((value) => !value)}
-                className={styles.worktreeSwitch}
-                data-checked={isolatedWorkspace}
-                data-disabled={controlsDisabled}
-              >
-                <Icon name="Git" size="sm" className={styles.icon13} />
-                <span>{uiText('components.separate.worktree.25fb9a')}</span>
-                <span aria-hidden className={styles.switchTrack} data-checked={isolatedWorkspace}>
-                  <span className={styles.switchKnob} />
-                </span>
-              </button>
-            ) : null}
-            {isolatedWorkspace
-              ? worktrees?.repositories.map((repository) => (
-                  <label key={repository.repositoryPath} title={repository.repositoryRelativePath} className={styles.branchLabel}>
-                    {worktrees.repositories.length > 1 ? (
-                      <Text as="span" size={10} tone="muted" className={styles.branchName}>
-                        {repository.repositoryRelativePath}
-                      </Text>
-                    ) : null}
-                    <select
-                      className={`lk-select lk-control-compact ${styles.branchSelect}`}
-                      aria-label={`${uiText('chat.worktreeBaseTitle')} · ${repository.repositoryRelativePath}`}
-                      value={(workspacePaths[repository.repositoryPath] ?? '').replace(/^__new__:/, '')}
-                      onChange={(event) => setWorkspacePaths((current) => ({ ...current, [repository.repositoryPath]: `__new__:${event.target.value}` }))}
-                    >
-                      {repository.branches.map((branch) => (
-                        <option key={branch} value={branch}>
-                          {branch}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ))
-              : null}
           </Inline>
           <div className={styles.advancedSection}>
             <button type="button" aria-expanded={taskAdvancedOpen} onClick={() => setTaskAdvancedOpen((value) => !value)} className={styles.advancedToggle}>
@@ -486,58 +413,6 @@ function AgencyTaskCreateFormContent({
           initialStepHelpId={initialStepHelpId}
         />
       )}
-
-      {!sidebarDock && worktrees?.repositories.length ? (
-        <div className={styles.worktreeCard} data-checked={isolatedWorkspace}>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isolatedWorkspace}
-            disabled={controlsDisabled}
-            onClick={() => setIsolatedWorkspace((value) => !value)}
-            className={styles.worktreeToggle}
-            data-disabled={controlsDisabled}
-          >
-            <Icon name="Git" size="sm" className={styles.worktreeIcon} data-checked={isolatedWorkspace} />
-            <span className={styles.worktreeLabel}>
-              <strong className={styles.worktreeLabelTitle}>{uiText('components.separate.worktree.25fb9a')}</strong>
-              <span className={styles.worktreeLabelHint}>
-                {isolatedWorkspace
-                  ? uiText('task-workflow.creates.isolated.worktree.short')
-                  : uiText('task-workflow.uses.the.project.s.current.workspace.b4f684')}
-              </span>
-            </span>
-            <span aria-hidden className={styles.worktreeTrack} data-checked={isolatedWorkspace}>
-              <span className={styles.worktreeKnob} />
-            </span>
-          </button>
-          {isolatedWorkspace ? (
-            <>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setWorkspaceAdvancedOpen((value) => !value)}>
-                {workspaceAdvancedOpen ? uiText('task-workflow.hide.bases.e18a86') : uiText('task-workflow.advanced.edit.bases.53a3c8')}
-              </Button>
-              {workspaceAdvancedOpen
-                ? worktrees.repositories.map((repository) => (
-                    <Text as="label" key={repository.repositoryPath} size={11} className={styles.workspaceRow}>
-                      <span>{repository.repositoryRelativePath}</span>
-                      <select
-                        className="lk-select lk-control-compact"
-                        value={(workspacePaths[repository.repositoryPath] ?? '').replace(/^__new__:/, '')}
-                        onChange={(event) => setWorkspacePaths((current) => ({ ...current, [repository.repositoryPath]: `__new__:${event.target.value}` }))}
-                      >
-                        {repository.branches.map((branch) => (
-                          <option key={branch} value={branch}>
-                            {branch}
-                          </option>
-                        ))}
-                      </select>
-                    </Text>
-                  ))
-                : null}
-            </>
-          ) : null}
-        </div>
-      ) : null}
 
       {sidebarDock && (
         <Stack gap={8}>

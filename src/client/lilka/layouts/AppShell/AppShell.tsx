@@ -89,6 +89,7 @@ function resolveActiveMode(pathname: string, search: string): AppMode | null {
     if (view === 'settings') return 'settings';
     if (view === 'notifications') return 'inbox';
     if (view === 'marketplace') return 'marketplace';
+    if (view === 'usage') return 'usage';
     if (view === 'console') return 'console';
     return 'projects';
   }
@@ -104,6 +105,9 @@ function LegacySettingsRedirect() {
 
 function LegacyConsoleRedirect() {
   const { section } = useParams<{ section?: string }>();
+  if (section === 'usage') return <Navigate to={projectsHubPath('usage')} replace />;
+  if (section === 'transcription') return <Navigate to={personalSettingsPath('transcription')} replace />;
+  if (section === 'execution') return <Navigate to={personalSettingsPath('execution')} replace />;
   const target = isConsoleSectionId(section) ? projectsHubPath('console', section) : projectsHubPath('console');
   return <Navigate to={target} replace />;
 }
@@ -130,6 +134,7 @@ function ModeRouteSync() {
       usage: uiText('components.usage.and.costs.5fc88f'),
       settings: uiText('chat.settings.cfe85a'),
       account: uiText('components.account.4d0751'),
+      lilkagent: uiText('settings.lilkagent.nav'),
     };
     document.title = `${titles[section] ?? section.replaceAll('-', ' ')} · Lilka`;
   }, [location.pathname, location.search]);
@@ -221,6 +226,7 @@ function AppShellRoutes() {
               {/* Console now lives inside the projects hub (?view=console). Old routes redirect. */}
               <Route path="/console/:category/:section" element={<LegacyConsoleRedirect />} />
               <Route path="/console/*" element={<Navigate to={projectsHubPath('console')} replace />} />
+              <Route path="/usage/*" element={<Navigate to={projectsHubPath('usage')} replace />} />
               <Route path="/settings/:section" element={<LegacySettingsRedirect />} />
               <Route path="/settings" element={<Navigate to={personalSettingsPath('account')} replace />} />
               <Route

@@ -70,20 +70,20 @@ const listStyle: CSSProperties = {
   flex: 1,
   overflowY: 'auto',
   overflowX: 'hidden',
-  padding: '8px 10px 14px',
+  padding: '8px 8px 12px',
   display: 'flex',
   flexDirection: 'column',
-  gap: 4,
+  gap: 2,
 };
 
 const itemStyle: CSSProperties = {
   width: '100%',
   border: '1px solid transparent',
-  borderRadius: 8,
-  padding: '10px 12px',
+  borderRadius: 7,
+  padding: '8px 10px',
   display: 'flex',
   alignItems: 'center',
-  gap: 12,
+  gap: 10,
   cursor: 'pointer',
   textAlign: 'left',
   fontFamily: 'var(--lk-ff)',
@@ -103,9 +103,9 @@ const _itemHoverStyle: CSSProperties = {
 };
 
 const itemNameStyle: CSSProperties = {
-  fontSize: 13,
-  fontWeight: 600,
-  lineHeight: 1.35,
+  fontSize: 12.5,
+  fontWeight: 500,
+  lineHeight: 1.3,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
@@ -114,12 +114,12 @@ const itemNameStyle: CSSProperties = {
 };
 
 const countBadgeStyle: CSSProperties = {
-  fontSize: 11,
+  fontSize: 10.5,
   fontWeight: 600,
   color: 'var(--lk-fg-3)',
   background: 'var(--lk-bg-2)',
-  borderRadius: 5,
-  padding: '2px 7px',
+  borderRadius: 999,
+  padding: '1px 6px',
   flexShrink: 0,
 };
 
@@ -134,13 +134,14 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
   const projectId = scope?.projectId ?? '';
   const { conversations } = useProjectConversations(projectId);
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 10_000 });
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
+  const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
+  const agenciesQuery = trpc.lineRouter.queryLinesByProject.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
   const recordingsQuery = trpc.recordingRouter.listByProject.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 10_000 });
   const skillsQuery = trpc.skillRouter.querySkills.useQuery(
     { metadataOnly: true, projectId, includeGlobal: false, includeReadOnly: true },
     { enabled: Boolean(projectId), staleTime: 10_000 },
   );
+  const hookPacksQuery = trpc.hookConfigurationRouter.listDotAgentsHookPacks.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
 
   const categoryConfig = HARNESS_CATEGORIES.find((c) => c.id === activeCategory) ?? HARNESS_CATEGORIES[0];
   const allSections = getSectionsForCategory(activeCategory);
@@ -150,21 +151,16 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
   }, [allSections]);
 
   const counts = useMemo(() => {
-    const linkedAgents = scope?.linkedAgents?.length ?? 0;
-    const linkedAgencies = scope?.linkedAgencies?.length ?? 0;
-    const workshopAgents = (agentsQuery.data ?? []).filter((a) => a.scopeProjectId === projectId).length;
-    const workshopAgencies = (agenciesQuery.data ?? []).filter((a) => a.projectId === projectId).length;
-    const workshopCommands = commandsQuery.data?.length ?? 0;
+    const projectAgents = (agentsQuery.data ?? []).filter((a) => a.type !== 'system').length;
+    const projectAgencies = (agenciesQuery.data ?? []).length;
     return {
-      agents: linkedAgents,
-      agencies: linkedAgencies,
+      agents: projectAgents || (scope?.linkedAgents?.length ?? 0),
+      lines: projectAgencies || (scope?.linkedAgencies?.length ?? 0),
       conversations: conversations.length,
       commands: commandsQuery.data?.length ?? 0,
       recordings: recordingsQuery.data?.length ?? 0,
       skills: skillsQuery.data?.length ?? 0,
-      'workshop-agents': workshopAgents,
-      'workshop-agencies': workshopAgencies,
-      'workshop-commands': workshopCommands,
+      hooks: hookPacksQuery.data?.packs.length ?? 0,
     } as Record<string, number>;
   }, [
     scope?.linkedAgents?.length,
@@ -173,9 +169,9 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
     commandsQuery.data?.length,
     recordingsQuery.data?.length,
     skillsQuery.data?.length,
+    hookPacksQuery.data?.packs.length,
     agentsQuery.data,
     agenciesQuery.data,
-    projectId,
   ]);
 
   return (
@@ -218,8 +214,8 @@ function SectionListItem({ section, isActive, count, onSelect }: { section: Harn
       style={{ ...itemStyle, padding: undefined, border: undefined, background: undefined, boxShadow: undefined }}
       className={`${styles.sectionItem} ${isActive ? styles.sectionItemActive : ''}`}
     >
-      <Icon name={section.icon as IconName} size="md" style={{ color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
-      <span style={itemNameStyle}>{section.label}</span>
+      <Icon name={section.icon as IconName} size="sm" style={{ color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
+      <span style={{ ...itemNameStyle, fontWeight: isActive ? 600 : 500 }}>{section.label}</span>
       {count !== undefined && count > 0 && <span style={countBadgeStyle}>{count}</span>}
     </button>
   );

@@ -1,4 +1,4 @@
-import { projectAgenciesPath, projectAgencyTaskPath } from '@/client/lilka/lib/projectWorkspaceStorage';
+import { projectLinesPath, projectLineTaskPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 
 type Metadata = Record<string, unknown> | null | undefined;
 type TaskDestination = { projectId?: string | null; agencyId?: string | null };
@@ -30,5 +30,5 @@ export async function resolveAgencyNotificationDestination(
   }
   projectId ??= lookup.lastProject();
   if (!projectId || !agencyId) return '/projects';
-  return taskId ? projectAgencyTaskPath(projectId, agencyId, taskId) : projectAgenciesPath(projectId, agencyId);
+  return taskId ? projectLineTaskPath(projectId, agencyId, taskId) : projectLinesPath(projectId, agencyId);
 }

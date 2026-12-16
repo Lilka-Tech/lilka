@@ -590,6 +590,13 @@ export class GenerateTaskStepMessageUseCase {
                     }
                   : undefined,
               onContextReady: persistPreparedContext,
+              onProviderRequestBody: async (payload) => {
+                if (!taskTrace?.id || !this.executionTraces) return;
+                await this.executionTraces.attachProviderTransportRequest(taskTrace.id, {
+                  modelCallId: journalState.call?.id ?? null,
+                  ...payload,
+                });
+              },
             });
           }
 

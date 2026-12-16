@@ -374,4 +374,57 @@ describe('ExecutionTraceService', () => {
     expect(invalid.bodyState).toBe('available');
     expect(invalid.parts).toBeNull();
   });
+
+  it('attaches redacted multi-step exact provider request JSON and promotes snapshot to exact_transport', async () => {
+    const traceId = randomUUID();
+    const modelCallId = randomUUID();
+    const traces = fakeRepository([{ id: traceId, projectId: randomUUID(), conversationId: randomUUID(), kind: 'conversation', status: 'running' }]);
+    const snapshots = fakeRepository();
+    const service = new ExecutionTraceService(
+      createPinoLoggerMock() as any,
+      traces as any,
+      fakeRepository() as any,
+      snapshots as any,
+      fakeRepository() as any,
+      fakeRepository() as any,
+      fakeRepository() as any,
+      new TraceRedactionService(),
+    );
+
+    const created = await service.captureConversationContext(traceId, {
+      modelCallId,
+      context: { modelInput: { messages: [{ role: 'user', content: 'Hello' }] } },
+    });
+    expect(created).not.toBeNull();
+    expect(snapshots.rows[0]?.transportCaptureLevel).toBe('logical_only');
+
+    const attachedStep0 = await service.attachProviderTransportRequest(traceId, {
+      modelCallId,
+      stepIndex: 0,
+      requestBody: {
+        model: 'gpt-5',
+        apiKey: 'sk-secret-value-12345',
+        messages: [{ role: 'user', content: 'Hello exact wire' }],
+      },
+    });
+    expect(attachedStep0).toBe(true);
+
+    const attachedStep1 = await service.attachProviderTransportRequest(traceId, {
+      modelCallId,
+      stepIndex: 1,
+      requestBody: {
+        model: 'gpt-5',
+        messages: [{ role: 'tool', content: 'Tool output wire' }],
+      },
+    });
+    expect(attachedStep1).toBe(true);
+
+    const updated = snapshots.rows[0] as any;
+    expect(updated.transportCaptureLevel).toBe('exact_transport');
+    expect(typeof updated.providerRequestDigest).toBe('string');
+    expect(updated.context.providerRequestSteps).toHaveLength(2);
+    expect(JSON.stringify(updated.context.exactProviderRequest)).not.toContain('sk-secret-value-12345');
+    expect(JSON.stringify(updated.context.exactProviderRequest)).toContain('Hello exact wire');
+    expect(JSON.stringify(updated.context.providerRequestSteps[1].body)).toContain('Tool output wire');
+  });
 });

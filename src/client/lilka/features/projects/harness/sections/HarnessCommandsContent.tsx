@@ -1,110 +1,114 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
-import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
-import { EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
+import { EditorialListItem, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { Text } from '@/client/lilka/components/ui/text';
+import { CommandEditorShell } from '@/client/lilka/features/workshop/editors/commands/CommandEditorShell';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
+import { HarnessMasterDetail } from '../components/HarnessMasterDetail';
+import type { HarnessResourceRouteProps, HarnessToast } from '../HarnessLayout';
 
-type Command = { id: string; name: string; description: string; inputTemplate?: string | null };
+type CommandItem = { id: string; name: string; description?: string | null; inputTemplate?: string | null };
+
+const NOOP_TOAST: HarnessToast = {
+  showSuccess: () => undefined,
+  showInfo: () => undefined,
+  showError: () => undefined,
+};
 
 /**
- * Inner content for the Commands harness section.
- * Renders command CRUD inside EditorialPanel surfaces — HarnessContentShell provides the outer page header.
+ * Unified master-detail Commands surface inside Harness Resources.
+ * Lists project commands on the left and renders the full CommandEditorShell on the right.
  */
-export function HarnessCommandsContent() {
-  const navigate = useNavigate();
+export function HarnessCommandsContent({
+  resourceId = null,
+  editorSection = null,
+  onSelectResource,
+  onEditorSectionChange,
+  toast = NOOP_TOAST,
+}: Partial<HarnessResourceRouteProps> = {}) {
   const { scope } = useActiveProject();
-  const utils = trpc.useUtils();
   const projectId = scope?.projectId ?? '';
+  const utils = trpc.useUtils();
+
+  const [localSelectedId, setLocalSelectedId] = useState<string | null>(null);
+  const [localSection, setLocalSection] = useState<string>('overview');
+  const [search, setSearch] = useState('');
+  const [pendingDelete, setPendingDelete] = useState<CommandItem | null>(null);
+
+  const activeId = onSelectResource ? resourceId : localSelectedId;
+  const activeSection = (onEditorSectionChange ? editorSection : localSection) ?? 'overview';
+
+  const selectCommand = (id: string | null, section?: string) => {
+    if (onSelectResource) {
+      onSelectResource(id, section);
+    } else {
+      setLocalSelectedId(id);
+      if (section) setLocalSection(section);
+    }
+  };
+
+  const changeSection = (nextSection: string) => {
+    if (onEditorSectionChange) {
+      onEditorSectionChange(nextSection);
+    } else {
+      setLocalSection(nextSection);
+    }
+  };
+
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 10_000 });
-  const [draft, setDraft] = useState({ name: '', description: '', inputTemplate: '' });
-  const [editing, setEditing] = useState<Command | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<Command | null>(null);
   const invalidate = () => utils.commandRouter.queryCommands.invalidate({ projectId });
-  const create = trpc.commandRouter.createCommand.useMutation({
-    onSuccess: () => {
-      setDraft({ name: '', description: '', inputTemplate: '' });
+
+  const createCommand = trpc.commandRouter.createCommand.useMutation({
+    onSuccess: (command) => {
       void invalidate();
+      const createdId = (command as { id?: string } | undefined)?.id;
+      if (createdId) selectCommand(createdId, 'overview');
+      toast.showSuccess(uiText('workshop.command.created.complete.the.configuration.c9c635'));
     },
+    onError: (err) => toast.showError(err.message),
   });
-  const update = trpc.commandRouter.updateCommand.useMutation({
-    onSuccess: () => {
-      setEditing(null);
+
+  const deleteCommand = trpc.commandRouter.deleteCommand.useMutation({
+    onSuccess: (_data, variables) => {
+      setPendingDelete(null);
       void invalidate();
+      if (activeId === variables.id) selectCommand(null);
+      toast.showInfo(uiText('components.command.deleted.716ad5'));
     },
+    onError: (err) => toast.showError(err.message),
   });
-  const remove = trpc.commandRouter.deleteCommand.useMutation({ onSuccess: () => void invalidate() });
-  const commands = (commandsQuery.data ?? []) as Command[];
+
+  const allCommands = (commandsQuery.data ?? []) as CommandItem[];
+  const commands = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return allCommands;
+    return allCommands.filter((cmd) => cmd.name.toLowerCase().includes(term) || (cmd.description ?? '').toLowerCase().includes(term));
+  }, [allCommands, search]);
 
   const handleCreate = () => {
-    if (!draft.name.trim() || !draft.description.trim() || create.isPending) return;
-    create.mutate({
-      name: draft.name.trim(),
-      description: draft.description.trim(),
+    if (!projectId || createCommand.isPending) return;
+    createCommand.mutate({
+      name: uiText('projects.new.command.cd4c7d'),
+      description: uiText('workshop.describe.what.this.command.does.f58b2e'),
       projectId,
-      inputTemplate: draft.inputTemplate.trim() || null,
     });
   };
 
-  return (
-    <div className={editorialStyles.stack}>
-      <EditorialPanel
-        eyebrow=".agents/commands/"
-        title={uiText('projects.new.command.cd4c7d')}
-        description={uiText('projects.create.a.reusable.shortcut.for.this.project.s.agents.ef2a95')}
-        actions={
-          <Button size="sm" variant="primary" disabled={!draft.name.trim() || !draft.description.trim() || create.isPending} onClick={handleCreate}>
-            <Icon name="Plus" style={{ width: 13, height: 13 }} />{' '}
-            {create.isPending ? uiText('components.creating.64356c') : uiText('projects.create.command.1538a5')}
-          </Button>
-        }
-      >
-        <form
-          className={editorialStyles.grid2}
-          onSubmit={(event) => {
-            event.preventDefault();
-            handleCreate();
-          }}
-        >
-          <FormField
-            label={uiText('account.name.13030d')}
-            name="command-name"
-            autoComplete="off"
-            value={draft.name}
-            onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-            placeholder={uiText('components.e.g.review.118cdc')}
-          />
-          <FormField
-            label={uiText('components.description.469768')}
-            name="command-description"
-            autoComplete="off"
-            value={draft.description}
-            onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-            placeholder={uiText('projects.e.g.review.the.current.changes.026407')}
-          />
-        </form>
-      </EditorialPanel>
-
-      {create.isError || update.isError || remove.isError ? (
-        <InlineStatus tone="error" role="alert">
-          {create.error?.message ??
-            update.error?.message ??
-            remove.error?.message ??
-            uiText('projects.could.not.save.the.command.review.the.fields.and.8d7d0c')}
-        </InlineStatus>
-      ) : null}
-
+  const listContent = (
+    <>
       {commandsQuery.isLoading ? (
-        <InlineStatus compact>{uiText('projects.loading.commands.48dbe9')}</InlineStatus>
-      ) : commandsQuery.isError ? (
+        <div style={{ padding: 10 }}>
+          <InlineStatus icon="Refresh" compact>
+            {uiText('projects.loading.commands.48dbe9')}
+          </InlineStatus>
+        </div>
+      ) : null}
+      {commandsQuery.isError ? (
         <EmptyState
           icon="Terminal"
           title={uiText('projects.could.not.load.commands.fcb515')}
@@ -113,111 +117,88 @@ export function HarnessCommandsContent() {
           tone="error"
           actions={[{ label: uiText('components.try.again.04fc24'), variant: 'secondary', onClick: () => void commandsQuery.refetch() }]}
         />
-      ) : commands.length === 0 ? (
+      ) : null}
+      {!commandsQuery.isLoading && !commandsQuery.isError && commands.length === 0 ? (
         <EmptyState
           icon="Terminal"
-          title={uiText('projects.no.commands.in.this.project.cdc5f7')}
-          description={uiText('projects.use.the.form.above.to.create.this.project.s.dd53bb')}
-          density="panel"
+          title={search ? uiText('code.no.results.44deb7') : uiText('projects.no.commands.in.this.project.cdc5f7')}
+          description={search ? uiText('components.adjust.your.search.70fbbd') : uiText('workshop.create.a.command.to.get.started.d256fa')}
+          density="fill"
         />
       ) : null}
-      {!commandsQuery.isLoading && commands.length > 0 ? (
-        <EditorialPanel eyebrow="Atalhos Registrados" title={uiText('harness.commands.title')} badge={<Chip className="lk-mono">{commands.length}</Chip>} flush>
-          <div className={editorialStyles.rowList}>
-            {commands.map((command) => {
-              const isEditing = editing?.id === command.id;
-              const current = isEditing ? editing : command;
-              return (
-                <div key={command.id} className={editorialStyles.rowItem} style={{ flexWrap: 'wrap' }}>
-                  {isEditing ? (
-                    <div className={editorialStyles.grid2} style={{ flex: '1 1 320px' }}>
-                      <FormField
-                        aria-label={uiText('projects.command.name.7e4141')}
-                        name={`command-name-${current.id}`}
-                        autoComplete="off"
-                        value={current.name}
-                        onChange={(event) => setEditing({ ...current, name: event.target.value })}
-                      />
-                      <FormField
-                        aria-label={uiText('projects.command.description.87b694')}
-                        name={`command-description-${current.id}`}
-                        autoComplete="off"
-                        value={current.description}
-                        onChange={(event) => setEditing({ ...current, description: event.target.value })}
-                      />
-                    </div>
-                  ) : (
-                    <div className={editorialStyles.rowItemText} style={{ flex: '1 1 240px' }}>
-                      <div className={editorialStyles.panelTitleRow}>
-                        <Icon name="Terminal" style={{ width: 13, height: 13, color: 'var(--lk-fg-3)', flexShrink: 0 }} />
-                        <span className={editorialStyles.rowItemTitle}>/{command.name}</span>
-                      </div>
-                      <Text as="span" size={12} tone="muted" leading={1.45}>
-                        {command.description}
-                      </Text>
-                    </div>
-                  )}
-                  <div className={editorialStyles.inlineActions}>
-                    {isEditing ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          onClick={() =>
-                            update.mutate({
-                              id: current.id,
-                              projectId,
-                              name: current.name.trim(),
-                              description: current.description.trim(),
-                              inputTemplate: current.inputTemplate ?? null,
-                            })
-                          }
-                          disabled={update.isPending || !current.name.trim() || !current.description.trim()}
-                        >
-                          {uiText('chat.save.93bf2d')}
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>
-                          {uiText('components.cancel.c111e0')}
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => navigate(`/projects/${projectId}/harness/workshop/commands/${command.id}/implementation`)}
-                        >
-                          {uiText('harness.implementation.ui.24')}
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setEditing(command)}>
-                          <Icon name="Pencil" style={{ width: 13, height: 13 }} /> {uiText('chat.edit.2b5f23')}
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setPendingDelete(command)} disabled={remove.isPending}>
-                          <Icon name="Trash" style={{ width: 13, height: 13 }} /> {uiText('chat.delete.8e7c13')}
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </EditorialPanel>
-      ) : null}
+      {commands.map((command) => (
+        <div key={command.id} className={editorialStyles.listRowWithAction}>
+          <EditorialListItem
+            active={activeId === command.id}
+            title={`/${command.name}`}
+            meta={command.description || uiText('console.no.description.583d8a')}
+            onClick={() => selectCommand(command.id)}
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            className={editorialStyles.listRowIconAction}
+            aria-label={`${uiText('chat.delete.8e7c13')} ${command.name}`}
+            title={uiText('chat.delete.8e7c13')}
+            onClick={() => setPendingDelete(command)}
+          >
+            <Icon name="Trash" size="sm" />
+          </Button>
+        </div>
+      ))}
+    </>
+  );
+
+  const detailContent = activeId ? (
+    <CommandEditorShell commandId={activeId} section={activeSection} onSectionChange={changeSection} projectId={projectId} toast={toast} />
+  ) : (
+    <EmptyState
+      icon="Terminal"
+      density="fill"
+      title={uiText('harness.commands.title')}
+      description={uiText('workshop.create.a.command.to.get.started.d256fa')}
+      actions={[{ label: uiText('projects.create.command.1538a5'), variant: 'primary', onClick: handleCreate }]}
+    />
+  );
+
+  return (
+    <>
+      <HarnessMasterDetail
+        listTitle={uiText('components.commands.0c3e00')}
+        count={commands.length}
+        headerActions={
+          <Button variant="primary" size="sm" onClick={handleCreate} disabled={createCommand.isPending}>
+            <Icon name="Plus" size="sm" /> {uiText('ui.new.b73f28')}
+          </Button>
+        }
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder={uiText('workshop.search.cedadf', { value0: uiText('components.commands.0c3e00').toLowerCase() })}
+        searchAriaLabel={uiText('workshop.search.8a4181', { value0: uiText('components.commands.0c3e00').toLowerCase() })}
+        listAriaLabel={uiText('components.command.list.45a1e7')}
+        listContent={listContent}
+        detailContent={detailContent}
+        hasSelection={Boolean(activeId)}
+        selectedId={activeId}
+        onClearSelection={() => selectCommand(null)}
+        switcherOptions={commands.map((command) => ({ id: command.id, label: `/${command.name}` }))}
+        onSwitchSelection={(id) => selectCommand(id)}
+      />
 
       <ConfirmDialog
         isOpen={pendingDelete !== null}
         title={uiText('chat.delete.8e7c13')}
         message={pendingDelete ? uiText('projects.delete.command.this.removes.the.shortcut.from.this.aa29d6', { value0: pendingDelete.name }) : ''}
         confirmLabel={uiText('chat.delete.8e7c13')}
-        isPending={remove.isPending}
-        errorMessage={remove.error?.message ?? null}
+        isPending={deleteCommand.isPending}
+        errorMessage={deleteCommand.error?.message ?? null}
         onConfirm={() => {
           if (!pendingDelete) return;
-          remove.mutate({ id: pendingDelete.id, projectId }, { onSuccess: () => setPendingDelete(null) });
+          deleteCommand.mutate({ id: pendingDelete.id, projectId });
         }}
         onCancel={() => setPendingDelete(null)}
       />
-    </div>
+    </>
   );
 }

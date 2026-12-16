@@ -12,9 +12,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { Components } from 'react-markdown';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { AcpUserPromptCard } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { ActionSurfaceDetails } from '@/client/lilka/components/molecules/ActionSurfaceDetails';
 import { CognitiveOperationDetails, cognitiveEventPresentation } from '@/client/lilka/components/molecules/CognitiveOperationDetails';
@@ -22,6 +19,19 @@ import { ConversationMessageLabel } from '@/client/lilka/components/molecules/Co
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
+import {
+  ChainOfThought,
+  ChainOfThoughtContent,
+  ChainOfThoughtHeader,
+  MessageResponse,
+  Reasoning,
+  ReasoningContent,
+  ReasoningTrigger,
+  Terminal,
+  Tool,
+  ToolContent,
+  ToolHeader,
+} from '@/client/lilka/components/vendor/ai-elements';
 import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
@@ -30,7 +40,6 @@ import { t as uiText } from '@/client/lilka/i18n';
 import type { CognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import { conversationMessageIdentity, sentConversationMessages } from '@/client/lilka/utils/conversation-message';
 import type { ConversationProgress } from '@/client/lilka/utils/conversation-progress';
-import { collectPresentationSecrets, formatProtectedToolPayload, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
 import { extractStructuredToolErrorMessage } from '../../../utils/infer-tool-output-status';
 import { stripInlineReasoningTags } from '../../../utils/reasoningText';
 import { Chip } from '../../atoms/Chip';
@@ -38,8 +47,9 @@ import { Icon } from '../../atoms/Icon';
 import { messageContentToText, type RenderableMessageContent } from '../MessageContent';
 import { StreamingIndicator, type StreamingPhase } from '../StreamingIndicator';
 import { resolveStreamingStatusPhrases } from '../StreamingIndicator/streaming-status-phrases';
-import { type AgentMsgPart, type AgentMsgToolCall, buildMarkdownComponents } from './AgentMsg.helpers';
+import type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
 import styles from './AgentMsg.module.css';
+import { buildProtectedToolCallModel } from './agent-ui.adapter';
 import { CodeModeHtmlPreview, parseHtmlRenderMarker } from './CodeModeHtmlPreview';
 import { ConfigCardPreview, parseConfigRenderMarker } from './ConfigCardPreview';
 import { DelegationCardPreview, parseDelegationRenderMarker } from './DelegationCardPreview';
@@ -54,10 +64,14 @@ import {
   ToolPresentationSecretsContext,
   useExecutionDisclosure,
 } from './ExecutionPresentation';
+import { FileEditDiffCard } from './FileEditDiffCard';
+import { extractFileEditDiffPresentation } from './file-edit-diff.helpers';
 import { GenerationMetricsView } from './GenerationMetricsView';
 import { OperationalResultView, parseOperationalResult } from './OperationalResultView';
-import { streamingMarkdownBlocks } from './streaming-markdown-blocks';
+import { SecretRequestCard } from './SecretRequestCard';
+import { parseSecretRequestRenderMarker } from './secret-request.helpers';
 import { ToolPayloadInspector } from './ToolPayloadInspector';
+import { classifyToolAction, isInternalTelemetryPart, summarizeActivitySegment, type ToolActionCategory } from './tool-action-summary.helpers';
 import { ToolInputPresentationCache } from './tool-input-presentation-cache';
 
 export type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
@@ -90,6 +104,8 @@ function CommentSelectableContent({
 }
 /** Persisted AI activity summary for the current message, shown in the Activity header (agent mode). */
 export const ActivitySummaryContext = createContext<string | null>(null);
+const MessageProjectIdContext = createContext<string | null | undefined>(undefined);
+const MessageUserReplyContext = createContext<((text: string) => void) | undefined>(undefined);
 
 export interface AgentMsgProps {
   /** Display name (header bold). */
@@ -138,9 +154,12 @@ export interface AgentMsgProps {
   awaitingToolCallId?: string;
   progress?: ConversationProgress;
   conversationId?: string;
+  messageId?: string;
   projectId?: string | null;
   agentId?: string;
   onA2uiUserMessage?: (text: string) => void;
+  /** Opens the detailed execution & trace debugger for this conversation (optionally focusing this message). */
+  onInspectActivity?: (messageId?: string) => void;
 }
 
 /**
@@ -173,15 +192,19 @@ export const AgentMsg = memo(function AgentMsg({
   awaitingToolCallId,
   progress,
   conversationId,
+  messageId,
   projectId,
   agentId,
   onA2uiUserMessage,
+  onInspectActivity,
 }: AgentMsgProps) {
   const readability = conversationReadabilityStyle(useConversationReadability().preference);
-  const markdownComponents = useMemo(() => buildMarkdownComponents(compact), [compact]);
   const displayBody = stripInlineReasoningTags(messageContentToText(body));
   const renderParts = useMemo(() => {
-    const result = buildRenderParts(parts, displayBody, tools);
+    const built = buildRenderParts(parts, displayBody, tools);
+    // In project conversations (where full execution traces live in ConversationActivity / ConversationDebugger),
+    // keep internal engine telemetry out of the clean chat view unless it failed.
+    const result = projectId ? built.filter((part) => !isInternalTelemetryPart(part)) : built;
     const awaiting = new Set(
       result.flatMap((part) =>
         part.type === 'acp-user-prompt' && !part.resolved && (part.prompt.status === 'pending' || part.prompt.status === 'submitting') && part.prompt.toolCallId
@@ -198,7 +221,7 @@ export const AgentMsg = memo(function AgentMsg({
           }
         : part,
     );
-  }, [parts, displayBody, tools, awaitingUserPrompt, awaitingToolCallId]);
+  }, [parts, displayBody, tools, awaitingUserPrompt, awaitingToolCallId, projectId]);
   const displayAgentName = agentName.trim() || uiText('components.agent.354b2d');
   const responseText = displayBody || renderParts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('');
   const [copiedText, setCopiedText] = useState<string | null>(null);
@@ -230,35 +253,38 @@ export const AgentMsg = memo(function AgentMsg({
     () => (executionKey ? new Map(renderParts.map((part, index) => [part, `${executionKey}:${partDisclosureId(part, index)}`])) : undefined),
     [executionKey, renderParts],
   );
-  const renderPresentedParts = (selected: AgentMsgPart[], streaming: boolean, activityDisclosureKey?: string) =>
-    groupByAgent && selected.some((part) => getPartAgentName(part)) ? (
-      <ActivitySummaryContext.Provider value={activitySummary ?? null}>
-        <AgentPartGroups
-          parts={selected}
-          compact={compact}
-          markdownComponents={markdownComponents}
-          isStreaming={streaming}
-          awaitingUserPrompt={awaitingUserPrompt}
-          tools={tools}
-          activityDisclosureKey={activityDisclosureKey}
-        />
-      </ActivitySummaryContext.Provider>
-    ) : (
-      <ActivitySummaryContext.Provider value={activitySummary ?? null}>
-        <OrderedParts
-          parts={selected}
-          compact={compact}
-          markdownComponents={markdownComponents}
-          isStreaming={streaming}
-          conversationId={conversationId}
-          agentId={agentId}
-          onA2uiUserMessage={onA2uiUserMessage}
-          awaitingUserPrompt={awaitingUserPrompt}
-          tools={tools}
-          activityDisclosureKey={activityDisclosureKey}
-        />
-      </ActivitySummaryContext.Provider>
-    );
+  const renderPresentedParts = (selected: AgentMsgPart[], streaming: boolean, activityDisclosureKey?: string) => (
+    <MessageProjectIdContext.Provider value={projectId}>
+      <MessageUserReplyContext.Provider value={onA2uiUserMessage}>
+        {groupByAgent && selected.some((part) => getPartAgentName(part)) ? (
+          <ActivitySummaryContext.Provider value={activitySummary ?? null}>
+            <AgentPartGroups
+              parts={selected}
+              compact={compact}
+              isStreaming={streaming}
+              awaitingUserPrompt={awaitingUserPrompt}
+              tools={tools}
+              activityDisclosureKey={activityDisclosureKey}
+            />
+          </ActivitySummaryContext.Provider>
+        ) : (
+          <ActivitySummaryContext.Provider value={activitySummary ?? null}>
+            <OrderedParts
+              parts={selected}
+              compact={compact}
+              isStreaming={streaming}
+              conversationId={conversationId}
+              agentId={agentId}
+              onA2uiUserMessage={onA2uiUserMessage}
+              awaitingUserPrompt={awaitingUserPrompt}
+              tools={tools}
+              activityDisclosureKey={activityDisclosureKey}
+            />
+          </ActivitySummaryContext.Provider>
+        )}
+      </MessageUserReplyContext.Provider>
+    </MessageProjectIdContext.Provider>
+  );
   const sentMessageKeys = new Set<string>();
   const sentMessages = renderParts.flatMap((part, index) => {
     if (part.type !== 'tool-call') return [];
@@ -327,17 +353,31 @@ export const AgentMsg = memo(function AgentMsg({
       )}
 
       <GenerationMetricsView outputText={displayBody} telemetry={generationMetrics} usage={usage} duration={duration} streaming={isStreaming} />
-      {responseText.trim() && (
-        <Inline gap={8} align="center" className={styles.copyRow}>
-          <button
-            className={`lk-agent-response-copy ${styles.copyButton}`}
-            type="button"
-            aria-label={copiedText === responseText ? uiText('chat.response.copied') : uiText('chat.copy.response')}
-            title={copiedText === responseText ? uiText('chat.response.copied') : uiText('chat.copy.response')}
-            onClick={() => void copyResponse()}
-          >
-            <Icon name="Copy" size="sm" />
-          </button>
+      {(responseText.trim() || (!isStreaming && onInspectActivity)) && (
+        <Inline gap={4} align="center" className={styles.copyRow}>
+          {responseText.trim() ? (
+            <button
+              className={`lk-agent-response-copy ${styles.copyButton}`}
+              type="button"
+              aria-label={copiedText === responseText ? uiText('chat.response.copied') : uiText('chat.copy.response')}
+              title={copiedText === responseText ? uiText('chat.response.copied') : uiText('chat.copy.response')}
+              onClick={() => void copyResponse()}
+            >
+              <Icon name="Copy" size="sm" />
+            </button>
+          ) : null}
+          {!isStreaming && onInspectActivity ? (
+            <button
+              className={`lk-agent-response-copy ${styles.copyButton}`}
+              type="button"
+              aria-label={uiText('chat.inspect.activity')}
+              title={uiText('chat.inspect.activity')}
+              onClick={() => onInspectActivity(messageId)}
+            >
+              <Icon name="Activity" size="sm" />
+              <span>{uiText('chat.inspect.short')}</span>
+            </button>
+          ) : null}
           {copyFailed && (
             <Text as="span" role="status" size={12} tone="secondary">
               {uiText('chat.response.copy.failed')}
@@ -417,7 +457,6 @@ function deriveStreamingPhase(parts: AgentMsgPart[], tools: AgentMsgToolCall[], 
 function OrderedParts({
   parts,
   compact,
-  markdownComponents,
   isStreaming,
   awaitingUserPrompt = false,
   tools,
@@ -428,7 +467,6 @@ function OrderedParts({
 }: {
   parts: AgentMsgPart[];
   compact: boolean;
-  markdownComponents: Components;
   isStreaming: boolean;
   awaitingUserPrompt?: boolean;
   tools?: AgentMsgToolCall[];
@@ -456,7 +494,6 @@ function OrderedParts({
                 <ExecutionActivityDropdown
                   parts={segment.parts}
                   compact={compact}
-                  markdownComponents={markdownComponents}
                   isStreaming={isStreaming}
                   summaryIndex={summaryIndex}
                   useGeneratedSummary={activitySegmentCount === 1}
@@ -476,7 +513,6 @@ function OrderedParts({
               part={part}
               segmentKey={partKey}
               compact={compact}
-              markdownComponents={markdownComponents}
               isStreaming={isStreaming && segment.index === parts.length - 1 && part.type === 'text'}
               conversationId={conversationId}
               agentId={agentId}
@@ -493,7 +529,6 @@ function OrderedParts({
 function AgentPartGroups({
   parts,
   compact,
-  markdownComponents,
   isStreaming,
   awaitingUserPrompt = false,
   tools,
@@ -501,7 +536,6 @@ function AgentPartGroups({
 }: {
   parts: AgentMsgPart[];
   compact: boolean;
-  markdownComponents: Components;
   isStreaming: boolean;
   awaitingUserPrompt?: boolean;
   tools?: AgentMsgToolCall[];
@@ -510,134 +544,114 @@ function AgentPartGroups({
   const groups = groupPartsByAgent(parts);
   const { phase, toolName } = deriveStreamingPhase(parts, tools ?? [], awaitingUserPrompt);
   return (
-    <div
-      className={styles.groupsScroller}
-      style={{
-        overflowX: groups.length > 1 ? 'auto' : 'visible',
-        paddingBottom: groups.length > 1 ? 4 : 0,
-        touchAction: groups.length > 1 ? 'pan-x' : undefined,
-      }}
-    >
-      <Inline gap={10} align="stretch" className={styles.groupsRow} style={{ maxWidth: groups.length === 1 ? '100%' : undefined }}>
+    <div className={styles.groupsScroller}>
+      <div className={styles.groupsRow}>
         {groups.map((group) => (
-          <Panel
-            as="div"
-            key={group.name}
-            tone="muted"
-            radius={8}
-            padding={10}
-            style={{
-              flex: groups.length === 1 ? '1 1 auto' : '0 0 min(540px, 82vw)',
-              minWidth: groups.length === 1 ? 0 : 320,
-              maxWidth: groups.length === 1 ? '100%' : 540,
-            }}
-          >
+          <Panel as="div" key={group.name} tone="muted" radius={8} padding={10} style={{ minWidth: 0 }}>
             <Text as="div" size={11} weight={600} tone="secondary" className={styles.groupTitle} title={group.name} dir="auto">
               {group.name}
             </Text>
             <OrderedParts
               parts={group.parts}
               compact={compact}
-              markdownComponents={markdownComponents}
               isStreaming={false}
               activityDisclosureKey={activityDisclosureKey ? `${activityDisclosureKey}:${group.name}` : undefined}
             />
           </Panel>
         ))}
-      </Inline>
+      </div>
       {isStreaming && <StreamingIndicator phase={phase} toolName={toolName} />}
     </div>
   );
 }
 
+function formatSmartActivitySummary(parts: readonly AgentMsgPart[]): string | null {
+  const stats = summarizeActivitySegment(parts);
+  if (stats.totalTools === 0) return null;
+  const segments: string[] = [];
+  if (stats.readCount > 0) {
+    segments.push(uiText(stats.readCount === 1 ? 'chat.activity.readOne' : 'chat.activity.readMany', { count: stats.readCount }));
+  }
+  if (stats.searchCount > 0) {
+    segments.push(uiText(stats.searchCount === 1 ? 'chat.activity.searchOne' : 'chat.activity.searchMany', { count: stats.searchCount }));
+  }
+  if (stats.shellCount > 0) {
+    segments.push(uiText(stats.shellCount === 1 ? 'chat.activity.shellOne' : 'chat.activity.shellMany', { count: stats.shellCount }));
+  }
+  if (stats.editCount > 0) {
+    segments.push(uiText(stats.editCount === 1 ? 'chat.activity.editOne' : 'chat.activity.editMany', { count: stats.editCount }));
+  }
+  if (stats.webCount > 0) {
+    segments.push(uiText(stats.webCount === 1 ? 'chat.activity.webOne' : 'chat.activity.webMany', { count: stats.webCount }));
+  }
+  if (stats.otherToolCount > 0) {
+    segments.push(uiText(stats.otherToolCount === 1 ? 'chat.activity.actionOne' : 'chat.activity.actionMany', { count: stats.otherToolCount }));
+  }
+  if (stats.errorCount > 0) {
+    segments.push(uiText('chat.activity.errorCount', { count: stats.errorCount }));
+  }
+  return segments.length > 0 ? segments.join(' · ') : null;
+}
+
 function ExecutionActivityDropdown({
   parts,
   compact,
-  markdownComponents,
   isStreaming,
   summaryIndex,
   useGeneratedSummary,
 }: {
   parts: AgentMsgPart[];
   compact: boolean;
-  markdownComponents: Components;
   isStreaming: boolean;
   summaryIndex: number;
   useGeneratedSummary: boolean;
 }) {
   const detailsId = useId();
   const [open, setOpen] = useExecutionDisclosure(false);
-  const [hovered, setHovered] = useState(false);
-  // The key this activity dropdown was given; child parts get their own derived
-  // keys so each tool/reasoning toggles independently (not with the whole group).
   const activityKey = useContext(ExecutionDisclosureContext);
-  // The header always shows a short activity summary — never a phase phrase, so a
-  // raw tool name/command can never leak into it. Source: the persisted AI
-  // summary (agent mode, when available), otherwise the configured "activity
-  // summary" preset (or its default).
   const summaryPresets = resolveStreamingStatusPhrases('generating', undefined);
   const persistedSummary = useContext(ActivitySummaryContext);
-  // A generated summary describes the whole assistant message, not an individual
-  // activity segment. Reusing it for every segment creates identical dropdowns,
-  // so only use it when the message has a single activity block. For split
-  // activity, rotate through the configured phrases in chronological order.
   const configuredSummary = summaryPresets[summaryIndex % Math.max(summaryPresets.length, 1)];
-  // Cognitive audit events alone do not prove code exploration or tool effects.
-  // Keep the fallback label neutral instead of claiming work that never ran.
   const cognitiveOnly =
     parts.some((part) => part.type === 'activity' && part.activity.kind === 'cognitive-operation') && !parts.some((part) => part.type === 'tool-call');
-  const fallbackSummary = !isStreaming || cognitiveOnly ? uiText('components.activity.c1076f') : configuredSummary;
+  const smartSummary = !cognitiveOnly ? formatSmartActivitySummary(parts) : null;
+  const fallbackSummary = isStreaming
+    ? cognitiveOnly
+      ? uiText('components.activity.c1076f')
+      : configuredSummary
+    : (smartSummary ?? uiText('components.activity.c1076f'));
   const phrase = ((useGeneratedSummary ? persistedSummary?.trim() : '') || fallbackSummary) ?? uiText('components.activity.c1076f');
+  const expanded = isStreaming || open;
   return (
-    <div className={styles.activityRoot}>
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onFocus={() => setHovered(true)}
-        onBlur={() => setHovered(false)}
-        className={styles.activityTrigger}
-        style={{ color: hovered || open ? 'var(--lk-fg-2)' : 'var(--lk-fg-3)' }}
-        aria-expanded={open}
+    <ChainOfThought open={expanded} onOpenChange={setOpen} className={styles.activityRoot}>
+      <ChainOfThoughtHeader
+        isStreaming={isStreaming}
         aria-controls={detailsId}
         aria-label={uiText('components.execution.activity.dropdown.a7e2c1', {
-          value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
+          value0: expanded ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
         })}
       >
-        <span className={styles.activitySummary}>{phrase}</span>
-        <Icon name="Chev" size="sm" className={styles.chevron} style={toolCallChevronStyle(open)} />
-      </button>
-      {open && (
-        // biome-ignore lint/a11y/noStaticElementInteractions: panel only stops bubbling to the message selection layer
-        // biome-ignore lint/a11y/useKeyWithClickEvents: no keyboard action on this non-focusable panel
-        <div
-          id={detailsId}
-          data-activity-dropdown-content=""
-          className={styles.activityContent}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => event.stopPropagation()}
-        >
-          {parts.map((part, index) => {
-            const partKey = activityKey ? `${activityKey}:${partDisclosureId(part, index)}` : undefined;
-            return (
-              <ExecutionDisclosureContext.Provider key={partDisclosureId(part, index)} value={partKey}>
-                <ExecutionDisclosureDefaultContext.Provider value={false}>
-                  <PartView
-                    part={part}
-                    segmentKey={partDisclosureId(part, index)}
-                    compact={compact}
-                    markdownComponents={markdownComponents}
-                    embedded
-                    isStreaming={isStreaming && index === parts.length - 1}
-                  />
-                </ExecutionDisclosureDefaultContext.Provider>
-              </ExecutionDisclosureContext.Provider>
-            );
-          })}
-        </div>
-      )}
-    </div>
+        {phrase}
+      </ChainOfThoughtHeader>
+      <ChainOfThoughtContent id={detailsId} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
+        {parts.map((part, index) => {
+          const partKey = activityKey ? `${activityKey}:${partDisclosureId(part, index)}` : undefined;
+          return (
+            <ExecutionDisclosureContext.Provider key={partDisclosureId(part, index)} value={partKey}>
+              <ExecutionDisclosureDefaultContext.Provider value={false}>
+                <PartView
+                  part={part}
+                  segmentKey={partDisclosureId(part, index)}
+                  compact={compact}
+                  embedded
+                  isStreaming={isStreaming && index === parts.length - 1}
+                />
+              </ExecutionDisclosureDefaultContext.Provider>
+            </ExecutionDisclosureContext.Provider>
+          );
+        })}
+      </ChainOfThoughtContent>
+    </ChainOfThought>
   );
 }
 
@@ -645,7 +659,6 @@ function PartView({
   part,
   segmentKey,
   compact,
-  markdownComponents,
   isStreaming,
   embedded = false,
   conversationId,
@@ -655,7 +668,6 @@ function PartView({
   part: AgentMsgPart;
   segmentKey: string;
   compact: boolean;
-  markdownComponents: Components;
   isStreaming?: boolean;
   embedded?: boolean;
   conversationId?: string;
@@ -694,16 +706,8 @@ function PartView({
     }
     return <AcpUserPromptCard prompt={part.prompt} disabled onSubmit={() => undefined} />;
   }
-  if (part.type === 'reasoning') return <ReasoningPart text={part.text} segmentKey={segmentKey} isActive={part.isActive} compact={compact} />;
-  return (
-    <ResponsePart
-      text={part.text}
-      segmentKey={segmentKey === 'text:0' ? undefined : segmentKey}
-      compact={compact}
-      markdownComponents={markdownComponents}
-      isStreaming={isStreaming}
-    />
-  );
+  if (part.type === 'reasoning') return <ReasoningPart text={part.text} segmentKey={segmentKey} isActive={part.isActive} />;
+  return <ResponsePart text={part.text} segmentKey={segmentKey === 'text:0' ? undefined : segmentKey} compact={compact} isStreaming={isStreaming} />;
 }
 
 function ActivityPart({ activity, segmentKey }: { activity: Extract<AgentMsgPart, { type: 'activity' }>['activity']; segmentKey: string }) {
@@ -770,31 +774,14 @@ function CognitiveActivityPart({ activity }: { activity: CognitiveOperationActiv
   );
 }
 
-const MemoizedMarkdown = memo(function MemoizedMarkdown({ content, components }: { content: string; components: Components }) {
+const MemoizedMarkdown = memo(function MemoizedMarkdown({ content, isStreaming }: { content: string; isStreaming?: boolean }) {
   const structured = parseOperationalResult(content);
   if (structured) return <OperationalResultView result={structured} />;
-  return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-      {content}
-    </ReactMarkdown>
-  );
+  return <MessageResponse isStreaming={isStreaming}>{content}</MessageResponse>;
 });
 
-function ResponsePart({
-  text,
-  segmentKey,
-  compact,
-  markdownComponents,
-  isStreaming,
-}: {
-  text: string;
-  segmentKey?: string;
-  compact: boolean;
-  markdownComponents: Components;
-  isStreaming?: boolean;
-}) {
+function ResponsePart({ text, segmentKey, compact, isStreaming }: { text: string; segmentKey?: string; compact: boolean; isStreaming?: boolean }) {
   const displayText = stripInlineReasoningTags(text).trim();
-  const blocks = useMemo(() => (isStreaming ? streamingMarkdownBlocks(displayText) : null), [displayText, isStreaming]);
   if (!displayText) {
     return (
       <Text as="span" tone="muted">
@@ -804,22 +791,12 @@ function ResponsePart({
   }
   const body = (
     <div className={styles.responseBody} style={{ fontSize: `calc(${compact ? 12 : 13}px * var(--lk-chat-font-scale, 1))` }} dir="auto">
-      {isStreaming ? (
-        <>
-          {blocks?.completed.map((content, index) => (
-            <MemoizedMarkdown key={index} content={content} components={markdownComponents} />
-          ))}
-          {blocks?.active &&
-            (blocks.active.length > 16_384 ? (
-              <div className={styles.preWrap} data-markdown-pending="large-active-region">
-                {blocks.active}
-              </div>
-            ) : (
-              <MemoizedMarkdown content={blocks.active} components={markdownComponents} />
-            ))}
-        </>
+      {isStreaming && displayText.length > 32_768 ? (
+        <div className={styles.preWrap} data-markdown-pending="large-active-region">
+          {displayText}
+        </div>
       ) : (
-        <MemoizedMarkdown content={displayText} components={markdownComponents} />
+        <MemoizedMarkdown content={displayText} isStreaming={isStreaming} />
       )}
     </div>
   );
@@ -857,10 +834,6 @@ function toolCallCaption(toolCall: AgentMsgToolCall, failure: ToolFailure | null
   const base = friendlyToolName(toolCall);
   if (failure) return `${base}${uiText('components.tool.call.fail.suffix.9a2c4d')}`;
   return base;
-}
-
-function toolCallChevronStyle(open: boolean): CSSProperties {
-  return { transform: open ? 'rotate(180deg)' : 'none' };
 }
 
 function friendlyToolName(toolCall: AgentMsgToolCall): string {
@@ -925,31 +898,47 @@ function ToolCallDetailPayloads({
   );
 }
 
+function toolCategoryIcon(category: ToolActionCategory): 'File' | 'Terminal' | 'Search' | 'Web' | 'Agents' | 'Activity' {
+  switch (category) {
+    case 'read':
+    case 'edit':
+      return 'File';
+    case 'shell':
+      return 'Terminal';
+    case 'search':
+      return 'Search';
+    case 'web':
+      return 'Web';
+    case 'agent':
+      return 'Agents';
+    default:
+      return 'Activity';
+  }
+}
+
 function ToolCallPart({ toolCall: rawToolCall, segmentKey, embedded }: { toolCall: AgentMsgToolCall; segmentKey: string; embedded?: boolean }) {
   const disclosureKey = useContext(ExecutionDisclosureContext);
+  const messageProjectId = useContext(MessageProjectIdContext);
+  const onUserReply = useContext(MessageUserReplyContext);
   const [open, setOpen] = usePresentationDisclosure(disclosureKey, false);
   const inheritedSecrets = useContext(ToolPresentationSecretsContext);
-  const toolCall = useMemo(() => {
-    const secrets = [...inheritedSecrets, ...collectPresentationSecrets(rawToolCall.input)];
-    return {
-      ...rawToolCall,
-      name: redactPresentationText(rawToolCall.name, secrets),
-      input: formatProtectedToolPayload(rawToolCall.input, secrets),
-      out: rawToolCall.out === undefined ? undefined : formatProtectedToolPayload(rawToolCall.out, secrets),
-      errorMessage: rawToolCall.errorMessage ? redactPresentationText(rawToolCall.errorMessage, secrets) : undefined,
-    };
-  }, [rawToolCall, inheritedSecrets]);
+  const { toolCall, uiState, errorSummary, durationLabel } = useMemo(
+    () => buildProtectedToolCallModel(rawToolCall, inheritedSecrets),
+    [rawToolCall, inheritedSecrets],
+  );
   const detailsId = useId();
   const [htmlOpen, setHtmlOpen] = useState(false);
   const failure = describeToolFailure(toolCall);
   const caption = toolCallCaption(toolCall, failure);
+  const actionMeta = useMemo(() => classifyToolAction(toolCall), [toolCall]);
   const htmlRender = useMemo(() => parseHtmlRenderMarker(toolCall.out), [toolCall.out]);
   const configRender = useMemo(() => parseConfigRenderMarker(toolCall.out), [toolCall.out]);
+  const secretRequestRender = useMemo(() => parseSecretRequestRenderMarker(toolCall.out), [toolCall.out]);
   const delegationRender = useMemo(() => parseDelegationRenderMarker(toolCall.out), [toolCall.out]);
+  const fileEditDiff = useMemo(() => extractFileEditDiffPresentation(toolCall), [toolCall]);
   const hasInput = hasMeaningfulToolPayload(toolCall.input);
   const headerPointerStart = useRef<{ x: number; y: number } | null>(null);
   const suppressHeaderToggleRef = useRef(false);
-  const toggleToolCallOpen = () => setOpen(!open);
   const handleToolCallHeaderPointerDown = (event: PointerEvent<HTMLElement>) => {
     headerPointerStart.current = { x: event.clientX, y: event.clientY };
   };
@@ -969,22 +958,52 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey, embedded }: { toolCal
     headerPointerStart.current = null;
     if (suppressHeaderToggleRef.current) {
       suppressHeaderToggleRef.current = false;
+      event.preventDefault();
       return;
     }
-    if (event.currentTarget.querySelector('[data-message-active-selection]')) return;
-    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) return;
-    toggleToolCallOpen();
+    if (event.currentTarget.querySelector('[data-message-active-selection]')) {
+      event.preventDefault();
+      return;
+    }
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) {
+      event.preventDefault();
+    }
   };
   const handleToolCallHeaderKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
-    toggleToolCallOpen();
+    setOpen(!open);
   };
+  if (secretRequestRender && !failure && !toolCall.children?.length) {
+    return (
+      <div className={`${styles.toolCallRoot}${embedded ? ` ${styles.toolCallEmbedded}` : ''}`} data-tool-call-id={toolCall.id} data-tool-error="false">
+        <SecretRequestCard marker={secretRequestRender} projectId={messageProjectId} onContinue={onUserReply} />
+      </div>
+    );
+  }
+  if (fileEditDiff && !failure && !htmlRender && !configRender && !delegationRender && !toolCall.children?.length) {
+    return (
+      <div className={`${styles.toolCallRoot}${embedded ? ` ${styles.toolCallEmbedded}` : ''}`} data-tool-call-id={toolCall.id} data-tool-error="false">
+        <FileEditDiffCard presentation={fileEditDiff} defaultOpen />
+      </div>
+    );
+  }
+  const compactErrorSummary = failure ? (errorSummary ?? null) : null;
+  const targetWithDuration = [actionMeta.target, durationLabel].filter(Boolean).join(' · ') || null;
   return (
-    <div className={`${styles.toolCallRoot}${embedded ? ` ${styles.toolCallEmbedded}` : ''}`} data-tool-call-id={toolCall.id} data-tool-error={Boolean(failure)}>
-      <button
-        type="button"
-        aria-expanded={open}
+    <Tool open={open} onOpenChange={setOpen} embedded={embedded} data-tool-call-id={toolCall.id} data-tool-error={Boolean(failure)}>
+      <ToolHeader
+        icon={<Icon name={toolCategoryIcon(actionMeta.category)} size="sm" aria-hidden="true" />}
+        title={
+          <CommentSelectableContent source={caption} segmentKey={`${segmentKey}:header`}>
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: caption text selection for comment workflow */}
+            <span title={toolCall.name} onMouseUp={handleToolCallCaptionMouseUp}>
+              {caption}
+            </span>
+          </CommentSelectableContent>
+        }
+        target={targetWithDuration}
+        state={uiState}
         aria-controls={detailsId}
         aria-label={uiText('components.details.for.tool.18d80c', {
           value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
@@ -993,41 +1012,36 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey, embedded }: { toolCal
         onPointerDown={handleToolCallHeaderPointerDown}
         onClick={handleToolCallHeaderClick}
         onKeyDown={handleToolCallHeaderKeyDown}
-        className={styles.toolCallHeader}
-        style={{ color: failure ? 'var(--lk-err)' : 'var(--lk-fg-3)' }}
-      >
-        <CommentSelectableContent source={caption} segmentKey={`${segmentKey}:header`}>
-          {/* biome-ignore lint/a11y/noStaticElementInteractions: caption text selection for comment workflow */}
-          <span className={styles.toolCallCaption} title={toolCall.name} onMouseUp={handleToolCallCaptionMouseUp}>
-            {caption}
-          </span>
-        </CommentSelectableContent>
-        <Icon name="Chev" size="sm" className={styles.chevron} style={toolCallChevronStyle(open)} />
-      </button>
-      {open && (
-        <>
-          {htmlRender && (
-            <details open={htmlOpen} onToggle={(event) => setHtmlOpen(event.currentTarget.open)} className={styles.htmlPreview}>
-              <summary className={styles.htmlPreviewSummary}>HTML Preview</summary>
-              {htmlOpen && <CodeModeHtmlPreview html={htmlRender.html} title={htmlRender.title} />}
-            </details>
-          )}
-          {configRender && <ConfigCardPreview section={configRender.section} title={configRender.title} />}
-          {delegationRender && <DelegationCardPreview {...delegationRender} />}
-          {toolCall.children?.length ? (
-            <div className={styles.codeModeChildren}>
-              {toolCall.children.map((child) => (
-                <ExecutionDisclosureContext.Provider key={child.id} value={`${disclosureKey ?? segmentKey}:code:${child.id}`}>
-                  <ToolCallPart toolCall={child} segmentKey={`${segmentKey}:code:${child.id}`} embedded />
-                </ExecutionDisclosureContext.Provider>
-              ))}
-            </div>
-          ) : null}
-          {toolCall.logs?.length ? <pre className={styles.codeModeLogs}>{toolCall.logs.join('\n')}</pre> : null}
-          <ToolCallDetailPayloads detailsId={detailsId} toolCall={toolCall} hasInput={hasInput} segmentKey={segmentKey} style={{ marginTop: 6 }} />
-        </>
-      )}
-    </div>
+      />
+      {!open && compactErrorSummary ? (
+        <div className={styles.toolCallErrorPreview} title={compactErrorSummary}>
+          {compactErrorSummary}
+        </div>
+      ) : null}
+      {fileEditDiff ? <FileEditDiffCard presentation={fileEditDiff} defaultOpen hasError={Boolean(failure)} /> : null}
+      <ToolContent>
+        {htmlRender && (
+          <details open={htmlOpen} onToggle={(event) => setHtmlOpen(event.currentTarget.open)} className={styles.htmlPreview}>
+            <summary className={styles.htmlPreviewSummary}>HTML Preview</summary>
+            {htmlOpen && <CodeModeHtmlPreview html={htmlRender.html} title={htmlRender.title} />}
+          </details>
+        )}
+        {configRender && <ConfigCardPreview section={configRender.section} title={configRender.title} />}
+        {secretRequestRender && <SecretRequestCard marker={secretRequestRender} projectId={messageProjectId} onContinue={onUserReply} />}
+        {delegationRender && <DelegationCardPreview {...delegationRender} />}
+        {toolCall.children?.length ? (
+          <div className={styles.codeModeChildren}>
+            {toolCall.children.map((child) => (
+              <ExecutionDisclosureContext.Provider key={child.id} value={`${disclosureKey ?? segmentKey}:code:${child.id}`}>
+                <ToolCallPart toolCall={child} segmentKey={`${segmentKey}:code:${child.id}`} embedded />
+              </ExecutionDisclosureContext.Provider>
+            ))}
+          </div>
+        ) : null}
+        {toolCall.logs?.length ? <Terminal title={toolCall.name} output={toolCall.logs.join('\n')} /> : null}
+        <ToolCallDetailPayloads detailsId={detailsId} toolCall={toolCall} hasInput={hasInput} segmentKey={segmentKey} />
+      </ToolContent>
+    </Tool>
   );
 }
 
@@ -1081,21 +1095,18 @@ function AcpToolMetadata({ toolCall, segmentKey }: { toolCall: AgentMsgToolCall;
   );
 }
 
-function ReasoningPart({ text, segmentKey, isActive, compact }: { text: string; segmentKey: string; isActive?: boolean; compact: boolean }) {
+function ReasoningPart({ text, segmentKey, isActive }: { text: string; segmentKey: string; isActive?: boolean }) {
+  const [open, setOpen] = useExecutionDisclosure(Boolean(isActive));
   const displayText = text || uiText('components.no.reasoning.details.632ad2');
   return (
-    <div data-reasoning-part="" className={styles.reasoningRoot}>
-      <CommentSelectableContent source={displayText} segmentKey={segmentKey}>
-        <div
-          className={styles.reasoningText}
-          style={{ fontSize: `calc(${compact ? 12 : 13}px * var(--lk-chat-font-scale, 1))`, fontStyle: 'normal' }}
-          dir="auto"
-          aria-live={isActive ? 'polite' : undefined}
-        >
-          {displayText}
-        </div>
-      </CommentSelectableContent>
-    </div>
+    <Reasoning isStreaming={Boolean(isActive)} open={isActive ? true : open} onOpenChange={setOpen}>
+      <ReasoningTrigger title={uiText('components.reasoning.b25905')} thinkingLabel={uiText('chat.thinking.active')} />
+      <ReasoningContent>
+        <CommentSelectableContent source={displayText} segmentKey={segmentKey}>
+          <div dir="auto">{displayText}</div>
+        </CommentSelectableContent>
+      </ReasoningContent>
+    </Reasoning>
   );
 }
 
@@ -1157,8 +1168,7 @@ function describeToolFailure(toolCall: AgentMsgToolCall): ToolFailure | null {
 }
 
 /** Renders ordered agent parts (text, reasoning, tool calls) without the full bubble chrome. */
-export function AgentMsgPartsList({ parts, compact = true }: { parts: AgentMsgPart[]; compact?: boolean }) {
-  const markdownComponents = useMemo(() => buildMarkdownComponents(compact), [compact]);
+export function AgentMsgPartsList({ parts, compact = true, isStreaming = false }: { parts: AgentMsgPart[]; compact?: boolean; isStreaming?: boolean }) {
   if (parts.length === 0) return null;
-  return <OrderedParts parts={parts} compact={compact} markdownComponents={markdownComponents} isStreaming={false} />;
+  return <OrderedParts parts={parts} compact={compact} isStreaming={isStreaming} />;
 }

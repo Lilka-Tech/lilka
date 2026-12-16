@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="src/assets/brand/logo-wordmark.jpeg" alt="Lilka" width="360" />
+  <img src="src/assets/brand/logo.png" alt="Lilka" width="240" />
 
   <h3>A desktop workspace for building, running, and improving AI agents.</h3>
 
@@ -84,6 +84,16 @@ Copy `src/infrastructure/env/.env.example` to `src/infrastructure/env/.env` for 
 This starts the local server, the Platform API (`:3001`), the coding-agents app (`:3003`), Vite and the Electron desktop app.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow and
 [test/TEST-RUNNER.md](test/TEST-RUNNER.md) for validation commands and test tiers.
+
+### Frozen test instance
+
+`bun run start:test` starts a second, isolated Lilka instance with its own data
+directory (`~/.lilka-test` by default) and ports (server `:3100`, Platform API
+`:3101`, coding-agents `:3103`, Vite `:5180`). It deliberately runs without any
+source watcher: neither Bun, Vite nor the Electron launcher reload on file
+changes, so it can stay open as a stable snapshot next to the live `start:dev`
+stack. Override the defaults with `LILKA_TEST_DATA_DIR`, `LILKA_TEST_SERVER_PORT`,
+`LILKA_TEST_API_PORT`, `LILKA_TEST_CODING_AGENTS_PORT` and `LILKA_TEST_VITE_PORT`.
 
 ### Platform API and apps
 

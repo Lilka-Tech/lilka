@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test';
-import { hookToPortableYaml, parseHookYaml, portableDocumentToDraft, type PortableHookDefinitionRecord } from '@/server/shared/dotagents';
+import { hookToPortableYaml, type PortableHookDefinitionRecord, parseHookYaml, portableDocumentToDraft } from '@/server/shared/dotagents';
 
 const actionId = '55555555-5555-4555-8555-555555555555';
 

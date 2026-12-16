@@ -284,8 +284,12 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       );
     }
     // Bound the SQL projection before TypeORM hydrates JSON. Durable detail is separate.
+    // Allow rich per-message payloads (think blocks, tool calls, code-mode logs) up to 32 KiB
+    // per field in SQL, then enforce the aggregate 512 KiB page budget across the returned rows
+    // so short/normal conversations render inline while giant histories stay strictly bounded.
     const largeFields = new Set<string>(MESSAGE_PAYLOAD_FIELDS);
-    const fieldBudget = Math.floor(51200 / limit);
+    const maxSingleFieldBytes = 32 * 1024;
+    const maxPagePayloadBytes = 512 * 1024;
     const selected = this.messageRepo.metadata.columns;
     const size = (name: string) => `COALESCE(length(CAST(message."${name}" AS BLOB)),0)`;
     const heavy = selected.filter((column) => largeFields.has(column.propertyName));
@@ -293,24 +297,34 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       selected.map((column) => {
         const field = `message."${column.databaseName}"`;
         const fallback = column.propertyName === 'content' ? `'"Conteúdo disponível nos detalhes da mensagem."'` : 'NULL';
-        return `${largeFields.has(column.propertyName) ? `CASE WHEN ${size(column.databaseName)} <= ${fieldBudget} THEN ${field} ELSE ${fallback} END` : field} AS "${column.propertyName}"`;
+        return `${largeFields.has(column.propertyName) ? `CASE WHEN ${size(column.databaseName)} <= ${maxSingleFieldBytes} THEN ${field} ELSE ${fallback} END` : field} AS "${column.propertyName}"`;
       }),
     );
     query.addSelect(heavy.map((column) => size(column.databaseName)).join(' + ') || '0', '__originalBytes');
-    query.addSelect(heavy.map((column) => `${size(column.databaseName)} > ${fieldBudget}`).join(' OR ') || '0', '__projected');
+    query.addSelect(heavy.map((column) => `${size(column.databaseName)} > ${maxSingleFieldBytes}`).join(' OR ') || '0', '__projected');
     const raw = await query
       .orderBy('message.createdAt', 'DESC')
       .addOrderBy('message.id', 'DESC')
       .limit(limit + 1)
       .getRawMany();
+    let remainingPageBudget = maxPagePayloadBytes;
     const rows: PresentedHistoryMessage[] = raw.map((row) => {
-      const message = Object.assign(
-        new MessageEntity(),
-        Object.fromEntries(
-          selected.map((column) => [column.propertyName, this.messageRepo.manager.connection.driver.prepareHydratedValue(row[column.propertyName], column)]),
-        ),
-      ) as PresentedHistoryMessage;
-      if (row.__projected) message.presentation = { detailAvailable: true, originalBytes: Number(row.__originalBytes), reason: 'page-budget' };
+      const originalBytes = Number(row.__originalBytes ?? 0);
+      const sqlProjected = Boolean(row.__projected);
+      let budgetProjected = false;
+      const hydratedEntries = selected.map((column) => {
+        const value = this.messageRepo.manager.connection.driver.prepareHydratedValue(row[column.propertyName], column);
+        if (!largeFields.has(column.propertyName) || value == null) return [column.propertyName, value] as const;
+        const fieldBytes = Buffer.byteLength(typeof value === 'string' ? value : JSON.stringify(value), 'utf8');
+        if (fieldBytes <= remainingPageBudget) {
+          remainingPageBudget -= fieldBytes;
+          return [column.propertyName, value] as const;
+        }
+        budgetProjected = true;
+        return [column.propertyName, column.propertyName === 'content' ? 'Conteúdo disponível nos detalhes da mensagem.' : null] as const;
+      });
+      const message = Object.assign(new MessageEntity(), Object.fromEntries(hydratedEntries)) as PresentedHistoryMessage;
+      if (sqlProjected || budgetProjected) message.presentation = { detailAvailable: true, originalBytes, reason: 'page-budget' };
       return message;
     });
     const more = rows.length > limit;
@@ -643,6 +657,23 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     const superseded = result.affected ?? 0;
     this.logger.info(`Superseded conversation messages after revision: ${JSON.stringify({ conversationId: message.conversationId, superseded })}`);
     return superseded;
+  }
+
+  async supersedeConversationMessages(ids: UUID[], reason: string, supersessionReason: string): Promise<number> {
+    const uniqueIds = [...new Set(ids)];
+    if (uniqueIds.length === 0) return 0;
+    const now = new Date();
+    this.logger.info(`Superseding conversation messages: ${JSON.stringify({ count: uniqueIds.length, reason, supersessionReason })}`);
+    const result = await runSerializedRepositoryWrite(this.messageRepo, () =>
+      this.messageRepo.update({ id: In(uniqueIds) }, {
+        contextExcluded: true,
+        contextExclusionReason: reason,
+        contextExcludedAt: now,
+        supersededAt: now,
+        supersessionReason,
+      } as QueryDeepPartialEntity<MessageEntity>),
+    );
+    return result.affected ?? 0;
   }
 
   async markMessagesExcludedFromContext(ids: UUID[], reason: string): Promise<void> {

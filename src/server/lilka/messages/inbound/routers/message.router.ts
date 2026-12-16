@@ -27,6 +27,8 @@ import {
   CancelConversationGenerationInputSchema,
   type CompactConversationContextInput,
   CompactConversationContextInputSchema,
+  type ContinueConversationGenerationInput,
+  ContinueConversationGenerationInputSchema,
   ConversationClosedExecutionDetailsSchema,
   ConversationGenerationConversationIdSchema,
   type ConversationGenerationConversationInput,
@@ -217,6 +219,37 @@ export class MessageRouter {
       uploadedAttachmentParts,
     });
     this.logger.debug(`completed runId=${run.runId}`);
+    return run;
+  }
+
+  @Mutation({
+    input: ContinueConversationGenerationInputSchema,
+    output: StartConversationGenerationResponseSchema,
+  })
+  async continueConversationGeneration(@Input() data: ContinueConversationGenerationInput) {
+    this.logger.debug(`input=${JSON.stringify({ conversationId: data.conversationId, agentId: data.agentId, projectId: data.projectId })}`);
+    const conversation = await this._conversations.findConversationMetadataById(data.conversationId);
+    if (data.projectId !== undefined && conversation.projectId !== data.projectId) {
+      throw new BadRequestException('Conversation project conflicts with the requested project');
+    }
+    const agentId = data.agentId ?? (conversation.targetId as import('@/server/shared/types/uuid').UUID | null) ?? undefined;
+    if (!agentId) {
+      throw new BadRequestException('agentId is required to continue an assistant reply');
+    }
+    const projectId = data.projectId ?? conversation.projectId ?? undefined;
+    const diagnostic = await this.queryExecutorReadiness({ agentId, projectId });
+    if (diagnostic.status === 'unavailable') {
+      throw new BadRequestException({
+        code: 'EXECUTOR_UNAVAILABLE',
+        message: 'No usable executor is configured. Open AI providers or ACP connections, configure a backend, and retry. Your draft is preserved.',
+      });
+    }
+    const run = await this.conversationGenerationRuns.continueGeneration({
+      ...data,
+      agentId,
+      projectId,
+    });
+    this.logger.debug(`completed continue runId=${run.runId}`);
     return run;
   }
 

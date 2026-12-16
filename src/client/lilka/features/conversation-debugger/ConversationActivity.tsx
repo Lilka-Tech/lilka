@@ -1,15 +1,18 @@
 import { useMemo, useRef, useState } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { RenameDialog } from '@/client/lilka/features/chat/components/RenameDialog';
 import type { TaskExecutionMessageLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import { AgentActivityTimeline, mergeTraceDetails } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskActivityTimeline';
+import { mergeTraceDetails } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskActivityTimeline';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import styles from './ConversationActivity.module.css';
+import { DshExecutionInspector } from './DshExecutionInspector';
 
 export interface ConversationActivityProps {
   projectId: string;
   conversationId: string;
   messages?: TaskExecutionMessageLike[];
+  focusMessageId?: string | null;
   live?: boolean;
   overlay?: boolean;
   onClose?: () => void;
@@ -32,7 +35,15 @@ export function activityRunsRefetchInterval(live: boolean, hasRunningExecution: 
   return hasRunningExecution ? 5_000 : false;
 }
 
-export function ConversationActivity({ projectId, conversationId, messages = [], live = false, overlay = false, onClose }: ConversationActivityProps) {
+export function ConversationActivity({
+  projectId,
+  conversationId,
+  messages = [],
+  focusMessageId = null,
+  live = false,
+  overlay = false,
+  onClose,
+}: ConversationActivityProps) {
   const panelRef = useRef<HTMLElement | null>(null);
   const runsQuery = trpc.executionTraceRouter.listExecutionRuns.useQuery(
     { projectId, conversationId, limit: 50 },
@@ -67,6 +78,7 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
 
   const isLoading = runsQuery.isLoading || traceQueries.some((query) => query.isLoading);
   const traceError = traceQueries.find((query) => query.isError)?.error;
+  const hasInspectableData = mergedEvents.length > 0 || mergedSnapshots.length > 0 || messages.length > 0;
 
   return (
     <section
@@ -81,6 +93,18 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
         }
       }}
     >
+      {onClose ? (
+        <header className={styles.header}>
+          <div className={styles.headerTitle}>
+            <Icon name="Activity" size="sm" />
+            <span>Inspect · Timeline & Waterfall</span>
+          </div>
+          <button type="button" className={styles.closeBtn} aria-label={uiText('common.close')} title={uiText('common.close')} onClick={onClose}>
+            <Icon name="X" size="sm" />
+          </button>
+        </header>
+      ) : null}
+
       <div className={styles.body}>
         {isLoading && <div className={styles.state}>{uiText('conversation-debugger.loading.agent.activity.d573b2')}</div>}
         {runsQuery.isError && (
@@ -93,7 +117,7 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
             {uiText('conversation-debugger.could.not.load.activity.706ca2')} {traceError.message}
           </div>
         )}
-        {!isLoading && runs.length === 0 && (
+        {!isLoading && !hasInspectableData && (
           <div className={styles.state}>
             {live
               ? uiText('conversation-debugger.waiting.for.the.first.execution.events.148ae7')
@@ -101,17 +125,13 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
           </div>
         )}
         {mergedEvents.some((event) => isAuxiliaryTitleFailure(event)) && <AuxiliaryTitleRecovery conversationId={conversationId} />}
-        {!isLoading && mergedEvents.length > 0 && (
-          <AgentActivityTimeline
-            presentationKey={`${projectId}:${conversationId}:activity`}
+        {!isLoading && hasInspectableData && (
+          <DshExecutionInspector
             events={mergedEvents}
             snapshots={mergedSnapshots}
             responsePartBatches={responsePartBatches}
             messages={messages}
-            scopeTitle={uiText('chat.conversation.b70a33')}
-            scopeSubtitle={uiText('conversation-debugger.agent.activity.in.this.conversation.e94a63')}
-            grouped={false}
-            showToolbar={false}
+            focusMessageId={focusMessageId}
           />
         )}
       </div>

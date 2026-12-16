@@ -57,14 +57,14 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
 
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { enabled: resourceType === 'agents', staleTime: 30_000 });
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: resourceType === 'agencies', staleTime: 30_000 });
+  const agenciesQuery = trpc.lineRouter.queryLines.useQuery(undefined, { enabled: resourceType === 'agencies', staleTime: 30_000 });
   const skillsQuery = trpc.skillRouter.querySkills.useQuery(
     { metadataOnly: true, includeGlobal: true, includeReadOnly: true },
     { enabled: resourceType === 'agents', staleTime: 30_000 },
   );
 
   const copyAgentMutation = trpc.agentRouter.copyAgentToProject.useMutation();
-  const copyAgencyMutation = trpc.agencyRouter.copyAgencyToProject.useMutation();
+  const copyAgencyMutation = trpc.lineRouter.copyLineToProject.useMutation();
   const isPending = copyAgentMutation.isPending || copyAgencyMutation.isPending;
 
   const projectsById = useMemo(() => {
@@ -142,8 +142,8 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
         onImported(copied.id, copied.copyReport);
       } else {
         const copied = await copyAgencyMutation.mutateAsync({ agencyId: selectedId, targetProjectId: projectId });
-        void utils.agencyRouter.queryAgencies.invalidate();
-        void utils.agencyRouter.queryAgenciesByProject.invalidate({ projectId });
+        void utils.lineRouter.queryLines.invalidate();
+        void utils.lineRouter.queryLinesByProject.invalidate({ projectId });
         void utils.projectRouter.queryProjectById.invalidate({ id: projectId });
         onImported(copied.id);
       }

@@ -8,6 +8,48 @@ function canonical(candidate) {
   return parent === candidate ? candidate : path.join(canonical(parent), path.basename(candidate));
 }
 
+/**
+ * A second, fully isolated instance used to compare a stable snapshot against
+ * the live `start:dev` stack. It has its own data directory and ports and it is
+ * started without any file watcher, so source edits never restart it.
+ */
+export const testInstanceDefaults = {
+  dataDirectoryName: '.lilka-test',
+  serverPort: 3100,
+  apiPort: 3101,
+  codingAgentsPort: 3103,
+  vitePort: 5180,
+};
+
+function resolvePort(value, fallback) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+export function testDevelopmentEnvironment(env = process.env, home = homedir()) {
+  const serverPort = resolvePort(env.LILKA_TEST_SERVER_PORT, testInstanceDefaults.serverPort);
+  const apiPort = resolvePort(env.LILKA_TEST_API_PORT, testInstanceDefaults.apiPort);
+  const codingAgentsPort = resolvePort(env.LILKA_TEST_CODING_AGENTS_PORT, testInstanceDefaults.codingAgentsPort);
+  const vitePort = resolvePort(env.LILKA_TEST_VITE_PORT, testInstanceDefaults.vitePort);
+  return developmentEnvironment(
+    {
+      ...env,
+      LILKA_DEV_DATA_DIR: env.LILKA_TEST_DATA_DIR?.trim() || path.join(home, testInstanceDefaults.dataDirectoryName),
+      PORT: String(serverPort),
+      LILKA_DEV_SERVER_PORT: String(serverPort),
+      LILKA_DEV_API_PORT: String(apiPort),
+      LILKA_SERVER_PORT: String(serverPort),
+      LILKA_VITE_PORT: String(vitePort),
+      CODING_AGENTS_PORT: String(codingAgentsPort),
+      CODING_AGENTS_PUBLIC_URL: `http://127.0.0.1:${codingAgentsPort}`,
+      LILKA_PLATFORM_API_URL: `http://127.0.0.1:${apiPort}`,
+      LILKA_CODING_AGENTS_API_URL: `http://127.0.0.1:${codingAgentsPort}`,
+      LILKA_SUPERVISOR_HEALTH_URL: `http://127.0.0.1:${serverPort}/health`,
+    },
+    home,
+  );
+}
+
 /** All mutable development state stays outside the daily-use profile. */
 export function developmentEnvironment(env = process.env, home = homedir()) {
   const data = env.LILKA_DEV_DATA_DIR?.trim() || path.join(home, '.lilka-dev');

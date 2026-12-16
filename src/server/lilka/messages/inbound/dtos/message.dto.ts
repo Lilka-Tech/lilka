@@ -87,6 +87,14 @@ export const ConversationStreamInputSchema = z
   });
 
 export const ConversationGenerationStatusSchema = z.enum(['pending', 'running', 'waiting_input', 'completed', 'error', 'cancelled']);
+export const ContinueConversationGenerationInputSchema = z.object({
+  conversationId: UuidSchema,
+  agentId: UuidSchema.optional(),
+  projectId: UuidSchema.optional(),
+  context: WorkspaceContextSchema.optional(),
+  warmSessionId: UuidSchema.optional(),
+  accountUserId: UuidSchema.optional(),
+});
 export const ConversationGenerationRunIdSchema = z.object({
   runId: UuidSchema,
 });
@@ -264,6 +272,7 @@ export type WorkspaceContextInput = z.infer<typeof WorkspaceContextSchema>;
 export type LocalAttachmentRefInput = z.infer<typeof LocalAttachmentRefSchema>;
 export type StreamContentPartInput = z.infer<typeof StreamContentPartSchema>;
 export type ConversationStreamInput = z.infer<typeof ConversationStreamInputSchema> & { abortSignal?: AbortSignal };
+export type ContinueConversationGenerationInput = z.infer<typeof ContinueConversationGenerationInputSchema>;
 export type ConversationStreamAttachmentInput = z.infer<typeof ConversationStreamAttachmentSchema>;
 export type ConversationGenerationStatus = z.infer<typeof ConversationGenerationStatusSchema>;
 export type ConversationGenerationRunInput = z.infer<typeof ConversationGenerationRunIdSchema>;

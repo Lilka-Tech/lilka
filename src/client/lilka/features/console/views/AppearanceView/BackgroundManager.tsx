@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { Stack } from '@/client/lilka/components/ui/layout';
 import { nativeBackgroundCopy } from '@/client/lilka/features/appearance/native-background-copy';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -12,8 +13,6 @@ import {
   AppearanceBackgroundDefinitionSchema,
   type AppearanceBackgroundEffect,
 } from '@/server/shared/schemas/appearance-schemas';
-
-const DEFAULT_ACTIVE_BACKGROUND_NAME = 'O meu passado';
 
 type BackgroundRecord = {
   id: string;
@@ -63,7 +62,6 @@ function mapBackgrounds(data: unknown): BackgroundRecord[] {
 function sortBackgrounds(items: BackgroundRecord[]): BackgroundRecord[] {
   const priority = (name: string, definition: AppearanceBackgroundDefinition) => {
     if (name === 'Sem efeito') return -1;
-    if (name === DEFAULT_ACTIVE_BACKGROUND_NAME) return 0;
     if (definition.renderer === 'css') return 1;
     return 2;
   };
@@ -93,7 +91,7 @@ export function BackgroundManager() {
       utils.appearanceBackgroundRouter.queryAppearanceBackgrounds.setData(undefined, (previous) =>
         previous?.map((background) => ({ ...background, isActive: background.id === active.id })),
       );
-      setMessage(uiText('console.background.applied.0dc781', { value0: item.name }));
+      setMessage(uiText('console.background.applied.0dc781', { value0: nativeBackgroundCopy(item).name }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : uiText('console.could.not.apply.the.background.06ba7b'));
     }
@@ -118,23 +116,25 @@ export function BackgroundManager() {
       right={<Chip>{backgrounds.length}</Chip>}
       pad
     >
-      {error ? (
-        <InlineStatus tone="error" compact>
-          {error}
-        </InlineStatus>
-      ) : null}
-      {message ? (
-        <InlineStatus tone="success" compact>
-          {message}
-        </InlineStatus>
-      ) : null}
-      <ConsoleCatalogGrid
-        items={gridItems}
-        isLoading={backgroundsQuery.isLoading}
-        errorMessage={backgroundsQuery.error?.message ?? activeQuery.error?.message ?? null}
-        showSearch={false}
-        ariaLabel={uiText('console.available.backgrounds.d98009')}
-      />
+      <Stack gap={12}>
+        {error ? (
+          <InlineStatus tone="error" compact>
+            {error}
+          </InlineStatus>
+        ) : null}
+        {message ? (
+          <InlineStatus tone="success" compact>
+            {message}
+          </InlineStatus>
+        ) : null}
+        <ConsoleCatalogGrid
+          items={gridItems}
+          isLoading={backgroundsQuery.isLoading}
+          errorMessage={backgroundsQuery.error?.message ?? activeQuery.error?.message ?? null}
+          showSearch={false}
+          ariaLabel={uiText('console.available.backgrounds.d98009')}
+        />
+      </Stack>
     </Card>
   );
 }

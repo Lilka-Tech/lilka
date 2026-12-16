@@ -37,6 +37,23 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
     return conversations.map((conversation) => this.orderByCreationDate(conversation));
   }
 
+  async findAllHome(options?: { limit?: number; offset?: number; includeChildren?: boolean }): Promise<ConversationEntity[]> {
+    this.logger.info('Finding Home (project-less) conversations');
+
+    const where: FindOptionsWhere<ConversationEntity> = { projectId: IsNull() };
+    if (!options?.includeChildren) where.parentConversationId = IsNull();
+    const conversations = await this.repository.find({
+      where,
+      order: { updatedAt: 'DESC', id: 'DESC' },
+      take: options?.limit ?? 100,
+      skip: options?.offset ?? 0,
+    });
+
+    this.logger.info(`Found ${conversations.length} Home conversations`);
+
+    return conversations.map((conversation) => this.orderByCreationDate(conversation));
+  }
+
   async findAllByProjectId(projectId: UUID, options?: { limit?: number; offset?: number; includeChildren?: boolean }): Promise<ConversationEntity[]> {
     this.logger.info(`Finding conversations for project ${projectId}`);
 

@@ -167,9 +167,20 @@ export async function inspectGitWorkspace(workspaceRoot: string, options?: { fre
   }
 }
 
-/** True when an already-persisted project is the home-backed Default project. */
+/** True when an already-persisted project is the legacy home-backed Default project. */
 export function isHomeProjectPath(localFolderPath: string | null | undefined): boolean {
-  return Boolean(localFolderPath?.trim() && localFolderPath === homedir());
+  const trimmed = localFolderPath?.trim();
+  if (!trimmed) return false;
+  return path.resolve(PathHelper.expandUserHome(trimmed)) === path.resolve(homedir());
+}
+
+/** Symlink-aware check for whether a persisted project points at the user's home directory. */
+export async function isHomeProjectPathResolved(localFolderPath: string | null | undefined): Promise<boolean> {
+  const trimmed = localFolderPath?.trim();
+  if (!trimmed) return false;
+  if (isHomeProjectPath(trimmed)) return true;
+  const [resolvedPath, resolvedHome] = await Promise.all([PathHelper.resolveCwd(trimmed), PathHelper.resolveCwd(homedir())]);
+  return resolvedPath === resolvedHome;
 }
 
 export async function invalidateGitRepositoryDiscoveryCache(workspaceRoot?: string): Promise<void> {

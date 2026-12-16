@@ -74,9 +74,26 @@ describe('TerminalSessionService', () => {
   test('should interrupt a silent shell startup so it can draw its prompt', async () => {
     await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
 
-    await new Promise((resolve) => setTimeout(resolve, 1_600));
+    await new Promise((resolve) => setTimeout(resolve, 5_150));
 
     expect(ptyWrite).toHaveBeenCalledWith('\x03');
+  }, 10_000);
+
+  test('should always advertise TERM=xterm-256color and COLORTERM=truecolor even when host TERM is dumb or empty', async () => {
+    const previousTerm = process.env.TERM;
+    try {
+      process.env.TERM = 'dumb';
+      await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+      expect(ptySpawn.mock.calls.at(-1)?.[0]?.env?.TERM).toBe('xterm-256color');
+      expect(ptySpawn.mock.calls.at(-1)?.[0]?.env?.COLORTERM).toBe('truecolor');
+
+      process.env.TERM = '';
+      await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+      expect(ptySpawn.mock.calls.at(-1)?.[0]?.env?.TERM).toBe('xterm-256color');
+    } finally {
+      if (previousTerm === undefined) delete process.env.TERM;
+      else process.env.TERM = previousTerm;
+    }
   });
 
   test('should not interrupt a shell that produces startup output', async () => {

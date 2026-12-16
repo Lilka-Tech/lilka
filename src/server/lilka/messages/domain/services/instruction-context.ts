@@ -22,6 +22,7 @@ export type LilkaExecutionContextInput = {
   project?: { name: string; description?: string | null } | null;
   hasWorkspace: boolean;
   workspacePath?: string;
+  activeGitBranch?: string | null;
   nativeCapabilities?: string[];
   toolNames?: string[];
   toolMode?: 'direct' | 'progressive' | 'none';
@@ -58,6 +59,7 @@ export function lilkaExecutionInstructionBlock(input: LilkaExecutionContextInput
       `You are ${input.agentName.trim() || 'an agent'} running inside Lilka, a local multi-agent workspace that supplies the context and capabilities listed below.`,
       scope,
       `Workspace: ${input.hasWorkspace ? (input.workspacePath ? `selected project checkout ${input.workspacePath}` : 'available within the selected project boundary') : 'not available'}`,
+      ...(input.activeGitBranch ? [`Active Git branch: ${input.activeGitBranch}`] : []),
       resource('Tools', tools, input.toolMode),
       ...(input.nativeCapabilities?.length ? [`ACP client capabilities: ${uniqueNames(input.nativeCapabilities).join(', ')}`] : []),
       resource('Skills', skills, input.skillMode),

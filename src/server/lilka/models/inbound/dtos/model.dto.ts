@@ -9,10 +9,12 @@ export const ModelSchemas = createEntitySchemas(ModelEntity, {
   omitFromUpdate: ['id'],
 });
 
+export const ModelInteractionKindSchema = z.enum(['generative', 'choice', 'embedding', 'transcription']);
+
 export const CreateModelSchema = z.object({
   providerId: UuidSchema,
   name: z.string().trim().min(1),
-  interactionKind: z.enum(['generative', 'choice']).optional(),
+  interactionKind: ModelInteractionKindSchema.optional(),
   supportsTools: z.boolean().optional(),
   supportsStreaming: z.boolean().optional(),
   contextWindow: z.number().optional(),
@@ -24,7 +26,7 @@ export const CreateModelSchema = z.object({
 export const UpdateModelSchema = z.object({
   id: UuidSchema,
   name: z.string().trim().min(1).optional(),
-  interactionKind: z.enum(['generative', 'choice']).optional(),
+  interactionKind: ModelInteractionKindSchema.optional(),
   pricePerMTokensIn: z.number().nonnegative().nullable().optional(),
   pricePerMTokensOut: z.number().nonnegative().nullable().optional(),
   pricePerMTokensCachedIn: z.number().nonnegative().nullable().optional(),
@@ -66,7 +68,10 @@ export const EstimateCostSchema = z.object({
 });
 export const CostResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('local'), amountUsd: z.literal(0) }),
-  z.object({ status: z.literal('calculated'), amountUsd: z.number().nonnegative() }),
+  z.object({
+    status: z.literal('calculated'),
+    amountUsd: z.number().nonnegative(),
+  }),
   z.object({ status: z.literal('unavailable'), amountUsd: z.null() }),
 ]);
 export const BulkUpdateCapabilitiesSchema = z.object({
@@ -88,6 +93,24 @@ const AiUsageTotalsSchema = z.object({
   unpricedCalls: z.number().int().nonnegative(),
 });
 
+export const QueryAiUsageInputSchema = z
+  .object({
+    projectId: z.uuid().nullable().optional(),
+    scope: z.enum(['all', 'project', 'unassigned']).optional(),
+    rangeDays: z
+      .union([z.literal(7), z.literal(30), z.literal(90)])
+      .nullable()
+      .optional(),
+  })
+  .optional();
+
+const AiUsageProjectSchema = AiUsageTotalsSchema.extend({
+  projectId: z.string().nullable(),
+  projectName: z.string(),
+  isHome: z.boolean(),
+  modelCount: z.number().int().nonnegative(),
+});
+
 const AiUsageModelSchema = AiUsageTotalsSchema.extend({
   modelId: z.string().nullable(),
   modelName: z.string(),
@@ -100,6 +123,10 @@ const AiUsageProviderSchema = AiUsageTotalsSchema.extend({
 });
 
 export const AiUsageReportSchema = AiUsageTotalsSchema.extend({
+  selectedProjectId: z.string().nullable(),
+  scope: z.enum(['all', 'project', 'unassigned']),
+  rangeDays: z.number().int().positive().nullable(),
+  projects: z.array(AiUsageProjectSchema),
   providers: z.array(AiUsageProviderSchema),
 });
 

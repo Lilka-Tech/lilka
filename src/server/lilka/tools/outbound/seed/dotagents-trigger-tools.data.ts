@@ -19,8 +19,7 @@ function publicSchema(schema: z.ZodType): Record<string, unknown> {
     const record = node as Record<string, any>;
     if (record.properties) delete record.properties.projectId;
     if (Array.isArray(record.required)) record.required = record.required.filter((key: string) => key !== 'projectId');
-    if (record.properties?.type?.enum)
-      record.properties.type.enum = record.properties.type.enum.filter((item: string) => TRIGGER_TYPES.includes(item));
+    if (record.properties?.type?.enum) record.properties.type.enum = record.properties.type.enum.filter((item: string) => TRIGGER_TYPES.includes(item));
     for (const item of Object.values(record)) {
       if (Array.isArray(item)) item.forEach(strip);
       else strip(item);

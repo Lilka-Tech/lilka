@@ -153,6 +153,24 @@ export class CreateSideChatUseCase {
     );
   }
 
+  async takeOverSubagent(conversationId: UUID): Promise<ConversationEntity> {
+    const child = await this.metadata(conversationId);
+    if (!child.parentConversationId) {
+      throw new BadRequestException('Apenas subagents vinculados a uma conversa podem ser assumidos pelo usuário.');
+    }
+    if (child.userControlled && child.isSubagent) return child;
+
+    this.logger.info(`User taking control of subagent conversation ${child.id}`);
+    return this.conversationRepository.updateConversation(
+      child.id,
+      {
+        isSubagent: true,
+        userControlled: true,
+      },
+      { includeMessages: false },
+    );
+  }
+
   /** Renders the parent transcript + side-chat framing as an injectable context block. */
   private buildSideChatContext(parentTitle: string, parentHistory: MessageEntity[], parentHistoryAccess: boolean): string {
     const title = parentTitle.trim() || 'Conversa';

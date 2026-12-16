@@ -24,7 +24,7 @@ it('removes the dedicated memory injection control', () => expect(activeSurfaces
 it('removes session context configuration from the project surface', () => expect(activeSurfaces).not.toContain('SessionContextSection'));
 it('removes cognitive strategy controls from the Agent surface', () => expect(activeSurfaces).not.toMatch(/executionStrategy|decisionModel|System 1|System 2/));
 it('keeps Agent lifecycle capability reachable through Hooks', () =>
-  expect(read('src/client/lilka/features/workshop/editors/agents/AgentEditorShell.tsx')).toContain('ScopedHookConfiguration'));
+  expect(read('src/client/lilka/features/workshop/editors/agents/AgentEditorShell.tsx')).toContain('AgentDotAgentsBindingsPanel'));
 it('does not expose a hook-specific System 1 settings page or disabled-provider warning', () => {
   expect(HARNESS_SECTIONS.some((section) => section.path === 'settings/system-one')).toBe(false);
 });

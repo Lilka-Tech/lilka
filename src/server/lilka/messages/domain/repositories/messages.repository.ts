@@ -89,5 +89,6 @@ export abstract class MessagesRepository {
   ): Promise<MessageEntity>;
   abstract updateMessage(id: UUID, data: DeepPartial<MessageEntity>): Promise<MessageEntity>;
   abstract deleteConversationMessagesFrom(message: MessageEntity): Promise<number>;
+  abstract supersedeConversationMessages(ids: UUID[], reason: string, supersessionReason: string): Promise<number>;
   abstract markMessagesExcludedFromContext(ids: UUID[], reason: string): Promise<void>;
 }

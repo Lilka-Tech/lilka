@@ -27,6 +27,19 @@ export const TerminalResizeInput = z.object({
 
 export const TerminalDestroyInput = z.object({ sessionId: z.uuid() });
 export const TerminalSubscribeInput = z.object({ sessionId: z.uuid() });
+export const TerminalSessionProcessesInput = z.object({ sessionId: z.uuid() });
+export const TerminalStopProcessInput = z.object({ sessionId: z.uuid(), pid: z.number().int().positive() });
+
+export const TerminalProcessResponseSchema = z.object({
+  pid: z.number(),
+  ppid: z.number(),
+  command: z.string(),
+  args: z.string(),
+  state: z.string(),
+  depth: z.number(),
+});
+
+export const TerminalSessionProcessesResponseSchema = TerminalProcessResponseSchema.array();
 
 export const TerminalSessionResponseSchema = z.object({
   id: z.uuid(),
@@ -53,3 +66,6 @@ export type TerminalWriteInput = z.infer<typeof TerminalWriteInput>;
 export type TerminalResizeInput = z.infer<typeof TerminalResizeInput>;
 export type TerminalDestroyInput = z.infer<typeof TerminalDestroyInput>;
 export type TerminalSubscribeInput = z.infer<typeof TerminalSubscribeInput>;
+export type TerminalSessionProcessesInput = z.infer<typeof TerminalSessionProcessesInput>;
+export type TerminalStopProcessInput = z.infer<typeof TerminalStopProcessInput>;
+export type TerminalProcessResponse = z.infer<typeof TerminalProcessResponseSchema>;

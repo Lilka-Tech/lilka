@@ -3,7 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { ScopedHookConfiguration } from '@/client/lilka/features/hooks';
+import { AgentDotAgentsBindingsPanel } from '@/client/lilka/features/hooks';
 import { useAgentSaveController } from '@/client/lilka/hooks/useDebouncedAgentUpdate';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -116,8 +116,8 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
 function AgentEditorSection(props: { agent: AgentResponse; section: string; onSectionChange: (s: string) => void; projectId?: string }) {
   if (props.section === 'hooks') {
     return (
-      <div style={{ padding: '20px clamp(16px, 4vw, 28px)', maxWidth: 'var(--lk-content-max)', margin: '0 auto' }}>
-        <ScopedHookConfiguration owner={{ type: 'agent', id: props.agent.id }} inheritedScopes={props.projectId ? ['user', 'project'] : ['user']} />
+      <div style={{ padding: '20px clamp(16px, 4vw, 28px)', maxWidth: 'var(--lk-content-max)', margin: '0 auto', display: 'grid', gap: 20 }}>
+        <AgentDotAgentsBindingsPanel projectId={props.projectId ?? null} agentName={props.agent.name} />
       </div>
     );
   }

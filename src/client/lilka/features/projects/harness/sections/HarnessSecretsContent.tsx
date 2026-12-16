@@ -38,12 +38,14 @@ function ScopedHarnessSecrets() {
     onSuccess: () => {
       void utils.localSecretRouter.listUserProjectSecrets.invalidate();
       void utils.localSecretRouter?.getProjectEnvInfo?.invalidate?.();
+      void utils.localSecretRouter?.queryScopedSecretsStatus?.invalidate?.();
     },
   });
   const revokeProject = trpc.localSecretRouter.revokeUserProjectSecret.useMutation({
     onSuccess: () => {
       void utils.localSecretRouter.listUserProjectSecrets.invalidate();
       void utils.localSecretRouter?.getProjectEnvInfo?.invalidate?.();
+      void utils.localSecretRouter?.queryScopedSecretsStatus?.invalidate?.();
     },
   });
   const revealProject = trpc.localSecretRouter.revealUserProjectSecret.useMutation();
@@ -118,7 +120,9 @@ function ScopedHarnessSecrets() {
           </Chip>
         }
       >
-        {envInfo?.data?.envPath ? <div className={`${editorialStyles.scopePath} ${styles.scopePath}`}>{envInfo.data.envPath}</div> : null}
+        {envInfo?.data?.envPath || envInfo?.data?.targetEnvPath ? (
+          <div className={`${editorialStyles.scopePath} ${styles.scopePath}`}>{envInfo.data.envPath ?? envInfo.data.targetEnvPath}</div>
+        ) : null}
 
         {envInfo?.data?.missingKeys && envInfo.data.missingKeys.length > 0 ? (
           <Grid gap={8}>

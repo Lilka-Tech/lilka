@@ -58,7 +58,7 @@ describe('work right-panel navigation', () => {
     await act(async () =>
       root.render(<ReviewPanelViewToggle view="tasks" onViewChange={(view) => selected.push(view)} onNavigateToFilesRoot={() => resets++} />),
     );
-    expect(container.querySelector('[aria-label="Agency tasks"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelector('[aria-label="Line tasks"]')?.getAttribute('aria-pressed')).toBe('true');
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Files"]')?.click());
     expect(selected).toEqual(['files']);
     expect(resets).toBe(0);
@@ -70,7 +70,7 @@ describe('work right-panel navigation', () => {
   });
   it('keeps tasks available without a repository or a persisted thread', async () => {
     await act(async () => root.render(<ReviewPanelViewToggle view="tasks" onViewChange={() => {}} showChangesOption={false} />));
-    expect(container.querySelector('[aria-label="Agency tasks"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Line tasks"]')).not.toBeNull();
     expect(container.querySelector('[aria-label="Changes"]')).toBeNull();
     expect(container.querySelector('[aria-label="Side chats"]')).toBeNull();
   });

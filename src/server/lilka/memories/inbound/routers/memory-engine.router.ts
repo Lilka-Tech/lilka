@@ -8,7 +8,6 @@ import { MemoryDomainService } from '../../domain/services/memory-domain.service
 import { MemoryEngineAccessService } from '../../domain/services/memory-engine-access.service';
 import { MemoryEngineMigrationService } from '../../domain/services/memory-engine-migration.service';
 import { MemoryEngineStoreService } from '../../domain/services/memory-engine-store.service';
-import { NativeMemoryProjectionService } from '../../domain/services/native-memory-projection.service';
 import {
   EngineCandidateResolveSchema,
   EngineCandidateSchema,
@@ -24,8 +23,6 @@ import {
   EngineEvaluationSchema,
   EngineMigrationInputSchema,
   EngineMigrationPreviewSchema,
-  EngineProjectionResolveSchema,
-  EngineProjectionStatusSchema,
   EngineRevisionSchema,
   EngineRollbackSchema,
   EngineTargetSchema,
@@ -41,7 +38,6 @@ export class MemoryEngineRouter {
     @Inject(MemoryCandidateService) private readonly candidates: MemoryCandidateService,
     @Inject(MemoryDomainService) private readonly domains: MemoryDomainService,
     @Inject(MemoryEngineMigrationService) private readonly migration: MemoryEngineMigrationService,
-    @Inject(NativeMemoryProjectionService) private readonly projection: NativeMemoryProjectionService,
     @Inject(ModuleRef) private readonly modules: ModuleRef,
   ) {}
   private async checked<T>(
@@ -133,20 +129,5 @@ export class MemoryEngineRouter {
   @Mutation({ input: EngineMigrationInputSchema, output: EngineMigrationPreviewSchema })
   migrateEngineConfiguration(@Input() input: z.infer<typeof EngineMigrationInputSchema>) {
     return this.checked(input, true, (target, authorize) => this.migration.migrate(target, { ...input, authorize }));
-  }
-  @Query({ input: EngineTargetSchema, output: EngineProjectionStatusSchema })
-  engineSyncStatus(@Input() input: Target) {
-    return this.checked(input, false, (target) => this.projection.engineStatus(target));
-  }
-  @Mutation({ input: EngineTargetSchema, output: EngineProjectionStatusSchema })
-  syncEngine(@Input() input: Target) {
-    return this.checked(input, true, async (target) => {
-      await this.projection.reconcile(target);
-      return this.projection.engineStatus(target);
-    });
-  }
-  @Mutation({ input: EngineProjectionResolveSchema, output: EngineProjectionStatusSchema })
-  resolveEngineConflict(@Input() input: z.infer<typeof EngineProjectionResolveSchema>) {
-    return this.checked(input, true, (target) => this.projection.resolveEngineConflict(target, input));
   }
 }

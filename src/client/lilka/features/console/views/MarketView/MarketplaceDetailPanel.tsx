@@ -95,6 +95,35 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
         </section>
       )}
 
+      {item.type === 'hook' && item.officialHookPackSlug && (
+        <section className={styles.section}>
+          <div className={styles.sectionLabel}>{uiText('marketplace.detail.destination.title')}</div>
+          <Text as="p" size={12} tone="muted" className={styles.destinationText}>
+            {uiText('marketplace.detail.destination.global')} <code>~/.agents/hooks/{item.officialHookPackSlug}/</code>{' '}
+            {uiText('marketplace.detail.destination.project')} <code>.agents/hooks/{item.officialHookPackSlug}/</code> — editável em Harness › Hooks.
+          </Text>
+        </section>
+      )}
+
+      {item.officialHooks && item.officialHooks.length > 0 && (
+        <section className={styles.section}>
+          <div className={styles.sectionLabel}>Hooks incluídos ({item.officialHooks.length})</div>
+          <div className={styles.toolList}>
+            {item.officialHooks.map((hook) => (
+              <div key={hook.slug} className={styles.toolItem}>
+                <Inline align="center" gap={6} wrap>
+                  <code className={styles.toolName}>{hook.name}</code>
+                  <Chip className={`lk-mono ${styles.toolBadge}`}>{hook.event}</Chip>
+                </Inline>
+                <Text as="span" tone="muted" leading={1.4} className={styles.toolDescription}>
+                  {hook.description}
+                </Text>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {item.officialTools && item.officialTools.length > 0 && (
         <section className={styles.section}>
           <div className={styles.sectionLabel}>{uiText('marketplace.detail.includedTools', { count: item.officialTools.length })}</div>

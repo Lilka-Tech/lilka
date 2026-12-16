@@ -7,7 +7,6 @@ import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessSyncBarStyle } from '../../harnessUiShared';
 import { projectSyncOrchestrator } from '../../sync/ProjectSyncOrchestrator';
 import { useProjectSync } from '../../sync/useProjectSync';
-import { OnboardingInterviewWizard } from '../OnboardingInterviewWizard';
 
 const syncIconStyle: CSSProperties = {
   display: 'flex',
@@ -109,13 +108,6 @@ export function HarnessMemoriesContent() {
           )}
         </div>
       )}
-
-      <details style={{ marginBottom: 12 }}>
-        <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>{uiText('onboarding.title')}</summary>
-        <div style={{ marginTop: 10 }}>
-          <OnboardingInterviewWizard projectId={projectId} />
-        </div>
-      </details>
 
       <NativeMemoryWorkspace mode="project" projectId={projectId} />
     </>

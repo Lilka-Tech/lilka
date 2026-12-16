@@ -6,8 +6,10 @@ import type { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilitie
 import { resolveAgentCapabilityMode } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
+import { RemoteGitBranchService } from '@/server/lilka/projects/remote-branches/domain/services/remote-git-branch.service';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
+import { DotAgentsToolLoaderService } from '@/server/lilka/tools/application/services/dotagents-tool-loader.service';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
 import { getAgencyRuntimeCapability, isAgencyRuntimeCapabilityExposed } from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
@@ -92,6 +94,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
     @Optional() private readonly curationPolicy?: CurationTaskToolPolicyService,
     @Optional() private readonly moduleRef?: ModuleRef,
+    @Optional() private readonly remoteGitBranches?: RemoteGitBranchService,
   ) {}
 
   async buildToolSet(initialPermissions: ToolCallPermissionEntity[], initialOptions?: ToolSetBuildOptions): Promise<DomainToolSet> {
@@ -360,17 +363,62 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     }
 
     const includeDiscoveryMcp = permittedMcpNames.length > 0;
-    if (progressiveNames.length > 0 || includeDiscoveryMcp) {
+    let projectDotAgentsTools: Map<string, ToolDefinition> | undefined;
+    if (options?.projectId && this.moduleRef) {
+      try {
+        const loader = this.moduleRef.get(DotAgentsToolLoaderService, { strict: false });
+        if (typeof loader?.loadProjectToolDefinitions === 'function') {
+          projectDotAgentsTools = await loader.loadProjectToolDefinitions(options.projectId);
+        }
+      } catch {
+        // DotAgentsToolLoaderService may be absent in isolated unit test modules.
+      }
+    }
+    const effectiveProgressiveNames = [...progressiveNames];
+    if (projectDotAgentsTools) {
+      for (const name of projectDotAgentsTools.keys()) {
+        if (permittedNames.includes(name) && !effectiveProgressiveNames.includes(name)) {
+          effectiveProgressiveNames.push(name);
+        }
+      }
+    }
+    if (effectiveProgressiveNames.length > 0 || includeDiscoveryMcp) {
       const customTools = new Map([...customDefinitions.values()].map((definition) => [definition.name, definition]));
+      if (projectDotAgentsTools) {
+        for (const [name, definition] of projectDotAgentsTools) {
+          customTools.set(name, definition);
+        }
+      }
+      const inferredActor = options?.actor ?? {
+        kind: options?.hasParentConversation || (options?.currentDepth ?? 0) > 0 ? ('subagent' as const) : ('agent' as const),
+        id: options?.agentId ?? 'anonymous',
+        name: options?.agentName ?? 'agent',
+        depth: options?.currentDepth ?? 0,
+        ...(options?.subagentRole ? { role: options.subagentRole } : {}),
+      };
       Object.assign(
         tools,
-        (await this.discoveryBuilder.build(progressiveNames, includeDiscoveryMcp ? permittedMcpNames : [], {
+        (await this.discoveryBuilder.build(effectiveProgressiveNames, includeDiscoveryMcp ? permittedMcpNames : [], {
           executionScope: {
             projectId: options?.projectId,
             agentId: options?.agentId,
+            agentName: options?.agentName ?? null,
             conversationId: options?.conversationId,
             taskId: options?.taskContext?.taskId,
+            runId: options?.generationRunId ?? null,
             memoryPrincipal: options?.memoryPrincipal,
+            activeModel: options?.activeModel ?? null,
+            supportModel: options?.supportModel ?? null,
+            actor: inferredActor,
+            workspacePath: options?.workspaceCwd ?? null,
+            resolveWorkspaceRoot: async () => {
+              const remoteCheckout = await this.remoteGitBranches?.resolveActiveCheckoutPath({
+                conversationId: options?.conversationId,
+                taskId: options?.taskContext?.taskId,
+              });
+              if (remoteCheckout) return remoteCheckout;
+              return options?.workspaceCwd?.trim() || null;
+            },
             subagent: {
               discovery: options?.subagentDiscovery,
               currentDepth: options?.currentDepth,

@@ -189,7 +189,8 @@ export class ProcessKnowledgeSourceUseCase {
     const dimension = vectors[0]?.length ?? 0;
     if (dimension === 0) return;
     try {
-      await this.vectorStore.ensureConfigured({ dimension, model: this.embeddings.model });
+      const activeModel = typeof this.embeddings.activeModelKey === 'function' ? await this.embeddings.activeModelKey() : this.embeddings.model;
+      await this.vectorStore.ensureConfigured({ dimension, model: activeModel });
       for (let index = 0; index < savedChunks.length; index++) {
         const vector = vectors[index];
         if (vector && vector.length === dimension) await this.vectorStore.upsert(savedChunks[index].id, vector);

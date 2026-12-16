@@ -69,3 +69,30 @@ it('previews installed colors in a scoped element without requiring activation',
   expect(tokens).toEqual(before);
   expect(renderToStaticMarkup(<ThemePalettePreview />)).toContain('colors are not available locally');
 });
+
+it('labels the hook category as Hooks (without DotAgents) and renders official hook pack previews', async () => {
+  const { toOfficialHookPackItems } = await import('@/client/lilka/features/console/views/MarketView/marketView.mappers');
+  expect(MARKETPLACE_TYPES.hook.category).toBe('Hooks');
+  expect(MARKETPLACE_TYPES.hook.label).toBe('Hook Pack');
+
+  const [claudeItem] = toOfficialHookPackItems([
+    {
+      slug: 'claude-code',
+      name: 'Claude Code',
+      description: 'Claude Code harness hooks',
+      version: '1.0.0',
+      publisher: 'Lilka Official',
+      tags: ['claude-code'],
+      publishedAt: '2026-12-15T00:00:00.000Z',
+      hooks: [{ slug: 'claude_context_limit_handoff', name: 'Checkpoint de limite', event: 'context_limit_reached', description: 'Checkpoint', enabled: true }],
+      installedInUser: false,
+      installedInProject: false,
+    },
+  ]);
+
+  expect(claudeItem?.officialHookPackSlug).toBe('claude-code');
+  const detailHtml = renderToStaticMarkup(<MarketplaceDetailPanel item={claudeItem!} isInstalling={false} installError={null} onPreview={() => {}} />);
+  expect(detailHtml).toContain('~/.agents/hooks/claude-code/');
+  expect(detailHtml).toContain('context_limit_reached');
+  expect(detailHtml).toContain('Checkpoint de limite');
+});

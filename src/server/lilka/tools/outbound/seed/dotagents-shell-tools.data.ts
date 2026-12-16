@@ -31,7 +31,7 @@ export function resolveCwd(input: unknown, context: ToolContext): string {
 }
 
 export function quote(value: string): string {
-  return \"'\" + String(value).replace(/'/g, \"'\\\\''\") + \"'\";
+  return "'" + String(value).replace(/'/g, "'\\\\''") + "'";
 }
 
 export function run(command: string, cwd: string, timeoutMs = MAX_TIMEOUT_MS): Promise<CommandResult> {

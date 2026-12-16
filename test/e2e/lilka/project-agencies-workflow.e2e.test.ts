@@ -28,12 +28,12 @@ describe('Project agencies workflow E2E', () => {
       description: 'Agent for project agency workflow',
       systemPrompt: 'Execute tasks.',
     });
-    const agency = await trpc.agencyRouter.createAgency.mutate({
+    const agency = await trpc.lineRouter.createLine.mutate({
       name: 'Project Agencies Workflow',
       description: 'Agency linked to a project for kanban monitoring',
       outputPath: './outputs/project-agencies',
     });
-    await trpc.stepRouter.createStep.mutate({ agencyId: agency.id, agentId: agent.id, name: 'Work' });
+    await trpc.stationRouter.createStation.mutate({ agencyId: agency.id, agentId: agent.id, name: 'Work' });
 
     const project = await trpc.projectRouter.createProject.mutate({
       name: 'Agencies Tab Project',

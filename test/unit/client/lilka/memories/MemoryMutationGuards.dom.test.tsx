@@ -56,10 +56,16 @@ const invalidate = (name: string) => async () => {
 };
 const utils = {
   memoryRouter: Object.fromEntries(
-    ['listMemories', 'readMemory', 'searchMemories', 'memorySyncStatus', 'queryPrincipalInjection', 'previewMemoryMigration'].map((name) => [
-      name,
-      { invalidate: invalidate(name) },
-    ]),
+    [
+      'listMemories',
+      'readMemory',
+      'searchMemories',
+      'memorySyncStatus',
+      'queryPrincipalInjection',
+      'previewMemoryMigration',
+      'listMemoryDirectoryTree',
+      'readMemoryFile',
+    ].map((name) => [name, { invalidate: invalidate(name) }]),
   ),
   memoryEngineRouter: {
     invalidate: async () => {
@@ -84,6 +90,37 @@ mock.module('@/client/lilka/service', () => ({
     memoryRouter: {
       listMemories: query('listMemories', () => ({ records: [...memories.values()], total: 3 })),
       readMemory: query('readMemory', (input) => memories.get(input.path)),
+      listMemoryDirectoryTree: query('listMemoryDirectoryTree', () => ({
+        root: '/test/.agents/memory',
+        entries: [
+          {
+            kind: 'directory',
+            name: 'facts',
+            relativePath: 'facts',
+            children: [
+              { kind: 'file', name: 'a.md', relativePath: 'facts/a.md', sizeBytes: 10 },
+              { kind: 'file', name: 'b.md', relativePath: 'facts/b.md', sizeBytes: 10 },
+            ],
+          },
+        ],
+      })),
+      readMemoryFile: query('readMemoryFile', (input) => {
+        const row = memories.get(input.relativePath);
+        if (!row) return null;
+        return { relativePath: row.path, content: row.body, sizeBytes: row.body.length, updatedAt: '2026-12-15T00:00:00.000Z' };
+      }),
+      writeMemoryFile: mutation(
+        (input) =>
+          new Promise((resolve) => {
+            writes.push(input);
+            finishWrite = () => {
+              memories.set(input.relativePath, { path: input.relativePath, title: input.relativePath, body: input.content, revision: 8 });
+              resolve({ relativePath: input.relativePath, sizeBytes: input.content.length, updatedAt: '2026-12-15T00:00:00.000Z' });
+            };
+          }),
+      ),
+      createMemoryDirectory: mutation(),
+      deleteMemoryEntry: mutation(),
       searchMemories: query('searchMemories', () => ({ records: [], total: 0 })),
       previewMemoryMigration: query('previewMemoryMigration', () => ({ files: [] })),
       memorySyncStatus: query('memorySyncStatus', () => ({ enabled: false, pending: 0, errors: [], conflicts: [] })),
@@ -117,7 +154,6 @@ mock.module('@/client/lilka/service', () => ({
       listEngineCandidates: query('engineCandidates', () => ({ records: [], total: 0 })),
       listMemoryDomains: query('engineDomains', () => []),
       previewEngineMigration: query('engineMigration', () => ({ pending: false, agencies: [], hooks: [] })),
-      engineSyncStatus: query('engineSharing', () => ({ enabled: false, pending: 0, errors: [] })),
       updateEngineDraft: mutation(
         (input) =>
           new Promise((resolve) => {
@@ -136,8 +172,6 @@ mock.module('@/client/lilka/service', () => ({
       configureEngine: mutation(),
       migrateEngineConfiguration: mutation(),
       saveMemoryDomain: mutation(),
-      syncEngine: mutation(),
-      resolveEngineConflict: mutation(),
     },
     improvementRouter: {
       queryProposals: query('proposals', () => [proposal]),
@@ -209,80 +243,25 @@ it('locks a genuinely pending memory save against editing, file navigation and c
   const { NativeMemoryPanel } = await import('@/client/lilka/features/memories/components/NativeMemoryPanel');
   try {
     await ui.render(<NativeMemoryPanel target={{ scopeType: 'project' as any, projectId: 'test' }} editable />);
-    await act(async () => ui.button('Secondary A').click());
+    await act(async () => ui.button('a.md').click());
     await flush();
     const editor = ui.host.querySelector('textarea')!;
     await ui.edit(editor, 'Saved A');
     await act(async () => ui.button('Save memory').click());
     await flush();
     expect(writes).toHaveLength(1);
-    expect(writes[0]).toMatchObject({ path: 'facts/a.md', expectedRevision: 7, body: 'Saved A' });
+    expect(writes[0]).toMatchObject({ relativePath: 'facts/a.md', content: 'Saved A' });
     expect(editor.readOnly).toBe(true);
-    expect(ui.host.querySelector<HTMLInputElement>('input[aria-label="Title"]')?.readOnly).toBe(true);
-    expect(ui.host.querySelector<HTMLInputElement>('input[aria-label="New memory"]')?.disabled).toBe(true);
-    expect(ui.button('Secondary B').disabled).toBe(true);
-    expect(ui.button('New memory').disabled).toBe(true);
-    await act(async () => ui.button('Secondary B').click());
+    expect(ui.host.querySelector<HTMLInputElement>('input[aria-label="Novo arquivo de memória"]')?.disabled).toBe(true);
+    expect(ui.button('b.md').disabled).toBe(true);
+    await act(async () => ui.button('b.md').click());
     expect(editor.value).toBe('Saved A');
     expect(writes).toHaveLength(1);
     await act(async () => finishWrite!());
     await flush();
     expect(editor.readOnly).toBe(false);
     expect(editor.value).toBe('Saved A');
-    expect(ui.button('Secondary B').disabled).toBe(false);
-  } finally {
-    await ui.close();
-  }
-});
-
-it('requires confirmation before discarding an engine draft and locks a pending CAS save', async () => {
-  const ui = await setup();
-  const { MemoryEnginePanel } = await import('@/client/lilka/features/memories/components/MemoryEnginePanel');
-  try {
-    await ui.render(<MemoryEnginePanel target={{ scopeType: 'project' as any, projectId: 'test' }} editable />);
-    await act(async () => [...ui.host.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Expand section Memory engine')!.click());
-    const select = ui.host.querySelector<HTMLSelectElement>('select[aria-label="Draft"]')!;
-    await act(async () => {
-      select.value = 'draft-a';
-      select.dispatchEvent(new ui.browser.Event('change', { bubbles: true }));
-    });
-    await flush();
-    const editor = ui.host.querySelector('textarea')!;
-    const updated = JSON.stringify({ ...engineDocument, stages: [{ ...engineDocument.stages[0], prompt: 'Unsaved revised prompt' }] }, null, 2);
-    await ui.edit(editor, updated);
-    await act(async () => {
-      select.value = 'draft-b';
-      select.dispatchEvent(new ui.browser.Event('change', { bubbles: true }));
-    });
-    const firstDialog = ui.host.querySelector('dialog')!;
-    expect(firstDialog.open).toBe(true);
-    await act(async () => [...firstDialog.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!.click());
-    expect(select.value).toBe('draft-a');
-    expect(editor.value).toBe(updated);
-    const createControls = [...ui.host.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Create draft');
-    expect(createControls.length).toBeGreaterThan(0);
-    expect(createControls.every((b) => b.disabled)).toBe(true);
-    await act(async () => ui.button('Save draft').click());
-    await flush();
-    expect(writes[0]).toMatchObject({ draftId: 'draft-a', expectedRevision: 3 });
-    expect(select.disabled).toBe(true);
-    expect(editor.readOnly).toBe(true);
-    await act(async () => finishDraft!());
-    await flush();
-    expect(select.disabled).toBe(false);
-    expect(editor.readOnly).toBe(false);
-    expect(editor.value).toContain('Unsaved revised prompt');
-    await ui.edit(editor, JSON.stringify({ ...engineDocument, stages: [{ ...engineDocument.stages[0], prompt: 'Another local edit' }] }));
-    await act(async () => {
-      select.value = 'draft-b';
-      select.dispatchEvent(new ui.browser.Event('change', { bubbles: true }));
-    });
-    const secondDialog = ui.host.querySelector('dialog')!;
-    expect(secondDialog.open).toBe(true);
-    await act(async () => [...secondDialog.querySelectorAll('button')].find((b) => b.textContent === 'Confirm')!.click());
-    await flush();
-    expect(select.value).toBe('draft-b');
-    expect(editor.value).toContain('Second draft');
+    expect(ui.button('b.md').disabled).toBe(false);
   } finally {
     await ui.close();
   }

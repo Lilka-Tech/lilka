@@ -33,16 +33,23 @@ export class DeleteProjectUseCase {
       const sideEffects = await runSerializedTransaction(this.dataSource, async (manager) => {
         const effects = await cascadeDeleteProjectOwnedResources(manager, id);
         await manager.query(`UPDATE conversation_entity SET projectId = NULL WHERE projectId = ?`, [id]);
-        for (const table of [
+        const rawProjectTables = [
           'custom_tool_execution_trace',
           'custom_tool_approval',
           'custom_tool_mcp_binding',
           'custom_tool_secret',
           'custom_tool_revision',
           'custom_tool_pack',
-        ])
-          await manager.query(`DELETE FROM ${table} WHERE projectId = ?`, [id]);
-        await manager.query(`DELETE FROM tools WHERE projectId = ?`, [id]);
+          'tools',
+        ];
+        const existingRows = (await manager.query(
+          `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${rawProjectTables.map(() => '?').join(', ')})`,
+          rawProjectTables,
+        )) as Array<{ name?: string }>;
+        const existingTables = new Set(existingRows.map((row) => row.name));
+        for (const table of rawProjectTables) {
+          if (existingTables.has(table)) await manager.query(`DELETE FROM ${table} WHERE projectId = ?`, [id]);
+        }
         await deleteProjectLocalMetadata(manager, id);
         await manager.getRepository(ProjectEntity).delete(id);
         return effects;

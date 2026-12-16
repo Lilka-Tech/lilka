@@ -17,7 +17,9 @@ export function ReviewPanelViewToggle({
   onViewChange,
   showChangesOption = true,
   showConversationsOption = false,
+  showTasksOption = false,
   onNavigateToFilesRoot,
+  onNavigateToTerminalRoot,
   expandToFill = false,
   split = false,
   middle,
@@ -26,7 +28,9 @@ export function ReviewPanelViewToggle({
   onViewChange: (view: ReviewAuxiliaryView) => void;
   showChangesOption?: boolean;
   showConversationsOption?: boolean;
+  showTasksOption?: boolean;
   onNavigateToFilesRoot?: () => void;
+  onNavigateToTerminalRoot?: () => void;
   expandToFill?: boolean;
   /** Active view on the left, remaining views on the right, with `middle` between them. */
   split?: boolean;
@@ -65,6 +69,8 @@ export function ReviewPanelViewToggle({
 
   const segments: Segment[] = [];
   if (showConversationsOption) segments.push({ key: 'conversations', icon: 'Chat', label: uiText('work.threads'), onClick: handleConversationsClick });
+  if (showTasksOption || view === 'tasks')
+    segments.push({ key: 'tasks', icon: 'Agency', label: uiText('work.agencyTasks'), onClick: () => onViewChange('tasks') });
   segments.push({ key: 'files', icon: 'Folder', label: uiText('components.files.be74c5'), onClick: handleFilesClick });
   if (showChangesOption) segments.push({ key: 'changes', icon: 'Git', label: uiText('chat.changes.bf529a'), onClick: handleChangesClick });
   segments.push({
@@ -72,12 +78,14 @@ export function ReviewPanelViewToggle({
     icon: 'Terminal',
     label: uiText('projects.review.terminal'),
     onClick: () => {
-      if (view !== 'terminal') onViewChange('terminal');
+      if (view === 'terminal') {
+        onNavigateToTerminalRoot?.();
+        return;
+      }
+      onViewChange('terminal');
     },
   });
   segments.push({ key: 'browser', icon: 'Web', label: uiText('components.browser.d4fd11'), onClick: () => onViewChange('browser') });
-  // Tasks are opened from the task panel; keep the segment visible only while active.
-  if (view === 'tasks') segments.push({ key: 'tasks', icon: 'Agency', label: uiText('work.agencyTasks'), onClick: () => onViewChange('tasks') });
 
   const others = segments.filter((segment) => segment.key !== view);
 

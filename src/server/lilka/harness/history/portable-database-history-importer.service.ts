@@ -1,31 +1,45 @@
 import { createHash } from 'node:crypto';
-import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { PortableDocumentCodec } from '@/server/lilka/harness/portable/portable-document.codec';
+import type { StepExecutionRecord } from '@/server/lilka/tasks/domain/types/task.types';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { conversationMetadataDigest, PortableConversationMetadataConflict } from './portable-conversation-metadata';
-import type { PortableJournalRecord } from './portable-journal.schema';
-import { PortableJournalService } from './portable-journal.service';
+import { PortableFilesystem } from '../portable/portable-filesystem.service';
+import { PortableConfigurationImportService } from '../portable-resources/portable-configuration-import.service';
+import { parsePortableConversationMarkdown, parsePortableTaskMarkdown } from './portable-zed-history.codec';
 
+interface ImportedStepRow {
+  id: string;
+  agencyId: string;
+  name: string;
+  agentId: string | null;
+  allowedNextStepIds: string | null;
+  parentId: string | null;
+  stepKind: string | null;
+  subAgencyId: string | null;
+}
+
+function normalizeStepLabel(value: string): string {
+  return value.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+}
+
+/**
+ * File-first history importer: reads pure Zed Markdown conversations and tasks
+ * from `.agents/agents/{slug}/conversations/*.md`, `.agents/agencies/{slug}/conversations/*.md`,
+ * `.agents/conversations/*.md`, and `.agents/agencies/{slug}/tasks/*.md` and
+ * hydrates the local SQLite index. `.agents/` is the source of truth.
+ */
 @Injectable()
 export class PortableDatabaseHistoryImporter {
-  private readonly documents = new PortableDocumentCodec();
-
   constructor(
     private readonly dataSource: DataSource,
-    private readonly journals: PortableJournalService,
+    private readonly filesystem: PortableFilesystem,
+    private readonly configurationImport: PortableConfigurationImportService,
   ) {}
 
-  async importProject(portableRoot: string, localStateRoot: string, projectId: string): Promise<{ conversations: number; tasks: number; records: number }> {
-    const manifest = JSON.parse(await this.readDocument(portableRoot, 'lilka.json')) as { project?: { id?: unknown } };
-    if (typeof manifest.project?.id !== 'string' || !manifest.project.id) throw new Error('Portable history project identity is missing');
-    // The portable project identity is shared; projectId belongs to this installation.
-    // The resolved project root and entity ownership checks establish local scope.
-    const mappings = (await this.dataSource.query('SELECT entityType, localId, harnessRef FROM project_sync_mapping_entity WHERE projectId = ?', [
-      projectId,
-    ])) as Array<{ entityType: string; localId: string; harnessRef: string }>;
+  async importProject(portableRoot: string, projectId: string): Promise<{ conversations: number; tasks: number; records: number }> {
+    const mappings = (await this.dataSource
+      .query('SELECT entityType, localId, harnessRef FROM project_sync_mapping_entity WHERE projectId = ?', [projectId])
+      .catch(() => [])) as Array<{ entityType: string; localId: string; harnessRef: string }>;
     const localReference = (type: string, ref: string | null): string | null => {
       if (!ref) return null;
       return (
@@ -33,313 +47,524 @@ export class PortableDatabaseHistoryImporter {
         ref.replace(new RegExp(`^${type}:`), '')
       );
     };
+
+    const agentIdBySlug = new Map<string, string>();
+    const agencyIdBySlug = new Map<string, string>();
+    const resources = await this.configurationImport.inspect(portableRoot).catch(() => []);
+    for (const item of resources) {
+      if (item.kind === 'agent') agentIdBySlug.set(item.slug, item.id);
+      else if (item.kind === 'agency') agencyIdBySlug.set(item.slug, item.id);
+    }
+
     let conversations = 0;
     let tasks = 0;
     let records = 0;
-    const conversationRoot = join(portableRoot, 'conversations');
-    const imported = new Set<string>();
-    for (const conversationId of await this.directories(conversationRoot)) {
-      const relativeBase = `conversations/${conversationId}`;
-      const metadata = this.documents.parse(await this.readDocument(portableRoot, `${relativeBase}/conversation.md`)).frontmatter;
-      // Nested children are imported under their parent directory.
-      if (this.optionalField(metadata, 'parentConversationRef')) continue;
-      const stats = await this.importConversationTree(portableRoot, localStateRoot, projectId, relativeBase, conversationId, null, imported, localReference);
-      conversations += stats.conversations;
-      records += stats.records;
-    }
-    const agencyTaskRoot = join(portableRoot, 'agency-tasks');
-    for (const agencyId of await this.directories(agencyTaskRoot)) {
-      const directory = join(agencyTaskRoot, agencyId);
-      const documents = (await readdir(directory, { withFileTypes: true }).catch(() => [])).filter((entry) => entry.isFile() && entry.name.endsWith('.md'));
-      for (const entry of documents) {
-        const taskId = entry.name.slice(0, -3);
-        const relativeDocument = `agency-tasks/${agencyId}/${entry.name}`;
-        const parsed = this.documents.parse(await this.readDocument(portableRoot, relativeDocument));
-        const metadata = parsed.frontmatter;
-        if (this.field(metadata, 'id') !== taskId) throw new Error(`Portable task identity mismatch: ${taskId}`);
-        if (this.field(metadata, 'agencyRef') !== agencyId) throw new Error(`Portable task agency mismatch: ${taskId}`);
-        const request = this.section(parsed.body, 'Request');
-        const result = this.section(parsed.body, 'Result');
-        const localAgencyId = localReference('agency', agencyId);
-        await runSerializedTransaction(this.dataSource, async (manager) => {
-          await this.assertOwnedEntity(manager, 'task_entity', taskId, 'projectId', projectId);
+
+    const conversationEntries = await this.discoverConversations(portableRoot, agentIdBySlug, agencyIdBySlug);
+    for (const entry of conversationEntries) {
+      const source = await this.filesystem.readText(portableRoot, entry.path);
+      const parsed = parsePortableConversationMarkdown(source, { fallbackIdSeed: entry.path });
+      const conversationId = parsed.metadata.id;
+      const targetId = localReference(entry.kind, entry.targetRef);
+
+      await runSerializedTransaction(this.dataSource, async (manager) => {
+        await this.assertOwnedEntity(manager, 'conversation_entity', conversationId, 'projectId', projectId);
+        await manager.query(
+          `INSERT INTO conversation_entity (id, title, kind, surface, targetId, parentConversationId, parentHistoryAccess, isSubagent, userControlled, archived, projectId, createdAt, updatedAt)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             title = excluded.title,
+             kind = excluded.kind,
+             surface = excluded.surface,
+             targetId = excluded.targetId,
+             parentConversationId = excluded.parentConversationId,
+             parentHistoryAccess = excluded.parentHistoryAccess,
+             isSubagent = excluded.isSubagent,
+             userControlled = excluded.userControlled,
+             archived = excluded.archived,
+             updatedAt = excluded.updatedAt
+           WHERE conversation_entity.projectId = excluded.projectId`,
+          [
+            conversationId,
+            parsed.metadata.title,
+            entry.kind,
+            parsed.metadata.surface,
+            targetId,
+            parsed.metadata.parentConversationId ?? null,
+            parsed.metadata.parentHistoryAccess === false ? 0 : 1,
+            parsed.metadata.isSubagent ? 1 : 0,
+            parsed.metadata.userControlled ? 1 : 0,
+            parsed.metadata.archived ? 1 : 0,
+            projectId,
+            this.databaseDate(parsed.metadata.createdAt),
+            this.databaseDate(parsed.metadata.updatedAt),
+          ],
+        );
+
+        const existingMessages = (await manager.query('SELECT id FROM message_entity WHERE conversationId = ? ORDER BY createdAt, id', [
+          conversationId,
+        ])) as Array<{ id: string }>;
+        const baseMs = Date.parse(parsed.metadata.createdAt) || Date.now();
+        const retainedIds = new Set<string>();
+
+        for (let index = 0; index < parsed.messages.length; index++) {
+          const msg = parsed.messages[index];
+          const messageId = existingMessages[index]?.id ?? this.stableUuid(`${conversationId}:zed-msg:${index + 1}`);
+          retainedIds.add(messageId);
+          const contentJson = JSON.stringify(msg.role === 'user' ? [{ type: 'text', text: msg.content }] : [{ type: 'text', text: msg.content }]);
+          const streamPartsJson = msg.streamParts && msg.streamParts.length > 0 ? JSON.stringify(msg.streamParts) : null;
+          const createdAt = this.databaseDate(new Date(baseMs + index * 1000).toISOString());
+
           await manager.query(
-            'INSERT INTO task_entity (id, type, status, input, output, agencyId, projectId, spawnedByTaskId, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET status = excluded.status, output = excluded.output, updatedAt = excluded.updatedAt WHERE task_entity.projectId = excluded.projectId',
+            `INSERT INTO message_entity (id, actorUserId, authorName, role, content, streamParts, input, output, conversationId, revisionOfMessageId, lifecycleStatus, createdAt)
+             VALUES (?, NULL, ?, ?, ?, ?, NULL, NULL, ?, NULL, 'completed', ?)
+             ON CONFLICT(id) DO UPDATE SET
+               authorName = excluded.authorName,
+               role = excluded.role,
+               content = excluded.content,
+               streamParts = excluded.streamParts`,
+            [messageId, msg.author ?? null, msg.role, contentJson, streamPartsJson, conversationId, createdAt],
+          );
+          records += 1;
+        }
+
+        for (const existing of existingMessages) {
+          if (!retainedIds.has(existing.id)) {
+            await manager.query('DELETE FROM message_entity WHERE id = ? AND conversationId = ?', [existing.id, conversationId]);
+          }
+        }
+      });
+      conversations += 1;
+    }
+
+    const taskEntries = await this.discoverTasks(portableRoot, agencyIdBySlug);
+    for (const entry of taskEntries) {
+      const source = await this.filesystem.readText(portableRoot, entry.path);
+      const parsed = parsePortableTaskMarkdown(source, { fallbackIdSeed: entry.path });
+      const taskId = parsed.metadata.id;
+      const localAgencyId = localReference('agency', entry.agencyRef);
+
+      await runSerializedTransaction(this.dataSource, async (manager) => {
+        await this.assertOwnedEntity(manager, 'task_entity', taskId, 'projectId', projectId);
+        await manager.query(
+          `INSERT INTO task_entity (id, type, status, input, output, agencyId, projectId, spawnedByTaskId, createdAt, updatedAt)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             status = excluded.status,
+             input = excluded.input,
+             output = excluded.output,
+             agencyId = excluded.agencyId,
+             updatedAt = excluded.updatedAt
+           WHERE task_entity.projectId = excluded.projectId`,
+          [
+            taskId,
+            'agency',
+            parsed.metadata.status,
+            parsed.request,
+            parsed.output ?? '',
+            localAgencyId,
+            projectId,
+            parsed.metadata.parentTaskId ?? null,
+            this.databaseDate(parsed.metadata.startedAt),
+            this.databaseDate(parsed.metadata.finishedAt),
+          ],
+        );
+
+        const existingTaskMessages = (await manager.query('SELECT id FROM message_entity WHERE taskId = ? ORDER BY createdAt, id', [taskId])) as Array<{
+          id: string;
+        }>;
+        const agencySteps = localAgencyId
+          ? ((await manager.query(
+              'SELECT id, agencyId, name, agentId, allowedNextStepIds, parentId, stepKind, subAgencyId FROM step_entity WHERE agencyId = ?',
+              [localAgencyId],
+            )) as ImportedStepRow[])
+          : [];
+        const subAgencyIds = [...new Set(agencySteps.map((step) => step.subAgencyId).filter((id): id is string => Boolean(id)))];
+        const subAgencyNameById = new Map<string, string>();
+        const subLineStepsByAgencyId = new Map<string, ImportedStepRow[]>();
+        for (const subId of subAgencyIds) {
+          const [subRow] = (await manager.query('SELECT id, name FROM agency_entity WHERE id = ? LIMIT 1', [subId])) as Array<{ id: string; name: string }>;
+          if (subRow?.name) subAgencyNameById.set(subId, subRow.name);
+          const subSteps = (await manager.query(
+            'SELECT id, agencyId, name, agentId, allowedNextStepIds, parentId, stepKind, subAgencyId FROM step_entity WHERE agencyId = ?',
+            [subId],
+          )) as ImportedStepRow[];
+          subLineStepsByAgencyId.set(subId, subSteps);
+        }
+        const allCandidateSteps: ImportedStepRow[] = [...agencySteps, ...[...subLineStepsByAgencyId.values()].flat()];
+        const agentIds = [...new Set(allCandidateSteps.map((step) => step.agentId).filter((id): id is string => Boolean(id)))];
+        const agentNameById = new Map<string, string>();
+        for (const agentId of agentIds) {
+          const [agentRow] = (await manager.query('SELECT id, name FROM agent_entity WHERE id = ? LIMIT 1', [agentId])) as Array<{ id: string; name: string }>;
+          if (agentRow?.name) agentNameById.set(agentId, agentRow.name);
+        }
+
+        const entryRow = localAgencyId
+          ? ((await manager.query('SELECT entryStepId FROM agency_entity WHERE id = ? LIMIT 1', [localAgencyId])) as Array<{ entryStepId: string | null }>)[0]
+          : undefined;
+        let currentStepId: string | null =
+          entryRow?.entryStepId ?? agencySteps.find((s) => !s.parentId && s.stepKind !== 'final' && s.stepKind !== 'fail')?.id ?? null;
+
+        const matchStepInList = (list: ImportedStepRow[], label: string): ImportedStepRow | undefined => {
+          const norm = normalizeStepLabel(label);
+          const resolvedId = localReference('step', label);
+          return list.find((s) => s.id === label || s.id === resolvedId || normalizeStepLabel(s.name) === norm);
+        };
+
+        const resolveStationForMessage = (stationLabel: string | null | undefined): { step: ImportedStepRow | null; wrapperStep: ImportedStepRow | null } => {
+          if (stationLabel?.trim()) {
+            const segments = stationLabel
+              .split('/')
+              .map((part) => part.trim())
+              .filter(Boolean);
+            if (segments.length >= 2) {
+              const parentStep = matchStepInList(agencySteps, segments[0]!);
+              const childLabel = segments.slice(1).join(' / ');
+              if (parentStep) {
+                const parallelChild = matchStepInList(
+                  agencySteps.filter((s) => s.parentId === parentStep.id),
+                  childLabel,
+                );
+                if (parallelChild) return { step: parallelChild, wrapperStep: null };
+                if (parentStep.subAgencyId) {
+                  const subSteps = subLineStepsByAgencyId.get(parentStep.subAgencyId) ?? [];
+                  const subMatch = matchStepInList(subSteps, childLabel);
+                  if (subMatch) return { step: subMatch, wrapperStep: parentStep };
+                }
+              }
+            }
+            const direct = matchStepInList(agencySteps, stationLabel);
+            if (direct) return { step: direct, wrapperStep: null };
+            for (const wrapper of agencySteps) {
+              if (!wrapper.subAgencyId) continue;
+              const subMatch = matchStepInList(subLineStepsByAgencyId.get(wrapper.subAgencyId) ?? [], stationLabel);
+              if (subMatch) return { step: subMatch, wrapperStep: wrapper };
+            }
+          }
+          if (!currentStepId) return { step: null, wrapperStep: null };
+          const currentDirect = agencySteps.find((s) => s.id === currentStepId);
+          if (currentDirect) return { step: currentDirect, wrapperStep: null };
+          for (const wrapper of agencySteps) {
+            if (!wrapper.subAgencyId) continue;
+            const subMatch = (subLineStepsByAgencyId.get(wrapper.subAgencyId) ?? []).find((s) => s.id === currentStepId);
+            if (subMatch) return { step: subMatch, wrapperStep: wrapper };
+          }
+          return { step: null, wrapperStep: null };
+        };
+
+        const baseTaskMs = Date.parse(parsed.metadata.startedAt) || Date.now();
+        const finishedTaskMs = Date.parse(parsed.metadata.finishedAt) || baseTaskMs + Math.max(1, parsed.messages.length) * 15_000;
+        const msgSpanMs = Math.max(4_000, Math.floor(Math.max(12_000, finishedTaskMs - baseTaskMs) / Math.max(1, parsed.messages.length)));
+        const retainedTaskMsgIds = new Set<string>();
+        const stepExecutions: StepExecutionRecord[] = [];
+        const attemptByStepId = new Map<string, number>();
+        const completedStepIds = new Set<string>();
+        const activeParentByStepId = new Map<string, StepExecutionRecord>();
+        const activeWrapperByStepId = new Map<string, StepExecutionRecord>();
+        let lastTopStepKey: string | null = null;
+        let lastRecord: StepExecutionRecord | null = null;
+
+        for (let index = 0; index < parsed.messages.length; index++) {
+          const msg = parsed.messages[index];
+          if (!msg) continue;
+          const messageId = existingTaskMessages[index]?.id ?? this.stableUuid(`${taskId}:zed-task-msg:${index + 1}`);
+          retainedTaskMsgIds.add(messageId);
+          const contentJson = JSON.stringify([{ type: 'text', text: msg.content }]);
+          const streamPartsJson = msg.streamParts && msg.streamParts.length > 0 ? JSON.stringify(msg.streamParts) : null;
+          const msgStartMs = baseTaskMs + index * msgSpanMs;
+          const msgEndMs = Math.min(finishedTaskMs, msgStartMs + Math.max(3_000, Math.floor(msgSpanMs * 0.85)));
+          const createdAt = this.databaseDate(new Date(msgStartMs).toISOString());
+
+          const resolved = msg.role === 'assistant' ? resolveStationForMessage(msg.station) : { step: null, wrapperStep: null };
+          const assignedStepId = resolved.step?.id ?? (msg.role === 'assistant' ? currentStepId : null);
+
+          await manager.query(
+            `INSERT INTO message_entity (id, actorUserId, authorName, role, content, streamParts, input, output, conversationId, taskId, stepId, revisionOfMessageId, lifecycleStatus, createdAt)
+             VALUES (?, NULL, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, NULL, 'completed', ?)
+             ON CONFLICT(id) DO UPDATE SET
+               authorName = excluded.authorName,
+               role = excluded.role,
+               content = excluded.content,
+               streamParts = excluded.streamParts,
+               stepId = excluded.stepId`,
+            [messageId, msg.author ?? null, msg.role, contentJson, streamPartsJson, taskId, assignedStepId, createdAt],
+          );
+          records += 1;
+
+          if (msg.role === 'assistant' && resolved.step) {
+            const step = resolved.step;
+            const wrapperStep = resolved.wrapperStep;
+            const stepStatus: StepExecutionRecord['status'] =
+              parsed.metadata.status === 'failed' && index === parsed.messages.length - 1 ? 'failed' : 'completed';
+            const startedIso = new Date(msgStartMs).toISOString();
+            const completedIso = new Date(msgEndMs).toISOString();
+            const agentName = msg.author?.trim() || (step.agentId ? agentNameById.get(step.agentId) : undefined) || undefined;
+
+            // Ensure parallel container parent record exists when a parallel branch executes.
+            if (step.parentId) {
+              const parentDef = agencySteps.find((s) => s.id === step.parentId);
+              if (parentDef) {
+                const parentScopeKey = `parallel:${parentDef.id}`;
+                let parentRec = lastTopStepKey === parentScopeKey ? activeParentByStepId.get(parentDef.id) : undefined;
+                if (!parentRec) {
+                  const parentAttempt = (attemptByStepId.get(parentDef.id) ?? 0) + 1;
+                  attemptByStepId.set(parentDef.id, parentAttempt);
+                  parentRec = {
+                    stepId: parentDef.id,
+                    visitId: this.stableUuid(`${taskId}:visit:${parentDef.id}:${parentAttempt}`),
+                    agencyId: localAgencyId ?? undefined,
+                    stepName: parentDef.name,
+                    input: '',
+                    output: '',
+                    status: 'completed',
+                    attempt: parentAttempt,
+                    startedAt: startedIso,
+                    completedAt: completedIso,
+                  };
+                  stepExecutions.push(parentRec);
+                  activeParentByStepId.set(parentDef.id, parentRec);
+                  completedStepIds.add(parentDef.id);
+                  lastTopStepKey = parentScopeKey;
+                } else {
+                  parentRec.completedAt = completedIso;
+                }
+
+                const existingChild = stepExecutions.find(
+                  (rec) => rec.stepId === step.id && rec.parentStepId === parentDef.id && (rec.attempt ?? 1) === (parentRec?.attempt ?? 1),
+                );
+                if (existingChild) {
+                  existingChild.completedAt = completedIso;
+                  if (msg.content.trim()) existingChild.output = msg.content.trim();
+                  existingChild.status = stepStatus;
+                  lastRecord = existingChild;
+                } else {
+                  const childAttempt = parentRec.attempt ?? 1;
+                  const childRec: StepExecutionRecord = {
+                    stepId: step.id,
+                    visitId: this.stableUuid(`${taskId}:visit:${step.id}:${childAttempt}`),
+                    agencyId: localAgencyId ?? undefined,
+                    parentStepId: parentDef.id,
+                    stepName: step.name,
+                    agentName,
+                    input: '',
+                    output: msg.content.trim(),
+                    status: stepStatus,
+                    attempt: childAttempt,
+                    startedAt: startedIso,
+                    completedAt: completedIso,
+                  };
+                  stepExecutions.push(childRec);
+                  completedStepIds.add(step.id);
+                  lastRecord = childRec;
+                }
+              }
+            } else if (wrapperStep && wrapperStep.subAgencyId) {
+              // Ensure Sub-Line wrapper record exists and attach invocationPath to inner station record.
+              const wrapperScopeKey = `subline:${wrapperStep.id}`;
+              let wrapperRec = lastTopStepKey === wrapperScopeKey ? activeWrapperByStepId.get(wrapperStep.id) : undefined;
+              if (!wrapperRec) {
+                const wrapperAttempt = (attemptByStepId.get(wrapperStep.id) ?? 0) + 1;
+                attemptByStepId.set(wrapperStep.id, wrapperAttempt);
+                wrapperRec = {
+                  stepId: wrapperStep.id,
+                  visitId: this.stableUuid(`${taskId}:wrapper:${wrapperStep.id}:${wrapperAttempt}`),
+                  agencyId: localAgencyId ?? undefined,
+                  stepName: wrapperStep.name,
+                  input: '',
+                  output: '',
+                  status: 'completed',
+                  attempt: wrapperAttempt,
+                  startedAt: startedIso,
+                  completedAt: completedIso,
+                };
+                stepExecutions.push(wrapperRec);
+                activeWrapperByStepId.set(wrapperStep.id, wrapperRec);
+                completedStepIds.add(wrapperStep.id);
+                lastTopStepKey = wrapperScopeKey;
+              } else {
+                wrapperRec.completedAt = completedIso;
+              }
+
+              const subLineName = subAgencyNameById.get(wrapperStep.subAgencyId) ?? wrapperStep.name;
+              const invocationScope = {
+                agencyId: wrapperStep.subAgencyId,
+                agencyName: subLineName,
+                wrapperStepId: wrapperStep.id,
+                wrapperStepName: wrapperStep.name,
+                wrapperVisitId: wrapperRec.visitId ?? this.stableUuid(`${taskId}:wrapper:${wrapperStep.id}:${wrapperRec.attempt ?? 1}`),
+                wrapperAttempt: wrapperRec.attempt ?? 1,
+              };
+              const canExtendLast = lastRecord?.stepId === step.id && lastRecord.invocationPath?.at(-1)?.wrapperVisitId === invocationScope.wrapperVisitId;
+              if (canExtendLast && lastRecord) {
+                lastRecord.completedAt = completedIso;
+                if (msg.content.trim()) lastRecord.output = msg.content.trim();
+                lastRecord.status = stepStatus;
+              } else {
+                const innerAttempt = (attemptByStepId.get(step.id) ?? 0) + 1;
+                attemptByStepId.set(step.id, innerAttempt);
+                const innerRec: StepExecutionRecord = {
+                  stepId: step.id,
+                  visitId: this.stableUuid(`${taskId}:visit:${step.id}:${innerAttempt}:${stepExecutions.length}`),
+                  agencyId: wrapperStep.subAgencyId,
+                  invocationPath: [invocationScope],
+                  stepName: step.name,
+                  agentName,
+                  input: '',
+                  output: msg.content.trim(),
+                  status: stepStatus,
+                  attempt: innerAttempt,
+                  startedAt: startedIso,
+                  completedAt: completedIso,
+                };
+                stepExecutions.push(innerRec);
+                completedStepIds.add(step.id);
+                lastRecord = innerRec;
+              }
+              if (msg.content.trim()) wrapperRec.output = msg.content.trim();
+            } else {
+              // Standard top-level station
+              const stepScopeKey = `step:${step.id}`;
+              if (lastTopStepKey === stepScopeKey && lastRecord?.stepId === step.id && !lastRecord.parentStepId && !lastRecord.invocationPath?.length) {
+                lastRecord.completedAt = completedIso;
+                if (msg.content.trim()) lastRecord.output = msg.content.trim();
+                lastRecord.status = stepStatus;
+              } else {
+                const attempt = (attemptByStepId.get(step.id) ?? 0) + 1;
+                attemptByStepId.set(step.id, attempt);
+                const rec: StepExecutionRecord = {
+                  stepId: step.id,
+                  visitId: this.stableUuid(`${taskId}:visit:${step.id}:${attempt}:${stepExecutions.length}`),
+                  agencyId: localAgencyId ?? undefined,
+                  stepName: step.name,
+                  agentName,
+                  input: '',
+                  output: msg.content.trim(),
+                  status: stepStatus,
+                  attempt,
+                  startedAt: startedIso,
+                  completedAt: completedIso,
+                };
+                stepExecutions.push(rec);
+                completedStepIds.add(step.id);
+                lastTopStepKey = stepScopeKey;
+                lastRecord = rec;
+              }
+            }
+          }
+
+          // Advance currentStepId when a send_task tool call routes to the next station.
+          if (Array.isArray(msg.streamParts)) {
+            for (const part of msg.streamParts) {
+              if (part && typeof part === 'object' && part.type === 'tool-call' && part.toolName === 'send_task') {
+                const inputObj = part.input as Record<string, unknown> | undefined;
+                const rawTarget = typeof inputObj?.targetStepId === 'string' ? inputObj.targetStepId.trim() : '';
+                if (rawTarget) {
+                  const resolvedTarget = localReference('step', rawTarget);
+                  const matchedStep = allCandidateSteps.find((s) => s.id === resolvedTarget || s.id === rawTarget);
+                  if (matchedStep && matchedStep.stepKind !== 'final' && matchedStep.stepKind !== 'fail') {
+                    currentStepId = matchedStep.id;
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        if (stepExecutions.length > 0) {
+          await manager.query('UPDATE task_entity SET stepExecutions = ?, completedStepIds = ? WHERE id = ?', [
+            JSON.stringify(stepExecutions),
+            JSON.stringify([...completedStepIds]),
+            taskId,
+          ]);
+        }
+        for (const existing of existingTaskMessages) {
+          if (!retainedTaskMsgIds.has(existing.id)) {
+            await manager.query('DELETE FROM message_entity WHERE id = ? AND taskId = ?', [existing.id, taskId]);
+          }
+        }
+
+        const existingComments = (await manager.query('SELECT id FROM task_comment_entity WHERE taskId = ? ORDER BY createdAt, id', [taskId])) as Array<{
+          id: string;
+        }>;
+        const retainedCommentIds = new Set<string>();
+        for (let index = 0; index < parsed.comments.length; index++) {
+          const comment = parsed.comments[index];
+          const commentId = existingComments[index]?.id ?? this.stableUuid(`${taskId}:zed-comment:${index + 1}`);
+          retainedCommentIds.add(commentId);
+          await manager.query(
+            `INSERT INTO task_comment_entity (id, taskId, stepId, attempt, authorType, authorId, authorName, body, evidence, createdAt)
+             VALUES (?, ?, ?, NULL, ?, ?, ?, ?, '[]', ?)
+             ON CONFLICT(id) DO UPDATE SET
+               stepId = excluded.stepId,
+               authorType = excluded.authorType,
+               authorName = excluded.authorName,
+               body = excluded.body`,
             [
+              commentId,
               taskId,
-              'agency',
-              this.field(metadata, 'status'),
-              request,
-              result,
-              localAgencyId,
-              projectId,
-              this.optionalField(metadata, 'parentTaskRef'),
-              this.databaseDate(this.field(metadata, 'startedAt')),
-              this.databaseDate(this.field(metadata, 'finishedAt')),
+              localReference('step', comment.stepRef ?? null),
+              comment.authorType,
+              comment.authorType === 'agent' ? localReference('agent', comment.authorRef ?? null) : (comment.authorRef ?? null),
+              comment.authorName ?? null,
+              comment.body,
+              this.databaseDate(comment.createdAt),
             ],
           );
-        });
-        const relativeJournal = `agency-tasks/${agencyId}/${taskId}.ndjson`;
-        records += await this.importJournal(
-          portableRoot,
-          relativeJournal,
-          this.cursor(localStateRoot, relativeJournal),
-          taskId,
-          new Set(['task-comment', 'task-event', 'trace']),
-          async (record) => {
-            if (record.kind === 'task-comment') await this.importTaskComment(taskId, record, localReference);
-            else if (record.kind === 'trace') await this.importTrace(projectId, null, taskId, record);
-          },
-        );
-        tasks += 1;
-      }
+          records += 1;
+        }
+        for (const existing of existingComments) {
+          if (!retainedCommentIds.has(existing.id)) {
+            await manager.query('DELETE FROM task_comment_entity WHERE id = ? AND taskId = ?', [existing.id, taskId]);
+          }
+        }
+      });
+      tasks += 1;
     }
+
     return { conversations, tasks, records };
   }
 
-  private async importConversationTree(
+  private async discoverConversations(
     portableRoot: string,
-    localStateRoot: string,
-    projectId: string,
-    relativeBase: string,
-    directoryId: string,
-    structuralParentId: string | null,
-    imported: Set<string>,
-    localReference: (type: string, ref: string | null) => string | null,
-  ): Promise<{ conversations: number; records: number }> {
-    if (imported.has(directoryId)) return { conversations: 0, records: 0 };
-    const metadata = this.documents.parse(await this.readDocument(portableRoot, `${relativeBase}/conversation.md`)).frontmatter;
-    if (this.field(metadata, 'id') !== directoryId) throw new Error(`Portable conversation identity mismatch: ${directoryId}`);
-    imported.add(directoryId);
-    const parentConversationId = this.optionalField(metadata, 'parentConversationRef') ?? structuralParentId;
-    const conflict = await runSerializedTransaction(this.dataSource, async (manager) => {
-      await this.assertOwnedEntity(manager, 'conversation_entity', directoryId, 'projectId', projectId);
-      const revision = this.databaseDate(this.field(metadata, 'updatedAt'));
-      const incoming = {
-        title: this.field(metadata, 'title'),
-        kind: this.optionalField(metadata, 'kind') ?? 'agent',
-        surface: this.field(metadata, 'surface'),
-        targetId: localReference(this.optionalField(metadata, 'kind') ?? 'agent', this.optionalField(metadata, 'targetRef')),
-        parentConversationId,
-        archived: metadata.archived ? 1 : 0,
-      };
-      const digest = conversationMetadataDigest(metadata);
-      const rows = await manager.query(
-        'SELECT title, kind, surface, targetId, parentConversationId, archived, portableMetadataDirty, portableMetadataBaselineDigest, portableMetadataConflictDigest, julianday(COALESCE(portableMetadataUpdatedAt, updatedAt)) AS revision FROM conversation_entity WHERE id = ?',
-        [directoryId],
-      );
-      const existing = rows[0];
-      const sameContent = existing && Object.entries(incoming).every(([key, value]) => (existing[key] ?? null) === value);
-      if (
-        existing &&
-        !existing.portableMetadataDirty &&
-        existing.portableMetadataBaselineDigest === digest &&
-        !existing.portableMetadataConflictDigest &&
-        sameContent
-      )
-        return null;
-      if (existing && !existing.portableMetadataBaselineDigest && !sameContent) {
-        await manager.query('UPDATE conversation_entity SET portableMetadataConflictDigest = ? WHERE id = ?', [digest, directoryId]);
-        return new PortableConversationMetadataConflict(digest, `${directoryId} has no acknowledged shared baseline; both versions were retained`);
-      }
-      if (existing?.portableMetadataDirty) {
-        // Import runs before projection: retain our pending local edit until it is published.
-        if (digest === existing.portableMetadataBaselineDigest) return null;
-        if (!sameContent) {
-          await manager.query('UPDATE conversation_entity SET portableMetadataConflictDigest = ? WHERE id = ?', [digest, directoryId]);
-          return new PortableConversationMetadataConflict(digest, `${directoryId} changed since this installation last observed it`);
-        }
-      }
-      const incomingRevision = existing ? (await manager.query('SELECT julianday(?) AS incomingRevision', [revision]))[0].incomingRevision : undefined;
-      if (existing && existing.revision === incomingRevision && !sameContent) {
-        await manager.query('UPDATE conversation_entity SET portableMetadataConflictDigest = ? WHERE id = ?', [digest, directoryId]);
-        return new PortableConversationMetadataConflict(digest, `${directoryId} has different content at revision ${revision}`);
-      }
-      if (existing?.portableMetadataDirty && existing.revision > incomingRevision) {
-        // Identical public content can rebase without discarding the newer local revision.
-        await manager.query('UPDATE conversation_entity SET portableMetadataBaselineDigest = ?, portableMetadataConflictDigest = NULL WHERE id = ?', [
-          digest,
-          directoryId,
-        ]);
-        return null;
-      }
-      await manager.query(
-        'INSERT INTO conversation_entity (id, title, kind, surface, targetId, parentConversationId, archived, projectId, createdAt, updatedAt, portableMetadataUpdatedAt, portableMetadataBaselineDigest, portableMetadataDirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0) ON CONFLICT(id) DO UPDATE SET title = excluded.title, kind = excluded.kind, surface = excluded.surface, targetId = excluded.targetId, parentConversationId = excluded.parentConversationId, archived = excluded.archived, updatedAt = CASE WHEN julianday(excluded.updatedAt) > julianday(conversation_entity.updatedAt) THEN excluded.updatedAt ELSE conversation_entity.updatedAt END, portableMetadataUpdatedAt = excluded.portableMetadataUpdatedAt, portableMetadataBaselineDigest = excluded.portableMetadataBaselineDigest, portableMetadataDirty = 0, portableMetadataConflictDigest = NULL WHERE conversation_entity.projectId = excluded.projectId AND (conversation_entity.portableMetadataBaselineDigest IS NULL OR julianday(excluded.portableMetadataUpdatedAt) >= julianday(COALESCE(conversation_entity.portableMetadataUpdatedAt, conversation_entity.updatedAt)))',
-        [
-          directoryId,
-          this.field(metadata, 'title'),
-          this.optionalField(metadata, 'kind') ?? 'agent',
-          this.field(metadata, 'surface'),
-          localReference(this.optionalField(metadata, 'kind') ?? 'agent', this.optionalField(metadata, 'targetRef')),
-          parentConversationId,
-          metadata.archived ? 1 : 0,
-          projectId,
-          this.databaseDate(this.field(metadata, 'createdAt')),
-          this.databaseDate(this.field(metadata, 'updatedAt')),
-          this.databaseDate(this.field(metadata, 'updatedAt')),
-          digest,
-        ],
-      );
-    });
-    if (conflict) throw conflict;
-    let records = 0;
-    records += await this.importJournal(
-      portableRoot,
-      `${relativeBase}/messages.ndjson`,
-      this.cursor(localStateRoot, `${relativeBase}/messages.ndjson`),
-      directoryId,
-      new Set(['message']),
-      async (record) => this.importMessage(directoryId, record),
-    );
-    records += await this.importJournal(
-      portableRoot,
-      `${relativeBase}/traces.ndjson`,
-      this.cursor(localStateRoot, `${relativeBase}/traces.ndjson`),
-      directoryId,
-      new Set(['trace']),
-      async (record) => this.importTrace(projectId, directoryId, null, record),
-    );
-    let conversations = 1;
-    const nestedRoot = join(portableRoot, relativeBase, 'subagents');
-    for (const childId of await this.directories(nestedRoot)) {
-      const stats = await this.importConversationTree(
-        portableRoot,
-        localStateRoot,
-        projectId,
-        `${relativeBase}/subagents/${childId}`,
-        childId,
-        directoryId,
-        imported,
-        localReference,
-      );
-      conversations += stats.conversations;
-      records += stats.records;
+    agentIdBySlug: Map<string, string>,
+    agencyIdBySlug: Map<string, string>,
+  ): Promise<Array<{ path: string; kind: 'agent' | 'agency'; targetRef: string | null }>> {
+    const output: Array<{ path: string; kind: 'agent' | 'agency'; targetRef: string | null }> = [];
+    const [agentFiles, lineFiles, fallbackFiles] = await Promise.all([
+      this.filesystem.list(portableRoot, 'agents').catch(() => []),
+      this.filesystem.list(portableRoot, 'lines').catch(() => []),
+      this.filesystem.list(portableRoot, 'conversations').catch(() => []),
+    ]);
+
+    for (const path of agentFiles) {
+      const match = /^agents\/([^/]+)\/conversations\/[^/]+\.md$/.exec(path);
+      if (!match) continue;
+      const slug = match[1];
+      output.push({ path, kind: 'agent', targetRef: agentIdBySlug.get(slug) ?? slug });
     }
-    return { conversations, records };
-  }
-
-  private async importMessage(conversationId: string, record: PortableJournalRecord): Promise<void> {
-    const payload = record.payload;
-    await this.assertOwnedEntity(this.dataSource, 'message_entity', record.id, 'conversationId', conversationId);
-    const existing = (await this.dataSource.query('SELECT role, content, streamParts FROM message_entity WHERE id = ?', [record.id])) as Array<{
-      role: string;
-      content: string;
-      streamParts: string | null;
-    }>;
-    if (existing[0]) {
-      const { contentDigest: _digest, schemaVersion: _schema, ...unsigned } = record;
-      const comparable = this.journals.createRecord({
-        ...unsigned,
-        payload: {
-          ...record.payload,
-          ...('role' in record.payload ? { role: existing[0].role } : {}),
-          ...('content' in record.payload ? { content: this.visibleContent(existing[0].content) } : {}),
-          ...('streamParts' in record.payload ? { streamParts: this.visibleContent(existing[0].streamParts) } : {}),
-        },
-      });
-      if (comparable.contentDigest !== record.contentDigest) throw new Error(`Portable message ${record.id} conflicts with existing content`);
+    for (const path of lineFiles) {
+      const match = /^lines\/([^/]+)\/conversations\/[^/]+\.md$/.exec(path);
+      if (!match) continue;
+      const slug = match[1];
+      output.push({ path, kind: 'agency', targetRef: agencyIdBySlug.get(slug) ?? slug });
     }
-    await this.dataSource.query(
-      'INSERT INTO message_entity (id, actorUserId, authorName, role, content, streamParts, input, output, conversationId, revisionOfMessageId, lifecycleStatus, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
-      [
-        record.id,
-        record.author.ref ?? null,
-        record.author.name ?? null,
-        typeof payload.role === 'string' ? payload.role : record.author.kind,
-        JSON.stringify(payload.content ?? ''),
-        payload.streamParts == null ? null : JSON.stringify(payload.streamParts),
-        typeof payload.input === 'string' ? payload.input : null,
-        typeof payload.output === 'string' ? payload.output : null,
-        conversationId,
-        record.supersedes ?? null,
-        typeof payload.completionState === 'string' ? payload.completionState : 'completed',
-        this.databaseDate(record.occurredAt),
-      ],
-    );
-  }
-
-  private async importTaskComment(
-    taskId: string,
-    record: PortableJournalRecord,
-    localReference: (type: string, ref: string | null) => string | null,
-  ): Promise<void> {
-    await this.assertOwnedEntity(this.dataSource, 'task_comment_entity', record.id, 'taskId', taskId);
-    await this.dataSource.query(
-      'INSERT INTO task_comment_entity (id, taskId, stepId, attempt, authorType, authorId, authorName, body, evidence, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
-      [
-        record.id,
-        taskId,
-        localReference('step', typeof record.payload.stepRef === 'string' ? record.payload.stepRef : null),
-        record.payload.attempt ?? null,
-        record.author.kind === 'agent' ? 'agent' : record.author.kind === 'system' ? 'system' : 'user',
-        record.author.kind === 'agent' ? localReference('agent', record.author.ref ?? null) : (record.author.ref ?? null),
-        record.author.name ?? null,
-        record.payload.body,
-        JSON.stringify(record.payload.evidence ?? []),
-        this.databaseDate(record.occurredAt),
-      ],
-    );
-  }
-
-  private async importTrace(projectId: string, conversationId: string | null, taskId: string | null, record: PortableJournalRecord): Promise<void> {
-    const traceId = typeof record.payload.traceRef === 'string' ? this.uuid(record.payload.traceRef) : this.uuid(`${record.aggregateId}:portable-trace`);
-    await this.assertOwnedEntity(this.dataSource, 'execution_trace_entity', traceId, 'projectId', projectId);
-    await this.dataSource.query(
-      'INSERT INTO execution_trace_entity (id, projectId, conversationId, taskId, kind, lastEventSequence, status, schemaVersion, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
-      [
-        traceId,
-        projectId,
-        conversationId,
-        taskId,
-        conversationId ? 'conversation' : 'task',
-        record.sequence,
-        'completed',
-        1,
-        this.databaseDate(record.occurredAt),
-        this.databaseDate(record.occurredAt),
-      ],
-    );
-    await this.dataSource.query(
-      'INSERT INTO trace_event_entity (id, traceId, sequence, type, actorType, actorId, toolCallId, status, payloadVersion, payload, occurredAt, createdAt, spanId, parentSpanId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
-      [
-        record.id,
-        traceId,
-        record.sequence,
-        typeof record.payload.eventType === 'string' ? record.payload.eventType : 'portable-event',
-        record.author.kind,
-        record.author.ref ?? null,
-        record.payload.toolCallId ?? null,
-        record.payload.status ?? null,
-        1,
-        JSON.stringify(record.payload.summary ?? {}),
-        this.databaseDate(record.occurredAt),
-        this.databaseDate(record.occurredAt),
-        record.payload.spanId ?? null,
-        record.payload.parentSpanId ?? null,
-      ],
-    );
-  }
-
-  private async importJournal(
-    root: string,
-    relativePath: string,
-    cursor: string,
-    aggregateId: string,
-    kinds: ReadonlySet<PortableJournalRecord['kind']>,
-    consume: (record: PortableJournalRecord) => Promise<void>,
-  ): Promise<number> {
-    try {
-      return (
-        await this.journals.readIncremental(root, relativePath, cursor, async (record) => {
-          if (record.aggregateId !== aggregateId) throw new Error(`Portable journal aggregate mismatch in ${relativePath}`);
-          if (!kinds.has(record.kind)) throw new Error(`Portable journal kind ${record.kind} is not valid for ${relativePath}`);
-          await consume(record);
-        })
-      ).recordsRead;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0;
-      throw error;
+    for (const path of fallbackFiles) {
+      if (!/^conversations\/[^/]+\.md$/.test(path)) continue;
+      output.push({ path, kind: 'agent', targetRef: null });
     }
+    return output.sort((left, right) => left.path.localeCompare(right.path));
+  }
+
+  private async discoverTasks(portableRoot: string, agencyIdBySlug: Map<string, string>): Promise<Array<{ path: string; agencyRef: string }>> {
+    const lineFiles = await this.filesystem.list(portableRoot, 'lines').catch(() => []);
+    const output: Array<{ path: string; agencyRef: string }> = [];
+    for (const path of lineFiles) {
+      const match = /^lines\/([^/]+)\/tasks\/[^/]+\.md$/.exec(path);
+      if (!match) continue;
+      const slug = match[1];
+      output.push({ path, agencyRef: agencyIdBySlug.get(slug) ?? slug });
+    }
+    return output.sort((left, right) => left.path.localeCompare(right.path));
   }
 
   private async assertOwnedEntity(
@@ -353,53 +578,11 @@ export class PortableDatabaseHistoryImporter {
     if (rows.length && rows[0]?.ownerId !== ownerId) throw new Error(`Portable history id ${id} already belongs to another project aggregate`);
   }
 
-  private async directories(root: string): Promise<string[]> {
-    return (await readdir(root, { withFileTypes: true }).catch(() => []))
-      .filter((entry) => entry.isDirectory() && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(entry.name))
-      .map((entry) => entry.name)
-      .sort();
-  }
-
-  private cursor(localRoot: string, relativePath: string): string {
-    return join(localRoot, 'journal-cursors', `${createHash('sha256').update(relativePath).digest('hex')}.json`);
-  }
-
-  private async readDocument(root: string, relativePath: string): Promise<string> {
-    const path = join(root, relativePath);
-    await this.journals.assertNoSymlinkComponents(root, path);
-    return readFile(path, 'utf8');
-  }
-
-  private visibleContent(raw: string | null): unknown {
-    if (raw == null) return null;
-    const value: unknown = JSON.parse(raw);
-    if (!Array.isArray(value)) return value;
-    return value.filter((part) => part && typeof part === 'object' && !/(?:reasoning|thinking|provider|raw|authorization)/i.test(String(part.type ?? '')));
-  }
-
   private databaseDate(value: string): string {
     return new Date(value).toISOString().replace('T', ' ').replace('Z', '');
   }
 
-  private field(metadata: Record<string, string | number | boolean | null>, key: string): string {
-    const value = metadata[key];
-    if (typeof value !== 'string' || !value.length) throw new Error(`Portable history metadata is missing ${key}`);
-    return value;
-  }
-
-  private optionalField(metadata: Record<string, string | number | boolean | null>, key: string): string | null {
-    const value = metadata[key];
-    return typeof value === 'string' && value.length ? value : null;
-  }
-
-  private section(body: string, heading: string): string {
-    const match = new RegExp(`(?:^|\\n)# ${heading}\\n\\n([\\s\\S]*?)(?=\\n# |$)`).exec(body);
-    return match?.[1]?.trim() ?? '';
-  }
-
-  private uuid(source: string): string {
-    const raw = source.includes(':') ? source.slice(source.indexOf(':') + 1) : source;
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw)) return raw;
+  private stableUuid(source: string): string {
     const hash = createHash('sha256').update(source).digest('hex');
     return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-5${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
   }
