@@ -51,7 +51,7 @@ jobs:
           - os: windows-latest
             args: --win --x64
             artifact: Lilka-Windows-x64
-          - os: macos-latest
+          - os: macos-15
             args: --mac --arm64
             artifact: Lilka-macOS-arm64
           - os: ubuntu-latest
