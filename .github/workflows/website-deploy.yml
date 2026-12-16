@@ -52,7 +52,12 @@ jobs:
       - name: Reject obsolete promotion
         env:
           GH_TOKEN: ${{ github.token }}
-          CI_GATE: success
-        run: node src/infrastructure/repo/scripts/ci/assert-current-main.mjs
+        run: |
+          latest="$(curl --fail --silent --show-error -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/git/ref/heads/main" | grep -oE '"sha"[[:space:]]*:[[:space:]]*"[0-9a-f]{40}"' | head -n 1 | grep -oE '[0-9a-f]{40}')"
+          if test "$GITHUB_REF" != "refs/heads/main" || test -z "$latest" || test "$GITHUB_SHA" != "$latest"; then
+            echo "::error::Refusing obsolete promotion: GITHUB_SHA=${GITHUB_SHA} latest_main=${latest}"
+            exit 1
+          fi
+          echo "Verified current main SHA: ${latest}"
       - name: Promote website atomically on Hostinger VPS
         run: bash src/infrastructure/repo/scripts/ci/promote-website.sh
