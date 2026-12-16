@@ -20,8 +20,8 @@ export function executeRelease({
   directory = path.resolve('dist-electron-out'),
   reportPath = 'dist-bundle-report.json',
 }) {
-  const repository = 'Lilka-Tech/lilka-releases';
-  if (!tag || !/^v0\.\d{8}\.\d+$/.test(tag)) throw new Error('Expected automatic release tag');
+  const repository = 'Lilka-Tech/lilka';
+  if (!tag || !/^v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(tag)) throw new Error('Expected release tag (e.g. v0.1.0)');
   if (eventName === 'pull_request') throw new Error('Pull requests cannot modify releases');
   function draft() {
     const release = JSON.parse(gh(['release', 'view', tag, '--repo', repository, '--json', 'isDraft,assets']));
@@ -38,11 +38,13 @@ export function executeRelease({
         tag,
         '--repo',
         repository,
+        '--target',
+        sourceSha,
         '--draft',
         '--title',
         `Lilka ${tag}`,
         '--notes',
-        `Automatic desktop release from Lilka-Tech/lilka commit ${sourceSha}.`,
+        `Desktop release ${tag} built from Lilka-Tech/lilka commit ${sourceSha}.`,
       ]);
   } else if (mode === 'upload') {
     draft();

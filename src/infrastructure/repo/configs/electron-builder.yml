@@ -7,7 +7,7 @@ directories:
 publish:
   provider: github
   owner: Lilka-Tech
-  repo: lilka-releases
+  repo: lilka
   releaseType: release
 files:
   - dist/**/*

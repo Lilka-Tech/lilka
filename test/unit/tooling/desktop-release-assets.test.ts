@@ -41,7 +41,23 @@ describe('draft release lifecycle', () => {
       },
     });
     expect(calls[1]).toContain('--draft');
+    expect(calls[1]).toContain('Lilka-Tech/lilka');
     expect(() => executeRelease({ ...options, mode: 'publish', gh: () => JSON.stringify({ isDraft: false, assets: complete }) })).toThrow('already published');
+  });
+  it('accepts semantic release tags like v0.1.0 targeting the validated SHA', () => {
+    const calls: string[][] = [];
+    executeRelease({
+      ...options,
+      tag: 'v0.1.0',
+      mode: 'prepare',
+      gh: (args: string[]) => {
+        calls.push(args);
+        return '[]';
+      },
+    });
+    expect(calls[1]).toContain('v0.1.0');
+    expect(calls[1]).toContain('--target');
+    expect(calls[1]).toContain(options.sourceSha);
   });
   it('publishes only a complete draft', () => {
     const calls: string[][] = [];

@@ -5,9 +5,9 @@ const LILKA_DOWNLOAD_URL_ENV = 'VITE_LILKA_DOWNLOAD_URL';
 const LILKA_WINDOWS_DOWNLOAD_URL_ENV = 'VITE_LILKA_WINDOWS_DOWNLOAD_URL';
 const LILKA_LINUX_DOWNLOAD_URL_ENV = 'VITE_LILKA_LINUX_DOWNLOAD_URL';
 
-const DEFAULT_DOWNLOAD_URL = 'https://github.com/Lilka-Tech/lilka-releases/releases/latest/download/Lilka-mac-arm64.dmg';
-const DEFAULT_WINDOWS_DOWNLOAD_URL = 'https://github.com/Lilka-Tech/lilka-releases/releases/latest/download/Lilka-win-x64.exe';
-const DEFAULT_LINUX_DOWNLOAD_URL = 'https://github.com/Lilka-Tech/lilka-releases/releases/latest/download/Lilka-linux-x86_64.AppImage';
+const DEFAULT_DOWNLOAD_URL = 'https://github.com/Lilka-Tech/lilka/releases/latest/download/Lilka-mac-arm64.dmg';
+const DEFAULT_WINDOWS_DOWNLOAD_URL = 'https://github.com/Lilka-Tech/lilka/releases/latest/download/Lilka-win-x64.exe';
+const DEFAULT_LINUX_DOWNLOAD_URL = 'https://github.com/Lilka-Tech/lilka/releases/latest/download/Lilka-linux-x86_64.AppImage';
 
 type WebsiteEnv = Record<string, string | boolean | undefined>;
 
