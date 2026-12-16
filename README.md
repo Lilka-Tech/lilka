@@ -7,14 +7,14 @@
 
   <p>
     <a href="https://lilka.tech">Website</a> ·
-    <a href="https://github.com/Lilka-Tech/lilka-releases/releases/latest">Download</a> ·
+    <a href="https://github.com/Lilka-Tech/lilka/releases/latest">Download</a> ·
     <a href="CONTRIBUTING.md">Development</a> ·
     <a href="CONTRIBUTING.md">Contributing</a>
   </p>
 
   <p>
     <a href="LICENSE"><img alt="License: Elastic License 2.0" src="https://img.shields.io/badge/license-Elastic%202.0-6f4bf2" /></a>
-    <a href="https://github.com/Lilka-Tech/lilka-releases/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Lilka-Tech/lilka-releases?display_name=tag" /></a>
+    <a href="https://github.com/Lilka-Tech/lilka/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Lilka-Tech/lilka?display_name=tag" /></a>
     <img alt="Developer preview" src="https://img.shields.io/badge/status-developer%20preview-f59e0b" />
   </p>
 </div>
@@ -61,7 +61,7 @@ Lilka brings the pieces of agentic work into one desktop environment:
 ## Install Lilka
 
 Download the newest desktop build from
-[Lilka Releases](https://github.com/Lilka-Tech/lilka-releases/releases/latest).
+[Lilka Releases](https://github.com/Lilka-Tech/lilka/releases/latest).
 
 Published platforms and architectures are listed with each release. Lilka is
 currently distributed as preview software; review the release notes before

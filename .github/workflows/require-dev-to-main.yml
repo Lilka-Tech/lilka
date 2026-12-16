@@ -1,0 +1,28 @@
+name: Require dev branch for main
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - edited
+permissions: {}
+jobs:
+  require-dev:
+    name: Require dev branch for main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify pull request promotes from dev
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          if test "$HEAD_REPO" != "$BASE_REPO" || test "$HEAD_REF" != "dev"; then
+            echo "::error::Pull requests into main must come from branch 'dev' in ${BASE_REPO} (got ${HEAD_REPO}:${HEAD_REF})."
+            exit 1
+          fi
+          echo "Verified promotion branch: ${HEAD_REPO}:${HEAD_REF} -> main"

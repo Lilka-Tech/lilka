@@ -138,7 +138,7 @@ describe('Electron builder configuration', () => {
     expect(yml).toMatch(/^publish:$/m);
     expect(yml).toMatch(/^\s+provider:\s*github$/m);
     expect(yml).toMatch(/^\s+owner:\s*Lilka-Tech$/m);
-    expect(yml).toMatch(/^\s+repo:\s*lilka-releases$/m);
+    expect(yml).toMatch(/^\s+repo:\s*lilka$/m);
   });
 
   it('ships only the pruned runtime as an extra resource', () => {

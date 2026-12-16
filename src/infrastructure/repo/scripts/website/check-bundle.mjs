@@ -15,7 +15,7 @@ for (const file of [
 for (const scene of ['transparency', 'context', 'agencies', 'permissions'])
   for (const ext of ['mp4', 'webm', 'jpg', 'json']) if (!existsSync(`${root}/assets/tours/${scene}.${ext}`)) throw new Error(`Missing tour ${scene}.${ext}`);
 const indexHtml = readFileSync(`${root}/index.html`, 'utf8');
-if (!indexHtml.includes('See what your agents actually do')) throw new Error('SEO title missing');
+if (!indexHtml.includes('Lilka | Um sistema vivo para trabalho real')) throw new Error('SEO title missing');
 if (!indexHtml.includes('rel="canonical"')) throw new Error('Canonical link missing from index.html');
 const robots = readFileSync(`${root}/robots.txt`, 'utf8');
 if (!robots.includes('Sitemap: https://lilka.tech/sitemap.xml')) throw new Error('robots.txt sitemap reference missing');

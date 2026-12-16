@@ -370,8 +370,8 @@ export const landingCopy = {
     docs: 'Docs',
     docsUrl: 'https://github.com/Lilka-Tech/lilka#readme',
     changelog: 'Changelog',
-    changelogUrl: 'https://github.com/Lilka-Tech/lilka-releases/releases',
-    version: 'v0.0.1',
+    changelogUrl: 'https://github.com/Lilka-Tech/lilka/releases',
+    version: 'v0.1.0',
     legal: {
       company: 'Lilka Tech',
       security: 'Segurança',
