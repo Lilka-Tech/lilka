@@ -31,28 +31,25 @@ describe('package.json Electron scripts', () => {
   const publicScripts = pkg.scripts as Record<string, string>;
   const scripts = { ...publicScripts, ...JSON.parse(readFileSync(resolve(projectRoot, 'src/infrastructure/tooling/development-commands.json'), 'utf8')) };
 
-  it('isolates every development entry point before launching the stack', () => {
-    for (const name of ['start:dev', 'start:test', 'start:remote-api', 'start:prd', 'dev:electron', 'db:bootstrap']) {
+  it('routes every development entry point through run-development.mjs', () => {
+    for (const name of ['start:dev', 'dev:electron', 'db:bootstrap']) {
       expect(publicScripts[name]).toContain(`run-development.mjs ${name}`);
     }
+    expect(publicScripts['start:test']).toBeUndefined();
+    expect(publicScripts['start:prd']).toBeUndefined();
+    expect(publicScripts['start:remote-api']).toBeUndefined();
+    expect(publicScripts['start:website']).toBeUndefined();
   });
 
-  it('starts the frozen test instance without any source watcher', () => {
-    expect(scripts['start:test']).toContain('dev-preflight.mjs');
-    expect(scripts['start:test']).toContain('LILKA_VITE_FROZEN=true');
-    expect(scripts['start:test']).toContain('LILKA_ELECTRON_WATCH=false');
-    expect(scripts['start:test']).toContain('wait-for-dev-server');
-    expect(scripts['start:test']).not.toContain('--watch');
-  });
-
-  it('start:dev launches Electron after waiting for the local server', () => {
+  it('start:dev launches Electron, local servers and the website dev server', () => {
     expect(scripts['start:dev']).toContain('wait-for-dev-server');
     expect(scripts['start:dev']).toContain('bun run dev:electron');
+    expect(scripts['start:dev']).toContain('src/client/website/vite.config.ts');
     expect(scripts['dev:electron']).toContain('start-electron-dev.mjs');
   });
 
   it('keeps development compilation separate from the packaged entrypoint', () => {
-    const launcher = readFileSync(resolve(projectRoot, 'test/scripts/start-electron-dev.mjs'), 'utf8');
+    const launcher = readFileSync(resolve(projectRoot, 'src/infrastructure/tooling/start-electron-dev.mjs'), 'utf8');
     expect(launcher).toContain('dist-electron-dev/main.js');
     expect(launcher).not.toContain("resolve(clientRoot, 'dist-electron/main.js')");
     expect(pkg.main).toBe('src/client/lilka/dist-electron/main.js');
@@ -60,12 +57,12 @@ describe('package.json Electron scripts', () => {
 
   it('keeps repetitive framework logs out of embedded terminals without raising the application log level', () => {
     expect(scripts['start:dev'].match(/LILKA_COMPACT_LOGS=true/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
-    expect(readFileSync(resolve(projectRoot, 'test/scripts/dev-preflight.mjs'), 'utf-8')).toContain('LILKA_COMPACT_LOGS');
+    expect(readFileSync(resolve(projectRoot, 'src/infrastructure/tooling/dev-preflight.mjs'), 'utf-8')).toContain('LILKA_COMPACT_LOGS');
     expect(scripts['start:dev']).not.toContain('LILKA_LOG_LEVEL=warn');
   });
 
   it('releases dependency-optimization memory before starting the persistent stack', () => {
-    const preflight = readFileSync(resolve(projectRoot, 'test/scripts/dev-preflight.mjs'), 'utf-8');
+    const preflight = readFileSync(resolve(projectRoot, 'src/infrastructure/tooling/dev-preflight.mjs'), 'utf-8');
     expect(preflight).toMatch(/runBunScript\('generate'/);
     expect(preflight).toMatch(/runBunScript\('dev:optimize'/);
     expect(scripts['start:dev']).toContain('dev-preflight.mjs');
@@ -74,10 +71,9 @@ describe('package.json Electron scripts', () => {
     expect(scripts['dev:diagnose']).toContain('diagnose-dev-memory.mjs');
   });
 
-  it('uses an explicit production profile for the remote API', () => {
-    expect(scripts['start:remote-api']).toContain('--mode production');
-    expect(scripts['start:prd']).toContain('--mode production');
-    expect(scripts['start:prd']).toContain('supervise-lilka-server.mjs');
+  it('provides desktop install scripts for dev and main', () => {
+    expect(publicScripts['install:dev']).toContain('install-desktop-app.mjs dev');
+    expect(publicScripts['install:main']).toContain('install-desktop-app.mjs main');
     expect(scripts['start:stg']).toBeUndefined();
   });
 
@@ -94,7 +90,7 @@ describe('package.json Electron scripts', () => {
   });
 
   it('no Electron script references npm, yarn, or pnpm', () => {
-    const electronScriptKeys = ['start:dev', 'start:remote-api', 'build:electron'];
+    const electronScriptKeys = ['start:dev', 'build:electron', 'install:dev', 'install:main'];
 
     expect(electronScriptKeys.length).toBeGreaterThan(0);
 

@@ -20,17 +20,35 @@ export function formatAssistantHistoryReasoning(message: MessageEntity): string 
 export function formatMessageForHistoryBudget(message: MessageEntity): string {
   const assistantContent = message.output ? formatAssistantHistoryContent(message) : '';
   const assistantReasoning = message.output ? formatAssistantHistoryReasoning(message) : '';
+  const toolParts = formatAssistantToolHistoryForBudget(message);
   return [
     message.role,
     message.input,
     assistantReasoning,
     assistantContent,
+    toolParts,
     !assistantContent && typeof message.content === 'string' ? message.content : '',
     !assistantContent && Array.isArray(message.content) ? JSON.stringify(message.content) : '',
     message.providerOptions ? JSON.stringify(message.providerOptions) : '',
   ]
     .filter(Boolean)
     .join('\n');
+}
+
+function formatAssistantToolHistoryForBudget(message: MessageEntity): string {
+  if (!Array.isArray(message.streamParts) || message.streamParts.length === 0) return '';
+  const pieces: string[] = [];
+  for (const part of message.streamParts) {
+    if (!part || typeof part !== 'object') continue;
+    if (part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error') {
+      try {
+        pieces.push(JSON.stringify(part));
+      } catch {
+        // Ignore unserializable diagnostic fields.
+      }
+    }
+  }
+  return pieces.join('\n');
 }
 
 function extractOutputText(message: MessageEntity): string {

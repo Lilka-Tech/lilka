@@ -9,16 +9,18 @@ import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
 import { HookLifecycleTraceWriter } from '@/server/lilka/messages/outbound/adapters/hook-lifecycle-trace.writer';
-import { createAgencyE2EServer } from '../../../../e2e/lilka/agency/setup';
+import { createLilkaAppHarness } from '../../../../harnesses/lilka-server.harness';
 
 it('recovers events never accepted by the trace writer and terminal delivery after a new backend boot', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lilka-hook-outbox-'));
   const previous = process.env.LILKA_DATA_DIR;
   process.env.LILKA_DATA_DIR = directory;
   const databasePath = join(directory, 'restart.sqlite');
-  let app: Awaited<ReturnType<typeof createAgencyE2EServer>>['app'] | undefined;
+  let harness: Awaited<ReturnType<typeof createLilkaAppHarness>> | undefined;
+  let app: Awaited<ReturnType<typeof createLilkaAppHarness>>['app'] | undefined;
   try {
-    app = (await createAgencyE2EServer({ databasePath })).app;
+    harness = await createLilkaAppHarness({ skipSeeds: true, listen: false, dataDir: directory, databasePath });
+    app = harness.app;
     const db = app.get(DataSource);
     const project = await db.getRepository('ProjectEntity').save({ name: 'Durable hook delivery QA' });
     let appendAttempts = 0;
@@ -57,10 +59,12 @@ it('recovers events never accepted by the trace writer and terminal delivery aft
     }
     const corrupt = join(root, `0-0000000000-${randomUUID()}.json`);
     await writeFile(corrupt, '{invalid', { mode: 0o600 });
-    await app.close();
+    await harness.close();
+    harness = undefined;
     app = undefined;
     // A fresh dependency graph automatically drains the outbox; no replay of record(), no hook executor.
-    app = (await createAgencyE2EServer({ databasePath })).app;
+    harness = await createLilkaAppHarness({ skipSeeds: true, listen: false, dataDir: directory, databasePath });
+    app = harness.app;
     const reopened = app.get(DataSource);
     expect((await reopened.query("SELECT * FROM trace_event_entity WHERE type='hook.action.completed'")).length).toBe(1);
     expect((await reopened.query('SELECT status FROM execution_trace_entity WHERE generationRunId=?', [boundary.runId]))[0].status).toBe('completed');
@@ -71,7 +75,7 @@ it('recovers events never accepted by the trace writer and terminal delivery aft
     expect(await readdir(root)).toHaveLength(0);
     expect((await reopened.query("SELECT * FROM trace_event_entity WHERE type='hook.action.completed'")).length).toBe(1);
   } finally {
-    await app?.close();
+    await harness?.close();
     if (previous === undefined) delete process.env.LILKA_DATA_DIR;
     else process.env.LILKA_DATA_DIR = previous;
     await rm(directory, { recursive: true, force: true });
@@ -83,12 +87,15 @@ it('delivers only diagnostics after the staging process is killed without shutdo
   const previous = process.env.LILKA_DATA_DIR;
   process.env.LILKA_DATA_DIR = directory;
   const databasePath = join(directory, 'crash.sqlite');
-  let app: Awaited<ReturnType<typeof createAgencyE2EServer>>['app'] | undefined;
+  let harness: Awaited<ReturnType<typeof createLilkaAppHarness>> | undefined;
+  let app: Awaited<ReturnType<typeof createLilkaAppHarness>>['app'] | undefined;
   let child: ReturnType<typeof spawn> | undefined;
   try {
-    app = (await createAgencyE2EServer({ databasePath })).app;
+    harness = await createLilkaAppHarness({ skipSeeds: true, listen: false, dataDir: directory, databasePath });
+    app = harness.app;
     const project = await app.get(DataSource).getRepository('ProjectEntity').save({ name: 'Abrupt crash delivery QA' });
-    await app.close();
+    await harness.close();
+    harness = undefined;
     app = undefined;
     const boundary = {
       boundary: 'tool',
@@ -133,14 +140,15 @@ it('delivers only diagnostics after the staging process is killed without shutdo
     expect((await exited)[1]).toBe('SIGKILL');
     child = undefined;
     expect(await readdir(`${databasePath}.hook-trace-outbox`)).toHaveLength(2);
-    app = (await createAgencyE2EServer({ databasePath })).app;
+    harness = await createLilkaAppHarness({ skipSeeds: true, listen: false, dataDir: directory, databasePath });
+    app = harness.app;
     const db = app.get(DataSource);
     expect((await db.query("SELECT * FROM trace_event_entity WHERE type='hook.action.completed'")).length).toBe(1);
     expect((await db.query('SELECT status FROM execution_trace_entity WHERE generationRunId=?', [boundary.runId]))[0].status).toBe('completed');
     expect(await readdir(`${databasePath}.hook-trace-outbox`)).toHaveLength(0);
   } finally {
     child?.kill('SIGKILL');
-    await app?.close();
+    await harness?.close();
     if (previous === undefined) delete process.env.LILKA_DATA_DIR;
     else process.env.LILKA_DATA_DIR = previous;
     await rm(directory, { recursive: true, force: true });

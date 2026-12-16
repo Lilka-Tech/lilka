@@ -11,7 +11,7 @@ export interface UseAcpWarmSessionOptions {
   agentId: string | null | undefined;
   workspaceCwd?: string;
   enabled?: boolean;
-  /** Explicit opt-in only. The default opens ACP on send. */
+  /** Automatically warms ACP options on mount (defaults to true). Set false to require explicit manual loading. */
   warmOnMount?: boolean;
 }
 
@@ -66,22 +66,30 @@ function releaseDeferredSessions(releases: WarmSessionReleases) {
   for (const [sessionId, identity] of releases.deferred) releaseUnusedSession(releases, sessionId, identity);
 }
 
+function buildScopeIdentity(projectId: string | null | undefined, conversationId: string | null | undefined, agentId: string | null | undefined): string {
+  return `${projectId || 'global'}:${conversationId}:${agentId}`;
+}
+
 export function useAcpWarmSession({
   projectId,
   conversationId,
   agentId,
   workspaceCwd,
   enabled = true,
-  warmOnMount = false,
+  warmOnMount = true,
 }: UseAcpWarmSessionOptions): UseAcpWarmSessionReturn {
   const [providerName, setProviderName] = useState<string | null>(null);
   const [warmSessionId, setWarmSessionId] = useState<string | null>(null);
-  const [status, setStatus] = useState<AcpWarmSessionStatus>('idle');
+  const [status, setStatus] = useState<AcpWarmSessionStatus>(() => (enabled && warmOnMount && conversationId && agentId ? 'warming' : 'idle'));
   const [discovery, setDiscovery] = useState<AcpDiscoveryResultResponse | null>(null);
+  const statusRef = useRef<AcpWarmSessionStatus>(status);
   const warmSessionIdRef = useRef<string | null>(null);
   const synchronizationRef = useRef(0);
   const scopeKeyRef = useRef<string | null>(null);
-  /** Identity of the current chat scope (project+conversation+agent) WITHOUT the
+  /** Last observed chat scope (project+conversation+agent), used to revoke manual
+   * discovery authority whenever the user leaves that scope. */
+  const observedScopeRef = useRef<string | null>(null);
+  /** Identity of the last warmed chat scope (project+conversation+agent) WITHOUT the
    * refresh token. A change here is a real scope switch (clear options); a change
    * only in `refreshToken` is an explicit reconnect of the SAME scope. */
   const scopeIdentityRef = useRef<string | null>(null);
@@ -91,10 +99,11 @@ export function useAcpWarmSession({
   const manualScopeRef = useRef<string | null>(null);
 
   workspaceCwdRef.current = workspaceCwd;
+  statusRef.current = status;
 
   const refresh = useCallback(() => {
-    if (!enabled || !projectId || !conversationId || !agentId) return;
-    manualScopeRef.current = `${projectId}:${conversationId}:${agentId}`;
+    if (!enabled || !conversationId || !agentId) return;
+    manualScopeRef.current = buildScopeIdentity(projectId, conversationId, agentId);
     const currentId = warmSessionIdRef.current;
     if (currentId) {
       warmSessionIdRef.current = null;
@@ -114,15 +123,17 @@ export function useAcpWarmSession({
   }, [warmSessionId]);
 
   useEffect(() => {
-    const scopeIdentity = `${projectId}:${conversationId}:${agentId}`;
-    const isScopeSwitch = scopeIdentityRef.current !== scopeIdentity;
+    const scopeIdentity = buildScopeIdentity(projectId, conversationId, agentId);
+    const observedScopeChanged = observedScopeRef.current !== scopeIdentity;
     // A manual request authorizes only this chat/agent/project. Leaving that
     // scope consumes the authorization; returning does not restart a process.
-    if (isScopeSwitch && manualScopeRef.current !== scopeIdentity) manualScopeRef.current = null;
-    scopeIdentityRef.current = scopeIdentity;
-    if (!enabled || !projectId || !conversationId || !agentId || (!warmOnMount && manualScopeRef.current !== scopeIdentity)) {
-      if (!enabled || !projectId || !conversationId || !agentId) manualScopeRef.current = null;
+    if (observedScopeChanged && manualScopeRef.current !== scopeIdentity) manualScopeRef.current = null;
+    observedScopeRef.current = scopeIdentity;
+    if (!enabled || !conversationId || !agentId || (!warmOnMount && manualScopeRef.current !== scopeIdentity)) {
+      if (!enabled || !conversationId || !agentId) manualScopeRef.current = null;
+      scopeIdentityRef.current = null;
       warmSessionIdRef.current = null;
+      statusRef.current = 'idle';
       setStatus('idle');
       setProviderName(null);
       setDiscovery(null);
@@ -130,6 +141,8 @@ export function useAcpWarmSession({
       return;
     }
 
+    const isScopeSwitch = scopeIdentityRef.current !== scopeIdentity;
+    scopeIdentityRef.current = scopeIdentity;
     const scopeKey = `${scopeIdentity}:${refreshToken}`;
     // A true scope switch (different chat/agent) must clear stale options; a
     // same-scope reconnect (only refreshToken changed) or a benign re-render
@@ -143,10 +156,12 @@ export function useAcpWarmSession({
     void (async () => {
       if (disposed || scopeKeyRef.current !== scopeKey) return;
 
-      // Only reset the surface on a real scope switch. On a same-scope reconnect,
-      // keep the last known discovery/status visible until the fresh result
-      // arrives so the options never blink out.
-      if (isScopeSwitch) {
+      // Reset the surface on a real scope switch or when transitioning from idle/error
+      // (e.g. clicking "Load options" or retrying after a failure). On a same-scope
+      // reconnect from ready/busy, keep the last known discovery/status visible until
+      // the fresh result arrives so the options never blink out.
+      if (isScopeSwitch || statusRef.current === 'idle' || statusRef.current === 'error') {
+        statusRef.current = 'warming';
         setStatus('warming');
         setProviderName(null);
         setDiscovery(null);
@@ -154,7 +169,7 @@ export function useAcpWarmSession({
 
       try {
         const result = await trpcClient.acpRouter.ensureWarmSession.mutate({
-          projectId,
+          projectId: projectId || null,
           conversationId,
           agentId,
           workspaceCwd: workspaceCwdRef.current,
@@ -170,7 +185,10 @@ export function useAcpWarmSession({
         warmSessionIdRef.current = result.warmSessionId;
         setWarmSessionId(result.warmSessionId);
         setProviderName(result.providerName ?? null);
-        setStatus(result.status === 'error' || !result.ok ? 'error' : result.status === 'ready' ? 'ready' : result.status === 'busy' ? 'busy' : 'warming');
+        const nextStatus: AcpWarmSessionStatus =
+          result.status === 'error' || !result.ok ? 'error' : result.status === 'ready' ? 'ready' : result.status === 'busy' ? 'busy' : 'warming';
+        statusRef.current = nextStatus;
+        setStatus(nextStatus);
         setDiscovery({
           ok: result.ok,
           error: result.error ?? null,
@@ -187,14 +205,16 @@ export function useAcpWarmSession({
             warmSessionIdRef.current = null;
             setWarmSessionId(null);
             setProviderName(null);
+            statusRef.current = 'unsupported';
             setStatus('unsupported');
             setDiscovery(null);
             return;
           }
+          statusRef.current = 'error';
           setStatus('error');
           setDiscovery({
             ok: false,
-            error: uiText('hooks.failed.to.warm.up.acp.session.aa7a2b'),
+            error: error instanceof Error && error.message ? error.message : uiText('hooks.failed.to.warm.up.acp.session.aa7a2b'),
             configOptions: [],
             modes: null,
             availableCommands: [],
@@ -237,7 +257,9 @@ export function useAcpWarmSession({
         }
         if (result.snapshot) {
           const snapshot = result.snapshot;
-          setStatus(!snapshot.ok ? 'error' : snapshot.status);
+          const nextStatus: AcpWarmSessionStatus = !snapshot.ok ? 'error' : snapshot.status;
+          statusRef.current = nextStatus;
+          setStatus(nextStatus);
           setProviderName(snapshot.providerName ?? null);
           setDiscovery({
             ok: snapshot.ok,

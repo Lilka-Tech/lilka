@@ -88,7 +88,7 @@ export class SkillRepositoryAdapter implements SkillRepository {
     const skill = await this.repo.findOne({
       where: {
         name,
-        ...(projectId !== undefined ? { originProjectId: projectId ?? IsNull() } : {}),
+        ...(projectId !== undefined ? { originProjectId: projectId ?? IsNull() } : systemTemplate ? { originProjectId: IsNull() } : {}),
         ...(systemTemplate ? { installationOrigin: 'system' as const, clonedFromSkillId: IsNull(), originCapabilityId: IsNull() } : {}),
       },
       relations: ['group'],

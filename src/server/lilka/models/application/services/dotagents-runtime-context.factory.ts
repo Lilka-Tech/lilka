@@ -54,6 +54,7 @@ export interface BuildDotAgentsContextInput<THost extends Record<string, unknown
   readonly hookModels?: DotAgentsHookModelsConfig | null;
   readonly actor?: Partial<DotAgentsActor> | null;
   readonly host?: THost;
+  readonly allowUnavailableModel?: boolean;
 }
 
 /**
@@ -74,11 +75,11 @@ export class DotAgentsRuntimeContextFactory {
     const globalAgentsRoot = resolveDotAgentsUserRoot();
     const actor = await this.resolveActor(input);
     const primaryModelConfig = await this.resolvePrimaryModelConfig(input);
-    if (!primaryModelConfig) {
+    if (!primaryModelConfig && !input.allowUnavailableModel) {
       throw new Error('DOTAGENTS_MODEL_UNAVAILABLE: No active or fallback language model is configured for this execution.');
     }
 
-    const model = this.toModelClient(primaryModelConfig, input.signal);
+    const model = primaryModelConfig ? this.toModelClient(primaryModelConfig, input.signal) : createUnavailableModelClient();
     const supportModelConfig = await this.resolveSupportModelConfig(input);
     const supportModel = supportModelConfig ? this.toModelClient(supportModelConfig, input.signal) : undefined;
     const decisions = await this.resolveDecisionsClient(input.projectId ?? null, input.hookModels?.decisions ?? null, input.signal);
@@ -422,5 +423,17 @@ function toAiModelConfig(model: ModelEntity): AiModelConfig {
       authFields: model.provider.authFields ?? [],
       configurationRequired: model.provider.configurationRequired,
     },
+  };
+}
+
+function createUnavailableModelClient(): DotAgentsModelClient {
+  const unavailable = (): never => {
+    throw new Error('DOTAGENTS_MODEL_UNAVAILABLE: No active or fallback language model is configured for this execution.');
+  };
+  return {
+    id: 'unconfigured',
+    provider: 'none',
+    generateText: async () => unavailable(),
+    generateObject: async () => unavailable(),
   };
 }

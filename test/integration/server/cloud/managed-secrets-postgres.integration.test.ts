@@ -1,9 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'bun:test';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { DataSource } from 'typeorm';
+import type { DataSource } from 'typeorm';
 import { ManagedProjectSecrets1730000002700 } from '@/server/api/database/migrations/1730000002700-ManagedProjectSecrets';
 import { ProjectSecretAuditEventEntity } from '@/server/api/projects/domain/entities/project-secret-audit-event.entity';
 import { ProjectSecretMetadataEntity } from '@/server/api/projects/domain/entities/project-secret-metadata.entity';
@@ -11,8 +11,9 @@ import { ProjectSecretService } from '@/server/api/projects/domain/services/proj
 import { SecretVaultJournalEntity } from '@/server/api/shared/secrets/entities/secret-vault-journal.entity';
 import { EncryptedFileVault } from '@/server/api/shared/secrets/secret-vault.service';
 import { SecretVaultJournalService } from '@/server/api/shared/secrets/secret-vault-journal.service';
+import { createPostgresDataSource, requireOrSkipPostgresDescribe } from '../../../harnesses/postgres.harness';
 
-const suite = process.env.DATABASE_URL ? describe : describe.skip;
+const suite = requireOrSkipPostgresDescribe();
 suite('managed secrets on migrated PostgreSQL and encrypted disk', () => {
   let db: DataSource, root: string, vault: EncryptedFileVault, journal: SecretVaultJournalService, service: ProjectSecretService;
   const key = randomBytes(32),
@@ -25,12 +26,7 @@ suite('managed secrets on migrated PostgreSQL and encrypted disk', () => {
   const trigger = `qa_managed_audit_${randomUUID().replaceAll('-', '')}`;
   beforeAll(async () => {
     root = await mkdtemp(path.join(tmpdir(), 'lilka-managed-pg-'));
-    db = await new DataSource({
-      type: 'postgres',
-      url: process.env.DATABASE_URL,
-      ssl: false,
-      entities: [ProjectSecretMetadataEntity, ProjectSecretAuditEventEntity, SecretVaultJournalEntity],
-    }).initialize();
+    db = await createPostgresDataSource([ProjectSecretMetadataEntity, ProjectSecretAuditEventEntity, SecretVaultJournalEntity]);
     const runner = db.createQueryRunner();
     try {
       await new ManagedProjectSecrets1730000002700().up(runner);

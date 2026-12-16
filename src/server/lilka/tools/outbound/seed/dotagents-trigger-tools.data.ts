@@ -41,7 +41,7 @@ export const TRIGGER_TOOL_SPECS: readonly TriggerToolSpec[] = [
   {
     slug: 'create_trigger',
     description:
-      'Create an active project trigger using the native type-specific contract: file-watch requires folderPath and agencyId; cron requires cronExpression and an agent/agency target; idle requires idleDuration and agencyId; agency-task-complete requires sourceAgencyId and agencyId; recording-complete and agent-response-complete require an agent or agency target. Duration uses 30m/2h/1d; filePattern is a regular expression. Cron supports timezone, runOnce, conversationId and resumePrompt. Defaults to file-watch. Persisting a trigger does not prove execution.',
+      'Create an active project trigger using the native type-specific contract: file-watch requires folderPath and agencyId (line ID); cron requires cronExpression and an agent or line target; idle requires idleDuration and agencyId (line ID); agency-task-complete requires sourceAgencyId and agencyId (line IDs); recording-complete and agent-response-complete require an agent or line target. Duration uses 30m/2h/1d; filePattern is a regular expression. Cron supports timezone, runOnce, conversationId and resumePrompt. Defaults to file-watch. Persisting a trigger does not prove execution.',
     parameters: publicSchema(CreateTriggerSchema),
     call: 'create(id, input)',
   },

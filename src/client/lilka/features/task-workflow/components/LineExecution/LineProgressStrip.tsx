@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { LineStationProgressItem } from '@/client/lilka/features/task-workflow/utils/lineExecutionModel';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './LineExecution.module.css';
 
 export interface LineProgressStripProps {
@@ -20,7 +21,7 @@ export function LineProgressStrip({ items, totalPasses, totalReturns, taskStatus
     totalPasses > 0 ? `${totalPasses} ${totalPasses === 1 ? 'passagem' : 'passagens'}` : `${items.length} ${items.length === 1 ? 'station' : 'stations'}`;
 
   return (
-    <nav className={styles.progressStrip} aria-label="Stations da Line">
+    <nav className={styles.progressStrip} aria-label={uiText('lines.monitor.stationsAria')}>
       <div className={styles.progressSummaryMeta}>
         <span>{summaryLabel}</span>
         {totalReturns > 0 ? (
@@ -28,7 +29,9 @@ export function LineProgressStrip({ items, totalPasses, totalReturns, taskStatus
             · {totalReturns} {totalReturns === 1 ? 'retorno' : 'retornos'}
           </span>
         ) : null}
-        {totalPasses === 0 && taskStatus === 'completed' ? <span className={styles.progressSummaryDone}>· Concluída</span> : null}
+        {totalPasses === 0 && taskStatus === 'completed' ? (
+          <span className={styles.progressSummaryDone}>{uiText('lines.execution.completedSuffix')}</span>
+        ) : null}
       </div>
 
       <div className={styles.progressStepsWrap}>

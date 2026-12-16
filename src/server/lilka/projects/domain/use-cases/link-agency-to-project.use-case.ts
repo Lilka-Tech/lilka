@@ -40,18 +40,18 @@ export class LinkAgencyToProjectUseCase {
 
       const agency = await this.agencyLookupContract.findAgencyById(agencyId);
       if (!agency) {
-        this.logger.warn(`agency not found id=${agencyId}`);
-        throw new NotFoundException(`Agency ${agencyId} not found`);
+        this.logger.warn(`line not found id=${agencyId}`);
+        throw new NotFoundException(`Line ${agencyId} not found`);
       }
 
       if (agency.projectId && agency.projectId !== projectId) {
-        throw new ConflictException(`Agency ${agencyId} belongs to another project and must be copied instead of linked`);
+        throw new ConflictException(`Line ${agencyId} belongs to another project and must be copied instead of linked`);
       }
 
       const foreign = (await this.projectRepository.findAll()).find(
         (project) => project.id !== projectId && (project.linkedAgencyIds ?? (project.linkedAgencyId ? [project.linkedAgencyId] : [])).includes(agencyId),
       );
-      if (foreign) throw new ConflictException('Agency is already linked to another project and must be copied instead');
+      if (foreign) throw new ConflictException('Line is already linked to another project and must be copied instead');
       if (!agency.projectId && this.agencies) await this.agencies.update(agencyId as UUID, { projectId: projectId as UUID });
 
       const linkedAgencyIds = Array.from(new Set([...(existing.linkedAgencyIds ?? (existing.linkedAgencyId ? [existing.linkedAgencyId] : [])), agencyId]));

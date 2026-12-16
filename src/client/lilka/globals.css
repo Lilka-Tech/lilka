@@ -329,6 +329,7 @@ body {
   .lk-workspace-sidebar,
   .lk-projects-sidebar,
   .lk-chat-sidebar-footer,
+  .lk-work-panel-footer,
   .lk-electron-titlebar,
   .lk-work-side-panel,
   .lk-sidebar-slide[data-side='right'] .lk-sidebar-slide__inner,
@@ -360,6 +361,7 @@ body {
   .lk-workspace-sidebar,
   .lk-projects-sidebar,
   .lk-chat-sidebar-footer,
+  .lk-work-panel-footer,
   .lk-electron-titlebar,
   .lk-work-side-panel,
   .lk-sidebar-slide[data-side='right'] .lk-sidebar-slide__inner {
@@ -1830,7 +1832,7 @@ body[data-electron="true"] [contenteditable="true"] {
   backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
 }
 
-.lk-chat-composer textarea {
+.lk-chat-composer textarea[data-composer-input="true"] {
   background: transparent !important;
   background-color: transparent !important;
   -webkit-backdrop-filter: none !important;
@@ -1962,6 +1964,8 @@ body[data-electron="true"] [contenteditable="true"] {
 /* One stable creation control: keyboard focus and touch reveal both actions. */
 .lk-new-chat-control { display: flex; height: 34px; width: max-content; min-width: 0; overflow: hidden; border: 1px solid var(--lk-border); border-radius: 8px; background: var(--lk-accent); color: var(--lk-on-accent, #fff); box-sizing: border-box; }
 .lk-new-chat-control__button { display: flex; align-items: center; justify-content: center; height: 100%; min-width: 34px; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; cursor: pointer; }
+.lk-work-panel-footer .lk-new-chat-control { height: var(--lk-work-footer-control-h, 30px); border-radius: 7px; }
+.lk-work-panel-footer .lk-new-chat-control__button { min-width: var(--lk-work-footer-control-h, 30px); }
 .lk-new-chat-control__button:hover { background: color-mix(in oklab, currentColor 12%, transparent); }
 .lk-new-chat-control__button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 .lk-new-chat-control__current { flex: 1; }

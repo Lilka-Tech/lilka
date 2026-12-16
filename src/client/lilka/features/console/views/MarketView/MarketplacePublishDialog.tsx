@@ -21,7 +21,7 @@ export interface MarketplacePublishDialogProps {
   onPublished?: (listingId: string) => void;
 }
 
-type ListingType = 'agency' | 'agent' | 'skill' | 'theme' | 'iconTheme' | 'tool' | 'toolPack' | 'plugin' | 'hook';
+type ListingType = 'line' | 'agent' | 'skill' | 'theme' | 'iconTheme' | 'tool' | 'toolPack' | 'plugin' | 'hook';
 type VisualPublishMode = 'new' | 'existing';
 type AppearanceThemeEntityLike = {
   name: string;
@@ -159,7 +159,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
           visualMode === 'new'
             ? await createIconThemeArtifact()
             : iconEntityToArtifact(requireSelectedIconTheme(trimmedEntityId) as AppearanceIconEntityLike, trimmedSemver);
-      } else if (type === 'agent' || type === 'agency') {
+      } else if (type === 'agent' || type === 'line') {
         const tools = await localClient.toolRouter.queryTools.query();
         if (type === 'agent') {
           const agent = await localClient.agentRouter.queryAgentById.query({ id: trimmedEntityId });
@@ -168,13 +168,13 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
           const portable = buildAgentPublication(agent, tools);
           artifact = { manifestVersion: '1.0', entrypoint: { kind: 'agent', name: portable.name }, agent: portable };
         } else {
-          const agency = await localClient.lineRouter.queryLineById.query({ id: trimmedEntityId });
+          const line = await localClient.lineRouter.queryLineById.query({ id: trimmedEntityId });
           const steps = await localClient.stationRouter.queryStationsByLine.query(trimmedEntityId);
           const agentIds = [...new Set(steps.flatMap((step) => (step.agentId ? [step.agentId] : [])))];
           const agents = await Promise.all(agentIds.map((id) => localClient.agentRouter.queryAgentById.query({ id })));
           artifact = {
             manifestVersion: '2.0',
-            agency: buildAgencyPublication(agency as unknown as Record<string, unknown>, steps as unknown as Array<Record<string, unknown>>, agents),
+            line: buildAgencyPublication(line as unknown as Record<string, unknown>, steps as unknown as Array<Record<string, unknown>>, agents),
             agents: agents.map((agent) => buildAgentPublication(agent, tools)),
           };
         }
@@ -299,7 +299,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
 
   const typeOptions: Array<{ id: ListingType; label: string }> = [
     { id: 'agent', label: uiText('components.agent.354b2d') },
-    { id: 'agency', label: uiText('components.agency.0a20ba') },
+    { id: 'line', label: uiText('components.agency.0a20ba') },
     { id: 'plugin', label: 'Plugin' },
     { id: 'tool', label: 'Tool' },
     { id: 'toolPack', label: 'Tool pack' },
@@ -445,7 +445,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
               </label>
             </fieldset>
           )}
-          {(type === 'agent' || type === 'agency') && <InlineStatus compact>{uiText('marketplace.publication.bindingsHelp')}</InlineStatus>}
+          {(type === 'agent' || type === 'line') && <InlineStatus compact>{uiText('marketplace.publication.bindingsHelp')}</InlineStatus>}
           <InlineStatus compact>{uiText('console.choose.the.resource.and.version.to.publish.on.the.51d72e')}</InlineStatus>
 
           <Inline gap={10} wrap align="stretch">
@@ -882,7 +882,7 @@ function EntityPicker({
     enabled: type === 'agent',
   });
   const agenciesQuery = trpc.lineRouter.queryLines.useQuery(undefined, {
-    enabled: type === 'agency',
+    enabled: type === 'line',
   });
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({ metadataOnly: true }, { enabled: type === 'skill' });
 
@@ -892,7 +892,7 @@ function EntityPicker({
         id: readString(a.id, ''),
         label: readString(a.name, uiText('console.unnamed.agent.5c3222')),
       }));
-    if (type === 'agency')
+    if (type === 'line')
       return ((agenciesQuery.data ?? []) as Array<Record<string, unknown>>).map((a) => ({
         id: readString(a.id, ''),
         label: readString(a.name, uiText('components.unnamed.agency.11605d')),
@@ -903,7 +903,7 @@ function EntityPicker({
     }));
   })();
 
-  const isLoading = type === 'agent' ? agentsQuery.isLoading : type === 'agency' ? agenciesQuery.isLoading : skillsQuery.isLoading;
+  const isLoading = type === 'agent' ? agentsQuery.isLoading : type === 'line' ? agenciesQuery.isLoading : skillsQuery.isLoading;
   const artifactName = artifactLabel(type).toLowerCase();
 
   return (
@@ -1127,7 +1127,7 @@ function rgbToHex(r: number, g: number, b: number): string {
 }
 
 function artifactLabel(type: ListingType): string {
-  if (type === 'agency') return uiText('components.agency.0a20ba');
+  if (type === 'line') return uiText('components.agency.0a20ba');
   if (type === 'agent') return uiText('components.agent.354b2d');
   if (type === 'skill') return 'Skill';
   if (type === 'plugin') return 'Plugin';

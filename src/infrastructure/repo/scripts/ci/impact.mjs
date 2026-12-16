@@ -22,7 +22,11 @@ export function classifyImpact(files, complete = false) {
     else if (/^src\/infrastructure\/native\//.test(file)) {
       impact.native = true;
       impact.desktop = true;
-    } else if (/^(src\/client\/lilka\/|src\/server\/lilka\/|test\/(unit|integration)\/(client|server)\/lilka\/|test\/e2e\/lilka\/)/.test(file))
+    } else if (
+      /^(src\/client\/lilka\/|src\/server\/lilka\/|test\/(unit|integration)\/(client|server)\/lilka\/|test\/e2e\/(app|electron|lilka)\/|test\/harnesses\/)/.test(
+        file,
+      )
+    )
       impact.desktop = true;
     else all(); // Shared, renamed/deleted or unclassified inputs fail open to full validation.
     if (/knowledge-labs|\/database\/|\/harness-fs\//.test(file)) impact.mutation = true;

@@ -37,7 +37,7 @@ it('returns no Git repository after the configured repository disappears, withou
   }
 });
 
-it('passes the persisted home exception explicitly without a failed Git inspection', async () => {
+it('degrades a legacy home-folder project to unconfigured without running Git inspection on homedir', async () => {
   let warnings = 0;
   const project = { id: 'home', name: 'Renamed home', localFolderPath: homedir(), createdAt: new Date(), updatedAt: new Date() };
   const router = Object.assign(Object.create(ProjectRouter.prototype), {
@@ -51,7 +51,7 @@ it('passes the persisted home exception explicitly without a failed Git inspecti
     projectWorkspacePolicy: new ProjectWorkspacePolicyService(),
   });
   const result = await router.queryProjectById({ id: project.id });
-  expect(result.workspaceKind).toBe('home');
+  expect(result.workspaceKind).toBe('unconfigured');
   expect(result.gitRepositories).toEqual([]);
-  expect(warnings).toBe(0);
+  expect(warnings).toBe(1);
 });

@@ -6,7 +6,7 @@ import { MemoryPolicyConfigSchema } from '@/server/shared/dotagents/dotagents-me
 
 const writes: Record<string, any>[] = [];
 const policy = MemoryPolicyConfigSchema.parse({});
-const policyData = { config: policy, sources: [{ scope: 'project', path: '/project/.agents/memory/config.yaml', exists: true }] };
+const policyData = { config: policy, sources: [{ scope: 'project', path: '/project/.agents/memories/config.yaml', exists: true }] };
 const hooksFile = {
   version: 1 as const,
   hooks: {
@@ -26,7 +26,7 @@ mock.module('@/client/lilka/service', () => ({
         useMutation: (options?: { onSuccess?: (data: { path: string; config: unknown }) => void }) => ({
           mutate: (input: Record<string, any>) => {
             writes.push(input);
-            options?.onSuccess?.({ path: '/project/.agents/memory/config.yaml', config: input.config });
+            options?.onSuccess?.({ path: '/project/.agents/memories/config.yaml', config: input.config });
           },
           isPending: false,
           isSuccess: true,

@@ -97,7 +97,7 @@ export function ConversationActivity({
         <header className={styles.header}>
           <div className={styles.headerTitle}>
             <Icon name="Activity" size="sm" />
-            <span>Inspect · Timeline & Waterfall</span>
+            <span>{uiText('dsh.inspector.headerTitle')}</span>
           </div>
           <button type="button" className={styles.closeBtn} aria-label={uiText('common.close')} title={uiText('common.close')} onClick={onClose}>
             <Icon name="X" size="sm" />

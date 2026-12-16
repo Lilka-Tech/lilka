@@ -63,23 +63,76 @@ function Probe({ options = scope }: { options?: Parameters<typeof useAcpWarmSess
     />
   );
 }
-it('opening/rerendering stays cold; one explicit accessible action discovers options exactly once', async () => {
+it('auto-warms by default on mount without requiring a click, including Home (projectId: null)', async () => {
   setUiLanguage('en');
   const container = browser.document.createElement('div');
   browser.document.body.append(container);
   const root = createRoot(container as any);
+  const before = ensure.mock.calls.length;
   try {
-    await act(async () => root.render(<Probe />));
-    await act(async () => root.render(<Probe />));
-    expect(ensure).toHaveBeenCalledTimes(0);
+    await act(async () => root.render(<Probe options={{ ...scope, projectId: null }} />));
+    expect(ensure.mock.calls.length - before).toBe(1);
+    expect(ensure.mock.calls.at(-1)?.[0]).toMatchObject({
+      projectId: null,
+      conversationId: 'conversation',
+      agentId: 'agent',
+    });
+    expect(container.querySelector('select[aria-label="Mode"]')).not.toBeNull();
+    expect(container.textContent).not.toContain('Load options');
+    await act(async () => root.render(<Probe options={{ ...scope, projectId: null }} />));
+    expect(ensure.mock.calls.length - before).toBe(1);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
+
+it('explicit warmOnMount: false stays cold; clicking Load options transitions idle -> warming immediately and discovers once', async () => {
+  setUiLanguage('en');
+  const container = browser.document.createElement('div');
+  browser.document.body.append(container);
+  const root = createRoot(container as any);
+  const before = ensure.mock.calls.length;
+  let resolveWarm!: (value: Awaited<ReturnType<typeof ensure>>) => void;
+  ensure.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveWarm = resolve;
+      }),
+  );
+  try {
+    await act(async () => root.render(<Probe options={{ ...scope, warmOnMount: false }} />));
+    await act(async () => root.render(<Probe options={{ ...scope, warmOnMount: false }} />));
+    expect(ensure.mock.calls.length - before).toBe(0);
     const button = [...container.querySelectorAll('button')].find((x) => x.textContent === 'Load options');
     expect(button).toBeDefined();
     await act(async () => button!.click());
-    expect(ensure).toHaveBeenCalledTimes(1);
+    expect(ensure.mock.calls.length - before).toBe(1);
+    // Immediately leaves "Load options" and shows the warming indicator while pending.
+    expect(container.textContent).not.toContain('Load options');
+    expect(container.textContent).toContain('Warming up session');
+    await act(async () =>
+      resolveWarm({
+        warmSessionId: 'fixture-session',
+        status: 'ready',
+        ok: true,
+        configOptions: [
+          {
+            id: 'mode',
+            name: 'Mode',
+            type: 'select',
+            currentValue: 'fixture',
+            options: [{ value: 'fixture', name: 'Fixture' }],
+          },
+        ],
+        modes: null,
+        availableCommands: [],
+      }),
+    );
     expect(container.querySelector('select[aria-label="Mode"]')).not.toBeNull();
     expect(container.textContent).not.toContain('Load options');
-    await act(async () => root.render(<Probe />));
-    expect(ensure).toHaveBeenCalledTimes(1);
+    await act(async () => root.render(<Probe options={{ ...scope, warmOnMount: false }} />));
+    expect(ensure.mock.calls.length - before).toBe(1);
   } finally {
     await act(async () => root.unmount());
     container.remove();
@@ -116,17 +169,17 @@ it('Portuguese idle action is visible while busy/unsupported preserve their exis
   }
 });
 
-it('manual discovery of A does not authorize speculative discovery when scope switches to B', async () => {
+it('manual discovery of A does not authorize speculative discovery when scope switches to B (warmOnMount: false)', async () => {
   setUiLanguage('en');
   const container = browser.document.createElement('div');
   browser.document.body.append(container);
   const root = createRoot(container as any);
   const before = ensure.mock.calls.length;
   try {
-    await act(async () => root.render(<Probe />));
+    await act(async () => root.render(<Probe options={{ ...scope, warmOnMount: false }} />));
     await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Load options')!.click());
     expect(ensure.mock.calls.length - before).toBe(1);
-    await act(async () => root.render(<Probe options={{ ...scope, conversationId: 'conversation-B' }} />));
+    await act(async () => root.render(<Probe options={{ ...scope, warmOnMount: false, conversationId: 'conversation-B' }} />));
     expect(ensure.mock.calls.length - before).toBe(1);
     expect(container.textContent).toContain('Load options');
     await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Load options')!.click());
@@ -134,7 +187,7 @@ it('manual discovery of A does not authorize speculative discovery when scope sw
     expect(ensure.mock.calls.at(-1)?.[0]).toMatchObject({
       conversationId: 'conversation-B',
     });
-    await act(async () => root.render(<Probe />));
+    await act(async () => root.render(<Probe options={{ ...scope, warmOnMount: false }} />));
     expect(ensure.mock.calls.length - before).toBe(2);
     expect(container.textContent).toContain('Load options');
   } finally {
@@ -145,8 +198,8 @@ it('manual discovery of A does not authorize speculative discovery when scope sw
 
 for (const [label, changed] of [
   ['other project', { projectId: 'project-B' }],
+  ['global home scope', { projectId: null }],
   ['other agent', { agentId: 'agent-B' }],
-  ['missing project', { projectId: null }],
   ['missing agent', { agentId: null }],
   ['missing conversation', { conversationId: null }],
   ['disabled', { enabled: false }],
@@ -180,7 +233,7 @@ for (const [label, changed] of [
     }
   });
 }
-it('explicit warmOnMount remains opt-in compatible', async () => {
+it('explicit warmOnMount remains compatible', async () => {
   const container = browser.document.createElement('div');
   browser.document.body.append(container);
   const root = createRoot(container as any);

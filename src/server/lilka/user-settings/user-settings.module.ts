@@ -37,6 +37,7 @@ import { ModelPreferenceSeed } from './outbound/seed/model-preference.seed';
   ],
   exports: [
     GetOrCreateDefaultUserSettingsUseCase,
+    UpdateUserSettingsUseCase,
     UserSettingsRepository,
     IdentityLinkRepository,
     DesktopTrpcContext,

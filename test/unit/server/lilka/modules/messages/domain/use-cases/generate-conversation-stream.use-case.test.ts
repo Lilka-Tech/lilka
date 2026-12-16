@@ -1446,4 +1446,222 @@ describe('GenerateConversationStreamUseCase goal command', () => {
     expect(modelPrompt).toBe('GOAL KICKOFF PROMPT');
     expect(persistedUserPrompt).toEqual([{ type: 'text', text: '/goal ship the checkout fix' }]);
   });
+
+  it('streams oversized acp-commands live without writing them to JournalPartBuffer or persisting them in assistant streamParts', async () => {
+    const conversationId = '019b96d2-8488-7c5f-9a91-7e39bb11d999';
+    const agentId = '019b96d2-8488-7c5f-9a91-7e39bb11d998';
+    const acpProvider = { id: 'acp-provider-1', name: 'ACP CLI', command: 'claude' };
+    const conversation = { id: conversationId, projectId: null, kind: ConversationKind.AGENT };
+    const commands = Array.from({ length: 350 }, (_, index) => ({
+      name: `acp-cmd-${index}`,
+      description: `Large ACP command description ${'z'.repeat(180)} #${index}`,
+      inputHint: '<arg>',
+    }));
+    // > 64 KiB so appending it to JournalPartBuffer would throw StreamCapacityError.
+    expect(Buffer.byteLength(JSON.stringify(commands))).toBeGreaterThan(70 * 1024);
+
+    const journalBatches: Array<{ parts: Array<{ type: string }> }> = [];
+    let persistedGeneration: any = null;
+
+    const executionTraces = {
+      ensureConversationTrace: async () => ({ id: 'trace-acp-1' }),
+      appendExecutionEvent: async () => undefined,
+      closeExecution: async () => undefined,
+      captureConversationContext: async () => undefined,
+    };
+    const executionJournal = {
+      startModelCall: async () => ({ id: 'model-call-acp-1' }),
+      markModelCallSent: async () => undefined,
+      getModelCall: async () => ({ id: 'model-call-acp-1' }),
+      appendPartBatch: async (batch: { parts: Array<{ type: string }> }) => {
+        journalBatches.push(batch);
+        return null;
+      },
+      correlateMessage: async () => undefined,
+      closeModelCall: async () => undefined,
+    };
+
+    const useCase = new GenerateConversationStreamUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      { generateStream: async function* () {} } as any,
+      {
+        generateStream: async function* () {
+          yield { type: 'acp-commands', commands } as any;
+          yield { type: 'text-delta', text: 'clean reply' } as any;
+          yield { type: 'finish', finishReason: 'stop' } as any;
+          return { text: 'clean reply', streamParts: [{ type: 'text-delta', text: 'clean reply' }], finishReason: 'stop' };
+        },
+      } as any,
+      { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
+      {
+        findHistoryByConversationId: async () => [],
+        findContextHistoryByConversationId: async () => [],
+        createUserConversationMessage: async () => ({ id: 'user-msg-1' }),
+        updateMessage: async (_id: string, update: any) => ({ id: 'user-msg-1', ...update }),
+        createAssistantConversationMessage: async (_cid: string, generation: any) => {
+          persistedGeneration = generation;
+          return { id: 'assistant-msg-1', lifecycleStatus: 'completed' };
+        },
+      } as any,
+      {
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'ACP agent',
+          type: AgentType.ACP,
+          contextStrategy: 'compact',
+          systemPrompt: 'system',
+          acpProvider,
+          resolvedExecutionSequence: [{ type: 'acp', id: acpProvider.id, entity: acpProvider }],
+        }),
+      } as any,
+      {
+        queryById: async () => conversation,
+        touch: async () => conversation,
+      } as any,
+      { resolve: async (prompt: string) => ({ originalPrompt: prompt, prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      {
+        forward: async function* (stream: AsyncIterable<any>, onChunk?: (chunk: any) => Promise<any>, onText?: (text: string) => void) {
+          let text = '';
+          for await (const chunk of stream) {
+            const forwarded = (await onChunk?.(chunk)) ?? chunk;
+            if (forwarded.type === 'text-delta') {
+              text += forwarded.text;
+              onText?.(forwarded.text);
+            }
+            yield forwarded;
+          }
+          return { text, streamParts: [{ type: 'text-delta', text }], finishReason: 'stop' };
+        },
+      } as any,
+      { execute: async () => ({ history: [], conversationContext: null, excluded: [] }) } as any,
+      { buildContext: async () => ({}) } as any,
+      createModuleRef(),
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createAcpWarmSession(),
+      createAcpUserPromptCoordinator(),
+      createStreamIdlePauseTracker(),
+      createFallbackContinuation(),
+      createLogger(),
+      undefined,
+      executionTraces as any,
+      executionJournal as any,
+    );
+
+    const emitted: Array<{ type: string; commands?: unknown[] }> = [];
+    for await (const chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: 'hi' })) {
+      emitted.push(chunk as any);
+    }
+
+    const acpCommandsEvent = emitted.find((chunk) => chunk.type === 'acp-commands');
+    expect(acpCommandsEvent?.commands).toHaveLength(350);
+    const journaledPartTypes = journalBatches.flatMap((batch) => batch.parts.map((part) => part.type));
+    expect(journaledPartTypes).toEqual(['text-delta']);
+    expect(journaledPartTypes).not.toContain('acp-commands');
+    expect(journaledPartTypes).not.toContain('finish');
+    expect(persistedGeneration?.streamParts).toEqual([{ type: 'text-delta', text: 'clean reply' }]);
+  });
+
+  it('borrows a warm ACP session on global/Home conversations when projectId is null', async () => {
+    const conversationId = '00000000-0000-0000-0000-000000000090';
+    const agentId = '00000000-0000-0000-0000-000000000091';
+    const warmSessionId = '00000000-0000-0000-0000-000000000092';
+    const borrowedConnection = { sessionId: 'home-warm-conn' };
+    const acquireCalls: Array<unknown[]> = [];
+    const releasedIds: string[] = [];
+    let streamConnection: unknown;
+
+    const useCase = new GenerateConversationStreamUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      { generateStream: async function* () {} } as any,
+      {
+        generateStream: async function* (params: any) {
+          streamConnection = params.connection;
+          yield { type: 'text-delta', text: 'ok' } as any;
+          return { text: 'ok', finishReason: 'stop' };
+        },
+      } as any,
+      { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000, defaultTimeout: 120_000 }) } as any,
+      {
+        findHistoryByConversationId: async () => [],
+        findContextHistoryByConversationId: async () => [],
+        createUserConversationMessage: async () => ({ id: '00000000-0000-0000-0000-000000000093', createdAt: new Date() }),
+        createAssistantConversationMessage: async () => ({}),
+      } as any,
+      {
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'Lil K-agent',
+          type: AgentType.ACP,
+          scopeType: 'global',
+          scopeProjectId: null,
+          resolvedExecutionSequence: [{ type: 'acp', id: 'acp-home', entity: { id: 'acp-home', name: 'Claude ACP', command: 'claude-acp' } }],
+        }),
+      } as any,
+      {
+        queryById: async () => ({ id: conversationId, projectId: null }),
+        touch: async () => ({
+          id: conversationId,
+          kind: ConversationKind.AGENT,
+          surface: ConversationSurface.CHAT,
+          projectId: null,
+          updatedAt: new Date(),
+        }),
+      } as any,
+      { resolve: async (prompt: string) => ({ originalPrompt: prompt, prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      {
+        forward: async function* (stream: AsyncIterable<any>) {
+          let text = '';
+          for await (const chunk of stream) {
+            if (chunk.type === 'text-delta') text += chunk.text;
+            yield chunk;
+          }
+          return { text, streamParts: [], finishReason: 'stop' };
+        },
+      } as any,
+      { execute: async () => ({ history: [], conversationContext: null, excluded: [] }) } as any,
+      { buildContext: async () => ({}) } as any,
+      createModuleRef(),
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      {
+        acquireProvider: async (...args: unknown[]) => {
+          acquireCalls.push(args);
+          return { warmSessionId, connection: borrowedConnection };
+        },
+        releaseAcquire: (id: string) => {
+          releasedIds.push(id);
+        },
+        invalidate: () => {},
+      } as any,
+      createAcpUserPromptCoordinator(),
+      createStreamIdlePauseTracker(),
+      createFallbackContinuation(),
+      createLogger(),
+    );
+
+    for await (const _chunk of useCase.execute({
+      conversationId: conversationId as any,
+      agentId: agentId as any,
+      warmSessionId: warmSessionId as any,
+      userPrompt: 'hello home',
+    })) {
+      // Drain stream.
+    }
+
+    expect(acquireCalls).toEqual([
+      [
+        warmSessionId,
+        'acp-home',
+        {
+          projectId: null,
+          conversationId,
+          agentId,
+          workspaceCwd: undefined,
+        },
+      ],
+    ]);
+    expect(streamConnection).toBe(borrowedConnection);
+    expect(releasedIds).toEqual([warmSessionId]);
+  });
 });

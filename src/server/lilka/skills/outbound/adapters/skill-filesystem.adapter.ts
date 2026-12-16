@@ -105,11 +105,12 @@ export class SkillFilesystemAdapter implements SkillFilesystemContract {
           return result;
         }
       }
-      if (next !== previous) throw new Error('Já existe um diretório para a skill de destino');
+      if (next !== previous && !change.overwriteExisting) throw new Error('Já existe um diretório para a skill de destino');
     }
     const temporary = await createOwnedSkillStage(base);
     const staged = path.join(temporary, 'next');
     const backup = path.join(temporary, 'previous');
+    const backupTarget = previous ?? (change.overwriteExisting ? next : null);
     let backedUp = false;
     let published = false;
     let committed = false;
@@ -123,8 +124,8 @@ export class SkillFilesystemAdapter implements SkillFilesystemContract {
         }
         await fs.promises.mkdir(path.dirname(next), { recursive: true });
       }
-      if (previous && (await this.exists(previous))) {
-        await fs.promises.rename(previous, backup);
+      if (backupTarget && (await this.exists(backupTarget))) {
+        await fs.promises.rename(backupTarget, backup);
         backedUp = true;
       }
       if (next) {
@@ -139,8 +140,8 @@ export class SkillFilesystemAdapter implements SkillFilesystemContract {
     } catch (error) {
       try {
         if (published && next) await fs.promises.rm(next, { recursive: true, force: true });
-        if (backedUp && previous) {
-          await fs.promises.rename(backup, previous);
+        if (backedUp && backupTarget) {
+          await fs.promises.rename(backup, backupTarget);
           backedUp = false;
         }
       } catch (rollbackError) {

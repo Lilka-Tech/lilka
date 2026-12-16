@@ -36,10 +36,16 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
   const [reloadKey, setReloadKey] = useState(0);
 
   const canvasRefs = useRef<Map<number, HTMLCanvasElement>>(new Map());
+  const textLayerRefs = useRef<Map<number, HTMLDivElement>>(new Map());
 
   const registerCanvas = useCallback((pageNumber: number, el: HTMLCanvasElement | null) => {
     if (el) canvasRefs.current.set(pageNumber, el);
     else canvasRefs.current.delete(pageNumber);
+  }, []);
+
+  const registerTextLayer = useCallback((pageNumber: number, el: HTMLDivElement | null) => {
+    if (el) textLayerRefs.current.set(pageNumber, el);
+    else textLayerRefs.current.delete(pageNumber);
   }, []);
 
   // Load the document from the Range-enabled asset URL.
@@ -81,6 +87,7 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
 
     let cancelled = false;
     const tasks: RenderTask[] = [];
+    const textLayers: Array<{ cancel: () => void }> = [];
     const outputScale = window.devicePixelRatio || 1;
 
     (async () => {
@@ -108,6 +115,26 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
           });
           tasks.push(task);
           await task.promise;
+          if (cancelled) return;
+
+          const textLayerContainer = textLayerRefs.current.get(pageNumber);
+          if (textLayerContainer && typeof pdfjsLib.TextLayer === 'function') {
+            textLayerContainer.innerHTML = '';
+            textLayerContainer.style.width = `${Math.floor(viewport.width)}px`;
+            textLayerContainer.style.height = `${Math.floor(viewport.height)}px`;
+            textLayerContainer.style.setProperty('--scale-factor', String(viewport.scale));
+            const textLayer = new pdfjsLib.TextLayer({
+              textContentSource: page.streamTextContent(),
+              container: textLayerContainer,
+              viewport,
+            });
+            textLayers.push(textLayer);
+            await textLayer.render().catch((err) => {
+              if (!cancelled && !isCancellation(err)) {
+                console.warn('[pdf-viewer] text layer render skipped:', err);
+              }
+            });
+          }
         } catch (err) {
           if (cancelled || isCancellation(err)) continue;
           setError(err instanceof Error ? err.message : uiText('code.could.not.render.the.pdf.e5484c'));
@@ -119,6 +146,7 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
     return () => {
       cancelled = true;
       for (const task of tasks) task.cancel();
+      for (const layer of textLayers) layer.cancel();
     };
   }, [pdfDoc, numPages, scale]);
 
@@ -211,7 +239,10 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
         {!loading && !error && (
           <Stack gap={16} align="center">
             {pageNumbers.map((pageNumber) => (
-              <canvas key={pageNumber} ref={(el) => registerCanvas(pageNumber, el)} className={styles.pageCanvas} />
+              <div key={pageNumber} className={styles.pageFrame} data-selection-line={pageNumber}>
+                <canvas ref={(el) => registerCanvas(pageNumber, el)} className={styles.pageCanvas} />
+                <div ref={(el) => registerTextLayer(pageNumber, el)} className={styles.textLayer} />
+              </div>
             ))}
           </Stack>
         )}

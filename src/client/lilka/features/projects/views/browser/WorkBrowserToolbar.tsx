@@ -1,33 +1,15 @@
-import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle as sharedInputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import { Inline } from '@/client/lilka/components/ui/layout';
 import { t as uiText } from '@/client/lilka/i18n';
-import { WorkBrowserFavoritesDropdown } from './WorkBrowserFavoritesDropdown';
-import { collectWorkBrowserBookmarkEntries, readWorkBrowserFavorites, type WorkBrowserFavoritesSnapshot } from './workBrowserFavoritesStorage';
-
-const compactIconButtonStyle: CSSProperties = {
-  width: 26,
-  height: 26,
-  minWidth: 26,
-  minHeight: 26,
-  borderRadius: 5,
-  border: 0,
-  background: 'transparent',
-  color: 'var(--lk-fg-3)',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  cursor: 'pointer',
-  flexShrink: 0,
-  padding: 0,
-};
-
-const fieldWrapStyle: CSSProperties = {
-  position: 'relative',
-  flex: 1,
-  minWidth: 0,
-};
+import styles from './WorkBrowserToolbar.module.css';
+import {
+  collectWorkBrowserBookmarkEntries,
+  readWorkBrowserFavorites,
+  subscribeWorkBrowserFavorites,
+  type WorkBrowserFavoritesSnapshot,
+} from './workBrowserFavoritesStorage';
+import type { WorkBrowserHistoryEntry } from './workBrowserProfile.types';
 
 const urlInputStyle: CSSProperties = {
   ...sharedInputStyle,
@@ -45,64 +27,48 @@ const urlInputStyle: CSSProperties = {
 export function WorkBrowserToolbar({
   projectId,
   urlValue,
-  pageTitle,
-  favoritesOpen,
   tabUrls,
-  currentPageUrl,
-  favoritesPlacement = 'up',
-  onFavoritesOpenChange,
+  historyRevision = 0,
   onUrlValueChange,
   onNavigate,
+  onGoBack,
+  onGoForward,
+  onReload,
 }: {
   projectId: string;
   urlValue: string;
-  pageTitle: string;
-  favoritesOpen: boolean;
   tabUrls: string[];
-  currentPageUrl: string | null;
-  favoritesPlacement?: 'up' | 'down';
-  onFavoritesOpenChange: (open: boolean) => void;
+  historyRevision?: number;
   onUrlValueChange: (value: string) => void;
   onNavigate: (url: string) => 'invalid' | 'ok' | 'empty';
+  onGoBack?: () => void;
+  onGoForward?: () => void;
+  onReload?: () => void;
 }) {
-  const [webMcpStatus, setWebMcpStatus] = useState<{
-    enabled: boolean;
-    requested: boolean;
-    environmentOverride: boolean;
-    restartRequired: boolean;
-  } | null>(null);
-  const [webMcpSettingsOpen, setWebMcpSettingsOpen] = useState(false);
-  useEffect(() => {
-    if (!webMcpSettingsOpen) return;
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') setWebMcpSettingsOpen(false);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [webMcpSettingsOpen]);
-  useEffect(() => {
-    void window.electronAPI
-      ?.getWorkBrowserWebMcpStatus?.()
-      .then(setWebMcpStatus)
-      .catch(() => undefined);
-  }, []);
-  const wrapRef = useRef<HTMLDivElement | null>(null);
   const listId = useId();
   const [urlInvalid, setUrlInvalid] = useState(false);
   const [favoritesSnapshot, setFavoritesSnapshot] = useState<WorkBrowserFavoritesSnapshot>(() => readWorkBrowserFavorites(projectId));
+  const [historyEntries, setHistoryEntries] = useState<WorkBrowserHistoryEntry[]>([]);
 
   useEffect(() => {
+    void historyRevision;
     setFavoritesSnapshot(readWorkBrowserFavorites(projectId));
-  }, [projectId]);
+    return subscribeWorkBrowserFavorites(projectId, setFavoritesSnapshot);
+  }, [historyRevision, projectId]);
 
   useEffect(() => {
-    if (!favoritesOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (!wrapRef.current?.contains(event.target as Node)) onFavoritesOpenChange(false);
+    void historyRevision;
+    let cancelled = false;
+    void window.electronAPI?.workBrowserProfile
+      ?.listHistory(projectId, { limit: 150 })
+      .then((entries) => {
+        if (!cancelled) setHistoryEntries(entries);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
     };
-    document.addEventListener('mousedown', onPointerDown);
-    return () => document.removeEventListener('mousedown', onPointerDown);
-  }, [favoritesOpen, onFavoritesOpenChange]);
+  }, [historyRevision, projectId]);
 
   const autocompleteOptions = useMemo(() => {
     const seen = new Set<string>();
@@ -119,8 +85,9 @@ export function WorkBrowserToolbar({
     if (favoritesSnapshot.homeUrl) push(favoritesSnapshot.homeUrl, uiText('projects.work.browser.home.label.a8c313'));
     if (favoritesSnapshot.lastUrl) push(favoritesSnapshot.lastUrl, uiText('projects.work.browser.last.visited.a8c314'));
     for (const url of tabUrls) push(url, url);
+    for (const entry of historyEntries) push(entry.url, entry.title);
     return options;
-  }, [favoritesSnapshot.homeUrl, favoritesSnapshot.lastUrl, favoritesSnapshot.roots, tabUrls]);
+  }, [favoritesSnapshot.homeUrl, favoritesSnapshot.lastUrl, favoritesSnapshot.roots, historyEntries, tabUrls]);
 
   const submitUrl = useCallback(() => {
     const status = onNavigate(urlValue);
@@ -132,135 +99,48 @@ export function WorkBrowserToolbar({
       if (event.key === 'Enter') {
         event.preventDefault();
         submitUrl();
-        return;
-      }
-      if (event.key === 'Escape' && favoritesOpen) {
-        event.preventDefault();
-        onFavoritesOpenChange(false);
       }
     },
-    [favoritesOpen, onFavoritesOpenChange, submitUrl],
+    [submitUrl],
   );
 
-  const handleSnapshotChange = useCallback((snapshot: WorkBrowserFavoritesSnapshot) => {
-    setFavoritesSnapshot(snapshot);
-  }, []);
-
   return (
-    <div
-      ref={wrapRef}
-      style={{
-        position: 'relative',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 6,
-        minWidth: 0,
-        width: '100%',
-        flex: 1,
-        height: 30,
-        padding: 2,
-        border: urlInvalid ? '1px solid var(--lk-danger, #e5484d)' : '1px solid var(--lk-border)',
-        borderRadius: 7,
-        background: 'var(--lk-bg)',
-        boxShadow: 'inset 0 1px 0 color-mix(in srgb, var(--lk-fg) 4%, transparent)',
-      }}
-    >
-      {webMcpStatus && (
+    <div className={urlInvalid ? `${styles.toolbar} ${styles.toolbarInvalid}` : styles.toolbar}>
+      {onGoBack ? (
         <button
           type="button"
-          style={compactIconButtonStyle}
-          aria-label={uiText('browser.webmcp.name')}
-          aria-expanded={webMcpSettingsOpen}
-          onClick={() => setWebMcpSettingsOpen((open) => !open)}
+          aria-label={uiText('browser.nav.back')}
+          title={uiText('browser.nav.back')}
+          className={styles.compactIconButton}
+          onClick={onGoBack}
         >
-          M
+          <Icon name="ChevL" size="sm" />
         </button>
-      )}
-      {webMcpSettingsOpen && webMcpStatus && (
-        <div
-          role="dialog"
-          aria-label={uiText('browser.webmcp.name')}
-          style={{
-            position: 'absolute',
-            top: 32,
-            right: 0,
-            zIndex: 'var(--lk-z-dropdown)' as CSSProperties['zIndex'],
-            width: 300,
-            padding: 12,
-            background: 'var(--lk-panel-solid, var(--lk-panel))',
-            border: '1px solid var(--lk-border)',
-            borderRadius: 8,
-          }}
+      ) : null}
+      {onGoForward ? (
+        <button
+          type="button"
+          aria-label={uiText('browser.nav.forward')}
+          title={uiText('browser.nav.forward')}
+          className={styles.compactIconButton}
+          onClick={onGoForward}
         >
-          <Inline as="label" gap={8} align="stretch">
-            <input
-              type="checkbox"
-              checked={webMcpStatus.requested}
-              disabled={webMcpStatus.environmentOverride}
-              onChange={(event) => {
-                void window.electronAPI?.setWorkBrowserWebMcpEnabled?.(event.target.checked).then(setWebMcpStatus);
-              }}
-            />
-            {uiText('browser.webmcp.enableExperimental')}
-          </Inline>
-          <p role="status">
-            {uiText(
-              webMcpStatus.environmentOverride
-                ? 'browser.webmcp.environmentOverride'
-                : webMcpStatus.restartRequired
-                  ? 'browser.webmcp.restartRequired'
-                  : webMcpStatus.enabled
-                    ? 'browser.webmcp.enabled'
-                    : 'browser.webmcp.disabled',
-            )}
-          </p>
-          <p>{uiText('browser.webmcp.runtimeSupport')}</p>
-          <button type="button" onClick={() => setWebMcpSettingsOpen(false)}>
-            {uiText('browser.webmcp.close')}
-          </button>
-        </div>
-      )}
-      <button
-        type="button"
-        aria-pressed={favoritesOpen}
-        aria-label={uiText('projects.work.browser.favorites.a8c306')}
-        title={uiText('projects.work.browser.favorites.a8c306')}
-        onClick={() => onFavoritesOpenChange(!favoritesOpen)}
-        style={{
-          ...compactIconButtonStyle,
-          height: '100%',
-          alignSelf: 'center',
-          color: favoritesOpen ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
-          background: favoritesOpen ? 'var(--lk-accent-soft)' : 'transparent',
-        }}
-      >
-        <Icon name="Folder" size="sm" />
-      </button>
-      <button
-        type="button"
-        aria-label={uiText('projects.work.browser.home.label.a8c313')}
-        title={uiText('projects.work.browser.home.label.a8c313')}
-        style={compactIconButtonStyle}
-        disabled={!favoritesSnapshot.homeUrl}
-        onClick={() => {
-          if (favoritesSnapshot.homeUrl) onNavigate(favoritesSnapshot.homeUrl);
-        }}
-      >
-        <Icon name="Home" size="sm" />
-      </button>
-      <div style={fieldWrapStyle}>
-        <Icon
-          name="Web"
-          size="sm"
-          style={{
-            position: 'absolute',
-            left: 7,
-            top: '50%',
-            transform: 'translateY(-50%)',
-            color: 'var(--lk-fg-4)',
-            pointerEvents: 'none',
-          }}
-        />
+          <Icon name="ChevR" size="sm" />
+        </button>
+      ) : null}
+      {onReload ? (
+        <button
+          type="button"
+          aria-label={uiText('browser.nav.reload')}
+          title={uiText('browser.nav.reload')}
+          className={styles.compactIconButton}
+          onClick={onReload}
+        >
+          <Icon name="Refresh" size="sm" />
+        </button>
+      ) : null}
+      <div className={styles.fieldWrap}>
+        <Icon name="Web" size="sm" className={styles.urlIcon} />
         <datalist id={listId}>
           {autocompleteOptions.map((option) => (
             <option key={option.value} value={option.value} label={option.label} />
@@ -278,42 +158,15 @@ export function WorkBrowserToolbar({
           aria-label={uiText('projects.work.browser.url.placeholder.a8c30b')}
           aria-invalid={urlInvalid || undefined}
           aria-describedby={urlInvalid ? `${listId}-url-error` : undefined}
-          style={{
-            ...urlInputStyle,
-            color: urlInvalid ? 'var(--lk-danger, #e5484d)' : undefined,
-          }}
+          style={urlInputStyle}
+          className={urlInvalid ? styles.urlInputInvalid : undefined}
           spellCheck={false}
         />
         {urlInvalid ? (
-          <p
-            id={`${listId}-url-error`}
-            role="alert"
-            style={{
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              top: '100%',
-              margin: '2px 0 0',
-              padding: 0,
-              fontSize: 10,
-              lineHeight: 1.3,
-              color: 'var(--lk-danger, #e5484d)',
-              pointerEvents: 'none',
-            }}
-          >
+          <p id={`${listId}-url-error`} role="alert" className={styles.urlError}>
             {uiText('projects.work.browser.invalid.url.a8c318')}
           </p>
         ) : null}
-        <WorkBrowserFavoritesDropdown
-          projectId={projectId}
-          open={favoritesOpen}
-          currentUrl={currentPageUrl}
-          currentTitle={pageTitle}
-          placement={favoritesPlacement}
-          onClose={() => onFavoritesOpenChange(false)}
-          onNavigate={onNavigate}
-          onSnapshotChange={handleSnapshotChange}
-        />
       </div>
     </div>
   );

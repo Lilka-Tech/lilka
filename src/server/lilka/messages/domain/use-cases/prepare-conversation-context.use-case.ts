@@ -435,10 +435,13 @@ export class PrepareConversationContextUseCase {
         });
         const selected = this.compressionSelection(state);
         if (!selected) {
-          await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });
-          return activeCheckpoint;
+          if (projectId || backend !== 'model' || !model) {
+            await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });
+            return activeCheckpoint;
+          }
+        } else {
+          compressionPrompt = selected;
         }
-        compressionPrompt = selected;
       } else if (this.hookSink && limitState === undefined && !compressionPrompt.summary) return activeCheckpoint;
       // Compare-and-swap: never apply a result computed against a checkpoint that is no longer active.
       if (baselineId !== undefined && (await this.activeCheckpointId(conversationId)) !== baselineId) {
@@ -468,7 +471,7 @@ export class PrepareConversationContextUseCase {
   }
 
   private compressionEvent(conversationId: UUID, projectId?: UUID | null, scope?: CompactionScope): EmittableLifecycleEvent | null {
-    if (!projectId || !this.hookSink || !this.hookContent) return null;
+    if (!this.hookSink || !this.hookContent) return null;
     return {
       boundary: 'context',
       phase: 'before',
@@ -476,7 +479,7 @@ export class PrepareConversationContextUseCase {
       runId: scope?.generationRunId ?? `manual-compaction:${conversationId}`,
       planRevision: 0,
       userId: scope?.userId,
-      projectId,
+      projectId: projectId ?? undefined,
       agentId: scope?.agentId,
       operationKind: 'compression',
     };

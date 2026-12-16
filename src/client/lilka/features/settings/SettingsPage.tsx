@@ -139,11 +139,7 @@ function PersonalSection({ section }: { section: PersonalSettingsSection }): Rea
       return <AppearanceSettings />;
     case 'transcription':
       return (
-        <PersonalContent
-          title={uiText('console.transcription.cd57aa')}
-          description="Escolha qual modelo de transcrição cadastrado em Console › Models será usado em prompts de voz, gravações e ferramentas de áudio."
-          icon="Mic"
-        >
+        <PersonalContent title={uiText('console.transcription.cd57aa')} description={uiText('settings.transcription.description')} icon="Mic">
           <TranscriptionSettingsBody />
         </PersonalContent>
       );

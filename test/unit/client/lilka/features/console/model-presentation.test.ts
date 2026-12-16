@@ -4,8 +4,10 @@ import {
   formatContextWindow,
   groupModelsWithinProvider,
   isExperimentalModelName,
+  isSubscriptionModel,
   modelMetadataBadge,
   modelMetadataStatus,
+  providerDisplayName,
 } from '@/client/lilka/features/console/modelPresentation';
 
 describe('modelPresentation', () => {
@@ -35,5 +37,21 @@ describe('modelPresentation', () => {
 
     expect(sections.map((section) => section.bucket)).toEqual(['ready', 'pendingMetadata', 'experimental']);
     expect(countPendingMetadata(sections.flatMap((section) => section.models))).toBe(1);
+  });
+
+  it('humanizes OAuth subscription providers and labels missing providers', () => {
+    expect(providerDisplayName('github-copilot-account')).toBe('GitHub Copilot (subscription)');
+    expect(providerDisplayName('openai-account')).toBe('OpenAI (ChatGPT subscription)');
+    expect(providerDisplayName('openai')).toBe('openai');
+    expect(providerDisplayName('anthropic')).toBe('anthropic');
+    expect(providerDisplayName(null)).toBe('No provider');
+    expect(providerDisplayName(undefined)).toBe('No provider');
+  });
+
+  it('identifies subscription-billed models only', () => {
+    expect(isSubscriptionModel({ id: '1', name: 'm', provider: { id: 'p', name: 'github-copilot-account', billingMode: 'subscription' } })).toBe(true);
+    expect(isSubscriptionModel({ id: '2', name: 'm', provider: { id: 'p', name: 'openai', billingMode: 'metered' } })).toBe(false);
+    expect(isSubscriptionModel({ id: '3', name: 'm', provider: null })).toBe(false);
+    expect(isSubscriptionModel({ id: '4', name: 'm' })).toBe(false);
   });
 });

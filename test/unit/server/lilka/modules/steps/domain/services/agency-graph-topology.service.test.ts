@@ -51,7 +51,7 @@ describe('AgencyGraphTopologyService', () => {
         entryStepId: 'sub',
         steps: [{ id: 'sub', name: 'Sub', subAgencyId: 'child', allowedNextStepIds: [] }, final],
       }),
-    ).toThrow(/exactly one next step/);
+    ).toThrow(/exactly one next station/);
     expect(() =>
       service.validate({
         id: 'agency',

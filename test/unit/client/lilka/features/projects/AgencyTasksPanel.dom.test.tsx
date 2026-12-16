@@ -18,25 +18,16 @@ const tasks = [
   { ...task, id: 'task-two', agencyId: 'agency-two', input: 'Revisão de contrato' },
   { ...task, id: 'foreign', projectId: 'other-project', input: 'Foreign project task' },
 ];
-const kanban = { tasks: [], agencyName: 'Agency One' };
 const filters: unknown[] = [];
-const liveOptions: Array<{ subscribeToVisibleTasks?: boolean }> = [];
-const queryOptions: Array<{ refetchInterval?: number | false }> = [];
-const utils = { taskRouter: { queryTasks: { invalidate: async () => undefined } } };
+const queryOptions: Array<{ enabled?: boolean; refetchInterval?: number | false }> = [];
+
 mock.module('@/client/lilka/features/projects/contexts/ActiveProjectContext', () => ({ useActiveProject: () => ({ scope }) }));
-mock.module('@/client/lilka/hooks/useAgencyKanban', () => ({
-  useAgencyKanban: (_id: string, options: { subscribeToVisibleTasks?: boolean }) => {
-    liveOptions.push(options);
-    return kanban;
-  },
-  isTaskArchived: () => false,
-}));
 mock.module('@/client/lilka/service', () => ({
   trpc: {
-    useUtils: () => utils,
+    useUtils: () => ({ taskRouter: { queryTasks: { invalidate: async () => undefined } } }),
     taskRouter: {
       queryTasks: {
-        useQuery: (filter: unknown, options: { refetchInterval?: number | false }) => {
+        useQuery: (filter: unknown, options: { enabled?: boolean; refetchInterval?: number | false }) => {
           filters.push(filter);
           queryOptions.push(options);
           return { data: tasks, isLoading: false, error: null };
@@ -45,23 +36,50 @@ mock.module('@/client/lilka/service', () => ({
     },
   },
 }));
-mock.module('@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm', () => ({
-  AgencyTaskCreateForm: ({ projectId, onCreated }: { projectId: string; onCreated: (task: unknown) => void }) => (
-    <button type="button" onClick={() => onCreated(task)}>
-      Create for {projectId}
-    </button>
-  ),
-}));
-mock.module('@/client/lilka/features/projects/components/AgencyTaskHistoryModal/AgencyTaskHistoryModal.js', () => ({
-  AgencyTaskHistoryModal: ({ taskId, projectId, onClose, inline }: { taskId: string; projectId: string; onClose: () => void; inline?: boolean }) => (
-    <div role="dialog" data-inline={String(inline)}>
-      {taskId} {projectId}
-      <button type="button" onClick={onClose}>
-        Close task
+mock.module('@/client/lilka/features/projects/components/AgencyKanbanMonitorPane/AgencyKanbanMonitorPane.js', () => ({
+  AgencyKanbanMonitorPane: ({
+    agencyId,
+    initialTab,
+    initialCreateOpen,
+    onSelectTask,
+  }: {
+    agencyId: string;
+    initialTab?: string;
+    initialCreateOpen?: boolean;
+    onSelectTask: (taskId: string, card: { taskLabel: string }) => void;
+  }) => (
+    <div data-testid="mock-line-monitor" data-agency-id={agencyId} data-initial-tab={initialTab} data-initial-create={String(Boolean(initialCreateOpen))}>
+      <span>Line monitor: {agencyId}</span>
+      <button type="button" onClick={() => onSelectTask('task-one', { taskLabel: 'Task for this project' })}>
+        Open task from monitor
       </button>
     </div>
   ),
 }));
+mock.module('@/client/lilka/features/chat/components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel.js', () => ({
+  AgencyConversationExecutionPanel: ({
+    agencyId,
+    linkedTaskId,
+    onViewLine,
+    onTaskDeleted,
+  }: {
+    agencyId: string;
+    linkedTaskId?: string | null;
+    onViewLine?: () => void;
+    onTaskDeleted?: () => void;
+  }) => (
+    <div data-testid="mock-task-execution" data-agency-id={agencyId} data-task-id={linkedTaskId ?? ''}>
+      <span>Task execution: {linkedTaskId}</span>
+      <button type="button" onClick={onViewLine}>
+        View line from execution
+      </button>
+      <button type="button" onClick={onTaskDeleted}>
+        Delete task from execution
+      </button>
+    </div>
+  ),
+}));
+
 // React DOM must detect input events after a DOM is available.
 const initialBrowser = new Window();
 Object.assign(globalThis, { window: initialBrowser, document: initialBrowser.document, navigator: initialBrowser.navigator });
@@ -70,6 +88,7 @@ const { AgencyTasksPanel } = await import('@/client/lilka/features/projects/view
 
 let root: Root;
 let container: HTMLDivElement;
+
 function Location() {
   const location = useLocation();
   return (
@@ -79,6 +98,7 @@ function Location() {
     </output>
   );
 }
+
 beforeEach(() => {
   const browser = new Window();
   Object.assign(globalThis, {
@@ -103,30 +123,27 @@ beforeEach(() => {
     ],
   };
   filters.length = 0;
+  queryOptions.length = 0;
 });
+
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
 });
-async function render() {
+
+async function render(initialEntry = '/work?conversation=parent-thread') {
   await act(async () =>
     root.render(
-      <MemoryRouter initialEntries={['/work?conversation=parent-thread']}>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <AgencyTasksPanel />
         <Location />
       </MemoryRouter>,
     ),
   );
 }
-async function click(text: string) {
-  await act(async () => [...container.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === text)?.click());
-}
 
-function visibleGroup(agencyId: string) {
-  return !container.querySelector(`#agency-tasks-${agencyId}`)?.parentElement?.hidden;
-}
 async function search(value: string) {
-  const input = container.querySelector('input')!;
+  const input = container.querySelector<HTMLInputElement>('input[type="search"]')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -135,121 +152,97 @@ async function search(value: string) {
 }
 
 describe('AgencyTasksPanel', () => {
-  it('lists only project tasks using a server-side project and agency filter', async () => {
+  it('shows only the Lines listing collapsed by default and expands Chat-style task dropdowns on toggle', async () => {
     await render();
-    expect(liveOptions.every((options) => options.subscribeToVisibleTasks === false)).toBe(true);
-    expect(queryOptions[0].refetchInterval).toBe(10_000);
     expect(filters[0]).toEqual({ projectId: 'project-one', agencyId: 'agency-one' });
-    expect(container.textContent).toContain('Task for this project');
-    expect(container.textContent).not.toContain('Foreign project task');
-    const footer = container.querySelector('[data-work-surface="agency"]')?.lastElementChild;
-    expect(footer?.querySelector('input[type="search"]')).not.toBeNull();
-    expect(footer?.querySelector('button')).toBeNull();
-    expect(container.querySelector('button[aria-label="New task for Agency One"]')?.textContent).toBe('');
+    expect(container.querySelector('[data-lines-list-view="true"]')?.textContent).toContain('Agency One');
+    expect(container.querySelector('[data-lines-list-view="true"]')?.textContent).toContain('Agency Two');
+    // Collapsed by default so the root listing shows only the Lines.
+    expect(container.querySelector('#agency-tasks-agency-one')).toBeNull();
+    expect(container.querySelector('#agency-tasks-agency-two')).toBeNull();
+
+    // Expand Agency One dropdown -> shows + New task and project-scoped tasks only.
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Show tasks for Agency One"]')?.click());
+    const dropdown = container.querySelector<HTMLElement>('#agency-tasks-agency-one');
+    expect(dropdown).not.toBeNull();
+    expect(dropdown?.textContent).toContain('New task');
+    expect(dropdown?.textContent).toContain('Task for this project');
+    expect(dropdown?.textContent).not.toContain('Foreign project task');
+    expect(dropdown?.textContent).not.toContain('Revisão de contrato');
   });
-  it('creates from the panel, selects the created task via URL, and keeps Line mode active', async () => {
+
+  it('opens a closable Line detail tab in the right panel without overwriting the Chat route', async () => {
     await render();
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="New task for Agency One"]')?.click());
-    expect(container.textContent).toContain('Create for project-one');
-    await click('Create for project-one');
+    const lineBtn = [...container.querySelectorAll<HTMLButtonElement>('[data-line-id="agency-two"] button')].find((b) => b.textContent?.includes('Agency Two'));
+    await act(async () => lineBtn?.click());
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => setTimeout(resolve, 10));
     });
-    const output = container.querySelector('output')?.textContent ?? '';
-    expect(output).toContain('view=agencies');
-    expect(output).toContain('agency=agency-one');
-    expect(output).toContain('task=task-one');
-    expect(container.querySelector('[data-task-id="task-one"]')?.getAttribute('data-selected')).toBe('true');
+
+    const monitor = container.querySelector('[data-testid="mock-line-monitor"]');
+    expect(monitor?.getAttribute('data-agency-id')).toBe('agency-two');
+    // Main Chat URL remains completely untouched.
+    expect(container.querySelector('output')?.textContent).toBe('/work?conversation=parent-thread');
+
+    // Opening a task from the Line monitor opens a closable Task tab alongside it.
+    await act(async () => monitor?.querySelector<HTMLButtonElement>('button')?.click());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(container.querySelector('[data-testid="mock-task-execution"]')?.getAttribute('data-task-id')).toBe('task-one');
+
+    // Clicking the pinned root tab returns cleanly to the Lines list.
+    await act(async () => container.querySelector<HTMLElement>('[data-lines-list-tab="true"]')?.click());
+    expect(container.querySelector('[data-work-surface="agency"]')?.getAttribute('data-lines-mode')).toBe('list');
   });
-  it('keeps tasks in their own agency and collapses each agency independently', async () => {
+
+  it('opens the Line tab directly on Tasks -> New task when clicking + New task in the dropdown', async () => {
     await render();
-    const first = container.querySelector<HTMLElement>('#agency-tasks-agency-one')!;
-    const second = container.querySelector<HTMLElement>('#agency-tasks-agency-two')!;
-    expect(first.textContent).toContain('Task for this project');
-    expect(first.textContent).not.toContain('Revisão de contrato');
-    expect(second.textContent).toContain('Revisão de contrato');
-    expect(second.textContent).not.toContain('Task for this project');
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Agency One"]')!.click());
-    expect(first.hidden).toBe(true);
-    expect(second.hidden).toBe(false);
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="New task for Agency One"]')!.click());
-    expect(first.hidden).toBe(false);
-    expect(first.textContent).toContain('Create for project-one');
-  });
-  it('filters by task name across agencies and restores the list on Escape', async () => {
-    await render();
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-controls="agency-tasks-agency-two"]')?.click());
-    expect(container.querySelector<HTMLElement>('#agency-tasks-agency-two')?.hidden).toBe(true);
-    await search('REVISAO');
-    expect(visibleGroup('agency-one')).toBe(false);
-    expect(visibleGroup('agency-two')).toBe(true);
-    expect(container.querySelector<HTMLElement>('#agency-tasks-agency-two')?.hidden).toBe(false);
-    expect(container.querySelector('#agency-tasks-agency-two')?.textContent).toContain('Revisão de contrato');
-    const input = container.querySelector('input');
-    await act(async () => input?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-    expect(visibleGroup('agency-one')).toBe(true);
-    expect(visibleGroup('agency-two')).toBe(true);
-  });
-  it('filters by agency name, reports no results, and keeps creation available', async () => {
-    await render();
-    await search('agency two');
-    expect(visibleGroup('agency-one')).toBe(false);
-    expect(visibleGroup('agency-two')).toBe(true);
-    await search('unknown');
-    expect(container.querySelector('[role="status"]')?.textContent).toContain('No tasks or lines found');
-    await search('');
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Show tasks for Agency One"]')?.click());
     await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="New task for Agency One"]')?.click());
-    expect(container.querySelector('input')?.value).toBe('');
-    expect(container.textContent).toContain('Create for project-one');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+
+    const monitor = container.querySelector('[data-testid="mock-line-monitor"]');
+    expect(monitor?.getAttribute('data-agency-id')).toBe('agency-one');
+    expect(monitor?.getAttribute('data-initial-tab')).toBe('tasks');
+    expect(monitor?.getAttribute('data-initial-create')).toBe('true');
+  });
+
+  it('filters by task name (auto-expanding matching lines) and restores the collapsed list on Escape', async () => {
+    await render();
+    await search('REVISAO');
+    expect(container.querySelector('[data-line-id="agency-one"]')).toBeNull();
+    expect(container.querySelector('[data-line-id="agency-two"]')).not.toBeNull();
+    expect(container.querySelector('#agency-tasks-agency-two')?.textContent).toContain('Revisão de contrato');
+
+    const input = container.querySelector<HTMLInputElement>('input[type="search"]');
+    await act(async () => input?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    expect(container.querySelector('[data-line-id="agency-one"]')).not.toBeNull();
+    expect(container.querySelector('[data-line-id="agency-two"]')).not.toBeNull();
+  });
+
+  it('honors deep-link task URLs in a right-panel tab while preserving the active Chat conversation', async () => {
+    await render('/projects/project-one/work?conversation=parent-thread&view=agencies&agency=agency-two&task=task-two');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+
+    expect(container.querySelector('[data-testid="mock-task-execution"]')?.getAttribute('data-task-id')).toBe('task-two');
+    // Clicking "View line" from execution switches to the Line tab inside the right panel.
+    await act(async () => [...container.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'View line from execution')?.click());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(container.querySelector('[data-testid="mock-line-monitor"]')?.getAttribute('data-agency-id')).toBe('agency-two');
     expect(container.querySelector('output')?.textContent).toContain('conversation=parent-thread');
   });
-  it('opens the operational workflow using the agency eye icon', async () => {
-    await render();
-    expect(container.querySelector('button[aria-label="View line Agency Two"]')?.textContent).toBe('');
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="View line Agency Two"]')?.click());
-    expect(container.querySelector('output')?.textContent).toBe('/projects/project-one/work?view=agencies&agency=agency-two');
-  });
-  it('opens the Line overview (and never drops back to Chat) when clicking the eye icon from a task', async () => {
-    await act(async () =>
-      root.render(
-        <MemoryRouter initialEntries={['/projects/project-one/work?view=agencies&agency=agency-two&task=task-two']}>
-          <AgencyTasksPanel />
-          <Location />
-        </MemoryRouter>,
-      ),
-    );
-    const eye = container.querySelector<HTMLButtonElement>('button[aria-label="View line Agency Two"]');
-    expect(eye?.getAttribute('aria-current')).toBeNull();
-    await act(async () => eye?.click());
-    // Navigates to the Line overview, clearing task while staying inside the Line view (never Chat).
-    const output = container.querySelector('output')?.textContent ?? '';
-    expect(output).toBe('/projects/project-one/work?view=agencies&agency=agency-two');
-    expect(container.querySelector<HTMLButtonElement>('button[aria-label="View line Agency Two"]')?.getAttribute('aria-current')).toBe('page');
-  });
-  it('selects an existing task in URL when its row is clicked', async () => {
-    await render();
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-task-id="task-two"]')?.click());
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
-    const output = container.querySelector('output')?.textContent ?? '';
-    expect(output).toContain('view=agencies');
-    expect(output).toContain('agency=agency-two');
-    expect(output).toContain('task=task-two');
-    expect(container.querySelector('[data-task-id="task-two"]')?.getAttribute('data-selected')).toBe('true');
-  });
-  it('explains how to enable tasks when no agency is linked', async () => {
+
+  it('explains how to enable lines when no agency is linked', async () => {
     scope.linkedAgencies = [];
     await render();
-    expect(container.querySelector('button[aria-label="New task"]')).toBeNull();
     expect(container.textContent).toContain('Link a line');
     expect(container.querySelector('[data-work-surface="agency"]')).not.toBeNull();
-  });
-  it('keeps an empty agency minimal without the empty-task message', async () => {
-    scope.linkedAgencies = [{ id: 'empty-agency', name: 'Empty Agency' }];
-    await render();
-    expect(container.textContent).not.toContain('No tasks in this project');
-    expect(container.querySelector('button[aria-label="New task for Empty Agency"]')).not.toBeNull();
-    expect(container.querySelector('button[aria-label="View line Empty Agency"]')).not.toBeNull();
   });
 });

@@ -126,7 +126,7 @@ export default async function execute(input: Record<string, unknown>, context: C
   const prompt = typeof input.resumePrompt === 'string' && input.resumePrompt.trim() ? input.resumePrompt.trim() : DEFAULT_RESUME_PROMPT;
   const trigger = await context.lilka.triggers.create(context.projectId, {
     type: 'cron',
-    name: 'Sleep: conversation ' + conversationId.slice(0, 8),
+    name: 'Sleep: conversation ' + conversationId.slice(0, 8) + ' (' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6) + ')',
     cronExpression: resolvedCron,
     timezone: resolvedTimezone,
     agentId,

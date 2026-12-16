@@ -83,6 +83,7 @@ type ConversationGenerationRun = Omit<ConversationGenerationRunSnapshot, 'conver
   status: ConversationGenerationStatus;
   controller: AbortController;
   events: MessageStreamChunk[];
+  latestAcpCommands?: { chunk: Extract<MessageStreamChunk, { type: 'acp-commands' }>; version: number };
   startedAt: string;
   completedAt?: string;
   error?: string;
@@ -97,7 +98,10 @@ type ConversationGenerationRun = Omit<ConversationGenerationRunSnapshot, 'conver
   }>;
 };
 
-type ConversationGenerationInternalEvent = { kind: 'chunk'; chunk: MessageStreamChunk; index: number } | { kind: 'done' };
+type ConversationGenerationInternalEvent =
+  | { kind: 'chunk'; chunk: MessageStreamChunk; index: number }
+  | { kind: 'ephemeral'; chunk: MessageStreamChunk }
+  | { kind: 'done' };
 
 export type ConversationGenerationLiveRun = {
   isActive: boolean;
@@ -235,7 +239,10 @@ export class ConversationGenerationRunService {
   onModuleDestroy(): void {
     if (this.cleanupTimer) clearInterval(this.cleanupTimer);
     this.liveWindow.clear();
-    for (const run of this.runs.values()) releaseClosedRunState(run);
+    for (const run of this.runs.values()) {
+      run.latestAcpCommands = undefined;
+      releaseClosedRunState(run);
+    }
   }
 
   async resourceDiagnostics() {
@@ -272,6 +279,7 @@ export class ConversationGenerationRunService {
       if (this.isActive(run)) continue;
       const completedAtMs = run.completedAt ? new Date(run.completedAt).getTime() : now;
       if (now - completedAtMs > ConversationGenerationRunService.RUN_TTL_MS) {
+        run.latestAcpCommands = undefined;
         releaseClosedRunState(run);
         this.liveWindow.release(runId);
         this.runs.delete(runId);
@@ -285,7 +293,10 @@ export class ConversationGenerationRunService {
       completed.sort((a, b) => a.completedAtMs - b.completedAtMs);
       for (const { runId } of completed.slice(0, overflow)) {
         const run = this.runs.get(runId);
-        if (run) releaseClosedRunState(run);
+        if (run) {
+          run.latestAcpCommands = undefined;
+          releaseClosedRunState(run);
+        }
         this.liveWindow.release(runId);
         this.runs.delete(runId);
       }
@@ -725,6 +736,7 @@ export class ConversationGenerationRunService {
 
   async *subscribe(runId: UUID, signal?: AbortSignal, options?: { fromEventIndex?: number }): AsyncIterable<ConversationGenerationTransportChunk> {
     let cursor = Math.max(0, options?.fromEventIndex ?? 0);
+    let seenAcpCommandsVersion = 0;
     const run = this.requireRun(runId);
     let wake: (() => void) | undefined;
     const notify = () => {
@@ -735,6 +747,12 @@ export class ConversationGenerationRunService {
     signal?.addEventListener('abort', notify);
     try {
       while (!signal?.aborted) {
+        if (run.latestAcpCommands && run.latestAcpCommands.version > seenAcpCommandsVersion) {
+          const snapshot = run.latestAcpCommands;
+          seenAcpCommandsVersion = snapshot.version;
+          yield { ...snapshot.chunk, eventIndex: cursor - 1 };
+          continue;
+        }
         const boundary = this.liveWindow.boundary(runId, run.events);
         if (cursor < boundary.baseEventIndex || cursor > boundary.nextEventIndex) {
           cursor = boundary.baseEventIndex;
@@ -1093,6 +1111,19 @@ export class ConversationGenerationRunService {
       ...chunk,
       occurredAt: chunk.occurredAt ?? new Date().toISOString(),
     };
+    // Ephemeral slash-command catalogs can exceed 32-64 KiB; keep them out of the
+    // bounded live replay ring while still pushing the latest snapshot live.
+    if (observed.type === 'acp-commands') {
+      run.latestAcpCommands = {
+        chunk: observed,
+        version: (run.latestAcpCommands?.version ?? 0) + 1,
+      };
+      this.emitter.emit(this.eventName(run.runId), {
+        kind: 'ephemeral',
+        chunk: observed,
+      } satisfies ConversationGenerationInternalEvent);
+      return;
+    }
     const index = this.liveWindow.push(run.runId, run.events, observed);
     this.emitter.emit(this.eventName(run.runId), {
       kind: 'chunk',

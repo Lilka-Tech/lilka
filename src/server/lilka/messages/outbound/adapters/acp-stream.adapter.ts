@@ -76,6 +76,7 @@ import type { JournalTranscriptRetention } from '../../domain/services/journal-t
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { PersistedSubagentService } from '../../domain/services/persisted-subagent.service';
 import { StreamIdlePauseTracker } from '../../domain/services/stream-idle-pause-tracker.service';
+import { isEphemeralStreamPartType } from '../../domain/services/stream-part-coalescence';
 import type { StructuredPublicationDefinition } from '../../domain/services/structured-publication-session';
 import { AcpCooperativeCancel } from './acp-cooperative-cancel';
 import { AcpDiagnosticBuffer } from './acp-diagnostic-buffer';
@@ -478,8 +479,8 @@ export class AcpStreamAdapter {
           ],
           skillNames: skills.map((skill) => skill.name),
           skillMode: skills.length ? 'progressive' : 'none',
-          mcpNames: connection.mcpServerNames,
-          mcpMode: connection.mcpServerNames.length ? 'progressive' : 'none',
+          mcpNames: permittedMcps.length ? permittedMcps.map((mcp) => mcp.name) : connection.mcpServerNames,
+          mcpMode: permittedMcps.length || connection.mcpServerNames.length ? 'progressive' : 'none',
           hasKnowledge: Boolean(knowledgeContext.trim()),
           hasUserMemory: Boolean(memoryContext.userMemory),
           hasProjectMemory: Boolean(memoryContext.projectMemory),
@@ -736,8 +737,10 @@ export class AcpStreamAdapter {
             chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error'
               ? { ...chunk, occurredAt: new Date().toISOString() }
               : chunk;
-          if (params.transcriptRetention) params.transcriptRetention.append(streamParts, observedChunk);
-          else streamParts.push(observedChunk);
+          if (!isEphemeralStreamPartType(observedChunk.type)) {
+            if (params.transcriptRetention) params.transcriptRetention.append(streamParts, observedChunk);
+            else streamParts.push(observedChunk);
+          }
           if (chunk.type === 'text-delta') accumulatedText += chunk.text;
           if (chunk.type === 'context-usage') {
             const effectiveContextWindow = resolveEffectiveContextWindow(chunk.contextWindow, params.contextWindowCapTokens) ?? chunk.contextWindow;
@@ -2418,8 +2421,8 @@ export class AcpStreamAdapter {
   ): InstructionBlock[] {
     const operational = [
       agencyContext.trim(),
-      hasOrchestrationMcp && !agencyContext.includes('## Lilka agency orchestration')
-        ? 'Agency orchestration\nUse the lilka-orchestration MCP tools to hand off work. Lilka validates every route; do not encode a handoff only as prose.'
+      hasOrchestrationMcp && !agencyContext.includes('## Lilka line orchestration')
+        ? 'Line orchestration\nUse the lilka-orchestration MCP tools to hand off work. Lilka validates every route; do not encode a handoff only as prose.'
         : '',
       hasWorkspaceMcp
         ? 'Lilka capabilities (lilka-workspace MCP)\nThe Lilka workspace MCP supplies authorized tools, filesystem, terminal, skill and MCP discovery capabilities according to agent permissions. Call its named tools with their declared schemas. ACP provider-owned tools may also be available independently; do not infer their absence from Lilka attachments.'

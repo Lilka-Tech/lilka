@@ -1,11 +1,11 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import commands from './development-commands.json' with { type: 'json' };
-import { developmentEnvironment, testDevelopmentEnvironment } from './development-environment.mjs';
+import { developmentEnvironment } from './development-environment.mjs';
 
 const command = commands[process.argv[2]];
 if (!command) throw new Error('Expected a known development command');
-const env = process.argv[2] === 'start:test' ? testDevelopmentEnvironment() : developmentEnvironment();
+const env = developmentEnvironment();
 mkdirSync(env.LILKA_DATA_DIR, { recursive: true });
 console.log(`[development] data: ${env.LILKA_DATA_DIR}`);
 const windows = process.platform === 'win32';

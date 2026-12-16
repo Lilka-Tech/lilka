@@ -8,8 +8,8 @@ proposed_change:
   body: >
     - Todo `visitId` e `wrapperVisitId` hidratado a partir de `.agents/lines/*/tasks/*.md` deve ser UUID determinístico
     (via `stableUuid`) para satisfazer `TaskDto.StepExecutionRecord` no tRPC.
-created_at: 2026-12-16T03:52:52.000Z
-updated_at: 2026-12-16T04:00:26.000Z
+created_at: 2026-12-16T16:09:23.000Z
+updated_at: 2026-12-16T16:09:23.000Z
 ---
 
 ## Rationale

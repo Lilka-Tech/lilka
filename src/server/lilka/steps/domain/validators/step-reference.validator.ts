@@ -34,7 +34,7 @@ export class StepReferenceValidator {
       }
     }
     if (data.stepKind === 'final' || data.stepKind === 'fail') {
-      throw new BadRequestException('Terminal steps are managed by the agency terminal-step service');
+      throw new BadRequestException('Terminal stations are managed by the line terminal-station service');
     }
     return data;
   }
@@ -42,10 +42,10 @@ export class StepReferenceValidator {
   async validateUpdate(data: StepUpdateData): Promise<StepUpdateData> {
     const existing = await this.stepRepository.findById(data.id);
     if (!existing) {
-      throw new NotFoundException(`Step with id ${data.id} not found`);
+      throw new NotFoundException(`Station with id ${data.id} not found`);
     }
     if (existing.stepKind === 'final' || existing.stepKind === 'fail' || data.stepKind === 'final' || data.stepKind === 'fail') {
-      throw new BadRequestException('Terminal steps cannot be modified through the generic step API');
+      throw new BadRequestException('Terminal stations cannot be modified through the generic station API');
     }
 
     const owningAgency = await this.assertAgencyExists(existing.agencyId, 'agencyId');
@@ -93,7 +93,7 @@ export class StepReferenceValidator {
       throw new BadRequestException(`Parallel branch "${input.name}" cannot own workflow routes; its parent owns the continuation.`);
     }
     if (!input.parentId && (input.subAgencyId || input.hasParallelChildren) && input.allowedNextStepIds.length > 1) {
-      throw new BadRequestException(`Aggregator step "${input.name}" can have at most one next step.`);
+      throw new BadRequestException(`Aggregator station "${input.name}" can have at most one next station.`);
     }
   }
 
@@ -114,13 +114,13 @@ export class StepReferenceValidator {
     const subAgency = await this.assertAgencyExists(subAgencyId, 'subAgencyId');
     if (!owningAgency || !subAgency) return;
     if (subAgency.id === owningAgency.id) {
-      throw new BadRequestException('An agency cannot use itself as a sub-agency');
+      throw new BadRequestException('A line cannot use itself as a sub-line');
     }
     if (subAgency.projectId !== owningAgency.projectId) {
-      throw new BadRequestException('Sub-agency must belong to the same project as the owning agency');
+      throw new BadRequestException('Sub-line must belong to the same project as the owning line');
     }
     if (await this.canReachAgency(subAgency.id, owningAgency.id)) {
-      throw new BadRequestException('Sub-agency relationship would create a cycle');
+      throw new BadRequestException('Sub-line relationship would create a cycle');
     }
   }
 
@@ -149,7 +149,7 @@ export class StepReferenceValidator {
     const agent = await this.agentRepository.findAgentById(id as UUID);
     // Global native/shared agents remain selectable; project-owned agents cannot cross projects.
     if (agent.scopeProjectId && agent.scopeProjectId !== agency?.projectId) {
-      throw new BadRequestException('Agent must belong to the same project as the owning agency or be global');
+      throw new BadRequestException('Agent must belong to the same project as the owning line or be global');
     }
   }
 
@@ -161,7 +161,7 @@ export class StepReferenceValidator {
       throw new NotFoundException(`${field} "${id}" not found`);
     }
     if (step.agencyId !== agencyId) {
-      throw new BadRequestException(`${field} "${id}" belongs to another agency`);
+      throw new BadRequestException(`${field} "${id}" belongs to another line`);
     }
   }
 }

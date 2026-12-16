@@ -3,9 +3,9 @@ import { normalizeMarketplaceAgencyPackage } from '@/server/lilka/agencies/domai
 
 const fixture = () => ({
   manifestVersion: '1.0',
-  type: 'agency',
-  agency: {
-    name: 'Content Pipeline',
+  type: 'line',
+  line: {
+    name: 'Content Pipeline Line',
     steps: [
       { name: 'Deliver', order: 1, agentRef: 'Assistant' },
       { name: 'Research', order: 0, agentRef: 'Assistant' },
@@ -13,14 +13,14 @@ const fixture = () => ({
   },
   agents: [{ name: 'Assistant', systemPrompt: 'Original prompt' }],
 });
-describe('published linear agency migration', () => {
+describe('published linear line migration', () => {
   it('creates explicit edges without changing input, agents or prompts', () => {
     const input = fixture(),
       before = structuredClone(input);
     const result = normalizeMarketplaceAgencyPackage(input);
     expect(result.migration).toContain('converted');
-    expect(result.packageJson.agency).toEqual({
-      name: 'Content Pipeline',
+    expect(result.packageJson.line).toEqual({
+      name: 'Content Pipeline Line',
       entryStepRef: 'Research',
       steps: [
         { name: 'Research', agentRef: 'Assistant', nextStepRefs: ['Deliver'] },
@@ -44,7 +44,7 @@ describe('published linear agency migration', () => {
     { name: 'Research' },
   ])('rejects ambiguous legacy step %j', (patch) => {
     const input = fixture();
-    Object.assign(input.agency.steps[0], patch);
+    Object.assign(input.line.steps[0], patch);
     expect(() => normalizeMarketplaceAgencyPackage(input)).toThrow('Ambiguous legacy package');
   });
   it('does not infer migration for an unknown manifest', () => {

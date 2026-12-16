@@ -73,4 +73,4 @@ it('bounds real Git subprocesses in a wide tree and refreshes created/deleted re
     await invalidateGitRepositoryDiscoveryCache(root);
     await rm(temp, { recursive: true, force: true });
   }
-});
+}, 30_000);

@@ -6,7 +6,7 @@ import type { Repository } from 'typeorm';
 import { z } from 'zod';
 import { MarketplaceCatalogService } from '@/server/lilka/marketplace-catalog/application/marketplace-catalog.service';
 import { FreeGitPublicationService } from '../application/free-git-publication.service';
-import { AgencyPublicPreviewSchema, agencyPublicPreview } from '../domain/agency-public-preview';
+import { LinePublicPreviewSchema, linePublicPreview } from '../domain/agency-public-preview';
 import {
   PublicationRepositoriesOutputSchema,
   type PublishFreePackageInput,
@@ -50,7 +50,7 @@ export class MarketplaceCatalogRouter {
   @Mutation({
     input: z.object({
       catalog: z.enum(['public', 'paid']),
-      artifactType: z.enum(['agent', 'agency', 'skill', 'plugin', 'theme', 'iconTheme', 'tool', 'toolPack', 'hook']),
+      artifactType: z.enum(['agent', 'line', 'skill', 'plugin', 'theme', 'iconTheme', 'tool', 'toolPack', 'hook']),
       catalogId: z.string().min(1),
       version: z.string().min(1),
       digest: z.string(),
@@ -113,10 +113,10 @@ export class MarketplaceCatalogRouter {
     return this.catalog.download(input);
   }
 
-  @Query({ input: DownloadMarketplacePackageInputSchema, output: AgencyPublicPreviewSchema })
-  async previewMarketplaceAgency(@Input() input: DownloadMarketplacePackageInput) {
+  @Query({ input: DownloadMarketplacePackageInputSchema, output: LinePublicPreviewSchema })
+  async previewMarketplaceLine(@Input() input: DownloadMarketplacePackageInput) {
     const artifact = await this.catalog.download(input);
-    return agencyPublicPreview(artifact.packageJson);
+    return linePublicPreview(artifact.packageJson);
   }
 
   @Mutation({ input: InstallGitPluginInputSchema, output: z.unknown() })

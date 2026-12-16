@@ -385,11 +385,10 @@ export function ModelsTab() {
       <Inline align="center" gap={8} wrap>
         <div className={styles.flexOne}>
           <Text as="div" size={13} weight={600}>
-            Catálogo de modelos disponíveis
+            {uiText('models.catalog.availableTitle')}
           </Text>
           <Text as="div" tone="muted" size={11}>
-            Lista os modelos disponíveis para seleção em projetos, agentes, hooks, Knowledge Labs e Settings. Endpoints e chaves de API ficam em Console ›
-            Providers.
+            {uiText('models.catalog.availableDescription')}
             {lastSyncAt ? (
               <>
                 {' '}
@@ -401,10 +400,10 @@ export function ModelsTab() {
         </div>
         <Inline gap={6} wrap>
           <Button variant="ghost" size="sm" onClick={() => navigate(projectsHubPath('console', 'providers'))} leftIcon={<Icon name="Tool" size="sm" />}>
-            Gerenciar providers
+            {uiText('models.catalog.manageProviders')}
           </Button>
           <Button variant="default" size="sm" onClick={openAddForm} leftIcon={<Icon name="Plus" size="sm" />}>
-            Adicionar modelo
+            {uiText('models.catalog.addModel')}
           </Button>
           <Button variant="default" size="sm" onClick={() => syncAll.mutate()} disabled={syncAll.isPending} leftIcon={<Icon name="Refresh" size="sm" />}>
             {syncAll.isPending ? uiText('components.syncing.b2c304') : uiText('components.sync.e32f49')}
@@ -412,7 +411,7 @@ export function ModelsTab() {
         </Inline>
       </Inline>
 
-      <div className={styles.categoryTabs} role="tablist" aria-label="Categorias de modelos">
+      <div className={styles.categoryTabs} role="tablist" aria-label={uiText('models.catalog.categoriesAria')}>
         {MODEL_CATEGORIES.map((category) => {
           const active = activeCategory === category.id;
           return (
@@ -440,18 +439,18 @@ export function ModelsTab() {
       {showAddForm ? (
         <div className={styles.addModelGrid}>
           <Text as="div" size={12} weight={600} className={styles.fullRow}>
-            Adicionar modelo ao catálogo
+            {uiText('models.catalog.addDialogTitle')}
           </Text>
           <label className={styles.fieldLabel}>
-            <span className={styles.fieldLabelText}>Provider (configurado em Console › Providers)</span>
+            <span className={styles.fieldLabelText}>{uiText('models.catalog.providerLabel')}</span>
             <select
-              aria-label="Provider do novo modelo"
+              aria-label={uiText('models.catalog.newModelProviderAria')}
               className={INPUT_CLASS}
               value={newProviderId}
               disabled={createModel.isPending}
               onChange={(event) => setNewProviderId(event.target.value)}
             >
-              <option value="">Selecione um provider…</option>
+              <option value="">{uiText('models.catalog.selectProviderPlaceholder')}</option>
               {selectableProviders.map((provider) => (
                 <option key={provider.id} value={provider.id}>
                   {providerDisplayName(provider.name)}
@@ -460,9 +459,9 @@ export function ModelsTab() {
             </select>
           </label>
           <label className={styles.fieldLabel}>
-            <span className={styles.fieldLabelText}>Categoria</span>
+            <span className={styles.fieldLabelText}>{uiText('models.catalog.categoryLabel')}</span>
             <select
-              aria-label="Categoria do novo modelo"
+              aria-label={uiText('models.catalog.newModelCategoryAria')}
               className={INPUT_CLASS}
               value={newModelKind}
               disabled={createModel.isPending}
@@ -559,9 +558,9 @@ export function ModelsTab() {
             <span className={styles.fieldLabelText}>{uiText('console.name.sent.to.the.provider.on.future.runs.id.511995')}</span>
           </label>
           <label className={styles.fieldLabel}>
-            <span className={styles.fieldLabelText}>Categoria</span>
+            <span className={styles.fieldLabelText}>{uiText('models.catalog.categoryLabel')}</span>
             <select
-              aria-label="Categoria do modelo"
+              aria-label={uiText('models.catalog.modelCategoryAria')}
               className={INPUT_CLASS}
               value={editKind}
               onChange={(event) => setEditKind(event.target.value as ModelInteractionKind)}
@@ -572,7 +571,7 @@ export function ModelsTab() {
                 </option>
               ))}
             </select>
-            <span className={styles.fieldLabelText}>Define onde este modelo aparece (Geração, Decisions, Embeddings ou Transcrição).</span>
+            <span className={styles.fieldLabelText}>{uiText('models.catalog.categoryHelp')}</span>
           </label>
           {selectedModel.provider?.billingMode === 'metered' ? <div className={styles.fullRow}>{uiText('console.price.per.million.tokens.123728')}</div> : null}
           {selectedModel.provider?.billingMode === 'metered'

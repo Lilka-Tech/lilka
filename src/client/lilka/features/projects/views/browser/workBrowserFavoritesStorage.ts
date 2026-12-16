@@ -2,6 +2,37 @@ import { normalizeWorkBrowserUrl } from './normalizeWorkBrowserUrl';
 
 const STORAGE_PREFIX = 'lilka:work-browser:project:';
 
+const favoritesListeners = new Map<string, Set<(snapshot: WorkBrowserFavoritesSnapshot) => void>>();
+
+export function subscribeWorkBrowserFavorites(projectId: string, listener: (snapshot: WorkBrowserFavoritesSnapshot) => void): () => void {
+  let set = favoritesListeners.get(projectId);
+  if (!set) {
+    set = new Set();
+    favoritesListeners.set(projectId, set);
+  }
+  set.add(listener);
+
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+    return () => {
+      set.delete(listener);
+      if (set.size === 0) favoritesListeners.delete(projectId);
+    };
+  }
+
+  const storageKey = getWorkBrowserFavoritesStorageKey(projectId);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === storageKey) {
+      listener(readWorkBrowserFavorites(projectId));
+    }
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    set.delete(listener);
+    if (set.size === 0) favoritesListeners.delete(projectId);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
 export type WorkBrowserBookmarkNode = {
   kind: 'bookmark';
   id: string;
@@ -114,6 +145,20 @@ function writeWorkBrowserFavorites(projectId: string, snapshot: WorkBrowserFavor
   } catch {
     /* localStorage may be unavailable */
   }
+  const listeners = favoritesListeners.get(projectId);
+  if (!listeners || listeners.size === 0) return;
+  queueMicrotask(() => {
+    const current = favoritesListeners.get(projectId);
+    if (!current || current.size === 0) return;
+    const latest = readWorkBrowserFavorites(projectId);
+    for (const listener of [...current]) {
+      try {
+        listener(latest);
+      } catch {
+        /* isolate subscriber errors */
+      }
+    }
+  });
 }
 
 function mutateWorkBrowserFavorites(
@@ -132,7 +177,10 @@ export function readWorkBrowserLastUrl(projectId: string): string | null {
 export function writeWorkBrowserLastUrl(projectId: string, url: string | null): void {
   const normalized = url === null ? null : normalizeWorkBrowserUrl(url);
   if (url !== null && normalized === null) return;
-  mutateWorkBrowserFavorites(projectId, (snapshot) => ({ ...snapshot, lastUrl: normalized }));
+  mutateWorkBrowserFavorites(projectId, (snapshot) => ({
+    ...snapshot,
+    lastUrl: normalized,
+  }));
 }
 
 export function readWorkBrowserHomeUrl(projectId: string): string | null {
@@ -142,7 +190,10 @@ export function readWorkBrowserHomeUrl(projectId: string): string | null {
 export function writeWorkBrowserHomeUrl(projectId: string, url: string | null): void {
   const normalized = url === null ? null : normalizeWorkBrowserUrl(url);
   if (url !== null && normalized === null) return;
-  mutateWorkBrowserFavorites(projectId, (snapshot) => ({ ...snapshot, homeUrl: normalized }));
+  mutateWorkBrowserFavorites(projectId, (snapshot) => ({
+    ...snapshot,
+    homeUrl: normalized,
+  }));
 }
 
 export function collectWorkBrowserBookmarkEntries(roots: WorkBrowserTreeNode[]): Array<{ title: string; url: string }> {
@@ -322,4 +373,55 @@ export function moveWorkBrowserNode(projectId: string, nodeId: string, newParent
 
 export function listWorkBrowserFolderChildren(projectId: string, parentId?: string | null): WorkBrowserTreeNode[] {
   return [...folderChildren(readWorkBrowserFavorites(projectId), parentId)];
+}
+
+export function importWorkBrowserBookmarkTree(projectId: string, importedNodes: WorkBrowserTreeNode[], folderTitle?: string): number {
+  const sanitized = importedNodes.map((node) => sanitizeTreeNode(node)).filter((node): node is WorkBrowserTreeNode => node !== null);
+  if (sanitized.length === 0) return 0;
+
+  let addedCount = 0;
+  mutateWorkBrowserFavorites(projectId, (snapshot) => {
+    const next = structuredClone(snapshot);
+    const existingUrls = new Set(collectWorkBrowserBookmarkEntries(next.roots).map((entry) => entry.url));
+
+    const dedupe = (nodes: WorkBrowserTreeNode[]): WorkBrowserTreeNode[] => {
+      const out: WorkBrowserTreeNode[] = [];
+      for (const node of nodes) {
+        if (isWorkBrowserBookmarkNode(node)) {
+          if (existingUrls.has(node.url)) continue;
+          existingUrls.add(node.url);
+          addedCount += 1;
+          out.push({ ...node, id: newWorkBrowserNodeId() });
+        } else {
+          const children = dedupe(node.children);
+          if (children.length > 0) {
+            out.push({
+              kind: 'folder',
+              id: newWorkBrowserNodeId(),
+              title: node.title,
+              children,
+            });
+          }
+        }
+      }
+      return out;
+    };
+
+    const filtered = dedupe(sanitized);
+    if (filtered.length === 0) return snapshot;
+
+    const cleanFolderTitle = folderTitle?.trim();
+    if (cleanFolderTitle) {
+      next.roots.push({
+        kind: 'folder',
+        id: newWorkBrowserNodeId(),
+        title: cleanFolderTitle,
+        children: filtered,
+      });
+    } else {
+      next.roots.push(...filtered);
+    }
+    return next;
+  });
+  return addedCount;
 }

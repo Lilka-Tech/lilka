@@ -11,6 +11,7 @@ import { ProjectLinkContract } from '../agents/domain/contracts/project-link.con
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
+import { HarnessModule } from '../harness/harness.module';
 import { HookActionEntity } from '../hooks/domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '../hooks/domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from '../hooks/domain/entities/hook-migration-diagnostic.entity';
@@ -33,6 +34,7 @@ import { TaskEntity } from '../tasks/domain/entities/task.entity';
 import { CustomToolApprovalEntity, CustomToolPackEntity, CustomToolRevisionEntity } from '../tools/domain/entities/custom-tool-support.entities';
 import { ToolEntity } from '../tools/domain/entities/tool.entity';
 import { ToolGroupEntity } from '../tools/domain/entities/tool-group.entity';
+import { ToolsModule } from '../tools/tools.module';
 import { TriggerEntity } from '../triggers/domain/entities/trigger.entity';
 import { AgencyLookupContract } from './domain/contracts/agency-lookup.contract';
 import { AgentLookupContract } from './domain/contracts/agent-lookup.contract';
@@ -139,6 +141,7 @@ import { WorktreeRouter } from './worktrees/inbound/routers/worktree.router';
     forwardRef(() => AgencyModule),
     forwardRef(() => AgentsModule),
     forwardRef(() => ConversationsModule),
+    forwardRef(() => HarnessModule),
     CommandsModule,
     McpsModule,
     KnowledgeLabsModule,
@@ -148,6 +151,7 @@ import { WorktreeRouter } from './worktrees/inbound/routers/worktree.router';
     forwardRef(() => PluginsModule),
     SkillsModule,
     StepsModule,
+    ToolsModule,
   ],
   providers: [
     ProjectRouter,

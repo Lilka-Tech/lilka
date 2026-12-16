@@ -80,6 +80,11 @@
   border-radius: 12px;
   box-shadow: none;
   padding: 10px;
+  transition: border-color 120ms ease;
+}
+
+.composerShell:focus-within {
+  border-color: color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border));
 }
 
 .queuedSection {
@@ -120,6 +125,11 @@
   line-height: 1.5;
   color: var(--lk-fg);
   font-family: inherit;
+}
+
+.composerTextarea:focus,
+.composerTextarea:focus-visible {
+  outline: none;
 }
 
 .workspaceControl {

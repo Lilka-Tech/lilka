@@ -2,11 +2,13 @@ import { readFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { TRPCError } from '@trpc/server';
+import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { Repository } from 'typeorm';
 import { z } from 'zod';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
+import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents/dotagents-slug';
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { MemoryBackendKind, MemoryStoreScopeType } from '../../domain/memory-runtime.types';
 import { DotAgentsMemoryFilesService } from '../../domain/services/dotagents-memory-files.service';
@@ -78,17 +80,20 @@ export class MemoryRouter {
   }
 
   @Mutation({ input: NativeMemoryWriteSchema, output: NativeMemoryRecordSchema })
-  async writeMemory(@Input() input: z.infer<typeof NativeMemoryWriteSchema>) {
+  async writeMemory(@Input() input: z.infer<typeof NativeMemoryWriteSchema>, @Ctx() ctx?: { userId?: string | null }) {
+    assertOptionalMemoryActor(ctx);
     return this.nativeStore.write(await this.nativeTarget(input), input);
   }
 
   @Mutation({ input: NativeMemoryDeleteSchema, output: NativeMemoryRecordSchema })
-  async deleteMemory(@Input() input: z.infer<typeof NativeMemoryDeleteSchema>) {
+  async deleteMemory(@Input() input: z.infer<typeof NativeMemoryDeleteSchema>, @Ctx() ctx?: { userId?: string | null }) {
+    assertOptionalMemoryActor(ctx);
     return this.nativeStore.remove(await this.nativeTarget(input), input);
   }
 
   @Mutation({ input: NativeMemoryMoveSchema, output: NativeMemoryRecordSchema })
-  async moveMemory(@Input() input: z.infer<typeof NativeMemoryMoveSchema>) {
+  async moveMemory(@Input() input: z.infer<typeof NativeMemoryMoveSchema>, @Ctx() ctx?: { userId?: string | null }) {
+    assertOptionalMemoryActor(ctx);
     return this.nativeStore.move(await this.nativeTarget(input), input);
   }
 
@@ -163,7 +168,7 @@ export class MemoryRouter {
   async readMemoryTree(@Input() input: DotAgentsMemoryScopeTargetInput) {
     const root = await this.memoryScopeRoot(input);
     await this.dotAgentsFiles.ensureLayout(root);
-    const history = await readFile(join(root, 'memory', 'work', 'history.md'), 'utf8').catch(() => '');
+    const history = await readFile(join(root, DOTAGENTS_LAYOUT.memoryWorkHistoryFile), 'utf8').catch(() => '');
     return {
       root,
       facts: await this.dotAgentsFiles.listFactFiles(root),
@@ -185,19 +190,22 @@ export class MemoryRouter {
   }
 
   @Mutation({ input: MemoryDirectoryFileWriteSchema, output: MemoryDirectoryFileWriteResponseSchema })
-  async writeMemoryFile(@Input() input: z.infer<typeof MemoryDirectoryFileWriteSchema>) {
+  async writeMemoryFile(@Input() input: z.infer<typeof MemoryDirectoryFileWriteSchema>, @Ctx() ctx?: { userId?: string | null }) {
+    assertOptionalMemoryActor(ctx);
     const root = await this.memoryScopeRoot(input);
     return this.dotAgentsFiles.writeMemoryFile(root, input.relativePath, input.content);
   }
 
   @Mutation({ input: MemoryDirectoryFilePathSchema, output: MemoryDirectoryCreateResponseSchema })
-  async createMemoryDirectory(@Input() input: z.infer<typeof MemoryDirectoryFilePathSchema>) {
+  async createMemoryDirectory(@Input() input: z.infer<typeof MemoryDirectoryFilePathSchema>, @Ctx() ctx?: { userId?: string | null }) {
+    assertOptionalMemoryActor(ctx);
     const root = await this.memoryScopeRoot(input);
     return this.dotAgentsFiles.createMemoryDirectory(root, input.relativePath);
   }
 
   @Mutation({ input: MemoryDirectoryFilePathSchema, output: MemoryDirectoryDeleteResponseSchema })
-  async deleteMemoryEntry(@Input() input: z.infer<typeof MemoryDirectoryFilePathSchema>) {
+  async deleteMemoryEntry(@Input() input: z.infer<typeof MemoryDirectoryFilePathSchema>, @Ctx() ctx?: { userId?: string | null }) {
+    assertOptionalMemoryActor(ctx);
     const root = await this.memoryScopeRoot(input);
     return this.dotAgentsFiles.deleteMemoryEntry(root, input.relativePath);
   }
@@ -282,5 +290,11 @@ export class MemoryRouter {
     const project = await this.projects.findOne({ where: { id: input.projectId as never } });
     if (!project) throw new BadRequestException('Project not found');
     return { scope: { type: MemoryStoreScopeType.PROJECT, id: input.projectId } as const, project };
+  }
+}
+
+function assertOptionalMemoryActor(ctx?: { userId?: string | null }): void {
+  if (ctx !== undefined && !ctx.userId) {
+    throw new TRPCError({ code: 'UNAUTHORIZED', message: 'AUTHENTICATION_REQUIRED' });
   }
 }

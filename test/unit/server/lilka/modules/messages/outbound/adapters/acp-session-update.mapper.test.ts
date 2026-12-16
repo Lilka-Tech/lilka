@@ -4,7 +4,7 @@ import { AcpMapperRetention, AcpSessionUpdateMapper } from '@/server/lilka/messa
 import { AcpToolInputTracker } from '@/server/lilka/messages/outbound/adapters/acp-tool-input-tracker';
 import { streamResourceSnapshot } from '@/server/shared/helpers/http/stream-resource-budget';
 import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
-import { nativePressureOutput } from '../../../../../../../harness/desktop/scenarios/acp-native-pressure-payload.mjs';
+import { nativePressureOutput } from '../../../../../../../fixtures/acp/acp-native-pressure-payload.mjs';
 
 function extractText(value: unknown): string {
   if (!value) return '';

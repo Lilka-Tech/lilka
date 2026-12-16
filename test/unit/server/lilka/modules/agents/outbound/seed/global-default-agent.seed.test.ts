@@ -17,7 +17,9 @@ describe('GlobalDefaultAgentSeed', () => {
   it('creates one global agent when only project-scoped copies exist', async () => {
     const { seed, createAgent } = setup([{ name: 'lilkagent', scopeProjectId: 'project-1' }]);
     await seed.runBootstrap();
-    expect(createAgent).toHaveBeenCalledWith(expect.objectContaining({ name: 'lilkagent', scopeType: 'global', scopeProjectId: null }));
+    expect(createAgent).toHaveBeenCalledWith(expect.objectContaining({ name: 'lilkagent', scopeType: 'global', scopeProjectId: null }), {
+      nativeIdentityMigration: true,
+    });
   });
 
   it('creates the global agent on a fresh installation', async () => {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
+import { Window } from 'happy-dom';
 import {
+  captureMessageSelection,
   expandSelectionRanges,
   filePathForSelection,
   type SegmentBinding,
@@ -31,5 +33,75 @@ describe('messageSelectionSegments', () => {
       ]),
     ).toBe('message:c1:m1');
     expect(filePathForSelection('c1', 'm1', [{ segmentKey: 'tool:1:input', startChar: 0, endChar: 3 }])).toBe('message:c1:m1:tool:1:input');
+  });
+
+  it('captures ELEMENT_NODE endpoints (triple-click / element-bounded drags across inline markup)', () => {
+    const browser = new Window();
+    const doc = browser.document;
+    const prevNode = globalThis.Node;
+    const prevNodeFilter = globalThis.NodeFilter;
+    Object.assign(globalThis, { Node: browser.Node, NodeFilter: browser.NodeFilter });
+    try {
+      const root = doc.createElement('div');
+      root.innerHTML = '<div data-message-selection-segment="default"><p>Use <strong>bold</strong> and <code>code</code> here.</p></div>';
+      doc.body.appendChild(root);
+
+      const p = root.querySelector('p')!;
+      const range = doc.createRange();
+      // Start on <p> before <strong> (child 1), end on <p> after <code> (child 4).
+      range.setStart(p, 1);
+      range.setEnd(p, 4);
+
+      const sources = new Map([['default', 'Use **bold** and `code` here.']]);
+      const captured = captureMessageSelection(root as unknown as HTMLElement, range as unknown as Range, sources);
+      expect(captured).not.toBeNull();
+      expect(captured?.selectedText).toBe('bold** and `code');
+    } finally {
+      Object.assign(globalThis, { Node: prevNode, NodeFilter: prevNodeFilter });
+      browser.happyDOM.abort();
+    }
+  });
+
+  it('clamps range endpoints that land on message padding or outside segments while intersecting segments inside root', () => {
+    const browser = new Window();
+    const doc = browser.document;
+    const prevNode = globalThis.Node;
+    const prevNodeFilter = globalThis.NodeFilter;
+    Object.assign(globalThis, { Node: browser.Node, NodeFilter: browser.NodeFilter });
+    try {
+      const wrapper = doc.createElement('div');
+      wrapper.innerHTML = `
+        <div class="outside-before">Before</div>
+        <div data-message-selection-root>
+          <div class="padding-top"></div>
+          <div data-message-selection-segment="s1"><p>First segment</p></div>
+          <div class="gap"></div>
+          <div data-message-selection-segment="s2"><p>Second segment</p></div>
+          <div class="padding-bottom"></div>
+        </div>
+      `;
+      doc.body.appendChild(wrapper);
+
+      const root = wrapper.querySelector('[data-message-selection-root]') as unknown as HTMLElement;
+      const outside = wrapper.querySelector('.outside-before')!;
+      const paddingBottom = wrapper.querySelector('.padding-bottom')!;
+
+      const range = doc.createRange();
+      // Start outside root (on sibling before) and end on bottom padding inside root.
+      range.setStart(outside.firstChild!, 0);
+      range.setEnd(paddingBottom, 0);
+
+      const sources = new Map([
+        ['s1', 'First segment'],
+        ['s2', 'Second segment'],
+      ]);
+      const captured = captureMessageSelection(root, range as unknown as Range, sources);
+      expect(captured).not.toBeNull();
+      expect(captured?.ranges).toHaveLength(2);
+      expect(captured?.selectedText).toBe('First segment\nSecond segment');
+    } finally {
+      Object.assign(globalThis, { Node: prevNode, NodeFilter: prevNodeFilter });
+      browser.happyDOM.abort();
+    }
   });
 });

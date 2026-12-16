@@ -236,7 +236,7 @@ export function DocumentViewerHost({ path, descriptor, strategy, boundaryRoot, i
 
   const StrategyComponent = strategy.component;
   return (
-    <div style={containerStyle}>
+    <div style={containerStyle} data-selection-source={descriptor.path} data-selection-source-kind="file">
       <Suspense
         fallback={
           <div style={centerStyle}>

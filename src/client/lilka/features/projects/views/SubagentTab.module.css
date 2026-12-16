@@ -1,0 +1,61 @@
+.generatingDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lk-accent);
+  flex-shrink: 0;
+}
+
+.unreadBadge {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lk-danger);
+  flex-shrink: 0;
+}
+
+.agentIcon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  color: var(--lk-fg-4);
+}
+
+.agentIconSelected {
+  color: var(--lk-accent);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iconBtn {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 0;
+  background: transparent;
+  color: var(--lk-fg-4);
+  cursor: pointer;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.closeBtn {
+  margin-left: 2px;
+}
+
+.dotsIcon {
+  width: 12px;
+  height: 12px;
+}
+
+.closeIcon {
+  width: 10px;
+  height: 10px;
+}

@@ -8,6 +8,7 @@ import { EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/Ed
 import { Inline } from '@/client/lilka/components/ui/layout';
 import type { ModelListItem } from '@/client/lilka/features/console/modelPresentation';
 import { projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { DotAgentsHookModelsConfig } from '@/shared/dotagents-sdk';
 
@@ -122,8 +123,8 @@ export function HookModelsSelectorPanel({
     <>
       <div className={editorialStyles.grid2}>
         <FormSelect
-          label="Modelo principal (ctx.model · Geração)"
-          aria-label="Modelo principal do hook"
+          label={uiText('hooks.models.primaryLabel')}
+          aria-label={uiText('hooks.models.primaryAria')}
           value={draft.model}
           disabled={readOnly || updateModels.isPending}
           onChange={(event) => setDraft((prev) => ({ ...prev, model: event.target.value }))}
@@ -138,15 +139,15 @@ export function HookModelsSelectorPanel({
         </FormSelect>
 
         <FormSelect
-          label="Modelo de suporte (ctx.supportModel · Geração)"
-          aria-label="Modelo de suporte do hook"
+          label={uiText('hooks.models.supportLabel')}
+          aria-label={uiText('hooks.models.supportAria')}
           helperText="Apenas modelos de geração de texto (nunca Decisions/Jev)."
           value={draft.support}
           disabled={readOnly || updateModels.isPending}
           onChange={(event) => setDraft((prev) => ({ ...prev, support: event.target.value }))}
         >
           <option value="">{hookSlug ? 'Herdar do pacote' : 'Não configurado'}</option>
-          <option value="disabled">Desativar ctx.supportModel</option>
+          <option value="disabled">{uiText('hooks.models.disableSupport')}</option>
           {draft.support && draft.support !== 'disabled' && !generativeModels.some((m) => m.ref === draft.support) ? (
             <option value={draft.support}>{draft.support}</option>
           ) : null}
@@ -158,15 +159,15 @@ export function HookModelsSelectorPanel({
         </FormSelect>
 
         <FormSelect
-          label="Modelo de Decisions (ctx.decisions · Decisions)"
-          aria-label="Modelo de Decisions do hook"
+          label={uiText('hooks.models.decisionsLabel')}
+          aria-label={uiText('hooks.models.decisionsAria')}
           helperText={decisionModels.length === 0 ? 'Nenhum modelo de Decisions cadastrado em Console › Models.' : undefined}
           value={draft.decisions}
           disabled={readOnly || updateModels.isPending}
           onChange={(event) => setDraft((prev) => ({ ...prev, decisions: event.target.value }))}
         >
           <option value="">{hookSlug ? 'Herdar do pacote' : 'Não configurado'}</option>
-          <option value="disabled">Desativar ctx.decisions</option>
+          <option value="disabled">{uiText('hooks.models.disableDecisions')}</option>
           {draft.decisions && draft.decisions !== 'disabled' && !decisionModels.some((m) => m.ref === draft.decisions) ? (
             <option value={draft.decisions}>{draft.decisions}</option>
           ) : null}
@@ -178,15 +179,15 @@ export function HookModelsSelectorPanel({
         </FormSelect>
 
         <FormSelect
-          label="Modelo de Embeddings (ctx.embeddings · Embeddings)"
-          aria-label="Modelo de Embeddings do hook"
+          label={uiText('hooks.models.embeddingsLabel')}
+          aria-label={uiText('hooks.models.embeddingsAria')}
           helperText={embeddingModels.length === 0 ? 'Nenhum modelo de Embeddings cadastrado em Console › Models.' : undefined}
           value={draft.embeddings}
           disabled={readOnly || updateModels.isPending}
           onChange={(event) => setDraft((prev) => ({ ...prev, embeddings: event.target.value }))}
         >
           <option value="">{hookSlug ? 'Herdar do pacote' : 'Não configurado'}</option>
-          <option value="disabled">Desativar ctx.embeddings</option>
+          <option value="disabled">{uiText('hooks.models.disableEmbeddings')}</option>
           {draft.embeddings && draft.embeddings !== 'disabled' && !embeddingModels.some((m) => m.ref === draft.embeddings) ? (
             <option value={draft.embeddings}>{draft.embeddings}</option>
           ) : null}
@@ -205,7 +206,7 @@ export function HookModelsSelectorPanel({
           </Button>
         ) : null}
         <Button type="button" size="sm" variant="ghost" onClick={() => navigate(projectsHubPath('console', 'models'))}>
-          <Icon name="Model" size="sm" /> Ver catálogo em Console › Models
+          <Icon name="Model" size="sm" /> {uiText('hooks.models.viewCatalog')}
         </Button>
       </Inline>
     </>
@@ -225,8 +226,8 @@ export function HookModelsSelectorPanel({
         }}
       >
         <Inline gap={8} align="center" wrap>
-          <strong style={{ fontSize: 12 }}>Modelos deste hook (sobrescreve o pacote)</strong>
-          {hasCustomSelection ? <Chip tone="accent">Customizado</Chip> : <Chip>Herdando do pacote</Chip>}
+          <strong style={{ fontSize: 12 }}>{uiText('hooks.models.overrideTitle')}</strong>
+          {hasCustomSelection ? <Chip tone="accent">{uiText('hooks.models.customized')}</Chip> : <Chip>{uiText('hooks.models.inheritingFromPack')}</Chip>}
         </Inline>
         {fields}
       </div>
@@ -236,9 +237,9 @@ export function HookModelsSelectorPanel({
   return (
     <EditorialPanel
       eyebrow="Modelos do Catálogo · Console › Models"
-      title="Modelos usados pelo pacote de hooks"
-      description="Escolha explicitamente, entre os modelos disponíveis no catálogo do Console, qual será injetado em ctx.model, ctx.supportModel (apenas geração), ctx.decisions e ctx.embeddings. Gravado diretamente em index.ts."
-      badge={hasCustomSelection ? <Chip tone="accent">Configurado</Chip> : <Chip>Sem modelos explícitos</Chip>}
+      title={uiText('hooks.models.packTitle')}
+      description={uiText('hooks.models.packDescription')}
+      badge={hasCustomSelection ? <Chip tone="accent">{uiText('components.configured.949a53')}</Chip> : <Chip>{uiText('hooks.models.noExplicitModels')}</Chip>}
     >
       {fields}
     </EditorialPanel>

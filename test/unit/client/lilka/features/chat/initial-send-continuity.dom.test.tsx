@@ -2,11 +2,19 @@ import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act, StrictMode } from 'react';
 
-mock.module('@/client/lilka/hooks/useAcpWarmSession', () => ({ useAcpWarmSession: () => ({ status: 'idle', discovery: null, synchronize: () => {} }) }));
+const capturedWarmCalls: Array<Record<string, unknown>> = [];
+let capturedComposerProps: Record<string, unknown> | null = null;
+mock.module('@/client/lilka/hooks/useAcpWarmSession', () => ({
+  useAcpWarmSession: (options: Record<string, unknown>) => {
+    capturedWarmCalls.push(options);
+    return { status: 'idle', discovery: null, synchronize: () => {} };
+  },
+}));
 mock.module('@/client/lilka/features/chat/components/ChatComposer', () => ({
-  ChatComposer: ({ disabled, generating }: { disabled?: boolean; generating?: boolean }) => (
-    <textarea aria-label="Chat composer" disabled={disabled} data-generating={generating} />
-  ),
+  ChatComposer: (props: { disabled?: boolean; generating?: boolean } & Record<string, unknown>) => {
+    capturedComposerProps = props;
+    return <textarea aria-label="Chat composer" disabled={props.disabled} data-generating={props.generating} />;
+  },
 }));
 
 it('keeps the composer mounted and the first message visible throughout conversation creation and retries', async () => {
@@ -192,6 +200,80 @@ it('shows the initial prompt on the first active-pane render and keeps it visibl
     expect(container.querySelectorAll('[aria-label="User message"]')).toHaveLength(1);
     expect(container.textContent).toContain(prompt);
     expect(sendInitial).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    browser.happyDOM.abort();
+  }
+});
+
+it('EmptyState exposes draft contextWindow before first message, enables Home ACP warm session, and forwards local draft acpOptions on send', async () => {
+  const browser = new Window();
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    navigator: browser.navigator,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    localStorage: browser.localStorage,
+    requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
+    cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const { createRoot } = await import('react-dom/client');
+  const { EmptyState } = await import('@/client/lilka/features/chat/ChatPage');
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const onSend = mock(async () => {});
+  capturedWarmCalls.length = 0;
+  capturedComposerProps = null;
+  try {
+    await act(async () =>
+      root.render(
+        <EmptyState
+          agents={[
+            {
+              id: 'home-lilkagent',
+              name: 'Lil K-agent',
+              acpProvider: { id: 'acp-1', name: 'Claude ACP', command: 'claude-acp' },
+              model: { contextWindow: 128_000 },
+            },
+          ]}
+          selectedAgentId="home-lilkagent"
+          onSelectedAgentChange={() => {}}
+          onSend={onSend}
+          draftValue=""
+          onDraftValueChange={() => {}}
+          draftAttachments={[]}
+          onDraftAttachmentsChange={() => {}}
+          projectScope={null}
+        />,
+      ),
+    );
+    expect(capturedWarmCalls.at(-1)).toMatchObject({
+      projectId: null,
+      agentId: 'home-lilkagent',
+      enabled: true,
+    });
+    expect(capturedComposerProps?.acpConversationId).toBeNull();
+    expect(capturedComposerProps?.contextWindow).toEqual({
+      conversationId: null,
+      usage: null,
+      fallbackContextWindow: 128_000,
+    });
+
+    const persistDraft = capturedComposerProps?.onAcpOptionsPersist as (opts: Record<string, unknown>) => void;
+    expect(typeof persistDraft).toBe('function');
+    await act(async () => {
+      persistDraft({ model: 'sonnet', effort: 'high' });
+    });
+
+    const composerOnSend = capturedComposerProps?.onSend as (text: string, attachments: unknown[]) => Promise<void>;
+    await act(async () => {
+      await composerOnSend('Hello Home', []);
+    });
+    expect(onSend).toHaveBeenCalledWith('Hello Home', [], { kind: 'agent', id: 'home-lilkagent' }, undefined, { model: 'sonnet', effort: 'high' });
   } finally {
     await act(async () => root.unmount());
     container.remove();

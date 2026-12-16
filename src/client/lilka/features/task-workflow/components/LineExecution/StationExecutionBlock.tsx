@@ -6,7 +6,7 @@ import { Text } from '@/client/lilka/components/ui/text';
 import { MessageResponse } from '@/client/lilka/components/vendor/ai-elements';
 import { useConversationPresentation } from '@/client/lilka/contexts/ConversationPresentationContext';
 import type { StationVisitModel } from '@/client/lilka/features/task-workflow/utils/lineExecutionModel';
-import { UI_LOCALE } from '@/client/lilka/i18n';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import styles from './LineExecution.module.css';
 import { StationHandoffCard } from './StationHandoffCard';
 
@@ -148,7 +148,9 @@ export function StationExecutionBlock({ visit, defaultOpen, expandOverride, isAc
           {isParallel ? (
             <span className={styles.stationKindLabel}>
               <Icon name="Split" size="sm" aria-hidden="true" />
-              <span>Paralelo · {visit.parallelTracks.length} trilhas</span>
+              <span>
+                {uiText('lines.execution.parallelPrefix')} {visit.parallelTracks.length} {uiText('lines.execution.tracksUnit')}
+              </span>
             </span>
           ) : null}
 
@@ -156,12 +158,17 @@ export function StationExecutionBlock({ visit, defaultOpen, expandOverride, isAc
             <span className={styles.stationKindLabelSubline}>
               <Icon name="Agency" size="sm" aria-hidden="true" />
               <span>
-                Sub-Line · {visit.subLine.lineName} ({visit.subLine.stationCount})
+                {uiText('lines.execution.subLinePrefix')} {visit.subLine.lineName} ({visit.subLine.stationCount})
               </span>
             </span>
           ) : null}
 
-          {visit.isReturn ? <span className={styles.stationReturnBadge}>↩ Retorno #{Math.max(1, visit.returnNumber)}</span> : null}
+          {visit.isReturn ? (
+            <span className={styles.stationReturnBadge}>
+              {uiText('lines.execution.returnPrefix')}
+              {Math.max(1, visit.returnNumber)}
+            </span>
+          ) : null}
         </div>
 
         <div className={styles.stationHeaderMeta}>
@@ -263,13 +270,13 @@ export function StationExecutionBlock({ visit, defaultOpen, expandOverride, isAc
                 <div key={comment.id} className={styles.stationCommentNote}>
                   <div className={styles.stationCommentHeader}>
                     <strong>{comment.authorName ?? visit.agentName ?? 'Agente'}</strong>
-                    <span>· Nota da station</span>
+                    <span>{uiText('lines.execution.stationNote')}</span>
                     <span>· {formatCommentTime(comment.createdAt)}</span>
                   </div>
                   <MessageResponse>{comment.body}</MessageResponse>
                   {comment.evidence?.length ? (
                     <div className={styles.stationCommentEvidence}>
-                      Evidências: {comment.evidence.map((item) => item.label ?? `${item.kind}: ${item.ref}`).join(' · ')}
+                      {uiText('lines.execution.evidenceLabel')} {comment.evidence.map((item) => item.label ?? `${item.kind}: ${item.ref}`).join(' · ')}
                     </div>
                   ) : null}
                 </div>

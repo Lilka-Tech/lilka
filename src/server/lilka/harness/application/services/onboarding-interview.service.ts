@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { DotAgentsFileMutex } from '@/server/lilka/memories/domain/services/dotagents-file-mutex';
-import { toDotAgentsSlug } from '@/server/shared/dotagents/dotagents-slug';
+import { DOTAGENTS_LAYOUT, toDotAgentsSlug } from '@/server/shared/dotagents/dotagents-slug';
 
 export const OnboardingAnswerSchema = z.object({
   context: z.string().trim().min(1).max(200),
@@ -21,7 +21,7 @@ export interface OnboardingInterviewResult {
 
 /**
  * Turns the onboarding interview (one answer per bounded context) into the
- * DotAgents domain model: `memory/domains/<entity>/overview.md` with routing
+ * DotAgents domain model: `memories/domains/<entity>/overview.md` with routing
  * globs, one event file per decision, and the domain catalog.
  */
 @Injectable()
@@ -29,7 +29,7 @@ export class OnboardingInterviewService {
   constructor(private readonly mutex: DotAgentsFileMutex) {}
 
   async apply(scopeRoot: string, answers: OnboardingAnswer[]): Promise<OnboardingInterviewResult> {
-    const domainsRoot = join(scopeRoot, 'memory', 'domains');
+    const domainsRoot = join(scopeRoot, DOTAGENTS_LAYOUT.memoryDomainsDir);
     const domains: OnboardingInterviewResult['domains'] = [];
     for (const answer of answers) {
       const slug = toDotAgentsSlug(answer.context, 64, 'context');

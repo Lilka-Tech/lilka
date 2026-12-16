@@ -794,11 +794,14 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
           searchAriaLabel="Buscar triggers"
           filterSlot={
             <FormSelect
-              aria-label="Filtrar triggers por status"
+              aria-label={uiText('triggers.filter.byStatusAria')}
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value as 'all' | 'active' | 'paused')}
             >
-              <option value="all">Todos ({triggers.length})</option>
+              <option value="all">
+                {uiText('common.allCountPrefix')}
+                {triggers.length})
+              </option>
               <option value="active">{uiText('components.active.8263fd')}</option>
               <option value="paused">{uiText('components.paused.7f7e6f')}</option>
             </FormSelect>

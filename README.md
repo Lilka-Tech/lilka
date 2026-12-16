@@ -30,13 +30,13 @@ Lilka brings the pieces of agentic work into one desktop environment:
 
 - **Work with agents** — chat with multimodal agents that use tools, skills,
   configurable providers, and persistent memory.
-- **Build agencies** — compose multi-agent workflows as visual graphs and follow
+- **Build Lines** — compose multi-agent workflows as visual graphs and follow
   their execution in real time.
 - **Work on real projects** — give agents project-scoped access to code, files,
   terminals, Git, and language servers.
 - **Own your setup** — run the desktop workspace locally and connect the model
   providers and ACP agents you choose.
-- **Share capabilities** — discover and publish agencies, skills, and appearance
+- **Share capabilities** — discover and publish Lines, skills, and appearance
   extensions through the marketplace.
 
 <table>
@@ -81,19 +81,14 @@ bun run start:dev
 
 Copy `src/infrastructure/env/.env.example` to `src/infrastructure/env/.env` for the local server, Platform API and coding-agents app. Vite client variables have their own template at `src/client/lilka/.env.example`.
 
-This starts the local server, the Platform API (`:3001`), the coding-agents app (`:3003`), Vite and the Electron desktop app.
+This starts the local server, the Platform API (`:3001`), the coding-agents app (`:3003`), the website dev server (`:5179`), Vite and the Electron desktop app using your local Lilka data directory (`~/.config/lilkatech/lilka`) with live reload on every code change.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow and
 [test/TEST-RUNNER.md](test/TEST-RUNNER.md) for validation commands and test tiers.
 
-### Frozen test instance
+### Installing the desktop app locally
 
-`bun run start:test` starts a second, isolated Lilka instance with its own data
-directory (`~/.lilka-test` by default) and ports (server `:3100`, Platform API
-`:3101`, coding-agents `:3103`, Vite `:5180`). It deliberately runs without any
-source watcher: neither Bun, Vite nor the Electron launcher reload on file
-changes, so it can stay open as a stable snapshot next to the live `start:dev`
-stack. Override the defaults with `LILKA_TEST_DATA_DIR`, `LILKA_TEST_SERVER_PORT`,
-`LILKA_TEST_API_PORT`, `LILKA_TEST_CODING_AGENTS_PORT` and `LILKA_TEST_VITE_PORT`.
+- `bun run install:dev` builds the desktop app from your current working tree and installs it to `/Applications/Lilka.app`.
+- `bun run install:main` builds the desktop app from your local `main` branch (via a clean temporary worktree) and installs it to `/Applications/Lilka.app`.
 
 ### Platform API and apps
 

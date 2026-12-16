@@ -3,6 +3,7 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
+import { setUiLanguage, UI_LANGUAGE } from '@/client/lilka/i18n';
 
 const task = {
   id: 'task-current',
@@ -17,7 +18,7 @@ let previousTimeline: typeof task | null;
 const retry = mock(async () => {});
 const cancelTask = mock(() => {});
 mock.module('@/client/lilka/hooks/useAgencyKanban', () => ({
-  useAgencyKanban: () => ({ tasks: [task], isLoading: false, agencyName: 'Agency One', cancelTask, isActionPending: false }),
+  useAgencyKanban: () => ({ tasks: [task], steps: [], entryStepId: null, isLoading: false, agencyName: 'Agency One', cancelTask, isActionPending: false }),
 }));
 mock.module('@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress', () => ({
   useLiveTaskProgress: () => ({ lines: [], timelineTask: previousTimeline }),
@@ -41,7 +42,10 @@ const { AgencyConversationExecutionPanel } = await import(
 let root: Root;
 let container: HTMLDivElement;
 let browser: Window;
+let previousLanguage: typeof UI_LANGUAGE;
 beforeEach(() => {
+  previousLanguage = UI_LANGUAGE;
+  setUiLanguage('en');
   browser = new Window();
   Object.assign(globalThis, { window: browser, document: browser.document, HTMLElement: browser.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
   container = document.createElement('div');
@@ -55,6 +59,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   browser.close();
+  setUiLanguage(previousLanguage);
 });
 async function render() {
   await act(async () =>

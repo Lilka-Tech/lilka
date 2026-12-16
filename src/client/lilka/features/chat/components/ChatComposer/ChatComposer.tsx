@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { AgentPicker, type AgentPickerItem } from '@/client/lilka/components/molecules/AgentPicker';
 import { type AttachmentItem, AttachmentPicker } from '@/client/lilka/components/molecules/AttachmentPicker';
 import { ComposerAttachmentChip } from '@/client/lilka/components/molecules/ComposerAttachmentChip';
@@ -19,6 +19,7 @@ import { trpc } from '@/client/lilka/service';
 import type { AcpDiscoveryResultResponse } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
 import { ContextWindowControl } from '../ContextWindowControl';
 import { GoalDialog } from '../GoalDialog';
+import { consumePendingComposerAction, REVIEW_COMMENT_ADDED_EVENT, type SelectionSourceKind } from '../SelectionComment/universalSelectionEvents';
 import styles from './ChatComposer.module.css';
 
 export interface FileComposerAttachment {
@@ -42,6 +43,7 @@ export interface ReviewCommentAttachment {
   line: number;
   selectedText: string;
   comment: string;
+  sourceKind?: SelectionSourceKind;
 }
 
 export type ReviewLineCommentPayload = {
@@ -50,6 +52,8 @@ export type ReviewLineCommentPayload = {
   line: number;
   content: string;
   comment: string;
+  sourceKind?: SelectionSourceKind;
+  autoSend?: boolean;
 };
 
 export type ChatComposerAttachment = FileComposerAttachment | ReviewCommentAttachment;
@@ -63,14 +67,32 @@ export function isReviewCommentAttachment(attachment: ChatComposerAttachment): a
   return attachment.kind === 'review-comment';
 }
 
+function formatQuotedSelection(selectedText: string): string {
+  return selectedText
+    .split(/\r?\n/)
+    .map((lineText) => `> ${lineText}`)
+    .join('\n');
+}
+
+function reviewCommentIcon(attachment: ReviewCommentAttachment): IconName {
+  if (attachment.sourceKind === 'web' || /^https?:\/\//i.test(attachment.filePath)) return 'Web';
+  if (attachment.sourceKind === 'line' || /^(?:Line|Task):/i.test(attachment.filePath)) return 'Agency';
+  if (attachment.sourceKind === 'terminal') return 'Terminal';
+  if (attachment.sourceKind === 'message' || attachment.filePath.startsWith('message:')) return 'Chat';
+  if (attachment.sourceKind === 'file') return 'File';
+  return 'Code';
+}
+
 export function buildComposerSubmission(text: string, attachments: ChatComposerAttachment[]) {
   const reviewContext = attachments
     .filter(isReviewCommentAttachment)
-    .map((attachment) =>
-      [uiText('chat.comment.on.a03f21', { value0: attachment.filePath, value1: attachment.line }), `> ${attachment.selectedText}`, '', attachment.comment].join(
-        '\n',
-      ),
-    )
+    .map((attachment) => {
+      const header =
+        attachment.line > 0
+          ? uiText('chat.comment.on.a03f21', { value0: attachment.filePath, value1: attachment.line })
+          : uiText('chat.comment.on.source', { value0: attachment.filePath });
+      return [header, formatQuotedSelection(attachment.selectedText), '', attachment.comment].join('\n');
+    })
     .join('\n\n');
   return {
     text: [text.trim(), reviewContext].filter(Boolean).join('\n\n'),
@@ -79,14 +101,19 @@ export function buildComposerSubmission(text: string, attachments: ChatComposerA
 }
 
 export function ReviewCommentAttachmentCard({ attachment, onRemove }: { attachment: ReviewCommentAttachment; onRemove: () => void }) {
+  const hasLine = attachment.line > 0;
   return (
     <ComposerAttachmentChip
-      icon="Code"
-      title={`${attachment.filePath}:${attachment.line}`}
+      icon={reviewCommentIcon(attachment)}
+      title={hasLine ? `${attachment.filePath}:${attachment.line}` : attachment.filePath}
       subtitle={`${attachment.selectedText} — ${attachment.comment}`}
       monoTitle
       onRemove={onRemove}
-      removeAriaLabel={uiText('chat.remove.comment.on.line.c135fc', { value0: attachment.filePath, value1: attachment.line })}
+      removeAriaLabel={
+        hasLine
+          ? uiText('chat.remove.comment.on.line.c135fc', { value0: attachment.filePath, value1: attachment.line })
+          : uiText('chat.remove.comment.on.source', { value0: attachment.filePath })
+      }
     />
   );
 }
@@ -220,6 +247,10 @@ export interface ChatComposerProps {
   acpWarmSessionId?: string | null;
   onAcpRefresh?: () => void;
   onAcpDiscoveryUpdate?: (discovery: AcpDiscoveryResultResponse) => void;
+  /** Optional custom persistence callback (e.g. local draft state before a conversation is created). */
+  onAcpOptionsPersist?: (options: Record<string, unknown>) => void | Promise<void>;
+  /** Optional stable conversation/draft identifier so selection comments can focus or auto-send on this composer. */
+  composerId?: string;
   /** Active project ID — forwarded to AttachmentPicker for recordings/harness items. */
   projectId?: string | null;
   /** Enables the persistent-goal entry point for agent conversations backed by a project. */
@@ -228,7 +259,7 @@ export interface ChatComposerProps {
   /** True only when the effective internal model explicitly declares audio input. ACP remains false. */
   nativeAudioInput?: boolean;
   contextWindow?: {
-    conversationId: string;
+    conversationId?: string | null;
     usage?: {
       estimated?: boolean;
       inputTokens?: number;
@@ -281,6 +312,8 @@ export function ChatComposer({
   acpWarmSessionId = null,
   onAcpRefresh,
   onAcpDiscoveryUpdate,
+  onAcpOptionsPersist,
+  composerId,
   projectId = null,
   goalEnabled = false,
   workspaceControl,
@@ -677,6 +710,45 @@ export function ChatComposer({
   const requiresAgentSelection = Boolean(onAgentChange);
   const hasDraft = text.trim().length > 0 || attachments.length > 0;
   const canSend = !disabled && !sendDisabled && !isSubmitting && hasDraft && (!requiresAgentSelection || (agents.length > 0 && Boolean(selectedAgentId)));
+  const pendingAutoSendRef = useRef(false);
+  const focusTextareaRef = useRef<() => void>(() => undefined);
+  focusTextareaRef.current = () => {
+    textareaRef.current?.focus();
+  };
+  const submitLatestRef = useRef<(() => void) | null>(null);
+  submitLatestRef.current = () => {
+    if (!canSend) return;
+    void handleSubmit(generating && onQueue ? 'queue' : 'send');
+  };
+
+  useEffect(() => {
+    if (!composerId) return;
+    const applyAction = (autoSend: boolean) => {
+      if (autoSend) {
+        pendingAutoSendRef.current = true;
+      } else {
+        window.requestAnimationFrame(() => focusTextareaRef.current());
+      }
+    };
+    const pending = consumePendingComposerAction(composerId);
+    if (pending) applyAction(pending.autoSend);
+    const onReviewCommentAdded = (event: Event) => {
+      const detail = (event as CustomEvent<{ conversationId?: string; autoSend?: boolean }>).detail;
+      if (detail?.conversationId !== composerId) return;
+      consumePendingComposerAction(composerId);
+      applyAction(Boolean(detail.autoSend));
+    };
+    window.addEventListener(REVIEW_COMMENT_ADDED_EVENT, onReviewCommentAdded);
+    return () => window.removeEventListener(REVIEW_COMMENT_ADDED_EVENT, onReviewCommentAdded);
+  }, [composerId]);
+
+  useEffect(() => {
+    if (!pendingAutoSendRef.current) return;
+    if (!attachments.some(isReviewCommentAttachment)) return;
+    if (!canSend) return;
+    pendingAutoSendRef.current = false;
+    submitLatestRef.current?.();
+  }, [attachments, canSend]);
   const showContinue = Boolean(!generating && canContinue && onContinue && !hasDraft);
   const canContinueAction =
     showContinue && !disabled && !sendDisabled && !isSubmitting && (!requiresAgentSelection || (agents.length > 0 && Boolean(selectedAgentId)));
@@ -776,6 +848,7 @@ export function ChatComposer({
           )}
           <textarea
             ref={textareaRef}
+            data-composer-input="true"
             rows={1}
             value={text}
             onChange={(e) => {
@@ -886,6 +959,7 @@ export function ChatComposer({
                 warmSessionId={acpWarmSessionId}
                 onRefresh={() => onAcpRefresh?.()}
                 onDiscoveryUpdate={onAcpDiscoveryUpdate}
+                onPersistOptions={onAcpOptionsPersist}
               />
             )}
             <div className={styles.toolbarSpacer} />

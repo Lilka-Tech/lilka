@@ -28,17 +28,6 @@
   gap: 4px;
 }
 
-.footer {
-  flex-shrink: 0;
-  border-top: 1px solid var(--lk-border);
-  padding: 10px;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  background: var(--lk-bg-2);
-}
-
 .railFooter {
   flex-shrink: 0;
   border-top: 1px solid var(--lk-border);
@@ -75,10 +64,11 @@
 
 .searchIcon {
   position: absolute;
-  left: 10px;
+  left: 8px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--lk-fg-3);
+  pointer-events: none;
 }
 
 .conversationRow {
@@ -86,8 +76,10 @@
 }
 
 .importButton {
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
   flex-shrink: 0;
 }
 

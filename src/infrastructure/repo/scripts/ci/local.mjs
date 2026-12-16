@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { classifyImpact } from './impact.mjs';
 
 const complete = process.argv.includes('--full');
@@ -17,7 +18,7 @@ console.log(impact);
 if (impact.quality) {
   run('bun', ['run', 'generate:check']);
   run('bun', ['run', 'check']);
-  run('actionlint', []);
+  if (existsSync('.github/workflows')) run('actionlint', []);
 }
 if (impact.api && !process.env.DATABASE_URL) throw new Error('Provide DATABASE_URL for a dedicated PostgreSQL test database (never production).');
 if (impact.desktop || impact.api || impact.native) {
@@ -57,7 +58,7 @@ if (impact.website) {
   run('bun', ['run', 'build:website']);
 }
 if (impact.desktop)
-  run('bun', ['x', 'playwright', 'test', '--config', 'src/infrastructure/repo/configs/playwright.ci.config.ts'], {
+  run('bun', ['x', 'playwright', 'test', '--config', 'src/infrastructure/repo/configs/playwright.config.ts'], {
     LILKA_UI_SUITE: complete ? 'full' : 'smoke',
     CI: 'true',
   });

@@ -34,6 +34,7 @@ it('cancels initial fitting and ignores late stream callbacks after unmount', as
       options = {};
       loadAddon() {}
       open() {}
+      attachCustomKeyEventHandler() {}
       onData() {
         return { dispose() {} };
       }

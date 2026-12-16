@@ -728,17 +728,16 @@ function parseAssistantBodyBlocks(
         if (trimmed === '') {
           toolBlankAfterClosedFence = true;
         } else if (
-          toolBlankAfterClosedFence &&
-          !ZED_TOOL_CALL_HEADER_RE.test(trimmed) &&
-          !trimmed.startsWith('Input:') &&
-          !trimmed.startsWith('Diff:') &&
-          !trimmed.startsWith('Terminal:') &&
-          !trimmed.startsWith('Output:') &&
-          !trimmed.startsWith('Result:') &&
-          !trimmed.startsWith('Error:') &&
-          !ZED_TOOL_STATUS_RE.test(trimmed) &&
-          trimmed !== '<thinking>'
+          trimmed.startsWith('Input:') ||
+          trimmed.startsWith('Diff:') ||
+          trimmed.startsWith('Terminal:') ||
+          trimmed.startsWith('Output:') ||
+          trimmed.startsWith('Result:') ||
+          trimmed.startsWith('Error:')
         ) {
+          toolSawClosedFence = false;
+          toolBlankAfterClosedFence = false;
+        } else if (toolBlankAfterClosedFence && !ZED_TOOL_CALL_HEADER_RE.test(trimmed) && !ZED_TOOL_STATUS_RE.test(trimmed) && trimmed !== '<thinking>') {
           flush();
           mode = 'text';
           toolSawClosedFence = false;

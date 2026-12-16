@@ -19,7 +19,7 @@ import { FreeResourceReadinessService, type ResourceReadiness } from './free-res
 export type AcpWarmSessionStatus = 'warming' | 'ready' | 'busy' | 'error';
 
 export type EnsureAcpWarmSessionInput = {
-  projectId: UUID;
+  projectId?: UUID | null;
   conversationId: UUID;
   agentId: UUID;
   workspaceCwd?: string;
@@ -155,7 +155,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     const key = this.buildKey(input) + (siblingId ? `:${siblingId}` : '');
     const toolAfterPlan = EMPTY_TOOL_AFTER_PLAN;
     const conversationAcpOptions = agent.lilkaFreeRouting ? null : await this.resolveConversationAcpOptions(input.conversationId);
-    const fingerprint = await this.buildFingerprint(agent, toolAfterPlan, input.projectId, conversationAcpOptions);
+    const fingerprint = await this.buildFingerprint(agent, toolAfterPlan, input.projectId ?? undefined, conversationAcpOptions);
 
     if (this.shuttingDown) throw new ConflictException('ACP_WARM_SHUTTING_DOWN');
     const existingId = this.keyIndex.get(key);
@@ -254,7 +254,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     const toolAfterPlan = EMPTY_TOOL_AFTER_PLAN;
     const conversationAcpOptions = agent.lilkaFreeRouting ? null : await this.resolveConversationAcpOptions(scope.conversationId);
     if (
-      entry.fingerprint !== (await this.buildFingerprint(agent, toolAfterPlan, scope.projectId, conversationAcpOptions)) ||
+      entry.fingerprint !== (await this.buildFingerprint(agent, toolAfterPlan, scope.projectId ?? undefined, conversationAcpOptions)) ||
       (scope.workspaceCwd && entry.workspaceCwd !== scope.workspaceCwd)
     ) {
       await this.release(warmSessionId);
@@ -406,12 +406,15 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     conversationAcpOptions: Record<string, unknown> | null,
   ): Promise<AcpWarmSessionSnapshot> {
     try {
+      const normalizedProjectId = input.projectId ?? undefined;
       const [{ skills }, selection] = await Promise.all([
-        this.capabilityResolver.resolve(input.agentId, input.projectId),
-        this.worktrees.getOwnerSelection({
-          kind: 'conversation',
-          id: input.conversationId,
-        }),
+        this.capabilityResolver.resolve(input.agentId, normalizedProjectId),
+        normalizedProjectId
+          ? this.worktrees.getOwnerSelection({
+              kind: 'conversation',
+              id: input.conversationId,
+            })
+          : Promise.resolve(null),
       ]);
       const workspaceCwd = selection ? await this.worktrees.resolveExecutionPath('conversation', input.conversationId, selection) : input.workspaceCwd;
       entry.workspaceCwd = workspaceCwd;
@@ -431,7 +434,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
         this.acpStream.openConnection({
           agent: sessionAgent,
           abortSignal: AbortSignal.timeout(30_000),
-          projectId: input.projectId,
+          projectId: normalizedProjectId,
           toolAfterPlan,
           // The server-owned conversation worktree is authoritative. The client still
           // sends workspaceCwd for backwards compatibility, but that path is the Cowork
@@ -489,13 +492,13 @@ export class AcpWarmSessionService implements OnModuleDestroy {
   }
 
   private buildKey(input: EnsureAcpWarmSessionInput): string {
-    return `${input.projectId}:${input.conversationId}:${input.agentId}`;
+    return `${input.projectId ?? 'global'}:${input.conversationId}:${input.agentId}`;
   }
 
   private async buildFingerprint(
     agent: AgentEntity,
     toolAfterPlan: ResolvedToolAfterPlan = EMPTY_TOOL_AFTER_PLAN,
-    projectId?: UUID,
+    projectId?: UUID | null,
     conversationAcpOptions?: Record<string, unknown> | null,
   ): Promise<string> {
     const provider = this.resolvePrimaryProvider(agent);

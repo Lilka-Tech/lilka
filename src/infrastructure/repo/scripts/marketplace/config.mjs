@@ -6,7 +6,7 @@ export const PACKAGES_ROOT = `${MARKETPLACE_ROOT}/packages`;
 export const CATALOG_REPOSITORY = 'Lilka-Tech/lilka';
 export const LEGACY_CATALOG_REPOSITORY = 'Lilka-Tech/lilka-marketplace';
 export const IN_REPO_REF = 'in-repo';
-export const CATALOG_NAMES = ['index', 'agents', 'agencies', 'skills', 'appearances'];
+export const CATALOG_NAMES = ['index', 'agents', 'lines', 'skills', 'appearances'];
 export const IMMUTABLE_REF = /^[a-f0-9]{40}$/;
 
 export function splitRepository(repository) {

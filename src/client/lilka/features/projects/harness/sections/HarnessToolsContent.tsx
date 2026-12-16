@@ -399,8 +399,8 @@ export function HarnessToolsContent({
               iconOnly
               onClick={() => cloneAllToolsToProject.mutate({ projectId, overwriteExisting: false })}
               disabled={cloneAllToolsToProject.isPending}
-              aria-label="Clonar tools de referência (~/.agents) para ./.agents"
-              title="Clonar tools de referência (~/.agents) para ./.agents"
+              aria-label={uiText('harness.tools.cloneReferenceAria')}
+              title={uiText('harness.tools.cloneReferenceAria')}
             >
               <Icon name="FolderImport" size="sm" />
             </Button>

@@ -137,7 +137,9 @@ it('does not discard the MCP failure flag when unwrapping content', async () => 
   const id = '00000000-0000-0000-0000-000000000009';
   let result: any = { isError: true, content: [{ type: 'text', text: 'Private remote error' }] };
   adapter.clients.set(id, { callTool: async () => result });
-  await expect(adapter.callTool(id, 'echo', {})).rejects.toThrow('MCP tool reported an execution error');
+  await expect(adapter.callTool(id, 'echo', {})).rejects.toThrow('MCP tool "echo" error: Private remote error');
+  result = { isError: true, content: [] };
+  await expect(adapter.callTool(id, 'echo', {})).rejects.toThrow('MCP tool "echo" reported an execution error');
   result = { content: [{ type: 'text', text: 'Owned success' }] };
   expect(await adapter.callTool(id, 'echo', {})).toEqual(result.content);
 });

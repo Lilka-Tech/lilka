@@ -1,0 +1,75 @@
+{
+  "manifestVersion": "2.0",
+  "semver": "1.0.0",
+  "type": "line",
+  "entrypoint": {
+    "kind": "line",
+    "name": "Content Pipeline Line"
+  },
+  "exportedAt": "2024-01-01T00:00:00.000Z",
+  "line": {
+    "name": "Content Pipeline Line",
+    "description": "A generic two-step line that researches a topic and delivers structured content.",
+    "outputFormat": "md",
+    "entryStepRef": "Research Topic",
+    "steps": [
+      {
+        "name": "Research Topic",
+        "description": "Gather context and produce a concise research brief.",
+        "maxRetries": 3,
+        "numberOfReexecutions": null,
+        "nextStepRefs": [
+          "Deliver Content"
+        ],
+        "returnToStepRef": null,
+        "parentRef": null,
+        "agentRef": "General Assistant",
+        "subLine": null,
+        "parallelChildren": []
+      },
+      {
+        "name": "Deliver Content",
+        "description": "Turn the research brief into a polished deliverable.",
+        "maxRetries": 3,
+        "numberOfReexecutions": null,
+        "nextStepRefs": [],
+        "returnToStepRef": null,
+        "parentRef": null,
+        "agentRef": "General Assistant",
+        "subLine": null,
+        "parallelChildren": []
+      }
+    ]
+  },
+  "agents": [
+    {
+      "name": "General Assistant",
+      "description": "A versatile assistant for planning, writing, analysis, and structured deliverables.",
+      "systemPrompt": "You are a General Assistant in the Lilka workspace.\n\nYour role:\n- Help users plan work, analyze information, and produce clear written output.\n- Ask concise clarifying questions when requirements are ambiguous.\n- Prefer structured markdown with headings, bullet lists, and short paragraphs.\n\nBehavior:\n- Be direct, accurate, and practical.\n- State assumptions explicitly when information is missing.\n- Avoid unnecessary jargon unless the user asks for it.\n\nOutput:\n- Default to markdown.\n- End with actionable next steps when useful.",
+      "temperature": 0.7,
+      "topP": 0.95,
+      "presencePenalty": null,
+      "frequencyPenalty": 0,
+      "modelRef": null,
+      "modelPolicy": {
+        "requirements": {
+          "supportsTools": true,
+          "supportsStreaming": true,
+          "minimumContextWindow": 64000
+        },
+        "preferences": [
+          {
+            "family": "claude-sonnet"
+          },
+          {
+            "family": "kimi-k2"
+          }
+        ]
+      },
+      "toolRefs": [],
+      "skillRefs": []
+    }
+  ],
+  "skills": [],
+  "commands": []
+}

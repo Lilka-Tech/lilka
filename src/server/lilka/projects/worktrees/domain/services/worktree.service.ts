@@ -520,7 +520,7 @@ export class WorktreeService {
     projectId: string,
     selection: WorkspaceSelection,
     repositoryPath?: string,
-    comparison?: { baseBranch: string; headBranch: string },
+    comparison?: { baseBranch: string; headBranch: string; mode?: 'direct' | 'merge-base'; includeWorkingTree?: boolean },
   ): Promise<{ changes: FileChangeEntry[] }> {
     await this.validateSelection(projectId, selection);
     const members = repositoryPath ? selection.members.filter((member) => member.repositoryPath === repositoryPath) : selection.members;
@@ -640,56 +640,63 @@ export class WorktreeService {
     throw new BadRequestException('O checkout do terminal não é um worktree Git registrado neste projeto.');
   }
 
-  private async branchChanges(member: WorkspaceSelectionMember, comparison: { baseBranch: string; headBranch: string }): Promise<FileChangeEntry[]> {
+  private async branchChanges(
+    member: WorkspaceSelectionMember,
+    comparison: { baseBranch: string; headBranch: string; mode?: 'direct' | 'merge-base'; includeWorkingTree?: boolean },
+  ): Promise<FileChangeEntry[]> {
     const cwd = await realpath(member.worktreePath);
     // Resolve each ref independently before constructing a revision range. This also
     // prevents user-supplied refs from being interpreted as Git options or ranges.
     const resolveRef = async (ref: string) => {
-      if (ref.startsWith('-') || ref.includes('..')) throw new BadRequestException('Branch inválida.');
+      if (!ref || ref.startsWith('-') || ref.includes('..')) throw new BadRequestException('Branch inválida.');
       return (await this.runGit(cwd, ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`])).trim();
     };
     const [base, head] = await Promise.all([resolveRef(comparison.baseBranch), resolveRef(comparison.headBranch)]);
-    // Compare the selected snapshots, including changes exclusive to either branch.
-    // A merge-base comparison would silently omit changes made only on the base.
-    const status = await this.runGit(cwd, ['diff', '--name-status', '-z', base, head, '--']);
+    const mode = comparison.mode ?? (comparison.includeWorkingTree ? 'merge-base' : 'direct');
+    const leftRef = mode === 'merge-base' ? (await this.runGit(cwd, ['merge-base', base, head]).catch(() => '')).trim() || base : base;
+
+    let useWorkingTree = false;
+    if (comparison.includeWorkingTree) {
+      if (comparison.headBranch === 'HEAD') {
+        useWorkingTree = true;
+      } else {
+        const currentBranch = (await this.runGit(cwd, ['symbolic-ref', '--quiet', '--short', 'HEAD']).catch(() => '')).trim();
+        if (currentBranch) {
+          useWorkingTree = currentBranch === comparison.headBranch;
+        } else {
+          const currentHead = (await this.runGit(cwd, ['rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}']).catch(() => '')).trim();
+          useWorkingTree = Boolean(currentHead) && head === currentHead;
+        }
+      }
+    }
+
+    const statusArgs = useWorkingTree ? ['diff', '--name-status', '-z', leftRef, '--'] : ['diff', '--name-status', '-z', leftRef, head, '--'];
+    const status = await this.runGit(cwd, statusArgs);
     const groups = this.parseGitNameStatusZ(status);
     const diffs = await mapGitDiffs(groups, (group) =>
-      this.runGit(cwd, ['diff', '--no-ext-diff', '--unified=3', base, head, '--', ...group.paths], { maxBuffer: GIT_FILE_DIFF_MAX_BUFFER }),
+      this.runGit(
+        cwd,
+        useWorkingTree
+          ? ['diff', '--no-ext-diff', '--unified=3', leftRef, '--', ...group.paths]
+          : ['diff', '--no-ext-diff', '--unified=3', leftRef, head, '--', ...group.paths],
+        { maxBuffer: GIT_FILE_DIFF_MAX_BUFFER },
+      ),
     );
-    return diffs.flatMap((diff) => this.diffParser.parse(diff).map((entry) => this.decorate(entry, member)));
+    const parsed = diffs.flatMap((diff) => this.diffParser.parse(diff).map((entry) => this.decorate(entry, member)));
+    if (useWorkingTree) {
+      const untracked = await this.collectUntrackedEntries(cwd, member);
+      if (untracked.length > 0) {
+        parsed.push(...untracked);
+        return this.consolidateByFile(parsed);
+      }
+    }
+    return parsed;
   }
 
-  private async memberChanges(member: WorkspaceSelectionMember): Promise<FileChangeEntry[]> {
-    const cwd = await realpath(member.worktreePath);
-    const diffBuffer = { maxBuffer: GIT_FILE_DIFF_MAX_BUFFER };
-    const [stagedStatusRaw, unstagedStatusRaw] = await Promise.all([
-      this.runGit(cwd, ['diff', '--cached', '--name-status', '-z', '--']),
-      this.runGit(cwd, ['diff', '--name-status', '-z', '--']),
-    ]);
-    const stagedGroups = this.parseGitNameStatusZ(stagedStatusRaw);
-    const unstagedGroups = this.parseGitNameStatusZ(unstagedStatusRaw);
-
-    const [stagedDiffs, unstagedDiffs] = await Promise.all([
-      mapGitDiffs(stagedGroups, (group) =>
-        this.runGit(cwd, ['diff', '--cached', '--no-ext-diff', '--unified=3', '--', ...group.paths], diffBuffer).catch(() => ''),
-      ),
-      mapGitDiffs(unstagedGroups, (group) => this.runGit(cwd, ['diff', '--no-ext-diff', '--unified=3', '--', ...group.paths], diffBuffer).catch(() => '')),
-    ]);
-
-    const parsed: FileChangeEntry[] = [];
-    for (let index = 0; index < stagedGroups.length; index += 1) {
-      const diff = stagedDiffs[index];
-      if (!diff.trim()) continue;
-      parsed.push(...this.diffParser.parse(diff).map((entry) => this.decorate({ ...entry, changeArea: 'staged' }, member)));
-    }
-    for (let index = 0; index < unstagedGroups.length; index += 1) {
-      const diff = unstagedDiffs[index];
-      if (!diff.trim()) continue;
-      parsed.push(...this.diffParser.parse(diff).map((entry) => this.decorate({ ...entry, changeArea: 'unstaged' }, member)));
-    }
-
+  private async collectUntrackedEntries(cwd: string, member: WorkspaceSelectionMember): Promise<FileChangeEntry[]> {
     const untrackedRaw = await this.runGit(cwd, ['ls-files', '--others', '--exclude-standard', '-z']);
     const untracked = untrackedRaw.split('\0').filter(Boolean);
+    const entries: FileChangeEntry[] = [];
     for (const path of untracked) {
       const absolute = resolve(cwd, path);
       if (!isInside(cwd, absolute)) continue;
@@ -721,8 +728,42 @@ export class WorktreeService {
       } catch {
         /* binary or unreadable: keep file-level change */
       }
-      parsed.push(this.decorate({ path, status: 'added', changeArea: 'untracked', hunks }, member));
+      entries.push(this.decorate({ path, status: 'added', changeArea: 'untracked', hunks }, member));
     }
+    return entries;
+  }
+
+  private async memberChanges(member: WorkspaceSelectionMember): Promise<FileChangeEntry[]> {
+    const cwd = await realpath(member.worktreePath);
+    const diffBuffer = { maxBuffer: GIT_FILE_DIFF_MAX_BUFFER };
+    const [stagedStatusRaw, unstagedStatusRaw] = await Promise.all([
+      this.runGit(cwd, ['diff', '--cached', '--name-status', '-z', '--']),
+      this.runGit(cwd, ['diff', '--name-status', '-z', '--']),
+    ]);
+    const stagedGroups = this.parseGitNameStatusZ(stagedStatusRaw);
+    const unstagedGroups = this.parseGitNameStatusZ(unstagedStatusRaw);
+
+    const [stagedDiffs, unstagedDiffs] = await Promise.all([
+      mapGitDiffs(stagedGroups, (group) =>
+        this.runGit(cwd, ['diff', '--cached', '--no-ext-diff', '--unified=3', '--', ...group.paths], diffBuffer).catch(() => ''),
+      ),
+      mapGitDiffs(unstagedGroups, (group) => this.runGit(cwd, ['diff', '--no-ext-diff', '--unified=3', '--', ...group.paths], diffBuffer).catch(() => '')),
+    ]);
+
+    const parsed: FileChangeEntry[] = [];
+    for (let index = 0; index < stagedGroups.length; index += 1) {
+      const diff = stagedDiffs[index];
+      if (!diff.trim()) continue;
+      parsed.push(...this.diffParser.parse(diff).map((entry) => this.decorate({ ...entry, changeArea: 'staged' }, member)));
+    }
+    for (let index = 0; index < unstagedGroups.length; index += 1) {
+      const diff = unstagedDiffs[index];
+      if (!diff.trim()) continue;
+      parsed.push(...this.diffParser.parse(diff).map((entry) => this.decorate({ ...entry, changeArea: 'unstaged' }, member)));
+    }
+
+    const untracked = await this.collectUntrackedEntries(cwd, member);
+    parsed.push(...untracked);
     return this.consolidateByFile(parsed);
   }
 

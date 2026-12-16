@@ -132,13 +132,13 @@ export const SERVER_MESSAGE_CATALOG = [
   },
   {
     key: 'errors.agencies.invalidAgencyPackageMissingName',
-    source: 'Pacote de agência inválido: nome ausente.',
-    en: 'Invalid agency package: missing name.',
+    source: 'Pacote de line inválido: nome ausente.',
+    en: 'Invalid line package: missing name.',
   },
   {
     key: 'errors.agencies.invalidAgencyVPackageOrderIsNo',
-    source: 'Pacote de agência v0 inválido: "order" não é mais aceito; use entryStepRef e nextStepRefs.',
-    en: 'Invalid agency v0 package: "order" is no longer accepted; use entryStepRef and nextStepRefs.',
+    source: 'Pacote de line v0 inválido: "order" não é mais aceito; use entryStepRef e nextStepRefs.',
+    en: 'Invalid line v0 package: "order" is no longer accepted; use entryStepRef and nextStepRefs.',
   },
   {
     key: 'errors.agencies.invalidAgentPackageEntrypointNotFound',
@@ -147,8 +147,8 @@ export const SERVER_MESSAGE_CATALOG = [
   },
   {
     key: 'errors.agencies.agencyEntrypointNotFound',
-    source: 'Entrada da agência não encontrada: {0}',
-    en: 'Agency entrypoint not found: {0}',
+    source: 'Entrada da line não encontrada: {0}',
+    en: 'Line entrypoint not found: {0}',
   },
   {
     key: 'errors.agencies.unsupportedPackageType',
@@ -157,8 +157,8 @@ export const SERVER_MESSAGE_CATALOG = [
   },
   {
     key: 'errors.agencies.stepReferenceNotFound',
-    source: 'Referência de step não encontrada: {0} -> {1}',
-    en: 'Step reference not found: {0} -> {1}',
+    source: 'Referência de station não encontrada: {0} -> {1}',
+    en: 'Station reference not found: {0} -> {1}',
   },
   {
     key: 'errors.agencies.invalidPackageAgentHasNoName',
@@ -182,13 +182,13 @@ export const SERVER_MESSAGE_CATALOG = [
   },
   {
     key: 'errors.agencies.onlyAgentOrAgencyPackagesCanBe',
-    source: 'Somente pacotes de agente ou agência podem ser importados por este endpoint.',
-    en: 'Only agent or agency packages can be imported through this endpoint.',
+    source: 'Somente pacotes de agente ou line podem ser importados por este endpoint.',
+    en: 'Only agent or line packages can be imported through this endpoint.',
   },
   {
     key: 'errors.agencies.ambiguousLegacyPackagePublishExplicitEntrysteprefAnd',
-    source: 'Pacote legado ambíguo: publique entryStepRef e nextStepRefs explícitos; a conversão aceita apenas etapas lineares com order único.',
-    en: 'Ambiguous legacy package: publish explicit entryStepRef and nextStepRefs; conversion accepts only linear steps with unique order values.',
+    source: 'Pacote legado ambíguo: publique entryStepRef e nextStepRefs explícitos; a conversão aceita apenas stations lineares com order único.',
+    en: 'Ambiguous legacy package: publish explicit entryStepRef and nextStepRefs; conversion accepts only linear stations with unique order values.',
   },
   {
     key: 'errors.agents.theProjectAgentHasNoOwnerConfigured',
@@ -267,13 +267,13 @@ export const SERVER_MESSAGE_CATALOG = [
   },
   {
     key: 'errors.conversations.agencyNotFound',
-    source: 'Agência não encontrada.',
-    en: 'Agency not found.',
+    source: 'Line não encontrada.',
+    en: 'Line not found.',
   },
   {
     key: 'errors.conversations.theAgencyBelongsToAnotherProject',
-    source: 'A agência pertence a outro projeto.',
-    en: 'The agency belongs to another project.',
+    source: 'A line pertence a outro projeto.',
+    en: 'The line belongs to another project.',
   },
   {
     key: 'errors.conversations.agentNotFound',
@@ -382,8 +382,8 @@ export const SERVER_MESSAGE_CATALOG = [
   },
   {
     key: 'errors.marketplace-catalog.theSelectedPackageIsNotAnAgency',
-    source: 'O pacote selecionado não é uma agência.',
-    en: 'The selected package is not an agency.',
+    source: 'O pacote selecionado não é uma line.',
+    en: 'The selected package is not a line.',
   },
   {
     key: 'errors.memories.mempalaceIsConnectedButItsMemoryDatabase',
@@ -775,13 +775,13 @@ export const SERVER_MESSAGE_CATALOG = [
   },
   {
     key: 'errors.tools.automaticallyAddedToStepsThatNeedTo',
-    source: 'Adicionada automaticamente em steps que precisam rotear a task para o próximo passo ou para Finalizado/Falha.',
-    en: 'Automatically added to steps that need to route the task to the next step or to Finalizado/Falha.',
+    source: 'Adicionada automaticamente em stations que precisam rotear a task para a próxima station ou para Finalizado/Falha.',
+    en: 'Automatically added to stations that need to route the task to the next station or to Finalizado/Falha.',
   },
   {
     key: 'errors.tools.automaticallyAddedWhileRunningACompatibleAgency',
-    source: 'Adicionada automaticamente durante a execução de uma task de agência compatível.',
-    en: 'Automatically added while running a compatible agency task.',
+    source: 'Adicionada automaticamente durante a execução de uma task de line compatível.',
+    en: 'Automatically added while running a compatible line task.',
   },
   {
     key: 'errors.tools.theRecordingIsEmpty',

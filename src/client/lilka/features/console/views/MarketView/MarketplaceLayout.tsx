@@ -150,8 +150,16 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
     void fetch(`${apiOrigin}/v1/marketplace/listings?limit=200`, {
       signal: controller.signal,
     })
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error('paid catalog unavailable'))))
-      .then((rows: PaidListingRow[]) => {
+      .then((response) => {
+        if (response.status === 404) return null;
+        return response.ok ? (response.json() as Promise<PaidListingRow[]>) : Promise.reject(new Error('paid catalog unavailable'));
+      })
+      .then((rows) => {
+        if (!rows) {
+          setPaidItems([]);
+          setPaidSourceState('ready');
+          return;
+        }
         setPaidItems(
           rows
             .filter((row) => row.priceMinor > 0 && (row.artifactType === 'tool' || row.artifactType === 'toolPack'))
@@ -308,6 +316,7 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
       signal: controller.signal,
     })
       .then(async (response) => {
+        if (response.status === 404) return null;
         if (!response.ok) throw new Error(`Revocation refresh failed (${response.status})`);
         return response.json() as Promise<
           Array<{
@@ -319,7 +328,7 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
           }>
         >;
       })
-      .then((revocations) => applyRevocations({ revocations }))
+      .then((revocations) => (revocations ? applyRevocations({ revocations }) : { suspended: 0 }))
       .then(({ suspended }) => {
         setRevocationSourceState('ready');
         if (suspended) void utils.customToolRouter.list.invalidate();
@@ -590,7 +599,7 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
 
     if (
       (marketItem.type === 'agent' ||
-        marketItem.type === 'agency' ||
+        marketItem.type === 'line' ||
         marketItem.type === 'tool' ||
         marketItem.type === 'toolPack' ||
         marketItem.type === 'plugin' ||
@@ -692,7 +701,7 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
           marketItem.marketplaceCatalogId &&
           marketItem.marketplaceCatalogVersion &&
           marketItem.type !== 'agent' &&
-          marketItem.type !== 'agency' &&
+          marketItem.type !== 'line' &&
           marketItem.type !== 'skill'
         ) {
           await recordInstallation.mutateAsync({
@@ -708,7 +717,7 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
         await utils.marketplaceCatalogRouter.listMarketplaceInstallations.invalidate();
         if (marketItem.type === 'theme' || marketItem.type === 'iconTheme') invalidateLocalAppearance();
         if (marketItem.type === 'skill') void utils.skillRouter.querySkills.invalidate();
-        if (marketItem.type === 'agent' || marketItem.type === 'agency') {
+        if (marketItem.type === 'agent' || marketItem.type === 'line') {
           void utils.agentRouter.queryAgents.invalidate();
           void utils.lineRouter.queryLines.invalidate();
           void utils.projectRouter.queryProjects.invalidate();
@@ -939,13 +948,13 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
             extra={
               pendingInstallItem.type === 'hook' ? (
                 <label style={{ display: 'grid', gap: 6, marginTop: 12 }}>
-                  <span style={{ fontSize: 12, opacity: 0.7 }}>Vincular a um agente (opcional; herda o projeto)</span>
+                  <span style={{ fontSize: 12, opacity: 0.7 }}>{uiText('marketplace.hooks.bindAgentOptional')}</span>
                   <select
                     value={hookInstallAgent}
                     onChange={(event) => setHookInstallAgent(event.target.value)}
                     style={{ padding: '6px 8px', borderRadius: 6, border: '1px solid var(--lk-border)', background: 'var(--lk-bg-2)', color: 'inherit' }}
                   >
-                    <option value="">Escopo do projeto</option>
+                    <option value="">{uiText('marketplace.hooks.projectScope')}</option>
                     {(agentsQuery.data ?? []).map((agent) => (
                       <option key={agent.id} value={agent.name}>
                         {agent.name}

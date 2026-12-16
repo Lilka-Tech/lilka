@@ -5,10 +5,13 @@ import { IdleTimerRegistryContract } from '../contracts/idle-timer-registry.cont
 import { type IdleTimerTickEvent, IdleTimerTickHandlerContract } from '../contracts/idle-timer-tick-handler.contract';
 import { parseDuration } from '../helpers/parse-duration.helper';
 
+const MAX_SETTIMEOUT_MS = 2_147_483_647;
+
 type TimerEntry = {
   timer: ReturnType<typeof setTimeout>;
   durationMs: number;
   duration: string;
+  projectId: string | null;
 };
 
 @Injectable()
@@ -23,7 +26,7 @@ export class IdleTimerManagerService extends IdleTimerRegistryContract implement
     super();
   }
 
-  register(subscriberId: string, duration: string): void {
+  register(subscriberId: string, duration: string, projectId?: string | null): void {
     if (this.entries.has(subscriberId)) {
       this.logger.warn({ subscriberId }, 'Idle timer already registered, skipping');
       return;
@@ -35,10 +38,11 @@ export class IdleTimerManagerService extends IdleTimerRegistryContract implement
       return;
     }
 
-    this.startTimer(subscriberId, duration, durationMs);
+    this.startTimer(subscriberId, duration, durationMs, projectId ?? null);
   }
 
-  update(subscriberId: string, duration: string): void {
+  update(subscriberId: string, duration: string, projectId?: string | null): void {
+    const previousProjectId = this.entries.get(subscriberId)?.projectId ?? null;
     this.unregister(subscriberId);
 
     const durationMs = parseDuration(duration);
@@ -47,7 +51,7 @@ export class IdleTimerManagerService extends IdleTimerRegistryContract implement
       return;
     }
 
-    this.startTimer(subscriberId, duration, durationMs);
+    this.startTimer(subscriberId, duration, durationMs, projectId !== undefined ? projectId : previousProjectId);
   }
 
   unregister(subscriberId: string): void {
@@ -61,8 +65,15 @@ export class IdleTimerManagerService extends IdleTimerRegistryContract implement
   resetAll(): void {
     for (const [subscriberId, entry] of this.entries) {
       clearTimeout(entry.timer);
-      const timer = setTimeout(() => this.onExpired(subscriberId), entry.durationMs);
-      entry.timer = timer;
+      entry.timer = this.scheduleChunked(subscriberId, entry.durationMs);
+    }
+  }
+
+  override resetForProject(projectId: string): void {
+    for (const [subscriberId, entry] of this.entries) {
+      if (entry.projectId && entry.projectId !== projectId) continue;
+      clearTimeout(entry.timer);
+      entry.timer = this.scheduleChunked(subscriberId, entry.durationMs);
     }
   }
 
@@ -75,10 +86,21 @@ export class IdleTimerManagerService extends IdleTimerRegistryContract implement
     this.logger.info('Idle timers stopped');
   }
 
-  private startTimer(subscriberId: string, duration: string, durationMs: number): void {
-    const timer = setTimeout(() => this.onExpired(subscriberId), durationMs);
-    this.entries.set(subscriberId, { timer, durationMs, duration });
-    this.logger.info({ subscriberId, duration, durationMs }, 'Idle timer registered');
+  private startTimer(subscriberId: string, duration: string, durationMs: number, projectId: string | null): void {
+    const timer = this.scheduleChunked(subscriberId, durationMs);
+    this.entries.set(subscriberId, { timer, durationMs, duration, projectId });
+    this.logger.info({ subscriberId, duration, durationMs, projectId }, 'Idle timer registered');
+  }
+
+  private scheduleChunked(subscriberId: string, remainingMs: number): ReturnType<typeof setTimeout> {
+    if (remainingMs <= MAX_SETTIMEOUT_MS) {
+      return setTimeout(() => this.onExpired(subscriberId), remainingMs);
+    }
+    return setTimeout(() => {
+      const entry = this.entries.get(subscriberId);
+      if (!entry) return;
+      entry.timer = this.scheduleChunked(subscriberId, remainingMs - MAX_SETTIMEOUT_MS);
+    }, MAX_SETTIMEOUT_MS);
   }
 
   private onExpired(subscriberId: string): void {

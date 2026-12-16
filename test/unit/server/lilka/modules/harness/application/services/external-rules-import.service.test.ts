@@ -48,9 +48,9 @@ describe('ExternalRulesImportService', () => {
     const scope = join(root, '.agents');
     const result = await service().apply(scope, join(root, 'rules.mdc'));
     expect(result.domainsWritten).toBe(1);
-    const overview = await readFile(join(scope, 'memory', 'domains', 'auth-rules', 'overview.md'), 'utf8');
+    const overview = await readFile(join(scope, 'memories', 'domains', 'auth-rules', 'overview.md'), 'utf8');
     expect(overview).toContain('src/auth/**');
-    const event = await readFile(join(scope, 'memory', 'domains', 'auth-rules', 'imported-rules.md'), 'utf8');
+    const event = await readFile(join(scope, 'memories', 'domains', 'auth-rules', 'imported-rules.md'), 'utf8');
     expect(event).toContain('Rotate tokens every 15 minutes.');
   });
 });

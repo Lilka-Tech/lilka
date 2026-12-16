@@ -33,7 +33,7 @@ const GROUPS = [
   {
     name: 'Harness Control',
     slug: 'harness-control',
-    description: 'Controle completo do Harness do projeto: agentes, lines, steps, pacotes de hooks, commands, skills, triggers, schedules e MCPs',
+    description: 'Controle completo do Harness do projeto: agentes, lines, stations, pacotes de hooks, commands, skills, triggers, schedules e MCPs',
     icon: 'sliders',
   },
   {
@@ -46,6 +46,12 @@ const GROUPS = [
     name: 'System',
     slug: 'system',
     description: 'Ferramentas utilitárias do sistema',
+    icon: 'terminal',
+  },
+  {
+    name: 'Shell',
+    slug: 'shell',
+    description: 'Ferramentas portáveis de inspeção via shell no workspace',
     icon: 'terminal',
   },
   {

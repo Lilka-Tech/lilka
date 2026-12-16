@@ -333,3 +333,26 @@ it('keeps real provider/session, authorization, and transport failures visible a
   expect(probe.read().status).toBe('error');
   expect(probe.read().discovery?.ok).toBe(false);
 });
+
+it('auto-warms by default for Home (projectId: null) and transitions error -> warming on manual refresh', async () => {
+  const probe = mount();
+  ensure.mockImplementationOnce(async () => ({ ...ready('failed-home'), ok: false, status: 'error', error: 'Auth required' }) as any);
+  await probe.render({ projectId: null, conversationId: 'home-chat', agentId: 'lilkagent' });
+  expect(ensure).toHaveBeenCalledWith({
+    projectId: null,
+    conversationId: 'home-chat',
+    agentId: 'lilkagent',
+    workspaceCwd: undefined,
+  });
+  expect(probe.read().status).toBe('error');
+
+  const retry = pendingResult();
+  ensure.mockImplementationOnce(() => retry.promise);
+  await act(async () => probe.read().refresh());
+  expect(probe.read().status).toBe('warming');
+  expect(probe.read().discovery).toBeNull();
+
+  await act(async () => retry.resolve(ready('home-session-2')));
+  expect(probe.read().status).toBe('ready');
+  expect(probe.read().warmSessionId).toBe('home-session-2');
+});

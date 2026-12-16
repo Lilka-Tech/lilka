@@ -31,6 +31,8 @@ describe('workspace-tools mappers', () => {
       id: 'agent-1',
       name: 'Writer',
       description: 'Writes content',
+      scopeType: null,
+      scopeProjectId: null,
     });
 
     expect(

@@ -54,7 +54,7 @@ export class TaskStepTraversalService {
     }
     if (step.subAgency?.id) return this.executeSubAgencyStep(runtime, input, step);
     if (step.agent?.id) return this.executeAgentStepWithRepeats(runtime, input, step);
-    throw new Error(`Step "${step.name}" has no executable agent, sub-agency, or parallel children.`);
+    throw new Error(`Station "${step.name}" has no executable agent, sub-line, or parallel children.`);
   }
 
   private async executeParallelStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
@@ -153,7 +153,7 @@ export class TaskStepTraversalService {
 
   private resolveParallelContinuation(step: ExecutableAgencyStep, combinedOutput: string): NonNullable<StepRunResult['serverContinuation']> {
     const destinations = step.allowedNextStepIds ?? [];
-    if (destinations.length !== 1) throw new Error(`Parallel step "${step.name}" must have exactly one next step after its agents finish.`);
+    if (destinations.length !== 1) throw new Error(`Parallel station "${step.name}" must have exactly one next station after its agents finish.`);
     return { instruction: combinedOutput, targetStepId: destinations[0] };
   }
 
@@ -167,20 +167,20 @@ export class TaskStepTraversalService {
 
   private async executeSubAgencyStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
     const subAgencyId = step.subAgency?.id;
-    if (!subAgencyId) throw new Error(`Step "${step.name}" has no sub-agency configured.`);
-    if (runtime.agencyStack.includes(subAgencyId)) throw new Error(`Sub-agency cycle detected while executing "${step.name}".`);
+    if (!subAgencyId) throw new Error(`Station "${step.name}" has no sub-line configured.`);
+    if (runtime.agencyStack.includes(subAgencyId)) throw new Error(`Sub-line cycle detected while executing "${step.name}".`);
 
     const destinations = step.allowedNextStepIds ?? [];
-    if (destinations.length !== 1) throw new Error(`Sub-agency step "${step.name}" must have exactly one next step.`);
+    if (destinations.length !== 1) throw new Error(`Sub-line station "${step.name}" must have exactly one next station.`);
     const attempt = this.nextAttempt(runtime, step.id);
     const wrapperVisitId = crypto.randomUUID();
     await this.state.markStepRunning(runtime, step, input, attempt, wrapperVisitId);
     await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
 
     try {
-      const agency = await this.agencyService.queryAgencyById(subAgencyId);
-      if (!agency) throw new Error(`Sub-agency ${subAgencyId} not found`);
       await this.agencyFinalStepService.ensureTerminalSteps(subAgencyId as UUID);
+      const agency = await this.agencyService.queryAgencyById(subAgencyId);
+      if (!agency) throw new Error(`Sub-line ${subAgencyId} not found`);
       const subSteps = this.prep
         .prepareExecutableSteps(agency.steps ?? [])
         .filter((step) => !step.parentId)
@@ -210,8 +210,18 @@ export class TaskStepTraversalService {
       runtime.invocationPath.pop();
       runtime.agencyStack.pop();
       const finalOutput = this.qualityGateEvaluator.appendBypassSummary(output, bypasses);
-      if (taskOutcome) throw new Error('SUBAGENCY_ROOT_TERMINATION_FORBIDDEN: a sub-agency must return to its parent.');
-      if (!subagencyExit) throw new Error('SUBAGENCY_COMPLETION_REQUIRED: the terminal internal step must call send_task to Finalizado.');
+      if (taskOutcome) throw new Error('SUBAGENCY_ROOT_TERMINATION_FORBIDDEN: a sub-line must return to its parent.');
+      if (!subagencyExit) throw new Error('SUBAGENCY_COMPLETION_REQUIRED: the terminal internal station must call send_task to Finalizado.');
+      if (subagencyExit.failed) {
+        if (isQualityGateStepKind(step.stepKind)) {
+          await this.state.completeStep(runtime, step, input, finalOutput, attempt);
+          return {
+            output: JSON.stringify({ status: 'changes_required', feedback: finalOutput || `Sub-line "${agency.name}" failed.` }),
+            attempt,
+          };
+        }
+        throw new Error(`SUBAGENCY_FAILED: Sub-line "${agency.name}" terminated in failure: ${finalOutput}`);
+      }
       if (subagencyExit.targetStepId) {
         if ((runtime.task.collaborationProtocolVersion ?? 1) >= 3) {
           throw new Error('SUBAGENCY_TARGET_FORBIDDEN: send_task to Finalizado returns output only; the parent owns routing.');
@@ -318,9 +328,9 @@ export class TaskStepTraversalService {
   ): Promise<{
     output: string;
     sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }>;
-    subagencyExit?: { output: string; targetStepId?: string | null } | null;
+    subagencyExit?: { output: string; targetStepId?: string | null; failed?: boolean } | null;
   }> {
-    if (!step.agent?.id) throw new Error(`Step "${step.name}" has no agent configured.`);
+    if (!step.agent?.id) throw new Error(`Station "${step.name}" has no agent configured.`);
     const result = await this.cancellationHandler.promiseWithAbort(
       this.messageService.generateStepMessage({
         taskId,
@@ -369,7 +379,7 @@ export class TaskStepTraversalService {
     output: string;
     bypasses: import('../../domain/use-cases/types').QualityGateBypass[];
     routedToChildTasks: boolean;
-    subagencyExit?: { output: string; targetStepId?: string | null } | null;
+    subagencyExit?: { output: string; targetStepId?: string | null; failed?: boolean } | null;
     taskOutcome?: { label: AgencyOutcomeLabel; output: string; terminalOutcome?: TaskTerminalOutcome } | null;
   }> {
     const finalStepId = options?.finalStepId ?? null;
@@ -396,13 +406,13 @@ export class TaskStepTraversalService {
         if (failStepId) {
           const failIndex = steps.findIndex((candidate) => candidate.id === failStepId);
           if (failIndex >= 0) {
-            currentInput = `Step "${step.name}" was visited ${visits} times, exceeding the maximum of ${MaxVisitsPerStep}. Possible infinite loop detected.`;
+            currentInput = `Station "${step.name}" was visited ${visits} times, exceeding the maximum of ${MaxVisitsPerStep}. Possible infinite loop detected.`;
             pendingFinalLabel = 'falha';
             stepIndex = failIndex;
             continue;
           }
         }
-        throw new Error(`Step "${step.name}" visited ${visits} times. Possible infinite loop.`);
+        throw new Error(`Station "${step.name}" visited ${visits} times. Possible infinite loop.`);
       }
 
       const routeLabel = isTerminalStepKind(step.stepKind) ? pendingFinalLabel : undefined;
@@ -438,7 +448,7 @@ export class TaskStepTraversalService {
 
       if (result.serverContinuation) {
         const targetIndex = steps.findIndex((candidate) => candidate.id === result.serverContinuation?.targetStepId);
-        if (targetIndex < 0) throw new Error(`Server continuation target "${result.serverContinuation.targetStepId}" is not executable in this agency run.`);
+        if (targetIndex < 0) throw new Error(`Server continuation target "${result.serverContinuation.targetStepId}" is not executable in this line run.`);
         routedToChildTasks = true;
         currentInput = result.serverContinuation.instruction;
         pendingFinalLabel = result.serverContinuation.label ?? (result.serverContinuation.targetStepId === failStepId ? 'falha' : 'concluído');
@@ -485,7 +495,7 @@ export class TaskStepTraversalService {
           if (finalStepId && targetStepId === finalStepId) {
             const fromTerminalWorkStep = step.completionMode === 'task_terminal' || step.completionMode === 'subagency_terminal' || step.terminalCapable;
             if (!fromTerminalWorkStep && (runtime.task.collaborationProtocolVersion ?? 1) >= 2) {
-              throw new Error('SEND_TASK_TERMINAL_TARGET: final transitions require the final work step.');
+              throw new Error('SEND_TASK_TERMINAL_TARGET: final transitions require the final work station.');
             }
             if (!isAgencyOutcomeLabel(sendTask.label)) {
               if (fromTerminalWorkStep) {
@@ -500,8 +510,9 @@ export class TaskStepTraversalService {
 
           if (failStepId && targetStepId === failStepId) {
             const fromTerminalWorkStep = step.completionMode === 'task_terminal' || step.completionMode === 'subagency_terminal' || step.terminalCapable;
-            if (!fromTerminalWorkStep && (runtime.task.collaborationProtocolVersion ?? 1) >= 2) {
-              throw new Error('SEND_TASK_TERMINAL_TARGET: failure transitions require the final work step.');
+            const explicitlyAllowedFail = Boolean(step.allowedNextStepIds?.includes(targetStepId));
+            if (!fromTerminalWorkStep && !explicitlyAllowedFail && (runtime.task.collaborationProtocolVersion ?? 1) >= 2) {
+              throw new Error('SEND_TASK_TERMINAL_TARGET: failure transitions require the final work station.');
             }
             validRoutes.push({
               targetStepId,
@@ -548,15 +559,15 @@ export class TaskStepTraversalService {
             try {
               const destinationHints = destinations.map((id) => {
                 const candidate = steps.find((entry) => entry.id === id);
-                const name = candidate?.name ?? (id === finalStepId ? AGENCY_FINAL_STEP_NAME : id === failStepId ? AGENCY_FAIL_STEP_NAME : 'Unknown step');
+                const name = candidate?.name ?? (id === finalStepId ? AGENCY_FINAL_STEP_NAME : id === failStepId ? AGENCY_FAIL_STEP_NAME : 'Unknown station');
                 return `${id} (${name})`;
               });
               const nudgeResult = await this.executeAgentStep(
                 runtime.task.id,
                 [
-                  'Your send_task route was rejected because the destination is invalid or unauthorized for this step.',
+                  'Your send_task route was rejected because the destination is invalid or unauthorized for this station.',
                   destinationHints.length ? `Allowed destinations: ${destinationHints.join(', ')}.` : '',
-                  'Call send_task again now with a valid targetStepId and, when routing to a terminal step, a required label.',
+                  'Call send_task again now with a valid targetStepId and, when routing to a terminal station, a required label.',
                   '',
                   `Work output to route:\n${currentInput.slice(0, 2000)}`,
                 ]
@@ -618,7 +629,8 @@ export class TaskStepTraversalService {
                   pendingRoutes.unshift(...nudgeValidRoutes.slice(1));
                   const nextRoute = nudgeValidRoutes[0];
                   const targetIndex = steps.findIndex((candidate) => candidate.id === nextRoute.targetStepId);
-                  if (targetIndex < 0) throw new Error(`Agent routed to step "${nextRoute.targetStepId}", but that step is not executable in this agency run.`);
+                  if (targetIndex < 0)
+                    throw new Error(`Agent routed to station "${nextRoute.targetStepId}", but that station is not executable in this line run.`);
                   routedToChildTasks = true;
                   currentInput = nextRoute.input;
                   pendingFinalLabel = nextRoute.label;
@@ -652,13 +664,13 @@ export class TaskStepTraversalService {
                   new Error('Agent emitted only invalid or unauthorized send_task routes.'),
                 );
               }
-              currentInput = `Agent in step "${step.name}" attempted routing via send_task but all targets were invalid or unauthorized.`;
+              currentInput = `Agent in station "${step.name}" attempted routing via send_task but all targets were invalid or unauthorized.`;
               pendingFinalLabel = 'falha';
               stepIndex = failIndex;
               continue;
             }
           }
-          throw new Error(`Agent requested routing via send_task from step "${step.name}", but no valid target step could be resolved.`);
+          throw new Error(`Agent requested routing via send_task from station "${step.name}", but no valid target station could be resolved.`);
         }
 
         await this.state.completeStep(
@@ -672,7 +684,7 @@ export class TaskStepTraversalService {
         const nextRoute = validRoutes[0];
         const targetIndex = steps.findIndex((candidate) => candidate.id === nextRoute.targetStepId);
         if (targetIndex < 0) {
-          throw new Error(`Agent routed to step "${nextRoute.targetStepId}", but that step is not executable in this agency run.`);
+          throw new Error(`Agent routed to station "${nextRoute.targetStepId}", but that station is not executable in this line run.`);
         }
         routedToChildTasks = true;
         currentInput = nextRoute.input;
@@ -791,23 +803,27 @@ export class TaskStepTraversalService {
         if (failStepId) {
           const failIndex = steps.findIndex((candidate) => candidate.id === failStepId);
           if (failIndex >= 0) {
-            currentInput = `Agent in step "${step.name}" did not use send_task to indicate the next step after being explicitly reminded. The task is being routed to failure. Last output: ${currentInput}`;
+            currentInput = `Agent in station "${step.name}" did not use send_task to indicate the next station after being explicitly reminded. The task is being routed to failure. Last output: ${currentInput}`;
             pendingFinalLabel = 'falha';
             stepIndex = failIndex;
             continue;
           }
         }
-        throw new Error(`Step "${step.name}" completed without calling send_task. Every agent must use send_task to route the task forward.`);
+        throw new Error(`Station "${step.name}" completed without calling send_task. Every agent must use send_task to route the task forward.`);
       }
 
       // Automated gates follow the declared graph, independent of storage order.
       if (isQualityGateStepKind(step.stepKind)) {
-        const destinations = (step.allowedNextStepIds ?? []).filter((id) => !this.isQualityGateFeedbackTarget(steps, id, step.id));
-        if (destinations.length !== 1) throw new Error(`Quality gate "${step.name}" must have exactly one next step.`);
-        const nextIndex = steps.findIndex((candidate) => candidate.id === destinations[0]);
-        if (nextIndex < 0) throw new Error(`Quality gate "${step.name}" targets a step outside this agency.`);
-        if (destinations[0] === finalStepId) pendingFinalLabel = 'concluído';
-        if (destinations[0] === failStepId) pendingFinalLabel = 'falha';
+        const nonFeedbackDestinations = (step.allowedNextStepIds ?? []).filter((id) => !this.isQualityGateFeedbackTarget(steps, id, step.id));
+        const forwardDestinations =
+          nonFeedbackDestinations.length > 1 && failStepId && nonFeedbackDestinations.includes(failStepId)
+            ? nonFeedbackDestinations.filter((id) => id !== failStepId)
+            : nonFeedbackDestinations;
+        if (forwardDestinations.length !== 1) throw new Error(`Quality gate "${step.name}" must have exactly one next station.`);
+        const nextIndex = steps.findIndex((candidate) => candidate.id === forwardDestinations[0]);
+        if (nextIndex < 0) throw new Error(`Quality gate "${step.name}" targets a station outside this line.`);
+        if (forwardDestinations[0] === finalStepId) pendingFinalLabel = 'concluído';
+        if (forwardDestinations[0] === failStepId) pendingFinalLabel = 'falha';
         stepIndex = nextIndex;
         continue;
       }
@@ -818,7 +834,7 @@ export class TaskStepTraversalService {
         if (!nextRoute) break;
         const targetIndex = steps.findIndex((candidate) => candidate.id === nextRoute.targetStepId);
         if (targetIndex < 0) {
-          throw new Error(`Agent routed to step "${nextRoute.targetStepId}", but that step is not executable in this agency run.`);
+          throw new Error(`Agent routed to station "${nextRoute.targetStepId}", but that station is not executable in this line run.`);
         }
         currentInput = nextRoute.input;
         pendingFinalLabel = nextRoute.label;
@@ -834,9 +850,9 @@ export class TaskStepTraversalService {
   }
 
   private resolveInitialStepIndex(steps: ExecutableAgencyStep[], initialStepId?: string): number {
-    if (!initialStepId) throw new Error('Agency graph has no explicit entryStepId.');
+    if (!initialStepId) throw new Error('Line graph has no explicit entryStationId.');
     const index = steps.findIndex((step) => step.id === initialStepId);
-    if (index < 0) throw new Error(`Agency entry step ${initialStepId} is not available for execution.`);
+    if (index < 0) throw new Error(`Line entry station ${initialStepId} is not available for execution.`);
     return index;
   }
 
@@ -847,7 +863,7 @@ export class TaskStepTraversalService {
     const output = `[${label}] ${input}`;
     await this.state.completeStep(runtime, step, input, output, attempt);
     if (this.isInsideSubAgency(runtime)) {
-      return { output, attempt, subagencyExit: { output: input } };
+      return { output, attempt, subagencyExit: { output: input, failed: isFailStepKind(step.stepKind) || label === 'falha' } };
     }
     return { output, attempt, taskOutcome: { label, output: input } };
   }

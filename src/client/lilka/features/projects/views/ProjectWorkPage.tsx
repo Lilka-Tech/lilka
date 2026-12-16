@@ -1,31 +1,21 @@
-import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { useOptionalWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { ChatPage } from '@/client/lilka/features/chat/ChatPage';
+import { UniversalSelectionCommentLayer } from '@/client/lilka/features/chat/components/SelectionComment/UniversalSelectionCommentLayer';
+import { registerSideChatPanelActivator } from '@/client/lilka/features/chat/sideChatTargets';
 import { t as uiText } from '@/client/lilka/i18n';
-import { projectLineTaskPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { useWorkCtrlTShortcut } from '../hooks/useWorkCtrlTShortcut';
 import { projectHasGitWorkspace } from '../projectGitWorkspace';
 import { ResizableWorkSidePanel } from './ResizableWorkSidePanel';
 import { WorkspaceFilesPanel } from './WorkspaceFilesPanel';
 import type { WorkSection } from './work-section';
+import { useOpenWorkPanel } from './workAuxiliaryNavigation';
 import { WorkConversationIndexHostProvider } from './workConversationIndexHostContext';
-
-// Only the DAG monitor pane is embedded in the work center (never the full
-// ProjectAgenciesPage, whose own shell + sidebar + width-sync effects break the
-// chat layout). This keeps the agency workflow a lightweight, self-contained view.
-const AgencyKanbanMonitorPane = lazy(() =>
-  import('../components/AgencyKanbanMonitorPane/AgencyKanbanMonitorPane.js').then((module) => ({ default: module.AgencyKanbanMonitorPane })),
-);
-const AgencyConversationExecutionPanel = lazy(() =>
-  import('@/client/lilka/features/chat/components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel.js').then((module) => ({
-    default: module.AgencyConversationExecutionPanel,
-  })),
-);
 
 const FILES_PANEL_WIDTH_KEY = 'lilka:work:filesPanelWidth';
 
@@ -38,7 +28,6 @@ function workSectionFromLocation(pathname: string, requestedView: string | null)
 export function ProjectWorkPage() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const { scope } = useActiveProject();
   const { codeSidebarHidden, workLeftSidebarHidden, setWorkConversationFocus, setCodeSidebarHidden } = useWorkspaceChrome();
   const workspacePreferences = useOptionalWorkspacePreferences();
@@ -46,20 +35,6 @@ export function ProjectWorkPage() {
   const activeSection = workSectionFromLocation(location.pathname, searchParams.get('view'));
   const hasGitRepositories = projectHasGitWorkspace(scope?.project);
   const isHomeProject = scope?.project.workspaceKind === 'home';
-  // The agency opened by the task panel's eye icon (view=agencies&agency=<id>).
-  // Resolve against the project's linked agencies so an unknown/stale id falls
-  // back to the first linked agency instead of rendering an empty workflow.
-  const requestedAgencyId = searchParams.get('agency');
-  const activeTaskId = searchParams.get('task');
-  const activeAgencyId = useMemo(() => {
-    const linked = scope?.linkedAgencies ?? [];
-    if (requestedAgencyId && linked.some((agency) => agency.id === requestedAgencyId)) return requestedAgencyId;
-    return linked[0]?.id ?? null;
-  }, [requestedAgencyId, scope?.linkedAgencies]);
-  const activeAgencyName = useMemo(
-    () => scope?.linkedAgencies.find((agency) => agency.id === activeAgencyId)?.name ?? null,
-    [activeAgencyId, scope?.linkedAgencies],
-  );
   // An unavailable inspection must not remove the diff entry. The changes
   // panel can show the query error and retry when the server recovers.
   const showChangesOption = showGitTab && !isHomeProject && (hasGitRepositories || scope?.project.workspaceKind === 'unconfigured');
@@ -141,6 +116,20 @@ export function ProjectWorkPage() {
 
   useWorkCtrlTShortcut(Boolean(scope));
 
+  // Register a top-level side-chat panel activator so sending a selection comment
+  // to an existing or new side chat automatically expands the right side panel
+  // even when it is currently collapsed (unmounted inside SidebarSlide).
+  const openWorkPanel = useOpenWorkPanel();
+  useEffect(() => {
+    if (!scope) return;
+    const unregister = registerSideChatPanelActivator(() => {
+      openWorkPanel('subagents');
+    });
+    return () => {
+      unregister?.();
+    };
+  }, [openWorkPanel, scope]);
+
   if (!scope) return null;
 
   return (
@@ -167,47 +156,11 @@ export function ProjectWorkPage() {
               flexDirection: 'column',
             }}
           >
-            {activeAgencyId && activeTaskId ? (
-              <Suspense
-                fallback={
-                  <div style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }} role="status">
-                    {uiText('projects.loading.agency.workflow.015530')}
-                  </div>
-                }
-              >
-                <AgencyConversationExecutionPanel
-                  key={`${activeAgencyId}:${activeTaskId}`}
-                  agencyId={activeAgencyId}
-                  agencyName={activeAgencyName}
-                  linkedTaskId={activeTaskId}
-                  projectId={scope.projectId}
-                />
-              </Suspense>
-            ) : activeSection === 'agencies' && activeAgencyId ? (
-              // The task panel's eye icon navigates here (view=agencies). Render ONLY
-              // the self-contained DAG monitor (not the full ProjectAgenciesPage) so
-              // the chat layout and shared sidebar width are never disturbed.
-              <Suspense
-                fallback={
-                  <div style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }} role="status">
-                    {uiText('projects.loading.agency.workflow.015530')}
-                  </div>
-                }
-              >
-                <AgencyKanbanMonitorPane
-                  key={activeAgencyId}
-                  agencyId={activeAgencyId}
-                  projectId={scope.projectId}
-                  onSelectTask={(taskId) => navigate(projectLineTaskPath(scope.projectId, activeAgencyId, taskId))}
-                />
-              </Suspense>
-            ) : (
-              // Chat is the central protagonist. Its conversation index now lives
-              // INSIDE the right "Visão do painel lateral" as the `conversations`
-              // section (conversationListPlacement='external' portals the list
-              // into that section), rather than a separate SidebarSlide.
-              <ChatPage projectScope={scope} hideContextNav embeddedInWorkShell category="all" openInLocalDraft conversationListPlacement="external" />
-            )}
+            {/* Chat is always the central protagonist so the agent can control
+                whatever runs in the right side panel (Lines, Tasks, Files, Diff,
+                Terminal, Browser). Its conversation index is portaled into the
+                right panel's `conversations` section. */}
+            <ChatPage projectScope={scope} hideContextNav embeddedInWorkShell category="all" openInLocalDraft conversationListPlacement="external" />
           </div>
           <SidebarSlide hidden={!rightPanelVisible} side="right" fluidWidth>
             {
@@ -227,6 +180,7 @@ export function ProjectWorkPage() {
             }
           </SidebarSlide>
         </div>
+        <UniversalSelectionCommentLayer parentConversationId={searchParams.get('conversation')} />
       </WorkConversationIndexHostProvider>
     </WorkspaceShell>
   );

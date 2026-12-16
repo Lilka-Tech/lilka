@@ -148,7 +148,7 @@ it('lists only transcription models from Console › Models and handles local Wh
         </MemoryRouter>,
       ),
     );
-    const select = host.querySelector<HTMLSelectElement>('[aria-label="Modelo de transcrição"]')!;
+    const select = host.querySelector<HTMLSelectElement>('[aria-label="Transcription model"]')!;
     expect(select.value).toBe('model-whisper-base');
     // Only the default placeholder + 3 transcription models (never gpt-4o generative!)
     const optionTexts = [...select.querySelectorAll('option')].map((o) => o.textContent ?? '');
@@ -207,7 +207,7 @@ it('uses a remote transcription catalog model without probing local Whisper and 
       ),
     );
     expect(requests).toEqual([]);
-    const modelSelect = host.querySelector<HTMLSelectElement>('[aria-label="Modelo de transcrição"]')!;
+    const modelSelect = host.querySelector<HTMLSelectElement>('[aria-label="Transcription model"]')!;
     expect(modelSelect.value).toBe('model-remote');
     const langInput = host.querySelector<HTMLInputElement>('[aria-label="Default transcription language"]')!;
     await act(async () => {

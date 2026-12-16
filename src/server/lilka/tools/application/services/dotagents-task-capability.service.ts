@@ -36,26 +36,33 @@ export class DotAgentsTaskCapabilityService {
     @Optional() private readonly taskComments?: TaskCommentService,
   ) {}
 
-  build(): Record<string, unknown> {
+  build(scope?: { projectId?: string | null }): Record<string, unknown> {
+    const activeProjectId = scope?.projectId ?? null;
     return {
-      list: () => this.list(),
-      get: (id: string) => this.get(id),
-      create: (input: Record<string, unknown>, scope: ToolScope) => this.create(input, scope),
-      listByAgency: (agencyId: string) => this.listByAgency(agencyId),
-      listByStatus: (status: string) => this.listByStatus(status),
-      waitForTask: (taskId: string, timeoutSeconds?: number, pollIntervalSeconds?: number) => this.waitForTask(taskId, timeoutSeconds, pollIntervalSeconds),
+      list: () => this.list(activeProjectId),
+      get: (id: string) => this.get(id, activeProjectId),
+      create: (input: Record<string, unknown>, callScope: ToolScope) => this.create(input, callScope),
+      listByAgency: (agencyId: string) => this.listByAgency(agencyId, activeProjectId),
+      listByStatus: (status: string) => this.listByStatus(status, activeProjectId),
+      waitForTask: (taskId: string, timeoutSeconds?: number, pollIntervalSeconds?: number) =>
+        this.waitForTask(taskId, timeoutSeconds, pollIntervalSeconds, activeProjectId),
       listComments: (input: Record<string, unknown>, projectId: string | null) => this.listComments(input, projectId),
       postComments: (input: Record<string, unknown>, projectId: string | null, agentId: string | null) => this.postComments(input, projectId, agentId),
     };
   }
 
-  private async list() {
-    return (await this.taskRepository.findAll()).map((task) => this.workspaceMappers.mapTaskSummary(task));
+  private async list(activeProjectId: string | null) {
+    const tasks = await this.taskRepository.findAll();
+    const visible = activeProjectId ? tasks.filter((task) => task.projectId === activeProjectId) : tasks;
+    return visible.map((task) => this.workspaceMappers.mapTaskSummary(task));
   }
 
-  private async get(id: string) {
+  private async get(id: string, activeProjectId: string | null) {
     const task = await this.taskRepository.findById(id);
-    return task ? taskDetail(task) : { error: `Task ${id} not found` };
+    if (!task || (activeProjectId && task.projectId !== activeProjectId)) {
+      return { error: `Task ${id} not found` };
+    }
+    return taskDetail(task);
   }
 
   private async create(input: Record<string, unknown>, scope: ToolScope) {
@@ -85,28 +92,36 @@ export class DotAgentsTaskCapabilityService {
     };
   }
 
-  private async listByAgency(agencyId: string) {
-    return (await this.taskRepository.findByAgencyId(agencyId)).map((task) => this.workspaceMappers.mapTaskSummary(task));
+  private async listByAgency(agencyId: string, activeProjectId: string | null) {
+    const tasks = await this.taskRepository.findByAgencyId(agencyId);
+    const visible = activeProjectId ? tasks.filter((task) => task.projectId === activeProjectId) : tasks;
+    return visible.map((task) => this.workspaceMappers.mapTaskSummary(task));
   }
 
-  private async listByStatus(status: string) {
-    return (await this.taskRepository.findByStatus(status as TaskEntity['status'])).map((task) => this.workspaceMappers.mapTaskSummary(task));
+  private async listByStatus(status: string, activeProjectId: string | null) {
+    const tasks = await this.taskRepository.findByStatus(status as TaskEntity['status']);
+    const visible = activeProjectId ? tasks.filter((task) => task.projectId === activeProjectId) : tasks;
+    return visible.map((task) => this.workspaceMappers.mapTaskSummary(task));
   }
 
-  private async waitForTask(taskId: string, timeoutSeconds = 120, pollIntervalSeconds = 2) {
+  private async waitForTask(taskId: string, timeoutSeconds = 120, pollIntervalSeconds = 2, activeProjectId: string | null = null) {
     const timeoutMs = Math.max(1, Math.min(Math.floor(timeoutSeconds), 600)) * 1000;
     const pollMs = Math.max(1, Math.floor(pollIntervalSeconds)) * 1000;
     const deadline = Date.now() + timeoutMs;
     while (Date.now() <= deadline) {
       const task = await this.taskRepository.findById(taskId);
-      if (!task) return { success: false, error: `Task ${taskId} not found`, code: 'WAIT_FOR_TASK_NOT_FOUND' };
+      if (!task || (activeProjectId && task.projectId !== activeProjectId)) {
+        return { success: false, error: `Task ${taskId} not found`, code: 'WAIT_FOR_TASK_NOT_FOUND' };
+      }
       if (TERMINAL.has(task.status)) return { success: true, entity: 'task', action: 'finished', ...taskDetail(task), timedOut: false };
       const remaining = deadline - Date.now();
       if (remaining <= 0) break;
       await new Promise((resolve) => setTimeout(resolve, Math.min(pollMs, remaining)));
     }
     const task = await this.taskRepository.findById(taskId);
-    if (!task) return { success: false, error: `Task ${taskId} not found`, code: 'WAIT_FOR_TASK_NOT_FOUND' };
+    if (!task || (activeProjectId && task.projectId !== activeProjectId)) {
+      return { success: false, error: `Task ${taskId} not found`, code: 'WAIT_FOR_TASK_NOT_FOUND' };
+    }
     if (TERMINAL.has(task.status)) return { success: true, entity: 'task', action: 'finished', ...taskDetail(task), timedOut: false };
     return { success: true, entity: 'task', action: 'timed_out', ...taskDetail(task), timedOut: true };
   }

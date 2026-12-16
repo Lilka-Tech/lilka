@@ -206,12 +206,7 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
       return <AcpView />;
     case 'models':
       return (
-        <TechnicalContent
-          title="Models"
-          description="Catálogo de referência da instalação (~/.agents) separado em Geração, Decisions, Embeddings e Transcrição. Projetos e hooks escolhem explicitamente deste catálogo."
-          icon="Model"
-          owner={owner}
-        >
+        <TechnicalContent title="Models" description={uiText('console.models.catalogDescription')} icon="Model" owner={owner}>
           <ModelsTab />
         </TechnicalContent>
       );

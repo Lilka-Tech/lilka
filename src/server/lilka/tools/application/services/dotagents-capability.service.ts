@@ -75,6 +75,7 @@ import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/se
 import { provenanceRecordRead } from '@/server/lilka/memories/domain/services/provenance-record-read';
 import { assertProvenanceSourceSnapshot } from '@/server/lilka/memories/domain/services/provenance-source-snapshot';
 import { MemoryProviderArgumentsError, ScopedMemoryMcpGateway } from '@/server/lilka/memories/domain/services/scoped-memory-mcp-gateway.service';
+import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { DeleteModelUseCase } from '@/server/lilka/models/domain/use-cases/delete-model.use-case';
 import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
@@ -117,10 +118,13 @@ import { DeleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/d
 import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
 import { UpdateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/update-trigger.use-case';
 import { CreateTriggerSchema, MutationDeleteTriggerInput, toTriggerResponse, UpdateTriggerSchema } from '@/server/lilka/triggers/inbound/dtos/trigger.dto';
+import { UserConfigFileService } from '@/server/lilka/user-settings/domain/services/user-config-file.service';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
+import { UpdateUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/update-user-settings.use-case';
 import { LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -140,6 +144,7 @@ import { DotAgentsKnowledgeCapabilityService } from './dotagents-knowledge-capab
 import { DotAgentsSubagentCapabilityService } from './dotagents-subagent-capability.service';
 import { DotAgentsTaskCapabilityService } from './dotagents-task-capability.service';
 import { TranscriptionService } from './transcription.service';
+import { WorkBrowserExecuteRunnerService } from './work-browser-execute-runner.service';
 
 /**
  * Stable capability surface exposed to DotAgents bridge tools as
@@ -280,6 +285,9 @@ export class DotAgentsCapabilityService {
     @Optional() private readonly remoteGitBranches?: RemoteGitBranchService,
     @Optional() private readonly localSecretVault?: LocalSecretVaultService,
     @Optional() private readonly dotAgentsHooks?: DotAgentsHookLoaderService,
+    @Optional() private readonly updateUserSettings?: UpdateUserSettingsUseCase,
+    @Optional() private readonly userConfigFile?: UserConfigFileService,
+    @Optional() private readonly workBrowserExecuteRunner?: WorkBrowserExecuteRunnerService,
   ) {}
 
   build(capabilities: string[], scope?: ToolExecutionScope): Record<string, unknown> {
@@ -355,34 +363,132 @@ export class DotAgentsCapabilityService {
       };
     }
     if (granted.has('transcription')) {
+      const resolveProjectRoot = async () =>
+        (await scope?.resolveWorkspaceRoot?.()) ?? (await this.remoteGitBranches?.resolveActiveCheckoutPath(scope)) ?? scope?.workspacePath ?? undefined;
       api.transcription = {
         configuration: () => this.transcription.getConfiguration(),
         models: () => this.transcription.models.list(),
-        transcribeAudio: (input: unknown) => this.transcription.transcribeAudio(input as never),
-        transcribeVideo: (input: unknown) => this.transcription.transcribeVideo(input as never),
+        transcribeAudio: async (input: Record<string, unknown>) =>
+          this.transcription.transcribeAudio({ ...input, projectRoot: await resolveProjectRoot() } as never),
+        transcribeVideo: async (input: Record<string, unknown>) =>
+          this.transcription.transcribeVideo({ ...input, projectRoot: await resolveProjectRoot() } as never),
       };
     }
     if (granted.has('work_browser')) {
       const browser = this.workBrowser;
+      const runner = this.workBrowserExecuteRunner;
+      const resolveWorkspacePath = async (inputPath: string): Promise<{ resolved: string; root: string | undefined }> => {
+        const activeRoot =
+          (await scope?.resolveWorkspaceRoot?.()) ?? (await this.remoteGitBranches?.resolveActiveCheckoutPath(scope)) ?? scope?.workspacePath ?? undefined;
+        if (!activeRoot || isAbsolute(inputPath) || inputPath === '~' || inputPath.startsWith('~/')) {
+          return { resolved: inputPath, root: activeRoot };
+        }
+        return { resolved: resolve(activeRoot, inputPath), root: activeRoot };
+      };
+      const validateRead = async (path: string) => {
+        const { resolved, root } = await resolveWorkspacePath(path);
+        return this.fileValidator.validatePath(resolved, root);
+      };
+      const validateWrite = async (path: string) => {
+        const { resolved, root } = await resolveWorkspacePath(path);
+        return this.fileValidator.validateWritablePath(resolved, root);
+      };
+
       api.work_browser = {
         available: () => browser.isAvailable(),
-        listTabs: (projectId: string) => browser.listTabs(projectId),
-        openTab: (projectId: string, url: string, activate: boolean) => browser.openTab(projectId, url, activate),
+        driverStatus: (projectId: string) => browser.driverStatus(projectId),
+        listTabs: (projectId: string, options?: unknown) => browser.listTabs(projectId, options as never),
+        openTab: (projectId: string, url: string, activateOrOptions?: unknown) => browser.openTab(projectId, url, activateOrOptions as never),
         focusTab: (projectId: string, tabId: string) => browser.focusTab(projectId, tabId),
-        navigate: (projectId: string, url: string, tabId?: string) => browser.navigate(projectId, url, tabId),
+        closeTab: (projectId: string, tabIdOrOptions: unknown) => browser.closeTab(projectId, tabIdOrOptions as never),
+        navigate: (projectId: string, url: string, tabIdOrOptions?: unknown) => browser.navigate(projectId, url, tabIdOrOptions as never),
+        reload: (projectId: string, options?: unknown) => browser.reload(projectId, options as never),
+        goBack: (projectId: string, tabId?: string) => browser.goBack(projectId, tabId),
+        goForward: (projectId: string, tabId?: string) => browser.goForward(projectId, tabId),
         snapshot: (projectId: string, options: unknown) => browser.snapshot(projectId, options as never),
-        screenshot: (projectId: string, options: unknown) => browser.screenshot(projectId, options as never),
-        click: (projectId: string, ref: string, tabId?: string) => browser.click(projectId, ref, tabId),
-        type: (projectId: string, ref: string, text: string, options: unknown) => browser.type(projectId, ref, text, options as never),
+        getHtml: (projectId: string, options?: unknown) => browser.getHtml(projectId, options as never),
+        queryElements: (projectId: string, options?: unknown) => browser.queryElements(projectId, options as never),
+        screenshot: async (projectId: string, options?: Record<string, unknown>) => {
+          const opts = { ...(options ?? {}) };
+          if (typeof opts.savePath === 'string' && opts.savePath.trim()) {
+            opts.savePath = await validateWrite(opts.savePath);
+          }
+          return browser.screenshot(projectId, opts as never);
+        },
+        screenshotDiff: async (projectId: string, options?: Record<string, unknown>) => {
+          const opts = { ...(options ?? {}) };
+          if (typeof opts.baselinePath === 'string' && opts.baselinePath.trim()) {
+            opts.baselinePath = await validateRead(opts.baselinePath);
+          }
+          if (typeof opts.savePath === 'string' && opts.savePath.trim()) {
+            opts.savePath = await validateWrite(opts.savePath);
+          }
+          return browser.screenshotDiff(projectId, opts as never);
+        },
+        printPdf: async (projectId: string, options?: Record<string, unknown>) => {
+          const opts = { ...(options ?? {}) };
+          if (typeof opts.savePath === 'string' && opts.savePath.trim()) {
+            opts.savePath = await validateWrite(opts.savePath);
+          }
+          return browser.printPdf(projectId, opts as never);
+        },
+        click: (projectId: string, refOrOptions: unknown, tabId?: string) => browser.click(projectId, refOrOptions as never, tabId),
+        hover: (projectId: string, options: unknown) => browser.hover(projectId, options as never),
+        type: (projectId: string, refOrOptions: unknown, text?: string, options?: unknown) =>
+          browser.type(projectId, refOrOptions as never, text, options as never),
+        check: (projectId: string, options: unknown) => browser.check(projectId, options as never),
+        drag: (projectId: string, options: unknown) => browser.drag(projectId, options as never),
+        mouse: (projectId: string, options: unknown) => browser.mouse(projectId, options as never),
+        uploadFiles: async (projectId: string, options: Record<string, unknown>) => {
+          const rawFiles = Array.isArray(options?.files) ? (options.files as string[]) : [];
+          const validatedFiles: string[] = [];
+          for (const filePath of rawFiles) {
+            validatedFiles.push(await validateRead(String(filePath)));
+          }
+          return browser.uploadFiles(projectId, { ...(options ?? {}), files: validatedFiles } as never);
+        },
+        handleDialog: (projectId: string, options: unknown) => browser.handleDialog(projectId, options as never),
+        listDownloads: (projectId: string, options?: unknown) => browser.listDownloads(projectId, options as never),
+        pressKey: (projectId: string, key: string, options?: unknown) => browser.pressKey(projectId, key, options as never),
+        scroll: (projectId: string, options?: unknown) => browser.scroll(projectId, options as never),
+        selectOption: (projectId: string, refOrOptions: unknown, options?: unknown) => browser.selectOption(projectId, refOrOptions as never, options as never),
+        waitFor: (projectId: string, options?: unknown) => browser.waitFor(projectId, options as never),
+        emulate: (projectId: string, options: unknown) => browser.emulate(projectId, options as never),
+        networkCapture: (projectId: string, options: unknown) => browser.networkCapture(projectId, options as never),
+        handoff: (projectId: string, options: unknown) => browser.handoff(projectId, options as never),
+        demonstrate: (projectId: string, options: unknown) => browser.demonstrate(projectId, options as never),
+        executeScript: async (projectId: string, options: { code: string; tabId?: string; timeoutMs?: number; abortSignal?: AbortSignal }) => {
+          if (!runner) throw new Error('Work Browser execute runner is unavailable');
+          return runner.run({
+            projectId,
+            code: options.code,
+            tabId: options.tabId,
+            timeoutMs: options.timeoutMs,
+            abortSignal: options.abortSignal,
+            files: { validateRead, validateWrite },
+          });
+        },
         listPageTools: (projectId: string, tabId?: string) => browser.listPageTools(projectId, tabId),
         callPageTool: (projectId: string, name: string, args: Record<string, unknown>, options: unknown) =>
           browser.callPageTool(projectId, name, args, options as never),
+        getProfileInfo: (projectId: string) => browser.getProfileInfo(projectId),
+        getCookies: (projectId: string, options?: unknown) => browser.getCookies(projectId, options as never),
+        setCookie: (projectId: string, cookie: unknown) => browser.setCookie(projectId, cookie as never),
+        deleteCookies: (projectId: string, options?: unknown) => browser.deleteCookies(projectId, options as never),
+        getStorage: (projectId: string, options?: unknown) => browser.getStorage(projectId, options as never),
+        setStorage: (projectId: string, options?: unknown) => browser.setStorage(projectId, options as never),
+        extractAuthTokens: (projectId: string, options?: unknown) => browser.extractAuthTokens(projectId, options as never),
+        sessionFetch: (projectId: string, url: string, options?: unknown) => browser.sessionFetch(projectId, url, options as never),
+        networkRequests: (projectId: string, options?: unknown) => browser.networkRequests(projectId, options as never),
+        consoleLogs: (projectId: string, options?: unknown) => browser.consoleLogs(projectId, options as never),
+        evaluate: (projectId: string, expression: string, options?: unknown) => browser.evaluate(projectId, expression, options as never),
       };
     }
     if (granted.has('background_process')) {
+      const ownerScope = { projectId: scope?.projectId ?? null, conversationId: scope?.conversationId ?? null };
       api.background_process = {
-        check: async (processId: string) => this.backgroundProcesses.getStatus(processId),
-        await: async (processId: string, signal?: AbortSignal) => this.backgroundProcesses.waitForCompletion(processId, signal),
+        check: async (processId: string) => this.backgroundProcesses.getStatus(processId, ownerScope),
+        await: async (processId: string, signal?: AbortSignal) => this.backgroundProcesses.waitForCompletion(processId, signal, undefined, ownerScope),
       };
     }
     if (granted.has('harness')) {
@@ -514,11 +620,23 @@ export class DotAgentsCapabilityService {
         },
         update: async (
           projectId: string,
-          input: { id: string; name?: string; description?: string; entryStepId?: string | null; outputPath?: string; outputFormat?: OutputFormat },
+          input: {
+            id: string;
+            name?: string;
+            description?: string;
+            entryStepId?: string | null;
+            entryStationId?: string | null;
+            outputPath?: string;
+            outputFormat?: OutputFormat;
+          },
         ) => {
           await this.scopedAgency(projectId, input.id);
-          const { id, ...changes } = input;
-          const agency = await this.updateAgency.execute(id as never, changes as never);
+          const { id, entryStationId, ...changes } = input;
+          const normalizedChanges = {
+            ...changes,
+            ...(entryStationId !== undefined && changes.entryStepId === undefined ? { entryStepId: entryStationId } : {}),
+          };
+          const agency = await this.updateAgency.execute(id as never, normalizedChanges as never);
           return { id: agency.id, name: agency.name };
         },
         delete: async (projectId: string, id: string) => {
@@ -529,6 +647,7 @@ export class DotAgentsCapabilityService {
       };
     }
     if (granted.has('user_hooks')) api.user_hooks = this.userHooksCapability();
+    if (granted.has('user_settings')) api.user_settings = this.userSettingsCapability();
     if (granted.has('triggers')) {
       api.triggers = {
         list: async (projectId: string) =>
@@ -608,7 +727,7 @@ export class DotAgentsCapabilityService {
     if (granted.has('subagents')) api.subagents = this.subagentCapability.build(scope);
     if (granted.has('code_mode')) api.code_mode = this.codeModeCapability.build(scope);
     if (granted.has('agents')) api.agents = this.agentCapability.build();
-    if (granted.has('tasks')) api.tasks = this.taskCapability.build();
+    if (granted.has('tasks')) api.tasks = this.taskCapability.build(scope);
     if (granted.has('conversations')) api.conversations = this.conversationCapability.build();
     if (granted.has('knowledge')) api.knowledge = this.knowledgeCapability.build();
     if (granted.has('memory'))
@@ -762,7 +881,7 @@ export class DotAgentsCapabilityService {
       !('agentId' in data && data.agentId) &&
       !('agencyId' in data && data.agencyId)
     )
-      throw new Error('Choose an agentId or agencyId target');
+      throw new Error('Choose an agentId or line target');
     const trigger = await this.createTrigger.execute(data);
     return { id: trigger.id };
   }
@@ -1410,17 +1529,158 @@ export class DotAgentsCapabilityService {
 
   private async scopedAgency(projectId: string, id: string) {
     const agency = await this.queryAgency.execute(id as never);
-    if (!agency || agency.projectId !== projectId) throw new Error('Agency does not belong to the active project');
+    if (!agency || agency.projectId !== projectId) throw new Error('Line does not belong to the active project');
     return agency;
+  }
+
+  private userSettingsCapability(): Record<string, unknown> {
+    return {
+      get: async () => {
+        const settings = await this.defaultUserSettings.execute();
+        const config = await this.userConfigFile?.read().catch(() => null);
+        return {
+          localDisplayName: settings.localDisplayName ?? null,
+          interfaceLanguage: settings.interfaceLanguage,
+          fileViewPreset: settings.fileViewPreset,
+          defaultTemperature: settings.defaultTemperature,
+          defaultTimeout: settings.defaultTimeout,
+          chatTitleEnabled: settings.chatTitleEnabled,
+          taskTitleEnabled: settings.taskTitleEnabled,
+          resumeInterruptedTasks: settings.resumeInterruptedTasks,
+          contextWindowCapTokens: settings.contextWindowCapTokens ?? null,
+          transcriptionModelId: settings.transcriptionModelId ?? null,
+          transcriptionLanguage: settings.transcriptionLanguage ?? null,
+          embeddingModelId: settings.embeddingModelId ?? null,
+          onboardingCompleted: settings.onboardingCompleted,
+          tiers: config?.tiers ?? {},
+        };
+      },
+      update: async (patch: Record<string, unknown>) => {
+        if (!this.updateUserSettings) throw new Error('USER_SETTINGS_UPDATE_UNAVAILABLE');
+        const settings = await this.defaultUserSettings.execute();
+        const allowed: Record<string, unknown> = { id: settings.id };
+        if (typeof patch.localDisplayName === 'string' || patch.localDisplayName === null) {
+          allowed.localDisplayName = typeof patch.localDisplayName === 'string' ? patch.localDisplayName.trim().slice(0, 80) || null : null;
+        }
+        if (typeof patch.interfaceLanguage === 'string' && ['en', 'pt', 'es'].includes(patch.interfaceLanguage)) {
+          allowed.interfaceLanguage = patch.interfaceLanguage;
+        }
+        if (typeof patch.fileViewPreset === 'string' && ['finder', 'code', 'all', 'docs', 'media'].includes(patch.fileViewPreset)) {
+          allowed.fileViewPreset = patch.fileViewPreset;
+        }
+        if (typeof patch.defaultTemperature === 'number' && Number.isFinite(patch.defaultTemperature)) {
+          allowed.defaultTemperature = Math.max(0, Math.min(2, patch.defaultTemperature));
+        }
+        if (typeof patch.defaultTimeout === 'number' && Number.isFinite(patch.defaultTimeout)) {
+          allowed.defaultTimeout = Math.max(5_000, Math.min(600_000, Math.round(patch.defaultTimeout)));
+        }
+        if (typeof patch.chatTitleEnabled === 'boolean') allowed.chatTitleEnabled = patch.chatTitleEnabled;
+        if (typeof patch.taskTitleEnabled === 'boolean') allowed.taskTitleEnabled = patch.taskTitleEnabled;
+        if (typeof patch.resumeInterruptedTasks === 'boolean') allowed.resumeInterruptedTasks = patch.resumeInterruptedTasks;
+        if (patch.contextWindowCapTokens === null || (typeof patch.contextWindowCapTokens === 'number' && Number.isFinite(patch.contextWindowCapTokens))) {
+          allowed.contextWindowCapTokens = patch.contextWindowCapTokens === null ? null : Math.max(4_096, Math.round(patch.contextWindowCapTokens));
+        }
+        if (typeof patch.transcriptionModelId === 'string' || patch.transcriptionModelId === null) {
+          allowed.transcriptionModelId = patch.transcriptionModelId;
+        }
+        if (typeof patch.transcriptionLanguage === 'string' || patch.transcriptionLanguage === null) {
+          allowed.transcriptionLanguage = patch.transcriptionLanguage;
+        }
+        if (typeof patch.embeddingModelId === 'string' || patch.embeddingModelId === null) {
+          allowed.embeddingModelId = patch.embeddingModelId;
+        }
+        if (typeof patch.onboardingCompleted === 'boolean') allowed.onboardingCompleted = patch.onboardingCompleted;
+
+        const updated = await this.updateUserSettings.execute(allowed as never);
+        return {
+          updated: Boolean(updated),
+          localDisplayName: updated?.localDisplayName ?? null,
+          interfaceLanguage: updated?.interfaceLanguage ?? settings.interfaceLanguage,
+          fileViewPreset: updated?.fileViewPreset ?? settings.fileViewPreset,
+          defaultTemperature: updated?.defaultTemperature ?? settings.defaultTemperature,
+          defaultTimeout: updated?.defaultTimeout ?? settings.defaultTimeout,
+          chatTitleEnabled: updated?.chatTitleEnabled ?? settings.chatTitleEnabled,
+          taskTitleEnabled: updated?.taskTitleEnabled ?? settings.taskTitleEnabled,
+          resumeInterruptedTasks: updated?.resumeInterruptedTasks ?? settings.resumeInterruptedTasks,
+          contextWindowCapTokens: updated?.contextWindowCapTokens ?? null,
+          transcriptionModelId: updated?.transcriptionModelId ?? null,
+          transcriptionLanguage: updated?.transcriptionLanguage ?? null,
+          embeddingModelId: updated?.embeddingModelId ?? null,
+          onboardingCompleted: updated?.onboardingCompleted ?? settings.onboardingCompleted,
+        };
+      },
+      setupStatus: async () => {
+        const [settings, providers, models, acpProviders, projects, agents, config] = await Promise.all([
+          this.defaultUserSettings.execute(),
+          this.queryProviders.execute().catch(() => []),
+          this.queryModels.execute().catch(() => []),
+          this.queryAcpProviders.execute().catch(() => []),
+          this.queryProjects.execute().catch(() => []),
+          this.queryAgents.execute().catch(() => []),
+          this.userConfigFile?.read().catch(() => null) ?? Promise.resolve(null),
+        ]);
+        const globalLilkagent = agents.find((candidate) => candidate.name.toLowerCase() === LILKAGENT_NAME.toLowerCase() && !candidate.scopeProjectId);
+        const configuredProviders = providers
+          .filter((provider) => !provider.configurationRequired)
+          .map((provider) => ({ id: provider.id, name: provider.name }));
+        const unconfiguredProviders = providers
+          .filter((provider) => provider.configurationRequired)
+          .map((provider) => ({ id: provider.id, name: provider.name }));
+        return {
+          settings: {
+            interfaceLanguage: settings.interfaceLanguage,
+            localDisplayName: settings.localDisplayName ?? null,
+            fileViewPreset: settings.fileViewPreset,
+            contextWindowCapTokens: settings.contextWindowCapTokens ?? null,
+            transcriptionModelId: settings.transcriptionModelId ?? null,
+            embeddingModelId: settings.embeddingModelId ?? null,
+            chatTitleEnabled: settings.chatTitleEnabled,
+            resumeInterruptedTasks: settings.resumeInterruptedTasks,
+          },
+          tiers: config?.tiers ?? {},
+          providers: {
+            configuredCount: configuredProviders.length,
+            configured: configuredProviders,
+            unconfiguredCount: unconfiguredProviders.length,
+          },
+          models: {
+            total: models.length,
+            generative: models.filter((model) => !model.interactionKind || model.interactionKind === 'generative').length,
+            transcription: models.filter((model) => model.interactionKind === 'transcription').length,
+            embedding: models.filter((model) => model.interactionKind === 'embedding').length,
+          },
+          acpProviders: acpProviders.map((provider) => ({ id: provider.id, name: provider.name, command: provider.command })),
+          projectsCount: projects.length,
+          globalLilkagent: globalLilkagent
+            ? {
+                id: globalLilkagent.id,
+                name: globalLilkagent.name,
+                hasModel: Boolean(globalLilkagent.model?.id || globalLilkagent.executionSequence?.length),
+                modelId: globalLilkagent.model?.id ?? null,
+                executionSequenceCount: globalLilkagent.executionSequence?.length ?? 0,
+                skillCount: (globalLilkagent.toolCallPermissions ?? []).filter((permission) => permission.kind === ToolCallPermissionKind.SKILL).length,
+                toolCount: (globalLilkagent.toolCallPermissions ?? []).filter((permission) => permission.kind === ToolCallPermissionKind.TOOL).length,
+              }
+            : null,
+        };
+      },
+    };
   }
 
   private async delegateToProject(projectId: string, request: string, title?: string): Promise<unknown> {
     const project = await this.projects.findOneBy({ id: projectId as never });
     if (!project) throw new Error('PROJECT_NOT_FOUND');
     const agents = await this.queryAgents.execute();
-    const agent = agents.find((candidate) => candidate.name.toLowerCase() === LILKAGENT_NAME.toLowerCase() && !candidate.scopeProjectId);
+    const projectAgents = agents.filter((candidate) => candidate.scopeProjectId === projectId);
+    const preferredLinkedId = project.linkedAgentIds?.[0] ?? null;
+    const agent =
+      projectAgents.find((candidate) => candidate.name.toLowerCase() === LILKAGENT_NAME.toLowerCase()) ??
+      (preferredLinkedId ? projectAgents.find((candidate) => candidate.id === preferredLinkedId) : undefined) ??
+      projectAgents[0] ??
+      agents.find((candidate) => candidate.name.toLowerCase() === LILKAGENT_NAME.toLowerCase() && !candidate.scopeProjectId);
+    const trimmedRequest = request.trim();
     const draft = this.conversations.create({
-      title: (title ?? request).trim().slice(0, 200),
+      title: (title ?? trimmedRequest).trim().slice(0, 200),
       kind: ConversationKind.AGENT,
       surface: ConversationSurface.CHAT,
       projectId,
@@ -1428,24 +1688,63 @@ export class DotAgentsCapabilityService {
       targetName: agent?.name ?? null,
     } as never) as unknown as ConversationEntity;
     const conversation = await this.conversations.save(draft);
+    if (trimmedRequest && this.dataSource?.isInitialized) {
+      const messageRepo = this.dataSource.getRepository(MessageEntity);
+      await messageRepo
+        .save(
+          messageRepo.create({
+            conversationId: conversation.id,
+            role: MessageRole.USER,
+            content: trimmedRequest,
+            input: trimmedRequest,
+          }),
+        )
+        .catch(() => undefined);
+    }
     return {
       __lilka_render: 'delegation',
       projectId,
       projectName: project.name,
       conversationId: conversation.id,
-      request: request.slice(0, 500),
+      targetAgentId: agent?.id ?? null,
+      targetAgentName: agent?.name ?? null,
+      request: trimmedRequest.slice(0, 500),
       status: 'created',
     };
   }
 
-  private async executeStep(name: string, input: Record<string, unknown>, projectId: string | null): Promise<unknown> {
+  private normalizeStationInput(input: Record<string, unknown>): Record<string, unknown> {
+    const normalized: Record<string, unknown> = { ...input };
+    const aliasPairs: ReadonlyArray<[alias: string, canonical: string]> = [
+      ['lineId', 'agencyId'],
+      ['subLineId', 'subAgencyId'],
+      ['stationId', 'stepId'],
+      ['parentStationId', 'parentStepId'],
+      ['stationKind', 'stepKind'],
+      ['allowedNextStationIds', 'allowedNextStepIds'],
+    ];
+    for (const [alias, canonical] of aliasPairs) {
+      if (Object.hasOwn(normalized, alias)) {
+        if (normalized[canonical] === undefined) {
+          normalized[canonical] = normalized[alias];
+        }
+        delete normalized[alias];
+      }
+    }
+    return normalized;
+  }
+
+  private async executeStep(name: string, rawInput: Record<string, unknown>, projectId: string | null): Promise<unknown> {
+    const input = this.normalizeStationInput(rawInput);
     await this.assertStepOwnership(input, projectId);
     const publicInput = Object.fromEntries(Object.entries(input).filter(([key]) => !key.startsWith('__active')));
-    if (name === 'update_step') UpdateStepSchema.parse(publicInput);
-    if (name === 'create_step') CreateStepSchema.parse(publicInput);
+    if (name === 'update_station' || name === 'update_step') UpdateStepSchema.parse(publicInput);
+    if (name === 'create_station' || name === 'create_step') CreateStepSchema.parse(publicInput);
     switch (name) {
+      case 'list_stations':
       case 'list_steps':
         return (await this.queryStepsByAgency.execute(String(input.agencyId))).map((step) => this.workspaceMappers.mapStepSummary(step));
+      case 'create_station':
       case 'create_step': {
         const step = await this.createStep.execute(publicInput as never);
         return {
@@ -1457,25 +1756,30 @@ export class DotAgentsCapabilityService {
           navigateTo: { panel: 'AGENCY_DETAIL', agencyId: input.agencyId },
         };
       }
+      case 'create_parallel_station':
       case 'create_parallel_step':
         return this.createParallelStep(input);
+      case 'add_parallel_station':
       case 'add_parallel_step':
         return this.addParallelBranch(input);
+      case 'set_station_sub_line':
       case 'set_step_sub_agency': {
         const step = await this.updateStep.execute({ id: String(input.stepId), subAgencyId: String(input.subAgencyId) } as never);
         return { success: true, entity: 'step', action: 'updated', id: step?.id, name: step?.name };
       }
+      case 'update_station':
       case 'update_step': {
         const step = await this.updateStep.execute(publicInput as never);
         return { success: true, entity: 'step', action: 'updated', id: step?.id, name: step?.name };
       }
+      case 'delete_station':
       case 'delete_step': {
         const step = await this.queryStep.execute(String(input.id));
         await this.deleteStep.execute(String(input.id));
         return { success: true, entity: 'step', action: 'deleted', id: input.id, name: step?.name };
       }
       default:
-        throw new Error('Unknown step tool: ' + name);
+        throw new Error('Unknown station tool: ' + name);
     }
   }
 
@@ -1483,17 +1787,17 @@ export class DotAgentsCapabilityService {
     if (!projectId) return;
     const stepId = typeof input.id === 'string' ? input.id : typeof input.stepId === 'string' ? input.stepId : null;
     const ownerStep = stepId ? await this.queryStep.execute(stepId as never) : null;
-    if (stepId && !ownerStep) throw new Error('Step not found');
+    if (stepId && !ownerStep) throw new Error('Station not found');
     const agencyId = ownerStep?.agencyId ?? input.agencyId;
     const agency = ownerStep?.agency ?? (agencyId ? await this.queryAgency.execute(String(agencyId) as never) : null);
-    if (!agency || agency.projectId !== projectId) throw new Error('Step operation denied: agency does not belong to the active project');
+    if (!agency || agency.projectId !== projectId) throw new Error('Station operation denied: line does not belong to the active project');
   }
 
   private async createParallelStep(input: Record<string, unknown>): Promise<unknown> {
     const tasks = Array.isArray(input.parallelTasks)
       ? (input.parallelTasks as Array<{ id?: string; name: string; description: string; agentId: string; maxRetries?: number }>)
       : [];
-    if (tasks.length < 2) throw new Error('A parallel step needs at least two branches.');
+    if (tasks.length < 2) throw new Error('A parallel station needs at least two branches.');
     const parent = await this.createStep.execute({
       agencyId: String(input.agencyId),
       name: typeof input.name === 'string' && input.name.trim() ? input.name.trim() : 'Paralelo',
@@ -1513,8 +1817,8 @@ export class DotAgentsCapabilityService {
   private async addParallelBranch(input: Record<string, unknown>): Promise<unknown> {
     const agentId = typeof input.agentId === 'string' ? input.agentId : undefined;
     const subAgencyId = typeof input.subAgencyId === 'string' ? input.subAgencyId : undefined;
-    if (!agentId && !subAgencyId) throw new Error('Provide agentId or subAgencyId for the parallel branch.');
-    if (agentId && subAgencyId) throw new Error('A parallel branch can use either agentId or subAgencyId, not both.');
+    if (!agentId && !subAgencyId) throw new Error('Provide agentId or subLineId for the parallel branch.');
+    if (agentId && subAgencyId) throw new Error('A parallel branch can use either agentId or subLineId, not both.');
     const step = await this.createStep.execute({
       agencyId: String(input.agencyId),
       name: String(input.name),

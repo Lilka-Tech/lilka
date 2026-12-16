@@ -39,3 +39,35 @@ it('fails explicitly when the SQLite connection is unavailable', async () => {
   await expect(service.ensureLoaded()).rejects.toThrow(/SQLite connection is not available/);
   expect(service.isLoaded()).toBe(false);
 });
+
+it('loads during onApplicationBootstrap and marks non-sqlite drivers loaded without invoking loadExtension', async () => {
+  const ds = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [], synchronize: false }).initialize();
+  databases.push(ds);
+  const service = new SqliteVecExtensionService(ds, logger);
+  await service.onApplicationBootstrap();
+  expect(service.isLoaded()).toBe(true);
+
+  const pgDs = { options: { type: 'postgres' }, driver: {} } as unknown as DataSource;
+  const pgService = new SqliteVecExtensionService(pgDs, logger);
+  await pgService.ensureLoaded();
+  expect(pgService.isLoaded()).toBe(true);
+});
+
+it('fails loudly when loadExtension errors or vec_version returns no value', async () => {
+  const failingLoadDs = {
+    options: { type: 'sqlite' },
+    driver: { databaseConnection: { loadExtension: (_p: string, cb: (err: Error | null) => void) => cb(new Error('missing-so')) } },
+  } as unknown as DataSource;
+  const failingService = new SqliteVecExtensionService(failingLoadDs, logger);
+  await expect(failingService.ensureLoaded()).rejects.toThrow(/failed to load the native vector extension.*missing-so/);
+  expect(failingService.isLoaded()).toBe(false);
+
+  const emptyVersionDs = {
+    options: { type: 'sqlite' },
+    driver: { databaseConnection: { loadExtension: (_p: string, cb: (err: Error | null) => void) => cb(null) } },
+    query: async () => [],
+  } as unknown as DataSource;
+  const emptyService = new SqliteVecExtensionService(emptyVersionDs, logger);
+  await expect(emptyService.ensureLoaded()).rejects.toThrow(/vec_version\(\) returned no value/);
+  expect(emptyService.isLoaded()).toBe(false);
+});

@@ -126,13 +126,13 @@ export function NativeMemoryPanel({ target, editable }: { target: Target; editab
     createFolderMutation.mutate({ ...scopeTarget, relativePath: normalized });
   };
 
-  const rootSubtitle = treeQuery.data?.root ?? (target.scopeType === MemoryStoreScopeType.USER ? '~/.agents/memory' : '.agents/memory');
+  const rootSubtitle = treeQuery.data?.root ?? (target.scopeType === MemoryStoreScopeType.USER ? '~/.agents/memories' : '.agents/memories');
   const entries = treeQuery.data?.entries ?? [];
   const error = treeQuery.error ?? fileQuery.error;
 
   return (
     <EditorialPanel
-      eyebrow="DotAgents · .agents/memory/"
+      eyebrow="DotAgents · .agents/memories/"
       title={target.scopeType === MemoryStoreScopeType.USER ? t('memory.native.private') : t('memory.native.shared')}
       description={<span className={editorialStyles.scopePath}>{rootSubtitle}</span>}
     >
@@ -141,7 +141,7 @@ export function NativeMemoryPanel({ target, editable }: { target: Target; editab
           className="lk-input"
           type="search"
           aria-label={t('memory.native.search')}
-          placeholder="Filtrar arquivos e pastas em .agents/memory/..."
+          placeholder={t('memory.dotagents.filterPlaceholder')}
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
         />
@@ -159,8 +159,8 @@ export function NativeMemoryPanel({ target, editable }: { target: Target; editab
                 <div className="memory-actions">
                   <input
                     className="lk-input"
-                    aria-label="Novo arquivo de memória"
-                    placeholder="pasta/arquivo.md"
+                    aria-label={t('memory.dotagents.newFileAria')}
+                    placeholder={t('memory.dotagents.newFilePlaceholder')}
                     value={newFilePath}
                     disabled={busy}
                     onChange={(event) => setNewFilePath(event.target.value)}
@@ -169,14 +169,14 @@ export function NativeMemoryPanel({ target, editable }: { target: Target; editab
                     }}
                   />
                   <Button size="sm" variant="default" disabled={busy || !newFilePath.trim()} onClick={handleCreateFile}>
-                    <Icon name="File" size="sm" /> Arquivo
+                    <Icon name="File" size="sm" /> {t('dotagents.common.file')}
                   </Button>
                 </div>
                 <div className="memory-actions">
                   <input
                     className="lk-input"
-                    aria-label="Nova pasta de memória"
-                    placeholder="nova-pasta/subpasta"
+                    aria-label={t('memory.dotagents.newFolderAria')}
+                    placeholder={t('memory.dotagents.newFolderPlaceholder')}
                     value={newFolderPath}
                     disabled={busy}
                     onChange={(event) => setNewFolderPath(event.target.value)}
@@ -185,7 +185,7 @@ export function NativeMemoryPanel({ target, editable }: { target: Target; editab
                     }}
                   />
                   <Button size="sm" variant="ghost" disabled={busy || !newFolderPath.trim()} onClick={handleCreateFolder}>
-                    <Icon name="Folder" size="sm" /> Pasta
+                    <Icon name="Folder" size="sm" /> {t('history.controls.kind.folder')}
                   </Button>
                 </div>
               </Grid>
@@ -197,8 +197,8 @@ export function NativeMemoryPanel({ target, editable }: { target: Target; editab
               <EmptyState
                 icon="File"
                 density="inline"
-                title="Selecione um arquivo em .agents/memory/"
-                description="Navegue pelas pastas e arquivos à esquerda ou crie um novo arquivo para editar diretamente no disco. A injeção e a extração de memórias são configuradas nos Hooks."
+                title={t('memory.dotagents.selectFileTitle')}
+                description={t('memory.dotagents.selectFileDescription')}
               />
             ) : (
               <>
@@ -210,7 +210,10 @@ export function NativeMemoryPanel({ target, editable }: { target: Target; editab
                 ) : (
                   <>
                     {!fileQuery.data && !fileQuery.isError ? (
-                      <InlineStatus compact>Arquivo novo — salve para gravar em .agents/memory/{selectedPath}.</InlineStatus>
+                      <InlineStatus compact>
+                        {t('memory.dotagents.newFileUnsavedHint')}
+                        {selectedPath}.
+                      </InlineStatus>
                     ) : null}
                     <textarea
                       className="lk-input"

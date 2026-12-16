@@ -12,7 +12,8 @@ import {
   parseMemoryPolicyConfig,
   serializeMemoryPolicyConfig,
 } from '@/server/shared/dotagents/dotagents-memory.schema';
-import { DOTAGENTS_DIR } from '@/server/shared/dotagents/dotagents-slug';
+import { migrateDotAgentsPluralDirs } from '@/server/shared/dotagents/dotagents-plural-migration';
+import { DOTAGENTS_DIR, DOTAGENTS_LAYOUT } from '@/server/shared/dotagents/dotagents-slug';
 import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
 
 export interface DotAgentsMemoryRoot {
@@ -40,19 +41,21 @@ export class DotAgentsMemoryScopeService {
 
   /** Technical precedence: subproject, project, user. */
   async rootsForProject(project: Pick<ProjectEntity, 'localFolderPath' | 'harnessRepositoryPath' | 'subprojects'>): Promise<DotAgentsMemoryRoot[]> {
-    // nestjs-doctor-ignore-next-line architecture/no-manual-instantiation
-    const resolved = await new PortableRootResolver().resolveForProject(project);
     const roots: DotAgentsMemoryRoot[] = [];
     const workspace = project.localFolderPath?.trim();
-    if (workspace && isAbsolute(workspace)) {
-      for (const subproject of project.subprojects ?? []) {
-        const candidate = resolve(workspace, subproject.path);
-        const relativePath = relative(resolve(workspace), candidate);
-        if (!relativePath || relativePath.startsWith('..') || isAbsolute(relativePath)) continue;
-        roots.push({ scope: 'subproject', root: join(candidate, DOTAGENTS_DIR) });
+    if (workspace) {
+      // nestjs-doctor-ignore-next-line architecture/no-manual-instantiation
+      const resolved = await new PortableRootResolver().resolveForProject(project);
+      if (isAbsolute(workspace)) {
+        for (const subproject of project.subprojects ?? []) {
+          const candidate = resolve(workspace, subproject.path);
+          const relativePath = relative(resolve(workspace), candidate);
+          if (!relativePath || relativePath.startsWith('..') || isAbsolute(relativePath)) continue;
+          roots.push({ scope: 'subproject', root: join(candidate, DOTAGENTS_DIR) });
+        }
       }
+      roots.push({ scope: 'project', root: resolved.root });
     }
-    roots.push({ scope: 'project', root: resolved.root });
     roots.push({ scope: 'user', root: this.userRoot() });
     return roots;
   }
@@ -73,7 +76,8 @@ export class DotAgentsMemoryScopeService {
     const sources: DotAgentsMemorySource[] = [];
     let merged: Record<string, unknown> = {};
     for (const entry of [...ordered].reverse()) {
-      const path = join(entry.root, 'memory', 'config.yaml');
+      await migrateDotAgentsPluralDirs(entry.root);
+      const path = join(entry.root, DOTAGENTS_LAYOUT.memoryConfigFile);
       const source = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
         if (error.code === 'ENOENT') return null;
         throw error;
@@ -86,7 +90,8 @@ export class DotAgentsMemoryScopeService {
   }
 
   async readPolicy(scopeRoot: string): Promise<MemoryPolicyConfig> {
-    const source = await readFile(join(scopeRoot, 'memory', 'config.yaml'), 'utf8').catch((error: NodeJS.ErrnoException) => {
+    await migrateDotAgentsPluralDirs(scopeRoot);
+    const source = await readFile(join(scopeRoot, DOTAGENTS_LAYOUT.memoryConfigFile), 'utf8').catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return null;
       throw error;
     });
@@ -94,7 +99,8 @@ export class DotAgentsMemoryScopeService {
   }
 
   async writePolicy(scopeRoot: string, config: MemoryPolicyConfig): Promise<string> {
-    const path = join(scopeRoot, 'memory', 'config.yaml');
+    await migrateDotAgentsPluralDirs(scopeRoot);
+    const path = join(scopeRoot, DOTAGENTS_LAYOUT.memoryConfigFile);
     await mkdir(dirname(path), { recursive: true });
     const temporary = `${path}.${process.pid}.tmp`;
     await writeFile(temporary, serializeMemoryPolicyConfig(config), 'utf8');

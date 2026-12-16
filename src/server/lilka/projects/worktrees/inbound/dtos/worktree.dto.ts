@@ -65,7 +65,12 @@ export const CreateProjectWorktreeInputSchema = z.object({
   /** Optional branch name for the new worktree. When omitted, one is derived from the base branch. */
   branchName: z.string().min(1).optional(),
 });
-export const BranchComparisonSchema = z.object({ baseBranch: z.string().min(1), headBranch: z.string().min(1) });
+export const BranchComparisonSchema = z.object({
+  baseBranch: z.string().min(1),
+  headBranch: z.string().min(1),
+  mode: z.enum(['direct', 'merge-base']).optional(),
+  includeWorkingTree: z.boolean().optional(),
+});
 export const QueryWorkspaceChangesInputSchema = z.object({
   comparison: BranchComparisonSchema.optional(),
   projectId: UuidSchema,

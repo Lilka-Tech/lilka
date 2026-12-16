@@ -61,12 +61,35 @@ export interface RemoteGitBranchServiceOptions {
   allowFileRemotes?: boolean;
 }
 
+const SAFE_SUBPROCESS_ENV_KEYS = [
+  'PATH',
+  'HOME',
+  'USER',
+  'LOGNAME',
+  'SHELL',
+  'LANG',
+  'TMPDIR',
+  'TEMP',
+  'TMP',
+  'TZ',
+  'TERM',
+  'SSH_AUTH_SOCK',
+  'SSH_AGENT_PID',
+  'SYSTEMROOT',
+  'COMSPEC',
+  'PATHEXT',
+] as const;
+
 function gitEnv(): NodeJS.ProcessEnv {
-  return {
-    ...process.env,
+  const sanitized: NodeJS.ProcessEnv = {
     GIT_TERMINAL_PROMPT: '0',
     LC_ALL: 'C',
   };
+  for (const key of SAFE_SUBPROCESS_ENV_KEYS) {
+    const value = process.env[key];
+    if (value !== undefined) sanitized[key] = value;
+  }
+  return sanitized;
 }
 
 function normalizePosixRelative(value: string): string {

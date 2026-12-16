@@ -8,7 +8,13 @@ export interface HarnessCategoryConfig {
   icon: string;
 }
 
-export const HARNESS_CATEGORIES: HarnessCategoryConfig[] = [{ id: 'resources', label: uiText('components.resources.fb7f24'), icon: 'Layers' }];
+export const HARNESS_CATEGORIES: HarnessCategoryConfig[] = [
+  {
+    id: 'resources',
+    label: uiText('components.resources.fb7f24'),
+    icon: 'Layers',
+  },
+];
 
 export interface HarnessSectionDef {
   id: string;
@@ -19,6 +25,8 @@ export interface HarnessSectionDef {
   path: string;
   /** Where this resource lives inside the project's portable `.agents/` root. */
   sourcePath?: string;
+  /** Sidebar placement; non-countable settings items pin to the bottom footer. */
+  placement?: 'main' | 'bottom';
 }
 
 export const HARNESS_SECTIONS: HarnessSectionDef[] = [
@@ -38,7 +46,14 @@ export const HARNESS_SECTIONS: HarnessSectionDef[] = [
     path: 'resources/lines',
     sourcePath: '.agents/lines/',
   },
-  { id: 'tasks', label: uiText('projects.tasks.and.runs.1c0514'), icon: 'Check', category: 'resources', path: 'resources/tasks', sourcePath: '.agents/tasks/' },
+  {
+    id: 'tasks',
+    label: uiText('projects.tasks.and.runs.1c0514'),
+    icon: 'Check',
+    category: 'resources',
+    path: 'resources/tasks',
+    sourcePath: '.agents/tasks/',
+  },
   {
     id: 'conversations',
     label: uiText('components.conversations.86d0e6'),
@@ -61,9 +76,16 @@ export const HARNESS_SECTIONS: HarnessSectionDef[] = [
     icon: 'Brain',
     category: 'resources',
     path: 'resources/memories',
-    sourcePath: '.agents/memory/',
+    sourcePath: '.agents/memories/',
   },
-  { id: 'skills', label: 'Skills', icon: 'Sparkles', category: 'resources', path: 'resources/skills', sourcePath: '.agents/skills/' },
+  {
+    id: 'skills',
+    label: 'Skills',
+    icon: 'Sparkles',
+    category: 'resources',
+    path: 'resources/skills',
+    sourcePath: '.agents/skills/',
+  },
   {
     id: 'hooks',
     label: uiText('hooks.dotagents.title'),
@@ -72,8 +94,22 @@ export const HARNESS_SECTIONS: HarnessSectionDef[] = [
     path: 'resources/hooks',
     sourcePath: '.agents/hooks/',
   },
-  { id: 'tools', label: 'Tools', icon: 'Tool', category: 'resources', path: 'resources/tools', sourcePath: '.agents/tools/' },
-  { id: 'knowledge', label: 'Knowledge', icon: 'Sparkles', category: 'resources', path: 'resources/knowledge', sourcePath: '.agents/knowledge/' },
+  {
+    id: 'tools',
+    label: 'Tools',
+    icon: 'Tool',
+    category: 'resources',
+    path: 'resources/tools',
+    sourcePath: '.agents/tools/',
+  },
+  {
+    id: 'knowledge',
+    label: 'Knowledge',
+    icon: 'Sparkles',
+    category: 'resources',
+    path: 'resources/knowledge',
+    sourcePath: '.agents/knowledges/',
+  },
   {
     id: 'secrets',
     label: uiText('secrets.harness.section.label.2b7e51'),
@@ -90,7 +126,14 @@ export const HARNESS_SECTIONS: HarnessSectionDef[] = [
     path: 'resources/recordings',
     sourcePath: '.agents/recordings/',
   },
-  { id: 'triggers', label: 'Triggers', icon: 'Zap', category: 'resources', path: 'resources/triggers', sourcePath: '.agents/triggers/' },
+  {
+    id: 'triggers',
+    label: 'Triggers',
+    icon: 'Zap',
+    category: 'resources',
+    path: 'resources/triggers',
+    sourcePath: '.agents/triggers/',
+  },
   {
     id: 'improvements',
     label: uiText('components.improvements.944ffb'),
@@ -99,7 +142,22 @@ export const HARNESS_SECTIONS: HarnessSectionDef[] = [
     path: 'resources/improvements',
     sourcePath: '.agents/improvements/',
   },
-  { id: 'general', label: uiText('chat.settings.cfe85a'), icon: 'Settings', category: 'resources', path: 'resources/general', sourcePath: '.agents/' },
+  {
+    id: 'browser',
+    label: uiText('browser.profile.sectionLabel'),
+    icon: 'Web',
+    category: 'resources',
+    path: 'resources/browser',
+  },
+  {
+    id: 'general',
+    label: uiText('chat.settings.cfe85a'),
+    icon: 'Settings',
+    category: 'resources',
+    path: 'resources/general',
+    sourcePath: '.agents/',
+    placement: 'bottom',
+  },
 ];
 
 const MASTER_DETAIL_SECTION_IDS = new Set(['agents', 'lines', 'commands', 'tools', 'hooks', 'skills', 'knowledge']);

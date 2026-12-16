@@ -3,6 +3,8 @@ import {
   appendNarrativeText,
   compactStreamPartsForRead,
   filterRedundantToolInputDeltas,
+  isEphemeralStreamPartType,
+  isNonJournaledStreamPartType,
   mergePersistableStreamParts,
   mergeReasoningStreamParts,
   mergeTextStreamParts,
@@ -75,6 +77,25 @@ describe('stream-part-coalescence', () => {
       { type: 'tool-call', toolCallId: '1', toolName: 'Read', input: { path: 'a.ts' } },
     ]);
     expect(filtered.map((part) => part.type)).toEqual(['tool-call']);
+  });
+
+  test('identifies ephemeral and non-journaled stream part types accurately', () => {
+    expect(isEphemeralStreamPartType('acp-commands')).toBe(true);
+    expect(isNonJournaledStreamPartType('acp-commands')).toBe(true);
+    expect(isNonJournaledStreamPartType('context-usage')).toBe(true);
+    expect(isNonJournaledStreamPartType('finish')).toBe(true);
+    // Compaction lifecycle events remain ephemeral for message streamParts while still journaling trace events.
+    expect(isEphemeralStreamPartType('context-compaction-started')).toBe(true);
+    expect(isNonJournaledStreamPartType('context-compaction-started')).toBe(false);
+    expect(isEphemeralStreamPartType('text-delta')).toBe(false);
+    expect(isNonJournaledStreamPartType('tool-call')).toBe(false);
+    expect(
+      mergePersistableStreamParts([
+        { type: 'acp-commands', commands: [{ name: 'plan', description: 'Plan' }] },
+        { type: 'text-delta', text: 'hello' },
+        { type: 'finish', finishReason: 'stop' },
+      ]),
+    ).toEqual([{ type: 'text-delta', text: 'hello' }]);
   });
 
   test('compactStreamPartsForRead coalesces historical text and tool-input noise', () => {

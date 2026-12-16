@@ -1,22 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
 import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
 
-const source = readFileSync(
-  new URL('../../../../../../../../src/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case.ts', import.meta.url),
-  'utf8',
-);
-
 describe('GenerateTaskStepMessageUseCase', () => {
-  it('does not read the removed project memory-injection flag', () => {
-    expect(source.includes('injectMemoryContext')).toBe(false);
-  });
-
-  it('does not retain a dedicated memory-injection decision method', () => {
-    expect(source.includes('shouldInjectMemoryContext')).toBe(false);
-  });
-
   describe('workflow_transition domain (D6)', () => {
     const catalog = [
       { id: 'step-review', name: 'Review' },

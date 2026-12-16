@@ -304,3 +304,20 @@ it('preserves the visible draft and attachments when no executor is configured',
   expect(container.querySelector('a[href*="section=providers"]')).not.toBeNull();
   readiness = 'configured';
 });
+
+it('suppresses the rectangular textarea focus outline and scopes transparent textarea reset to the composer input', async () => {
+  const { readFileSync } = await import('node:fs');
+  const path = await import('node:path');
+  await act(async () => root.render(<ChatComposer onSend={async () => {}} />));
+  const composerInput = container.querySelector('textarea[data-composer-input="true"]');
+  expect(composerInput).not.toBeNull();
+
+  const clientRoot = path.resolve(import.meta.dir, '../../../../../../src/client/lilka');
+  const moduleCss = readFileSync(path.join(clientRoot, 'features/chat/components/ChatComposer/ChatComposer.module.css'), 'utf8');
+  const globalsCss = readFileSync(path.join(clientRoot, 'globals.css'), 'utf8');
+
+  expect(moduleCss).toMatch(/\.composerTextarea:focus,\s*\.composerTextarea:focus-visible\s*\{[^}]*outline:\s*none;/);
+  expect(moduleCss).toMatch(/\.composerShell:focus-within\s*\{[^}]*border-color:/);
+  expect(globalsCss).toContain('.lk-chat-composer textarea[data-composer-input="true"]');
+  expect(globalsCss).not.toMatch(/\.lk-chat-composer textarea\s*\{/);
+});

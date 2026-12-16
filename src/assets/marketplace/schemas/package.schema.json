@@ -34,7 +34,7 @@
     "type": {
       "enum": [
         "agent",
-        "agency",
+        "line",
         "skill",
         "theme",
         "iconTheme",

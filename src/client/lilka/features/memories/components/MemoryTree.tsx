@@ -65,7 +65,9 @@ export function MemoryTree({
                 <span>{node.name}</span>
                 <span className="memory-tree-folder-count">{fileCount}</span>
               </summary>
-              <div className="memory-tree-children">{children.length > 0 ? renderNodes(children) : <div className="memory-tree-empty">Pasta vazia</div>}</div>
+              <div className="memory-tree-children">
+                {children.length > 0 ? renderNodes(children) : <div className="memory-tree-empty">{t('memory.dotagents.emptyFolder')}</div>}
+              </div>
             </details>
           );
         }
@@ -91,7 +93,7 @@ export function MemoryTree({
   return (
     <nav className="memory-tree" aria-label={t('memory.native.navigation')}>
       {visible.length === 0 ? (
-        <div className="memory-tree-empty">{searchQuery.trim() ? 'Nenhum arquivo ou pasta encontrado.' : 'Nenhum arquivo em .agents/memory/ ainda.'}</div>
+        <div className="memory-tree-empty">{searchQuery.trim() ? 'Nenhum arquivo ou pasta encontrado.' : 'Nenhum arquivo em .agents/memories/ ainda.'}</div>
       ) : (
         renderNodes(visible)
       )}

@@ -89,7 +89,7 @@ export const ImportMarketplacePackageInputSchema = z.object({
 export const ImportMarketplacePackageOutputSchema = z.object({
   migration: z.string().optional(),
   success: z.boolean(),
-  type: z.enum(['agent', 'agency']),
+  type: z.enum(['agent', 'line']),
   agentId: UuidSchema.optional(),
   agencyId: UuidSchema.optional(),
   agentIds: z.array(UuidSchema),

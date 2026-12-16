@@ -13,9 +13,12 @@ import {
   DotAgentsSdkSyncService,
   importDotAgentsModule,
   invalidateDotAgentsPackModules,
+  isProjectDotAgentsSourceTrusted,
   isValidDotAgentsSlug,
   parseAgentMarkdown,
   parseDotAgentsBackendEntry,
+  parseStaticDotAgentsHookMetadata,
+  recordTrustedDotAgentsDigest,
   registerDotAgentsModuleResolver,
   serializeAgentMarkdown,
   toDotAgentsSlug,
@@ -231,7 +234,8 @@ export class DotAgentsHookLoaderService {
     this.assertSlug(input.slug, 'hook');
     const root = await this.rootFor(input.scope, input.projectId);
     if (input.scope === 'project') {
-      await this.sdkSync?.ensureProjectTsconfig(root, this.userRoot());
+      await this.sdkSync?.syncUserSdk(this.userRoot());
+      await this.sdkSync?.cleanupLegacyAgentsSdkArtifacts(root);
     } else {
       await this.sdkSync?.syncUserSdk(root);
     }
@@ -423,7 +427,8 @@ export default defineHookPack({
     this.assertPackSlug(input.packSlug);
     const root = await this.rootFor(input.scope, input.projectId);
     if (input.scope === 'project') {
-      await this.sdkSync?.ensureProjectTsconfig(root, this.userRoot());
+      await this.sdkSync?.syncUserSdk(this.userRoot());
+      await this.sdkSync?.cleanupLegacyAgentsSdkArtifacts(root);
     } else {
       await this.sdkSync?.syncUserSdk(root);
     }
@@ -463,7 +468,8 @@ export default defineHookPack({
     }
     const root = await this.rootFor(input.scope, input.projectId);
     if (input.scope === 'project') {
-      await this.sdkSync?.ensureProjectTsconfig(root, this.userRoot());
+      await this.sdkSync?.syncUserSdk(this.userRoot());
+      await this.sdkSync?.cleanupLegacyAgentsSdkArtifacts(root);
     } else {
       await this.sdkSync?.syncUserSdk(root);
     }
@@ -645,7 +651,8 @@ export default defineHookPack({
       throw new NotFoundException(`GLOBAL_HOOK_PACK_NOT_FOUND:${input.packSlug}`);
     }
     const projectRoot = await this.rootFor('project', input.projectId);
-    await this.sdkSync?.ensureProjectTsconfig(projectRoot, this.userRoot());
+    await this.sdkSync?.syncUserSdk(this.userRoot());
+    await this.sdkSync?.cleanupLegacyAgentsSdkArtifacts(projectRoot);
     const targetPackDir = join(projectRoot, DOTAGENTS_LAYOUT.hooksDir, input.packSlug);
     await copyHookDirectoryFiles(globalPackDir, targetPackDir, true);
     invalidateDotAgentsPackModules();
@@ -662,7 +669,8 @@ export default defineHookPack({
    */
   async cloneAllGlobalHooksToProject(input: { projectId: string; overwriteExisting?: boolean }): Promise<{ packs: number; files: number }> {
     const projectRoot = await this.rootFor('project', input.projectId);
-    await this.sdkSync?.ensureProjectTsconfig(projectRoot, this.userRoot());
+    await this.sdkSync?.syncUserSdk(this.userRoot());
+    await this.sdkSync?.cleanupLegacyAgentsSdkArtifacts(projectRoot);
     const result = await cloneGlobalHooksDirectory(this.userRoot(), projectRoot, { overwriteExisting: input.overwriteExisting });
     if (result.files > 0) invalidateDotAgentsPackModules();
     return result;
@@ -921,6 +929,7 @@ export default defineHookPack({
     for (const { scope, root } of roots) {
       const scanned = await this.scanPacks(root, scope, scope === 'project' ? projectId : null);
       for (const packItem of scanned) {
+        if (packItem.definition?.trusted === false) continue;
         const mod = await importDotAgentsModule<{ default?: unknown }>(packItem.absolutePath).catch(() => null);
         if (!mod || !isDefinedHookPack(mod.default)) continue;
         packs.set(packItem.slug, {
@@ -963,6 +972,7 @@ export default defineHookPack({
     for (const { scope, root } of roots) {
       const scanned = await this.scan(root, scope, scope === 'project' ? projectId : null);
       for (const hookItem of scanned.hooks) {
+        if (hookItem.definition?.trusted === false) continue;
         const mod = await importDotAgentsModule<{ default?: unknown }>(hookItem.absolutePath).catch(() => null);
         if (!mod || !isDefinedHook(mod.default)) continue;
         hooks.set(hookItem.ref, {
@@ -1009,6 +1019,9 @@ export default defineHookPack({
    * Any loose `.ts` file directly inside `.agents/hooks/` is intentionally ignored.
    */
   private async scan(root: string, scope: DotAgentsHookScope, projectId: string | null): Promise<ScopedDotAgentsHooks> {
+    if (scope === 'project') {
+      await this.sdkSync?.cleanupLegacyAgentsSdkArtifacts(root).catch(() => undefined);
+    }
     const hooksDirectory = join(root, DOTAGENTS_LAYOUT.hooksDir);
     const entries = await readdir(hooksDirectory, {
       withFileTypes: true,
@@ -1043,6 +1056,33 @@ export default defineHookPack({
   ): Promise<ScopedDotAgentsHook | null> {
     const source = await readFile(absolutePath, 'utf8').catch(() => null);
     if (!source) return null;
+    const slug = basename(absolutePath).replace(TS_FILE, '');
+    const relativePath = join(DOTAGENTS_DIR, DOTAGENTS_LAYOUT.hooksDir, folderEvent, basename(absolutePath));
+    const { linkKind, linkedFrom } = detectLinkMetadata(source);
+    if (scope === 'project' && projectId && !strictMismatch) {
+      const project = await this.projectTrustState(projectId);
+      const trust = await isProjectDotAgentsSourceTrusted({ projectId, project, relativePath, source, linkKind });
+      if (!trust.trusted) {
+        const staticMeta = parseStaticDotAgentsHookMetadata(source, slug, folderEvent, trust.digest);
+        if (!staticMeta) return null;
+        return {
+          slug,
+          event: folderEvent,
+          ref: `${folderEvent}/${slug}`,
+          scope,
+          projectId,
+          scopeRoot: root,
+          relativePath,
+          absolutePath,
+          overridesGlobal: false,
+          overriddenByProject: false,
+          linkKind,
+          linkedFrom,
+          definition: staticMeta as unknown as Record<string, unknown>,
+          source,
+        };
+      }
+    }
     const mod = await importDotAgentsModule<{ default?: unknown }>(absolutePath).catch(() => null);
     if (!mod || !isDefinedHook(mod.default)) return null;
     const defined = mod.default;
@@ -1054,8 +1094,9 @@ export default defineHookPack({
       }
       return null;
     }
-    const slug = basename(absolutePath).replace(TS_FILE, '');
-    const { linkKind, linkedFrom } = detectLinkMetadata(source);
+    if (scope === 'project' && projectId && strictMismatch) {
+      await recordTrustedDotAgentsDigest(projectId, relativePath, source);
+    }
     return {
       slug,
       event: folderEvent,
@@ -1063,7 +1104,7 @@ export default defineHookPack({
       scope,
       projectId,
       scopeRoot: root,
-      relativePath: join(DOTAGENTS_DIR, DOTAGENTS_LAYOUT.hooksDir, folderEvent, basename(absolutePath)),
+      relativePath,
       absolutePath,
       overridesGlobal: false,
       overriddenByProject: false,
@@ -1074,7 +1115,24 @@ export default defineHookPack({
     };
   }
 
+  private async projectTrustState(projectId: string | null): Promise<{ harnessSharingEnabled?: boolean | null; harnessAdoptionStatus?: string | null } | null> {
+    if (!projectId || !this.dataSource) return null;
+    const project = await this.dataSource
+      .getRepository(ProjectEntity)
+      .findOneBy({ id: projectId as never })
+      .catch(() => null);
+    return project
+      ? {
+          harnessSharingEnabled: project.harnessSharingEnabled,
+          harnessAdoptionStatus: project.harnessAdoptionStatus,
+        }
+      : null;
+  }
+
   private async scanPacks(root: string, scope: DotAgentsHookScope, projectId: string | null): Promise<ScopedDotAgentsHookPack[]> {
+    if (scope === 'project') {
+      await this.sdkSync?.cleanupLegacyAgentsSdkArtifacts(root).catch(() => undefined);
+    }
     const hooksDirectory = join(root, DOTAGENTS_LAYOUT.hooksDir);
     const entries = await readdir(hooksDirectory, {
       withFileTypes: true,
@@ -1101,10 +1159,40 @@ export default defineHookPack({
   ): Promise<ScopedDotAgentsHookPack | null> {
     const source = await readFile(absolutePath, 'utf8').catch(() => null);
     if (!source) return null;
+    const relativePath = join(DOTAGENTS_DIR, DOTAGENTS_LAYOUT.hooksDir, packSlug, 'index.ts');
+    const { linkKind, linkedFrom } = detectLinkMetadata(source);
+    if (scope === 'project' && projectId) {
+      const project = await this.projectTrustState(projectId);
+      const trust = await isProjectDotAgentsSourceTrusted({ projectId, project, relativePath, source, linkKind });
+      if (!trust.trusted) {
+        return {
+          slug: packSlug,
+          scope,
+          projectId,
+          scopeRoot: root,
+          relativePath,
+          absolutePath,
+          overridesGlobal: false,
+          overriddenByProject: false,
+          linkKind,
+          linkedFrom,
+          definition: {
+            name: packSlug,
+            description: 'Untrusted project hook pack (awaiting trust approval)',
+            version: '1.0.0',
+            tags: [],
+            enabled: false,
+            trusted: false,
+            trustDigest: trust.digest,
+          },
+          source,
+          hooks: [],
+        };
+      }
+    }
     const mod = await importDotAgentsModule<{ default?: unknown }>(absolutePath).catch(() => null);
     if (!mod || !isDefinedHookPack(mod.default)) return null;
     const defined = mod.default;
-    const { linkKind, linkedFrom } = detectLinkMetadata(source);
 
     const directory = dirname(absolutePath);
     const dirEntries = await readdir(directory, { withFileTypes: true }).catch(() => []);

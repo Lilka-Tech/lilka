@@ -57,17 +57,36 @@ export interface DotAgentsTranscriptionCapability {
 }
 
 export interface DotAgentsWorkBrowserCapability {
-  available(): Promise<boolean>;
+  available(): boolean | Promise<boolean>;
   listTabs(projectId: string): Promise<unknown>;
   openTab(projectId: string, url: string, activate: boolean): Promise<unknown>;
   focusTab(projectId: string, tabId: string): Promise<unknown>;
+  closeTab(projectId: string, tabId: string): Promise<unknown>;
   navigate(projectId: string, url: string, tabId?: string): Promise<unknown>;
+  reload(projectId: string, options?: unknown): Promise<unknown>;
+  goBack(projectId: string, tabId?: string): Promise<unknown>;
+  goForward(projectId: string, tabId?: string): Promise<unknown>;
   snapshot(projectId: string, options: unknown): Promise<unknown>;
   screenshot(projectId: string, options: unknown): Promise<unknown>;
   click(projectId: string, ref: string, tabId?: string): Promise<unknown>;
   type(projectId: string, ref: string, text: string, options: unknown): Promise<unknown>;
+  pressKey(projectId: string, key: string, options?: unknown): Promise<unknown>;
+  scroll(projectId: string, options?: unknown): Promise<unknown>;
+  selectOption(projectId: string, ref: string, options?: unknown): Promise<unknown>;
+  waitFor(projectId: string, options?: unknown): Promise<unknown>;
   listPageTools(projectId: string, tabId?: string): Promise<unknown>;
   callPageTool(projectId: string, name: string, args: Record<string, unknown>, options: unknown): Promise<unknown>;
+  getProfileInfo(projectId: string): Promise<unknown>;
+  getCookies(projectId: string, options?: unknown): Promise<unknown>;
+  setCookie(projectId: string, cookie: unknown): Promise<unknown>;
+  deleteCookies(projectId: string, options?: unknown): Promise<unknown>;
+  getStorage(projectId: string, options?: unknown): Promise<unknown>;
+  setStorage(projectId: string, options?: unknown): Promise<unknown>;
+  extractAuthTokens(projectId: string, options?: unknown): Promise<unknown>;
+  sessionFetch(projectId: string, url: string, options?: unknown): Promise<unknown>;
+  networkRequests(projectId: string, options?: unknown): Promise<unknown>;
+  consoleLogs(projectId: string, options?: unknown): Promise<unknown>;
+  evaluate(projectId: string, expression: string, options?: unknown): Promise<unknown>;
 }
 
 export interface DotAgentsBackgroundProcessCapability {
@@ -130,6 +149,11 @@ export interface DotAgentsHostCapabilityMap {
   steps: DotAgentsGenericCapability;
   delegation: DotAgentsGenericCapability;
   user_hooks: DotAgentsGenericCapability;
+  user_settings: {
+    get(): Promise<unknown>;
+    update(patch: Record<string, unknown>): Promise<unknown>;
+    setupStatus(): Promise<unknown>;
+  };
   hooks: DotAgentsGenericCapability;
   memory_engine: DotAgentsGenericCapability;
   goals: DotAgentsGenericCapability;
@@ -139,6 +163,8 @@ export interface DotAgentsHostCapabilityMap {
   skills_admin: DotAgentsGenericCapability;
   mcps: DotAgentsGenericCapability;
   schedule: DotAgentsGenericCapability;
+  secrets_status: DotAgentsGenericCapability;
+  hook_packs: DotAgentsGenericCapability;
 }
 
 export type DotAgentsHostCapabilityName = keyof DotAgentsHostCapabilityMap;

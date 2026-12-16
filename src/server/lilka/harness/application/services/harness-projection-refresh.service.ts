@@ -20,6 +20,7 @@ import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/p
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { LocalBootstrapState } from '@/server/shared/database/local-bootstrap-state.service';
+import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents';
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -336,6 +337,10 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     return Boolean(backoff && !backoff.fingerprint && backoff.until > now && backoff.mutationVersion === mutationVersion);
   }
 
+  async recordProjectedRoot(projectId: string, portableRoot: string): Promise<void> {
+    this.portableFingerprints.set(projectId, await this.portableFingerprint(portableRoot));
+  }
+
   private async performPortableRefresh(
     project: ProjectEntity,
     portable: ResolvedPortableRoot,
@@ -484,7 +489,19 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
         }
       } else hash.update(`${path}:${stats.ino}:${stats.size}:${stats.mtimeNs}:${stats.ctimeNs}\n`);
     };
-    for (const path of ['agents.md', 'tools', 'hooks', 'skills', 'agents', 'lines', 'commands', 'triggers', 'improvements', 'conversations', 'knowledge'])
+    for (const path of [
+      DOTAGENTS_LAYOUT.agentsMd,
+      DOTAGENTS_LAYOUT.toolsDir,
+      DOTAGENTS_LAYOUT.hooksDir,
+      DOTAGENTS_LAYOUT.skillsDir,
+      DOTAGENTS_LAYOUT.agentsDir,
+      DOTAGENTS_LAYOUT.linesDir,
+      DOTAGENTS_LAYOUT.commandsDir,
+      DOTAGENTS_LAYOUT.triggersDir,
+      DOTAGENTS_LAYOUT.improvementsDir,
+      'conversations',
+      DOTAGENTS_LAYOUT.knowledgeDir,
+    ])
       await visit(join(root, path));
     return hash.digest('hex');
   }

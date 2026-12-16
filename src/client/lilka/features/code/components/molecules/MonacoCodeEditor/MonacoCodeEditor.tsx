@@ -1,8 +1,9 @@
-import * as monaco from 'monaco-editor';
+import type * as Monaco from 'monaco-editor';
 import { useEffect, useId, useMemo, useRef } from 'react';
 import { useTheme } from '@/client/lilka/contexts/ThemeContext';
-import { LILKA_MONACO_THEME_ID } from '@/client/lilka/features/appearance/workbenchTheme';
-import { defineLilkaMonacoTheme } from '@/client/lilka/features/code/hooks/useMonacoEditor';
+import { LILKA_MONACO_THEME_ID, type WorkbenchThemeMode } from '@/client/lilka/features/appearance/workbenchTheme';
+import { attachMonacoSelectionComment } from '@/client/lilka/features/code/utils/attachMonacoSelectionComment';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './MonacoCodeEditor.module.css';
 
 export interface MonacoCodeEditorProps {
@@ -50,13 +51,21 @@ export function MonacoCodeEditor({
   const { effectiveTheme, colorTheme, themeTokens } = useTheme();
   const instanceId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
-  const modelRef = useRef<monaco.editor.ITextModel | null>(null);
+  const monacoRef = useRef<typeof Monaco | null>(null);
+  const defineThemeRef = useRef<((mode: WorkbenchThemeMode) => void) | null>(null);
+  const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
+  const modelRef = useRef<Monaco.editor.ITextModel | null>(null);
   const onChangeRef = useRef(onChange);
   const onSaveRef = useRef(onSave);
+  const latestThemeRef = useRef<WorkbenchThemeMode>(effectiveTheme);
+  const latestValueRef = useRef(value);
+  const latestReadOnlyRef = useRef(readOnly);
   const suppressingChangeRef = useRef(false);
   onChangeRef.current = onChange;
   onSaveRef.current = onSave;
+  latestThemeRef.current = effectiveTheme;
+  latestValueRef.current = value;
+  latestReadOnlyRef.current = readOnly;
 
   const lineCount = useMemo(() => Math.max(1, value.split('\n').length), [value]);
   const headless = isHeadlessDomTest();
@@ -65,68 +74,94 @@ export function MonacoCodeEditor({
   useEffect(() => {
     void colorTheme;
     void themeTokens;
-    if (headless) return;
-    defineLilkaMonacoTheme(effectiveTheme);
-    monaco.editor.setTheme(LILKA_MONACO_THEME_ID);
+    if (headless || !monacoRef.current || !defineThemeRef.current) return;
+    defineThemeRef.current(effectiveTheme);
+    monacoRef.current.editor.setTheme(LILKA_MONACO_THEME_ID);
   }, [headless, effectiveTheme, colorTheme, themeTokens]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: value is synchronized via dedicated effect below without recreating the Monaco instance
   useEffect(() => {
     if (headless || !hostRef.current) return;
 
-    defineLilkaMonacoTheme(effectiveTheme);
-    const uri = monaco.Uri.parse(modelUriString);
-    const existing = monaco.editor.getModel(uri);
-    const model = existing ?? monaco.editor.createModel(value, language, uri);
-    if (existing && existing.getValue() !== value) {
-      existing.setValue(value);
-    }
-    modelRef.current = model;
+    let cancelled = false;
+    let cleanup: (() => void) | null = null;
 
-    const editor = monaco.editor.create(hostRef.current, {
-      model,
-      theme: LILKA_MONACO_THEME_ID,
-      readOnly,
-      lineNumbers: 'on',
-      lineNumbersMinChars: 3,
-      glyphMargin: false,
-      folding: true,
-      minimap: { enabled: false },
-      scrollBeyondLastLine: false,
-      automaticLayout: true,
-      fontSize: 12.5,
-      lineHeight: 20,
-      fontFamily: 'var(--lk-ff-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-      tabSize: 2,
-      insertSpaces: true,
-      wordWrap: 'off',
-      renderLineHighlight: 'line',
-      overviewRulerBorder: false,
-      hideCursorInOverviewRuler: true,
-      padding: { top: 10, bottom: 10 },
-      ariaLabel: ariaLabel ?? filePath ?? 'Code editor',
-      scrollbar: {
-        verticalScrollbarSize: 8,
-        horizontalScrollbarSize: 8,
-      },
-    });
-    editorRef.current = editor;
+    void (async () => {
+      const [monaco, { defineLilkaMonacoTheme }] = await Promise.all([
+        import('monaco-editor'),
+        import('@/client/lilka/features/code/hooks/useMonacoEditor.js'),
+      ]);
+      if (cancelled || !hostRef.current) return;
 
-    const contentSub = model.onDidChangeContent(() => {
-      if (suppressingChangeRef.current) return;
-      onChangeRef.current?.(model.getValue());
-    });
+      monacoRef.current = monaco;
+      defineThemeRef.current = defineLilkaMonacoTheme;
+      defineLilkaMonacoTheme(latestThemeRef.current);
 
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-      onSaveRef.current?.();
-    });
+      const initialValue = latestValueRef.current;
+      const uri = monaco.Uri.parse(modelUriString);
+      const existing = monaco.editor.getModel(uri);
+      const model = existing ?? monaco.editor.createModel(initialValue, language, uri);
+      if (existing && existing.getValue() !== initialValue) {
+        existing.setValue(initialValue);
+      }
+      modelRef.current = model;
+
+      const editor = monaco.editor.create(hostRef.current, {
+        model,
+        theme: LILKA_MONACO_THEME_ID,
+        readOnly: latestReadOnlyRef.current,
+        lineNumbers: 'on',
+        lineNumbersMinChars: 3,
+        glyphMargin: false,
+        folding: true,
+        minimap: { enabled: false },
+        scrollBeyondLastLine: false,
+        automaticLayout: true,
+        fontSize: 12.5,
+        lineHeight: 20,
+        fontFamily: 'var(--lk-ff-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+        tabSize: 2,
+        insertSpaces: true,
+        wordWrap: 'off',
+        renderLineHighlight: 'line',
+        overviewRulerBorder: false,
+        hideCursorInOverviewRuler: true,
+        padding: { top: 10, bottom: 10 },
+        ariaLabel: ariaLabel ?? filePath ?? 'Code editor',
+        scrollbar: {
+          verticalScrollbarSize: 8,
+          horizontalScrollbarSize: 8,
+        },
+      });
+      editorRef.current = editor;
+
+      const contentSub = model.onDidChangeContent(() => {
+        if (suppressingChangeRef.current) return;
+        onChangeRef.current?.(model.getValue());
+      });
+
+      const selectionCommentBridge = attachMonacoSelectionComment(editor, () => ({
+        id: `monaco-code-editor:${instanceId}`,
+        sourceLabel: filePath ?? ariaLabel ?? `source.${language === 'json' ? 'json' : 'ts'}`,
+      }));
+
+      editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+        onSaveRef.current?.();
+      });
+
+      cleanup = () => {
+        selectionCommentBridge.dispose();
+        contentSub.dispose();
+        editor.dispose();
+        if (!model.isDisposed()) model.dispose();
+        editorRef.current = null;
+        modelRef.current = null;
+      };
+    })();
 
     return () => {
-      contentSub.dispose();
-      editor.dispose();
-      if (!model.isDisposed()) model.dispose();
-      editorRef.current = null;
-      modelRef.current = null;
+      cancelled = true;
+      cleanup?.();
     };
   }, [headless, modelUriString, language]);
 
@@ -160,7 +195,7 @@ export function MonacoCodeEditor({
           <span>
             {lineCount} {lineCount === 1 ? 'linha' : 'linhas'}
           </span>
-          {readOnly ? <span>somente leitura</span> : null}
+          {readOnly ? <span>{uiText('marketplace.detail.readOnly')}</span> : null}
         </span>
       </div>
 

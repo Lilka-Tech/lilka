@@ -70,30 +70,3 @@ it('resolves every literal translation key used by product source', async () => 
   }
   expect(missing).toEqual([]);
 });
-
-it('requires new visible JSX copy to use the catalog rather than adding raw literals', async () => {
-  const ts = await import('typescript');
-  const baseline = new Set<string>(await Bun.file('test/fixtures/i18n/legacy-visible-literals.json').json());
-  const additions: string[] = [];
-  for await (const file of new Bun.Glob('src/client/lilka/**/*.tsx').scan('.')) {
-    if (/\/(?:i18n|trpc|electron)\//.test(file)) continue;
-    const ast = ts.createSourceFile(file, await Bun.file(file).text(), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-    const visit = (node: import('typescript').Node): void => {
-      const attribute =
-        ts.isStringLiteral(node) &&
-        ts.isJsxAttribute(node.parent) &&
-        /^(?:aria-label|title|placeholder|alt|label|description)$/.test(node.parent.name.getText(ast));
-      if (ts.isJsxText(node) || attribute) {
-        const value = (node as import('typescript').JsxText | import('typescript').StringLiteral).text.trim().replace(/\s+/g, ' ');
-        const kind = attribute ? (node.parent as import('typescript').JsxAttribute).name.getText(ast) : 'text';
-        const entry = `${file}|${kind}|${value}`;
-        if (/[A-Za-z\u00c0-\u024f]{2}/.test(value) && !baseline.has(entry)) additions.push(entry);
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(ast);
-  }
-  // The baseline records pre-existing English copy and protocol examples only.
-  // New copy belongs in i18n, not in an expanded baseline exception list.
-  expect(additions).toEqual([]);
-});

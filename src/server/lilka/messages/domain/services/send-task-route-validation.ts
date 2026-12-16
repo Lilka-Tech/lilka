@@ -36,19 +36,20 @@ export function validateSendTaskRoute(input: ValidateSendTaskRouteInput): SendTa
       success: false,
       code: 'SEND_TASK_UNKNOWN_TARGET',
       error: `Unknown send_task destination "${input.targetStepId}".`,
-      nextStep: allowed ? `Use one of: ${allowed}` : 'Use a configured destination step id from the operational instructions.',
+      nextStep: allowed ? `Use one of: ${allowed}` : 'Use a configured destination station id from the operational instructions.',
     };
   }
 
   const targetsFinal = Boolean(input.finalStepId && resolvedStepId === input.finalStepId);
   const targetsFail = Boolean(input.failStepId && resolvedStepId === input.failStepId);
+  const explicitlyAllowedFail = targetsFail && Boolean(input.allowedNextStepIds?.includes(resolvedStepId));
 
-  if (input.completionMode === 'handoff' && (targetsFinal || targetsFail)) {
+  if (input.completionMode === 'handoff' && (targetsFinal || (targetsFail && !explicitlyAllowedFail))) {
     return {
       success: false,
       code: 'SEND_TASK_TERMINAL_TARGET',
-      error: 'send_task accepts only nonterminal destinations during handoff steps.',
-      nextStep: 'Route to a nonterminal step, or complete the final work step and send_task to Finalizado with label.',
+      error: 'send_task accepts only nonterminal destinations during handoff stations.',
+      nextStep: 'Route to a nonterminal station, or complete the final work station and send_task to Finalizado with label.',
     };
   }
 
@@ -56,7 +57,7 @@ export function validateSendTaskRoute(input: ValidateSendTaskRouteInput): SendTa
     return {
       success: false,
       code: 'SEND_TASK_TERMINAL_TARGET_REQUIRED',
-      error: 'Final work step must send_task to the Finalizado or Falha step with a valid label.',
+      error: 'Final work station must send_task to the Finalizado or Falha station with a valid label.',
       nextStep: formatTerminalDestinationHint(input),
     };
   }
@@ -65,7 +66,7 @@ export function validateSendTaskRoute(input: ValidateSendTaskRouteInput): SendTa
     return {
       success: false,
       code: 'SEND_TASK_LABEL_REQUIRED',
-      error: 'Routing to a terminal step requires label: cancelado, concluído or falha.',
+      error: 'Routing to a terminal station requires label: cancelado, concluído or falha.',
       nextStep: `Call send_task again with label set to one of: ${AGENCY_OUTCOME_LABELS.join(', ')}.`,
     };
   }
@@ -76,8 +77,8 @@ export function validateSendTaskRoute(input: ValidateSendTaskRouteInput): SendTa
       return {
         success: false,
         code: 'SEND_TASK_UNAUTHORIZED_TARGET',
-        error: `Destination "${input.targetStepId}" is not allowed from this step.`,
-        nextStep: allowed ? `Use one of: ${allowed}` : 'Use a destination from the allowed list for this step.',
+        error: `Destination "${input.targetStepId}" is not allowed from this station.`,
+        nextStep: allowed ? `Use one of: ${allowed}` : 'Use a destination from the allowed list for this station.',
       };
     }
   }
@@ -104,7 +105,7 @@ function formatTerminalDestinationHint(input: ValidateSendTaskRouteInput): strin
   if (input.failStepId) {
     parts.push(`${input.failStepId} (${AGENCY_FAIL_STEP_NAME})`);
   }
-  return parts.length ? `Route to ${parts.join(' or ')} with a required label.` : 'Route to the configured terminal step with a required label.';
+  return parts.length ? `Route to ${parts.join(' or ')} with a required label.` : 'Route to the configured terminal station with a required label.';
 }
 
 export function buildSendTaskRouteCatalog(input: {

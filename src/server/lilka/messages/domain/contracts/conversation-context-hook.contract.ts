@@ -10,7 +10,7 @@ export interface CapturedConversationContextPlan {
 
 export abstract class ConversationContextHookContract {
   abstract capture(input: {
-    projectId: string;
+    projectId?: string | null;
     agentId: string;
     conversationId?: string;
     taskId?: string;

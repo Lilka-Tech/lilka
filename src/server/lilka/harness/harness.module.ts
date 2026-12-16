@@ -13,6 +13,7 @@ import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/
 import { KnowledgeLabsModule } from '../knowledge-labs/knowledge-labs.module';
 import { HistoryCaptureCredentialService } from '../memories/domain/services/history-capture-credential.service';
 import { MemoriesModule } from '../memories/memories.module';
+import { ProjectHarnessAdoptionContract } from '../projects/domain/contracts/project-harness-adoption.contract';
 import { ProjectsModule } from '../projects/projects.module';
 import { HarnessGitStatusService } from './domain/services/harness-git-status.service';
 import { PortableDatabaseHistoryImporter } from './history/portable-database-history-importer.service';
@@ -51,6 +52,7 @@ import { PortableConfigurationStore } from './portable-resources/portable-config
     HarnessGitStatusService,
     HarnessProjectionRefreshService,
     ProjectHarnessService,
+    { provide: ProjectHarnessAdoptionContract, useExisting: ProjectHarnessService },
     HarnessCloudBundleService,
     PortableHistorySanitizer,
     PortableDatabaseHistoryProjector,
@@ -68,6 +70,7 @@ import { PortableConfigurationStore } from './portable-resources/portable-config
     HarnessCheckpointService,
     HarnessGitStatusService,
     ProjectHarnessService,
+    ProjectHarnessAdoptionContract,
     HarnessCloudBundleService,
     ExternalRulesImportService,
     OnboardingInterviewService,

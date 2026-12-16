@@ -7,6 +7,7 @@ import { resolveAcpToolStrategy } from '@/server/lilka/messages/outbound/adapter
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import type { AgencyCompletionMode } from '@/server/lilka/tasks/domain/types/task.types';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
+import { DotAgentsToolFilesService } from '@/server/lilka/tools/application/services/dotagents-tool-files.service';
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import { agencyRuntimeCatalogCopy, listAgencyRuntimeCapabilities } from '@/server/lilka/tools/domain/descriptors/agency-runtime-capabilities';
 import { ToolRepository } from '@/server/lilka/tools/domain/repositories/tool.repository';
@@ -35,6 +36,7 @@ export class CapabilityCatalogService {
     private readonly tools: ToolRepository,
     private readonly registry: ToolRegistryContract,
     @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
+    @Optional() private readonly dotAgentsToolFiles?: DotAgentsToolFilesService,
   ) {}
 
   async query(input: {
@@ -205,6 +207,51 @@ export class CapabilityCatalogService {
           status: readiness?.status ?? tool.status,
         },
       });
+    }
+
+    if (activeProjectId && this.dotAgentsToolFiles) {
+      const existingNames = new Set(result.map((entry) => entry.runtimeName ?? entry.name));
+      const projectCatalog = await this.dotAgentsToolFiles.listProjectTools(activeProjectId).catch(() => ({ tools: [], packs: [] }));
+      for (const dotTool of projectCatalog.tools) {
+        const toolName = typeof dotTool.definition.name === 'string' ? dotTool.definition.name : dotTool.slug;
+        if (existingNames.has(toolName)) continue;
+        existingNames.add(toolName);
+        const trusted = dotTool.definition.trusted !== false;
+        const customTransport = isAcp ? (resolveAcpToolStrategy(agent) === 'native' ? 'ignored' : 'mcp') : 'native-tool';
+        result.push({
+          key: `project-dotagents-tool:${dotTool.packSlug}:${dotTool.slug}`,
+          kind: 'tool',
+          name: toolName,
+          runtimeName: toolName,
+          packRef: dotTool.packSlug,
+          description: typeof dotTool.definition.description === 'string' ? dotTool.definition.description.slice(0, 2000) : `Project tool ${toolName}`,
+          parametersSchema:
+            dotTool.definition.parameters && typeof dotTool.definition.parameters === 'object'
+              ? this.sanitizeSchema(dotTool.definition.parameters as ToolParametersSchema)
+              : undefined,
+          group: {
+            key: dotTool.packSlug,
+            name: dotTool.packSlug,
+          },
+          origin: 'project-tool',
+          owner: {
+            type: 'project',
+            id: activeProjectId,
+            name: 'Projeto atual',
+          },
+          scopes: ['agent', 'project-workspace'],
+          selectable: false,
+          selected: trusted,
+          automatic: true,
+          availability: trusted ? 'conditional' : 'unavailable',
+          effective: false,
+          reasonCode: trusted ? 'PROJECT_DOTAGENTS_TOOL_AVAILABLE' : 'PROJECT_DOTAGENTS_TOOL_UNTRUSTED',
+          reason: trusted
+            ? `Project .agents/tools/${dotTool.packSlug}/${dotTool.slug}.ts available through execute_tool.`
+            : `Project .agents/tools/${dotTool.packSlug}/${dotTool.slug}.ts requires workspace harness trust before execution.`,
+          protocolEffect: customTransport,
+        });
+      }
     }
 
     for (const permission of selectedMcps) {

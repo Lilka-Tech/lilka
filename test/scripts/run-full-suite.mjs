@@ -104,7 +104,17 @@ const nativeTimingTests = new Set([
   'test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/chokidar-persistent-watch.adapter.test.ts',
   'test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/native-watch-fixture.test.ts',
 ]);
-const excludedByTier = (batch) => process.env.LILKA_TEST_EXCLUDE_POSTGRES === 'true' && batch.tier === 'postgres';
+const requirePostgres = process.env.LILKA_REQUIRE_POSTGRES === 'true';
+const hasPostgresUrl = Boolean(process.env.DATABASE_URL?.trim());
+if (requirePostgres && !hasPostgresUrl) {
+  console.error('[full-suite] LILKA_REQUIRE_POSTGRES=true requires DATABASE_URL to be set.');
+  process.exit(1);
+}
+const autoExcludePostgres = !hasPostgresUrl && process.env.LILKA_TEST_EXCLUDE_POSTGRES !== 'false';
+if (autoExcludePostgres && process.env.LILKA_TEST_EXCLUDE_POSTGRES !== 'true') {
+  console.log('[full-suite] DATABASE_URL is not set — excluding postgres tier (set DATABASE_URL or LILKA_REQUIRE_POSTGRES=true to run PostgreSQL suites).');
+}
+const excludedByTier = (batch) => (process.env.LILKA_TEST_EXCLUDE_POSTGRES === 'true' || autoExcludePostgres) && batch.tier === 'postgres';
 const excludedByMedia = (batch) => process.env.LILKA_TEST_EXCLUDE_MEDIA === 'true' && batch.files.some((file) => mediaTests.has(file));
 const excludedByNativeTiming = (batch) => process.env.LILKA_TEST_SKIP_NATIVE === 'true' && batch.files.some((file) => nativeTimingTests.has(file));
 const batchSelected = (batch) => !excludedByTier(batch) && !excludedByMedia(batch) && !excludedByNativeTiming(batch);
@@ -156,8 +166,8 @@ if (shouldUseRustRunner()) {
   console.log(`\n[full-suite] ${passed}/${Math.max(0, parallelBatches.length - (startAt - 1))} batches passed.`);
 }
 
-if (process.env.LILKA_TEST_RUN_MUTATION === 'false' || process.env.LILKA_TEST_STAGE === 'sharded-only') {
-  console.log('[full-suite] Mutation testing skipped (sharded CI job).');
+if (process.env.LILKA_TEST_RUN_MUTATION !== 'true' || process.env.LILKA_TEST_STAGE === 'sharded-only') {
+  console.log('[full-suite] Mutation testing runs on demand (`bun run test:mutation` or LILKA_TEST_RUN_MUTATION=true).');
 } else {
   console.log('[full-suite] Running mutation suite…');
   const mutation = spawnSync(process.execPath, ['test/scripts/run-mutation-suite.mjs'], {

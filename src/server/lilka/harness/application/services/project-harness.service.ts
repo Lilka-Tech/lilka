@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { ZodError } from 'zod';
 import { HarnessLocationResolver, HarnessRepositoryMode } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
+import { HarnessProjectionRefreshService } from '@/server/lilka/harness/application/services/harness-projection-refresh.service';
 import { HarnessGitStatusService } from '@/server/lilka/harness/domain/services/harness-git-status.service';
 import { harnessGit } from '@/server/lilka/harness/domain/services/harness-native-filesystem';
 import { PortableDatabaseHistoryImporter } from '@/server/lilka/harness/history/portable-database-history-importer.service';
@@ -15,6 +16,7 @@ import { PortableConfigurationProjectionService } from '@/server/lilka/harness/p
 import { cloneGlobalHooksDirectory } from '@/server/lilka/hooks/application/services/dotagents-hook-loader.service';
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
 import { DotAgentsFileMutex } from '@/server/lilka/memories/domain/services/dotagents-file-mutex';
+import type { ProjectHarnessAdoptionContract } from '@/server/lilka/projects/domain/contracts/project-harness-adoption.contract';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
@@ -28,7 +30,7 @@ import { type HarnessEventV1, HarnessEventV1Schema } from '@/server/shared/schem
 import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 
 @Injectable()
-export class ProjectHarnessService {
+export class ProjectHarnessService implements ProjectHarnessAdoptionContract {
   private readonly fallbackMutex = new DotAgentsFileMutex();
 
   constructor(
@@ -46,6 +48,7 @@ export class ProjectHarnessService {
     @Optional() @Inject(KnowledgePortableService) private readonly knowledgePortable?: KnowledgePortableService,
     @Optional() private readonly portableFilesystem?: PortableFilesystem,
     @Optional() private readonly fileMutex?: DotAgentsFileMutex,
+    @Optional() private readonly projectionRefresh?: HarnessProjectionRefreshService,
   ) {}
 
   private readonly initializingProjects = new Set<string>();
@@ -90,6 +93,7 @@ export class ProjectHarnessService {
         const history = await this.portableHistoryProjection.projectProject(portable.root, projectId);
         await this.ensureGitOwnership(portable.root, portable.mode === 'workspace' ? 'project' : 'dedicated');
         this.portableSyncState?.recordSynced(projectId);
+        await this.projectionRefresh?.recordProjectedRoot(projectId, portable.root);
         await this.projects.update(projectId, {
           harnessAdoptionStatus: 'adopted',
           harnessSharingEnabled: true,
@@ -223,6 +227,7 @@ export class ProjectHarnessService {
       });
       const imported = await this.portableHistoryImport!.importProject(portable.root, projectId);
       this.portableSyncState?.recordSynced(projectId);
+      await this.projectionRefresh?.recordProjectedRoot(projectId, portable.root);
       return {
         created: [],
         updated: [`conversations:${imported.conversations}`, `tasks:${imported.tasks}`, `records:${imported.records}`],

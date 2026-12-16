@@ -3,7 +3,7 @@ import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-typ
 import { MemoryScopeDetail, MemoryScopeSelector, useMemoryScopeSelection } from './MemoryScopePanel';
 
 /**
- * Canonical memory surface: native `.agents/memory/` files, search, and
+ * Canonical memory surface: native `.agents/memories/` files, search, and
  * injection policies for a user or project scope. Background extraction,
  * retention, and chronicles are managed exclusively by DotAgents hooks.
  */

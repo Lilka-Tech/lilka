@@ -5,10 +5,10 @@ import { SubagentPane, SubagentPaneLoading } from '@/client/lilka/features/chat/
 import { useSideChats } from '@/client/lilka/features/chat/hooks/useSideChats';
 import { useSubagentActivity } from '@/client/lilka/features/chat/hooks/useSubagentActivity';
 import {
-  getActiveParentConversationId,
   publishSideChatTargets,
   registerSideChatCreateHandler,
   registerSideChatOpenTabHandler,
+  unpublishSideChatTargets,
 } from '@/client/lilka/features/chat/sideChatTargets';
 import { useConversationSubagents } from '@/client/lilka/features/chat/subagentTargets';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -77,37 +77,55 @@ export function SubagentsPanel({ parentConversationId, parentAgentId, workspaceC
     void createSideChat().catch((cause) => onError?.(cause instanceof Error ? cause.message : String(cause)));
   };
 
-  const openTabIdsKey = openTabIds.join(',');
+  const targetsKey = children
+    .map((child) => `${String(child.id)}:${child.title ?? ''}`)
+    .concat(openTabIds)
+    .join('\0');
 
-  // Publish only open subagent tabs so closed tabs are not offered as targets.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: openTabIdsKey tracks the unstable array by value.
+  // Publish ALL child side chats of this parent even when the subagents panel
+  // is hidden (e.g. while viewing Git Diff, Files, or Chat), so selection
+  // comment modals always offer every existing side chat as a target.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: targetsKey tracks children and openTabIds by value.
   useEffect(() => {
-    if (!visible) return;
-    const byId = new Map(children.map((child) => [String(child.id), child]));
-    publishSideChatTargets(
-      parentConversationId,
-      openTabIds.map((tabId) => ({ id: tabId, title: byId.get(tabId)?.title ?? uiText('subagents.title') })),
-    );
+    const published: Array<{ id: string; title: string }> = [];
+    const seen = new Set<string>();
+    for (const child of children) {
+      const id = String(child.id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      published.push({ id, title: child.title ?? uiText('subagents.title') });
+    }
+    for (const tabId of openTabIds) {
+      if (seen.has(tabId)) continue;
+      seen.add(tabId);
+      published.push({ id: tabId, title: uiText('subagents.title') });
+    }
+    publishSideChatTargets(parentConversationId, published, { visible });
+  }, [parentConversationId, targetsKey, visible]);
+
+  useEffect(() => {
     return () => {
-      if (getActiveParentConversationId() === parentConversationId) publishSideChatTargets(null, []);
+      unpublishSideChatTargets(parentConversationId);
     };
-  }, [parentConversationId, children, openTabIdsKey, visible]);
+  }, [parentConversationId]);
 
+  // Keep create/open handlers active whenever mounted for this parent (even
+  // when hidden) so routing a comment to an existing or new side chat works
+  // immediately without having to open the Subagents view first.
   useEffect(() => {
-    if (!visible) return;
     const unregisterCreate = registerSideChatCreateHandler(async (parent) => {
       if (parent !== parentConversationId) return null;
       return createSideChat();
-    });
+    }, parentConversationId);
     const unregisterOpen = registerSideChatOpenTabHandler(async (parent, childId) => {
       if (parent !== parentConversationId) return;
       openTab(childId);
-    });
+    }, parentConversationId);
     return () => {
       unregisterCreate();
       unregisterOpen();
     };
-  }, [parentConversationId, createSideChat, openTab, visible]);
+  }, [parentConversationId, createSideChat, openTab]);
 
   return (
     <div style={{ ...panelStyle, display: visible ? 'flex' : 'none' }} data-work-surface="subagents" aria-hidden={!visible}>

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { RetainedLazySurface } from '@/client/lilka/components/molecules/RetainedLazySurface';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { ChangesPanel } from '@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel';
+import type { ReviewLineCommentPayload } from '@/client/lilka/features/chat/components/ChatComposer/ChatComposer';
 import { registerSideChatPanelActivator } from '@/client/lilka/features/chat/sideChatTargets';
 import { CodeExplorerToolbarControls } from '@/client/lilka/features/code/components/molecules/CodeExplorerToolbar';
 import { type CodeWorkspaceChange, EXPLORER_TAB_KEY } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editor-surface-contract';
@@ -15,7 +16,9 @@ import { resolveWorkSurfaceFromFocus } from '@/client/lilka/features/projects/ho
 import { t as uiText } from '@/client/lilka/i18n';
 import { WORK_NEW_BLANK_EDITOR_EVENT, WORK_NEW_TERMINAL_EVENT } from '@/client/lilka/lib/events';
 import { trpc, trpcClient } from '@/client/lilka/service';
+import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
 import type { UUID } from '@/server/shared/types/uuid';
+import { repositoryFolderLabel, resolveWorkspaceRepository, workspaceNeedsRepositoryPicker } from '../projectGitWorkspace';
 import { AgencyTasksPanel } from './AgencyTasksPanel';
 import { useWorkBrowserAgentActivity } from './browser/useWorkBrowserAgentActivity';
 import { WorkBrowserPanel } from './browser/WorkBrowserPanel';
@@ -24,6 +27,8 @@ import { ReviewTerminalPanel } from './ReviewTerminalPanel';
 import { resolveReviewFilePath } from './reviewWorkspacePaths';
 import { SubagentsPanel } from './SubagentsPanel';
 import { WorkPanelTopTabBar } from './WorkPanelTabBarPortal';
+import { WorkSidePanelFooter } from './WorkSidePanelFooter';
+import { BarSegment, InlinePopover, PopoverGroup, PopoverRadioItem } from './WorkspaceChangesBar';
 import { useWorkAuxiliaryNavigation } from './workAuxiliaryNavigation';
 import { useWorkConversationIndexHost } from './workConversationIndexHostContext';
 import { resolveWorkspaceFilesRoot } from './workspace-files-root';
@@ -36,9 +41,16 @@ const CodeEditorArea = lazy(() =>
 const explorerShellStyle: CSSProperties = {
   flex: 1,
   minHeight: 0,
+  minWidth: 0,
   display: 'flex',
   flexDirection: 'column',
   background: 'transparent',
+};
+
+type WorktreeDiffChoice = {
+  mode: 'uncommitted' | 'branches';
+  baseBranch: string;
+  headBranch: string;
 };
 
 function WorkspaceFilesPanelContent({
@@ -62,17 +74,8 @@ function WorkspaceFilesPanelContent({
   const selectAuxiliaryView = useCallback(
     (view: ReviewAuxiliaryView) => {
       setAuxiliaryView(view);
-      if (view === 'tasks') {
-        if (searchParams.get('view') !== 'agencies' && !searchParams.has('task') && defaultAgencyId) {
-          const next = new URLSearchParams(searchParams);
-          next.set('view', 'agencies');
-          next.set('agency', defaultAgencyId);
-          next.delete('task');
-          setSearchParams(next, { replace: true });
-        }
-        return;
-      }
-      if (searchParams.get('view') === 'agencies' || (view === 'conversations' && (searchParams.has('task') || searchParams.has('agency')))) {
+      if (view === 'tasks') return;
+      if (searchParams.get('view') === 'agencies' || searchParams.has('task') || searchParams.has('agency')) {
         const next = new URLSearchParams(searchParams);
         next.delete('view');
         next.delete('agency');
@@ -80,7 +83,7 @@ function WorkspaceFilesPanelContent({
         setSearchParams(next, { replace: true });
       }
     },
-    [defaultAgencyId, searchParams, setSearchParams],
+    [searchParams, setSearchParams],
   );
   useWorkAuxiliaryNavigation(selectAuxiliaryView);
   const showBrowserOnAgentActivity = useCallback(() => setAuxiliaryView('browser'), []);
@@ -110,14 +113,16 @@ function WorkspaceFilesPanelContent({
     }
   }, [activeConversationId, auxiliaryView, searchParams, showConversationsOption]);
   useEffect(() => {
-    registerSideChatPanelActivator((parentId) => {
+    const unregister = registerSideChatPanelActivator((parentId) => {
       // Explicit request to reveal the side-chats panel for `parentId`: remember it
       // so the bounce effect does not revert to files before the conversation param
       // catches up, then switch to the subagents view.
       pendingSubagentsParentRef.current = parentId;
       setAuxiliaryView('subagents');
     });
-    return () => registerSideChatPanelActivator(null);
+    return () => {
+      unregister?.();
+    };
   }, []);
 
   const parentConversationQuery = trpc.conversationRouter.queryConversationById.useQuery(
@@ -130,6 +135,8 @@ function WorkspaceFilesPanelContent({
   }, [parentConversationQuery.data]);
   const [explorerResetKey, setExplorerResetKey] = useState(0);
   const [terminalResetKey, setTerminalResetKey] = useState(0);
+  const [browserResetKey, setBrowserResetKey] = useState(0);
+  const [tasksResetKey, setTasksResetKey] = useState(0);
   const terminalCounter = useRef(0);
   const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId: projectId ?? '' }, { enabled: Boolean(projectId) });
   const terminalWorktreePath = useMemo(
@@ -147,6 +154,7 @@ function WorkspaceFilesPanelContent({
   // repository) from the stored selection, falling back to each repository's main
   // worktree. `queryWorkspaceChanges` requires a member for every repository.
   const repositories = worktrees.data?.repositories ?? [];
+  const showRepositoryPicker = workspaceNeedsRepositoryPicker(repositories);
   const changesSelection = useMemo(() => {
     if (!repositories.length) return null;
     const stored = worktrees.data?.selection?.members ?? [];
@@ -161,15 +169,83 @@ function WorkspaceFilesPanelContent({
       .filter((member): member is NonNullable<typeof member> => Boolean(member));
     return members.length === repositories.length ? { version: 1 as const, members } : null;
   }, [repositories, worktrees.data?.selection?.members]);
-  const activeChangesRepository = useMemo(() => {
-    const requested = searchParams.get('repository');
-    return repositories.find((repository) => repository.repositoryPath === requested) ?? repositories[0] ?? null;
-  }, [repositories, searchParams]);
+  const activeChangesRepository = useMemo(() => resolveWorkspaceRepository(repositories, searchParams.get('repository')), [repositories, searchParams]);
+  const setChangesRepositoryPath = useCallback(
+    (repositoryPath: string) => {
+      const next = new URLSearchParams(searchParams);
+      next.set('repository', repositoryPath);
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
+  const activeChangesMember = useMemo(() => {
+    if (!activeChangesRepository) return null;
+    const selectedWorktreePath = changesSelection?.members.find((member) => member.repositoryPath === activeChangesRepository.repositoryPath)?.worktreePath;
+    return (
+      activeChangesRepository.worktrees.find((worktree) => worktree.worktreePath === selectedWorktreePath) ??
+      activeChangesRepository.worktrees.find((worktree) => worktree.isMain) ??
+      activeChangesRepository.worktrees[0] ??
+      null
+    );
+  }, [activeChangesRepository, changesSelection]);
+  const currentBranch = activeChangesMember ? (activeChangesMember.detached ? 'HEAD' : activeChangesMember.branch) : '';
+  const availableBranches = useMemo(() => {
+    const names = new Set<string>();
+    for (const branch of activeChangesRepository?.branches ?? []) {
+      if (isUserFacingGitBranch(branch) || branch === currentBranch) names.add(branch);
+    }
+    if (activeChangesMember?.baseBranch) names.add(activeChangesMember.baseBranch);
+    if (currentBranch && currentBranch !== 'HEAD') names.add(currentBranch);
+    return [...names].sort((left, right) => left.localeCompare(right));
+  }, [activeChangesMember?.baseBranch, activeChangesRepository?.branches, currentBranch]);
+  const defaultMainBranch = useMemo(() => {
+    const mainWorktreeBranch = activeChangesRepository?.worktrees.find((worktree) => worktree.isMain && !worktree.detached && worktree.branch)?.branch;
+    if (mainWorktreeBranch && mainWorktreeBranch !== currentBranch) return mainWorktreeBranch;
+    const preferredMain = ['main', 'master', 'develop'].find((candidate) => availableBranches.includes(candidate) && candidate !== currentBranch);
+    if (preferredMain) return preferredMain;
+    return availableBranches.find((branch) => branch !== currentBranch) ?? mainWorktreeBranch ?? currentBranch;
+  }, [activeChangesRepository?.worktrees, availableBranches, currentBranch]);
+  const defaultBaseBranch = activeChangesMember?.baseBranch || defaultMainBranch || '';
+  const [diffChoices, setDiffChoices] = useState<Record<string, WorktreeDiffChoice>>({});
+  const diffKey = activeChangesMember?.worktreePath ?? activeChangesRepository?.repositoryPath ?? '';
+  const storedDiffChoice = diffKey ? diffChoices[diffKey] : undefined;
+  const diffChoice: WorktreeDiffChoice = {
+    mode: storedDiffChoice?.mode ?? 'uncommitted',
+    baseBranch: storedDiffChoice?.baseBranch || defaultBaseBranch,
+    headBranch: currentBranch || storedDiffChoice?.headBranch || '',
+  };
+  const updateDiffChoice = useCallback(
+    (patch: Partial<WorktreeDiffChoice>) => {
+      if (!diffKey) return;
+      setDiffChoices((current) => {
+        const existing = current[diffKey] ?? {
+          mode: 'uncommitted' as const,
+          baseBranch: defaultBaseBranch,
+          headBranch: currentBranch,
+        };
+        return { ...current, [diffKey]: { ...existing, ...patch } };
+      });
+    },
+    [currentBranch, defaultBaseBranch, diffKey],
+  );
+  const branchComparison = useMemo(
+    () =>
+      diffChoice.mode === 'branches' && diffChoice.baseBranch && diffChoice.headBranch
+        ? {
+            baseBranch: diffChoice.baseBranch,
+            headBranch: diffChoice.headBranch,
+            mode: 'merge-base' as const,
+            includeWorkingTree: true,
+          }
+        : undefined,
+    [diffChoice.baseBranch, diffChoice.headBranch, diffChoice.mode],
+  );
   const changesQuery = trpc.worktreeRouter.queryWorkspaceChanges.useQuery(
     {
       projectId: projectId ?? '',
       selection: changesSelection ?? { version: 1, members: [] },
       repositoryPath: activeChangesRepository?.repositoryPath,
+      comparison: branchComparison,
     },
     {
       enabled: showChangesOption && auxiliaryView === 'changes' && Boolean(projectId) && Boolean(changesSelection?.members.length && activeChangesRepository),
@@ -190,8 +266,29 @@ function WorkspaceFilesPanelContent({
       projectRoot)
     : projectRoot;
 
+  const auxiliaryViewRef = useRef(auxiliaryView);
+  auxiliaryViewRef.current = auxiliaryView;
+  const changesRefetchRef = useRef(changesQuery.refetch);
+  changesRefetchRef.current = changesQuery.refetch;
+  const worktreesRefetchRef = useRef(worktrees.refetch);
+  worktreesRefetchRef.current = worktrees.refetch;
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleGitRefresh = useCallback(() => {
+    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = setTimeout(() => {
+      refreshTimerRef.current = null;
+      void worktreesRefetchRef.current?.();
+      if (auxiliaryViewRef.current === 'changes') void changesRefetchRef.current?.();
+    }, 250);
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    };
+  }, []);
+
   trpc.filesystemWatcherRouter.subscribeFolderChanges.useSubscription(
-    { path: projectRoot, recursive: false, projectRoot: workspaceBoundaryRoot },
+    { path: projectRoot, recursive: true, projectRoot: workspaceBoundaryRoot },
     {
       enabled: projectRootStatus === 'ready',
       onData: (event: unknown) => {
@@ -201,10 +298,25 @@ function WorkspaceFilesPanelContent({
           version: (current?.version ?? 0) + 1,
           changedPaths: paths,
         }));
-        if (auxiliaryView === 'changes') void changesQuery.refetch();
+        scheduleGitRefresh();
       },
     },
   );
+  trpc.filesystemWatcherRouter.subscribeFolderChanges.useSubscription(
+    {
+      path: changesWorktreePath,
+      recursive: true,
+      projectRoot: changesWorktreePath,
+    },
+    {
+      enabled: projectRootStatus === 'ready' && Boolean(changesWorktreePath) && changesWorktreePath !== projectRoot,
+      onData: () => scheduleGitRefresh(),
+    },
+  );
+
+  const handleSendLineComment = useCallback((comment: ReviewLineCommentPayload) => {
+    window.dispatchEvent(new CustomEvent('lilka:work:add-review-to-chat', { detail: comment }));
+  }, []);
 
   const activateFiles = useCallback(() => setAuxiliaryView('files'), []);
 
@@ -217,6 +329,16 @@ function WorkspaceFilesPanelContent({
   const navigateToTerminalRoot = useCallback(() => {
     setAuxiliaryView('terminal');
     setTerminalResetKey((current) => current + 1);
+  }, []);
+
+  const navigateToBrowserRoot = useCallback(() => {
+    setAuxiliaryView('browser');
+    setBrowserResetKey((current) => current + 1);
+  }, []);
+
+  const navigateToTasksRoot = useCallback(() => {
+    setAuxiliaryView('tasks');
+    setTasksResetKey((current) => current + 1);
   }, []);
 
   const handleExplorerOpenFile = useCallback(
@@ -292,9 +414,9 @@ function WorkspaceFilesPanelContent({
           explorerResetKey={explorerResetKey}
         />
       )}
-      <div style={filesToolbarBarStyle} role="toolbar" aria-label={uiText('code.explorer.tools.fd0247')}>
+      <WorkSidePanelFooter role="toolbar" ariaLabel={uiText('code.explorer.tools.fd0247')}>
         <CodeExplorerToolbarControls onOpenFile={handleExplorerOpenFile} compact />
-      </div>
+      </WorkSidePanelFooter>
     </div>
   );
 
@@ -327,13 +449,28 @@ function WorkspaceFilesPanelContent({
               showTasksOption={showTasksOption}
               onNavigateToFilesRoot={navigateToFilesRoot}
               onNavigateToTerminalRoot={navigateToTerminalRoot}
+              onNavigateToBrowserRoot={navigateToBrowserRoot}
+              onNavigateToTasksRoot={navigateToTasksRoot}
               split
               middle={middle}
             />
           )}
         />
         <Stack role="region" aria-label={sectionLabel} style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-          {auxiliaryView === 'tasks' ? <AgencyTasksPanel /> : null}
+          {showTasksOption || auxiliaryView === 'tasks' ? (
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                minWidth: 0,
+                display: auxiliaryView === 'tasks' ? 'flex' : 'none',
+              }}
+            >
+              <RetainedLazySurface active={auxiliaryView === 'tasks'}>
+                <AgencyTasksPanel visible={auxiliaryView === 'tasks'} listResetKey={tasksResetKey} defaultAgencyId={defaultAgencyId} />
+              </RetainedLazySurface>
+            </div>
+          ) : null}
           {showConversationsOption ? (
             <nav
               aria-label={uiText('work.threads')}
@@ -364,15 +501,137 @@ function WorkspaceFilesPanelContent({
                   auxiliaryActive={auxiliaryView === 'changes'}
                   auxiliaryContent={
                     auxiliaryView === 'changes' ? (
-                      <ChangesPanel
-                        changes={visibleChanges}
-                        isLoading={changesQuery.isLoading}
-                        error={(changesQuery.error ?? null) as Error | null}
-                        showHeader={false}
-                        showRepositoryGroups={false}
-                        parentConversationId={activeConversationId}
-                        onOpenFile={handleOpenChange}
-                      />
+                      <div style={explorerShellStyle}>
+                        <ChangesPanel
+                          changes={visibleChanges}
+                          isLoading={changesQuery.isLoading}
+                          error={(changesQuery.error ?? null) as Error | null}
+                          emptyTitle={uiText(branchComparison ? 'projects.diff.branches' : 'components.clean.worktree.1fb3bb')}
+                          emptyDescription={uiText(
+                            branchComparison ? 'projects.diff.empty' : 'projects.there.are.no.staged.unstaged.or.untracked.changes.in.990750',
+                          )}
+                          showHeader={false}
+                          showRepositoryGroups={false}
+                          parentConversationId={activeConversationId}
+                          onSendLineComment={handleSendLineComment}
+                          onOpenFile={handleOpenChange}
+                        />
+                        {activeChangesRepository ? (
+                          <WorkSidePanelFooter role="toolbar" wrap ariaLabel={uiText('projects.diff.mode')}>
+                            {showRepositoryPicker ? (
+                              <>
+                                <InlinePopover
+                                  ariaLabel={uiText('projects.select.repository.ab595a')}
+                                  trigger={({ open, toggle, ref }) => (
+                                    <BarSegment
+                                      icon="Folder"
+                                      label={repositoryFolderLabel(activeChangesRepository.repositoryRelativePath)}
+                                      triggerRef={ref}
+                                      onClick={toggle}
+                                      open={open}
+                                      ariaLabel={uiText('chat.repository.074421')}
+                                      segment="repository"
+                                    />
+                                  )}
+                                >
+                                  <PopoverGroup label={uiText('projects.repositories.d552e4')}>
+                                    {repositories.map((repository) => (
+                                      <PopoverRadioItem
+                                        key={repository.repositoryPath}
+                                        active={repository.repositoryPath === activeChangesRepository.repositoryPath}
+                                        icon="Folder"
+                                        label={repositoryFolderLabel(repository.repositoryRelativePath)}
+                                        onClick={() => setChangesRepositoryPath(repository.repositoryPath)}
+                                      />
+                                    ))}
+                                  </PopoverGroup>
+                                </InlinePopover>
+                                <span style={toolbarDividerStyle} aria-hidden="true">
+                                  /
+                                </span>
+                              </>
+                            ) : null}
+
+                            <InlinePopover
+                              ariaLabel={uiText('projects.diff.mode')}
+                              trigger={({ open, toggle, ref }) => (
+                                <BarSegment
+                                  icon={diffChoice.mode === 'branches' ? 'Git' : 'GitCommit'}
+                                  label={uiText(diffChoice.mode === 'branches' ? 'projects.diff.branches' : 'projects.diff.uncommitted')}
+                                  triggerRef={ref}
+                                  onClick={toggle}
+                                  open={open}
+                                  ariaLabel={uiText('projects.diff.mode')}
+                                  segment="diff-mode"
+                                />
+                              )}
+                            >
+                              <PopoverGroup label={uiText('projects.diff.mode')}>
+                                <PopoverRadioItem
+                                  active={diffChoice.mode === 'uncommitted'}
+                                  icon="GitCommit"
+                                  label={uiText('projects.diff.uncommitted')}
+                                  onClick={() => updateDiffChoice({ mode: 'uncommitted' })}
+                                />
+                                <PopoverRadioItem
+                                  active={diffChoice.mode === 'branches'}
+                                  icon="Git"
+                                  label={uiText('projects.diff.branches')}
+                                  onClick={() => updateDiffChoice({ mode: 'branches' })}
+                                />
+                              </PopoverGroup>
+                            </InlinePopover>
+
+                            {diffChoice.mode === 'branches' ? (
+                              <>
+                                <InlinePopover
+                                  ariaLabel={uiText('projects.diff.base')}
+                                  trigger={({ open, toggle, ref }) => (
+                                    <BarSegment
+                                      icon="Git"
+                                      label={diffChoice.baseBranch || uiText('projects.diff.base')}
+                                      triggerRef={ref}
+                                      onClick={toggle}
+                                      open={open}
+                                      ariaLabel={uiText('projects.diff.base')}
+                                      segment="diff-base"
+                                    />
+                                  )}
+                                >
+                                  <PopoverGroup label={uiText('projects.diff.base')}>
+                                    {availableBranches.map((branch) => (
+                                      <PopoverRadioItem
+                                        key={branch}
+                                        active={branch === diffChoice.baseBranch}
+                                        icon="Git"
+                                        label={branch}
+                                        onClick={() =>
+                                          updateDiffChoice({
+                                            baseBranch: branch,
+                                          })
+                                        }
+                                      />
+                                    ))}
+                                  </PopoverGroup>
+                                </InlinePopover>
+                                {diffChoice.headBranch ? (
+                                  <span
+                                    style={branchTargetIndicatorStyle}
+                                    title={uiText('projects.diff.comparing', {
+                                      base: diffChoice.baseBranch,
+                                      head: diffChoice.headBranch,
+                                    })}
+                                    data-diff-branch-target={diffChoice.headBranch}
+                                  >
+                                    <span aria-hidden="true">→</span>
+                                    <span style={branchTargetNameStyle}>{diffChoice.headBranch}</span>
+                                  </span>
+                                ) : null}
+                              </>
+                            ) : null}
+                          </WorkSidePanelFooter>
+                        ) : null}
+                      </div>
                     ) : null
                   }
                   onEditorTabActivate={activateFiles}
@@ -423,7 +682,7 @@ function WorkspaceFilesPanelContent({
               display: auxiliaryView === 'browser' ? 'flex' : 'none',
             }}
           >
-            <WorkBrowserPanel projectId={projectId ?? ''} visible={auxiliaryView === 'browser'} />
+            <WorkBrowserPanel projectId={projectId ?? ''} visible={auxiliaryView === 'browser'} homeResetKey={browserResetKey} />
           </div>
         </Stack>
       </div>
@@ -431,16 +690,32 @@ function WorkspaceFilesPanelContent({
   );
 }
 
-const filesToolbarBarStyle: CSSProperties = {
-  display: 'flex',
+const toolbarDividerStyle: CSSProperties = {
+  color: 'var(--lk-fg-4)',
+  opacity: 0.6,
+  padding: '0 2px',
+  userSelect: 'none',
+  fontSize: 11.5,
+};
+
+const branchTargetIndicatorStyle: CSSProperties = {
+  display: 'inline-flex',
   alignItems: 'center',
-  minHeight: 38,
-  padding: '4px 8px',
-  borderTop: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-3)',
-  WebkitBackdropFilter: 'blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate))',
-  backdropFilter: 'blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate))',
-  flexShrink: 0,
+  gap: 4,
+  minWidth: 0,
+  maxWidth: 180,
+  color: 'var(--lk-fg-3)',
+  fontSize: 11.5,
+  fontWeight: 500,
+  padding: '0 4px',
+};
+
+const branchTargetNameStyle: CSSProperties = {
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  minWidth: 0,
+  color: 'var(--lk-fg-2)',
 };
 
 /**
@@ -495,7 +770,13 @@ export function WorkspaceFilesPanel({
         className="lk-work-side-panel-surface lk-work-side-panel-shell"
         as="aside"
         align="stretch"
-        style={{ flex: 1, width: '100%', minWidth: 0, minHeight: 0, background: 'transparent' }}
+        style={{
+          flex: 1,
+          width: '100%',
+          minWidth: 0,
+          minHeight: 0,
+          background: 'transparent',
+        }}
         aria-label={uiText('harness.implementation.ui.28')}
       >
         <WorkspaceFilesPanelContent

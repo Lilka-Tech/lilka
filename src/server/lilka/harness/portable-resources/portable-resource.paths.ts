@@ -1,4 +1,5 @@
 import { posix } from 'node:path';
+import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents/dotagents-slug';
 import { PortableSlugSchema } from './portable-resource.schemas';
 
 const assertSegment = (value: string) => PortableSlugSchema.parse(value.toLocaleLowerCase());
@@ -39,9 +40,9 @@ export const PortableResourcePaths = {
     if (normalized.startsWith('../') || posix.isAbsolute(normalized) || normalized === 'investigative' || normalized.startsWith('investigative/')) {
       throw new Error('Operational memory path is outside its owned subtree');
     }
-    return posix.join('memory', normalized);
+    return posix.join(DOTAGENTS_LAYOUT.memoryDir, normalized);
   },
   investigativeMemory(drawerId: string): string {
-    return posix.join('memory', 'investigative', `${assertSegment(drawerId)}.md`);
+    return posix.join(DOTAGENTS_LAYOUT.memoryDir, 'investigative', `${assertSegment(drawerId)}.md`);
   },
 };

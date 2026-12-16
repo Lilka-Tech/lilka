@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const AgencyPublicPreviewSchema = z.object({
+export const LinePublicPreviewSchema = z.object({
   objective: z.string().nullable(),
   input: z.string().nullable(),
   output: z.string().nullable(),
@@ -21,7 +21,9 @@ export const AgencyPublicPreviewSchema = z.object({
   ),
   truncated: z.boolean(),
 });
-export type AgencyPublicPreview = z.infer<typeof AgencyPublicPreviewSchema>;
+export type LinePublicPreview = z.infer<typeof LinePublicPreviewSchema>;
+export const AgencyPublicPreviewSchema = LinePublicPreviewSchema;
+export type AgencyPublicPreview = LinePublicPreview;
 
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -33,13 +35,13 @@ const names = (value: unknown): string[] =>
     .slice(0, 100);
 
 /** Allowlist only: never return system prompts, credentials, commands or package bodies. */
-export function agencyPublicPreview(packageJson: Record<string, unknown>): AgencyPublicPreview {
-  if (packageJson.type !== 'agency') throw new Error('O pacote selecionado não é uma agência.');
-  const agency = record(packageJson.agency);
-  const metadata = record(agency.publicPreview);
+export function linePublicPreview(packageJson: Record<string, unknown>): LinePublicPreview {
+  if (packageJson.type !== 'line') throw new Error('O pacote selecionado não é uma line.');
+  const line = record(packageJson.line);
+  const metadata = record(line.publicPreview);
   const example = record(metadata.example);
   const agents = array(packageJson.agents).map(record);
-  const steps: AgencyPublicPreview['steps'] = [];
+  const steps: LinePublicPreview['steps'] = [];
   let truncated = false;
   const visit = (items: unknown[], parent: string | null, depth: number) => {
     if (depth > 4) {
@@ -67,16 +69,16 @@ export function agencyPublicPreview(packageJson: Record<string, unknown>): Agenc
         returnsTo: text(step.returnToStepRef),
       });
       visit(array(step.parallelChildren), name, depth + 1);
-      const subAgency = record(step.subAgency);
-      visit(array(subAgency.steps), text(subAgency.name) ?? name, depth + 1);
+      const subLine = record(step.subLine);
+      visit(array(subLine.steps), text(subLine.name) ?? name, depth + 1);
     }
   };
-  visit(array(agency.steps), null, 0);
+  visit(array(line.steps), null, 0);
   return {
-    objective: text(metadata.objective) ?? text(agency.description),
+    objective: text(metadata.objective) ?? text(line.description),
     input: text(metadata.input),
     output: text(metadata.output),
-    outputFormat: text(agency.outputFormat),
+    outputFormat: text(line.outputFormat),
     example: text(example.input) && text(example.output) ? { input: text(example.input)!, output: text(example.output)! } : null,
     roles: [...new Set(agents.flatMap((agent) => (text(agent.name) ? [text(agent.name)!] : [])))],
     requirements: [
@@ -86,3 +88,5 @@ export function agencyPublicPreview(packageJson: Record<string, unknown>): Agenc
     truncated,
   };
 }
+
+export const agencyPublicPreview = linePublicPreview;

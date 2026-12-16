@@ -139,13 +139,120 @@ async fn main() {
     }
 }
 
-fn print_run_report(results: &[BatchResult], failed: usize) {
+fn format_run_report(results: &[BatchResult], failed: usize) -> String {
     let passed = results.len() - failed;
-    eprintln!("\n[test-runner] {passed}/{} batches passed.", results.len());
+    let total_tests: usize = results.iter().map(|result| result.tests_total).sum();
+    let total_skipped: usize = results.iter().map(|result| result.tests_skipped).sum();
+    let executed_tests = total_tests.saturating_sub(total_skipped);
+
+    let mut lines = vec![
+        format!("\n[test-runner] {passed}/{} batches passed.", results.len()),
+        format!(
+            "[test-runner] testcases: {total_tests} total, {executed_tests} executed, {total_skipped} skipped."
+        ),
+    ];
+
+    let skipped_batches: Vec<&BatchResult> = results
+        .iter()
+        .filter(|result| result.tests_skipped > 0)
+        .collect();
+    if !skipped_batches.is_empty() {
+        let fully_skipped_count = skipped_batches
+            .iter()
+            .filter(|result| result.tests_total > 0 && result.tests_skipped == result.tests_total)
+            .count();
+        lines.push(format!(
+            "[test-runner] WARNING: {total_skipped} skipped testcase(s) across {} batch(es) ({fully_skipped_count} fully skipped):",
+            skipped_batches.len()
+        ));
+        for result in skipped_batches {
+            if result.tests_total > 0 && result.tests_skipped == result.tests_total {
+                lines.push(format!(
+                    "[test-runner] WARNING: 100% SKIPPED {} (tier {}, {}/{} testcases skipped)",
+                    result.batch.id, result.batch.tier, result.tests_skipped, result.tests_total
+                ));
+            } else {
+                lines.push(format!(
+                    "[test-runner] WARNING: SKIPPED {} (tier {}, {}/{} testcases skipped)",
+                    result.batch.id, result.batch.tier, result.tests_skipped, result.tests_total
+                ));
+            }
+        }
+    }
+
     for result in results.iter().filter(|result| result.exit_code != 0) {
-        eprintln!(
+        lines.push(format!(
             "[test-runner] FAILED {} (tier {}, exit {}, {} ms, {} attempt(s))",
             result.batch.id, result.batch.tier, result.exit_code, result.duration_ms, result.attempts
-        );
+        ));
+    }
+
+    lines.join("\n")
+}
+
+fn print_run_report(results: &[BatchResult], failed: usize) {
+    eprintln!("{}", format_run_report(results, failed));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use manifest::Batch;
+
+    fn sample_result(
+        id: &str,
+        tier: &str,
+        exit_code: i32,
+        tests_total: usize,
+        tests_skipped: usize,
+    ) -> BatchResult {
+        BatchResult {
+            batch: Batch {
+                id: id.to_string(),
+                shard: None,
+                tier: tier.to_string(),
+                mode: "file".to_string(),
+                paths: vec![],
+                concurrency: 1,
+                files: vec![],
+            },
+            exit_code,
+            duration_ms: 100,
+            output: String::new(),
+            attempts: 1,
+            cached: false,
+            tests_total,
+            tests_skipped,
+        }
+    }
+
+    #[test]
+    fn report_warns_explicitly_on_partial_and_fully_skipped_batches() {
+        let results = vec![
+            sample_result("pure:ok", "pure", 0, 12, 0),
+            sample_result("native-history:partial", "native-history", 0, 3, 2),
+            sample_result("postgres:all-skipped", "postgres", 0, 8, 8),
+        ];
+
+        let report = format_run_report(&results, 0);
+        assert!(report.contains("[test-runner] 3/3 batches passed."));
+        assert!(report.contains("[test-runner] testcases: 23 total, 13 executed, 10 skipped."));
+        assert!(report.contains(
+            "[test-runner] WARNING: 10 skipped testcase(s) across 2 batch(es) (1 fully skipped):"
+        ));
+        assert!(report.contains(
+            "[test-runner] WARNING: SKIPPED native-history:partial (tier native-history, 2/3 testcases skipped)"
+        ));
+        assert!(report.contains(
+            "[test-runner] WARNING: 100% SKIPPED postgres:all-skipped (tier postgres, 8/8 testcases skipped)"
+        ));
+    }
+
+    #[test]
+    fn report_omits_skip_warnings_when_no_testcases_were_skipped() {
+        let results = vec![sample_result("pure:ok", "pure", 0, 5, 0)];
+        let report = format_run_report(&results, 0);
+        assert!(report.contains("[test-runner] testcases: 5 total, 5 executed, 0 skipped."));
+        assert!(!report.contains("WARNING:"));
     }
 }

@@ -4,6 +4,7 @@ import { isAbsolute, join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { CONTEXT_COMPRESSOR_AGENT_ID } from '@/server/shared/constants/context-compressor.constants';
+import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents';
 import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { MemoryStoreScopeType, type ResolveMemoryStoreInput } from '../memory-runtime.types';
@@ -55,8 +56,8 @@ export class NativeMemoryMigrationService {
     if (input.scope.type === MemoryStoreScopeType.PROJECT && input.project?.harnessSharingEnabled) {
       const project = input.project;
       const base = project.harnessRepositoryPath || project.portableRoot || (project.localFolderPath ? join(project.localFolderPath, '.agents') : null);
-      if (base && isAbsolute(base)) add(join(base, 'memories'), true);
-      if (project.localFolderPath) add(join(project.localFolderPath, '.agents', 'memories'), true);
+      if (base && isAbsolute(base)) add(join(base, DOTAGENTS_LAYOUT.legacyMemoryDir), true);
+      if (project.localFolderPath) add(join(project.localFolderPath, '.agents', DOTAGENTS_LAYOUT.legacyMemoryDir), true);
     }
     return [...byPath].map(([path, portable]) => ({ path, portable }));
   }

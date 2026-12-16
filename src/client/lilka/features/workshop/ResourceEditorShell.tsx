@@ -245,12 +245,12 @@ function SaveStatusIndicator({ status }: { status: SaveStatus }) {
     },
     dirty: {
       label: uiText('console.unsaved.changes.2dc981'),
-      color: 'var(--lk-warning, #f59e0b)',
+      color: 'var(--lk-warning)',
       icon: 'Pencil' as IconName,
     },
     error: {
       label: uiText('workshop.failed.to.save.c3be11'),
-      color: 'var(--lk-error, #ef4444)',
+      color: 'var(--lk-error)',
       icon: 'X' as IconName,
     },
   };

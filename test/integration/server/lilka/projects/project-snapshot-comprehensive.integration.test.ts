@@ -539,7 +539,7 @@ describe.serial('project snapshot comprehensive integration', () => {
       observed.push(currentTable);
     };
     const portableEntities = [
-      ...aggregateEntities.filter((entity) => entity !== ProjectSyncMappingEntity),
+      ...aggregateEntities.filter((entity) => entity !== ProjectSyncMappingEntity && entity !== ExecutionTraceEntity),
       ProjectEntity,
       ToolEntity,
       CustomToolPackEntity,

@@ -1128,7 +1128,7 @@ describe('AcpStreamAdapter', () => {
       new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
-    const agencyContext = '## Lilka agency orchestration\nComplete only this branch. The parallel parent merges outputs; do not call `send_task`.';
+    const agencyContext = '## Lilka line orchestration\nComplete only this branch. The parallel parent merges outputs; do not call `send_task`.';
     const blocks = (adapter as any).buildInstructionBlocks(createAgent(), [], agencyContext, {}, '', '', '', '', true);
     const text = blocks.map((block: { content: string }) => block.content).join('\n');
     expect(text).toContain(agencyContext);
@@ -1167,7 +1167,7 @@ describe('AcpStreamAdapter', () => {
       expect.arrayContaining(['LILKA_ORCHESTRATION_URL', 'LILKA_ORCHESTRATION_TOKEN']),
     );
     const promptRequest = received.find((message) => message.method === 'session/prompt');
-    expect(promptRequest.params.prompt[0].text).toContain('Agency orchestration');
+    expect(promptRequest.params.prompt[0].text).toContain('Line orchestration');
   });
 
   it('re-emits an ACP orchestration intent as a normal Lilka tool call after the ACP turn', async () => {

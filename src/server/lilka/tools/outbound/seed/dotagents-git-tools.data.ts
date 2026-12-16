@@ -7,31 +7,53 @@ export type GitToolSpec = {
 };
 
 export const GIT_SHARED = `import { spawn } from 'node:child_process';
-import { resolve } from 'node:path';
+import { realpathSync } from 'node:fs';
+import { isAbsolute, relative, resolve } from 'node:path';
 
 export type ToolContext = { projectRoot?: string | null };
 export type GitResult = { output: string; exitCode: number | null; signal: string | null; timedOut: boolean };
 
 const MAX_OUTPUT = 2_000_000;
 const MAX_TIMEOUT_MS = 120_000;
+const SAFE_ENV_KEYS = ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TMPDIR', 'TEMP', 'TMP', 'TZ', 'SSH_AUTH_SOCK', 'SSH_AGENT_PID', 'SYSTEMROOT'] as const;
+
+function safeGitEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { GIT_TERMINAL_PROMPT: '0' };
+  for (const key of SAFE_ENV_KEYS) {
+    const value = process.env[key];
+    if (value !== undefined) env[key] = value;
+  }
+  return env;
+}
 
 export function projectRoot(context: ToolContext): string {
   const root = context.projectRoot?.trim();
   if (!root) throw new Error('This tool requires an active project workspace');
-  return resolve(root);
+  try {
+    return realpathSync(resolve(root));
+  } catch {
+    return resolve(root);
+  }
 }
 
 export function resolveCwd(input: unknown, context: ToolContext): string {
   const root = projectRoot(context);
   if (typeof input !== 'string' || !input.trim()) return root;
-  const cwd = resolve(root, input);
-  if (cwd !== root && !cwd.startsWith(root + '/')) throw new Error('Working directory is outside the workspace');
-  return cwd;
+  const candidate = resolve(root, input);
+  let canonical = candidate;
+  try {
+    canonical = realpathSync(candidate);
+  } catch {
+    // Allow git to report ENOENT while enforcing lexical containment below.
+  }
+  const rel = relative(root, canonical);
+  if (rel.startsWith('..') || isAbsolute(rel)) throw new Error('Working directory is outside the workspace');
+  return canonical;
 }
 
 export function runGit(cwd: string, args: string[], timeoutMs = MAX_TIMEOUT_MS): Promise<GitResult> {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn('git', args, { cwd, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn('git', args, { cwd, env: safeGitEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '';
     let timedOut = false;
     const append = (chunk: Buffer) => {
@@ -60,7 +82,7 @@ const SAFE_NAME = /^[a-zA-Z0-9._\\-/]+$/;
 export function validateFilePaths(files: unknown): string[] {
   if (!Array.isArray(files) || files.length === 0) throw new Error('At least one file path is required');
   for (const file of files.map(String)) {
-    if (!SAFE_NAME.test(file)) throw new Error('Invalid file path: ' + file + '. Only alphanumeric, underscore, hyphen, dot and forward slash allowed.');
+    if (!SAFE_NAME.test(file) || file.startsWith('-')) throw new Error('Invalid file path: ' + file + '. Only alphanumeric, underscore, hyphen, dot and forward slash allowed (cannot start with "-").');
     if (file.includes('..')) throw new Error('Path traversal not allowed: ' + file);
   }
   return files.map(String);
@@ -68,14 +90,14 @@ export function validateFilePaths(files: unknown): string[] {
 
 export function sanitizeBranchName(name: unknown): string {
   const value = String(name ?? '');
-  if (!SAFE_NAME.test(value)) throw new Error('Invalid branch name: ' + value + '. Only alphanumeric, underscore, hyphen, dot and forward slash allowed.');
+  if (!SAFE_NAME.test(value) || value.startsWith('-') || value.includes('..')) throw new Error('Invalid branch name: ' + value + '.');
   if (value.length > 100) throw new Error('Branch name too long (max 100 characters)');
   return value;
 }
 
 export function sanitizeRefspec(refspec: unknown): string {
   const value = String(refspec ?? '');
-  if (value.startsWith('+') || !/^(?:HEAD|[a-zA-Z0-9._\\-/]+)(?::[a-zA-Z0-9._\\-/]+)?$/.test(value))
+  if (value.startsWith('+') || value.startsWith('-') || value.includes('..') || !/^(?:HEAD|[a-zA-Z0-9._\\-/]+)(?::[a-zA-Z0-9._\\-/]+)?$/.test(value))
     throw new Error('Invalid or protected Git refspec: ' + value);
   if (value.length > 220) throw new Error('Git refspec too long');
   return value;
@@ -89,7 +111,7 @@ export function sanitizeCommitMessage(message: unknown): string {
 
 export function sanitizeRemoteName(name: unknown): string {
   const value = String(name ?? '');
-  if (!/^[a-zA-Z0-9._-]+$/.test(value)) throw new Error('Invalid remote name: ' + value);
+  if (!/^[a-zA-Z0-9._-]+$/.test(value) || value.startsWith('-') || value.includes('..')) throw new Error('Invalid remote name: ' + value);
   return value;
 }
 `;
@@ -119,7 +141,7 @@ export const GIT_TOOL_SPECS: readonly GitToolSpec[] = [
     source: `import { resolveCwd, runGit, validateFilePaths, type ToolContext } from './_git';
 
 export default async function execute(input: Record<string, unknown>, context: ToolContext) {
-  return runGit(resolveCwd(input.cwd, context), ['add', ...validateFilePaths(input.files)]);
+  return runGit(resolveCwd(input.cwd, context), ['add', '--', ...validateFilePaths(input.files)]);
 }
 `,
   },

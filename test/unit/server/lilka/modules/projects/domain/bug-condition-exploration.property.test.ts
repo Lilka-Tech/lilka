@@ -5,7 +5,7 @@ import type { AgencyLookupContract } from '@/server/lilka/projects/domain/contra
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
 import { LinkAgencyToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agency-to-project.use-case';
-import { PROJECT_WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/project.tools';
+import { DOTAGENTS_SCRIPT_TOOLS } from '@/server/lilka/tools/outbound/seed/dotagents-script-tools.seed';
 import { createPinoLoggerMock } from '../../../../../../utils/logger.mock';
 
 const makeLogger = () => createPinoLoggerMock() as any;
@@ -89,10 +89,22 @@ const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) =>
 
 describe('Bug Condition Exploration: Project Creation Fix', () => {
   describe('Bug 1: Project workspace tools SHOULD be registered in the catalog', () => {
-    it('for any project tool name, WORKSPACE_TOOL_NAMES should include it', () => {
+    const PROJECT_TOOL_SLUGS = [
+      'list_projects',
+      'create_project',
+      'update_project',
+      'delete_project',
+      'link_line_to_project',
+      'unlink_line_from_project',
+      'link_agent_to_project',
+      'unlink_agent_from_project',
+    ] as const;
+    const seededToolSlugs = new Set(DOTAGENTS_SCRIPT_TOOLS.map((tool) => tool.slug));
+
+    it('for any project tool name, DOTAGENTS_SCRIPT_TOOLS should include it', () => {
       fc.assert(
-        fc.property(fc.constantFrom(...PROJECT_WORKSPACE_TOOL_NAMES), (toolName) => {
-          expect(PROJECT_WORKSPACE_TOOL_NAMES).toContain(toolName);
+        fc.property(fc.constantFrom(...PROJECT_TOOL_SLUGS), (toolName) => {
+          expect(seededToolSlugs.has(toolName)).toBe(true);
         }),
         { numRuns: 50 },
       );

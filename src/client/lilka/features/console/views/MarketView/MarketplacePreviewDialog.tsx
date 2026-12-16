@@ -71,7 +71,7 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
       description={
         <span className={styles.dialogDescription}>
           {uiText('components.by.0e4434')} {sellerLabel}
-          <Chip tone={item.type === 'agency' ? 'accent' : 'default'} className={styles.chipMedium}>
+          <Chip tone={item.type === 'line' ? 'accent' : 'default'} className={styles.chipMedium}>
             {kindLabel(item.type)}
           </Chip>
           {item.sourceLabel && <Chip className={styles.chipMedium}>{item.sourceLabel}</Chip>}
@@ -112,7 +112,7 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
             </div>
           </Stack>
 
-          {item.type === 'agency' && (
+          {item.type === 'line' && (
             <Panel as="section" tone="muted" radius={8} padding={10}>
               <AgencyPublicPreviewPanel catalogId={item.marketplaceCatalogId} version={item.marketplaceCatalogVersion} />
             </Panel>
@@ -121,7 +121,10 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
           {item.type === 'hook' && item.officialHooks && item.officialHooks.length > 0 && (
             <Panel as="section" tone="muted" radius={8} padding={10}>
               <Stack gap={8}>
-                <div className={styles.label}>Hooks incluídos ({item.officialHooks.length})</div>
+                <div className={styles.label}>
+                  {uiText('marketplace.hooks.includedPrefix')}
+                  {item.officialHooks.length})
+                </div>
                 {item.officialHooks.map((hook) => (
                   <div key={hook.slug} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>

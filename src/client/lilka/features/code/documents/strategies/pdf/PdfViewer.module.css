@@ -49,10 +49,38 @@
   text-align: center;
 }
 
+.pageFrame {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
 .pageCanvas {
   display: block;
   max-width: 100%;
   background: #ffffff;
   border: 1px solid var(--lk-border);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+.textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.textLayer :global(span),
+.textLayer :global(br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.textLayer :global(::selection) {
+  background: color-mix(in oklab, var(--lk-accent) 32%, transparent);
 }

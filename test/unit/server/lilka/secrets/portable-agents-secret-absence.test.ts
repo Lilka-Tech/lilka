@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import YAML from 'yaml';
-import { ProjectConfigSchema } from '@/server/lilka/projects/domain/services/project-config-file.service';
+import { existsSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ProjectConfigFileService } from '@/server/lilka/projects/domain/services/project-config-file.service';
+import { ProjectSubprojectSchema } from '@/server/shared/dotagents/dotagents-project-config.schema';
 import { PortableAgentCodec } from '@/server/shared/portable/portable-resource.codecs';
 
 // SEC-06 — The system SHALL keep secret values out of `.agents` and any portable artifact.
@@ -37,14 +41,24 @@ describe('portable .agents secret absence (SEC-06)', () => {
     expect(markdown).not.toContain('apiKey');
   });
 
-  it('keeps config.yaml strictly minimal with project identity and subprojects only', () => {
-    const config = ProjectConfigSchema.parse({
-      schema: 1,
-      project: { name: 'Project With A Secret', description: null },
-      subprojects: [],
-    });
-    const serialized = YAML.stringify(config);
-    expect(serialized).toContain('Project With A Secret');
-    expect(serialized).not.toContain(SECRET_VALUE);
+  it('keeps project subproject config in SQLite and never writes .agents/config.yaml', async () => {
+    const sandbox = await mkdtemp(join(tmpdir(), 'lilka-sec06-project-config-'));
+    try {
+      let persisted: unknown;
+      const service = new ProjectConfigFileService({
+        update: async (_id: string, patch: { subprojects: unknown }) => {
+          persisted = patch.subprojects;
+        },
+      } as never);
+      const subproject = ProjectSubprojectSchema.parse({ path: 'packages/api', name: 'API' });
+      const written = await service.writeSubprojects({ id: '00000000-0000-4000-8000-000000000010' as never }, [subproject]);
+
+      expect(written).toEqual([{ path: 'packages/api', name: 'API' }]);
+      expect(persisted).toEqual([{ path: 'packages/api', name: 'API' }]);
+      expect(JSON.stringify(persisted)).not.toContain(SECRET_VALUE);
+      expect(existsSync(join(sandbox, '.agents', 'config.yaml'))).toBe(false);
+    } finally {
+      await rm(sandbox, { recursive: true, force: true });
+    }
   });
 });

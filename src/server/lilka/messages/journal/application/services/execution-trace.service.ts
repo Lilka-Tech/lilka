@@ -134,6 +134,16 @@ export class ExecutionTraceService {
         : { ...owner, conversationId: input.conversationId, status: 'running' },
     });
     if (existing) return existing;
+    if (input.generationRunId && input.principalId) {
+      const unassigned = await this.traces.findOne({
+        where: { projectId: input.projectId ?? IsNull(), principalId: IsNull(), conversationId: input.conversationId, generationRunId: input.generationRunId },
+      });
+      if (unassigned) {
+        await runSerializedRepositoryWrite(this.traces, () => this.traces.update(unassigned.id, { principalId: input.principalId }));
+        unassigned.principalId = input.principalId;
+        return unassigned;
+      }
+    }
     try {
       return await this.withSqliteWriteRetry(() =>
         runSerializedRepositoryWrite(this.traces, () =>
@@ -158,6 +168,21 @@ export class ExecutionTraceService {
           where: { ...owner, conversationId: input.conversationId, generationRunId: input.generationRunId },
         });
         if (raced) return raced;
+        if (input.principalId) {
+          const racedUnassigned = await this.traces.findOne({
+            where: {
+              projectId: input.projectId ?? IsNull(),
+              principalId: IsNull(),
+              conversationId: input.conversationId,
+              generationRunId: input.generationRunId,
+            },
+          });
+          if (racedUnassigned) {
+            await runSerializedRepositoryWrite(this.traces, () => this.traces.update(racedUnassigned.id, { principalId: input.principalId }));
+            racedUnassigned.principalId = input.principalId;
+            return racedUnassigned;
+          }
+        }
       }
       throw error;
     }

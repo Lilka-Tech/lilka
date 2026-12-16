@@ -103,7 +103,7 @@ export function UsageView({ selectedProject, onSelectProject }: { selectedProjec
         description={description}
         icon="Activity"
         headerActions={
-          <fieldset className={styles.rangeGroup} aria-label="Período de uso">
+          <fieldset className={styles.rangeGroup} aria-label={uiText('usage.periodAria')}>
             {RANGE_OPTIONS.map((option) => {
               const active = rangeDays === option.value;
               return (
@@ -134,12 +134,7 @@ export function UsageView({ selectedProject, onSelectProject }: { selectedProjec
             </details>
           </InlineStatus>
         ) : !usage.data || (usage.data.calls === 0 && projects.length === 0) ? (
-          <EmptyState
-            icon="Activity"
-            title={uiText('console.no.recorded.usage.1d1560')}
-            description="As chamadas de modelos e custos registrados aparecerão aqui agrupados por projeto, provider e modelo."
-            density="inline"
-          />
+          <EmptyState icon="Activity" title={uiText('console.no.recorded.usage.1d1560')} description={uiText('usage.emptyDescription')} density="inline" />
         ) : (
           <Stack gap={16}>
             <InlineStatus>{uiText('qa.usage.coverage')}</InlineStatus>
@@ -157,7 +152,7 @@ export function UsageView({ selectedProject, onSelectProject }: { selectedProjec
 
             {activeNavId === ALL_PROJECTS_ID && projects.length > 0 ? (
               <Card
-                title="Uso e custo por projeto"
+                title={uiText('usage.byProjectTitle')}
                 subtitle={`${projects.length} ${projects.length === 1 ? 'projeto com registros' : 'projetos com registros'} — clique em um projeto para filtrar providers e modelos`}
                 pad={false}
               >
@@ -165,13 +160,13 @@ export function UsageView({ selectedProject, onSelectProject }: { selectedProjec
                   <table className={styles.table}>
                     <thead>
                       <tr className={styles.headRow}>
-                        <th className={`${styles.cell} ${styles.headCellLeft}`}>Projeto</th>
+                        <th className={`${styles.cell} ${styles.headCellLeft}`}>{uiText('agents.cognitive.project')}</th>
                         <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.calls.c85faf')}</th>
                         <th className={`${styles.cell} ${styles.headCell}`}>{uiText('console.hook.calls')}</th>
-                        <th className={`${styles.cell} ${styles.headCell}`}>Modelos</th>
+                        <th className={`${styles.cell} ${styles.headCell}`}>{uiText('usage.modelsColumn')}</th>
                         <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.input.73f831')}</th>
                         <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.output.70db5e')}</th>
-                        <th className={`${styles.cell} ${styles.headCell}`}>Total</th>
+                        <th className={`${styles.cell} ${styles.headCell}`}>{uiText('usage.totalColumn')}</th>
                         <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.cost.3f2c8b')}</th>
                       </tr>
                     </thead>
@@ -183,7 +178,7 @@ export function UsageView({ selectedProject, onSelectProject }: { selectedProjec
                             <td className={`${styles.cell} ${styles.cellModel}`}>
                               <button type="button" className={styles.projectBtn} onClick={() => selectNav(targetId)}>
                                 <span>{project.projectName}</span>
-                                {project.isHome || !project.projectId ? <Chip tone="default">Home</Chip> : null}
+                                {project.isHome || !project.projectId ? <Chip tone="default">{uiText('home.title')}</Chip> : null}
                               </button>
                             </td>
                             <td className={styles.cell}>{formatNumber(project.calls)}</td>
@@ -203,7 +198,7 @@ export function UsageView({ selectedProject, onSelectProject }: { selectedProjec
             ) : activeNavId !== ALL_PROJECTS_ID ? (
               <div>
                 <Button size="sm" variant="ghost" onClick={() => selectNav(ALL_PROJECTS_ID)}>
-                  ← Voltar para todos os projetos
+                  {uiText('usage.backToAllProjects')}
                 </Button>
               </div>
             ) : null}
@@ -211,8 +206,8 @@ export function UsageView({ selectedProject, onSelectProject }: { selectedProjec
             {usage.data.calls === 0 ? (
               <EmptyState
                 icon="Activity"
-                title="Sem registros neste filtro"
-                description="Altere o período ou selecione outro projeto na barra lateral."
+                title={uiText('usage.noRecordsForFilterTitle')}
+                description={uiText('usage.noRecordsForFilterDescription')}
                 density="inline"
               />
             ) : (
@@ -234,9 +229,9 @@ export function UsageView({ selectedProject, onSelectProject }: { selectedProjec
                           <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.calls.c85faf')}</th>
                           <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.input.73f831')}</th>
                           <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.output.70db5e')}</th>
-                          <th className={`${styles.cell} ${styles.headCell}`}>Cache</th>
+                          <th className={`${styles.cell} ${styles.headCell}`}>{uiText('usage.cacheColumn')}</th>
                           <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.reasoning.b25905')}</th>
-                          <th className={`${styles.cell} ${styles.headCell}`}>Total</th>
+                          <th className={`${styles.cell} ${styles.headCell}`}>{uiText('usage.totalColumn')}</th>
                           <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.cost.3f2c8b')}</th>
                         </tr>
                       </thead>

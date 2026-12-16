@@ -3,7 +3,7 @@ import { z } from 'zod';
 // Accepted solely to decode archived catalog records; no runtime settings are applied.
 const LegacyBehaviorPackageSchema = z.record(z.string(), z.object({ enabled: z.boolean(), prompts: z.record(z.string(), z.string()).optional() }).strict());
 
-const CatalogEntryTypeSchema = z.enum(['agent', 'agency', 'skill', 'theme', 'iconTheme', 'plugin', 'tool', 'toolPack', 'hook']);
+const CatalogEntryTypeSchema = z.enum(['agent', 'line', 'skill', 'theme', 'iconTheme', 'plugin', 'tool', 'toolPack', 'hook']);
 
 export const MarketplaceCatalogSourceSchema = z.object({
   kind: z.literal('github'),

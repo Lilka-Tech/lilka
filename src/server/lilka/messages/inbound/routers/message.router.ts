@@ -347,11 +347,16 @@ export class MessageRouter {
     const conversation = await this._conversations.findConversationMetadataById(data.conversationId);
     if (!conversation.targetId) throw new BadRequestException('Conversation has no agent configured');
     const agent = await this.agents.queryAgentById(conversation.targetId);
-    const backend = resolveAgentExecutionEntries(agent)[0]?.type === 'acp' ? 'acp' : 'model';
+    const executionEntries = resolveAgentExecutionEntries(agent);
+    const backend = executionEntries[0]?.type === 'acp' ? 'acp' : 'model';
+    const firstModelEntry = executionEntries.find((entry) => entry.type === 'model');
+    const resolvedModel = (agent.model ?? (firstModelEntry && 'model' in firstModelEntry ? firstModelEntry.model : undefined)) as
+      | Parameters<typeof this.prepareConversationContext.compactNowResult>[0]['model']
+      | undefined;
     const outcome = await this.prepareConversationContext.compactNowResult({
       conversationId: data.conversationId,
       backend,
-      model: agent.model ?? undefined,
+      model: resolvedModel,
       projectId: conversation.projectId,
       focusInstruction: data.focusInstruction,
       agentId: agent.id,

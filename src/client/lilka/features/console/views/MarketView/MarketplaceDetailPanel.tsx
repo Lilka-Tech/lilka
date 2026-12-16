@@ -30,7 +30,7 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
         </div>
         <div className={styles.heroCopy}>
           <div className={styles.heroEyebrow}>
-            <Chip tone={item.type === 'agency' ? 'accent' : 'default'} leftIcon={<Icon name={kindIcon(item.type)} size="sm" />} className={styles.detailChip}>
+            <Chip tone={item.type === 'line' ? 'accent' : 'default'} leftIcon={<Icon name={kindIcon(item.type)} size="sm" />} className={styles.detailChip}>
               {kindLabel(item.type)}
             </Chip>
             {item.sourceLabel && <Chip className={styles.detailChipTight}>{item.sourceLabel}</Chip>}
@@ -99,15 +99,27 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
         <section className={styles.section}>
           <div className={styles.sectionLabel}>{uiText('marketplace.detail.destination.title')}</div>
           <Text as="p" size={12} tone="muted" className={styles.destinationText}>
-            {uiText('marketplace.detail.destination.global')} <code>~/.agents/hooks/{item.officialHookPackSlug}/</code>{' '}
-            {uiText('marketplace.detail.destination.project')} <code>.agents/hooks/{item.officialHookPackSlug}/</code> — editável em Harness › Hooks.
+            {uiText('marketplace.detail.destination.global')}{' '}
+            <code>
+              {'~/.agents/hooks/'}
+              {item.officialHookPackSlug}/
+            </code>{' '}
+            {uiText('marketplace.detail.destination.project')}{' '}
+            <code>
+              {'.agents/hooks/'}
+              {item.officialHookPackSlug}/
+            </code>{' '}
+            {uiText('marketplace.hooks.editableInHarness')}
           </Text>
         </section>
       )}
 
       {item.officialHooks && item.officialHooks.length > 0 && (
         <section className={styles.section}>
-          <div className={styles.sectionLabel}>Hooks incluídos ({item.officialHooks.length})</div>
+          <div className={styles.sectionLabel}>
+            {uiText('marketplace.hooks.includedPrefix')}
+            {item.officialHooks.length})
+          </div>
           <div className={styles.toolList}>
             {item.officialHooks.map((hook) => (
               <div key={hook.slug} className={styles.toolItem}>
@@ -184,8 +196,8 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
         </section>
       )}
 
-      {/* Flow preview for agencies */}
-      {item.type === 'agency' && (
+      {/* Flow preview for lines */}
+      {item.type === 'line' && (
         <section className={styles.previewSection}>
           <AgencyPublicPreviewPanel catalogId={item.marketplaceCatalogId} version={item.marketplaceCatalogVersion} />
         </section>

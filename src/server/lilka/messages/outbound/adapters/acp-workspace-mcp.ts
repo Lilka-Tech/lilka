@@ -1,4 +1,5 @@
 import { createInterface } from 'node:readline';
+import { toMcpToolContentBlocks } from '@/server/shared/helpers/multimodal-tool-output.helper';
 
 type RpcMessage = { id?: number | string; method?: string; params?: Record<string, unknown> };
 
@@ -86,11 +87,10 @@ async function main(): Promise<void> {
           continue;
         }
         const data = (await response.json()) as { result: unknown };
-        const text = typeof data.result === 'string' ? data.result : JSON.stringify(data.result, null, 2);
         write({
           jsonrpc: '2.0',
           id: message.id,
-          result: { content: [{ type: 'text', text }] },
+          result: { content: toMcpToolContentBlocks(data.result) },
         });
         write({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
       } catch (error) {

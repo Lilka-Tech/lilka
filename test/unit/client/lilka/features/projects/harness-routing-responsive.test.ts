@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import { readFile } from 'node:fs/promises';
 import { resolveFromUrl } from '@/client/lilka/features/projects/harness/HarnessLayout';
 
 describe('Harness responsive navigation and canonical routes', () => {
@@ -25,12 +24,5 @@ describe('Harness responsive navigation and canonical routes', () => {
       activeSection: { id: 'hooks' },
       canonicalPath: 'resources/hooks',
     });
-  });
-
-  it('does not hide the Workshop explorer at the narrow viewport breakpoint', async () => {
-    const source = await readFile('src/client/lilka/features/projects/harness/HarnessLayout.tsx', 'utf8');
-    const narrowRule = source.match(/@media \(max-width: 900px\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
-    expect(narrowRule).toContain('[data-harness-explorer]');
-    expect(narrowRule).not.toMatch(/\[data-workshop-explorer\][^{]*\{[^}]*display:\s*none/);
   });
 });

@@ -19,6 +19,7 @@ import {
   type MemoryPolicyConfig,
   type ParsedFactLine,
 } from '@/server/shared/dotagents/dotagents-memory.schema';
+import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents/dotagents-slug';
 import { parseFrontmatterMarkdown } from '@/server/shared/dotagents/dotagents-yaml.codec';
 
 export interface DotAgentsMemoryRuntimeInput {
@@ -45,7 +46,12 @@ const INTERNAL_EVENTS: readonly (readonly [string, DotAgentsMemoryHookEvent])[] 
   ['agent_message_after', 'Stop'],
 ];
 
-const DEFAULT_HIERARCHY_TARGETS = ['agents.md', 'memory/domains/overview.md', 'memory/work/history.md', 'skills/*/SKILL.md'];
+const DEFAULT_HIERARCHY_TARGETS = [
+  DOTAGENTS_LAYOUT.agentsMd,
+  DOTAGENTS_LAYOUT.memoryDomainsOverviewFile,
+  DOTAGENTS_LAYOUT.memoryWorkHistoryFile,
+  `${DOTAGENTS_LAYOUT.skillsDir}/*/SKILL.md`,
+];
 const DEFAULT_EDIT_TOOLS = ['edit_file', 'write_file', 'multi_edit', 'file_write', 'file_replace_text'];
 const AGENTS_MD_CANDIDATES = ['agents.md', 'AGENTS.md'];
 
@@ -220,7 +226,7 @@ export class DotAgentsMemoryHookRuntime {
   }
 
   private async matchDomain(root: DotAgentsMemoryRoot, target: string): Promise<{ domain: string; files: { path: string; content: string }[] } | null> {
-    const domainsRoot = join(root.root, 'memory', 'domains');
+    const domainsRoot = join(root.root, DOTAGENTS_LAYOUT.memoryDomainsDir);
     const entries = await readdir(domainsRoot, { withFileTypes: true }).catch(() => []);
     for (const entry of entries) {
       if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
@@ -234,7 +240,7 @@ export class DotAgentsMemoryHookRuntime {
       for (const file of files.sort()) {
         if (!file.endsWith('.md') || file === 'overview.md') continue;
         const content = await readFile(join(domainsRoot, entry.name, file), 'utf8').catch(() => null);
-        if (content) events.push({ path: join('memory', 'domains', entry.name, file), content });
+        if (content) events.push({ path: join(DOTAGENTS_LAYOUT.memoryDomainsDir, entry.name, file), content });
       }
       return { domain: entry.name, files: events };
     }

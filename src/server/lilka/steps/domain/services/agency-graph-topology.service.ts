@@ -65,21 +65,21 @@ export class AgencyGraphTopologyService {
         throw new BadRequestException(`Parallel branch "${step.name}" cannot own workflow routes; its parent owns the continuation.`);
       }
       if (aggregator && routes.length !== 1) {
-        throw new BadRequestException(`Aggregator step "${step.name}" must have exactly one next step before the agency can run.`);
+        throw new BadRequestException(`Aggregator station "${step.name}" must have exactly one next station before the line can run.`);
       }
     }
     const executableSteps = this.rootExecutableSteps(steps);
     if (executableSteps.length === 0) return { entryStep: null, executableSteps, unreachableSteps: [] };
-    if (!agency.entryStepId) throw new BadRequestException(`Agency "${agency.name}" has executable steps but no entryStepId.`);
+    if (!agency.entryStepId) throw new BadRequestException(`Line "${agency.name}" has executable stations but no entryStationId.`);
     const entryStep = executableSteps.find((step) => step.id === agency.entryStepId) ?? null;
     if (!entryStep) {
-      throw new BadRequestException(`Agency "${agency.name}" entryStepId must reference an executable, nonterminal root step in the same agency.`);
+      throw new BadRequestException(`Line "${agency.name}" entryStationId must reference an executable, nonterminal root station in the same line.`);
     }
     const reached = this.reachableStepIds(steps, entryStep.id);
     const unreachableSteps = executableSteps.filter((step) => !reached.has(step.id));
     if (unreachableSteps.length > 0) {
       throw new BadRequestException(
-        `Agency "${agency.name}" has unreachable executable steps from entry "${entryStep.name}": ${unreachableSteps.map((step) => `${step.name} (${step.id})`).join(', ')}.`,
+        `Line "${agency.name}" has unreachable executable stations from entry "${entryStep.name}": ${unreachableSteps.map((step) => `${step.name} (${step.id})`).join(', ')}.`,
       );
     }
     return { entryStep, executableSteps, unreachableSteps };
@@ -87,7 +87,7 @@ export class AgencyGraphTopologyService {
 
   assertEntryReference(agency: { id: string; name: string; steps?: AgencyGraphStep[] | null }, entryStepId: string): AgencyGraphStep {
     const step = this.rootExecutableSteps(agency.steps ?? []).find((candidate) => candidate.id === entryStepId);
-    if (!step) throw new BadRequestException(`Agency "${agency.name}" entryStepId must reference an executable, nonterminal root step in the same agency.`);
+    if (!step) throw new BadRequestException(`Line "${agency.name}" entryStationId must reference an executable, nonterminal root station in the same line.`);
     return step;
   }
 }

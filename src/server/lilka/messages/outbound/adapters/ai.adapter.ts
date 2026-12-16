@@ -362,10 +362,14 @@ export class AiAdapter implements AiContract {
       ...baseInstructionBlocks,
       ...(taskMissionBlock ? [taskMissionBlock] : []),
       ...(knowledgeBlock ? [knowledgeBlock] : []),
-      {
-        source: 'operational' as const,
-        content: a2uiGenerativeInstructionBlock(),
-      },
+      ...(!params.taskContext && !child && !(params.subagentExecutionContext?.currentDepth && params.subagentExecutionContext.currentDepth > 0)
+        ? [
+            {
+              source: 'operational' as const,
+              content: a2uiGenerativeInstructionBlock(),
+            },
+          ]
+        : []),
     ];
     const serializedInstructionBlocks = instructionBlocks.map((block) => block.content.trim());
     let lastError: unknown;
@@ -987,6 +991,18 @@ export class AiAdapter implements AiContract {
       // Actual provider dispatch owns this hook after its admission grant.
       onProviderRequest: undefined,
       onStepRequestCaptured: options?.onStepRequestCaptured,
+      recoverFromContextBudget: async () => {
+        // Trim oldest non-system history turns while keeping the latest user message intact
+        // so tool-heavy histories recover gracefully instead of crashing preflight.
+        const trimmed = [...message];
+        while (trimmed.length > 2) {
+          const dropIdx = trimmed.findIndex((entry, idx) => idx < trimmed.length - 1 && entry.role !== 'system');
+          if (dropIdx < 0) break;
+          trimmed.splice(dropIdx, 1);
+          if (trimmed.length <= Math.max(2, Math.floor(message.length / 2))) break;
+        }
+        return { messages: trimmed };
+      },
     };
 
     return this.aiStreamMapper.buildStreamResult(buildInput);

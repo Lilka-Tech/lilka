@@ -1,13 +1,11 @@
-import '../../dom-test-environment';
-import { describe, expect, it, mock } from 'bun:test';
-import { renderToStaticMarkup } from 'react-dom/server';
-
-mock.module('@/client/lilka/components/molecules/StreamingIndicator', () => ({ StreamingIndicator: () => null }));
-
-import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList/MessagesList';
+import { describe, expect, it } from 'bun:test';
+import { renderWithProviders, useClientDom } from '../../../../../harnesses/client-dom.harness';
 
 describe('MessagesList context checkpoints', () => {
-  it('renders a collapsible checkpoint after the last compacted message without duplicating a live event', () => {
+  useClientDom({ url: 'http://127.0.0.1/' });
+
+  it('renders a collapsible checkpoint after the last compacted message without duplicating a live event', async () => {
+    const { MessagesList } = await import('@/client/lilka/features/chat/components/MessagesList/MessagesList');
     const checkpoint = {
       id: 'checkpoint-1',
       version: 1,
@@ -44,12 +42,12 @@ describe('MessagesList context checkpoints', () => {
       toolCalls: [],
       parts: [
         {
-          type: 'activity',
+          type: 'activity' as const,
           activity: {
             id: 'mid-generation-1',
-            kind: 'context-compaction',
-            status: 'done',
-            scope: 'mid-generation',
+            kind: 'context-compaction' as const,
+            status: 'done' as const,
+            scope: 'mid-generation' as const,
             iteration: 1,
             summary: 'Resumo mid-generation',
             fallbackUsed: false,
@@ -61,13 +59,16 @@ describe('MessagesList context checkpoints', () => {
       contextCheckpoints: [checkpoint],
     };
 
-    const html = renderToStaticMarkup(<MessagesList conversation={conversation} streaming={streaming} />);
+    const view = await renderWithProviders(<MessagesList conversation={conversation} streaming={streaming} />, { strictTrpc: false });
+    const html = view.container.innerHTML;
 
     expect(html.match(/>Summarized context</g)).toHaveLength(1);
-    expect(html).toContain('Resumo efetivamente enviado');
-    expect(html).toContain('Lilka did not resend the previous messages');
+    expect(view.container.textContent).toContain('Resumo efetivamente enviado');
+    expect(view.container.textContent).toContain('Lilka did not resend the previous messages');
     expect(html.indexOf('mensagem antiga')).toBeLessThan(html.indexOf('Summarized context'));
     expect(html.indexOf('Summarized context')).toBeLessThan(html.indexOf('mensagem preservada'));
-    expect(html).toContain('<details open=""');
+    const openDetails = [...view.container.querySelectorAll('details')].find((el) => el.hasAttribute('open'));
+    expect(openDetails).toBeDefined();
+    expect(openDetails?.textContent).toContain('Resumo efetivamente enviado');
   });
 });

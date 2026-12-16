@@ -18,8 +18,8 @@ export class ConversationTargetScopeService {
     if (!input.targetId) return;
     if (input.kind === 'agency') {
       const agency = await this.agencies.findOne({ where: { id: input.targetId as never }, select: { id: true, projectId: true } });
-      if (!agency) throw new NotFoundException('Agência não encontrada.');
-      if (agency.projectId && agency.projectId !== input.projectId) throw new BadRequestException('A agência pertence a outro projeto.');
+      if (!agency) throw new NotFoundException('Line não encontrada.');
+      if (agency.projectId && agency.projectId !== input.projectId) throw new BadRequestException('A line pertence a outro projeto.');
       return;
     }
     const agent = await this.agents.findOne({ where: { id: input.targetId as never }, select: { id: true, scopeType: true, scopeProjectId: true } });
@@ -28,16 +28,21 @@ export class ConversationTargetScopeService {
   }
 
   /** Draft prewarming prepares a backend connection but never authorizes a prompt. */
-  async assertAgentPrewarm(input: { agentId: string; conversationId: string; projectId: string }): Promise<void> {
+  async assertAgentPrewarm(input: { agentId: string; conversationId: string; projectId?: string | null }): Promise<void> {
     const conversation = await this.conversations.findOne({ where: { id: input.conversationId as never }, select: { id: true, projectId: true } });
-    if (conversation && input.projectId !== conversation.projectId) throw new BadRequestException('A conversa pertence a outro projeto.');
-    await this.assertTarget({ kind: 'agent', targetId: input.agentId, projectId: conversation ? conversation.projectId : input.projectId });
+    const normalizedProjectId = input.projectId ?? null;
+    if (conversation && input.projectId !== undefined && normalizedProjectId !== (conversation.projectId ?? null)) {
+      throw new BadRequestException('A conversa pertence a outro projeto.');
+    }
+    await this.assertTarget({ kind: 'agent', targetId: input.agentId, projectId: conversation ? conversation.projectId : normalizedProjectId });
   }
 
   async assertAgentExecution(input: { agentId: string; conversationId: string; projectId?: string | null }): Promise<void> {
     const conversation = await this.conversations.findOne({ where: { id: input.conversationId as never }, select: { id: true, projectId: true } });
     if (!conversation) throw new NotFoundException('Conversa não encontrada.');
-    if (input.projectId !== undefined && input.projectId !== conversation.projectId) throw new BadRequestException('A conversa pertence a outro projeto.');
+    if (input.projectId !== undefined && (input.projectId ?? null) !== (conversation.projectId ?? null)) {
+      throw new BadRequestException('A conversa pertence a outro projeto.');
+    }
     await this.assertTarget({ kind: 'agent', targetId: input.agentId, projectId: conversation.projectId });
   }
 }

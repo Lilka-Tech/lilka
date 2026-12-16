@@ -122,7 +122,7 @@ export function HarnessHooksContent({
   const listContent = packsQuery.isLoading ? (
     <div style={{ padding: 10 }}>
       <InlineStatus icon="Refresh" compact>
-        Carregando pacotes de hooks...
+        {uiText('harness.hooks.loadingPacks')}
       </InlineStatus>
     </div>
   ) : packsQuery.isError ? (
@@ -183,8 +183,8 @@ export function HarnessHooksContent({
     <EmptyState
       icon="Zap"
       density="fill"
-      title="Pacotes de Hooks"
-      description="Selecione um pacote de hooks na lista ao lado para editar seus hooks TypeScript, ou crie um novo pacote para vincular aos seus agentes."
+      title={uiText('harness.hooks.packsTitle')}
+      description={uiText('harness.hooks.packsEmptyDescription')}
       actions={[{ label: 'Novo pacote de hooks', variant: 'primary', onClick: () => setShowCreateDialog(true) }]}
     />
   );
@@ -205,13 +205,13 @@ export function HarnessHooksContent({
         searchAriaLabel="Buscar pacotes de hooks"
         filterSlot={
           <FormSelect
-            aria-label="Filtrar escopo de pacotes de hooks"
+            aria-label={uiText('harness.hooks.filterScopeAria')}
             value={scopeFilter}
             onChange={(e) => setScopeFilter(e.target.value as 'all' | 'user' | 'project')}
           >
             <option value="all">{uiText('harness.common.allScopes', { count: allPacks.length })}</option>
-            <option value="user">~/.agents (Global)</option>
-            <option value="project">Projeto (.agents)</option>
+            <option value="user">{uiText('harness.hooks.globalScopeChip')}</option>
+            <option value="project">{uiText('harness.hooks.projectScopeChip')}</option>
           </FormSelect>
         }
         listAriaLabel="Lista de pacotes de hooks"
@@ -232,7 +232,7 @@ export function HarnessHooksContent({
         onClose={() => setShowCreateDialog(false)}
         pending={createPack.isPending}
         size="sm"
-        title="Novo pacote de hooks"
+        title={uiText('harness.hooks.newPackTitle')}
         footer={
           <>
             <Button variant="ghost" size="sm" onClick={() => setShowCreateDialog(false)} disabled={createPack.isPending}>
@@ -245,20 +245,20 @@ export function HarnessHooksContent({
         }
       >
         <Grid gap={12}>
-          <FormSelect label="Escopo" value={newPackScope} onChange={(event) => setNewPackScope(event.target.value as 'project' | 'user')}>
-            <option value="project">Projeto (.agents/hooks/)</option>
-            <option value="user">Global (~/.agents/hooks/)</option>
+          <FormSelect label={uiText('operational.scope')} value={newPackScope} onChange={(event) => setNewPackScope(event.target.value as 'project' | 'user')}>
+            <option value="project">{uiText('harness.hooks.projectScopeOption')}</option>
+            <option value="user">{uiText('harness.hooks.globalScopeOption')}</option>
           </FormSelect>
           <FormField
             label={uiText('account.name.13030d')}
-            placeholder="ex.: Guardrails do Projeto"
+            placeholder={uiText('harness.hooks.packNamePlaceholder')}
             value={newPackName}
             onChange={(event) => setNewPackName(event.target.value)}
             autoComplete="off"
           />
           <FormField
-            label="Slug da pasta"
-            placeholder="ex.: project-guardrails"
+            label={uiText('harness.hooks.folderSlugLabel')}
+            placeholder={uiText('harness.hooks.folderSlugPlaceholder')}
             value={newPackSlug}
             onChange={(event) => setNewPackSlug(event.target.value)}
             helperText={resolvedSlug ? `.agents/hooks/${resolvedSlug}/index.ts` : undefined}
@@ -267,7 +267,7 @@ export function HarnessHooksContent({
           />
           <FormField
             label={uiText('components.description.469768')}
-            placeholder="Descreva o objetivo deste pacote de hooks"
+            placeholder={uiText('harness.hooks.packDescriptionPlaceholder')}
             value={newPackDescription}
             onChange={(event) => setNewPackDescription(event.target.value)}
             autoComplete="off"

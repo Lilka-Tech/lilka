@@ -25,11 +25,12 @@ import { QueryStepByIdUseCase } from '@/server/lilka/steps/domain/use-cases/quer
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { StepReferenceValidator } from '@/server/lilka/steps/domain/validators/step-reference.validator';
 import { StepRepositoryAdapter } from '@/server/lilka/steps/outbound/adapters/step.repository.adapter';
+import { DotAgentsAgentCapabilityService } from '@/server/lilka/tools/application/services/dotagents-agent-capability.service';
+import { DotAgentsCapabilityService } from '@/server/lilka/tools/application/services/dotagents-capability.service';
+import { DotAgentsTaskCapabilityService } from '@/server/lilka/tools/application/services/dotagents-task-capability.service';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
-import { AgentTools } from '@/server/lilka/tools/outbound/tools/lilka/agent.tools';
-import { CommandTools } from '@/server/lilka/tools/outbound/tools/lilka/command.tools';
-import { StepTools } from '@/server/lilka/tools/outbound/tools/lilka/step.tools';
+import { DOTAGENTS_SCRIPT_TOOLS } from '@/server/lilka/tools/outbound/seed/dotagents-script-tools.seed';
 import { WorkspaceToolsMappers } from '@/server/lilka/tools/outbound/tools/workspace-mappers';
 import { createLilkaSqliteDataSource } from '../../../../shared/lilka-sqlite-test-db';
 
@@ -49,6 +50,11 @@ function discoveryFixture() {
     values: () => [...map.values()],
   } as any;
   return { registry, service: new ToolDiscoveryService(logger, registry, new WorkspaceToolDispatcher(logger, registry), {} as any) };
+}
+function seedSchema(slug: string) {
+  const seed = DOTAGENTS_SCRIPT_TOOLS.find((tool) => tool.slug === slug);
+  if (!seed) throw new Error(`Missing DotAgents seed schema for ${slug}`);
+  return seed.definition.parameters;
 }
 function agentRepository() {
   return new AgentRepositoryAdapter(
@@ -89,7 +95,7 @@ it('persists legacy model patches into canonical resolution, preserves concurren
   const repository = agentRepository();
   const update = new UpdateAgentUseCase(logger, repository, undefined, undefined, db);
   const { registry, service } = discoveryFixture();
-  new AgentTools(
+  const agents = new DotAgentsAgentCapabilityService(
     registry,
     new QueryAgentsUseCase(logger, repository),
     new QueryAgentByIdUseCase(logger, repository),
@@ -98,7 +104,24 @@ it('persists legacy model patches into canonical resolution, preserves concurren
     update,
     {} as any,
     new WorkspaceToolsMappers(),
-  ).registerAll();
+  ).build() as {
+    get: (projectId: string | null, id: string) => Promise<unknown>;
+    update: (projectId: string | null, input: Record<string, unknown>) => Promise<unknown>;
+  };
+  registry.register('get_agent', {
+    name: 'get_agent',
+    group: 'harness-control',
+    description: 'get_agent',
+    parametersSchema: seedSchema('get_agent'),
+    execute: (input: any, _signal: any, executionScope: any) => agents.get(executionScope?.projectId ?? null, String(input.id)),
+  });
+  registry.register('update_agent', {
+    name: 'update_agent',
+    group: 'harness-control',
+    description: 'update_agent',
+    parametersSchema: seedSchema('update_agent'),
+    execute: (input: any, _signal: any, executionScope: any) => agents.update(executionScope?.projectId ?? null, input),
+  });
   const scope = { executionScope: { projectId: project.id } };
   const result = (await service.execute('update_agent', { id: agent.id, modelId: models[1].id }, ['update_agent'], undefined, [], scope)) as any;
   expect(result.success).not.toBe(false);
@@ -176,21 +199,34 @@ it('clears step relations and command template via discovery, persists null and 
   const agencies = new AgencyRepositoryAdapter(db.getRepository(AgencyEntity), logger);
   const validator = new StepReferenceValidator(logger, steps, agencies, agentRepository());
   const { registry, service } = discoveryFixture();
-  new StepTools(
-    registry,
-    new QueryStepByIdUseCase(logger, steps),
-    {} as any,
-    {} as any,
-    new UpdateStepUseCase(logger, steps, validator, new ParallelStepTopologyService(steps), db),
-    {} as any,
-    new WorkspaceToolsMappers(),
-    new QueryAgencyByIdUseCase(logger, agencies),
-  ).registerAll();
+  const commands = new CommandRepository(db.getRepository(CommandEntity), db.getRepository(ProjectEntity), logger);
+  const capabilities = Object.assign(Object.create(DotAgentsCapabilityService.prototype), {
+    queryStep: new QueryStepByIdUseCase(logger, steps),
+    updateStep: new UpdateStepUseCase(logger, steps, validator, new ParallelStepTopologyService(steps), db),
+    queryAgency: new QueryAgencyByIdUseCase(logger, agencies),
+    workspaceMappers: new WorkspaceToolsMappers(),
+    queryCommand: new QueryCommandByIdUseCase(logger, commands),
+    updateCommand: new UpdateCommandUseCase(logger, commands),
+  }) as DotAgentsCapabilityService;
+  const stepCap = capabilities.build(['steps']).steps as {
+    execute: (name: string, input: Record<string, unknown>, projectId: string | null) => Promise<unknown>;
+  };
+  const commandCap = capabilities.build(['commands']).commands as {
+    get: (projectId: string, id: string) => Promise<unknown>;
+    update: (projectId: string, id: string, patch: Record<string, unknown>) => Promise<unknown>;
+  };
+  registry.register('update_station', {
+    name: 'update_station',
+    group: 'harness-control',
+    description: 'update_station',
+    parametersSchema: seedSchema('update_station'),
+    execute: (input: any, _signal: any, executionScope: any) => stepCap.execute('update_station', input, executionScope?.projectId ?? null),
+  });
   const scope = { executionScope: { projectId: project.id } };
   const result = (await service.execute(
-    'update_step',
-    { id: step.id, agentId: null, subAgencyId: null, parentId: null },
-    ['update_step'],
+    'update_station',
+    { id: step.id, agentId: null, subLineId: null, parentId: null },
+    ['update_station'],
     undefined,
     [],
     scope,
@@ -199,7 +235,7 @@ it('clears step relations and command template via discovery, persists null and 
   const cleared = await db.getRepository(StepEntity).findOneByOrFail({ id: step.id });
   expect([cleared.agentId, cleared.subAgencyId, cleared.parentId]).toEqual([null, null, null]);
   const foreign = await db.getRepository(ProjectEntity).save({ name: 'Foreign' });
-  const denied = (await service.execute('update_step', { id: step.id, name: 'crossed' }, ['update_step'], undefined, [], {
+  const denied = (await service.execute('update_station', { id: step.id, name: 'crossed' }, ['update_station'], undefined, [], {
     executionScope: { projectId: foreign.id },
   })) as any;
   expect(denied.code).toBe('WORKSPACE_TOOL_PERMISSION_DENIED');
@@ -207,22 +243,27 @@ it('clears step relations and command template via discovery, persists null and 
   const foreignAgent = await db
     .getRepository(AgentEntity)
     .save({ name: 'Foreign worker', description: 'fixture', scopeType: 'project' as any, scopeProjectId: foreign.id });
-  const foreignBinding = (await service.execute('update_step', { id: step.id, agentId: foreignAgent.id }, ['update_step'], undefined, [], scope)) as any;
+  const foreignBinding = (await service.execute('update_station', { id: step.id, agentId: foreignAgent.id }, ['update_station'], undefined, [], scope)) as any;
   expect(foreignBinding.success).toBe(false);
   expect((await steps.findById(step.id))?.agentId).toBeNull();
 
   const command = await db
     .getRepository(CommandEntity)
     .save({ name: 'Clear template', description: 'fallback', projectId: project.id, inputTemplate: 'Original {{input}}' });
-  const commands = new CommandRepository(db.getRepository(CommandEntity), db.getRepository(ProjectEntity), logger);
-  new CommandTools(
-    registry,
-    {} as any,
-    {} as any,
-    new QueryCommandByIdUseCase(logger, commands),
-    new UpdateCommandUseCase(logger, commands),
-    {} as any,
-  ).registerAll();
+  registry.register('update_command', {
+    name: 'update_command',
+    group: 'harness-control',
+    description: 'update_command',
+    parametersSchema: seedSchema('update_command'),
+    execute: (input: any, _signal: any, executionScope: any) => commandCap.update(executionScope?.projectId, String(input.id), input),
+  });
+  registry.register('get_command', {
+    name: 'get_command',
+    group: 'harness-control',
+    description: 'get_command',
+    parametersSchema: seedSchema('get_command'),
+    execute: (input: any, _signal: any, executionScope: any) => commandCap.get(executionScope?.projectId, String(input.id)),
+  });
   await service.execute('update_command', { id: command.id, inputTemplate: null }, ['update_command'], undefined, [], scope);
   const reread = (await service.execute('get_command', { id: command.id }, ['get_command'], undefined, [], scope)) as any;
   expect(reread.inputTemplate).toBeNull();
@@ -232,7 +273,6 @@ it('persists normal chat context through builder, discovery, dispatcher and auto
   const { TaskEntity } = await import('@/server/lilka/tasks/domain/entities/task.entity');
   const { TaskRepositoryAdapter } = await import('@/server/lilka/tasks/outbound/adapters/task.repository.adapter');
   const { CreateTaskUseCase } = await import('@/server/lilka/tasks/domain/use-cases/create-task.use-case');
-  const { TaskTools } = await import('@/server/lilka/tools/outbound/tools/lilka/task.tools');
   const { ToolSetBuilderAdapter } = await import('@/server/lilka/messages/outbound/adapters/tool-set-builder.adapter');
   const { ToolSetBuilderService } = await import('@/server/lilka/messages/domain/services/tool-set-builder.service');
   const { DiscoveryToolSetBuilder } = await import('@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder');
@@ -258,7 +298,20 @@ it('persists normal chat context through builder, discovery, dispatcher and auto
     {} as any,
   );
   const { registry, service } = discoveryFixture();
-  new TaskTools(registry, repository, create, {} as any, {} as any, logger).registerAll();
+  const tasks = new DotAgentsTaskCapabilityService(repository, create, new WorkspaceToolsMappers());
+  registry.register('create_task', {
+    name: 'create_task',
+    group: 'workspace',
+    description: 'create_task',
+    parametersSchema: seedSchema('create_task'),
+    execute: (input: any, _signal: any, executionScope: any) =>
+      (tasks.build(executionScope) as { create: (payload: Record<string, unknown>, callScope: Record<string, unknown>) => Promise<unknown> }).create(input, {
+        projectId: executionScope?.projectId ?? null,
+        agentId: executionScope?.agentId ?? null,
+        conversationId: executionScope?.conversationId ?? null,
+        taskId: executionScope?.taskId ?? null,
+      }),
+  });
   const adapter = new ToolSetBuilderAdapter(logger, new ToolSetBuilderService(logger), new DiscoveryToolSetBuilder(logger, service, {} as any), {} as any);
   const conversationId = '10000000-0000-4000-8000-000000000050';
   const tools = await adapter.buildToolSet(

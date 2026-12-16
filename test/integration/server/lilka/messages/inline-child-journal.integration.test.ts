@@ -269,7 +269,7 @@ it('fresh resumed logical calls share only their exact child trace and reject fo
 });
 
 it('actual HTTP SDK cancellation preserves child committed prefix, one accepted request and no inference continuation', async () => {
-  const { startModelFixture } = await import('../../../../harness/desktop/fixtures/model-http');
+  const { startModelFixture } = await import('../../../../fixtures/model-http');
   const { CustomOpenAiCompatibleProviderFactory } = await import('@/server/shared/modules/ai/custom-openai.port');
   const { streamText } = await import('ai');
   const f = await integrated(),

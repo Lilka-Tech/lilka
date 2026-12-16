@@ -6,7 +6,7 @@ import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-c
 import type { JournalTranscriptReferencePart, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import { ContextSourceOwner } from './context-source-owner';
 import { retainTranscriptValue } from './journal-transcript-retention';
-import { narrativePartText } from './stream-part-coalescence';
+import { isEphemeralStreamPartType, mergePersistableStreamParts, narrativePartText } from './stream-part-coalescence';
 export type JournalTranscriptOwner = { principalId: string } & (
   | {
       ownerKind: 'conversation' | 'inline-child';
@@ -124,7 +124,7 @@ export class JournalTranscriptSourceService {
       await this.journal.visitCommittedConversationParts(
         executionId,
         (part) => {
-          if (keepInline) {
+          if (keepInline && !isEphemeralStreamPartType(part.type)) {
             retainTranscriptValue(retention, part);
             inline.push(part);
           }
@@ -150,7 +150,7 @@ export class JournalTranscriptSourceService {
           reference: plan.reference,
           anchor: plan.anchor,
           text,
-          streamParts: keepInline ? inline : Number(plan.stats.parts) > 0 ? [plan.reference] : [],
+          streamParts: keepInline ? mergePersistableStreamParts(inline) : Number(plan.stats.parts) > 0 ? [plan.reference] : [],
           partCount: Number(plan.stats.parts),
           firstPartAt: plan.stats.firstPartAt,
           lastPartAt: plan.stats.lastPartAt,

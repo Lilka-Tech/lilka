@@ -22,6 +22,8 @@ export interface WorkspaceAgentSummary {
   id: string;
   name: string;
   description: string;
+  scopeType: string | null;
+  scopeProjectId: string | null;
 }
 
 export interface WorkspaceProjectSummary {
@@ -141,6 +143,8 @@ export class WorkspaceToolsMappers {
       id: agent.id,
       name: agent.name,
       description: agent.description,
+      scopeType: agent.scopeType ?? null,
+      scopeProjectId: agent.scopeProjectId ?? null,
     };
   }
 

@@ -75,7 +75,7 @@ function getSyncVisual(phase: string, isDirty: boolean, isSyncing: boolean): Syn
 /**
  * Inner content for the Memories harness section.
  * Renders sync status and the native memory workspace. The portable standard is
- * `.agents/memory/`: `memory.md` is the principal (always injected) and every
+ * `.agents/memories/`: `memory.md` is the principal (always injected) and every
  * other memory lives in subfolders of the same directory.
  */
 export function HarnessMemoriesContent() {

@@ -5,7 +5,7 @@ import { decryptWithLocalAesKey, isLocalAesCiphertext, LocalAesSafeStorageAdapte
 
 /**
  * Prefers Electron OS keychain encryption; when unavailable (Bun dev server, tests), falls back to
- * AES-GCM with a machine-local key under ~/.lilka — never plaintext at rest (SEC-15).
+ * AES-GCM with a machine-local key under ~/.config/lilkatech/lilka — never plaintext at rest (SEC-15).
  */
 @Injectable()
 export class DesktopSafeStorageAdapter extends SafeStoragePort {

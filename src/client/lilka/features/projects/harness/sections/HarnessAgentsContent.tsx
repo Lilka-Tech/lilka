@@ -110,7 +110,7 @@ export function HarnessAgentsContent({
               meta={agent.description || uiText('console.no.description.583d8a')}
               right={
                 <div className={editorialStyles.inlineActions}>
-                  {agent.acpProvider ? <Chip tone="accent">ACP</Chip> : null}
+                  {agent.acpProvider ? <Chip tone="accent">{uiText('integrations.acp.name')}</Chip> : null}
                   <Chip tone={agent.scopeProjectId ? 'ok' : 'default'}>{agent.scopeProjectId ? 'Projeto' : 'Global'}</Chip>
                 </div>
               }

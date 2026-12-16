@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { Text } from '@/client/lilka/components/ui/text';
@@ -7,6 +7,7 @@ import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversa
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
+import { collectWorkBrowserBookmarkEntries, readWorkBrowserFavorites, subscribeWorkBrowserFavorites } from '../views/browser/workBrowserFavoritesStorage';
 import styles from './HarnessEditorial.module.css';
 import { getSectionsForCategory, HARNESS_CATEGORIES, type HarnessCategory, type HarnessSectionDef } from './harness.types';
 
@@ -22,55 +23,21 @@ const explorerStyle: CSSProperties = {
   flexShrink: 0,
 };
 
-const _headerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  padding: '12px 14px 8px',
-  gap: 8,
-  flexShrink: 0,
-};
-
-const _headerTitleStyle: CSSProperties = {
-  fontSize: 12,
-  fontWeight: 700,
-  color: 'var(--lk-fg-2)',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-};
-
-const _searchWrapStyle: CSSProperties = {
-  padding: '0 14px 10px',
-  flexShrink: 0,
-};
-
-const _searchInputStyle: CSSProperties = {
-  width: '100%',
-  height: 30,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 6,
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg)',
-  padding: '0 10px 0 30px',
-  fontSize: 12,
-  boxSizing: 'border-box',
-};
-
-const _searchIconStyle: CSSProperties = {
-  position: 'absolute',
-  left: 8,
-  top: '50%',
-  transform: 'translateY(-50%)',
-  pointerEvents: 'none',
-  color: 'var(--lk-fg-3)',
-};
-
 const listStyle: CSSProperties = {
   flex: 1,
+  minHeight: 0,
   overflowY: 'auto',
   overflowX: 'hidden',
   padding: '8px 8px 12px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 2,
+};
+
+const footerStyle: CSSProperties = {
+  flexShrink: 0,
+  borderTop: '1px solid var(--lk-border)',
+  padding: '8px',
   display: 'flex',
   flexDirection: 'column',
   gap: 2,
@@ -92,16 +59,6 @@ const itemStyle: CSSProperties = {
   transition: 'background 0.1s, border-color 0.1s',
 };
 
-const _itemActiveStyle: CSSProperties = {
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-accent)',
-  boxShadow: 'var(--lk-sh-1)',
-};
-
-const _itemHoverStyle: CSSProperties = {
-  background: 'var(--lk-bg-2)',
-};
-
 const itemNameStyle: CSSProperties = {
   fontSize: 12.5,
   fontWeight: 500,
@@ -116,12 +73,39 @@ const itemNameStyle: CSSProperties = {
 const countBadgeStyle: CSSProperties = {
   fontSize: 10.5,
   fontWeight: 600,
+  fontVariantNumeric: 'tabular-nums',
   color: 'var(--lk-fg-3)',
   background: 'var(--lk-bg-2)',
   borderRadius: 999,
   padding: '1px 6px',
   flexShrink: 0,
 };
+
+const emptyCountBadgeStyle: CSSProperties = {
+  ...countBadgeStyle,
+  color: 'var(--lk-fg-4)',
+  opacity: 0.78,
+};
+
+type MemoryTreeEntryLike = {
+  kind?: 'directory' | 'file';
+  isDirectory?: boolean;
+  children?: MemoryTreeEntryLike[];
+};
+
+function countMemoryFiles(entries: readonly MemoryTreeEntryLike[] | undefined): number {
+  if (!entries || entries.length === 0) return 0;
+  let total = 0;
+  for (const entry of entries) {
+    const isDir = entry.kind === 'directory' || entry.isDirectory === true;
+    if (isDir) {
+      total += countMemoryFiles(entry.children);
+    } else {
+      total += 1;
+    }
+  }
+  return total;
+}
 
 interface HarnessSectionExplorerProps {
   activeCategory: HarnessCategory;
@@ -136,53 +120,116 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 10_000 });
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
   const agenciesQuery = trpc.lineRouter.queryLinesByProject.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
+  const tasksQuery = trpc.taskRouter.queryTasks.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
+  const memoriesQuery = trpc.memoryRouter.listMemoryDirectoryTree.useQuery({ scope: 'project', projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
   const recordingsQuery = trpc.recordingRouter.listByProject.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 10_000 });
   const skillsQuery = trpc.skillRouter.querySkills.useQuery(
-    { metadataOnly: true, projectId, includeGlobal: false, includeReadOnly: true },
+    {
+      metadataOnly: true,
+      projectId,
+      includeGlobal: false,
+      includeReadOnly: true,
+    },
     { enabled: Boolean(projectId), staleTime: 10_000 },
   );
   const hookPacksQuery = trpc.hookConfigurationRouter.listDotAgentsHookPacks.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
+  const toolsQuery = trpc.toolRouter.listScopedTools.useQuery({ projectId: projectId || null }, { enabled: Boolean(projectId), staleTime: 15_000 });
+  const knowledgeQuery = trpc.knowledgeLabsRouter.queryLabs.useQuery({ projectId: projectId as never }, { enabled: Boolean(projectId), staleTime: 15_000 });
+  const secretsQuery = trpc.localSecretRouter.listUserProjectSecrets.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
+  const triggersQuery = trpc.triggerRouter.queryTriggers.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
+  const improvementsQuery = trpc.improvementRouter.queryProposals.useQuery({ limit: 200, projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
+
+  const [browserBookmarkCount, setBrowserBookmarkCount] = useState(() =>
+    projectId ? collectWorkBrowserBookmarkEntries(readWorkBrowserFavorites(projectId).roots).length : 0,
+  );
+  useEffect(() => {
+    if (!projectId) {
+      setBrowserBookmarkCount(0);
+      return;
+    }
+    setBrowserBookmarkCount(collectWorkBrowserBookmarkEntries(readWorkBrowserFavorites(projectId).roots).length);
+    return subscribeWorkBrowserFavorites(projectId, (snapshot) => {
+      setBrowserBookmarkCount(collectWorkBrowserBookmarkEntries(snapshot.roots).length);
+    });
+  }, [projectId]);
 
   const categoryConfig = HARNESS_CATEGORIES.find((c) => c.id === activeCategory) ?? HARNESS_CATEGORIES[0];
   const allSections = getSectionsForCategory(activeCategory);
 
-  const sections = useMemo(() => {
-    return allSections;
+  const { mainSections, bottomSections } = useMemo(() => {
+    const main: HarnessSectionDef[] = [];
+    const bottom: HarnessSectionDef[] = [];
+    for (const section of allSections) {
+      if (section.placement === 'bottom') bottom.push(section);
+      else main.push(section);
+    }
+    return { mainSections: main, bottomSections: bottom };
   }, [allSections]);
 
   const counts = useMemo(() => {
     const projectAgents = (agentsQuery.data ?? []).filter((a) => a.type !== 'system').length;
     const projectAgencies = (agenciesQuery.data ?? []).length;
+    const memoryEntries = (memoriesQuery.data as { entries?: MemoryTreeEntryLike[] } | undefined)?.entries;
     return {
       agents: projectAgents || (scope?.linkedAgents?.length ?? 0),
       lines: projectAgencies || (scope?.linkedAgencies?.length ?? 0),
+      tasks: tasksQuery.data?.length ?? 0,
       conversations: conversations.length,
       commands: commandsQuery.data?.length ?? 0,
-      recordings: recordingsQuery.data?.length ?? 0,
+      memories: countMemoryFiles(memoryEntries),
       skills: skillsQuery.data?.length ?? 0,
       hooks: hookPacksQuery.data?.packs.length ?? 0,
+      tools: toolsQuery.data?.tools.length ?? 0,
+      knowledge: knowledgeQuery.data?.length ?? 0,
+      secrets: secretsQuery.data?.length ?? 0,
+      recordings: recordingsQuery.data?.length ?? 0,
+      triggers: triggersQuery.data?.length ?? 0,
+      improvements: improvementsQuery.data?.length ?? 0,
+      browser: browserBookmarkCount,
     } as Record<string, number>;
   }, [
     scope?.linkedAgents?.length,
     scope?.linkedAgencies?.length,
-    conversations.length,
-    commandsQuery.data?.length,
-    recordingsQuery.data?.length,
-    skillsQuery.data?.length,
-    hookPacksQuery.data?.packs.length,
     agentsQuery.data,
     agenciesQuery.data,
+    tasksQuery.data?.length,
+    conversations.length,
+    commandsQuery.data?.length,
+    memoriesQuery.data,
+    skillsQuery.data?.length,
+    hookPacksQuery.data?.packs.length,
+    toolsQuery.data?.tools.length,
+    knowledgeQuery.data?.length,
+    secretsQuery.data?.length,
+    recordingsQuery.data?.length,
+    triggersQuery.data?.length,
+    improvementsQuery.data?.length,
+    browserBookmarkCount,
   ]);
 
   return (
     <aside
-      style={{ ...explorerStyle, display: undefined, width: undefined, minWidth: undefined, background: undefined }}
+      style={{
+        ...explorerStyle,
+        display: undefined,
+        width: undefined,
+        minWidth: undefined,
+        background: undefined,
+      }}
       className={styles.explorer}
-      aria-label={uiText('projects.sections.of.01ac1a', { value0: categoryConfig.label })}
+      aria-label={uiText('projects.sections.of.01ac1a', {
+        value0: categoryConfig.label,
+      })}
       data-harness-explorer
     >
-      <div style={listStyle} role="group" aria-label={uiText('projects.section.list.7b817a', { value0: categoryConfig.label })}>
-        {sections.map((section) => (
+      <div
+        style={listStyle}
+        role="group"
+        aria-label={uiText('projects.section.list.7b817a', {
+          value0: categoryConfig.label,
+        })}
+      >
+        {mainSections.map((section) => (
           <SectionListItem
             key={section.id}
             section={section}
@@ -191,32 +238,53 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
             onSelect={() => onSelectSection(section)}
           />
         ))}
-        {sections.length === 0 && (
+        {mainSections.length === 0 && bottomSections.length === 0 && (
           <Text as="div" size={12} tone="muted" style={{ padding: 12, textAlign: 'center' }}>
             {uiText('projects.no.sections.found.410ac6')}
           </Text>
         )}
       </div>
+
+      {bottomSections.length > 0 ? (
+        <div style={footerStyle} data-harness-explorer-footer="true">
+          {bottomSections.map((section) => (
+            <SectionListItem key={section.id} section={section} isActive={section.id === activeSectionId} onSelect={() => onSelectSection(section)} />
+          ))}
+        </div>
+      ) : null}
     </aside>
   );
 }
 
 function SectionListItem({ section, isActive, count, onSelect }: { section: HarnessSectionDef; isActive: boolean; count?: number; onSelect: () => void }) {
-  const [_hovered, setHovered] = useState(false);
-
   return (
     <button
       type="button"
       aria-pressed={isActive}
       onClick={onSelect}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{ ...itemStyle, padding: undefined, border: undefined, background: undefined, boxShadow: undefined }}
+      style={{
+        ...itemStyle,
+        padding: undefined,
+        border: undefined,
+        background: undefined,
+        boxShadow: undefined,
+      }}
       className={`${styles.sectionItem} ${isActive ? styles.sectionItemActive : ''}`}
     >
-      <Icon name={section.icon as IconName} size="sm" style={{ color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
+      <Icon
+        name={section.icon as IconName}
+        size="sm"
+        style={{
+          color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
+          flexShrink: 0,
+        }}
+      />
       <span style={{ ...itemNameStyle, fontWeight: isActive ? 600 : 500 }}>{section.label}</span>
-      {count !== undefined && count > 0 && <span style={countBadgeStyle}>{count}</span>}
+      {count !== undefined ? (
+        <span style={count === 0 ? emptyCountBadgeStyle : countBadgeStyle} data-section-count={count}>
+          {count}
+        </span>
+      ) : null}
     </button>
   );
 }

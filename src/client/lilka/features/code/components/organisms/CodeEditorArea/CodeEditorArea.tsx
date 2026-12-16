@@ -1,6 +1,9 @@
 import { type CodeWorkspaceChange, EXPLORER_TAB_KEY } from './editor-surface-contract';
 
-export { type CodeWorkspaceChange, EXPLORER_TAB_KEY } from './editor-surface-contract';
+export {
+  type CodeWorkspaceChange,
+  EXPLORER_TAB_KEY,
+} from './editor-surface-contract';
 
 import { isCodeEditorShortcutTargetBlocked, resolveEditorShortcutAction, useEditorTabs } from '@client/lilka/features/code/hooks/useEditorTabs';
 import { useMonacoEditor } from '@client/lilka/features/code/hooks/useMonacoEditor';
@@ -16,6 +19,7 @@ import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSy
 import { RenameDialog } from '@/client/lilka/features/chat/components/RenameDialog';
 import { createCodeEditorTabIconTargets } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/codeEditorTabIconTargets';
 import {
+  editorPinnedTabStyle,
   editorTabAddButtonStyleFor,
   editorTabStyle,
   editorTabsBarDockedStyle,
@@ -129,7 +133,11 @@ export function CodeEditorArea({
     openScratchDocument,
   } = useEditorTabs();
   const { projectRoot, projectId, workspaceBoundaryRoot, isProjectScoped } = useProject();
-  const [scratchSave, setScratchSave] = useState<{ path: string; root: string; projectId: string | undefined } | null>(null);
+  const [scratchSave, setScratchSave] = useState<{
+    path: string;
+    root: string;
+    projectId: string | undefined;
+  } | null>(null);
   const [scratchSaving, setScratchSaving] = useState(false);
   const [scratchSaveError, setScratchSaveError] = useState<string | null>(null);
   const currentWorkspaceRef = useRef({ root: projectRoot, projectId });
@@ -139,7 +147,10 @@ export function CodeEditorArea({
   const [forcedTextPaths, setForcedTextPaths] = useState<Set<string>>(() => new Set());
   const [htmlBrowserPaths, setHtmlBrowserPaths] = useState<Set<string>>(() => new Set());
   const [largeTextFile, setLargeTextFile] = useState<LargeTextFile | null>(null);
-  const [pendingClose, setPendingClose] = useState<{ paths: string[]; message: string } | null>(null);
+  const [pendingClose, setPendingClose] = useState<{
+    paths: string[];
+    message: string;
+  } | null>(null);
   const isMonacoPath = useCallback(
     (path: string) => forcedTextPaths.has(path) || resolveViewerStrategy(buildDocumentDescriptor(path)).loadMode === 'monaco-text',
     [forcedTextPaths],
@@ -290,14 +301,20 @@ export function CodeEditorArea({
     }
 
     trpcClient.filesystemRouter.getFileStat
-      .query({ path: resolveFilesystemPath(activeFilePath), projectRoot: workspaceBoundaryRoot })
+      .query({
+        path: resolveFilesystemPath(activeFilePath),
+        projectRoot: workspaceBoundaryRoot,
+      })
       .then((stat) => {
         const sizeBytes = typeof stat?.size === 'number' ? stat.size : 0;
         if (sizeBytes > MAX_AUTOMATIC_TEXT_BYTES) {
           setLargeTextFile({ path: activeFilePath, sizeBytes });
           return null;
         }
-        return trpcClient.filesystemRouter.readFile.query({ path: resolveFilesystemPath(activeFilePath), projectRoot: workspaceBoundaryRoot });
+        return trpcClient.filesystemRouter.readFile.query({
+          path: resolveFilesystemPath(activeFilePath),
+          projectRoot: workspaceBoundaryRoot,
+        });
       })
       .then((content) => {
         if (content === null) return;
@@ -332,7 +349,10 @@ export function CodeEditorArea({
             setLargeTextFile({ path: file.path, sizeBytes: stat.size });
             return null;
           }
-          return trpcClient.filesystemRouter.readFile.query({ path: filesystemPath, projectRoot: workspaceBoundaryRoot });
+          return trpcClient.filesystemRouter.readFile.query({
+            path: filesystemPath,
+            projectRoot: workspaceBoundaryRoot,
+          });
         })
         .then((content) => {
           if (content === null) return;
@@ -368,7 +388,10 @@ export function CodeEditorArea({
             setLargeTextFile({ path, sizeBytes: stat.size });
             return null;
           }
-          return trpcClient.filesystemRouter.readFile.query({ path: filesystemPath, projectRoot: workspaceBoundaryRoot });
+          return trpcClient.filesystemRouter.readFile.query({
+            path: filesystemPath,
+            projectRoot: workspaceBoundaryRoot,
+          });
         })
         .then((content) => {
           if (content === null) return;
@@ -421,7 +444,11 @@ export function CodeEditorArea({
       onFileSaved?.(activeFile.path);
     } catch (error) {
       console.warn(`[code] failed to save ${activeFile.path}: ${error instanceof Error ? error.message : String(error)}`);
-      window.alert(uiText('code.could.not.save.9dc040', { value0: basename(activeFile.path) }));
+      window.alert(
+        uiText('code.could.not.save.9dc040', {
+          value0: basename(activeFile.path),
+        }),
+      );
     } finally {
       endWrite();
     }
@@ -452,8 +479,12 @@ export function CodeEditorArea({
         paths,
         message:
           dirtyFiles.length === 1
-            ? uiText('code.close.without.saving.210aba', { value0: basename(dirtyFiles[0].path) })
-            : uiText('code.close.tabs.with.unsaved.changes.92e7a9', { value0: dirtyFiles.length }),
+            ? uiText('code.close.without.saving.210aba', {
+                value0: basename(dirtyFiles[0].path),
+              })
+            : uiText('code.close.tabs.with.unsaved.changes.92e7a9', {
+                value0: dirtyFiles.length,
+              }),
       });
     },
     [closeEditorFiles, openFiles],
@@ -660,19 +691,16 @@ export function CodeEditorArea({
               handleExplorerTabActivate();
             }
           }}
-          style={{
-            ...editorTabStyle(showExplorer, false, tabsDocked),
-            justifyContent: 'center',
-            flex: '0 0 38px',
-            width: 38,
-            minWidth: 38,
-            maxWidth: 38,
-            padding: 0,
-            marginRight: 2,
-            marginBottom: showExplorer ? -1 : 0,
-          }}
+          style={editorPinnedTabStyle(showExplorer, tabsDocked)}
         >
-          <Icon name="Folder" size="sm" className={styles.explorerTabIcon} style={{ color: showExplorer ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
+          <Icon
+            name="Folder"
+            size="sm"
+            className={styles.explorerTabIcon}
+            style={{
+              color: showExplorer ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
+            }}
+          />
         </div>
       ) : null}
       <div className="lk-code-editor-tabs__scroll" style={editorTabsScrollStyleFor(tabsDocked)}>
@@ -709,7 +737,14 @@ export function CodeEditorArea({
                 }}
                 style={editorTabStyle(tabActive, true, tabsDocked)}
               >
-                <Icon name="Terminal" size="sm" className={styles.tabIcon} style={{ color: tabActive ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
+                <Icon
+                  name="Terminal"
+                  size="sm"
+                  className={styles.tabIcon}
+                  style={{
+                    color: tabActive ? 'var(--lk-accent)' : 'var(--lk-fg-4)',
+                  }}
+                />
                 <span className={styles.tabLabel}>{tab.label}</span>
                 <button
                   type="button"
@@ -884,7 +919,12 @@ export function CodeEditorArea({
             const content = getContent(scratchSave.path) ?? getScratchDocument(scratchSave.path)?.content;
             if (content === undefined) throw new Error(uiText('code.save.scratch.unavailable'));
             const path = scratchSavePath(scratchSave.root, name);
-            await trpcClient.filesystemRouter.writeFile.mutate({ path, content, projectRoot: workspaceBoundaryRoot, createOnly: true });
+            await trpcClient.filesystemRouter.writeFile.mutate({
+              path,
+              content,
+              projectRoot: workspaceBoundaryRoot,
+              createOnly: true,
+            });
             // The user may switch workspaces while the authorized write is in flight.
             if (currentWorkspaceRef.current.root === scratchSave.root && currentWorkspaceRef.current.projectId === scratchSave.projectId) {
               const language = getScratchDocument(scratchSave.path)?.language ?? 'plaintext';

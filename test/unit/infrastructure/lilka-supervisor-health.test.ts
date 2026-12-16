@@ -51,21 +51,14 @@ describe('lilka-supervisor-health', () => {
     expect(shouldApplyActiveGenerationGrace(1, now - 130_000, now)).toBe(false);
   });
 
-  it('resolves the heartbeat under the unified config root for a new installation', () => {
+  it('resolves the heartbeat under the unified config root', () => {
     const home = makeHome();
     expect(resolveRuntimeHeartbeatPath({}, home)).toBe(join(home, '.config', 'lilkatech', 'lilka', 'runtime-heartbeat.json'));
   });
 
-  it('keeps the heartbeat in ~/.lilka for an existing installation', () => {
+  it('ignores any legacy ~/.lilka directory and always uses ~/.config/lilkatech/lilka', () => {
     const home = makeHome();
     mkdirSync(join(home, '.lilka'));
-    expect(resolveRuntimeHeartbeatPath({}, home)).toBe(join(home, '.lilka', 'runtime-heartbeat.json'));
-  });
-
-  it('prefers the unified config root when both installations exist', () => {
-    const home = makeHome();
-    mkdirSync(join(home, '.lilka'));
-    mkdirSync(join(home, '.config', 'lilkatech', 'lilka'), { recursive: true });
     expect(resolveRuntimeHeartbeatPath({}, home)).toBe(join(home, '.config', 'lilkatech', 'lilka', 'runtime-heartbeat.json'));
   });
 

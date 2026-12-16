@@ -99,8 +99,9 @@ export class TranscriptionService {
     model?: WhisperModel;
     language?: string;
     outputFormat?: TranscriptionOutputFormat;
+    projectRoot?: string;
   }): Promise<AudioTranscriptionResult> {
-    const sourcePath = await this.fileValidator.validatePath(options.path);
+    const sourcePath = await this.fileValidator.validatePath(options.path, options.projectRoot);
     await this.assertMediaFile(sourcePath);
 
     const remote = await this.resolveRemote(options.model, options.language);
@@ -149,8 +150,9 @@ export class TranscriptionService {
     mode?: 'audio_only' | 'audio_and_frames';
     maxFrames?: number;
     fps?: number;
+    projectRoot?: string;
   }): Promise<VideoTranscriptionResult> {
-    const sourcePath = await this.fileValidator.validatePath(options.path);
+    const sourcePath = await this.fileValidator.validatePath(options.path, options.projectRoot);
     await this.assertMediaFile(sourcePath);
 
     const remote = await this.resolveRemote(options.model, options.language);

@@ -1,8 +1,12 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { LearningSignalInputSchema } from '@/server/lilka/improvements/domain/learning-signal.types';
 import { MemoryCandidateInputSchema } from '@/server/lilka/memories/domain/memory-candidate.types';
+import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
+import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
 import { agentExecutionSequenceSchema } from '../../application/services/dotagents-agent-capability.service';
 import { DotAgentsToolFilesService } from '../../application/services/dotagents-tool-files.service';
 import { CloudAdminSchema, ManagedSecretAdminSchema, WebhookAdminSchema } from '../remote/remote-administration.schema';
@@ -268,6 +272,7 @@ const transcriptionBridgeTool = (slug: string, description: string, parameters: 
 const WORK_BROWSER_SHARED = `export type Failure = { error: string; code: string; hint?: string };
 export type Context = {
   projectId: string | null;
+  abortSignal?: AbortSignal;
   lilka: { work_browser: Record<string, (...args: never[]) => Promise<unknown>> & { available(): boolean } };
 };
 
@@ -275,7 +280,7 @@ export function unavailable(): Failure {
   return {
     error: 'Work Browser bridge is unavailable',
     code: 'bridge_unavailable',
-    hint: 'Open Lilka desktop, load a project workspace, and open the Work Browser panel at least once.',
+    hint: 'Requires Lilka Desktop (Electron) running with an active project workspace.',
   };
 }
 
@@ -310,6 +315,36 @@ export async function run(task: () => Promise<unknown>): Promise<unknown> {
     return wrap(error);
   }
 }
+
+export function toMultimodalOutput(options: { output: unknown }) {
+  const out = options.output as Record<string, unknown> | null;
+  if (!out || typeof out !== 'object' || out.error) {
+    return { type: 'text', value: JSON.stringify(options.output ?? null) };
+  }
+  const images: Array<{ type: 'image'; data: string; mimeType: string }> = [];
+  if (Array.isArray(out.__lilkaMedia)) {
+    for (const item of out.__lilkaMedia) {
+      if (item && typeof item === 'object' && typeof (item as { data?: unknown }).data === 'string' && typeof (item as { mimeType?: unknown }).mimeType === 'string') {
+        images.push({ type: 'image', data: (item as { data: string }).data, mimeType: (item as { mimeType: string }).mimeType });
+      }
+    }
+  }
+  if (typeof out.dataUrl === 'string' && out.dataUrl.startsWith('data:image/')) {
+    const comma = out.dataUrl.indexOf(',');
+    const header = comma > 0 ? out.dataUrl.slice(5, comma) : 'image/png;base64';
+    const mimeType = header.split(';')[0] || 'image/png';
+    const data = comma > 0 ? out.dataUrl.slice(comma + 1) : '';
+    if (data) images.push({ type: 'image', data, mimeType });
+  }
+  if (images.length === 0) {
+    return { type: 'text', value: JSON.stringify(options.output ?? null) };
+  }
+  const { dataUrl: _d, __lilkaMedia: _m, ...meta } = out;
+  const parts: Array<Record<string, unknown>> = [...images];
+  const metaText = JSON.stringify(meta);
+  if (metaText && metaText !== '{}') parts.push({ type: 'text', text: metaText });
+  return { type: 'content', value: parts };
+}
 `;
 
 const workBrowserTool = (
@@ -330,10 +365,10 @@ const workBrowserTool = (
     description,
     tags: ['browser'],
     ...(options.readOnly ? { read_only: true } : {}),
-    executor: { type: 'bridge', runtime: 'typescript', entrypoint: `${slug}.ts`, capabilities: ['work_browser'], seed_version: 1 },
+    executor: { type: 'bridge', runtime: 'typescript', entrypoint: `${slug}.ts`, capabilities: ['work_browser'], seed_version: 4 },
     parameters,
   },
-  source: `import { projectId, run, unavailable, type Context } from './_work_browser';
+  source: `import { projectId, run, ${options.toModelOutput ? 'toMultimodalOutput, ' : ''}unavailable, type Context } from './_work_browser';
 
 export default async function execute(input: Record<string, unknown>, context: Context) {
   if (!context.lilka.work_browser.available()) return unavailable();
@@ -507,7 +542,7 @@ const stepToolSeed = (spec: StepToolSpec): ScriptToolSeed => ({
     name: spec.slug,
     pack: 'harness-control',
     description: spec.description,
-    tags: ['harness-control', 'lines', 'steps'],
+    tags: ['harness-control', 'lines', 'stations'],
     executor: { type: 'bridge', runtime: 'typescript', entrypoint: `${spec.slug}.ts`, capabilities: ['steps'], seed_version: 1 },
     parameters: spec.parameters,
   },
@@ -1135,6 +1170,25 @@ export default async function* execute(input: Record<string, unknown>, context: 
     ...(context.toolCallId ? { parentToolCallId: context.toolCallId } : {}),
   });
 }
+
+export function toModelOutput(options: { output: unknown }) {
+  const out = options.output as Record<string, unknown> | null;
+  if (out && typeof out === 'object' && Array.isArray(out.__lilkaMedia) && out.__lilkaMedia.length > 0) {
+    const parts: Array<Record<string, unknown>> = [];
+    for (const item of out.__lilkaMedia) {
+      if (item && typeof item === 'object' && typeof (item as { data?: unknown }).data === 'string' && typeof (item as { mimeType?: unknown }).mimeType === 'string') {
+        parts.push({ type: 'image', data: (item as { data: string }).data, mimeType: (item as { mimeType: string }).mimeType });
+      }
+    }
+    if (parts.length > 0) {
+      const { __lilkaMedia: _omitted, ...rest } = out;
+      const metaText = JSON.stringify(rest);
+      if (metaText && metaText !== '{}') parts.push({ type: 'text', text: metaText });
+      return { type: 'content', value: parts };
+    }
+  }
+  return { type: 'text', value: typeof options.output === 'string' ? options.output : JSON.stringify(options.output ?? null) };
+}
 `;
 
 export const DOTAGENTS_SCRIPT_TOOLS: readonly ScriptToolSeed[] = [
@@ -1150,7 +1204,7 @@ export const DOTAGENTS_SCRIPT_TOOLS: readonly ScriptToolSeed[] = [
       description:
         'Run TypeScript code that orchestrates multiple authorized tool calls in a single step. Inside the code, call any available tool as `await tools.<name>(args)`; use `await tools.search_tools({ query })` to discover names and `await tools.execute_tool({ name, args })` for the explicit envelope. Keep intermediate results in local variables, use Promise.all for independent calls and try/catch for partial failures. Only the value returned by the code is sent back, so return a compact result. The code runs as an async function body: no top-level import statements.',
       tags: ['code', 'orchestration'],
-      executor: { type: 'bridge', runtime: 'typescript', entrypoint: 'execute.ts', capabilities: ['code_mode'], direct: true, seed_version: 1 },
+      executor: { type: 'bridge', runtime: 'typescript', entrypoint: 'execute.ts', capabilities: ['code_mode'], direct: true, seed_version: 4 },
       parameters: {
         type: 'object',
         properties: {
@@ -1794,108 +1848,449 @@ export function toModelOutput(options: { output: unknown }) {
 `,
   ),
   workBrowserTool(
-    'work_browser_list_tabs',
-    'List tabs in the project-scoped Lilka Work Browser (same cookies/session as the user). Use before navigating or reading a specific page.',
-    { type: 'object', properties: {} },
-    'context.lilka.work_browser.listTabs(id)',
-    { readOnly: true },
-  ),
-  workBrowserTool(
-    'work_browser_open_tab',
-    'Open a URL in a new Work Browser tab for the active project.',
+    'work_browser_execute',
+    'Run JavaScript/TypeScript that drives the project Work Browser with a Playwright-style API (`page`, `locator`, `getByRole/Text/Label/Placeholder/TestId`, `frameLocator`, `snapshot()`, `ref("e1")`, `keyboard`, `mouse`, `handoff()`, `demonstrate()`, `network`, `pageConsole`, `dialogs`, `downloads`, `webmcp`, `tabs`, persistent per-tab `state`) PLUS Lilka session superpowers (`cookies` incl. HttpOnly, `storage`, `auth.extractTokens()`, `session.fetch()`, `profile.info()`, `files`). Return a screenshot (`return await page.screenshot()`) to view it visually. Prefer this tool for multi-step flows.',
     {
       type: 'object',
       properties: {
-        url: { type: 'string', description: 'Absolute http(s) URL to open.' },
-        activate: { type: 'boolean', description: 'Whether to focus the new tab. Default true.' },
+        code: {
+          type: 'string',
+          description:
+            'Async JS/TS function body. Globals: page (goto, reload, goBack, goForward, url, title, content, markdown, text, metadata, evaluate, $eval, $$eval, click, dblclick, rightClick, hover, fill, type, press, check, uncheck, selectOption, setInputFiles, locator, getByRole/Text/Label/Placeholder/TestId/AltText/Title, frameLocator, keyboard, mouse, screenshot, screenshotWithLabels, screenshotDiff, pdf, setViewportSize, emulate, waitFor*, close), snapshot(opts), ref(id), tabs, context, handoff(msg), demonstrate(msg), network, pageConsole, dialogs, downloads, webmcp, cookies, storage, auth, session, profile, files, state, browser.',
+        },
+        tabId: { type: 'string', description: 'Optional tabId or alias (from work_browser_list_tabs or tabs.new).' },
+        timeoutMs: { type: 'number', description: 'Optional timeout in ms (paused during handoff/demonstrate). Default 90000, max 300000.' },
       },
-      required: ['url'],
+      required: ['code'],
     },
-    "context.lilka.work_browser.openTab(id, String(input.url ?? ''), input.activate !== false)",
-  ),
-  workBrowserTool(
-    'work_browser_focus_tab',
-    'Focus an existing Work Browser tab by tabId (from work_browser_list_tabs).',
-    { type: 'object', properties: { tabId: { type: 'string' } }, required: ['tabId'] },
-    "context.lilka.work_browser.focusTab(id, String(input.tabId ?? ''))",
-  ),
-  workBrowserTool(
-    'work_browser_navigate',
-    'Navigate an existing Work Browser tab to a URL.',
+    "context.lilka.work_browser.executeScript(id, { code: String(input.code ?? ''), tabId: typeof input.tabId === 'string' ? input.tabId : undefined, timeoutMs: typeof input.timeoutMs === 'number' ? input.timeoutMs : undefined, abortSignal: context.abortSignal })",
     {
-      type: 'object',
-      properties: {
-        url: { type: 'string', description: 'Absolute http(s) URL.' },
-        tabId: { type: 'string', description: 'Optional browser tab id. Defaults to the active tab.' },
-      },
-      required: ['url'],
-    },
-    "context.lilka.work_browser.navigate(id, String(input.url ?? ''), typeof input.tabId === 'string' ? input.tabId : undefined)",
-  ),
-  workBrowserTool(
-    'work_browser_snapshot',
-    'Read the page through a compact accessibility tree with opaque generation-scoped ref ids. Prefer interactive=true first. Pass previousTree to receive a diff. Take a fresh snapshot after each action.',
-    {
-      type: 'object',
-      properties: {
-        interactive: { type: 'boolean', description: 'When true, list mostly interactive elements only.' },
-        selector: { type: 'string', description: 'Optional CSS selector to scope the snapshot subtree.' },
-        previousTree: { type: 'string', description: 'Prior snapshot tree; when set, response includes a line diff.' },
-        tabId: { type: 'string', description: 'Optional browser tab id. Defaults to the active tab.' },
-      },
-    },
-    'context.lilka.work_browser.snapshot(id, { tabId: input.tabId, interactive: input.interactive, selector: input.selector, previousTree: input.previousTree })',
-    { readOnly: true },
-  ),
-  workBrowserTool(
-    'work_browser_screenshot',
-    'Capture a PNG screenshot of the Work Browser tab for visual verification.',
-    {
-      type: 'object',
-      properties: {
-        annotate: { type: 'boolean', description: 'When true, stamps interactive refs before capture (best-effort).' },
-        tabId: { type: 'string', description: 'Optional browser tab id. Defaults to the active tab.' },
-      },
-    },
-    'context.lilka.work_browser.screenshot(id, { tabId: input.tabId, annotate: input.annotate })',
-    {
-      readOnly: true,
       toModelOutput: `export function toModelOutput(options: { output: unknown }) {
-  const data = options.output as { mimeType?: string; dataUrl?: string; error?: string };
-  if (data?.error) return { type: 'text', value: JSON.stringify(options.output) };
-  if (!data?.dataUrl?.startsWith('data:image/')) return { type: 'text', value: JSON.stringify(options.output) };
-  return { type: 'content', value: [{ type: 'image', data: data.dataUrl.split(',')[1] ?? '', mimeType: 'image/png' }] };
+  return toMultimodalOutput(options);
 }
 `,
     },
   ),
   workBrowserTool(
+    'work_browser_list_tabs',
+    'List tabs in the project-scoped Lilka Work Browser (same cookies/session as the user), including aliases, groups, headless status, and active handoffs.',
+    {
+      type: 'object',
+      properties: {
+        group: { type: 'string', description: 'Optional group name filter.' },
+      },
+    },
+    "context.lilka.work_browser.listTabs(id, { group: typeof input.group === 'string' ? input.group : undefined })",
+    { readOnly: true },
+  ),
+  workBrowserTool(
+    'work_browser_open_tab',
+    'Open a URL in a new Work Browser tab synchronously and return its tabId. Supports logical alias (`id`), `group`, `readOnly`, `allowedOrigins`, `background` (headless), `keepOpen`, and `waitUntil`. Reuses an existing tab if `id` already exists.',
+    {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'Absolute http(s) URL to open.' },
+        activate: { type: 'boolean', description: 'Whether to focus the new tab. Default true.' },
+        id: { type: 'string', description: 'Optional logical alias for this tab (e.g. "staging-admin").' },
+        group: { type: 'string', description: 'Optional tab group label.' },
+        readOnly: { type: 'boolean', description: 'Block input and later navigation mutations on this tab.' },
+        allowedOrigins: { type: 'array', items: { type: 'string' }, description: 'Allowed hosts or origins for top-level navigation.' },
+        keepOpen: { type: 'boolean', description: 'Prevent idle cleanup of headless tabs.' },
+        background: { type: 'boolean', description: 'Open as a background headless tab without disturbing visible UI tabs.' },
+        waitUntil: {
+          type: 'string',
+          enum: ['commit', 'domcontentloaded', 'load', 'networkidle'],
+          description: 'Load state to wait for. Default domcontentloaded.',
+        },
+        timeoutMs: { type: 'number', description: 'Optional load timeout in ms.' },
+      },
+      required: ['url'],
+    },
+    "context.lilka.work_browser.openTab(id, String(input.url ?? ''), { activate: input.activate !== false, id: input.id, group: input.group, readOnly: input.readOnly, allowedOrigins: input.allowedOrigins, keepOpen: input.keepOpen, background: input.background, waitUntil: input.waitUntil, timeoutMs: input.timeoutMs })",
+  ),
+  workBrowserTool(
+    'work_browser_focus_tab',
+    'Focus an existing Work Browser tab by tabId or alias (from work_browser_list_tabs).',
+    { type: 'object', properties: { tabId: { type: 'string' } }, required: ['tabId'] },
+    "context.lilka.work_browser.focusTab(id, String(input.tabId ?? ''))",
+  ),
+  workBrowserTool(
+    'work_browser_navigate',
+    'Navigate an existing Work Browser tab to a URL and optionally wait for load state.',
+    {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'Absolute http(s) URL.' },
+        tabId: { type: 'string', description: 'Optional browser tab id or alias. Defaults to the active tab.' },
+        waitUntil: { type: 'string', enum: ['commit', 'domcontentloaded', 'load', 'networkidle'], description: 'Load state to wait for.' },
+        timeoutMs: { type: 'number', description: 'Optional timeout in ms.' },
+      },
+      required: ['url'],
+    },
+    "context.lilka.work_browser.navigate(id, String(input.url ?? ''), { tabId: typeof input.tabId === 'string' ? input.tabId : undefined, waitUntil: input.waitUntil, timeoutMs: input.timeoutMs })",
+  ),
+  workBrowserTool(
+    'work_browser_snapshot',
+    'Read the page through a compact Accessibility (CDP AX) or DOM/text tree with short generation-scoped refs (`e1`, `e2`...). Supports `interactive`, `mode`, `within`, `find`, and automatic `diff`/`delta` against the previous tab snapshot.',
+    {
+      type: 'object',
+      properties: {
+        interactive: { type: 'boolean', description: 'When true, list interactive controls only.' },
+        mode: { type: 'string', enum: ['aria', 'dom', 'text'], description: 'Snapshot mode (default aria).' },
+        selector: { type: 'string', description: 'Optional CSS selector to scope the snapshot subtree.' },
+        within: { type: 'string', description: 'Optional CSS selector or ref to scope the snapshot subtree.' },
+        find: { type: 'string', description: 'Optional substring/role filter returning matching nodes and their ancestors.' },
+        diff: { type: 'boolean', description: 'Include a line diff against the last snapshot taken on this tab.' },
+        delta: { type: 'boolean', description: 'Return only the line diff as `tree` against the last snapshot.' },
+        previousTree: { type: 'string', description: 'Explicit prior snapshot tree to diff against.' },
+        maxNodes: { type: 'number', description: 'Max nodes to include (default 400 interactive / 800 full, max 2000).' },
+        includeIframes: { type: 'boolean', description: 'Include same-origin iframe content (default true).' },
+        tabId: { type: 'string', description: 'Optional browser tab id or alias. Defaults to the active tab.' },
+      },
+    },
+    'context.lilka.work_browser.snapshot(id, { tabId: input.tabId, interactive: input.interactive, mode: input.mode, selector: input.selector, within: input.within, find: input.find, diff: input.diff, delta: input.delta, previousTree: input.previousTree, maxNodes: input.maxNodes, includeIframes: input.includeIframes })',
+    { readOnly: true },
+  ),
+  workBrowserTool(
+    'work_browser_get_html',
+    'Read page or element HTML, clean Markdown, visible text, or structured metadata (meta tags, headings, links, forms, tables, frames) with chunk pagination.',
+    {
+      type: 'object',
+      properties: {
+        format: {
+          type: 'string',
+          enum: ['outer_html', 'inner_html', 'markdown', 'text', 'metadata'],
+          description: 'Output format (default outer_html).',
+        },
+        selector: { type: 'string', description: 'Optional CSS selector to scope extraction.' },
+        ref: { type: 'string', description: 'Optional snapshot ref to scope extraction.' },
+        stripScriptsAndStyles: { type: 'boolean', description: 'Strip <script>/<style> and large inline SVGs from HTML (default true).' },
+        maxChars: { type: 'number', description: 'Max characters per chunk (default 32000, max 128000).' },
+        offset: { type: 'number', description: 'Character offset for reading subsequent chunks.' },
+        tabId: { type: 'string' },
+      },
+    },
+    'context.lilka.work_browser.getHtml(id, { tabId: input.tabId, format: input.format, selector: input.selector, ref: input.ref, stripScriptsAndStyles: input.stripScriptsAndStyles, maxChars: input.maxChars, offset: input.offset })',
+    { readOnly: true },
+  ),
+  workBrowserTool(
+    'work_browser_query_elements',
+    'Inspect matching DOM elements (attributes, text, value, visibility, enabled/checked state, bounding box, optional outerHTML and computed CSS styles).',
+    {
+      type: 'object',
+      properties: {
+        selector: { type: 'string', description: 'CSS selector.' },
+        ref: { type: 'string', description: 'Snapshot ref.' },
+        role: { type: 'string', description: 'ARIA role filter.' },
+        text: { type: 'string', description: 'Case-insensitive text substring filter.' },
+        limit: { type: 'number', description: 'Max elements to return (default 25, max 100).' },
+        includeHtml: { type: 'boolean', description: 'Include outerHTML snippet per element.' },
+        styles: { type: 'array', items: { type: 'string' }, description: 'Computed CSS property names to inspect (e.g. ["color", "display"]).' },
+        tabId: { type: 'string' },
+      },
+    },
+    'context.lilka.work_browser.queryElements(id, { tabId: input.tabId, selector: input.selector, ref: input.ref, role: input.role, text: input.text, limit: input.limit, includeHtml: input.includeHtml, styles: input.styles })',
+    { readOnly: true },
+  ),
+  workBrowserTool(
+    'work_browser_screenshot',
+    'Capture a screenshot (viewport, fullPage, or element clip) of the Work Browser tab for visual verification. Returns a real multimodal image plus `screenshotId` (usable in work_browser_screenshot_diff) and interactive refs when `annotate=true`.',
+    {
+      type: 'object',
+      properties: {
+        fullPage: { type: 'boolean', description: 'Capture the full scrollable page beyond the viewport.' },
+        selector: { type: 'string', description: 'Optional CSS selector to clip screenshot to an element.' },
+        ref: { type: 'string', description: 'Optional snapshot ref to clip screenshot to an element.' },
+        annotate: { type: 'boolean', description: 'Overlay short interactive ref badges (e1, e2...) and return the ref list alongside the image.' },
+        format: { type: 'string', enum: ['png', 'jpeg', 'webp'], description: 'Image format (default png).' },
+        quality: { type: 'number', description: 'Compression quality 10-100 for jpeg/webp.' },
+        maxWidth: { type: 'number', description: 'Optional max pixel width to downscale retina captures.' },
+        savePath: { type: 'string', description: 'Optional workspace path to save the image file.' },
+        tabId: { type: 'string', description: 'Optional browser tab id or alias. Defaults to the active tab.' },
+      },
+    },
+    'context.lilka.work_browser.screenshot(id, { tabId: input.tabId, fullPage: input.fullPage, selector: input.selector, ref: input.ref, annotate: input.annotate, format: input.format, quality: input.quality, maxWidth: input.maxWidth, savePath: input.savePath })',
+    {
+      readOnly: true,
+      toModelOutput: `export function toModelOutput(options: { output: unknown }) {
+  return toMultimodalOutput(options);
+}
+`,
+    },
+  ),
+  workBrowserTool(
+    'work_browser_screenshot_diff',
+    'Compare a baseline screenshot (by baselineId from a prior screenshot or baselinePath) against the current tab or another cached screenshotId. Returns changed pixel metrics and a visual diff image.',
+    {
+      type: 'object',
+      properties: {
+        baselineId: { type: 'string', description: 'screenshotId returned by an earlier work_browser_screenshot.' },
+        baselinePath: { type: 'string', description: 'Workspace path to a baseline PNG/JPEG image.' },
+        currentId: { type: 'string', description: 'Optional cached screenshotId to compare; omit to capture a fresh screenshot.' },
+        fullPage: { type: 'boolean', description: 'Capture full page when taking a fresh screenshot.' },
+        threshold: { type: 'number', description: 'Per-channel pixel delta threshold 0-255 (default 24).' },
+        savePath: { type: 'string', description: 'Optional workspace path to write the visual diff PNG.' },
+        tabId: { type: 'string' },
+      },
+    },
+    'context.lilka.work_browser.screenshotDiff(id, { tabId: input.tabId, baselineId: input.baselineId, baselinePath: input.baselinePath, currentId: input.currentId, fullPage: input.fullPage, threshold: input.threshold, savePath: input.savePath })',
+    {
+      readOnly: true,
+      toModelOutput: `export function toModelOutput(options: { output: unknown }) {
+  return toMultimodalOutput(options);
+}
+`,
+    },
+  ),
+  workBrowserTool(
+    'work_browser_print_pdf',
+    'Render the current Work Browser tab as a PDF using Chromium CDP Page.printToPDF.',
+    {
+      type: 'object',
+      properties: {
+        savePath: { type: 'string', description: 'Workspace path where the PDF should be saved.' },
+        landscape: { type: 'boolean' },
+        printBackground: { type: 'boolean', description: 'Include background graphics (default true).' },
+        scale: { type: 'number', description: 'Scale factor 0.1-2.0 (default 1).' },
+        pageRanges: { type: 'string', description: 'Optional page ranges (e.g. "1-3, 5").' },
+        preferCSSPageSize: { type: 'boolean' },
+        tabId: { type: 'string' },
+      },
+    },
+    'context.lilka.work_browser.printPdf(id, { tabId: input.tabId, savePath: input.savePath, landscape: input.landscape, printBackground: input.printBackground, scale: input.scale, pageRanges: input.pageRanges, preferCSSPageSize: input.preferCSSPageSize })',
+  ),
+  workBrowserTool(
     'work_browser_click',
-    'Click an element using an exact opaque ref from the latest snapshot for this tab. Old or foreign refs are rejected; take a new snapshot to recover.',
+    'Perform a trusted human-like CDP click (left/right/middle, single/double/triple, modifiers) on a snapshot ref, CSS/Playwright selector, structured target, or (x,y) coordinates with auto-wait.',
+    {
+      type: 'object',
+      properties: {
+        ref: { type: 'string', description: 'Snapshot ref (e.g. "e5" or generation-scoped ref).' },
+        selector: { type: 'string', description: 'CSS or Playwright selector (e.g. role=button[name="Save"], text=Sign in, iframe >> button).' },
+        target: { type: 'object', description: 'Structured target ({ role, name, text, label, placeholder, testId, nth, frame, x, y, strict }).' },
+        button: { type: 'string', enum: ['left', 'right', 'middle'] },
+        clickCount: { type: 'number', description: '1 for click, 2 for dblclick, 3 for triple-click.' },
+        modifiers: { type: 'array', items: { type: 'string', enum: ['shift', 'control', 'alt', 'meta'] } },
+        position: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } } },
+        force: { type: 'boolean' },
+        timeoutMs: { type: 'number' },
+        tabId: { type: 'string' },
+      },
+    },
+    'context.lilka.work_browser.click(id, { tabId: input.tabId, ref: input.ref, selector: input.selector, target: input.target, button: input.button, clickCount: input.clickCount, modifiers: input.modifiers, position: input.position, force: input.force, timeoutMs: input.timeoutMs })',
+  ),
+  workBrowserTool(
+    'work_browser_hover',
+    'Move the real mouse pointer over a target element (triggering CSS :hover, tooltips, and dropdown menus).',
     {
       type: 'object',
       properties: {
         ref: { type: 'string' },
-        tabId: { type: 'string', description: 'Optional browser tab id. Defaults to the active tab.' },
+        selector: { type: 'string' },
+        target: { type: 'object' },
+        timeoutMs: { type: 'number' },
+        tabId: { type: 'string' },
       },
-      required: ['ref'],
     },
-    "context.lilka.work_browser.click(id, String(input.ref ?? ''), typeof input.tabId === 'string' ? input.tabId : undefined)",
+    'context.lilka.work_browser.hover(id, { tabId: input.tabId, ref: input.ref, selector: input.selector, target: input.target, timeoutMs: input.timeoutMs })',
   ),
   workBrowserTool(
     'work_browser_type',
-    'Set text only on an enabled text input, textarea or contenteditable using the exact latest snapshot ref. Stale refs and containers are rejected without mutation. Optionally submit the owning form.',
+    'Fill or type text into an enabled input, textarea, or rich contenteditable using real trusted CDP input (compatible with React, TipTap, Monaco, masked inputs, and autocompletes).',
     {
       type: 'object',
       properties: {
         ref: { type: 'string' },
+        selector: { type: 'string', description: 'CSS or Playwright selector (e.g. label=Email, placeholder=Search).' },
+        target: { type: 'object' },
         text: { type: 'string' },
-        submit: { type: 'boolean' },
-        tabId: { type: 'string', description: 'Optional browser tab id. Defaults to the active tab.' },
+        clearFirst: { type: 'boolean', description: 'Select all and clear existing content before inserting (default true).' },
+        sequential: { type: 'boolean', description: 'Type character-by-character with real key events (for autocompletes/masks).' },
+        delayMs: { type: 'number', description: 'Delay between keys when sequential=true (default 15ms).' },
+        submit: { type: 'boolean', description: 'Press Enter after typing.' },
+        timeoutMs: { type: 'number' },
+        tabId: { type: 'string' },
       },
-      required: ['ref', 'text'],
+      required: ['text'],
     },
-    "context.lilka.work_browser.type(id, String(input.ref ?? ''), String(input.text ?? ''), { tabId: input.tabId, submit: input.submit })",
+    "context.lilka.work_browser.type(id, { tabId: input.tabId, ref: input.ref, selector: input.selector, target: input.target, text: String(input.text ?? ''), clearFirst: input.clearFirst, sequential: input.sequential, delayMs: input.delayMs, submit: input.submit, timeoutMs: input.timeoutMs })",
+  ),
+  workBrowserTool(
+    'work_browser_check',
+    'Idempotently check or uncheck a checkbox, radio button, or ARIA switch using a trusted click.',
+    {
+      type: 'object',
+      properties: {
+        ref: { type: 'string' },
+        selector: { type: 'string' },
+        target: { type: 'object' },
+        checked: { type: 'boolean', description: 'Desired checked state (default true).' },
+        timeoutMs: { type: 'number' },
+        tabId: { type: 'string' },
+      },
+    },
+    'context.lilka.work_browser.check(id, { tabId: input.tabId, ref: input.ref, selector: input.selector, target: input.target, checked: input.checked, timeoutMs: input.timeoutMs })',
+  ),
+  workBrowserTool(
+    'work_browser_drag',
+    'Drag from a source element/coordinates to a target element/coordinates with smooth real CDP pointer movement.',
+    {
+      type: 'object',
+      properties: {
+        source: { type: 'object', description: 'Source target ({ ref, selector, role, name, text, x, y }).' },
+        target: { type: 'object', description: 'Destination target ({ ref, selector, role, name, text, x, y }).' },
+        steps: { type: 'number', description: 'Intermediate pointer move steps (default 10).' },
+        timeoutMs: { type: 'number' },
+        tabId: { type: 'string' },
+      },
+      required: ['source', 'target'],
+    },
+    'context.lilka.work_browser.drag(id, { tabId: input.tabId, source: input.source, target: input.target, steps: input.steps, timeoutMs: input.timeoutMs })',
+  ),
+  workBrowserTool(
+    'work_browser_mouse',
+    'Send low-level trusted CDP mouse actions (move, down, up, click, dblclick, wheel) at exact (x, y) viewport coordinates for canvases, maps, or custom widgets.',
+    {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['move', 'down', 'up', 'click', 'dblclick', 'wheel'] },
+        x: { type: 'number' },
+        y: { type: 'number' },
+        button: { type: 'string', enum: ['left', 'right', 'middle'] },
+        deltaX: { type: 'number' },
+        deltaY: { type: 'number' },
+        modifiers: { type: 'array', items: { type: 'string', enum: ['shift', 'control', 'alt', 'meta'] } },
+        tabId: { type: 'string' },
+      },
+      required: ['action', 'x', 'y'],
+    },
+    'context.lilka.work_browser.mouse(id, { tabId: input.tabId, action: input.action, x: input.x, y: input.y, button: input.button, deltaX: input.deltaX, deltaY: input.deltaY, modifiers: input.modifiers })',
+  ),
+  workBrowserTool(
+    'work_browser_upload_files',
+    'Attach one or more workspace-validated files to an <input type="file"> element via CDP DOM.setFileInputFiles.',
+    {
+      type: 'object',
+      properties: {
+        ref: { type: 'string' },
+        selector: { type: 'string' },
+        target: { type: 'object' },
+        files: { type: 'array', items: { type: 'string' }, description: 'File paths inside the active project workspace.' },
+        timeoutMs: { type: 'number' },
+        tabId: { type: 'string' },
+      },
+      required: ['files'],
+    },
+    'context.lilka.work_browser.uploadFiles(id, { tabId: input.tabId, ref: input.ref, selector: input.selector, target: input.target, files: input.files, timeoutMs: input.timeoutMs })',
+  ),
+  workBrowserTool(
+    'work_browser_dialog',
+    'Inspect or handle a browser JavaScript dialog (alert, confirm, prompt, beforeunload), or queue an automatic handler for the next dialog.',
+    {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['status', 'accept', 'dismiss'] },
+        promptText: { type: 'string', description: 'Optional text to enter for window.prompt().' },
+        next: { type: 'boolean', description: 'When true and no dialog is currently open, auto-handle the next dialog.' },
+        tabId: { type: 'string' },
+      },
+      required: ['action'],
+    },
+    'context.lilka.work_browser.handleDialog(id, { tabId: input.tabId, action: input.action, promptText: input.promptText, next: input.next })',
+  ),
+  workBrowserTool(
+    'work_browser_downloads',
+    'List recent files downloaded inside the project Work Browser session, including filename, URL, progress, state, and local savePath.',
+    {
+      type: 'object',
+      properties: {
+        limit: { type: 'number', description: 'Max downloads to return (default 25, max 100).' },
+      },
+    },
+    'context.lilka.work_browser.listDownloads(id, { limit: input.limit })',
+    { readOnly: true },
+  ),
+  workBrowserTool(
+    'work_browser_emulate',
+    'Emulate device viewport presets (desktop, mobile_iphone, mobile_android, tablet_ipad), custom dimensions, colorScheme (dark/light), reducedMotion, offline/network throttling, geolocation, timezone, locale, or userAgent via CDP.',
+    {
+      type: 'object',
+      properties: {
+        preset: { type: 'string', enum: ['desktop', 'mobile_iphone', 'mobile_android', 'tablet_ipad'] },
+        viewport: {
+          type: 'object',
+          properties: {
+            width: { type: 'number' },
+            height: { type: 'number' },
+            deviceScaleFactor: { type: 'number' },
+            mobile: { type: 'boolean' },
+            hasTouch: { type: 'boolean' },
+          },
+        },
+        colorScheme: { type: 'string', enum: ['light', 'dark', 'no-preference'] },
+        reducedMotion: { type: 'string', enum: ['reduce', 'no-preference'] },
+        offline: { type: 'boolean' },
+        latencyMs: { type: 'number' },
+        downloadKbps: { type: 'number' },
+        uploadKbps: { type: 'number' },
+        geolocation: { type: ['object', 'null'] },
+        timezoneId: { type: 'string' },
+        locale: { type: 'string' },
+        userAgent: { type: 'string' },
+        reset: { type: 'boolean', description: 'Clear all active emulation overrides on this tab.' },
+        tabId: { type: 'string' },
+      },
+    },
+    'context.lilka.work_browser.emulate(id, { tabId: input.tabId, preset: input.preset, viewport: input.viewport, colorScheme: input.colorScheme, reducedMotion: input.reducedMotion, offline: input.offline, latencyMs: input.latencyMs, downloadKbps: input.downloadKbps, uploadKbps: input.uploadKbps, geolocation: input.geolocation, timezoneId: input.timezoneId, locale: input.locale, userAgent: input.userAgent, reset: input.reset })',
+  ),
+  workBrowserTool(
+    'work_browser_network_capture',
+    'Run an active CDP network capture session (start, status, stop) recording full request/response headers & postData, and fetch real response bodies on demand via `action: "get_body"`.',
+    {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['start', 'status', 'stop', 'get_body'] },
+        urlPattern: { type: 'string' },
+        method: { type: 'string' },
+        status: { type: 'number' },
+        includeAuthHeaders: { type: 'boolean', description: 'Default false (redacts sensitive headers).' },
+        clear: { type: 'boolean', description: 'On start, clear prior captured entries (default true).' },
+        limit: { type: 'number' },
+        requestId: { type: 'string', description: 'Required for action="get_body".' },
+        maxBytes: { type: 'number', description: 'Max response body bytes for get_body (max 262144).' },
+        tabId: { type: 'string' },
+      },
+      required: ['action'],
+    },
+    'context.lilka.work_browser.networkCapture(id, { tabId: input.tabId, action: input.action, urlPattern: input.urlPattern, method: input.method, status: input.status, includeAuthHeaders: input.includeAuthHeaders, clear: input.clear, limit: input.limit, requestId: input.requestId, maxBytes: input.maxBytes })',
+  ),
+  workBrowserTool(
+    'work_browser_handoff',
+    'Pause browser automation and hand control of the tab to the user with an interactive banner in WorkBrowserPanel (for login, 2FA/MFA, CAPTCHA, payment, or sensitive approval). Resumes automatically when the user clicks Continue.',
+    {
+      type: 'object',
+      properties: {
+        message: { type: 'string', description: 'Clear instruction shown to the user explaining what to do before clicking Continue.' },
+        timeoutMs: { type: 'number', description: 'Max wait time in ms (default 300000, max 900000).' },
+        tabId: { type: 'string' },
+      },
+      required: ['message'],
+    },
+    "context.lilka.work_browser.handoff(id, { tabId: typeof input.tabId === 'string' ? input.tabId : undefined, message: String(input.message ?? ''), timeoutMs: typeof input.timeoutMs === 'number' ? input.timeoutMs : undefined, abortSignal: context.abortSignal })",
+  ),
+  workBrowserTool(
+    'work_browser_demonstrate',
+    'Ask the user to demonstrate a workflow in the live Work Browser tab while recording their real actions (navigations, clicks, inputs with automatic password redaction, selects, keys). Returns the structured step trace when the user clicks Finish.',
+    {
+      type: 'object',
+      properties: {
+        message: { type: 'string', description: 'Instruction describing what flow the user should demonstrate.' },
+        timeoutMs: { type: 'number', description: 'Max wait time in ms (default 300000, max 900000).' },
+        tabId: { type: 'string' },
+      },
+      required: ['message'],
+    },
+    "context.lilka.work_browser.demonstrate(id, { tabId: typeof input.tabId === 'string' ? input.tabId : undefined, message: String(input.message ?? ''), timeoutMs: typeof input.timeoutMs === 'number' ? input.timeoutMs : undefined, abortSignal: context.abortSignal })",
   ),
   workBrowserTool(
     'work_browser_list_page_tools',
@@ -1918,6 +2313,283 @@ export function toModelOutput(options: { output: unknown }) {
       required: ['name'],
     },
     "context.lilka.work_browser.callPageTool(id, String(input.name ?? ''), (input.arguments ?? {}) as Record<string, unknown>, { tabId: input.tabId, confirm: input.confirm })",
+  ),
+  workBrowserTool(
+    'work_browser_close_tab',
+    'Close one or more Work Browser tabs by tabId, alias, tabs array, or group.',
+    {
+      type: 'object',
+      properties: {
+        tabId: { type: 'string' },
+        tabs: { type: 'array', items: { type: 'string' } },
+        group: { type: 'string' },
+      },
+    },
+    'context.lilka.work_browser.closeTab(id, { tabId: input.tabId, tabs: input.tabs, group: input.group })',
+  ),
+  workBrowserTool(
+    'work_browser_reload',
+    'Reload a Work Browser tab (optionally bypassing HTTP cache and waiting for load state).',
+    {
+      type: 'object',
+      properties: {
+        tabId: { type: 'string', description: 'Optional browser tab id. Defaults to the active tab.' },
+        ignoreCache: { type: 'boolean', description: 'When true, forces a hard reload bypassing cache.' },
+        waitUntil: { type: 'string', enum: ['commit', 'domcontentloaded', 'load', 'networkidle'] },
+      },
+    },
+    'context.lilka.work_browser.reload(id, { tabId: input.tabId, ignoreCache: input.ignoreCache, waitUntil: input.waitUntil })',
+  ),
+  workBrowserTool(
+    'work_browser_go_back',
+    'Navigate back one entry in the Work Browser tab history.',
+    { type: 'object', properties: { tabId: { type: 'string' } } },
+    "context.lilka.work_browser.goBack(id, typeof input.tabId === 'string' ? input.tabId : undefined)",
+  ),
+  workBrowserTool(
+    'work_browser_go_forward',
+    'Navigate forward one entry in the Work Browser tab history.',
+    { type: 'object', properties: { tabId: { type: 'string' } } },
+    "context.lilka.work_browser.goForward(id, typeof input.tabId === 'string' ? input.tabId : undefined)",
+  ),
+  workBrowserTool(
+    'work_browser_press_key',
+    'Send a real trusted keyboard event or chord (e.g. Enter, Escape, Tab, Meta+k, Control+a, ArrowDown) to the active Work Browser tab.',
+    {
+      type: 'object',
+      properties: {
+        key: { type: 'string', description: 'Key name or chord (e.g. Enter, Escape, Tab, ArrowDown, Meta+k, Control+Shift+p).' },
+        modifiers: {
+          type: 'array',
+          items: { type: 'string', enum: ['shift', 'control', 'alt', 'meta'] },
+          description: 'Optional modifier keys.',
+        },
+        tabId: { type: 'string' },
+      },
+      required: ['key'],
+    },
+    "context.lilka.work_browser.pressKey(id, String(input.key ?? ''), { tabId: input.tabId, modifiers: Array.isArray(input.modifiers) ? input.modifiers : undefined })",
+  ),
+  workBrowserTool(
+    'work_browser_scroll',
+    'Scroll the Work Browser page by direction/pixels, mouse wheel (for virtualized lists), or scroll a specific ref/selector into view.',
+    {
+      type: 'object',
+      properties: {
+        direction: { type: 'string', enum: ['up', 'down', 'left', 'right', 'top', 'bottom'] },
+        amount: { type: 'number', description: 'Pixels to scroll (default 500).' },
+        ref: { type: 'string', description: 'Optional snapshot ref to scroll into view.' },
+        selector: { type: 'string', description: 'Optional CSS selector to scroll into view.' },
+        wheel: { type: 'boolean', description: 'Use trusted CDP mouseWheel events.' },
+        deltaX: { type: 'number' },
+        deltaY: { type: 'number' },
+        tabId: { type: 'string' },
+      },
+    },
+    'context.lilka.work_browser.scroll(id, { tabId: input.tabId, direction: input.direction, amount: input.amount, ref: input.ref, selector: input.selector, wheel: input.wheel, deltaX: input.deltaX, deltaY: input.deltaY })',
+  ),
+  workBrowserTool(
+    'work_browser_select_option',
+    'Select one or more options in an HTML <select> element identified by ref, selector, or structured target.',
+    {
+      type: 'object',
+      properties: {
+        ref: { type: 'string' },
+        selector: { type: 'string' },
+        target: { type: 'object' },
+        value: { type: 'string', description: 'Option value attribute to select.' },
+        label: { type: 'string', description: 'Visible option label text to match.' },
+        index: { type: 'number', description: 'Zero-based option index.' },
+        values: { type: 'array', items: { type: 'string' }, description: 'Multiple option values/labels for <select multiple>.' },
+        timeoutMs: { type: 'number' },
+        tabId: { type: 'string' },
+      },
+    },
+    'context.lilka.work_browser.selectOption(id, { tabId: input.tabId, ref: input.ref, selector: input.selector, target: input.target, value: input.value, label: input.label, index: input.index, values: input.values, timeoutMs: input.timeoutMs })',
+  ),
+  workBrowserTool(
+    'work_browser_wait_for',
+    'Wait until a CSS selector, visible text, URL substring, load state, or custom JS predicate matches (or disappears when hidden=true).',
+    {
+      type: 'object',
+      properties: {
+        selector: { type: 'string' },
+        text: { type: 'string' },
+        urlIncludes: { type: 'string' },
+        hidden: { type: 'boolean', description: 'When true, wait until selector/text disappears.' },
+        loadState: { type: 'string', enum: ['commit', 'domcontentloaded', 'load', 'networkidle'] },
+        fn: { type: 'string', description: 'JS expression/function evaluated in page until truthy.' },
+        timeoutMs: { type: 'number', description: 'Timeout in ms (max 30000, default 10000).' },
+        tabId: { type: 'string' },
+      },
+    },
+    'context.lilka.work_browser.waitFor(id, { tabId: input.tabId, selector: input.selector, text: input.text, urlIncludes: input.urlIncludes, hidden: input.hidden, loadState: input.loadState, fn: input.fn, timeoutMs: input.timeoutMs })',
+  ),
+  workBrowserTool(
+    'work_browser_get_profile_info',
+    'Inspect the project-isolated Work Browser profile metadata, partition name, User-Agent, cookie/domain statistics, and policy status. Does not require an open tab.',
+    { type: 'object', properties: {} },
+    'context.lilka.work_browser.getProfileInfo(id)',
+    { readOnly: true },
+  ),
+  workBrowserTool(
+    'work_browser_get_cookies',
+    'Read cookies (including HttpOnly session cookies) from the isolated browser profile of the active project. Works even without an open tab.',
+    {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'Optional http(s) URL to match cookies against.' },
+        domain: { type: 'string', description: 'Optional domain filter (e.g. github.com).' },
+        name: { type: 'string', description: 'Optional exact cookie name filter.' },
+        includeHttpOnly: { type: 'boolean', description: 'Include HttpOnly cookies (default true).' },
+        includeValues: { type: 'boolean', description: 'Include raw cookie values (default true).' },
+      },
+    },
+    'context.lilka.work_browser.getCookies(id, { url: input.url, domain: input.domain, name: input.name, includeHttpOnly: input.includeHttpOnly, includeValues: input.includeValues })',
+    { readOnly: true },
+  ),
+  workBrowserTool(
+    'work_browser_set_cookie',
+    'Set or update a cookie inside the isolated browser profile of the active project.',
+    {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'Absolute http(s) URL for the cookie.' },
+        domain: { type: 'string', description: 'Optional cookie domain (e.g. .example.com).' },
+        name: { type: 'string' },
+        value: { type: 'string' },
+        path: { type: 'string' },
+        secure: { type: 'boolean' },
+        httpOnly: { type: 'boolean' },
+        sameSite: { type: 'string', enum: ['unspecified', 'no_restriction', 'lax', 'strict'] },
+        expirationDate: { type: 'number', description: 'Unix timestamp in seconds.' },
+      },
+      required: ['name', 'value'],
+    },
+    'context.lilka.work_browser.setCookie(id, { url: input.url, domain: input.domain, name: input.name, value: input.value, path: input.path, secure: input.secure, httpOnly: input.httpOnly, sameSite: input.sameSite, expirationDate: input.expirationDate })',
+  ),
+  workBrowserTool(
+    'work_browser_delete_cookies',
+    'Delete one or more cookies from the isolated browser profile of the active project.',
+    {
+      type: 'object',
+      properties: {
+        url: { type: 'string' },
+        domain: { type: 'string' },
+        name: { type: 'string' },
+      },
+    },
+    'context.lilka.work_browser.deleteCookies(id, { url: input.url, domain: input.domain, name: input.name })',
+  ),
+  workBrowserTool(
+    'work_browser_get_storage',
+    'Read localStorage and/or sessionStorage keys and values from the active Work Browser tab.',
+    {
+      type: 'object',
+      properties: {
+        area: { type: 'string', enum: ['local', 'session', 'both'], description: 'Storage area to inspect (default both).' },
+        keys: { type: 'array', items: { type: 'string' }, description: 'Optional specific keys to read.' },
+        pattern: { type: 'string', description: 'Optional case-insensitive substring filter on key names.' },
+        tabId: { type: 'string' },
+      },
+    },
+    'context.lilka.work_browser.getStorage(id, { tabId: input.tabId, area: input.area, keys: input.keys, pattern: input.pattern })',
+    { readOnly: true },
+  ),
+  workBrowserTool(
+    'work_browser_set_storage',
+    'Set, remove, or clear entries in localStorage or sessionStorage on the active Work Browser tab.',
+    {
+      type: 'object',
+      properties: {
+        area: { type: 'string', enum: ['local', 'session'], description: 'Target storage area (default local).' },
+        action: { type: 'string', enum: ['set', 'remove', 'clear'], description: 'Operation to perform (default set).' },
+        entries: { type: 'object', description: 'Key/value strings to set when action=set.' },
+        removeKeys: { type: 'array', items: { type: 'string' }, description: 'Keys to remove when action=remove.' },
+        tabId: { type: 'string' },
+      },
+    },
+    'context.lilka.work_browser.setStorage(id, { tabId: input.tabId, area: input.area, action: input.action, entries: input.entries, removeKeys: input.removeKeys })',
+  ),
+  workBrowserTool(
+    'work_browser_extract_auth_tokens',
+    'Discover and extract JWTs, Bearer tokens, and auth/session cookies across the project profile (cookies including HttpOnly, localStorage/sessionStorage including nested JSON blobs, and captured Authorization headers), decoding JWT headers, claims, and expiration status.',
+    {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'Optional URL filter.' },
+        domain: { type: 'string', description: 'Optional domain filter (e.g. api.company.com).' },
+        includeValues: { type: 'boolean', description: 'Include raw token strings in addition to decoded JWT claims (default true).' },
+        sources: {
+          type: 'array',
+          items: { type: 'string', enum: ['cookie', 'localStorage', 'sessionStorage', 'network_header'] },
+          description: 'Optional subset of token sources to inspect.',
+        },
+        tabId: { type: 'string' },
+      },
+    },
+    'context.lilka.work_browser.extractAuthTokens(id, { tabId: input.tabId, url: input.url, domain: input.domain, includeValues: input.includeValues, sources: input.sources })',
+    { readOnly: true },
+  ),
+  workBrowserTool(
+    'work_browser_session_fetch',
+    'Perform an HTTP request using the project browser profile session (automatically sending its cookies, including HttpOnly, and User-Agent) without needing to scrape a page.',
+    {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'Absolute http(s) URL to request.' },
+        method: { type: 'string', description: 'HTTP method (GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS). Default GET.' },
+        headers: { type: 'object', description: 'Optional extra request headers (e.g. Authorization, Content-Type).' },
+        body: { type: 'string', description: 'Optional request body string.' },
+        timeoutMs: { type: 'number', description: 'Optional timeout in ms (default 20000, max 60000).' },
+      },
+      required: ['url'],
+    },
+    "context.lilka.work_browser.sessionFetch(id, String(input.url ?? ''), { method: input.method, headers: input.headers, body: input.body, timeoutMs: input.timeoutMs })",
+  ),
+  workBrowserTool(
+    'work_browser_network_requests',
+    'Inspect recent network requests captured in the project Work Browser session (URL, method, status, duration, headers, and optional auth headers).',
+    {
+      type: 'object',
+      properties: {
+        urlPattern: { type: 'string', description: 'Optional case-insensitive URL substring filter.' },
+        method: { type: 'string', description: 'Optional HTTP method filter.' },
+        status: { type: 'number', description: 'Optional HTTP status code filter.' },
+        includeAuthHeaders: { type: 'boolean', description: 'Include captured Authorization / API key headers (default false).' },
+        limit: { type: 'number', description: 'Max entries to return (default 50, max 200).' },
+      },
+    },
+    'context.lilka.work_browser.networkRequests(id, { urlPattern: input.urlPattern, method: input.method, status: input.status, includeAuthHeaders: input.includeAuthHeaders, limit: input.limit })',
+    { readOnly: true },
+  ),
+  workBrowserTool(
+    'work_browser_console_logs',
+    'Inspect recent browser console messages (log, info, warning, error) captured from the project Work Browser.',
+    {
+      type: 'object',
+      properties: {
+        level: { type: 'string', enum: ['verbose', 'info', 'warning', 'error'] },
+        limit: { type: 'number', description: 'Max entries to return (default 50, max 200).' },
+        tabId: { type: 'string' },
+      },
+    },
+    'context.lilka.work_browser.consoleLogs(id, { tabId: input.tabId, level: input.level, limit: input.limit })',
+    { readOnly: true },
+  ),
+  workBrowserTool(
+    'work_browser_evaluate',
+    'Evaluate a JavaScript expression or async body inside the active Work Browser tab and return its JSON-serializable result.',
+    {
+      type: 'object',
+      properties: {
+        expression: { type: 'string', description: 'JavaScript expression or function body returning JSON-serializable data.' },
+        timeoutMs: { type: 'number', description: 'Optional timeout in ms (default 15000, max 30000).' },
+        tabId: { type: 'string' },
+      },
+      required: ['expression'],
+    },
+    "context.lilka.work_browser.evaluate(id, String(input.expression ?? ''), { tabId: input.tabId, timeoutMs: input.timeoutMs })",
   ),
   backgroundBridgeTool(
     'check_process',
@@ -1951,23 +2623,79 @@ export default async function execute(input: Record<string, unknown>, context: C
       name: 'request_user_config',
       pack: 'workspace',
       description:
-        'Render an inline configuration card in the chat for providers, API keys or model tiers. Use when the user asks to configure a provider, change models or fix credentials. The card is filled by the user; this tool only receives a masked confirmation, never the secret.',
+        'Render an inline configuration card or direct settings action in the chat for providers, API keys, model tiers, Lilka Free, ACP executors, user profile preferences, or Lil K-agent settings. Use when the user asks to configure a provider, change models/tiers, enable Lilka Free, set up ACP, or adjust personal/agent settings. Secrets are never sent to the model.',
       tags: ['workspace'],
-      executor: { type: 'bridge', runtime: 'typescript', entrypoint: 'request_user_config.ts', capabilities: [], seed_version: 1 },
+      executor: { type: 'bridge', runtime: 'typescript', entrypoint: 'request_user_config.ts', capabilities: [], seed_version: 2 },
       parameters: {
         type: 'object',
-        properties: { section: { type: 'string', enum: ['provider', 'tier'] }, title: { type: 'string', maxLength: 200 } },
+        properties: {
+          section: { type: 'string', enum: ['provider', 'tier', 'lilka_free', 'acp', 'profile', 'lilkagent'] },
+          title: { type: 'string', maxLength: 200 },
+        },
         required: ['section'],
         additionalProperties: false,
       },
     },
-    source: `export default async function execute(input: Record<string, unknown>) {
-  const section = input.section === 'tier' ? 'tier' : 'provider';
+    source: `const ALLOWED_SECTIONS = new Set(['provider', 'tier', 'lilka_free', 'acp', 'profile', 'lilkagent']);
+export default async function execute(input: Record<string, unknown>) {
+  const raw = typeof input.section === 'string' ? input.section : 'provider';
+  const section = ALLOWED_SECTIONS.has(raw) ? raw : 'provider';
   const title = typeof input.title === 'string' ? input.title : undefined;
   return { __lilka_render: 'config', section, ...(title ? { title } : {}) };
 }
 `,
   },
+  workspaceBridgeTool(
+    'get_user_settings',
+    'Read the current local Lilka user settings (language, display name, file view preset, context cap, auto-titling, interrupted-task recovery, transcription/embedding defaults, and DotAgents model tiers). Never returns credentials or secrets.',
+    { type: 'object', properties: {}, additionalProperties: false },
+    ['user_settings'],
+    `type Context = { lilka: { user_settings: { get(): Promise<unknown> } } };
+export default async function execute(_input: Record<string, unknown>, context: Context) {
+  return context.lilka.user_settings.get();
+}
+`,
+  ),
+  workspaceBridgeTool(
+    'update_user_settings',
+    'Update local Lilka user preferences (interfaceLanguage, localDisplayName, fileViewPreset, defaultTemperature, defaultTimeout, chatTitleEnabled, taskTitleEnabled, resumeInterruptedTasks, contextWindowCapTokens, transcriptionModelId, transcriptionLanguage, embeddingModelId).',
+    {
+      type: 'object',
+      properties: {
+        localDisplayName: { type: ['string', 'null'], description: 'Local author display name.' },
+        interfaceLanguage: { type: 'string', enum: ['en', 'pt', 'es'], description: 'UI language.' },
+        fileViewPreset: { type: 'string', enum: ['finder', 'code', 'all', 'docs', 'media'], description: 'File tree view preset.' },
+        defaultTemperature: { type: 'number', minimum: 0, maximum: 2 },
+        defaultTimeout: { type: 'integer', minimum: 5000, maximum: 600000 },
+        chatTitleEnabled: { type: 'boolean' },
+        taskTitleEnabled: { type: 'boolean' },
+        resumeInterruptedTasks: { type: 'boolean' },
+        contextWindowCapTokens: { type: ['integer', 'null'], minimum: 4096 },
+        transcriptionModelId: { type: ['string', 'null'] },
+        transcriptionLanguage: { type: ['string', 'null'] },
+        embeddingModelId: { type: ['string', 'null'] },
+        onboardingCompleted: { type: 'boolean' },
+      },
+      additionalProperties: false,
+    },
+    ['user_settings'],
+    `type Context = { lilka: { user_settings: { update(patch: Record<string, unknown>): Promise<unknown> } } };
+export default async function execute(input: Record<string, unknown>, context: Context) {
+  return context.lilka.user_settings.update(input);
+}
+`,
+  ),
+  workspaceBridgeTool(
+    'get_setup_status',
+    'Inspect the live configuration readiness of this Lilka installation: configured vs unconfigured providers (never secrets), available generative/transcription/embedding models, ACP executors, DotAgents model tiers, projects count, user settings, and global Lil K-agent readiness.',
+    { type: 'object', properties: {}, additionalProperties: false },
+    ['user_settings'],
+    `type Context = { lilka: { user_settings: { setupStatus(): Promise<unknown> } } };
+export default async function execute(_input: Record<string, unknown>, context: Context) {
+  return context.lilka.user_settings.setupStatus();
+}
+`,
+  ),
   {
     slug: 'request_secrets',
     packSlug: 'workspace',
@@ -2133,19 +2861,21 @@ export default async function execute(input: Record<string, unknown>, context: C
       description:
         'Run a project validation command (tests, lint, typecheck) and return a structured pass/fail result. Prefer narrow commands that prove the change (e.g. "bun test path/to.test.ts", "npm run lint -- file.ts"). Do not use for open-ended shell exploration - use run_shell instead.',
       tags: ['workspace', 'validation'],
-      executor: { type: 'script', runtime: 'typescript', entrypoint: 'run_validation.ts', timeout_ms: 600_000, seed_version: 1 },
+      executor: { type: 'script', runtime: 'typescript', entrypoint: 'run_validation.ts', timeout_ms: 300_000, seed_version: 2 },
       parameters: {
         type: 'object',
         properties: {
           command: { type: 'string', description: 'Shell command to execute. Must be a validation/test/lint command.' },
           cwd: { type: 'string', description: 'Working directory. Defaults to the current workspace path when available.' },
-          timeoutSeconds: { type: 'number', description: 'Max runtime in seconds. Defaults to 120.' },
+          timeoutSeconds: { type: 'number', description: 'Max runtime in seconds (max 300). Defaults to 120.' },
           label: { type: 'string', description: 'Optional label for the validation (e.g. "unit tests", "eslint").' },
         },
         required: ['command'],
       },
     },
     source: `import { execFile } from 'node:child_process';
+import { realpathSync } from 'node:fs';
+import { isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -2157,16 +2887,30 @@ function truncateOutput(text: string): string {
   return trimmed.slice(0, OUTPUT_MAX_LEN - 1).trimEnd() + '…';
 }
 
+function resolveSafeCwd(requested: unknown, projectRoot?: string | null): string {
+  const rootRaw = projectRoot?.trim();
+  if (!rootRaw) throw new Error('run_validation requires an active project workspace');
+  const root = (() => { try { return realpathSync(resolve(rootRaw)); } catch { return resolve(rootRaw); } })();
+  if (typeof requested !== 'string' || !requested.trim()) return root;
+  const candidate = resolve(root, requested.trim());
+  const canonical = (() => { try { return realpathSync(candidate); } catch { return candidate; } })();
+  const rel = relative(root, canonical);
+  if (rel.startsWith('..') || isAbsolute(rel)) {
+    throw new Error('Validation working directory is outside the workspace boundary');
+  }
+  return canonical;
+}
+
 export default async function execute(input: Record<string, unknown>, context: { projectRoot?: string | null }) {
   const command = String(input.command ?? '');
   if (!command.trim()) throw new Error('Command is required');
-  const cwd = typeof input.cwd === 'string' && input.cwd.trim() ? input.cwd.trim() : context.projectRoot?.trim();
+  const cwd = resolveSafeCwd(input.cwd, context.projectRoot);
   const timeoutSeconds = Number(input.timeoutSeconds ?? 120);
-  const timeoutMs = Math.max(1, Math.min(Math.floor(timeoutSeconds), 600)) * 1000;
+  const timeoutMs = Math.max(1, Math.min(Math.floor(timeoutSeconds), 300)) * 1000;
   const label = typeof input.label === 'string' ? input.label : null;
   try {
     const { stdout, stderr } = await execFileAsync('bash', ['-lc', command], {
-      ...(cwd ? { cwd } : {}),
+      cwd,
       timeout: timeoutMs,
       maxBuffer: 1024 * 1024,
     });
@@ -2294,7 +3038,7 @@ export default async function execute(input: Record<string, unknown>, context: C
           enum: ['agent_message', 'improvement_proposal', 'agency_completed'],
           description: 'Notification category. Defaults to agent_message.',
         },
-        metadata: { type: 'object', description: 'Optional structured payload (e.g. agencyId, taskId, proposalId).' },
+        metadata: { type: 'object', description: 'Optional structured payload (e.g. lineId, taskId, proposalId).' },
       },
       required: ['title'],
     },
@@ -2334,7 +3078,7 @@ export default async function execute(input: Record<string, unknown>, context: C
   ),
   workspaceBridgeTool(
     'query_notifications',
-    'List notifications from the Lilka inbox. Use to inspect recent agent messages, improvement proposals, or agency completion alerts.',
+    'List notifications from the Lilka inbox. Use to inspect recent agent messages, improvement proposals, or line completion alerts.',
     {
       type: 'object',
       properties: {
@@ -2555,7 +3299,7 @@ export default async function execute(input: Record<string, unknown>, context: C
 
   workspaceBridgeTool(
     'list_projects',
-    'Retrieve a list of all projects in the workspace. Returns IDs, names, icons and summaries of linked agencies and agents. Use this to navigate the workspace organizational structure.',
+    'Retrieve a list of all projects in the workspace. Returns IDs, names, icons and summaries of linked lines and agents. Use this to navigate the workspace organizational structure.',
     { type: 'object', properties: {} },
     ['projects'],
     `type Context = { lilka: { projects: { list(): Promise<unknown> } } };
@@ -2568,7 +3312,7 @@ export default async function execute(_input: Record<string, unknown>, context: 
   ),
   workspaceBridgeTool(
     'create_project',
-    'Create a new project container. Projects organize related agents and agencies. After creation, use the link tools to populate the project with resources.',
+    'Create a new project container. Projects organize related agents and lines. After creation, use the link tools to populate the project with resources.',
     {
       type: 'object',
       properties: {
@@ -2621,7 +3365,7 @@ export default async function execute(input: Record<string, unknown>, context: C
   ),
   workspaceBridgeTool(
     'delete_project',
-    'Permanently delete a project container. Removes organizational links but does NOT delete the agents or agencies previously linked to it. This action is irreversible.',
+    'Permanently delete a project container. Removes organizational links but does NOT delete the agents or lines previously linked to it. This action is irreversible.',
     { type: 'object', properties: { id: { type: 'string', description: 'The unique identifier of the project to delete.' } }, required: ['id'] },
     ['projects'],
     `type Context = { lilka: { projects: { delete(id: string): Promise<unknown> } } };
@@ -2698,7 +3442,14 @@ export default async function execute(input: Record<string, unknown>, context: C
   harnessControlBridgeTool(
     'unlink_agent_from_project',
     'Remove the association between an agent and a project.',
-    { type: 'object', properties: { projectId: { type: 'string', description: 'The unique ID of the project.' } }, required: ['projectId'] },
+    {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: 'The unique ID of the project.' },
+        agentId: { type: 'string', description: 'The unique ID of the agent to unlink.' },
+      },
+      required: ['projectId', 'agentId'],
+    },
     ['projects'],
     `type Context = { lilka: { projects: { unlinkAgent(projectId: string, agentId: string): Promise<{ id: string; name: string }> } } };
 
@@ -2754,22 +3505,32 @@ export default async function execute(input: Record<string, unknown>, context: C
   ),
   ...AGENCY_TOOL_SPECS.map(agencyToolSeed),
   ...HOOK_PACK_TOOL_SPECS.map(hookPackToolSeed),
-  harnessControlBridgeTool(
-    'manage_user_hooks',
-    'Explicitly authorized management of the current user global lifecycle hooks across projects. Operations: list, validate, create, update, delete, diagnostics. Requires an explicit user_hooks permission grant. Owner must be the authenticated user; update/delete require the saved revision.',
-    {
-      type: 'object',
-      properties: {
-        operation: { type: 'string', enum: ['list', 'validate', 'create', 'update', 'delete', 'diagnostics'] },
-        draft: { type: 'object' },
-        id: { type: 'string', format: 'uuid' },
-        expectedRevision: { type: 'integer', minimum: 1 },
+  {
+    packSlug: 'user_hooks',
+    slug: 'manage_user_hooks',
+    entrypoint: 'manage_user_hooks.ts',
+    definition: {
+      schema: 1,
+      kind: 'script',
+      name: 'manage_user_hooks',
+      description:
+        'Explicitly authorized management of the current user global lifecycle hooks across projects. Operations: list, validate, create, update, delete, diagnostics. Requires an explicit user_hooks permission grant. Owner must be the authenticated user; update/delete require the saved revision.',
+      pack: 'user_hooks',
+      tags: ['user_hooks', 'harness-control'],
+      executor: { type: 'bridge', runtime: 'typescript', entrypoint: 'manage_user_hooks.ts', capabilities: ['user_hooks'], seed_version: 2 },
+      parameters: {
+        type: 'object',
+        properties: {
+          operation: { type: 'string', enum: ['list', 'validate', 'create', 'update', 'delete', 'diagnostics'] },
+          draft: { type: 'object' },
+          id: { type: 'string', format: 'uuid' },
+          expectedRevision: { type: 'integer', minimum: 1 },
+        },
+        required: ['operation'],
+        additionalProperties: false,
       },
-      required: ['operation'],
-      additionalProperties: false,
     },
-    ['user_hooks'],
-    `type Hook = { id: string; ownerType: string; ownerId: string };
+    source: `type Hook = { id: string; ownerType: string; ownerId: string };
 type Draft = { owner?: { type?: string; id?: string } };
 type Context = {
   lilka: {
@@ -2807,7 +3568,7 @@ export default async function execute(input: Record<string, unknown>, context: C
   throw new Error('HOOK_OPERATION_UNSUPPORTED');
 }
 `,
-  ),
+  },
   workspaceBridgeTool(
     'get_goal',
     'Read the persistent goal attached to the current conversation, including status, objective, completed state, turn count, and the last turn outcome.',
@@ -2962,7 +3723,7 @@ export default async function execute(input: Record<string, unknown>, context: C
         targetName: { type: 'string', description: 'Human-readable target name for inbox display.' },
         title: { type: 'string', description: 'Technical, descriptive proposal title.' },
         rationale: { type: 'string', description: 'Evidence-backed explanation linking signals to the proposed change.' },
-        proposedChange: { type: 'object', description: 'Structured payload ready to apply (e.g. skill files, line steps, prompt delta).' },
+        proposedChange: { type: 'object', description: 'Structured payload ready to apply (e.g. skill files, line stations, prompt delta).' },
         validationPlan: { type: 'string', description: 'How a reviewer can verify the improvement works.' },
         riskAssessment: { type: 'string', description: 'Risks, rigidity concerns, or conflicts with other rules.' },
         metadata: { type: 'object', description: 'Optional evidence handles (conversationId, messageId, taskId).' },
@@ -3054,7 +3815,7 @@ export default async function execute(input: Record<string, unknown>, context: C
   ),
   workspaceBridgeTool(
     'process_conversation',
-    'Process the immutable conversation source of this agency task using its editable conversation-processing policy. Calls only the configured decision engine and, for enabled durable routes, the explicitly linked generative proposal writer. Records independent events and routes; durable changes require configured review or authorization. Never selects a different conversation, project, destination or engine from analyzed content.',
+    'Process the immutable conversation source of this line task using its editable conversation-processing policy. Calls only the configured decision engine and, for enabled durable routes, the explicitly linked generative proposal writer. Records independent events and routes; durable changes require configured review or authorization. Never selects a different conversation, project, destination or engine from analyzed content.',
     { type: 'object', properties: {}, additionalProperties: false },
     ['conversation_processing'],
     `type Task = { agencyId: string | null; conversationId: string | null; projectId: string | null };
@@ -3072,7 +3833,7 @@ type Context = {
 
 export default async function execute(_input: Record<string, unknown>, context: Context) {
   if (!context.taskId || !context.projectId || !context.agentId)
-    throw new Error('Conversation processing requires an authorized agency task');
+    throw new Error('Conversation processing requires an authorized line task');
   const task = await context.lilka.conversation_processing.activeTask(context.taskId);
   if (!task?.agencyId || !task.conversationId || task.projectId !== context.projectId)
     throw new Error('This task has no authorized immutable conversation source');
@@ -3094,7 +3855,7 @@ export default async function execute(_input: Record<string, unknown>, context: 
   ),
   agentToolSeed(
     'list_agents',
-    'List all available agents in the workspace. Returns a summary including ID, name, and role description for each agent. Use this to discover existing personas that can be integrated into agency steps or used for direct interaction.',
+    'List all available agents in the workspace. Returns a summary including ID, name, and role description for each agent. Use this to discover existing personas that can be integrated into line stations or used for direct interaction.',
     { type: 'object', properties: {} },
     '  return context.lilka.agents.list(context.projectId);',
   ),
@@ -3165,7 +3926,7 @@ export default async function execute(_input: Record<string, unknown>, context: 
   ),
   agentToolSeed(
     'delete_agent',
-    'Remove an agent permanently from the workspace. Deleting an agent leaves any agency steps assigned to it unconfigured. This action is irreversible.',
+    'Remove an agent permanently from the workspace. Deleting an agent leaves any line stations assigned to it unconfigured. This action is irreversible.',
     { type: 'object', properties: { id: { type: 'string', description: 'The unique identifier of the agent to be removed.' } }, required: ['id'] },
     `  const agent = (await context.lilka.agents.delete(context.projectId, String(input.id ?? ''))) as { id: string; name: string | null };
   return { success: true, entity: 'agent', action: 'deleted', id: agent.id, name: agent.name };`,
@@ -3191,7 +3952,7 @@ export default async function execute(_input: Record<string, unknown>, context: 
         type: {
           type: 'string',
           enum: ['raw', 'agency', 'command'],
-          description: 'The execution mode: "agency" for full line workflows, "command" for agent shortcuts.',
+          description: 'The execution mode: type="agency" for full line workflows, "command" for agent shortcuts, or "raw".',
         },
         agencyId: { type: 'string', description: 'The unique ID of the line to execute (required for type="agency").' },
         commandId: { type: 'string', description: 'The unique ID of the command to execute (required for type="command").' },
@@ -3248,7 +4009,7 @@ export default async function execute(_input: Record<string, unknown>, context: 
       type: 'object',
       properties: {
         taskId: { type: 'string', description: 'Task UUID.' },
-        stepId: { type: 'string', description: 'Optional step UUID filter.' },
+        stepId: { type: 'string', description: 'Optional station UUID filter.' },
         attempt: { type: 'integer', minimum: 1, description: 'Optional execution attempt filter.' },
         cursor: { type: 'string', description: 'Opaque cursor returned from the previous page.' },
         limit: { type: 'integer', minimum: 1, maximum: 100, description: 'Page size, defaults to 30.' },
@@ -3897,10 +4658,10 @@ export default async function execute(input: Record<string, unknown>, context: C
       additionalProperties: false,
     },
     ['memory'],
-    `type Context = { taskId?: string | null; lilka: { memory: { publishCandidates(input: Record<string, unknown>, scope: Record<string, unknown>): Promise<unknown> } } };
+    `type Context = { projectId: string | null; taskId?: string | null; lilka: { memory: { publishCandidates(input: Record<string, unknown>, scope: Record<string, unknown>): Promise<unknown> } } };
 
 export default async function execute(input: Record<string, unknown>, context: Context) {
-  return context.lilka.memory.publishCandidates(input, { taskId: context.taskId ?? null });
+  return context.lilka.memory.publishCandidates(input, { projectId: context.projectId, taskId: context.taskId ?? null });
 }
 `,
   ),
@@ -3916,10 +4677,11 @@ export class DotAgentsScriptToolsSeed {
   constructor(private readonly files: DotAgentsToolFilesService) {}
 
   async runBootstrap(): Promise<void> {
-    const catalog = await this.files.listGlobalCatalog();
+    const toolsRoot = join(resolveDotAgentsUserRoot(), DOTAGENTS_LAYOUT.toolsDir);
     for (const retired of RETIRED_SEEDS) {
-      const existing = catalog.tools.find((entry) => entry.slug === retired.slug && (entry.packSlug ?? null) === retired.packSlug);
-      if (!existing) continue;
+      const retiredPath = join(toolsRoot, retired.packSlug, `${retired.slug}.ts`);
+      const existingSource = await readFile(retiredPath, 'utf8').catch(() => null);
+      if (existingSource === null) continue;
       await this.files.deleteTool({ scope: 'user', projectId: null, packSlug: retired.packSlug, slug: retired.slug });
     }
     const packSlugs = new Map<string, string[]>();
@@ -3928,8 +4690,10 @@ export class DotAgentsScriptToolsSeed {
       members.push(tool.slug);
       packSlugs.set(tool.packSlug, members);
 
-      const existing = catalog.tools.find((entry) => entry.slug === tool.slug && (entry.packSlug ?? null) === tool.packSlug);
-      if (!needsWrite(existing)) continue;
+      const toolPath = join(toolsRoot, tool.packSlug, `${tool.slug}.ts`);
+      const existingSource = await readFile(toolPath, 'utf8').catch(() => null);
+      const expectedSeedVersion = resolveSeedVersion(tool);
+      if (!needsWrite(existingSource !== null ? { source: existingSource } : undefined, expectedSeedVersion)) continue;
       const sanitizedExtras = tool.extraFiles
         ? Object.fromEntries(Object.entries(tool.extraFiles).map(([name, content]) => [name, content.replaceAll('(...args: never[])', '(...args: unknown[])')]))
         : undefined;
@@ -3943,11 +4707,12 @@ export class DotAgentsScriptToolsSeed {
       });
     }
     for (const [packSlug, slugs] of packSlugs) {
-      const existingPack = catalog.packs.find((pack) => pack.slug === packSlug);
+      const packPath = join(toolsRoot, packSlug, 'index.ts');
+      const existingPackSource = await readFile(packPath, 'utf8').catch(() => null);
       const imports = slugs.map((slug, idx) => `import tool_${idx} from './${slug}';`).join('\n');
       const refs = slugs.map((_, idx) => `tool_${idx}`).join(', ');
       const barrel = `import { defineToolPack } from '@dotagents/sdk';\n${imports}\n\nexport default defineToolPack({\n  name: ${JSON.stringify(packSlug)},\n  description: ${JSON.stringify(`${slugs.length} DotAgents ${packSlug} tools`)},\n  tools: [${refs}],\n});\n`;
-      if (existingPack && existingPack.source === barrel) continue;
+      if (existingPackSource === barrel) continue;
       await this.files.savePackSource({
         scope: 'user',
         projectId: null,
@@ -3958,29 +4723,112 @@ export class DotAgentsScriptToolsSeed {
   }
 }
 
-function needsWrite(existing: { source: string } | undefined): boolean {
-  return !existing || !existing.source.includes('defineTool');
+const DEFAULT_SEED_VERSION = 3;
+const SEED_VERSION_PATTERN = /^\/\/\s*@lilka-seed-version:\s*(\d+)/m;
+
+function resolveSeedVersion(tool: ScriptToolSeed): number {
+  const raw = (tool.definition as { executor?: { seed_version?: unknown } }).executor?.seed_version;
+  return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(raw, DEFAULT_SEED_VERSION) : DEFAULT_SEED_VERSION;
 }
 
-function jsonSchemaToZodExpr(schema: Record<string, unknown> | undefined): string {
+function needsWrite(existing: { source: string } | undefined, expectedVersion = DEFAULT_SEED_VERSION): boolean {
+  if (!existing || !existing.source.includes('defineTool')) return true;
+  const match = SEED_VERSION_PATTERN.exec(existing.source);
+  if (!match) return expectedVersion > 1;
+  const currentVersion = Number(match[1]);
+  return Number.isFinite(currentVersion) && currentVersion < expectedVersion;
+}
+
+function resolveJsonSchemaRef(ref: string, defs: Record<string, Record<string, unknown>>): Record<string, unknown> | null {
+  const prefix = '#/$defs/';
+  if (ref.startsWith(prefix)) return defs[ref.slice(prefix.length)] ?? null;
+  const altPrefix = '#/definitions/';
+  if (ref.startsWith(altPrefix)) return defs[ref.slice(altPrefix.length)] ?? null;
+  return null;
+}
+
+function jsonSchemaToZodExpr(
+  schema: Record<string, unknown> | undefined,
+  defs?: Record<string, Record<string, unknown>>,
+  seenRefs: ReadonlySet<string> = new Set(),
+): string {
   if (!schema || typeof schema !== 'object') return 'z.record(z.string(), z.unknown())';
-  const type = schema.type;
+  const activeDefs =
+    defs ??
+    ((schema.$defs && typeof schema.$defs === 'object'
+      ? schema.$defs
+      : schema.definitions && typeof schema.definitions === 'object'
+        ? schema.definitions
+        : {}) as Record<string, Record<string, unknown>>);
+
+  if (typeof schema.$ref === 'string') {
+    if (seenRefs.has(schema.$ref)) return 'z.unknown()';
+    const target = resolveJsonSchemaRef(schema.$ref, activeDefs);
+    if (!target) return 'z.unknown()';
+    const nextSeen = new Set(seenRefs);
+    nextSeen.add(schema.$ref);
+    return jsonSchemaToZodExpr(target, activeDefs, nextSeen);
+  }
+
+  const unionBranches = Array.isArray(schema.anyOf)
+    ? (schema.anyOf as Record<string, unknown>[])
+    : Array.isArray(schema.oneOf)
+      ? (schema.oneOf as Record<string, unknown>[])
+      : null;
+  if (unionBranches && unionBranches.length > 0) {
+    const nonNull = unionBranches.filter((branch) => branch && branch.type !== 'null');
+    const hasNull = nonNull.length !== unionBranches.length;
+    if (nonNull.length === 1) {
+      const inner = jsonSchemaToZodExpr(nonNull[0], activeDefs, seenRefs);
+      return hasNull ? `${inner}.nullable()` : inner;
+    }
+    if (nonNull.length > 1) {
+      const members = nonNull.map((branch) => jsonSchemaToZodExpr(branch, activeDefs, seenRefs));
+      const unionExpr = `z.union([${members.join(', ')}])`;
+      return hasNull ? `${unionExpr}.nullable()` : unionExpr;
+    }
+    return 'z.null()';
+  }
+
+  if (schema.const !== undefined) {
+    return `z.literal(${JSON.stringify(schema.const)})`;
+  }
+
   if (Array.isArray(schema.enum) && schema.enum.length > 0 && schema.enum.every((v) => typeof v === 'string')) {
     return `z.enum(${JSON.stringify(schema.enum)})`;
   }
+
+  const type = schema.type;
+  if (Array.isArray(type)) {
+    const nonNullTypes = type.filter((entry): entry is string => typeof entry === 'string' && entry !== 'null');
+    const hasNull = type.includes('null');
+    if (nonNullTypes.length === 1) {
+      const inner = jsonSchemaToZodExpr({ ...schema, type: nonNullTypes[0] }, activeDefs, seenRefs);
+      return hasNull ? `${inner}.nullable()` : inner;
+    }
+    if (nonNullTypes.length > 1) {
+      const members = nonNullTypes.map((t) => jsonSchemaToZodExpr({ ...schema, type: t }, activeDefs, seenRefs));
+      const unionExpr = `z.union([${members.join(', ')}])`;
+      return hasNull ? `${unionExpr}.nullable()` : unionExpr;
+    }
+    return 'z.null()';
+  }
+
+  if (type === 'null') return 'z.null()';
   if (type === 'string') return 'z.string()';
   if (type === 'integer') return 'z.number().int()';
   if (type === 'number') return 'z.number()';
   if (type === 'boolean') return 'z.boolean()';
   if (type === 'array') {
-    const items = schema.items && typeof schema.items === 'object' ? jsonSchemaToZodExpr(schema.items as Record<string, unknown>) : 'z.unknown()';
+    const items =
+      schema.items && typeof schema.items === 'object' ? jsonSchemaToZodExpr(schema.items as Record<string, unknown>, activeDefs, seenRefs) : 'z.unknown()';
     return `z.array(${items})`;
   }
-  if (type === 'object') {
+  if (type === 'object' || (schema.properties && typeof schema.properties === 'object')) {
     const props = (schema.properties && typeof schema.properties === 'object' ? schema.properties : {}) as Record<string, Record<string, unknown>>;
     const required = new Set(Array.isArray(schema.required) ? schema.required.map(String) : []);
     const entries = Object.entries(props).map(([key, propSchema]) => {
-      let expr = jsonSchemaToZodExpr(propSchema);
+      let expr = jsonSchemaToZodExpr(propSchema, activeDefs, seenRefs);
       if (typeof propSchema?.description === 'string' && propSchema.description.trim()) {
         expr += `.describe(${JSON.stringify(propSchema.description)})`;
       }
@@ -4044,7 +4892,8 @@ export function renderDefinedToolSource(tool: ScriptToolSeed): string {
       dotagents: ctx,
     }`;
 
-  return `import { defineTool, z } from '@dotagents/sdk';
+  return `// @lilka-seed-version: ${resolveSeedVersion(tool)}
+import { defineTool, z } from '@dotagents/sdk';
 ${importLines.join('\n')}
 
 ${adaptedBody}
@@ -4086,6 +4935,27 @@ const RETIRED_SEEDS: ReadonlyArray<{ packSlug: string; slug: string }> = [
   { packSlug: 'workspace', slug: 'link_agency_to_project' },
   { packSlug: 'workspace', slug: 'unlink_agency_from_project' },
   { packSlug: 'workspace', slug: 'list_tasks_by_agency' },
+  // Moved line slugs from workspace to harness-control
+  { packSlug: 'workspace', slug: 'list_lines' },
+  { packSlug: 'workspace', slug: 'get_line' },
+  { packSlug: 'workspace', slug: 'create_line' },
+  { packSlug: 'workspace', slug: 'update_line' },
+  { packSlug: 'workspace', slug: 'delete_line' },
+  // Renamed station slugs (previously *_step / set_step_sub_agency)
+  { packSlug: 'workspace', slug: 'list_steps' },
+  { packSlug: 'workspace', slug: 'create_step' },
+  { packSlug: 'workspace', slug: 'create_parallel_step' },
+  { packSlug: 'workspace', slug: 'add_parallel_step' },
+  { packSlug: 'workspace', slug: 'set_step_sub_agency' },
+  { packSlug: 'workspace', slug: 'update_step' },
+  { packSlug: 'workspace', slug: 'delete_step' },
+  { packSlug: 'harness-control', slug: 'list_steps' },
+  { packSlug: 'harness-control', slug: 'create_step' },
+  { packSlug: 'harness-control', slug: 'create_parallel_step' },
+  { packSlug: 'harness-control', slug: 'add_parallel_step' },
+  { packSlug: 'harness-control', slug: 'set_step_sub_agency' },
+  { packSlug: 'harness-control', slug: 'update_step' },
+  { packSlug: 'harness-control', slug: 'delete_step' },
   // Moved from workspace to harness-control
   { packSlug: 'workspace', slug: 'get_harness_status' },
   { packSlug: 'workspace', slug: 'reconcile_harness' },
@@ -4099,6 +4969,7 @@ const RETIRED_SEEDS: ReadonlyArray<{ packSlug: string; slug: string }> = [
   { packSlug: 'workspace', slug: 'link_agent_to_project' },
   { packSlug: 'workspace', slug: 'unlink_agent_from_project' },
   { packSlug: 'workspace', slug: 'manage_user_hooks' },
+  { packSlug: 'harness-control', slug: 'manage_user_hooks' },
   { packSlug: 'workspace', slug: 'read_compression_prompt' },
   { packSlug: 'workspace', slug: 'update_compression_prompt' },
   { packSlug: 'workspace', slug: 'propose_improvement' },

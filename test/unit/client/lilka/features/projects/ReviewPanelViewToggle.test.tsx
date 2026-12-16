@@ -50,7 +50,8 @@ describe('work right-panel navigation', () => {
     ]);
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Terminal"]')?.click());
     expect(selected).toEqual(['terminal']);
-    expect(auxiliaryViewSupportsDockedTabs('tasks')).toBe(false);
+    expect(auxiliaryViewSupportsDockedTabs('tasks')).toBe(true);
+    expect(auxiliaryViewSupportsDockedTabs('changes')).toBe(false);
   });
   it('marks tasks active and lets files return to the explorer root', async () => {
     const selected: ReviewAuxiliaryView[] = [];

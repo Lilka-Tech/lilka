@@ -17,6 +17,8 @@ import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeConte
 import { useBackground } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
 import { resolveBackgroundActivity } from '@/client/lilka/features/appearance/backgrounds/resolveBackgroundActivity';
 import { GoalBar } from '@/client/lilka/features/chat/components/GoalBar';
+import { UniversalSelectionCommentLayer } from '@/client/lilka/features/chat/components/SelectionComment/UniversalSelectionCommentLayer';
+import { notifyReviewCommentAdded, type SelectionSourceKind } from '@/client/lilka/features/chat/components/SelectionComment/universalSelectionEvents';
 import { parseGoalSlashCommand } from '@/client/lilka/features/chat/goalCommand';
 import { publishConversationSubagents } from '@/client/lilka/features/chat/subagentTargets';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
@@ -207,6 +209,8 @@ export interface ChatPageProps {
   emptyMainOverride?: ReactNode;
   /** Optional intro/welcome content rendered above the live composer inside an empty draft. */
   emptyThreadHeader?: ReactNode;
+  /** Optional default title for the local draft thread and its created conversation (e.g. intro thread). */
+  defaultDraftTitle?: string;
   /** Called when the user navigates to an existing conversation or starts a fresh draft. */
   onResetEmptyOverride?: () => void;
   /**
@@ -233,6 +237,7 @@ export function ChatPage({
   onReadyDraftSender,
   emptyMainOverride,
   emptyThreadHeader,
+  defaultDraftTitle,
   onResetEmptyOverride,
   conversationListPlacement = 'left',
 }: ChatPageProps) {
@@ -358,6 +363,8 @@ export function ChatPage({
           line?: number;
           content?: string;
           comment?: string;
+          sourceKind?: SelectionSourceKind;
+          autoSend?: boolean;
           targetConversationId?: string;
         }>
       ).detail;
@@ -376,9 +383,11 @@ export function ChatPage({
           line: detail.line ?? 0,
           selectedText: detail.content ?? '',
           comment: detail.comment,
+          sourceKind: detail.sourceKind,
         },
       ]);
       if (!activeConversationId) setIsDraftOpen(true);
+      notifyReviewCommentAdded({ conversationId: draftId, autoSend: Boolean(detail.autoSend) });
     };
 
     const handleReviewCommentUpdate = (event: Event) => {
@@ -750,7 +759,13 @@ export function ChatPage({
   // `ActiveChatPane` (03.7): both create a fresh AGENT conversation and hand
   // off the first message via `pendingInitialSend`.
   const startAgentConversation = useCallback(
-    async (agentId: string, text: string, attachments: ChatComposerAttachment[], command?: CommandInvocation) => {
+    async (
+      agentId: string,
+      text: string,
+      attachments: ChatComposerAttachment[],
+      command?: CommandInvocation,
+      draftAcpOptions?: Record<string, unknown> | null,
+    ) => {
       const selectedAgent = agents.find((agent) => agent.id === agentId) ?? null;
       if (!selectedAgent) {
         toast.error(uiText('chat.the.selected.agent.is.unavailable.c765fe'));
@@ -772,11 +787,26 @@ export function ChatPage({
         surface: ConversationSurface.CHAT,
         targetId: selectedAgent.id,
         targetName: selectedAgent.name,
-        title: titleFromPrompt(text, attachments),
+        title: defaultDraftTitle ?? titleFromPrompt(text, attachments),
         ...(projectScope ? { projectId: projectScope.projectId } : {}),
       });
 
-      setCreatedConversation(next as unknown as ClientConversationListItem);
+      const hasDraftAcpOptions = Boolean(draftAcpOptions && Object.keys(draftAcpOptions).length > 0);
+      if (hasDraftAcpOptions && draftAcpOptions) {
+        try {
+          await update.mutateAsync({
+            id: next.id,
+            acpOptions: draftAcpOptions,
+          });
+        } catch (error) {
+          console.error('Failed to persist draft ACP options:', error);
+        }
+      }
+
+      setCreatedConversation({
+        ...(next as unknown as ClientConversationListItem),
+        ...(hasDraftAcpOptions && draftAcpOptions ? { acpOptions: draftAcpOptions } : {}),
+      });
       setPendingInitialSend({
         conversationId: next.id,
         text,
@@ -787,16 +817,22 @@ export function ChatPage({
       setIsDraftOpen(false);
       setActiveConversationId(next.id);
     },
-    [agents, create, projectScope, setActiveConversationId, setIsDraftOpen, setPendingInitialSend, toast],
+    [agents, create, defaultDraftTitle, projectScope, setActiveConversationId, setIsDraftOpen, setPendingInitialSend, toast, update],
   );
 
   const handleStartDraftSend = useCallback(
-    async (text: string, attachments: ChatComposerAttachment[], target?: AgentAgencyPickerValue | null, command?: CommandInvocation) => {
+    async (
+      text: string,
+      attachments: ChatComposerAttachment[],
+      target?: AgentAgencyPickerValue | null,
+      command?: CommandInvocation,
+      draftAcpOptions?: Record<string, unknown> | null,
+    ) => {
       if (!target || target.kind !== 'agent') {
         toast.error(uiText('chat.choose.an.agent.to.start.the.conversation.9842d3'));
         return;
       }
-      await startAgentConversation(target.id, text, attachments, command);
+      await startAgentConversation(target.id, text, attachments, command, draftAcpOptions);
     },
     [toast, startAgentConversation],
   );
@@ -998,9 +1034,10 @@ export function ChatPage({
       ? {
           id: LOCAL_DRAFT_CONVERSATION_ID as never,
           title:
-            newDraftData.text.trim() || newDraftData.attachments.length > 0
+            defaultDraftTitle ??
+            (newDraftData.text.trim() || newDraftData.attachments.length > 0
               ? titleFromPrompt(newDraftData.text, newDraftData.attachments)
-              : uiText('work.newThread'),
+              : uiText('work.newThread')),
           kind: ConversationKind.AGENT,
           surface: ConversationSurface.CHAT,
           targetId: draftAgent?.id ?? null,
@@ -1095,17 +1132,24 @@ export function ChatPage({
             pendingSend={optimisticSend}
             hideAgentPicker={homeMode}
             bypassExecutorPreflight={Boolean(onInterceptFirstSend)}
-            onSend={async (text, attachments, target, command) => {
+            onSend={async (text, attachments, target, command, draftAcpOptions) => {
               const resolvedAgentId = target?.kind === 'agent' ? target.id : (selectedAgentId ?? agents[0]?.id ?? null);
               const executeSend = async (overrideAgentId?: string) => {
                 const effectiveAgentId = overrideAgentId || resolvedAgentId;
+                const scopedDraftAcpOptions = !overrideAgentId || overrideAgentId === resolvedAgentId ? draftAcpOptions : null;
                 // Show the user's message + a preparing indicator immediately, before
                 // the create round-trip. Cleared once the real conversation pane mounts.
                 if (text.trim() || attachments.length > 0) {
                   setOptimisticSend({ text: text.trim(), attachments, agentId: effectiveAgentId });
                 }
                 try {
-                  await handleStartDraftSend(text, attachments, effectiveAgentId ? { kind: 'agent', id: effectiveAgentId } : target, command);
+                  await handleStartDraftSend(
+                    text,
+                    attachments,
+                    effectiveAgentId ? { kind: 'agent', id: effectiveAgentId } : target,
+                    command,
+                    scopedDraftAcpOptions,
+                  );
                   clearDraft('new');
                 } catch (error) {
                   // Creation failed: drop the optimistic transcript so the user can retry.
@@ -1212,7 +1256,9 @@ export function ChatPage({
                 : uiText('chat.conversation.b70a33')
             }
           >
-            <h1 className="lk-sr-only">{projectScope ? `${uiText('work.currentThread')} · ${projectScope.project.name}` : 'Chat'}</h1>
+            <h1 className="lk-sr-only">
+              {projectScope ? `${uiText('work.currentThread')} · ${projectScope.project.name}` : homeMode ? uiText('home.title') : 'Chat'}
+            </h1>
             {renderMainPane()}
           </main>
         </div>
@@ -1222,6 +1268,7 @@ export function ChatPage({
           </SidebarSlide>
         ) : null}
       </div>
+      {!embeddedInWorkShell ? <UniversalSelectionCommentLayer parentConversationId={activeConversationId} /> : null}
       <ShareDialog
         isOpen={Boolean(shareConversationId)}
         conversationId={shareConversationId ?? ''}
@@ -1402,7 +1449,7 @@ export function ActiveChatPane({
     conversationId: conversation.id,
     agentId: warmAgentId,
     workspaceCwd,
-    enabled: Boolean(surfaceActive && selectedAssistant && shouldWarmAcpInChat(selectedAssistant as ChatAgent) && warmAgentId && projectId),
+    enabled: Boolean(surfaceActive && selectedAssistant && shouldWarmAcpInChat(selectedAssistant as ChatAgent) && warmAgentId),
   });
   const {
     messages,
@@ -1882,6 +1929,7 @@ function ActiveChatPaneWithChanges({
           />
         )}
         <ChatComposer
+          composerId={conversation.id}
           value={draftValue}
           onValueChange={onDraftValueChange}
           attachments={draftAttachments}
@@ -2006,7 +2054,13 @@ function ActiveChatPaneWithChanges({
 
 interface EmptyStateProps {
   pendingSend?: { text: string; attachments: ChatComposerAttachment[] } | null;
-  onSend: (text: string, attachments: ChatComposerAttachment[], target?: AgentAgencyPickerValue | null, command?: CommandInvocation) => void | Promise<void>;
+  onSend: (
+    text: string,
+    attachments: ChatComposerAttachment[],
+    target?: AgentAgencyPickerValue | null,
+    command?: CommandInvocation,
+    draftAcpOptions?: Record<string, unknown> | null,
+  ) => void | Promise<void>;
   agents: ChatAgent[];
   selectedAgentId: string | null;
   onSelectedAgentChange: (agentId: string) => void;
@@ -2056,16 +2110,19 @@ export function EmptyState({
 
   // Temporary conversationId for the warm session — released automatically when EmptyState unmounts.
   const draftConversationId = useMemo(() => crypto.randomUUID(), []);
+  const [draftAcpState, setDraftAcpState] = useState<{ agentId: string | null; options: Record<string, unknown> } | null>(null);
+  const draftAcpOptions = draftAcpState?.agentId === selectedAgent ? draftAcpState.options : null;
   const acpWarm = useAcpWarmSession({
     projectId: projectScope?.projectId ?? null,
     conversationId: draftConversationId,
     agentId: selectedAgent,
     workspaceCwd: projectScope?.project?.localFolderPath ?? undefined,
-    enabled: Boolean(resolvedAgent && shouldWarmAcpInChat(resolvedAgent) && selectedAgent && projectScope?.projectId),
+    enabled: Boolean(resolvedAgent && shouldWarmAcpInChat(resolvedAgent) && selectedAgent),
   });
 
   const composerNode = (
     <ChatComposer
+      composerId="new"
       disabled={Boolean(pendingSend)}
       generating={Boolean(pendingSend)}
       bypassExecutorPreflight={bypassExecutorPreflight}
@@ -2075,7 +2132,7 @@ export function EmptyState({
       onAttachmentsChange={onDraftAttachmentsChange}
       onSend={async (text, attachments, command) => {
         if (!target && !hideAgentPicker) return;
-        await onSend(text, attachments, target, command);
+        await onSend(text, attachments, target, command, draftAcpOptions);
       }}
       agents={allowedAgents}
       selectedAgentId={selectedAgent}
@@ -2088,12 +2145,18 @@ export function EmptyState({
       acpDiscovery={acpWarm.discovery}
       acpWarmStatus={acpWarm.status}
       acpWarmSessionId={acpWarm.warmSessionId}
-      acpConversationId={draftConversationId}
+      acpConversationId={null}
+      onAcpOptionsPersist={(options) => setDraftAcpState({ agentId: selectedAgent, options })}
       onAcpRefresh={acpWarm.refresh}
       onAcpDiscoveryUpdate={acpWarm.patchDiscovery}
       nativeAudioInput={!acpProvider && Boolean(resolvedAgent?.model?.inputModalities?.includes('audio'))}
       projectId={projectScope?.projectId ?? null}
       workspaceControl={workspaceControl}
+      contextWindow={{
+        conversationId: null,
+        usage: resolveChatContextUsage({ messages: [], streaming: null, checkpoints: [] }),
+        fallbackContextWindow: resolveChatContextWindow(resolvedAgent, agents),
+      }}
     />
   );
 

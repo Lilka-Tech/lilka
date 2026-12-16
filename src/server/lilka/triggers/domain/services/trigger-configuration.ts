@@ -2,11 +2,17 @@ import { BadRequestException } from '@nestjs/common';
 import * as cron from 'node-cron';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import type { TriggerEntity } from '../entities/trigger.entity';
+import { compileWatchFilePattern } from '../filesystem-watcher/policies/watch-file-pattern.policy';
+
+const AGENCY_REQUIRED_TRIGGER_TYPES = new Set<TriggerType>([TriggerType.FILE_WATCH, TriggerType.IDLE, TriggerType.AGENCY_TASK_COMPLETE]);
 
 /** Validate the resulting entity, never a patch in isolation. */
 export function assertTriggerConfiguration(trigger: Partial<TriggerEntity>): void {
   if (!trigger.agencyId && !trigger.agentId && !(trigger.type === TriggerType.CRON && trigger.conversationId))
     throw new BadRequestException('A trigger requires an agent or agency target');
+  if (trigger.type && AGENCY_REQUIRED_TRIGGER_TYPES.has(trigger.type) && !trigger.agencyId) {
+    throw new BadRequestException(`Trigger type "${trigger.type}" requires an agencyId (line) target`);
+  }
   if (trigger.type === TriggerType.CRON) {
     if (!trigger.cronExpression || !cron.validate(trigger.cronExpression)) throw new BadRequestException('Invalid cronExpression');
     if (trigger.timezone) {
@@ -23,9 +29,9 @@ export function assertTriggerConfiguration(trigger: Partial<TriggerEntity>): voi
   if (trigger.type === TriggerType.FILE_WATCH && !trigger.folderPath?.trim()) throw new BadRequestException('folderPath is required');
   if (trigger.filePattern) {
     try {
-      new RegExp(trigger.filePattern);
-    } catch {
-      throw new BadRequestException('Invalid filePattern');
+      compileWatchFilePattern(trigger.filePattern);
+    } catch (error) {
+      throw new BadRequestException(error instanceof Error ? error.message : 'Invalid filePattern');
     }
   }
   if (trigger.type === TriggerType.IDLE && (!trigger.idleDuration || !/^[1-9]\d*[mhd]$/.test(trigger.idleDuration))) {

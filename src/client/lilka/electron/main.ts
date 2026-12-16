@@ -15,7 +15,14 @@ import { ensureWorkBrowserProfileMigrated } from './migrate-work-browser-profile
 import { resolveElectronCompanionScript } from './resolve-electron-companion-path';
 import { createWorkBrowserHost, setWorkBrowserCommandLogger, startWorkBrowserBridge } from './work-browser-bridge';
 import { attachGuestLifecycle, markGuestProtection, readGuestProtection } from './work-browser-guest-lifecycle';
-import { rememberWorkBrowserSession, workBrowserContentsPartition } from './work-browser-session';
+import { closeAllHeadlessWorkBrowsers, closeHeadlessWorkBrowser } from './work-browser-headless';
+import { registerWorkBrowserIpcHandlers, unregisterWorkBrowserIpcHandlers } from './work-browser-ipc';
+import {
+  applyWorkBrowserSessionConfig,
+  attachWorkBrowserGuestObservers,
+  rememberWorkBrowserSession,
+  workBrowserContentsPartition,
+} from './work-browser-session';
 import { registerWorkBrowserTab, unregisterWorkBrowserTab, updateWorkBrowserTabMeta } from './work-browser-tab-registry';
 import { applyWorkBrowserWebMcpToGuest, registerWorkBrowserWebMcpCommandLine } from './work-browser-webmcp';
 
@@ -194,13 +201,21 @@ function createWindow(): BrowserWindow {
   win.webContents.on('will-attach-webview', (_event, preferences, params) => {
     const partition = preferences.partition ?? params.partition ?? '';
     if (isWorkBrowserPartition(partition)) {
-      rememberWorkBrowserSession(session.fromPartition(partition), partition);
+      const targetSession = session.fromPartition(partition);
+      rememberWorkBrowserSession(targetSession, partition);
+      const projectId = extractWorkBrowserProjectId(partition);
+      if (projectId) applyWorkBrowserSessionConfig(targetSession, projectId);
     }
   });
 
   win.webContents.on('did-attach-webview', (_event, webContents) => {
     configureWebviewContents(webContents);
-    if (isWorkBrowserPartition(workBrowserContentsPartition(webContents))) attachGuestLifecycle(webContents, win.webContents);
+    const partition = workBrowserContentsPartition(webContents);
+    if (isWorkBrowserPartition(partition)) {
+      attachGuestLifecycle(webContents, win.webContents);
+      const projectId = extractWorkBrowserProjectId(partition);
+      if (projectId) attachWorkBrowserGuestObservers(webContents, projectId);
+    }
   });
 
   // Any window.open(http/https) from the renderer (e.g. the Lilka Free wizard
@@ -418,6 +433,7 @@ app.whenReady().then(async () => {
       ) {
         return { ok: false };
       }
+      if (!payload.tabId.startsWith('headless-')) closeHeadlessWorkBrowser(payload.projectId);
       registerWorkBrowserTab({
         projectId: payload.projectId,
         tabId: payload.tabId,
@@ -475,6 +491,7 @@ app.whenReady().then(async () => {
           path: cookie.path,
           secure: cookie.secure,
           httpOnly: cookie.httpOnly,
+          ...(cookie.sameSite ? { sameSite: cookie.sameSite } : {}),
           expirationDate: cookie.expirationDate,
         });
       } catch (err) {
@@ -482,8 +499,12 @@ app.whenReady().then(async () => {
         console.error(`Failed to set cookie ${cookie.name} for URL ${url}:`, err);
       }
     }
+    if (cookies.length > 0 && typeof s.cookies.flushStore === 'function') {
+      await s.cookies.flushStore().catch(() => undefined);
+    }
     return { success: true };
   });
+  registerWorkBrowserIpcHandlers();
   ipcMain.handle('capture-webview', async (_event, wcId: number) => {
     const wc = webContents.fromId(wcId);
     if (!wc) throw new Error(`WebContents not found for ID ${wcId}`);
@@ -528,6 +549,7 @@ app.whenReady().then(async () => {
   void setupWorkBrowserBridge();
 
   app.on('before-quit', (event: ElectronEvent) => {
+    closeAllHeadlessWorkBrowsers();
     historyObserver.stop();
     autoUpdates?.stop();
     if (!readyToQuit) {
@@ -562,6 +584,7 @@ app.whenReady().then(async () => {
     ipcMain.removeHandler('work-browser-unregister-tab');
     ipcMain.removeHandler('inject-cookies');
     ipcMain.removeHandler('capture-webview');
+    unregisterWorkBrowserIpcHandlers();
   });
 
   app.on('activate', () => {

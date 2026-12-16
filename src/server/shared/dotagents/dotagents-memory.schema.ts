@@ -13,7 +13,7 @@ export const DOTAGENTS_DEFAULT_TECHNICAL_PRECEDENCE = ['subproject', 'project', 
 export const DOTAGENTS_DEFAULT_COMMUNICATION_PRECEDENCE = ['user', 'project', 'subproject'] as const;
 
 // ---------------------------------------------------------------------------
-// memory/config.yaml
+// memories/config.yaml
 // ---------------------------------------------------------------------------
 
 export const MemoryPrecedenceSchema = z

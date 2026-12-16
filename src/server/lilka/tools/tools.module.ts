@@ -9,6 +9,7 @@ import { CustomToolRuntimeService } from '@/server/lilka/tools/application/servi
 import { DotAgentsScriptRunnerService } from '@/server/lilka/tools/application/services/dotagents-script-runner.service';
 import { DotAgentsToolFilesService } from '@/server/lilka/tools/application/services/dotagents-tool-files.service';
 import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
+import { WorkBrowserExecuteRunnerService } from '@/server/lilka/tools/application/services/work-browser-execute-runner.service';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { DotAgentsScriptToolsSeed } from '@/server/lilka/tools/outbound/seed/dotagents-script-tools.seed';
 import { DotAgentsSdkSyncService } from '@/server/shared/dotagents';
@@ -145,6 +146,7 @@ import { HttpToolsProvider } from './outbound/tools/system/general/http.tools';
       provide: WorkBrowserPort,
       useExisting: WorkBrowserHttpAdapter,
     },
+    WorkBrowserExecuteRunnerService,
     AudioPromptController,
     HttpToolsProvider,
     CodeToolsProvider,
@@ -193,6 +195,7 @@ import { HttpToolsProvider } from './outbound/tools/system/general/http.tools';
     TranscriptionService,
     OfficeConversionService,
     WorkBrowserPort,
+    WorkBrowserExecuteRunnerService,
   ],
 })
 export class ToolsModule {}

@@ -23,6 +23,8 @@ export interface AcpOptionsBarProps {
   warmSessionId?: string | null;
   /** Replaces the discovery in place after a live config-option change. */
   onDiscoveryUpdate?: (discovery: AcpDiscoveryResultResponse) => void;
+  /** Optional custom persistence callback (e.g. local draft state before a conversation exists). */
+  onPersistOptions?: (options: Record<string, unknown>) => void | Promise<void>;
 }
 
 const barStyle: CSSProperties = {
@@ -72,7 +74,16 @@ function warmStatusLabel(status: AcpWarmSessionStatus): string {
  * (model, effort/reasoning mode, and any other discovered config) inline and persists the
  * choice on the Lilka agent's `acpOptions`. On error it shows a fixed hint + reconnect.
  */
-export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, onRefresh, warmSessionId, onDiscoveryUpdate }: AcpOptionsBarProps) {
+export function AcpOptionsBar({
+  agentId,
+  conversationId,
+  discovery,
+  warmStatus,
+  onRefresh,
+  warmSessionId,
+  onDiscoveryUpdate,
+  onPersistOptions,
+}: AcpOptionsBarProps) {
   const status = warmStatus === 'unsupported' ? 'unsupported' : warmStatus === 'warming' ? 'warming' : discovery?.ok === false ? 'error' : warmStatus;
 
   // Optimistic per-option overrides. A `<select>` bound only to the server's `currentValue` would
@@ -108,7 +119,8 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
       setUnsavedOptions(next);
     }
     try {
-      if (conversationId)
+      if (onPersistOptions) await onPersistOptions(next);
+      else if (conversationId)
         await trpcClient.conversationRouter.updateConversation.mutate({
           id: conversationId,
           acpOptions: next,
@@ -155,7 +167,7 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
   };
 
   const appendTransition = (kind: 'model-change' | 'acp-mode-change', from: string, to: string) => {
-    if (!conversationId || from === to) return;
+    if (!conversationId || onPersistOptions || from === to) return;
     void trpcClient.conversationRouter.updateConversation.mutate({ id: conversationId, appendTransition: { kind, from, to } }).catch(() => {});
   };
 
@@ -261,8 +273,18 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
           {optionError}
         </Text>
       )}
+      {status === 'warming' && !showOptions && (
+        <span role="status" className={styles.warmingStatus}>
+          <Icon name="Loader" size="sm" className={styles.spinner} aria-hidden="true" />
+          <span>{warmStatusLabel('warming')}</span>
+        </span>
+      )}
       {(status === 'error' || status === 'unsupported') && (
-        <span role="status" style={{ color: status === 'error' ? 'var(--lk-err)' : 'var(--lk-fg-3)' }}>
+        <span
+          role="status"
+          title={status === 'error' ? (discovery?.error ?? undefined) : undefined}
+          style={{ color: status === 'error' ? 'var(--lk-err)' : 'var(--lk-fg-3)' }}
+        >
           {warmStatusLabel(status)}
         </span>
       )}
@@ -333,7 +355,7 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
           iconOnly
           leftIcon={<Icon name="Refresh" size="sm" />}
           aria-label={uiText('chat.reconnect.session.a57347')}
-          title={uiText('chat.reconnect.session.a57347')}
+          title={discovery?.error ? `${uiText('chat.reconnect.session.a57347')}: ${discovery.error}` : uiText('chat.reconnect.session.a57347')}
           onClick={onRefresh}
           className={styles.iconButtonSize}
         />

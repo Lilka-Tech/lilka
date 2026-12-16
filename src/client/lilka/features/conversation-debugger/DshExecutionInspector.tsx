@@ -3,6 +3,7 @@ import { type KeyboardEvent, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CodeBlock } from '@/client/lilka/components/vendor/ai-elements';
 import type { StepExecutionRecord, TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './DshExecutionInspector.module.css';
 import { buildDshInspectorTimeline, type DshHookMutation, type DshTimelineNode } from './dshInspectorModel';
 import type { LilkaContextSnapshotLike, LilkaResponsePartBatchLike, LilkaTraceEventLike } from './lilkaTraceToAgentPrism';
@@ -246,8 +247,8 @@ export function DshExecutionInspector({
             <input
               type="search"
               className={styles.searchInput}
-              aria-label="Filtrar eventos da timeline"
-              placeholder="Buscar hook, modelo, tool..."
+              aria-label={uiText('dsh.inspector.filterEventsAria')}
+              placeholder={uiText('dsh.inspector.searchPlaceholder')}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -274,23 +275,35 @@ export function DshExecutionInspector({
 
         <div className={styles.summaryStats}>
           {model.totalDurationMs > 0 ? <span>{formatDuration(model.totalDurationMs)}</span> : null}
-          {model.stats.mutatedHookCount > 0 ? <span className={styles.statMutated}>· {model.stats.mutatedHookCount} hook(s) com alteração</span> : null}
-          {model.stats.totalTokens > 0 ? <span>· {model.stats.totalTokens.toLocaleString()} tok</span> : null}
+          {model.stats.mutatedHookCount > 0 ? (
+            <span className={styles.statMutated}>
+              · {model.stats.mutatedHookCount} {uiText('dsh.inspector.mutatedHooks')}
+            </span>
+          ) : null}
+          {model.stats.totalTokens > 0 ? (
+            <span>
+              · {model.stats.totalTokens.toLocaleString()} {uiText('dsh.inspector.tokensShort')}
+            </span>
+          ) : null}
           {model.stats.totalCostUsd > 0 ? <span>· ${model.stats.totalCostUsd.toFixed(4)}</span> : null}
-          {model.stats.errorCount > 0 ? <span className={styles.statError}>· {model.stats.errorCount} erro(s)</span> : null}
+          {model.stats.errorCount > 0 ? (
+            <span className={styles.statError}>
+              · {model.stats.errorCount} {uiText('dsh.inspector.errorsCount')}
+            </span>
+          ) : null}
         </div>
       </div>
 
       <div className={styles.split}>
         <div className={styles.railPane}>
           <div className={styles.railHeader}>
-            <span>Timeline · Execução</span>
-            <span>Waterfall</span>
-            <span style={{ textAlign: 'right' }}>Dur.</span>
+            <span>{uiText('dsh.inspector.timelineHeader')}</span>
+            <span>{uiText('dsh.inspector.waterfallHeader')}</span>
+            <span style={{ textAlign: 'right' }}>{uiText('dsh.inspector.durationShort')}</span>
           </div>
-          <div className={styles.railScroll} role="tree" aria-label="Timeline de execução DSH">
+          <div className={styles.railScroll} role="tree" aria-label={uiText('dsh.inspector.timelineAria')}>
             {visibleRows.length === 0 ? (
-              <div className={styles.emptyPane}>Nenhum item corresponde ao filtro atual.</div>
+              <div className={styles.emptyPane}>{uiText('dsh.inspector.noMatchingItems')}</div>
             ) : (
               visibleRows.map(({ node, depth, hasChildren }, index) => {
                 const isSelected = selectedNode?.id === node.id;
@@ -405,20 +418,28 @@ export function DshExecutionInspector({
                         onClick={() => setActiveTab((prev) => (prev === 'deep' ? 'primary' : 'deep'))}
                       >
                         <Icon name="Search" size="sm" />
-                        <span>Inspecionar a fundo</span>
+                        <span>{uiText('dsh.inspector.deepInspect')}</span>
                       </button>
                     ) : null}
                     <span className={`${styles.catBadge} ${categoryMeta(selectedNode).className}`}>{selectedNode.kind.toUpperCase()}</span>
                   </div>
                 </div>
                 <div className={styles.detailsMeta}>
-                  <span>status: {selectedNode.status}</span>
-                  <span>· duração: {formatDuration(selectedNode.durationMs)}</span>
-                  {selectedNode.startMs > 0 ? <span>· início: {new Date(selectedNode.startMs).toLocaleTimeString()}</span> : null}
+                  <span>
+                    {uiText('dsh.inspector.statusPrefix')} {selectedNode.status}
+                  </span>
+                  <span>
+                    {uiText('dsh.inspector.durationPrefix')} {formatDuration(selectedNode.durationMs)}
+                  </span>
+                  {selectedNode.startMs > 0 ? (
+                    <span>
+                      {uiText('dsh.inspector.startPrefix')} {new Date(selectedNode.startMs).toLocaleTimeString()}
+                    </span>
+                  ) : null}
                 </div>
               </div>
 
-              <div className={styles.tabsBar} role="tablist" aria-label="Abas de inspeção do nó">
+              <div className={styles.tabsBar} role="tablist" aria-label={uiText('dsh.inspector.nodeTabsAria')}>
                 <div className={styles.tabsLeft}>
                   <button
                     type="button"
@@ -438,7 +459,7 @@ export function DshExecutionInspector({
                         className={activeTab === 'deep' ? `${styles.tabBtn} ${styles.tabBtnActive}` : styles.tabBtn}
                         onClick={() => setActiveTab('deep')}
                       >
-                        Inspecionar a fundo (JSON)
+                        {uiText('dsh.inspector.deepInspectJsonTab')}
                       </button>
                       <button
                         type="button"
@@ -447,7 +468,7 @@ export function DshExecutionInspector({
                         className={activeTab === 'secondary' ? `${styles.tabBtn} ${styles.tabBtnActive}` : styles.tabBtn}
                         onClick={() => setActiveTab('secondary')}
                       >
-                        Resposta & Thinking
+                        {uiText('dsh.inspector.responseAndThinkingTab')}
                       </button>
                       <button
                         type="button"
@@ -456,7 +477,7 @@ export function DshExecutionInspector({
                         className={activeTab === 'metrics' ? `${styles.tabBtn} ${styles.tabBtnActive}` : styles.tabBtn}
                         onClick={() => setActiveTab('metrics')}
                       >
-                        Métricas & Atributos
+                        {uiText('dsh.inspector.metricsAndAttributesTab')}
                       </button>
                     </>
                   ) : null}
@@ -467,7 +488,7 @@ export function DshExecutionInspector({
                     className={activeTab === 'raw' ? `${styles.tabBtn} ${styles.tabBtnActive}` : styles.tabBtn}
                     onClick={() => setActiveTab('raw')}
                   >
-                    Raw
+                    {uiText('dsh.inspector.rawTab')}
                   </button>
                 </div>
               </div>
@@ -480,13 +501,13 @@ export function DshExecutionInspector({
 
                     <div>
                       <div className={styles.sectionHeader}>
-                        <span className={styles.sectionTitle}>O que o hook injetou / fez</span>
+                        <span className={styles.sectionTitle}>{uiText('dsh.inspector.hookWhatChanged')}</span>
                         <span className={styles.mutationMeta}>
                           {selectedNode.hook.hookRef} · {selectedNode.hook.eventName}
                         </span>
                       </div>
                       {selectedNode.hook.mutations.length === 0 ? (
-                        <div className={styles.noticeBanner}>Pass-through — o hook executou sem injetar texto ou modificar o payload.</div>
+                        <div className={styles.noticeBanner}>{uiText('dsh.inspector.hookPassthrough')}</div>
                       ) : (
                         selectedNode.hook.mutations.map((mutation, idx) => (
                           <div
@@ -496,7 +517,9 @@ export function DshExecutionInspector({
                             <div className={styles.mutationHeader}>
                               <span>{mutationLabel(mutation)}</span>
                               {typeof mutation.charsAdded === 'number' ? (
-                                <span className={styles.mutationMeta}>+{mutation.charsAdded.toLocaleString()} chars</span>
+                                <span className={styles.mutationMeta}>
+                                  +{mutation.charsAdded.toLocaleString()} {uiText('dsh.inspector.charsUnit')}
+                                </span>
                               ) : null}
                             </div>
                             {mutation.reason ? <div className={styles.errorBox}>{mutation.reason}</div> : null}
@@ -505,13 +528,13 @@ export function DshExecutionInspector({
                               <div className={styles.diffGrid}>
                                 {mutation.before !== undefined ? (
                                   <div className={styles.diffColumn}>
-                                    <span className={styles.mutationMeta}>Antes</span>
+                                    <span className={styles.mutationMeta}>{uiText('memory.learning.before')}</span>
                                     <CodeBlock code={prettyJson(mutation.before)} language="json" />
                                   </div>
                                 ) : null}
                                 {mutation.after !== undefined ? (
                                   <div className={styles.diffColumn}>
-                                    <span className={styles.mutationMeta}>Depois</span>
+                                    <span className={styles.mutationMeta}>{uiText('memory.learning.after')}</span>
                                     <CodeBlock code={prettyJson(mutation.after)} language="json" />
                                   </div>
                                 ) : null}
@@ -525,12 +548,12 @@ export function DshExecutionInspector({
                     {selectedNode.hook.before || selectedNode.hook.after ? (
                       <div>
                         <div className={styles.sectionHeader}>
-                          <span className={styles.sectionTitle}>Snapshot de Estado: Antes vs Depois do Hook</span>
+                          <span className={styles.sectionTitle}>{uiText('dsh.inspector.hookStateSnapshotTitle')}</span>
                         </div>
                         <div className={styles.diffGrid}>
                           <div className={styles.diffColumn}>
                             <div className={styles.sectionHeader}>
-                              <span className={styles.mutationMeta}>Antes do Hook</span>
+                              <span className={styles.mutationMeta}>{uiText('dsh.inspector.beforeHook')}</span>
                               {selectedNode.hook.before ? (
                                 <button
                                   type="button"
@@ -545,7 +568,7 @@ export function DshExecutionInspector({
                           </div>
                           <div className={styles.diffColumn}>
                             <div className={styles.sectionHeader}>
-                              <span className={styles.mutationMeta}>Depois do Hook</span>
+                              <span className={styles.mutationMeta}>{uiText('dsh.inspector.afterHook')}</span>
                               {selectedNode.hook.after ? (
                                 <button
                                   type="button"
@@ -569,21 +592,21 @@ export function DshExecutionInspector({
                   selectedNode.llm.requestJson ? (
                     <>
                       <div className={styles.sectionHeader}>
-                        <span className={styles.sectionTitle}>Payload JSON Enviado ao Agente / Modelo</span>
+                        <span className={styles.sectionTitle}>{uiText('dsh.inspector.payloadSentTitle')}</span>
                         <div className={styles.inlineToggleGroup}>
                           <button
                             type="button"
                             className={llmJsonMode === 'json' ? `${styles.actionBtn} ${styles.actionBtnActive}` : styles.actionBtn}
                             onClick={() => setLlmJsonMode('json')}
                           >
-                            JSON Completo
+                            {uiText('dsh.inspector.fullJson')}
                           </button>
                           <button
                             type="button"
                             className={llmJsonMode === 'structured' ? `${styles.actionBtn} ${styles.actionBtnActive}` : styles.actionBtn}
                             onClick={() => setLlmJsonMode('structured')}
                           >
-                            Estruturado
+                            {uiText('dsh.inspector.structured')}
                           </button>
                           <button
                             type="button"
@@ -602,7 +625,7 @@ export function DshExecutionInspector({
                           {selectedNode.llm.promptOriginal || selectedNode.llm.promptEffective ? (
                             <details className={styles.structuredCard} open>
                               <summary>
-                                <span>Prompt (Original vs Efetivo)</span>
+                                <span>{uiText('dsh.inspector.promptComparison')}</span>
                                 <span className={styles.mutationMeta}>
                                   {selectedNode.llm.promptOriginal !== selectedNode.llm.promptEffective ? 'Modificado' : 'Idêntico'}
                                 </span>
@@ -610,11 +633,11 @@ export function DshExecutionInspector({
                               <div className={styles.structuredCardBody}>
                                 <div className={styles.diffGrid}>
                                   <div className={styles.diffColumn}>
-                                    <span className={styles.mutationMeta}>Prompt Original</span>
+                                    <span className={styles.mutationMeta}>{uiText('dsh.inspector.originalPrompt')}</span>
                                     <pre className={styles.preBox}>{selectedNode.llm.promptOriginal ?? '(vazio)'}</pre>
                                   </div>
                                   <div className={styles.diffColumn}>
-                                    <span className={styles.mutationMeta}>Prompt Efetivo</span>
+                                    <span className={styles.mutationMeta}>{uiText('dsh.inspector.effectivePrompt')}</span>
                                     <pre className={styles.preBox}>{selectedNode.llm.promptEffective ?? '(vazio)'}</pre>
                                   </div>
                                 </div>
@@ -625,8 +648,10 @@ export function DshExecutionInspector({
                           {selectedNode.llm.systemPrompt ? (
                             <details className={styles.structuredCard} open>
                               <summary>
-                                <span>System Prompt</span>
-                                <span className={styles.mutationMeta}>{selectedNode.llm.systemPrompt.length.toLocaleString()} chars</span>
+                                <span>{uiText('dsh.inspector.systemPrompt')}</span>
+                                <span className={styles.mutationMeta}>
+                                  {selectedNode.llm.systemPrompt.length.toLocaleString()} {uiText('dsh.inspector.charsUnit')}
+                                </span>
                               </summary>
                               <div className={styles.structuredCardBody}>
                                 <pre className={styles.preBox}>{selectedNode.llm.systemPrompt}</pre>
@@ -637,8 +662,10 @@ export function DshExecutionInspector({
                           {selectedNode.llm.instructionContexts.length > 0 ? (
                             <details className={styles.structuredCard} open>
                               <summary>
-                                <span>Contextos & Instruções Injetadas</span>
-                                <span className={styles.mutationMeta}>{selectedNode.llm.instructionContexts.length} bloco(s)</span>
+                                <span>{uiText('dsh.inspector.injectedContexts')}</span>
+                                <span className={styles.mutationMeta}>
+                                  {selectedNode.llm.instructionContexts.length} {uiText('dsh.inspector.blocksUnit')}
+                                </span>
                               </summary>
                               <div className={styles.structuredCardBody}>
                                 <CodeBlock code={prettyJson(selectedNode.llm.instructionContexts)} language="json" />
@@ -648,8 +675,10 @@ export function DshExecutionInspector({
 
                           <details className={styles.structuredCard} open>
                             <summary>
-                              <span>Messages enviadas ao modelo</span>
-                              <span className={styles.mutationMeta}>{selectedNode.llm.messages.length} mensagem(ns)</span>
+                              <span>{uiText('dsh.inspector.messagesSent')}</span>
+                              <span className={styles.mutationMeta}>
+                                {selectedNode.llm.messages.length} {uiText('dsh.inspector.messagesUnit')}
+                              </span>
                             </summary>
                             <div className={styles.structuredCardBody}>
                               <CodeBlock code={prettyJson(selectedNode.llm.messages)} language="json" />
@@ -659,8 +688,10 @@ export function DshExecutionInspector({
                           {selectedNode.llm.tools.length > 0 ? (
                             <details className={styles.structuredCard}>
                               <summary>
-                                <span>Tools declaradas</span>
-                                <span className={styles.mutationMeta}>{selectedNode.llm.tools.length} tool(s)</span>
+                                <span>{uiText('dsh.inspector.declaredTools')}</span>
+                                <span className={styles.mutationMeta}>
+                                  {selectedNode.llm.tools.length} {uiText('dsh.inspector.toolsUnit')}
+                                </span>
                               </summary>
                               <div className={styles.structuredCardBody}>
                                 <CodeBlock code={prettyJson(selectedNode.llm.tools)} language="json" />
@@ -671,7 +702,7 @@ export function DshExecutionInspector({
                           {selectedNode.llm.callSettings || selectedNode.llm.providerEnvelope ? (
                             <details className={styles.structuredCard}>
                               <summary>
-                                <span>Call Settings & Provider Envelope</span>
+                                <span>{uiText('dsh.inspector.callSettingsEnvelope')}</span>
                               </summary>
                               <div className={styles.structuredCardBody}>
                                 <CodeBlock
@@ -688,7 +719,7 @@ export function DshExecutionInspector({
                       )}
                     </>
                   ) : (
-                    <div className={styles.noticeBanner}>Nenhum snapshot de payload JSON foi capturado para esta chamada ao modelo.</div>
+                    <div className={styles.noticeBanner}>{uiText('dsh.inspector.noSnapshotCaptured')}</div>
                   )
                 ) : null}
 
@@ -723,14 +754,14 @@ export function DshExecutionInspector({
                                 {captureMeta.label}
                               </span>
                               <span className={styles.mutationMeta}>
-                                {formatByteSize(fullJson)} · {msgCount} msg(s) · {toolCount} tool(s)
+                                {formatByteSize(fullJson)} · {msgCount} {uiText('dsh.inspector.msgsDotUnit')} {toolCount} {uiText('dsh.inspector.toolsUnit')}
                               </span>
                             </div>
                             <span className={styles.captureDesc}>{captureMeta.description}</span>
                           </div>
 
                           {steps.length > 1 ? (
-                            <div className={styles.stepStrip} role="tablist" aria-label="Round-trips enviados ao modelo">
+                            <div className={styles.stepStrip} role="tablist" aria-label={uiText('dsh.inspector.roundTripsAria')}>
                               {steps.map((step, idx) => (
                                 <button
                                   key={step.stepIndex}
@@ -740,7 +771,7 @@ export function DshExecutionInspector({
                                   className={idx === selectedRequestStepIndex ? `${styles.actionBtn} ${styles.actionBtnActive}` : styles.actionBtn}
                                   onClick={() => setSelectedRequestStepIndex(idx)}
                                 >
-                                  Step {step.stepIndex + 1}
+                                  {uiText('components.step.a15572')} {step.stepIndex + 1}
                                 </button>
                               ))}
                             </div>
@@ -752,8 +783,8 @@ export function DshExecutionInspector({
                               <input
                                 type="search"
                                 className={styles.searchInput}
-                                aria-label="Filtrar linhas do JSON enviado ao modelo"
-                                placeholder="Filtrar chave ou valor no JSON..."
+                                aria-label={uiText('dsh.inspector.filterJsonLinesAria')}
+                                placeholder={uiText('dsh.inspector.filterJsonPlaceholder')}
                                 value={deepJsonQuery}
                                 onChange={(event) => setDeepJsonQuery(event.target.value)}
                               />
@@ -766,7 +797,7 @@ export function DshExecutionInspector({
                           {effectivePayload ? (
                             <CodeBlock code={filteredJson || '// Nenhuma linha corresponde ao filtro.'} language="json" />
                           ) : (
-                            <div className={styles.noticeBanner}>Nenhum payload JSON foi capturado para esta chamada ao modelo.</div>
+                            <div className={styles.noticeBanner}>{uiText('dsh.inspector.noPayloadCaptured')}</div>
                           )}
                         </div>
                       );
@@ -779,7 +810,7 @@ export function DshExecutionInspector({
                     {selectedNode.llm.reasoningText ? (
                       <div>
                         <div className={styles.sectionHeader}>
-                          <span className={styles.sectionTitle}>Raciocínio (Thinking)</span>
+                          <span className={styles.sectionTitle}>{uiText('dsh.inspector.reasoningThinking')}</span>
                         </div>
                         <pre className={styles.preBox}>{selectedNode.llm.reasoningText}</pre>
                       </div>
@@ -787,13 +818,13 @@ export function DshExecutionInspector({
                     {selectedNode.llm.outputText ? (
                       <div>
                         <div className={styles.sectionHeader}>
-                          <span className={styles.sectionTitle}>Resposta Gerada</span>
+                          <span className={styles.sectionTitle}>{uiText('dsh.inspector.generatedResponse')}</span>
                         </div>
                         <pre className={styles.preBox}>{selectedNode.llm.outputText}</pre>
                       </div>
                     ) : null}
                     {!selectedNode.llm.reasoningText && !selectedNode.llm.outputText ? (
-                      <div className={styles.noticeBanner}>Sem texto ou raciocínio registrado nesta chamada.</div>
+                      <div className={styles.noticeBanner}>{uiText('dsh.inspector.noTextOrReasoning')}</div>
                     ) : null}
                   </>
                 ) : null}
@@ -803,35 +834,35 @@ export function DshExecutionInspector({
                   <table className={styles.kvTable}>
                     <tbody>
                       <tr>
-                        <th>modelCallId</th>
+                        <th>{'modelCallId'}</th>
                         <td>{selectedNode.llm.modelCallId}</td>
                       </tr>
                       <tr>
-                        <th>Modelo</th>
+                        <th>{uiText('console.model.b3a01b')}</th>
                         <td>{selectedNode.llm.modelName ?? '—'}</td>
                       </tr>
                       <tr>
-                        <th>Captura de transporte</th>
+                        <th>{uiText('dsh.inspector.transportCapture')}</th>
                         <td>{selectedNode.llm.transportCaptureLevel ?? 'logical_only'}</td>
                       </tr>
                       <tr>
-                        <th>Tokens de entrada</th>
+                        <th>{uiText('processing.inputTokens')}</th>
                         <td>{selectedNode.llm.usage?.inputTokens?.toLocaleString() ?? '—'}</td>
                       </tr>
                       <tr>
-                        <th>Tokens de saída</th>
+                        <th>{uiText('processing.outputTokens')}</th>
                         <td>{selectedNode.llm.usage?.outputTokens?.toLocaleString() ?? '—'}</td>
                       </tr>
                       <tr>
-                        <th>Cache read</th>
+                        <th>{uiText('dsh.inspector.cacheRead')}</th>
                         <td>{selectedNode.llm.usage?.cachedInputTokens?.toLocaleString() ?? '—'}</td>
                       </tr>
                       <tr>
-                        <th>Total de tokens</th>
+                        <th>{uiText('components.total.tokens.466f2e')}</th>
                         <td>{selectedNode.llm.usage?.totalTokens?.toLocaleString() ?? '—'}</td>
                       </tr>
                       <tr>
-                        <th>Custo estimado</th>
+                        <th>{uiText('dsh.inspector.estimatedCost')}</th>
                         <td>{typeof selectedNode.llm.usage?.costUsd === 'number' ? `$${selectedNode.llm.usage.costUsd.toFixed(5)}` : '—'}</td>
                       </tr>
                     </tbody>
@@ -843,11 +874,12 @@ export function DshExecutionInspector({
                   <>
                     {selectedNode.tool.relatedHookIds.length > 0 ? (
                       <div className={styles.sectionHeader}>
-                        <span className={styles.mutationMeta}>Hooks interceptando esta tool:</span>
+                        <span className={styles.mutationMeta}>{uiText('dsh.inspector.hooksInterceptingTool')}</span>
                         <div className={styles.inlineToggleGroup}>
                           {selectedNode.tool.relatedHookIds.map((hookId, idx) => (
                             <button key={hookId} type="button" className={styles.actionBtn} onClick={() => handleSelectNode(hookId)}>
-                              Ver Hook #{idx + 1}
+                              {uiText('dsh.inspector.viewHookPrefix')}
+                              {idx + 1}
                             </button>
                           ))}
                         </div>
@@ -856,14 +888,14 @@ export function DshExecutionInspector({
                     {selectedNode.tool.error ? <div className={styles.errorBox}>{selectedNode.tool.error}</div> : null}
                     <div>
                       <div className={styles.sectionHeader}>
-                        <span className={styles.sectionTitle}>Argumentos (Input JSON)</span>
+                        <span className={styles.sectionTitle}>{uiText('dsh.inspector.argumentsInputJson')}</span>
                       </div>
                       <CodeBlock code={prettyJson(selectedNode.tool.input ?? {})} language="json" />
                     </div>
                     {selectedNode.tool.output !== undefined ? (
                       <div>
                         <div className={styles.sectionHeader}>
-                          <span className={styles.sectionTitle}>Resultado (Output)</span>
+                          <span className={styles.sectionTitle}>{uiText('dsh.inspector.resultOutput')}</span>
                         </div>
                         <CodeBlock code={prettyJson(selectedNode.tool.output)} language="json" />
                       </div>
@@ -877,7 +909,7 @@ export function DshExecutionInspector({
                     {selectedNode.inputPreview !== undefined ? (
                       <div>
                         <div className={styles.sectionHeader}>
-                          <span className={styles.sectionTitle}>Input / Payload</span>
+                          <span className={styles.sectionTitle}>{uiText('dsh.inspector.inputPayload')}</span>
                         </div>
                         <CodeBlock code={prettyJson(selectedNode.inputPreview)} language="json" />
                       </div>
@@ -885,7 +917,7 @@ export function DshExecutionInspector({
                     {selectedNode.outputPreview !== undefined ? (
                       <div>
                         <div className={styles.sectionHeader}>
-                          <span className={styles.sectionTitle}>Output</span>
+                          <span className={styles.sectionTitle}>{uiText('components.output.70db5e')}</span>
                         </div>
                         <CodeBlock code={prettyJson(selectedNode.outputPreview)} language="json" />
                       </div>
@@ -907,7 +939,7 @@ export function DshExecutionInspector({
               </div>
             </>
           ) : (
-            <div className={styles.emptyPane}>Selecione um item na timeline para inspecionar.</div>
+            <div className={styles.emptyPane}>{uiText('dsh.inspector.selectItemPrompt')}</div>
           )}
         </div>
       </div>

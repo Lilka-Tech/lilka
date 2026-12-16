@@ -50,8 +50,9 @@ export class FallbackContinuationService {
   }
 
   prependHandoffHistory(history: MessageEntity[], handoff: FallbackContinuationHandoff | undefined): MessageEntity[] {
+    const cleaned = history.filter((entry) => !String(entry.id ?? '').startsWith('handoff:'));
     const synthetic = this.createSyntheticHandoffMessage(handoff);
-    return synthetic ? [synthetic, ...history] : history;
+    return synthetic ? [...cleaned, synthetic] : cleaned;
   }
 
   createSyntheticHandoffMessage(handoff: FallbackContinuationHandoff | undefined): MessageEntity | null {
@@ -60,6 +61,7 @@ export class FallbackContinuationService {
     message.id = `handoff:${handoff.failedBackends.map((entry) => entry.name).join('->')}` as UUID;
     message.role = MessageRole.ASSISTANT;
     message.content = handoff.partialText;
+    message.output = handoff.partialText;
     message.streamParts = handoff.partialStreamParts;
     message.createdAt = new Date();
     return message;

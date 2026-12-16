@@ -19,13 +19,14 @@ import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-
 import { DeleteProjectUseCase } from '@/server/lilka/projects/domain/use-cases/delete-project.use-case';
 import { CapabilityCatalogService } from '@/server/lilka/tools/application/services/capability-catalog.service';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
-import { createAgencyE2EServer } from '../../../../e2e/lilka/agency/setup';
+import { createLilkaAppHarness } from '../../../../harnesses/lilka-server.harness';
 
 it('executes owned ACP subprocess → real workspace MCP → configured advisor and durable replay without repeating generation', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lilka-acp-native-delegation-'));
   const oldData = process.env.LILKA_DATA_DIR;
   process.env.LILKA_DATA_DIR = directory;
-  let app: Awaited<ReturnType<typeof createAgencyE2EServer>>['app'] | undefined;
+  let harness: Awaited<ReturnType<typeof createLilkaAppHarness>> | undefined;
+  let app: Awaited<ReturnType<typeof createLilkaAppHarness>>['app'] | undefined;
   let calls = 0,
     blocked = false,
     cancelledChildren = 0;
@@ -68,34 +69,28 @@ it('executes owned ACP subprocess → real workspace MCP → configured advisor 
     },
   });
   try {
-    const fixture = await createAgencyE2EServer({
+    const fixture = await createLilkaAppHarness({
+      skipSeeds: true,
+      dataDir: directory,
       databasePath: join(directory, 'fixture.sqlite'),
       nativeModel: model,
-      realAcp: true,
     });
+    harness = fixture;
     app = fixture.app;
-    let db = app.get(DataSource);
+    let db = fixture.dataSource;
     const executionInputs: any[] = [];
-    const ai = app.get(AiContract);
+    const ai = fixture.app.get(AiContract);
     const originalGenerate = ai.generateStream.bind(ai);
     ai.generateStream = (params) => {
       executionInputs.push(params);
       return originalGenerate(params);
     };
-    const seed = await (
-      await fetch(fixture.baseUrl + '/__e2e/agency/seed', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          agencyName: 'Delegation prerequisite',
-          agents: ['ACP parent', 'Native child'],
-          steps: [],
-        }),
-      })
-    ).json();
-    const parentId = seed.agentIds['ACP parent'],
-      targetId = seed.agentIds['Native child'];
-    const settings = await app.get(UserSettingsContract).getOrCreateDefault();
+    const { model: seededModel } = await fixture.seedProviderAndModel({ provider: { name: 'Delegation fixture provider' } });
+    const parentAgent = await fixture.seedAgent({ name: 'ACP parent', modelId: seededModel.id });
+    const childAgent = await fixture.seedAgent({ name: 'Native child', modelId: seededModel.id });
+    const parentId = parentAgent.id,
+      targetId = childAgent.id;
+    const settings = await fixture.app.get(UserSettingsContract).getOrCreateDefault();
     const principal = settings.activeAccountId ?? settings.id;
     const project = await db.getRepository('ProjectEntity').save({
       name: 'Owned delegation fixture',
@@ -421,16 +416,18 @@ it('executes owned ACP subprocess → real workspace MCP → configured advisor 
       failedWriter.invoke(advisorName, pendingId, [{ targetAgentId: targetId, prompt: pendingPrompt }], { ...scope, conversationId: conversation.id }),
     ).rejects.toThrow('JOURNAL_UNAVAILABLE');
     expect(calls).toBe(7);
-    await app.close();
+    await harness.close();
+    harness = undefined;
     app = undefined;
-    app = (
-      await createAgencyE2EServer({
-        databasePath: join(directory, 'fixture.sqlite'),
-        nativeModel: model,
-        realAcp: true,
-      })
-    ).app;
-    db = app.get(DataSource);
+    const restarted = await createLilkaAppHarness({
+      skipSeeds: true,
+      dataDir: directory,
+      databasePath: join(directory, 'fixture.sqlite'),
+      nativeModel: model,
+    });
+    harness = restarted;
+    app = restarted.app;
+    db = restarted.dataSource;
     runtime = app.get(AcpStreamAdapter);
     expect(JSON.stringify(await execute())).toContain('NATIVE_OWN_CONFIGURATION_RESULT');
     expect(calls).toBe(7);
@@ -507,7 +504,7 @@ it('executes owned ACP subprocess → real workspace MCP → configured advisor 
     await app.get(DeleteProjectUseCase).execute(project.id);
     expect(await db.query('SELECT * FROM acp_delegation_invocation')).toHaveLength(0);
   } finally {
-    await app?.close();
+    await harness?.close();
     if (oldData === undefined) delete process.env.LILKA_DATA_DIR;
     else process.env.LILKA_DATA_DIR = oldData;
     await rm(directory, { recursive: true, force: true });

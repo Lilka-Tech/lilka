@@ -42,8 +42,9 @@ export function parseDelegationRenderMarker(output: string | undefined): Delegat
   return null;
 }
 
-/** Inline card that links the Home chat to the isolated project session. */
+/** Inline card that links the Lil K-agent chat to the isolated project session. */
 export const DelegationCardPreview = memo(function DelegationCardPreview({ projectId, projectName, conversationId, request, status }: DelegationRenderMarker) {
+  const sessionUrl = conversationId ? `/projects/${projectId}/work?conversation=${encodeURIComponent(conversationId)}` : `/projects/${projectId}/work`;
   return (
     <Panel as="div" radius={8} style={cardStyle}>
       <Text as="div" size={12} weight={600}>
@@ -61,7 +62,7 @@ export const DelegationCardPreview = memo(function DelegationCardPreview({ proje
         {uiText('delegation.status')}: {status ?? 'created'}
         {conversationId ? ` · ${conversationId.slice(0, 8)}` : ''}
       </Text>
-      <Link to={`/projects/${projectId}/work`} style={linkStyle}>
+      <Link to={sessionUrl} style={linkStyle}>
         {uiText('delegation.open')}
       </Link>
     </Panel>

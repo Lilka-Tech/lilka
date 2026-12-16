@@ -2,8 +2,14 @@ import { describe, expect, it } from 'bun:test';
 import { BACKGROUND_RENDERERS } from '@/client/lilka/features/appearance/backgrounds/BackgroundCanvas';
 import { normalizeActiveBackground } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
 import { resolveBackgroundActivity } from '@/client/lilka/features/appearance/backgrounds/resolveBackgroundActivity';
+import { BUILTIN_BACKGROUND_PRESETS, DEFAULT_ACTIVE_BACKGROUND_NAME } from '@/server/lilka/backgrounds/outbound/seed/appearance-background.seed';
 
 describe('appearance backgrounds client contract', () => {
+  it('keeps only No effect, Technical grid and Lines built-in presets with No effect as default', () => {
+    expect(DEFAULT_ACTIVE_BACKGROUND_NAME).toBe('Sem efeito');
+    const names = BUILTIN_BACKGROUND_PRESETS.map((preset) => preset.name);
+    expect(names).toEqual(['Sem efeito', 'Grade técnica', 'Linhas']);
+  });
   it('separates protocol activity into distinct reactive states', () => {
     const state = (parts: any[], toolCalls: any[] = [], text = '') =>
       ({ parts, toolCalls, text, agencySteps: [], fallbackEvents: [], contextCheckpoints: [] }) as any;

@@ -404,7 +404,7 @@ export class ExecuteTaskUseCase {
     const frozenGraph = frozenMemoryAgency(executionTask.triggerExecution?.curation);
     if (!frozenGraph) await this.agencyFinalStepService.ensureTerminalSteps(executionTask.agencyId as UUID);
     let agency = await this.agencyService.queryAgencyById(executionTask.agencyId);
-    if (!agency) throw new Error(`Agency ${executionTask.agencyId} not found`);
+    if (!agency) throw new Error(`Line ${executionTask.agencyId} not found`);
     if (frozenGraph) agency = { ...agency, ...frozenGraph };
 
     const completedStepIds = new Set(executionTask.completedStepIds ?? []);
@@ -440,11 +440,11 @@ export class ExecuteTaskUseCase {
         entryStepId = selected[0]!.id;
       }
     }
-    if (!entryStepId) throw new Error(`Agency "${agency.name}" has no explicit entryStepId.`);
+    if (!entryStepId) throw new Error(`Line "${agency.name}" has no explicit entryStationId.`);
     const requestedStartIndex = allRootSteps.findIndex(
       (step) => step.id === entryStepId && !isTerminalStepKind(step.stepKind) && this.stepPrep.isExecutableStep(step),
     );
-    if (requestedStartIndex < 0) throw new Error(`Agency entry step ${entryStepId} is not an executable root step.`);
+    if (requestedStartIndex < 0) throw new Error(`Line entry station ${entryStepId} is not an executable root station.`);
 
     this.logger.info(
       `Agency execution prepared: ${JSON.stringify({
@@ -459,7 +459,7 @@ export class ExecuteTaskUseCase {
     );
 
     if (allRootSteps.filter((step) => !isTerminalStepKind(step.stepKind) && this.stepPrep.isExecutableStep(step)).length === 0) {
-      throw new Error(`Agency "${agency.name}" has no executable steps. Assign agents, sub-agencies, or parallel branches before running tasks.`);
+      throw new Error(`Line "${agency.name}" has no executable stations. Assign agents, sub-lines, or parallel branches before running tasks.`);
     }
 
     await this.persistVersionSnapshot(executionTask.id, agency.id, this.stepPrep.flattenSteps(allRootSteps));
@@ -519,11 +519,11 @@ export class ExecuteTaskUseCase {
     );
 
     if (stepExecutions.length === 0 && !routedToChildTasks) {
-      throw new Error(`Task ${executionTask.id} completed without executing any agency steps.`);
+      throw new Error(`Task ${executionTask.id} completed without executing any line stations.`);
     }
 
     if (!routedToChildTasks && completedExecutions.length > 0 && completedExecutions.every((record) => !record.output?.trim()) && !output.trim()) {
-      throw new Error(`Task ${executionTask.id} completed without generating any step output.`);
+      throw new Error(`Task ${executionTask.id} completed without generating any station output.`);
     }
 
     const finalOutput = this.qualityGateEvaluator.appendBypassSummary(output, bypasses);

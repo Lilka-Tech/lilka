@@ -234,7 +234,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     this.logger.info(`Moving path from ${sourcePath} to ${destinationPath}`);
 
     const [entity, error] = await ResultHelper.execute(async () => {
-      const validatedSource = await this.fileValidation.validatePath(sourcePath, projectRoot);
+      const validatedSource = await this.fileValidation.validateWritablePath(sourcePath, projectRoot);
       const validatedDestination = await this.fileValidation.validateWritablePath(destinationPath, projectRoot);
 
       await this.ensureDirectoryExists(dirname(validatedDestination));

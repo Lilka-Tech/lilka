@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 import { promisify } from 'node:util';
 import { HttpException, Injectable, type OnModuleInit } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
@@ -15,7 +15,9 @@ import { toRecordingResponse } from '../dtos/recording.dto';
 const execFileAsync = promisify(execFile);
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const safeFilenameRegex = /^[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/;
-const recordingBaseDir = path.join(resolveLilkaDataDirectory(), 'recordings');
+function resolveRecordingBaseDir(): string {
+  return path.join(resolveLilkaDataDirectory(), 'recordings');
+}
 type RecordingSourcePayload = { type: string; label: string };
 type ExtractedFramePayload = { path: string; name: string; mimeType: 'image/jpeg'; size: number };
 type ExtractedAudioPayload = {
@@ -30,8 +32,9 @@ type ExtractedAudioPayload = {
 
 function resolveRecordingPath(projectId: string, filename: string): string | null {
   if (!uuidRegex.test(projectId) || !safeFilenameRegex.test(filename)) return null;
-  const filePath = path.resolve(recordingBaseDir, projectId, filename);
-  if (!filePath.startsWith(`${recordingBaseDir}${path.sep}`)) return null;
+  const baseDir = resolveRecordingBaseDir();
+  const filePath = path.resolve(baseDir, projectId, filename);
+  if (!filePath.startsWith(`${baseDir}${path.sep}`)) return null;
   return filePath;
 }
 
@@ -98,7 +101,8 @@ export class RecordingFileServer implements OnModuleInit {
         }
 
         try {
-          const recording = await this.createRecordingUseCase.executeWithStream(projectId, name, durationMs, sources, request.body as Readable);
+          const stream = Buffer.isBuffer(request.body) ? Readable.from([request.body]) : (request.body as Readable);
+          const recording = await this.createRecordingUseCase.executeWithStream(projectId, name, durationMs, sources, stream);
 
           return reply.status(201).send(toRecordingResponse(recording));
         } catch (err) {
@@ -117,7 +121,7 @@ export class RecordingFileServer implements OnModuleInit {
 
       try {
         await fs.stat(filePath);
-        const outputDir = path.join(recordingBaseDir, projectId, '.frames', path.basename(filename, path.extname(filename)));
+        const outputDir = path.join(resolveRecordingBaseDir(), projectId, '.frames', path.basename(filename, path.extname(filename)));
         await fs.rm(outputDir, { recursive: true, force: true });
         await fs.mkdir(outputDir, { recursive: true });
 

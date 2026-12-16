@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { Queue, Worker } from 'bullmq';
 import { FailClosedRunnerArtifactPublisher } from '@/server/apps/coding-agents/runner/domain/runner-artifact.publisher';
 import { RunnerExecutionPort } from '@/server/apps/coding-agents/runner/domain/runner-execution.port';
 import { type ClaimedCloudJob, RunnerJobRepository } from '@/server/apps/coding-agents/runner/domain/runner-job.repository';
@@ -200,5 +201,16 @@ describe('cloud runner contracts', () => {
     expect(terminal).toBe('cancelled');
     process.env.RUNNER_POLL_MS = previous.poll;
     process.env.REDIS_URL = previous.redis;
+  });
+
+  it('installed BullMQ rejects the historical colon queue before network access', () => {
+    expect(() => new Queue('lilka:cloud-runs')).toThrow('Queue name cannot contain :');
+    expect(
+      () =>
+        new Worker('lilka:cloud-runs', async () => {}, {
+          connection: { host: '127.0.0.1' },
+          autorun: false,
+        }),
+    ).toThrow('Queue name cannot contain :');
   });
 });

@@ -1,11 +1,11 @@
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import styles from './FeatureCard.module.css';
+import { marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel } from './marketplaceTypes';
 import type { ListingSummary } from './types';
 
 type FeatureCardItem = ListingSummary & {
@@ -20,22 +20,6 @@ export interface FeatureCardProps {
   item: FeatureCardItem;
   onOpen?: (item: FeatureCardItem) => void;
   onInstall?: (item: FeatureCardItem) => void;
-}
-
-function kindIcon(kind: ListingSummary['type']): IconName {
-  if (kind === 'agency') return 'Agency';
-  if (kind === 'agent') return 'Agents';
-  if (kind === 'theme') return 'Settings';
-  if (kind === 'iconTheme') return 'File';
-  return 'Sparkles';
-}
-
-function kindLabel(kind: ListingSummary['type']): string {
-  if (kind === 'agency') return uiText('console.agency.bb858c');
-  if (kind === 'agent') return uiText('components.agent.168fed');
-  if (kind === 'theme') return uiText('components.theme.ed63f7');
-  if (kind === 'iconTheme') return uiText('console.icons.dbc999');
-  return 'skill';
 }
 
 function sellerLabel(sellerName: string | null): string {
@@ -66,7 +50,7 @@ export function FeatureCard({ item, onOpen, onInstall }: FeatureCardProps) {
   return (
     <article className={styles.card} aria-label={uiText('console.marketplace.highlight.095b29', { value0: item.title })}>
       <div className={styles.badgeRow}>
-        <Chip tone={item.type === 'agency' ? 'accent' : 'default'} leftIcon={<Icon name={kindIcon(item.type)} size="sm" />} className={styles.badgeChip}>
+        <Chip tone={item.type === 'line' ? 'accent' : 'default'} leftIcon={<Icon name={kindIcon(item.type)} size="sm" />} className={styles.badgeChip}>
           {kindLabel(item.type)}
         </Chip>
         <Chip className={styles.badgeChip}>{uiText('components.highlight.c8ddc1')}</Chip>
@@ -82,7 +66,7 @@ export function FeatureCard({ item, onOpen, onInstall }: FeatureCardProps) {
       <div className={styles.description} title={item.description}>
         {item.description}
       </div>
-      {item.type === 'agency' && (
+      {item.type === 'line' && (
         <Panel as="div" tone="muted" radius={8} className={styles.previewPanel}>
           <Text as="div" weight={500} tone="muted" className={styles.previewLabel}>
             {uiText('components.workflow.preview.8947dc')}

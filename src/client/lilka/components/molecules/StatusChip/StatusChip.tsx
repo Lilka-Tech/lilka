@@ -1,4 +1,4 @@
-import { Chip, Dot } from '@/client/lilka/components/atoms';
+import { Chip, Dot, type DotStatus } from '@/client/lilka/components/atoms';
 import { t as uiText } from '@/client/lilka/i18n';
 import styles from './StatusChip.module.css';
 
@@ -6,6 +6,28 @@ export type StatusKind = 'done' | 'running' | 'queued' | 'error' | 'skipped' | '
 
 export interface StatusChipProps {
   status: StatusKind;
+}
+
+export interface StatusDotPresentation {
+  status: DotStatus;
+  ariaLabel: string;
+}
+
+export function getStatusDotPresentation(status: StatusKind): StatusDotPresentation {
+  switch (status) {
+    case 'done':
+      return { status: 'ok', ariaLabel: uiText('components.status.completed.8bf867') };
+    case 'running':
+      return { status: 'run', ariaLabel: uiText('components.status.running.ace231') };
+    case 'queued':
+      return { status: 'idle', ariaLabel: uiText('components.status.waiting.to.start.39eb3c') };
+    case 'error':
+      return { status: 'err', ariaLabel: uiText('components.status.failed.a04ba3') };
+    case 'cancelled':
+      return { status: 'idle', ariaLabel: uiText('components.cancelled.519684') };
+    case 'skipped':
+      return { status: 'idle', ariaLabel: uiText('components.status.ignored.d72c94') };
+  }
 }
 
 interface StatusMeta {

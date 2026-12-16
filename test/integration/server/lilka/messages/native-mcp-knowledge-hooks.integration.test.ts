@@ -15,14 +15,15 @@ import { KnowledgeRetrievalService } from '@/server/lilka/knowledge-labs/domain/
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
-import { createAgencyE2EServer } from '../../../../e2e/lilka/agency/setup';
+import { createLilkaAppHarness } from '../../../../harnesses/lilka-server.harness';
 
 it('runs native SDK callbacks through real MCP to scoped Knowledge and a failing then repaired error Hook', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lilka-native-mcp-chain-'));
   const previous = { data: process.env.LILKA_DATA_DIR, allowlist: process.env.LILKA_MCP_STDIO_ALLOWLIST };
   process.env.LILKA_DATA_DIR = directory;
   process.env.LILKA_MCP_STDIO_ALLOWLIST = 'bun';
-  let app: Awaited<ReturnType<typeof createAgencyE2EServer>>['app'] | undefined;
+  let harness: Awaited<ReturnType<typeof createLilkaAppHarness>> | undefined;
+  let app: Awaited<ReturnType<typeof createLilkaAppHarness>>['app'] | undefined;
   const requests: unknown[] = [];
   let runtimeName = '',
     currentCall = '',
@@ -61,9 +62,15 @@ it('runs native SDK callbacks through real MCP to scoped Knowledge and a failing
   });
   const http = createServer();
   try {
-    const fixture = await createAgencyE2EServer({ databasePath: join(directory, 'runtime.sqlite'), nativeModel: model });
+    const fixture = await createLilkaAppHarness({
+      skipSeeds: true,
+      dataDir: directory,
+      databasePath: join(directory, 'runtime.sqlite'),
+      nativeModel: model,
+    });
+    harness = fixture;
     app = fixture.app;
-    const db = app.get(DataSource);
+    const db = fixture.dataSource;
     const mutate = async (name: string, input: unknown) => {
       const response = await fetch(`${fixture.baseUrl}/trpc/${name}`, {
         method: 'POST',
@@ -74,14 +81,9 @@ it('runs native SDK callbacks through real MCP to scoped Knowledge and a failing
       if (!response.ok) throw new Error(JSON.stringify(body));
       return body.result.data;
     };
-    const seed = await (
-      await fetch(fixture.baseUrl + '/__e2e/agency/seed', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ agencyName: 'Native chain prerequisite', agents: ['Native chain'], steps: [] }),
-      })
-    ).json();
-    const agentId = seed.agentIds['Native chain'];
+    const { model: seededModel } = await fixture.seedProviderAndModel({ provider: { name: 'Native chain provider' } });
+    const seededAgent = await fixture.seedAgent({ name: 'Native chain', modelId: seededModel.id });
+    const agentId = seededAgent.id;
     const project = await mutate('projectRouter.createProject', { name: 'Native MCP Knowledge scope', localFolderPath: directory });
     await mutate('projectRouter.linkAgent', { projectId: project.id, agentId });
     await db.getRepository('AgentEntity').update(agentId, { injectKnowledgeContext: true });
@@ -202,7 +204,7 @@ it('runs native SDK callbacks through real MCP to scoped Knowledge and a failing
     expect(JSON.stringify(requests)).toContain(chunk.id);
     expect(JSON.stringify({ failed: failed.chunks, repaired: repaired.chunks, events })).not.toContain('test-api-key');
   } finally {
-    await app?.close();
+    await harness?.close();
     http.closeAllConnections();
     await new Promise<void>((resolve) => http.close(() => resolve()));
     if (previous.data === undefined) delete process.env.LILKA_DATA_DIR;
@@ -220,9 +222,11 @@ it('recovers an ambiguous hook writer append, then reopens SQLite and deduplicat
   const previous = process.env.LILKA_DATA_DIR;
   process.env.LILKA_DATA_DIR = directory;
   const databasePath = join(directory, 'restart.sqlite');
-  let app: Awaited<ReturnType<typeof createAgencyE2EServer>>['app'] | undefined;
+  let harness: Awaited<ReturnType<typeof createLilkaAppHarness>> | undefined;
+  let app: Awaited<ReturnType<typeof createLilkaAppHarness>>['app'] | undefined;
   try {
-    app = (await createAgencyE2EServer({ databasePath })).app;
+    harness = await createLilkaAppHarness({ skipSeeds: true, listen: false, dataDir: directory, databasePath });
+    app = harness.app;
     let db = app.get(DataSource);
     const project = await db.getRepository('ProjectEntity').save({ name: 'Writer restart fixture', localFolderPath: directory });
     const service = app.get(ExecutionTraceService);
@@ -255,9 +259,11 @@ it('recovers an ambiguous hook writer append, then reopens SQLite and deduplicat
     unavailable = false;
     await writer.flush({ ...boundary, boundary: 'run', phase: 'after' });
     expect((await db.query("SELECT * FROM trace_event_entity WHERE type='hook.action.completed'")).length).toBe(1);
-    await app.close();
+    await harness.close();
+    harness = undefined;
     app = undefined;
-    app = (await createAgencyE2EServer({ databasePath })).app;
+    harness = await createLilkaAppHarness({ skipSeeds: true, listen: false, dataDir: directory, databasePath });
+    app = harness.app;
     db = app.get(DataSource);
     const reopened = new HookLifecycleTraceWriter(db, app.get(ExecutionTraceService));
     await reopened.record(runtime as any, boundary);
@@ -265,7 +271,7 @@ it('recovers an ambiguous hook writer append, then reopens SQLite and deduplicat
     const [trace] = await db.query('SELECT status FROM execution_trace_entity WHERE generationRunId=?', [boundary.runId]);
     expect(trace.status).toBe('completed');
   } finally {
-    await app?.close();
+    await harness?.close();
     if (previous === undefined) delete process.env.LILKA_DATA_DIR;
     else process.env.LILKA_DATA_DIR = previous;
     await rm(directory, { recursive: true, force: true });

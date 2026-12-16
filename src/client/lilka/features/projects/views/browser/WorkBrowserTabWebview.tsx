@@ -1,4 +1,9 @@
 import { type CSSProperties, createElement, useCallback, useEffect, useRef } from 'react';
+import {
+  clearExternalSelection,
+  publishExternalSelection,
+  type SelectionRect,
+} from '@/client/lilka/features/chat/components/SelectionComment/universalSelectionEvents';
 import { pickPageFavicon } from './workBrowserFavicon';
 import { getWorkBrowserPartition } from './workBrowserPartition';
 import { type ElectronWebviewElement, readWorkBrowserWebviewUrl, setWorkBrowserWebviewUrl } from './workBrowserWebviewNavigation';
@@ -14,6 +19,36 @@ function workBrowserGuestPreloadPath(): string | undefined {
 type WebviewNavigationEvent = Event & { url?: string };
 type WebviewTitleEvent = Event & { title?: string };
 type WebviewFaviconEvent = Event & { favicons?: string[] };
+type WebviewIpcMessageEvent = Event & { channel?: string; args?: unknown[] };
+
+interface GuestSelectionPayload {
+  text?: unknown;
+  rect?: Partial<SelectionRect> | null;
+  url?: unknown;
+  title?: unknown;
+}
+
+function translateGuestRect(webview: Element, guestRect: Partial<SelectionRect> | null | undefined): SelectionRect | null {
+  if (!guestRect) return null;
+  const left = typeof guestRect.left === 'number' && Number.isFinite(guestRect.left) ? guestRect.left : null;
+  const top = typeof guestRect.top === 'number' && Number.isFinite(guestRect.top) ? guestRect.top : null;
+  const bottom = typeof guestRect.bottom === 'number' && Number.isFinite(guestRect.bottom) ? guestRect.bottom : null;
+  const right = typeof guestRect.right === 'number' && Number.isFinite(guestRect.right) ? guestRect.right : null;
+  if (left === null || top === null || bottom === null || right === null) return null;
+  const host = webview.getBoundingClientRect();
+  const clampedLeft = Math.max(host.left, Math.min(host.left + left, host.right));
+  const clampedRight = Math.max(clampedLeft, Math.min(host.left + right, host.right));
+  const clampedTop = Math.max(host.top, Math.min(host.top + top, host.bottom));
+  const clampedBottom = Math.max(clampedTop, Math.min(host.top + bottom, host.bottom));
+  return {
+    left: clampedLeft,
+    top: clampedTop,
+    right: clampedRight,
+    bottom: clampedBottom,
+    width: Math.max(1, clampedRight - clampedLeft),
+    height: Math.max(1, clampedBottom - clampedTop),
+  };
+}
 
 const hostStyle = (active: boolean): CSSProperties => ({
   position: 'absolute',
@@ -51,6 +86,10 @@ export function WorkBrowserTabWebview({
 }) {
   const webviewRef = useRef<ElectronWebviewElement | null>(null);
   const domReadyRef = useRef(false);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const urlRef = useRef(url);
+  urlRef.current = url;
   const callbacksRef = useRef({ onUrlChange, onTitleChange, onFaviconChange, onGuestDomReady, onProtectionSnapshot });
   callbacksRef.current = { onUrlChange, onTitleChange, onFaviconChange, onGuestDomReady, onProtectionSnapshot };
   const attachWebview = useCallback((node: ElectronWebviewElement | null) => {
@@ -70,13 +109,46 @@ export function WorkBrowserTabWebview({
   }, [url]);
 
   useEffect(() => {
+    if (!active) clearExternalSelection(`webview:${tabId}`);
+  }, [active, tabId]);
+
+  useEffect(() => {
     const webview = webviewRef.current;
     if (!webview) return;
 
+    const selectionId = `webview:${tabId}`;
     const syncFromEvent = (event: Event) => {
+      clearExternalSelection(selectionId);
       const detail = event as WebviewNavigationEvent;
       const nextUrl = readWorkBrowserWebviewUrl(webview, detail.url, domReadyRef.current);
       if (nextUrl && nextUrl !== 'about:blank') callbacksRef.current.onUrlChange(tabId, nextUrl);
+    };
+
+    const onIpcMessage = (event: Event) => {
+      const ipcEvent = event as WebviewIpcMessageEvent;
+      if (ipcEvent.channel !== 'work-browser-guest-selection') return;
+      if (!activeRef.current) {
+        clearExternalSelection(selectionId);
+        return;
+      }
+      const payload = (ipcEvent.args?.[0] ?? null) as GuestSelectionPayload | null;
+      const text = typeof payload?.text === 'string' ? payload.text.trim() : '';
+      if (!text) {
+        clearExternalSelection(selectionId);
+        return;
+      }
+      const rect = translateGuestRect(webview, payload?.rect);
+      if (!rect) return;
+      const pageUrl = typeof payload?.url === 'string' && payload.url.trim() ? payload.url.trim() : urlRef.current;
+      const pageTitle = typeof payload?.title === 'string' ? payload.title.trim() : '';
+      const sourceLabel = pageTitle && pageTitle !== pageUrl ? `${pageTitle} (${pageUrl})` : pageUrl;
+      publishExternalSelection({
+        id: selectionId,
+        text,
+        sourceLabel,
+        sourceKind: 'web',
+        rect,
+      });
     };
 
     const onTitleUpdated = (event: Event) => {
@@ -120,14 +192,17 @@ export function WorkBrowserTabWebview({
     webview.addEventListener('page-title-updated', onTitleUpdated);
     webview.addEventListener('page-favicon-updated', onFaviconUpdated);
     webview.addEventListener('dom-ready', onDomReady);
+    webview.addEventListener('ipc-message', onIpcMessage);
 
     return () => {
       domReadyRef.current = false;
+      clearExternalSelection(selectionId);
       webview.removeEventListener('did-navigate', syncFromEvent);
       webview.removeEventListener('did-navigate-in-page', syncFromEvent);
       webview.removeEventListener('page-title-updated', onTitleUpdated);
       webview.removeEventListener('page-favicon-updated', onFaviconUpdated);
       webview.removeEventListener('dom-ready', onDomReady);
+      webview.removeEventListener('ipc-message', onIpcMessage);
     };
   }, [tabId]);
 

@@ -20,6 +20,7 @@ import type { ReviewAuxiliaryView } from './ReviewPanelViewToggle';
 import { ReviewTerminalPanel } from './ReviewTerminalPanel';
 import { resolveReviewFilePath } from './reviewWorkspacePaths';
 import { SubagentsPanel } from './SubagentsPanel';
+import { WorkSidePanelFooter } from './WorkSidePanelFooter';
 
 export interface BrokerReviewWorkspaceProps {
   active: boolean;
@@ -109,7 +110,10 @@ function BrokerReviewWorkspaceContent({
       onData: (event: unknown) => {
         const changedPaths = (event as { changedPaths?: unknown } | null)?.changedPaths;
         const paths = Array.isArray(changedPaths) ? changedPaths.filter((path): path is string => typeof path === 'string') : [];
-        setWorkspaceChange((current) => ({ version: (current?.version ?? 0) + 1, changedPaths: paths }));
+        setWorkspaceChange((current) => ({
+          version: (current?.version ?? 0) + 1,
+          changedPaths: paths,
+        }));
       },
     },
   );
@@ -162,7 +166,9 @@ function BrokerReviewWorkspaceContent({
         repositoryPath,
       });
       terminalCounter.current += 1;
-      openTerminal(session.id, `Terminal ${terminalCounter.current}`, { activate: false });
+      openTerminal(session.id, `Terminal ${terminalCounter.current}`, {
+        activate: false,
+      });
       onAuxiliaryViewChange('terminal');
     } catch (terminalError) {
       const message = terminalError instanceof Error ? terminalError.message : String(terminalError);
@@ -224,9 +230,9 @@ function BrokerReviewWorkspaceContent({
         onFileOpened={activateFiles}
         explorerResetKey={explorerResetKey}
       />
-      <div style={filesToolbarBarStyle} role="toolbar" aria-label={uiText('code.explorer.tools.fd0247')}>
+      <WorkSidePanelFooter role="toolbar" ariaLabel={uiText('code.explorer.tools.fd0247')}>
         <CodeExplorerToolbarControls onOpenFile={handleExplorerOpenFile} compact />
-      </div>
+      </WorkSidePanelFooter>
     </div>
   );
 
@@ -247,7 +253,15 @@ function BrokerReviewWorkspaceContent({
     ) : null;
 
   return (
-    <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: active ? 'flex' : 'none', flexDirection: 'column' }}>
+    <div
+      style={{
+        flex: 1,
+        minWidth: 0,
+        minHeight: 0,
+        display: active ? 'flex' : 'none',
+        flexDirection: 'column',
+      }}
+    >
       <div
         style={{
           flex: 1,
@@ -270,11 +284,25 @@ function BrokerReviewWorkspaceContent({
           dockTabsInTitleBar={active && auxiliaryView === 'files' ? 'files' : null}
         />
       </div>
-      <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'terminal' ? 'flex' : 'none' }}>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          minWidth: 0,
+          display: auxiliaryView === 'terminal' ? 'flex' : 'none',
+        }}
+      >
         <ReviewTerminalPanel visible={auxiliaryView === 'terminal'} workspaceActive={active} onRequestCreateTerminal={handleNewTerminal} />
       </div>
       {parentConversationId ? (
-        <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'subagents' ? 'flex' : 'none' }}>
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            minWidth: 0,
+            display: auxiliaryView === 'subagents' ? 'flex' : 'none',
+          }}
+        >
           <SubagentsPanel
             key={parentConversationId}
             parentConversationId={parentConversationId}
@@ -285,7 +313,14 @@ function BrokerReviewWorkspaceContent({
           />
         </div>
       ) : null}
-      <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'browser' ? 'flex' : 'none' }}>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          minWidth: 0,
+          display: auxiliaryView === 'browser' ? 'flex' : 'none',
+        }}
+      >
         <WorkBrowserPanel projectId={projectId} visible={active && auxiliaryView === 'browser'} />
       </div>
     </div>
@@ -298,15 +333,4 @@ const explorerShellStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   background: 'transparent',
-};
-
-const filesToolbarBarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 4,
-  minHeight: 36,
-  padding: '4px 8px',
-  borderTop: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  flexShrink: 0,
 };

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from 'bun:test';
-import { TriggerTools } from '@/server/lilka/tools/outbound/tools/lilka/trigger.tools';
+import { DotAgentsCapabilityService } from '@/server/lilka/tools/application/services/dotagents-capability.service';
 import { WorkspaceToolsMappers } from '@/server/lilka/tools/outbound/tools/workspace-mappers';
 import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
 import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
@@ -9,26 +9,32 @@ import { UpdateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/u
 import { createTriggersTestApp } from './triggers-test.setup';
 
 let app: any;
-const tools = new Map<string, any>();
+let triggers: {
+  list: (projectId: string) => Promise<any[]>;
+  create: (projectId: string, input: Record<string, unknown>) => Promise<{ id: string }>;
+  update: (projectId: string, input: Record<string, unknown>) => Promise<{ id: string }>;
+  cancel: (projectId: string, input: Record<string, unknown>) => Promise<{ id: string }>;
+  delete: (projectId: string, input: Record<string, unknown>) => Promise<{ id: string }>;
+};
 const projectId = '10000000-0000-4000-8000-000000000001';
 const targetId = '10000000-0000-4000-8000-000000000002';
-const scope = { __activeProjectId: projectId, projectId: targetId };
+
 beforeAll(async () => {
   ({ app } = await createTriggersTestApp());
-  new TriggerTools(
-    { register: (name: string, tool: any) => tools.set(name, tool) } as any,
-    app.get(QueryTriggersUseCase),
-    app.get(CreateTriggerUseCase),
-    app.get(UpdateTriggerUseCase),
-    app.get(DeleteTriggerUseCase),
-    app.get(ChangeTriggerStatusUseCase),
-    new WorkspaceToolsMappers(),
-  ).registerAll();
+  const capabilities = Object.assign(Object.create(DotAgentsCapabilityService.prototype), {
+    queryTriggers: app.get(QueryTriggersUseCase),
+    createTrigger: app.get(CreateTriggerUseCase),
+    updateTrigger: app.get(UpdateTriggerUseCase),
+    deleteTrigger: app.get(DeleteTriggerUseCase),
+    changeTriggerStatus: app.get(ChangeTriggerStatusUseCase),
+    workspaceMappers: new WorkspaceToolsMappers(),
+  }) as DotAgentsCapabilityService;
+  triggers = capabilities.build(['triggers']).triggers as typeof triggers;
 });
 afterAll(async () => {
   await app?.close();
 });
-it('persists, reads back and manages all six UI trigger types through native tools', async () => {
+it('persists, reads back and manages all six UI trigger types through the triggers capability', async () => {
   const fixtures = [
     { type: 'file-watch', folderPath: '/tmp/lilka-trigger-fixture', agencyId: targetId, filePattern: '\\.md$' },
     { type: 'cron', cronExpression: '0 9 * * *', agentId: targetId, timezone: 'America/Sao_Paulo', runOnce: true, resumePrompt: 'Resume fixture' },
@@ -39,16 +45,16 @@ it('persists, reads back and manages all six UI trigger types through native too
   ];
   const ids: string[] = [];
   for (const fixture of fixtures) {
-    const result = await tools.get('create_trigger').execute({ ...scope, ...fixture, isActive: false, name: fixture.type });
+    const result = await triggers.create(projectId, { projectId: targetId, ...fixture, isActive: false, name: fixture.type });
     ids.push(result.id);
   }
-  const saved = await tools.get('list_triggers').execute(scope);
+  const saved = await triggers.list(projectId);
   expect(saved).toHaveLength(6);
   for (const fixture of fixtures) expect(saved.find((trigger: any) => trigger.type === fixture.type)).toMatchObject({ ...fixture, projectId, isActive: false });
-  await tools.get('update_trigger').execute({ ...scope, id: ids[2], idleDuration: '2h', runOnce: false });
-  expect((await tools.get('list_triggers').execute(scope)).find((trigger: any) => trigger.id === ids[2])).toMatchObject({ idleDuration: '2h', runOnce: false });
-  await tools.get('cancel_trigger').execute({ ...scope, id: ids[1] });
-  await expect(tools.get('update_trigger').execute({ __activeProjectId: targetId, id: ids[0], name: 'foreign update' })).rejects.toThrow('not found');
-  for (const id of ids) await tools.get('delete_trigger').execute({ ...scope, id });
-  expect(await tools.get('list_triggers').execute(scope)).toEqual([]);
+  await triggers.update(projectId, { projectId: targetId, id: ids[2], idleDuration: '2h', runOnce: false });
+  expect((await triggers.list(projectId)).find((trigger: any) => trigger.id === ids[2])).toMatchObject({ idleDuration: '2h', runOnce: false });
+  await triggers.cancel(projectId, { id: ids[1] });
+  await expect(triggers.update(targetId, { id: ids[0], name: 'foreign update' })).rejects.toThrow('not found');
+  for (const id of ids) await triggers.delete(projectId, { id });
+  expect(await triggers.list(projectId)).toEqual([]);
 });

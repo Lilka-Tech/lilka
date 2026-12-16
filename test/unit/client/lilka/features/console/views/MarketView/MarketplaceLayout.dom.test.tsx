@@ -16,7 +16,7 @@ const item = (overrides: Partial<MarketItem> = {}): MarketItem => ({
   sellerId: null,
   sellerName: 'Lilka',
   sellerAvatarUrl: null,
-  type: 'agency',
+  type: 'line',
   title: 'Delivery Agency',
   description: 'A complete delivery graph',
   tags: ['delivery'],
@@ -278,7 +278,7 @@ describe('Marketplace browse and lifecycle DOM', () => {
         root.render(
           <MarketplaceContentArea
             selectedItem={selectedItem}
-            category={'agency' as never}
+            category={'line' as never}
             isInstalling={false}
             installError="Falha de rede"
             onInstall={() => actions.push('install')}

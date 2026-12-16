@@ -2,8 +2,12 @@ import { describe, expect, it } from 'bun:test';
 import { APP_MODES, normalizeStoredMode } from '@/client/lilka/contexts/AppModeContext';
 
 describe('AppMode navigation modes', () => {
-  it('exposes global personal settings separately from Console', () => {
-    expect(APP_MODES).toEqual(['cowork', 'scout', 'forge', 'console', 'settings', 'marketplace', 'inbox', 'logs', 'agents', 'agencies', 'projects']);
+  it('exposes core navigation modes including settings, usage, console, and projects without duplicates', () => {
+    const modes = APP_MODES as readonly string[];
+    expect(new Set(modes).size).toBe(modes.length);
+    for (const required of ['console', 'usage', 'settings', 'marketplace', 'inbox', 'logs', 'projects']) {
+      expect(modes).toContain(required);
+    }
   });
 
   it('does not contain legacy mode names', () => {
@@ -48,6 +52,8 @@ describe('AppMode navigation modes', () => {
     expect(normalizeStoredMode('marketplace')).toBe('marketplace');
     expect(normalizeStoredMode('projects')).toBe('projects');
     expect(normalizeStoredMode('logs')).toBe('logs');
+    expect(normalizeStoredMode('settings')).toBe('settings');
+    expect(normalizeStoredMode('usage')).toBe('usage');
   });
 
   it('falls back to "projects" for unknown/empty values', () => {

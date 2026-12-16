@@ -111,3 +111,19 @@ export function editorTabStyle(selected: boolean, monospace = false, _docked = f
     flexShrink: 1,
   };
 }
+
+/** Compact 38px icon-only pinned leading tab shared by Files, Terminal, Browser, and single-surface views. */
+export function editorPinnedTabStyle(selected: boolean, docked = false): CSSProperties {
+  return {
+    ...editorTabStyle(selected, false, docked),
+    justifyContent: 'center',
+    flex: '0 0 38px',
+    flexShrink: 0,
+    width: 38,
+    minWidth: 38,
+    maxWidth: 38,
+    padding: 0,
+    marginRight: 2,
+    marginBottom: selected ? -1 : 0,
+  };
+}

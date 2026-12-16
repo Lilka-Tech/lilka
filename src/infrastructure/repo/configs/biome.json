@@ -62,7 +62,6 @@
       "!dist-runner",
       "!output",
       "!test/test-manifest.json",
-      "!test/performance/reports",
       "!dist-electron",
       "!dist-electron-out",
       "!dist-lilka-runtime",
@@ -91,8 +90,7 @@
       "!docs/superpowers",
       "!.superpowers",
       "!dist-bundle-report.json",
-      "!test/e2e/lilka/chat/.server-url",
-      "!test/e2e/lilka/agency/.server-url",
+      "!**/.server-url",
       "!src/assets/marketplace",
       "!src/server/apps/*/ui/dist",
       "!**/.turbo",
@@ -247,28 +245,6 @@
         "rules": {
           "style": {
             "useNamingConvention": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": ["test/harness/desktop/**"],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noImplicitAnyLet": "off",
-            "noRedeclare": "off",
-            "noAssignInExpressions": "off",
-            "useIterableCallbackReturn": "off",
-            "noControlCharactersInRegex": "off"
-          },
-          "correctness": {
-            "noUnsafeFinally": "off",
-            "useYield": "off",
-            "noConstantCondition": "off"
-          },
-          "style": {
-            "noParameterAssign": "off"
           }
         }
       }

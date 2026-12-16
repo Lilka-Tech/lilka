@@ -61,25 +61,26 @@ import { TriggersModule } from './triggers/triggers.module';
 import { DesktopTrpcContext } from './user-settings/inbound/middlewares/desktop-trpc.context';
 import { UserSettingsModule } from './user-settings/user-settings.module';
 
-const databasePath = process.env.LILKA_DATABASE_PATH ? path.resolve(process.env.LILKA_DATABASE_PATH) : path.join(resolveLilkaDataDirectory(), 'lilka.db');
-mkdirSync(path.dirname(databasePath), { recursive: true });
-
 const OrmModule = TypeOrmModule.forRootAsync({
   dataSourceFactory: initializeLilkaDataSource,
-  useFactory: async () => ({
-    type: 'sqlite' as const,
-    database: databasePath,
-    enableWAL: true,
-    busyTimeout: 5_000,
-    // Synchronize creates brand-new local databases; existing databases are
-    // upgraded non-destructively via additive schema sync in initializeLilkaDataSource
-    // so SQLite triggers (e.g. skill_package_revision, diagnostic budgets) stay intact.
-    synchronize: !existsSync(databasePath),
-    // Every domain module registers its entities through forFeature(). Keeping
-    // this enabled avoids filesystem globs that disappear after Bun bundling.
-    autoLoadEntities: true,
-    logging: false,
-  }),
+  useFactory: async () => {
+    const databasePath = process.env.LILKA_DATABASE_PATH ? path.resolve(process.env.LILKA_DATABASE_PATH) : path.join(resolveLilkaDataDirectory(), 'lilka.db');
+    mkdirSync(path.dirname(databasePath), { recursive: true });
+    return {
+      type: 'sqlite' as const,
+      database: databasePath,
+      enableWAL: true,
+      busyTimeout: 5_000,
+      // Synchronize creates brand-new local databases; existing databases are
+      // upgraded non-destructively via additive schema sync in initializeLilkaDataSource
+      // so SQLite triggers (e.g. skill_package_revision, diagnostic budgets) stay intact.
+      synchronize: !existsSync(databasePath),
+      // Every domain module registers its entities through forFeature(). Keeping
+      // this enabled avoids filesystem globs that disappear after Bun bundling.
+      autoLoadEntities: true,
+      logging: false,
+    };
+  },
 });
 
 const LogModule = LoggerModule.forRoot({

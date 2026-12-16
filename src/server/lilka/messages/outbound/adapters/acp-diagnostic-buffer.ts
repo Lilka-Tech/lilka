@@ -39,14 +39,14 @@ export class AcpDiagnosticBuffer {
     let cursor = start;
     while (cursor < tail.length && (tail[cursor] & 0xc0) === 0x80) cursor++;
     let end = tail.length;
-    if (end > start) {
+    if (end > cursor) {
       let lead = end - 1;
-      while (lead > start && (tail[lead] & 0xc0) === 0x80) lead--;
+      while (lead > cursor && (tail[lead] & 0xc0) === 0x80) lead--;
       const first = tail[lead];
       const expected = first < 0x80 ? 1 : first >= 0xc2 && first <= 0xdf ? 2 : first >= 0xe0 && first <= 0xef ? 3 : first >= 0xf0 && first <= 0xf4 ? 4 : 1;
       if (end - lead < expected) end = lead;
     }
-    return { start, end };
+    return { start: cursor, end };
   }
   snapshot(): AcpDiagnosticSnapshot {
     const tail = this.orderedTail();

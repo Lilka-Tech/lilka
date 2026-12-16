@@ -59,7 +59,7 @@ import { PromptDirectiveResolverService } from '../services/prompt-directive-res
 import { buildSendTaskRouteCatalog, type SendTaskRouteCatalogEntry, validateSendTaskRoute } from '../services/send-task-route-validation';
 import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
 import { StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
-import { mergePersistableStreamParts } from '../services/stream-part-coalescence';
+import { isEphemeralStreamPartType, isNonJournaledStreamPartType, mergePersistableStreamParts } from '../services/stream-part-coalescence';
 import { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
 import { hasSuccessfulCorrelatedToolResult } from '../services/task-control-tool-result';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
@@ -612,10 +612,14 @@ export class GenerateTaskStepMessageUseCase {
             }),
             async (chunk) => {
               observedMetrics.capture(chunk);
-              (taskTrace && transcriptRetention ? transcriptRetention : runRetention).append(observedStreamParts, chunk as StoredStreamPart);
-              await journalState.buffer?.append(chunk);
-              if (chunk.type !== 'text-delta')
-                (taskTrace && transcriptRetention ? transcriptRetention : runRetention).append(partialStreamParts, chunk as StoredStreamPart);
+              if (!isNonJournaledStreamPartType(chunk.type)) {
+                if (!isEphemeralStreamPartType(chunk.type)) {
+                  (taskTrace && transcriptRetention ? transcriptRetention : runRetention).append(observedStreamParts, chunk as StoredStreamPart);
+                }
+                await journalState.buffer?.append(chunk);
+                if (!isEphemeralStreamPartType(chunk.type) && chunk.type !== 'text-delta')
+                  (taskTrace && transcriptRetention ? transcriptRetention : runRetention).append(partialStreamParts, chunk as StoredStreamPart);
+              }
               this.messageStream.publishTaskChunk(input.taskId, streamStepId, chunk);
               input.onChunk?.(chunk);
             },
@@ -937,7 +941,7 @@ export class GenerateTaskStepMessageUseCase {
     const nextStepLabels = (exposeNextSteps ? configuredDestinations : []).map((id) => {
       const member = input.agencyWorkflow?.members.find((candidate) => candidate.stepId === id);
       const stepName =
-        member?.stepName ?? (id === input.finalStepId ? AGENCY_FINAL_STEP_NAME : id === input.failStepId ? AGENCY_FAIL_STEP_NAME : 'Unknown step');
+        member?.stepName ?? (id === input.finalStepId ? AGENCY_FINAL_STEP_NAME : id === input.failStepId ? AGENCY_FAIL_STEP_NAME : 'Unknown station');
       const owner = member?.agentName ? ` — agente: ${member.agentName}` : '';
       const suffix = input.completionMode === 'task_terminal' && (id === input.finalStepId || id === input.failStepId) ? ' (terminal — requires label)' : '';
       return `- ${id}: ${stepName}${owner}${suffix}`;
@@ -957,7 +961,7 @@ export class GenerateTaskStepMessageUseCase {
     }
 
     return [
-      'Agency task',
+      'Line task',
       `Goal: ${input.agencyWorkflow.description}`,
       `Role: ${input.stepName ?? 'Agent'}`,
       ...(includeRoleInstructions && roleInstructions ? [`Instructions: ${roleInstructions}`] : []),

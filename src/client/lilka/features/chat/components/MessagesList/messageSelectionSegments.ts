@@ -1,10 +1,10 @@
 import {
   buildRenderedToSourceMap,
   collectRenderedText,
-  isMessageSelectionChrome,
   lookupRenderedToSource,
   normalizeMessageSelection,
   type RenderedSourceMap,
+  renderedOffsetOfPoint,
 } from './markdownSelectionModel';
 
 export const SEGMENT_ATTR = 'data-message-selection-segment';
@@ -41,25 +41,35 @@ export function listSegmentBindings(root: HTMLElement, sources: ReadonlyMap<stri
 }
 
 function renderedOffsetInElement(element: HTMLElement, node: Node, offset: number): number | null {
+  return renderedOffsetOfPoint(element, node, offset, { allowChromeFallback: true });
+}
+
+const RANGE_START_TO_END = 1;
+const RANGE_END_TO_START = 3;
+
+function rangeIntersectsElement(range: Range, element: HTMLElement): boolean {
   const doc = element.ownerDocument;
-  if (!doc) return null;
-  const walker = doc.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-  let total = 0;
-  let current = walker.nextNode();
-  while (current) {
-    const parent = current.parentElement;
-    if (isMessageSelectionChrome(parent)) {
-      current = walker.nextNode();
-      continue;
-    }
-    if (current === node) {
-      const length = current.textContent?.length ?? 0;
-      return total + Math.max(0, Math.min(offset, length));
-    }
-    total += current.textContent?.length ?? 0;
-    current = walker.nextNode();
+  if (!doc) return false;
+  try {
+    const elRange = doc.createRange();
+    elRange.selectNodeContents(element);
+    return range.compareBoundaryPoints(RANGE_END_TO_START, elRange) < 0 && range.compareBoundaryPoints(RANGE_START_TO_END, elRange) > 0;
+  } catch {
+    return typeof range.intersectsNode === 'function' ? range.intersectsNode(element) : false;
   }
-  return null;
+}
+
+function boundaryPointForSegment(
+  bindings: SegmentBinding[],
+  index: number,
+  edge: 'start' | 'end',
+): { segmentKey: string; sourceChar: number; index: number } | null {
+  const binding = bindings[index];
+  if (!binding) return null;
+  const rendered = collectRenderedText(binding.element);
+  const map = buildRenderedToSourceMap(binding.source, rendered);
+  const sourceChar = lookupRenderedToSource(map, edge === 'start' ? 0 : rendered.length, edge);
+  return { segmentKey: binding.key, sourceChar, index };
 }
 
 function resolvePoint(
@@ -161,8 +171,17 @@ export function resolveCompositePointFromPointer(
 export function captureMessageSelection(root: HTMLElement, range: Range, sources: ReadonlyMap<string, string>): MessageSelectionCapture | null {
   const bindings = listSegmentBindings(root, sources);
   if (bindings.length === 0) return null;
-  const start = resolvePoint(range.startContainer, range.startOffset, root, bindings, 'start');
-  const end = resolvePoint(range.endContainer, range.endOffset, root, bindings, 'end');
+  const intersectingIndices: number[] = [];
+  for (let index = 0; index < bindings.length; index += 1) {
+    const binding = bindings[index];
+    if (binding && rangeIntersectsElement(range, binding.element)) intersectingIndices.push(index);
+  }
+  const firstIndex = intersectingIndices[0];
+  const lastIndex = intersectingIndices[intersectingIndices.length - 1];
+  if (firstIndex === undefined || lastIndex === undefined) return null;
+
+  const start = resolvePoint(range.startContainer, range.startOffset, root, bindings, 'start') ?? boundaryPointForSegment(bindings, firstIndex, 'start');
+  const end = resolvePoint(range.endContainer, range.endOffset, root, bindings, 'end') ?? boundaryPointForSegment(bindings, lastIndex, 'end');
   if (!start || !end) return null;
   const ranges = expandSelectionRanges(bindings, start, end);
   if (ranges.length === 0) return null;
