@@ -63,6 +63,15 @@ export class ConversationEntity {
   @Column({ type: 'boolean', default: true })
   parentHistoryAccess!: boolean;
 
+  /** True when this child conversation was spawned as an agent-delegated subagent
+   * rather than manually created as a user side chat. */
+  @Column({ type: 'boolean', default: false })
+  isSubagent!: boolean;
+
+  /** True when the user explicitly took control of a delegated subagent to steer it directly. */
+  @Column({ type: 'boolean', default: false })
+  userControlled!: boolean;
+
   @Column({ type: 'text', nullable: true })
   baselineSha?: string | null;
 

@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { resolve } from 'node:path';
 
 const force = process.env.LILKA_DEV_FORCE_PREFLIGHT === 'true';
-const cachePath = resolve('.lilka/cache/dev-preflight.json');
+const cacheDir = resolve('node_modules/.cache/lilka');
+const cachePath = resolve(cacheDir, 'dev-preflight.json');
 
 async function loadDevStackManager() {
   try {
@@ -115,7 +116,7 @@ const viteDepsDir = resolve('node_modules/.vite');
 const viteOptimizeStale = force || cached.viteOptimizeFingerprint !== viteFingerprint || !existsSync(viteDepsDir);
 if (viteOptimizeStale) {
   runBunScript('dev:optimize', 'dev:optimize');
-  mkdirSync(resolve('.lilka/cache'), { recursive: true });
+  mkdirSync(cacheDir, { recursive: true });
   writeFileSync(cachePath, JSON.stringify({ viteOptimizeFingerprint: viteFingerprint }, null, 2));
 } else {
   console.log('[dev-preflight] skipped dev:optimize (cache hit)');

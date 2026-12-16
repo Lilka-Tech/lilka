@@ -425,7 +425,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
                     variant="default"
                     size="sm"
                     leftIcon={<Icon name="Paperclip" size="sm" />}
-                    onClick={() => navigate(projectHarnessPath(projectId, { section: 'harness-agencies' }))}
+                    onClick={() => navigate(projectHarnessPath(projectId, { section: 'harness-lines' }))}
                   >
                     {uiText('projects.link.agency.5d0ba7')}
                   </Button>
@@ -433,7 +433,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, emb
                     variant="ghost"
                     size="sm"
                     leftIcon={<Icon name="Tool" size="sm" />}
-                    onClick={() => navigate(projectHarnessPath(projectId, { section: 'harness-agencies' }))}
+                    onClick={() => navigate(projectHarnessPath(projectId, { section: 'harness-lines' }))}
                   >
                     {uiText('projects.open.workshop.ff20b8')}
                   </Button>

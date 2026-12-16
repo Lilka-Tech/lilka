@@ -1,4 +1,5 @@
 import { type CSSProperties, Fragment, type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { type AcpUserPromptAnswer, AcpUserPromptCard, type AcpUserPromptOutcome } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
@@ -16,6 +17,7 @@ import { messageContentToText } from '@/client/lilka/components/molecules/Messag
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { Checkpoint, CheckpointIcon } from '@/client/lilka/components/vendor/ai-elements';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { conversationTransitionAriaLabel, conversationTransitionLabel } from '@/client/lilka/features/chat/conversation-transition-label';
@@ -24,8 +26,8 @@ import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { parseActionSurfaceActivity } from '@/client/lilka/utils/action-surface-activity';
-import { parseCognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import { applyCodeModePart } from '@/client/lilka/utils/code-mode-parts';
+import { parseCognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import { parseConversationMessage } from '@/client/lilka/utils/conversation-message';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import { mergeToolCallInput } from '@/client/lilka/utils/tool-payload';
@@ -48,6 +50,8 @@ export interface MessagesListProps {
   onRespondToAcpUserPrompt?: (input: { outcome: AcpUserPromptOutcome; answers?: AcpUserPromptAnswer[] }) => void | Promise<void>;
   /** Edits a past user message: truncates everything after it and resends the edited text. */
   onEditUserMessage?: (messageId: string, newText: string) => void | Promise<void>;
+  /** Opens the detailed execution & trace debugger overlay for this conversation. */
+  onInspectActivity?: (messageId?: string) => void;
 }
 
 const transitionStackStyle: CSSProperties = {
@@ -118,7 +122,15 @@ export function semanticMessageContent(
  * label. Documented as a gap; a single top-of-thread strip is the defensible
  * minimum until that metadata lands.
  */
-export function MessagesList({ conversation, historyNavigation, streaming, agencySteps, onRespondToAcpUserPrompt, onEditUserMessage }: MessagesListProps) {
+export function MessagesList({
+  conversation,
+  historyNavigation,
+  streaming,
+  agencySteps,
+  onRespondToAcpUserPrompt,
+  onEditUserMessage,
+  onInspectActivity,
+}: MessagesListProps) {
   const readability = conversationReadabilityStyle(useConversationReadability().preference);
   const streamingPartsCount = streaming?.parts.length ?? 0;
   const streamingAgencyStepsCount = streaming?.agencySteps.length ?? 0;
@@ -160,12 +172,17 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
   else if (streamingIdentity.current?.key !== streamingKey) streamingIdentity.current = { key: streamingKey, entry: assistantEntry };
   const runningAssistantEntry = streamingIdentity.current?.entry ?? assistantEntry;
 
-  const assistantCount = useMemo(() => conversation.messages.filter((m) => m.role === 'assistant').length, [conversation.messages]);
+  const visibleMessages = useMemo(
+    () => conversation.messages.filter((m) => m.contextExclusionReason !== 'superseded_by_continuation'),
+    [conversation.messages],
+  );
+
+  const assistantCount = useMemo(() => visibleMessages.filter((m) => m.role === 'assistant').length, [visibleMessages]);
 
   // Pre-compute resolved parts for all assistant messages (avoids O(N) per streaming tick)
   const resolvedPartsCache = useMemo(() => {
     const cache = new Map<number, { parts: AgentMsgPart[] | undefined; tools: AgentMsgToolCall[] }>();
-    conversation.messages.forEach((msg, i) => {
+    visibleMessages.forEach((msg, i) => {
       if (msg.role !== 'assistant') return;
       const parts = resolveAgentMsgParts(msg);
       const toolsFromParts = parts?.filter((p): p is AgentMsgPart & { type: 'tool-call' } => p.type === 'tool-call').map((p) => p.toolCall) ?? [];
@@ -181,7 +198,7 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
       cache.set(i, { parts, tools });
     });
     return cache;
-  }, [conversation.messages]);
+  }, [visibleMessages]);
 
   // Stable comment-wrapper per assistant message. Building the wrapper inline in the
   // render map would create a fresh function on every render, invalidating the
@@ -190,7 +207,7 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
   // Provider value is referentially stable across renders.
   const segmentWrapperByMessageId = useMemo(() => {
     const map = new Map<string, ResponseCommentWrapper>();
-    for (const msg of conversation.messages) {
+    for (const msg of visibleMessages) {
       if (msg.role !== 'assistant') continue;
       map.set(msg.id, ({ source, children, segmentKey }) => (
         <MessageSelectableSegment segmentKey={segmentKey} source={source}>
@@ -199,7 +216,7 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
       ));
     }
     return map;
-  }, [conversation.messages]);
+  }, [visibleMessages]);
 
   // Auto-scroll respects when the user has scrolled up (see useAutoScroll).
 
@@ -210,8 +227,8 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
   const showAgencyFlow = conversation.kind === 'agency' && liveAgencySteps.length > 0;
   const activeIdx = liveActiveIdx >= 0 ? liveActiveIdx : liveAgencySteps.filter((stepName) => Boolean(stepName)).length;
 
-  const hasVisibleMessages = conversation.messages.some((message) => message.role === 'user' || message.role === 'assistant');
-  const lastAssistantIndex = conversation.messages.findLastIndex((message) => message.role === 'assistant');
+  const hasVisibleMessages = visibleMessages.some((message) => message.role === 'user' || message.role === 'assistant');
+  const lastAssistantIndex = visibleMessages.findLastIndex((message) => message.role === 'assistant');
   const contextCheckpoints = useMemo(() => {
     const merged = new Map<string, ConversationContextCheckpoint>();
     for (const checkpoint of conversation.contextCheckpoints ?? []) {
@@ -259,44 +276,57 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
   };
 
   const unanchoredCheckpoints = contextCheckpoints.filter(
-    (checkpoint) => !checkpoint.coveredUntilMessageId || !conversation.messages.some((message) => message.id === checkpoint.coveredUntilMessageId),
+    (checkpoint) => !checkpoint.coveredUntilMessageId || !visibleMessages.some((message) => message.id === checkpoint.coveredUntilMessageId),
   );
   const degradedBeforeMessage = useMemo(() => {
     const result = new Map<string, ConversationContextCheckpoint[]>();
     for (const checkpoint of unanchoredCheckpoints) {
-      const nextMessage = conversation.messages.find((message) => new Date(message.createdAt).getTime() > new Date(checkpoint.createdAt).getTime());
+      const nextMessage = visibleMessages.find((message) => new Date(message.createdAt).getTime() > new Date(checkpoint.createdAt).getTime());
       if (!nextMessage) continue;
       const existing = result.get(nextMessage.id) ?? [];
       existing.push(checkpoint);
       result.set(nextMessage.id, existing);
     }
     return result;
-  }, [conversation.messages, unanchoredCheckpoints]);
+  }, [visibleMessages, unanchoredCheckpoints]);
   const trailingDegradedCheckpoints = unanchoredCheckpoints.filter(
-    (checkpoint) => !conversation.messages.some((message) => new Date(message.createdAt).getTime() > new Date(checkpoint.createdAt).getTime()),
+    (checkpoint) => !visibleMessages.some((message) => new Date(message.createdAt).getTime() > new Date(checkpoint.createdAt).getTime()),
   );
 
   return (
     <div className="lk-conversation-reading">
       <section ref={containerRef} className={styles.scroller} style={readability} aria-label={uiText('chat.conversation.messages.0c3607')}>
         <div className={styles.list} role="log" aria-live="polite" aria-relevant="additions text">
-          <ConversationCheckpointHistory id={conversation.id} />
-          {historyNavigation && (
-            <Inline as="nav" aria-label={uiText('chat.history.navigation')} gap={12} align="stretch">
+          {contextCheckpoints.length > 0 ? <ConversationCheckpointHistory id={conversation.id} /> : null}
+          {historyNavigation && (historyNavigation.older || historyNavigation.newer || historyNavigation.search.trim().length > 0) ? (
+            <Inline as="nav" aria-label={uiText('chat.history.navigation')} gap={8} align="center" className={styles.historyBar}>
               <input
+                type="search"
+                className={styles.historySearchInput}
                 aria-label={uiText('chat.history.search')}
+                placeholder={uiText('chat.history.search')}
                 maxLength={200}
                 value={historyNavigation.search}
                 onChange={(event) => historyNavigation.setSearch(event.target.value)}
               />
-              <button type="button" disabled={!historyNavigation.older || historyNavigation.isLoading} onClick={() => historyNavigation.older?.()}>
+              <button
+                type="button"
+                className={styles.historyNavButton}
+                disabled={!historyNavigation.older || historyNavigation.isLoading}
+                onClick={() => historyNavigation.older?.()}
+              >
                 {uiText('chat.history.older')}
               </button>
-              <button type="button" disabled={!historyNavigation.newer || historyNavigation.isLoading} onClick={() => historyNavigation.newer?.()}>
+              <button
+                type="button"
+                className={styles.historyNavButton}
+                disabled={!historyNavigation.newer || historyNavigation.isLoading}
+                onClick={() => historyNavigation.newer?.()}
+              >
                 {uiText('chat.history.newer')}
               </button>
             </Inline>
-          )}
+          ) : null}
           {showAgencyFlow && (
             <AgencyFlowInline
               agencyName={conversation.targetName ?? uiText('components.agency.0a20ba')}
@@ -307,7 +337,7 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
 
           {renderTransitionsAfter(null)}
 
-          {conversation.messages.map((msg, i) => {
+          {visibleMessages.map((msg, i) => {
             const checkpointEvents = checkpointsByAnchor.get(msg.id) ?? [];
             const degradedEvents = degradedBeforeMessage.get(msg.id) ?? [];
             let messageNode: ReactNode = null;
@@ -402,8 +432,10 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
                           groupByAgent={conversation.kind === 'agency'}
                           hideIdentity={conversation.kind !== 'agency'}
                           conversationId={conversation.id}
+                          messageId={msg.id}
                           projectId={conversation.projectId}
                           agentId={conversation.targetId ?? undefined}
+                          onInspectActivity={onInspectActivity}
                         />
                       </MessageCommentContext.Provider>
                     </MessageSelectionLayer>
@@ -481,20 +513,7 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
           aria-label={hasNewContent ? uiText('chat.new.messages.jump.to.bottom.18069d') : uiText('chat.jump.to.bottom.4f4ae8')}
           title={hasNewContent ? uiText('chat.new.messages.jump.to.bottom.18069d') : uiText('chat.jump.to.bottom.4f4ae8')}
         >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 5v14" />
-            <path d="m19 12-7 7-7-7" />
-          </svg>
+          <Icon name="ArrowDown" size="sm" aria-hidden="true" />
         </button>
       )}
     </div>
@@ -505,26 +524,28 @@ function ContextCheckpointDivider({ checkpoint, degraded = false }: { checkpoint
   const reduction = checkpoint.tokensBefore > 0 ? Math.max(0, checkpoint.tokensBefore - checkpoint.tokensAfter) : null;
   return (
     <section role="status" aria-label={uiText('chat.summarized.context.version.246b2a', { value0: checkpoint.version })} className={styles.checkpoint}>
-      <div aria-hidden="true" className={styles.checkpointRule} />
-      <details open className={styles.checkpointDetails}>
-        <summary className={styles.checkpointSummary}>
-          <span>{uiText('components.summarized.context.ce3ed2')}</span>
-          <span className={styles.checkpointMeta}>
-            {checkpoint.sourceMessageCount} {uiText('components.messages.725711')}
-            {reduction !== null ? uiText('chat.tokens.freed.2eaadb', { value0: reduction.toLocaleString(UI_LOCALE) }) : ''}
-          </span>
-        </summary>
-        <div className={styles.checkpointBody}>
-          <pre className={styles.checkpointText}>{checkpoint.summary}</pre>
-          {checkpoint.fallbackUsed && (
-            <p className={styles.checkpointWarning}>{uiText('chat.automatic.summarization.failed.this.is.the.fallback.that.was.84cc13')}</p>
-          )}
-          {checkpoint.continuity === 'not_retransmitted' && (
-            <p className={styles.checkpointWarning}>{uiText('chat.lilka.did.not.resend.the.previous.messages.the.acp.7b1ba0')}</p>
-          )}
-          {degraded && <p className={styles.checkpointWarning}>{uiText('chat.the.reference.message.is.unavailable.this.event.s.position.9832de')}</p>}
-        </div>
-      </details>
+      <Checkpoint>
+        <details open className={styles.checkpointDetails}>
+          <summary className={styles.checkpointSummary}>
+            <CheckpointIcon />
+            <span>{uiText('components.summarized.context.ce3ed2')}</span>
+            <span className={styles.checkpointMeta}>
+              {checkpoint.sourceMessageCount} {uiText('components.messages.725711')}
+              {reduction !== null ? uiText('chat.tokens.freed.2eaadb', { value0: reduction.toLocaleString(UI_LOCALE) }) : ''}
+            </span>
+          </summary>
+          <div className={styles.checkpointBody}>
+            <pre className={styles.checkpointText}>{checkpoint.summary}</pre>
+            {checkpoint.fallbackUsed && (
+              <p className={styles.checkpointWarning}>{uiText('chat.automatic.summarization.failed.this.is.the.fallback.that.was.84cc13')}</p>
+            )}
+            {checkpoint.continuity === 'not_retransmitted' && (
+              <p className={styles.checkpointWarning}>{uiText('chat.lilka.did.not.resend.the.previous.messages.the.acp.7b1ba0')}</p>
+            )}
+            {degraded && <p className={styles.checkpointWarning}>{uiText('chat.the.reference.message.is.unavailable.this.event.s.position.9832de')}</p>}
+          </div>
+        </details>
+      </Checkpoint>
     </section>
   );
 }

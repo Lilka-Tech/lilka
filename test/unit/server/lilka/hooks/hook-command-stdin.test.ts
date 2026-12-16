@@ -7,14 +7,18 @@ const executor = Object.create(HookLifecycleActionExecutor.prototype) as {
 };
 
 it('serializes the lifecycle event as a JSON stdin value', () => {
-  const resolved = executor.resolveHookTemplate('{"payload":{{event.json}}}', {
-    boundary: 'tool',
-    phase: 'before',
-    operationId: 'op-1',
-    eventName: 'tool_calling_before',
-    toolName: 'Bash',
-    conversationId: 'conversation-1',
-  }, {});
+  const resolved = executor.resolveHookTemplate(
+    '{"payload":{{event.json}}}',
+    {
+      boundary: 'tool',
+      phase: 'before',
+      operationId: 'op-1',
+      eventName: 'tool_calling_before',
+      toolName: 'Bash',
+      conversationId: 'conversation-1',
+    },
+    {},
+  );
 
   expect(JSON.parse(resolved)).toEqual({
     payload: {
@@ -36,10 +40,16 @@ it('serializes the lifecycle event as a JSON stdin value', () => {
 });
 
 it('leaves templates without the JSON placeholder untouched', () => {
-  expect(executor.resolveHookTemplate('plain {{conversation.id}}', {
-    boundary: 'turn',
-    phase: 'before',
-    operationId: 'op-1',
-    conversationId: 'conversation-1',
-  }, {})).toBe('plain conversation-1');
+  expect(
+    executor.resolveHookTemplate(
+      'plain {{conversation.id}}',
+      {
+        boundary: 'turn',
+        phase: 'before',
+        operationId: 'op-1',
+        conversationId: 'conversation-1',
+      },
+      {},
+    ),
+  ).toBe('plain conversation-1');
 });

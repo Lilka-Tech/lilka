@@ -32,9 +32,17 @@ describe('package.json Electron scripts', () => {
   const scripts = { ...publicScripts, ...JSON.parse(readFileSync(resolve(projectRoot, 'src/infrastructure/tooling/development-commands.json'), 'utf8')) };
 
   it('isolates every development entry point before launching the stack', () => {
-    for (const name of ['start:dev', 'start:remote-api', 'start:prd', 'dev:electron', 'db:bootstrap']) {
+    for (const name of ['start:dev', 'start:test', 'start:remote-api', 'start:prd', 'dev:electron', 'db:bootstrap']) {
       expect(publicScripts[name]).toContain(`run-development.mjs ${name}`);
     }
+  });
+
+  it('starts the frozen test instance without any source watcher', () => {
+    expect(scripts['start:test']).toContain('dev-preflight.mjs');
+    expect(scripts['start:test']).toContain('LILKA_VITE_FROZEN=true');
+    expect(scripts['start:test']).toContain('LILKA_ELECTRON_WATCH=false');
+    expect(scripts['start:test']).toContain('wait-for-dev-server');
+    expect(scripts['start:test']).not.toContain('--watch');
   });
 
   it('start:dev launches Electron after waiting for the local server', () => {

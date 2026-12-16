@@ -13,7 +13,7 @@ import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import { PortableConversationProcessingPolicySchema } from './conversation-processing.schema';
 
-export const PortableSlugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Expected a lowercase kebab-case slug');
+export const PortableSlugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*(?:_[0-9]+)?$/, 'Expected a lowercase kebab-case slug');
 export const PortableIdSchema = z.string().trim().min(1).max(200);
 
 const ReferenceSchema = z
@@ -22,6 +22,13 @@ const ReferenceSchema = z
   .min(3)
   .max(300)
   .regex(/^[a-z][a-z0-9-]*:[^\s]+$/);
+/** Accepts both canonical `tool:...` references and DotAgents `<pack>/<slug>` tool identifiers. */
+const ToolReferenceSchema = z
+  .string()
+  .trim()
+  .min(2)
+  .max(300)
+  .regex(/^(?:[a-z][a-z0-9-]*:[^\s]+|[a-z0-9][a-z0-9_-]*\/[a-z0-9][a-z0-9_.-]*)$/);
 const JsonValueSchema: z.ZodType<unknown> = z.lazy(() =>
   z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(JsonValueSchema), z.record(z.string(), JsonValueSchema)]),
 );
@@ -35,12 +42,11 @@ export const PortableAgentMetadataSchema = z
     id: PortableIdSchema,
     name: z.string().trim().min(1).max(200),
     description: z.string().max(20_000).default(''),
-    'lilka-schema': z.union([z.literal(1), z.literal(2)]).default(1),
     enabled: z.boolean().default(true),
   })
   .passthrough();
 
-export const PORTABLE_AGENT_SCHEMA_VERSION = 2 as const;
+export const PORTABLE_AGENT_SCHEMA_VERSION = 3 as const;
 
 export const PortableAgentConfigSchema = z
   .object({
@@ -54,7 +60,7 @@ export const PortableAgentConfigSchema = z
     builtinToolDependencies: z.array(BuiltinToolRequirementSchema).optional(),
     skillRefs: z.array(ReferenceSchema).default([]),
     mcpRefs: z.array(ReferenceSchema).default([]),
-    toolRefs: z.array(ReferenceSchema).default([]),
+    toolRefs: z.array(ToolReferenceSchema).default([]),
     advisorBindings: z
       .array(
         z
@@ -66,10 +72,10 @@ export const PortableAgentConfigSchema = z
       )
       .max(100)
       .optional(),
-    skillUseMode: z.string().min(1),
-    mcpUseMode: z.string().min(1),
-    toolUseMode: z.string().min(1),
-    toolExecutionMode: z.string().min(1),
+    skillUseMode: z.string().min(1).default('progressive'),
+    mcpUseMode: z.string().min(1).default('progressive'),
+    toolUseMode: z.string().min(1).default('progressive'),
+    toolExecutionMode: z.string().min(1).default('sync'),
     injectSkillMarkdown: z.boolean().optional(),
     generativeUiEnabled: z.boolean().optional(),
     injectKnowledgeContext: z.boolean().optional(),
@@ -103,11 +109,26 @@ export const PortableAgencyMetadataSchema = z
   .object({
     id: PortableIdSchema,
     name: z.string().trim().min(1).max(200),
-    description: z.string().min(1).max(20_000),
-    'lilka-schema': z.literal(1),
-    version: z.number().int().positive(),
+    description: z.string().max(20_000).default(''),
+    version: z.number().int().positive().default(1),
   })
   .passthrough();
+
+export const PortableAgencyStepSchema = z
+  .object({
+    id: PortableIdSchema,
+    name: z.string().min(1),
+    description: z.string().nullable().default(null),
+    kind: z.string().min(1).default('normal'),
+    agentRef: ReferenceSchema.nullable().default(null),
+    subAgencyRef: ReferenceSchema.nullable().default(null),
+    parentId: PortableIdSchema.nullable().default(null),
+    allowedNextStepIds: z.array(PortableIdSchema).default([]),
+    maxRetries: z.number().int().min(0).default(3),
+    qualityGate: JsonValueSchema.optional(),
+    curationStage: z.enum(['classify', 'operational', 'investigative', 'summary', 'chronicle']).nullable().optional(),
+  })
+  .strict();
 
 export const PortableAgencyConfigSchema = z
   .object({
@@ -120,26 +141,13 @@ export const PortableAgencyConfigSchema = z
         }),
       )
       .optional(),
-    entryStepId: PortableIdSchema.nullable(),
+    entryStepId: PortableIdSchema.nullable().default(null),
     conversationProcessing: PortableConversationProcessingPolicySchema.nullable().optional(),
-    output: z.object({ path: z.string().nullable(), format: z.string().min(1) }).strict(),
-    steps: z.array(
-      z
-        .object({
-          id: PortableIdSchema,
-          name: z.string().min(1),
-          description: z.string().nullable().default(null),
-          kind: z.string().min(1),
-          agentRef: ReferenceSchema.nullable().default(null),
-          subAgencyRef: ReferenceSchema.nullable().default(null),
-          parentId: PortableIdSchema.nullable().default(null),
-          allowedNextStepIds: z.array(PortableIdSchema).default([]),
-          maxRetries: z.number().int().min(0).default(3),
-          qualityGate: JsonValueSchema.optional(),
-          curationStage: z.enum(['classify', 'operational', 'investigative', 'summary', 'chronicle']).nullable().optional(),
-        })
-        .strict(),
-    ),
+    output: z
+      .object({ path: z.string().nullable().default(null), format: z.string().min(1).default('md') })
+      .strict()
+      .default({ path: null, format: 'md' }),
+    steps: z.array(PortableAgencyStepSchema).default([]),
   })
   .strict();
 

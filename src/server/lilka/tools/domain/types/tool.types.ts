@@ -1,5 +1,7 @@
+import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { SubagentDiscoveryContext } from '@/server/shared/types/message-generation.type';
 import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
+import type { DotAgentsActor } from '@/shared/dotagents-sdk';
 
 export type { CustomToolResolution } from '@/server/shared/types/custom-tool-resolution';
 
@@ -56,9 +58,21 @@ export type CodeModeToolScope = {
 export type ToolExecutionScope = {
   projectId?: string | null;
   agentId?: string | null;
+  agentName?: string | null;
   conversationId?: string | null;
   taskId?: string | null;
+  runId?: string | null;
   memoryPrincipal?: string | null;
+  /** Active LLM model of the executing turn (primary agent or subagent). */
+  activeModel?: AiModelConfig | null;
+  /** Optional support/fast LLM model override for the executing agent/subagent. */
+  supportModel?: AiModelConfig | null;
+  /** Agnostic actor identity (primary agent or subagent). */
+  actor?: DotAgentsActor | null;
+  /** Static fallback workspace root captured for the turn (e.g., checkout/worktree). */
+  workspacePath?: string | null;
+  /** Dynamic workspace root resolver evaluated per tool call so mid-turn branch switches apply immediately. */
+  resolveWorkspaceRoot?: () => Promise<string | null>;
   subagent?: SubagentToolScope;
   codeMode?: CodeModeToolScope;
 };
@@ -106,6 +120,7 @@ export type ToolSearchResult = {
 };
 
 export const WORKSPACE_TOOL_GROUP = 'workspace';
+export const HARNESS_CONTROL_TOOL_GROUP = 'harness-control';
 export const MCP_TOOL_GROUP = 'mcp';
 export const SKILL_TOOL_GROUP = 'skills';
 export const WORK_BROWSER_TOOL_GROUP = 'work_browser';

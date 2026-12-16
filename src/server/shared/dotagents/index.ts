@@ -1,3 +1,4 @@
+export * from './dotagents-decisions.client';
 export * from './dotagents-glob';
 export * from './dotagents-hook.codec';
 export * from './dotagents-hook-claude.codec';
@@ -7,9 +8,12 @@ export * from './dotagents-knowledge-lab.schema';
 export * from './dotagents-markdown-history.codec';
 export * from './dotagents-mcp.schema';
 export * from './dotagents-memory.schema';
+export * from './dotagents-model.client';
+export * from './dotagents-module-resolver';
 export * from './dotagents-plugin.schema';
 export * from './dotagents-project-config.schema';
 export * from './dotagents-schemas';
+export * from './dotagents-sdk-sync.service';
 export * from './dotagents-slug';
 export * from './dotagents-tool.schema';
 export * from './dotagents-user-config.schema';

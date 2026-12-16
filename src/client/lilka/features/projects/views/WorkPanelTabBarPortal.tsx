@@ -17,7 +17,7 @@ import {
   workPanelTabsHostForView,
 } from './workPanelTabsHostContext';
 
-/** Pinned identity tab of each panel view; Files owns its own pinned explorer tab. */
+/** Pinned identity tab of each panel view; Files and Terminal own their own clickable pinned root tabs. */
 const VIEW_TABS: Partial<Record<ReviewAuxiliaryView, { icon: IconName; label: string }>> = {
   conversations: { icon: 'Chat', label: uiText('work.threads') },
   changes: { icon: 'Git', label: uiText('chat.changes.bf529a') },
@@ -52,7 +52,7 @@ export function WorkPanelTopTabBar({
   const host = useWorkPanelTabsHost();
   const hasTabs = view === 'files' || view === 'terminal' || view === 'browser';
   const pinned =
-    view === 'files'
+    view === 'files' || view === 'terminal'
       ? null
       : (() => {
           const meta = VIEW_TABS[view];
@@ -111,11 +111,13 @@ export function WorkPanelTabBarPortal({
   dockView,
   dockActive,
   ariaLabel,
+  pinnedTab,
   children,
 }: {
   dockView: WorkPanelTabsDockView;
   dockActive: boolean;
   ariaLabel: string;
+  pinnedTab?: ReactNode;
   children: ReactNode;
 }) {
   const { target, docked } = useWorkPanelTabBarDock(dockView, dockActive);
@@ -128,6 +130,7 @@ export function WorkPanelTabBarPortal({
       aria-label={ariaLabel}
       onKeyDown={(event) => rovingFocusOnKeyDown(event, { horizontal: true })}
     >
+      {pinnedTab}
       <div className="lk-code-editor-tabs__scroll" style={editorTabsScrollStyleFor(docked)}>
         {children}
       </div>

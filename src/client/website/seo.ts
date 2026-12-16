@@ -13,9 +13,9 @@ export type PageSeo = {
 
 const COMPANY_TITLE = 'Lilka Tech — Software and AI systems that do the work';
 const COMPANY_DESCRIPTION = 'Lilka Tech builds custom software and integrated AI agencies that run real work, with human control over critical changes.';
-const LILKA_TITLE = 'Lilka — Turn intent into systems that run';
+const LILKA_TITLE = 'Lilka — Runtime agêntico sem caixa-preta';
 const LILKA_DESCRIPTION =
-  'Tell Lilka how you want something to work. Lilka turns it into an agentic system and runs it — no magic, everything you can see, control, and refine.';
+  'Runtime agêntico local-first alinhado ao padrão dotagents (.agents/ e ~/.agents/). Context switch limpo, agências definidas, tools claras e controle explícito.';
 const GITHUB_ORG = 'https://github.com/Lilka-Tech';
 
 const COMPANY_STRUCTURED_DATA: Record<string, unknown>[] = [
@@ -59,7 +59,7 @@ const pageSeoByPath: Record<string, PageSeo> = {
   '/lilka': {
     title: LILKA_TITLE,
     description: LILKA_DESCRIPTION,
-    lang: 'en',
+    lang: 'pt-BR',
     canonicalPath: '/lilka',
     structuredData: LILKA_STRUCTURED_DATA,
   },

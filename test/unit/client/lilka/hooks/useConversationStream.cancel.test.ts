@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { isStaleConversationGenerationRunError, resolveConversationGenerationCancelTarget } from '@/client/lilka/hooks/useConversationStream';
+import {
+  isConversationGenerationResumable,
+  isStaleConversationGenerationRunError,
+  resolveConversationGenerationCancelTarget,
+} from '@/client/lilka/hooks/useConversationStream';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 
 describe('conversation generation cancel helpers', () => {
   it('prefers the server active run over a stale subscription run id', () => {
@@ -37,5 +42,40 @@ describe('conversation generation cancel helpers', () => {
   it('detects stale run not found errors for local cleanup', () => {
     expect(isStaleConversationGenerationRunError('Conversation generation run not found: 76c4e079-3996-45fb-8176-092d5aeda017')).toBe(true);
     expect(isStaleConversationGenerationRunError('provider timeout')).toBe(false);
+  });
+
+  it('determines resumability across stopped, failed, unanswered, completed, and closed states', () => {
+    const userMsg = { id: 'msg-u1' as any, role: MessageRole.USER, lifecycleStatus: 'completed' as const };
+    const cancelledMsg = { id: 'msg-a1' as any, role: MessageRole.ASSISTANT, lifecycleStatus: 'cancelled' as const };
+    const failedMsg = { id: 'msg-a2' as any, role: MessageRole.ASSISTANT, lifecycleStatus: 'failed' as const };
+    const completedMsg = { id: 'msg-a3' as any, role: MessageRole.ASSISTANT, lifecycleStatus: 'completed' as const };
+
+    expect(isConversationGenerationResumable({ isGenerating: false, messages: [] })).toBe(false);
+    expect(isConversationGenerationResumable({ isGenerating: true, messages: [userMsg, cancelledMsg] })).toBe(false);
+    expect(isConversationGenerationResumable({ isGenerating: false, messages: [userMsg, cancelledMsg] })).toBe(true);
+    expect(isConversationGenerationResumable({ isGenerating: false, messages: [userMsg, failedMsg] })).toBe(true);
+    expect(isConversationGenerationResumable({ isGenerating: false, messages: [userMsg] })).toBe(true);
+    expect(isConversationGenerationResumable({ isGenerating: false, messages: [userMsg, completedMsg] })).toBe(false);
+    expect(
+      isConversationGenerationResumable({
+        isGenerating: false,
+        latestRun: { status: 'waiting_input', executorKind: 'closed' },
+        messages: [userMsg, cancelledMsg],
+      }),
+    ).toBe(false);
+    // Unpersisted optimistic user bubble alone is not server-resumable
+    expect(
+      isConversationGenerationResumable({
+        isGenerating: false,
+        messages: [{ id: 'pending-123' as any, role: MessageRole.USER }],
+      }),
+    ).toBe(false);
+    // Superseded empty assistant message reveals unanswered user message underneath
+    expect(
+      isConversationGenerationResumable({
+        isGenerating: false,
+        messages: [userMsg, { ...failedMsg, contextExclusionReason: 'superseded_by_continuation' }],
+      }),
+    ).toBe(true);
   });
 });

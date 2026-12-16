@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import YAML from 'yaml';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { MonacoCodeEditor } from '@/client/lilka/features/code/components/molecules/MonacoCodeEditor';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type DotAgentsScope, encodeDotAgentsToolId, parseDotAgentsPackId } from './dotagentsToolId';
@@ -33,7 +31,11 @@ export function ToolPackEditorShell({
       <DotAgentsToolPackEditor scope={parsedDotPack.scope} slug={parsedDotPack.slug} projectId={projectId} onSelectResource={onSelectResource} toast={toast} />
     );
   }
-  return <LegacyToolPackEditorShell packRef={packRef} projectId={projectId} toast={toast} />;
+  return (
+    <section className={styles.panel}>
+      <InlineStatus>{uiText('workshop.toolPack.notFoundInDotAgents')}</InlineStatus>
+    </section>
+  );
 }
 
 function DotAgentsToolPackEditor({
@@ -71,23 +73,27 @@ function DotAgentsToolPackEditor({
     [pack?.definition, slug],
   );
 
-  const [mode, setMode] = useState<'guided' | 'yaml'>('guided');
-  const [draftDef, setDraftDef] = useState<Record<string, unknown>>(defaultDef);
-  const [rawYaml, setRawYaml] = useState<string>(() => pack?.yaml ?? YAML.stringify(defaultDef));
-  const [yamlError, setYamlError] = useState<string | null>(null);
+  const [source, setSource] = useState<string>(
+    () =>
+      pack?.source ??
+      `import { defineToolPack } from '@dotagents/sdk';\n\nexport default defineToolPack({\n  name: ${JSON.stringify(slug)},\n  description: '',\n  tools: [],\n});\n`,
+  );
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const packKey = `${scope}:${slug}:${pack?.yaml ?? ''}`;
+  const packKey = `${scope}:${slug}:${pack?.source ?? ''}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `packKey` is the identity fingerprint; keying on object identity would discard in-progress edits
   useEffect(() => {
-    setDraftDef(structuredClone(defaultDef));
-    setRawYaml(pack?.yaml ?? YAML.stringify(defaultDef));
-    setYamlError(null);
+    setSource(
+      pack?.source ??
+        `import { defineToolPack } from '@dotagents/sdk';\n\nexport default defineToolPack({\n  name: ${JSON.stringify(slug)},\n  description: '',\n  tools: [],\n});\n`,
+    );
     setConfirmDelete(false);
-  }, [packKey, defaultDef, pack?.yaml]);
+  }, [packKey, pack?.source, slug]);
 
   const invalidateAll = () => {
     void utils.toolRouter.listScopedTools.invalidate();
+    void utils.toolRouter.listGlobalToolCatalog.invalidate();
+    void utils.toolRouter.listProjectTools.invalidate();
     void utils.toolRouter.listOfficialPacks.invalidate();
     void utils.toolRouter.queryTools.invalidate();
     void utils.toolRouter.queryCapabilityCatalog.invalidate();
@@ -95,10 +101,18 @@ function DotAgentsToolPackEditor({
     void utils.customToolRouter.list.invalidate();
   };
 
-  const savePack = trpc.toolRouter.saveToolPack.useMutation({
+  const savePack = trpc.toolRouter.saveToolPackSource.useMutation({
     onSuccess: () => {
       invalidateAll();
-      toast.showSuccess(`Pack "${slug}" salvo em .agents/tools/${slug}/pack.yaml.`);
+      toast.showSuccess(`Pack "${slug}" salvo em .agents/tools/${slug}/index.ts.`);
+    },
+    onError: (error) => toast.showError(error.message),
+  });
+
+  const linkPack = trpc.toolRouter.linkGlobalPack.useMutation({
+    onSuccess: () => {
+      invalidateAll();
+      toast.showSuccess(`Pack "${slug}" clonado integralmente para ./.agents/tools/${slug}/.`);
     },
     onError: (error) => toast.showError(error.message),
   });
@@ -109,13 +123,6 @@ function DotAgentsToolPackEditor({
       toast.showSuccess(`Pack "${slug}" removido.`);
       setConfirmDelete(false);
       onSelectResource?.('');
-    },
-    onError: (error) => toast.showError(error.message),
-  });
-
-  const toggleMemberTool = trpc.toolRouter.saveDeclarativeTool.useMutation({
-    onSuccess: () => {
-      invalidateAll();
     },
     onError: (error) => toast.showError(error.message),
   });
@@ -136,42 +143,18 @@ function DotAgentsToolPackEditor({
     );
   }
 
-  const isDirty = mode === 'yaml' ? rawYaml.trim() !== (pack?.yaml ?? '').trim() : JSON.stringify(draftDef) !== JSON.stringify(defaultDef);
-  const updateField = (patch: Record<string, unknown>) => {
-    setDraftDef((current) => {
-      const next = { ...current, ...patch };
-      setRawYaml(YAML.stringify(next));
-      return next;
-    });
-  };
+  const isDirty = source.trim() !== (pack?.source ?? '').trim();
 
   const handleSave = () => {
-    let toSave = draftDef;
-    if (mode === 'yaml') {
-      try {
-        const parsed = YAML.parse(rawYaml);
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          setYamlError('O YAML do pack precisa representar um objeto válido.');
-          return;
-        }
-        toSave = parsed as Record<string, unknown>;
-        setYamlError(null);
-      } catch (error) {
-        setYamlError(error instanceof Error ? error.message : 'YAML inválido.');
-        return;
-      }
-    }
     savePack.mutate({
       scope,
       projectId: scope === 'project' ? projectId : null,
       slug,
-      definition: toSave,
+      source,
     });
   };
 
-  const tags = Array.isArray(draftDef.tags) ? draftDef.tags.map(String) : [];
-  const enabled = draftDef.enabled !== false;
-  const busy = savePack.isPending || deletePack.isPending;
+  const busy = savePack.isPending || linkPack.isPending || deletePack.isPending;
 
   return (
     <section className={styles.panel}>
@@ -179,16 +162,21 @@ function DotAgentsToolPackEditor({
         <div className={styles.headerText}>
           <Inline align="center" gap={8} wrap>
             <Text as="h2" size={16} weight={600} className={styles.heading}>
-              {String(draftDef.name ?? slug)}
+              {String(defaultDef.name ?? slug)}
             </Text>
-            <Chip tone={scope === 'project' ? 'ok' : 'accent'}>{scope === 'project' ? 'Projeto (.agents)' : 'Global (~/.agents)'}</Chip>
+            <Chip tone={scope === 'project' ? 'ok' : 'accent'}>{scope === 'project' ? 'Projeto (./.agents)' : 'Referência (~/.agents)'}</Chip>
             <Chip className="lk-mono">{uiText('workshop.toolPack.toolCount', { count: memberTools.length })}</Chip>
           </Inline>
-          <span className={`lk-mono ${styles.muted}`}>{pack?.absolutePath ?? `.agents/tools/${slug}/pack.yaml`}</span>
+          <span className={`lk-mono ${styles.muted}`}>{pack?.absolutePath ?? `.agents/tools/${slug}/index.ts`}</span>
         </div>
         <Inline gap={8} align="center" wrap>
+          {scope === 'user' && projectId ? (
+            <Button variant="ghost" size="sm" onClick={() => linkPack.mutate({ projectId, packSlug: slug })} disabled={busy}>
+              {linkPack.isPending ? 'Clonando...' : 'Clonar pack para ./.agents'}
+            </Button>
+          ) : null}
           <Button variant="primary" size="sm" onClick={handleSave} disabled={busy || !isDirty}>
-            {savePack.isPending ? 'Salvando...' : 'Salvar pack.yaml'}
+            {savePack.isPending ? 'Salvando...' : 'Salvar index.ts'}
           </Button>
           {confirmDelete ? (
             <>
@@ -220,78 +208,17 @@ function DotAgentsToolPackEditor({
         </Inline>
       </header>
 
-      <div className={styles.modeRow}>
-        <Button size="sm" variant={mode === 'guided' ? 'primary' : 'ghost'} onClick={() => setMode('guided')}>
-          {uiText('common.metadata')}
-        </Button>
-        <Button size="sm" variant={mode === 'yaml' ? 'primary' : 'ghost'} onClick={() => setMode('yaml')}>
-          {uiText('paths.packYaml')}
-        </Button>
-      </div>
-
-      {yamlError ? (
-        <InlineStatus tone="error" className={styles.yamlError}>
-          {yamlError}
-        </InlineStatus>
-      ) : null}
-
       <section className={styles.section}>
-        {mode === 'yaml' ? (
-          <Text as="label" size={13} className={styles.fieldLabel}>
-            {uiText('paths.packYaml')}
-            <textarea
-              aria-label={uiText('paths.packYaml')}
-              spellCheck={false}
-              className={`${styles.editor} ${styles.yamlEditor}`}
-              value={rawYaml}
-              onChange={(event) => {
-                setRawYaml(event.target.value);
-                setYamlError(null);
-              }}
-            />
-          </Text>
-        ) : (
-          <Grid gap={12}>
-            <div className={styles.metadataGrid}>
-              <label className={styles.label}>
-                {uiText('common.name')}
-                <input style={inputStyle} value={String(draftDef.name ?? '')} onChange={(e) => updateField({ name: e.target.value })} />
-              </label>
-              <label className={styles.label}>
-                {uiText('common.icon')}
-                <input style={inputStyle} value={String(draftDef.icon ?? '')} onChange={(e) => updateField({ icon: e.target.value || undefined })} />
-              </label>
-              <label className={styles.label}>
-                {uiText('common.version')}
-                <input style={inputStyle} value={String(draftDef.version ?? '1.0.0')} onChange={(e) => updateField({ version: e.target.value || undefined })} />
-              </label>
-              <label className={styles.label}>
-                {uiText('common.tags')}
-                <input
-                  style={inputStyle}
-                  value={tags.join(', ')}
-                  onChange={(e) =>
-                    updateField({
-                      tags: e.target.value
-                        .split(',')
-                        .map((item) => item.trim())
-                        .filter(Boolean),
-                    })
-                  }
-                />
-              </label>
-            </div>
-            <Toggle on={enabled} onChange={(next) => updateField({ enabled: next })} label={uiText('workshop.toolPack.enabled')} ariaLabel="Habilitar pack" />
-            <label className={styles.label}>
-              {uiText('common.description')}
-              <textarea
-                className={`${styles.editor} ${styles.descriptionEditor}`}
-                value={String(draftDef.description ?? '')}
-                onChange={(e) => updateField({ description: e.target.value })}
-              />
-            </label>
-          </Grid>
-        )}
+        <div className={styles.fieldLabel}>
+          <MonacoCodeEditor
+            ariaLabel={`${slug}/index.ts`}
+            filePath={`.agents/tools/${slug}/index.ts`}
+            language="typescript"
+            height={320}
+            value={source}
+            onChange={setSource}
+          />
+        </div>
 
         <div className={styles.toolsSection}>
           <Text as="h3" size={13} weight={600} className={styles.toolsHeading}>
@@ -300,15 +227,14 @@ function DotAgentsToolPackEditor({
           <Grid gap={8}>
             {memberTools.map((tool) => {
               const def = tool.definition as Record<string, unknown>;
-              const toolEnabled = def.enabled !== false;
-              const toolLabel = String(def.display_name ?? def.name ?? tool.slug);
+              const toolLabel = String(def.name ?? tool.slug);
               return (
                 <article key={`${tool.scope}:${tool.slug}`} className={styles.card}>
                   <div className={styles.cardMain}>
                     <Inline align="center" gap={6} wrap>
                       <strong className={`lk-mono ${styles.cardTitle}`}>{toolLabel}</strong>
-                      <Chip className="lk-mono">{String(def.kind ?? 'builtin')}</Chip>
-                      {!toolEnabled ? <Chip tone="run">{uiText('common.off')}</Chip> : null}
+                      <Chip className="lk-mono">{String(def.runtime ?? 'sandbox')}</Chip>
+                      {tool.linkKind === 'reexport' ? <Chip tone="ok">re-export</Chip> : null}
                     </Inline>
                     <div className={styles.muted}>{String(def.description ?? '')}</div>
                   </div>
@@ -318,129 +244,12 @@ function DotAgentsToolPackEditor({
                         {uiText('common.edit')}
                       </Button>
                     ) : null}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={toggleMemberTool.isPending}
-                      onClick={() =>
-                        toggleMemberTool.mutate({
-                          scope: tool.scope,
-                          projectId: tool.scope === 'project' ? projectId : null,
-                          slug: tool.slug,
-                          packSlug: tool.packSlug,
-                          definition: { ...def, enabled: !toolEnabled },
-                          sourceFiles: tool.sourceFiles,
-                        })
-                      }
-                    >
-                      {toolEnabled ? uiText('components.disable.f7a735') : uiText('console.enable.dbb3d0')}
-                    </Button>
                   </div>
                 </article>
               );
             })}
           </Grid>
         </div>
-      </section>
-    </section>
-  );
-}
-
-function LegacyToolPackEditorShell({
-  packRef,
-  projectId,
-  toast,
-}: {
-  packRef: string;
-  projectId: string;
-  toast: {
-    showSuccess: (message: string) => void;
-    showError: (message: string) => void;
-  };
-}) {
-  const utils = trpc.useUtils();
-  const catalog = trpc.customToolRouter.list.useQuery({ projectId });
-  const pack = catalog.data?.packs.find((item) => item.ref === packRef);
-  const memberRefs = new Set(pack?.artifact?.tools.map((tool) => tool.ref) ?? []);
-  const tools = (catalog.data?.tools ?? []).filter((tool) => tool.packRef === packRef || (tool.ref !== null && memberRefs.has(tool.ref)));
-  const [definition, setDefinition] = useState('');
-  useEffect(() => {
-    if (pack?.artifact) setDefinition(JSON.stringify(pack.artifact, null, 2));
-  }, [pack]);
-  const save = trpc.customToolRouter.savePack.useMutation({
-    onSuccess: () => {
-      void utils.customToolRouter.list.invalidate({ projectId });
-      toast.showSuccess(uiText('workshop.new.immutable.pack.revision.saved.dca5af'));
-    },
-    onError: (error) => toast.showError(error.message),
-  });
-  const enabled = trpc.customToolRouter.setEnabled.useMutation({
-    onSuccess: () => {
-      void utils.customToolRouter.list.invalidate({ projectId });
-    },
-    onError: (error) => toast.showError(error.message),
-  });
-  if (!pack)
-    return (
-      <section className={styles.panel}>
-        <InlineStatus icon="Refresh">{uiText('workshop.loading.pack.4e8ac9')}</InlineStatus>
-      </section>
-    );
-  return (
-    <section className={styles.panel}>
-      <header className={styles.header}>
-        <div>
-          <h2 className={styles.heading}>{pack.name}</h2>
-          <span className={styles.muted}>
-            {pack.version} · {pack.status} · {pack.digest.slice(0, 12)}
-          </span>
-        </div>
-        <Button
-          onClick={() => {
-            try {
-              save.mutate({ projectId, artifact: JSON.parse(definition) });
-            } catch {
-              toast.showError(uiText('workshop.the.pack.definition.is.not.valid.json.0332cb'));
-            }
-          }}
-        >
-          {uiText('workshop.save.revision.9316f0')}
-        </Button>
-      </header>
-      <section className={styles.section}>
-        <p className={styles.muted}>{uiText('workshop.the.pack.and.its.digest.remain.intact.tools.can.60ead4')}</p>
-        {tools.map((tool) => (
-          <article key={tool.ref ?? tool.id} className={styles.card}>
-            <div>
-              <strong>{tool.displayName ?? tool.name}</strong>
-              <div className={styles.muted}>
-                {tool.runtimeName} · {tool.status}
-              </div>
-            </div>
-            <Button
-              variant="ghost"
-              onClick={() =>
-                enabled.mutate({
-                  projectId,
-                  toolRef: tool.ref ?? '',
-                  enabled: tool.status === 'disabled',
-                })
-              }
-            >
-              {tool.status === 'disabled' ? uiText('console.enable.dbb3d0') : uiText('components.disable.f7a735')}
-            </Button>
-          </article>
-        ))}
-        <Text as="label" size={13} className={styles.fieldLabel}>
-          {uiText('components.pack.manifest.941d53')}
-          <textarea
-            aria-label={uiText('workshop.pack.json.definition.9f9f7d')}
-            spellCheck={false}
-            className={styles.editor}
-            value={definition}
-            onChange={(event) => setDefinition(event.target.value)}
-          />
-        </Text>
       </section>
     </section>
   );

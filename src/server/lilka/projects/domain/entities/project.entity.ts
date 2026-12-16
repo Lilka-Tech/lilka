@@ -1,5 +1,6 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import type { WorkspaceSelection } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
+import type { ProjectSubproject } from '@/server/shared/dotagents/dotagents-project-config.schema';
 import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-status.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import type { ProjectSystemOneSettings } from '@/server/shared/hooks/project-system-one-settings.schema';
@@ -99,6 +100,10 @@ export class ProjectEntity {
 
   @Column({ type: 'simple-json', nullable: true })
   systemOneSettings?: ProjectSystemOneSettings | null;
+
+  /** Registered subprojects stored exclusively in Lilka SQLite (never written to project .agents/config.yaml). */
+  @Column({ type: 'simple-json', nullable: true })
+  subprojects?: ProjectSubproject[] | null;
 
   /** Remotes Git atrelados ao projeto (auto-detectados ou manuais), sincronizados via snapshot. */
   @Column({ type: 'simple-json', nullable: true })

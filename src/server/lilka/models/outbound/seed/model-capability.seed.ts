@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { OPENROUTER_CONFIG } from '@/server/lilka/providers/outbound/seed/providers.config';
 import { HttpPort } from '@/server/shared/modules/http/http.port';
 import { isJevFamily, JEV_OUTPUT_MODALITIES } from '../../domain/services/jev-family';
+import { classifyModelInteractionKind } from '../../domain/services/model-kind-classifier';
 import { BulkUpdateCapabilitiesUseCase, type ModelCapabilityUpdate } from '../../domain/use-cases/bulk-update-capabilities.use-case';
 import { QueryModelsUseCase } from '../../domain/use-cases/query-models.use-case';
 import { OpenRouterProviderMap } from './openrouter-provider-map.config';
@@ -56,22 +57,33 @@ export class ModelCapabilitySeed {
         if (!providerName) continue;
 
         const match = this.findMatch(providerName, local.name, openRouterLookup);
-        // Jev-family models are System 1 decision models: force `interactionKind: 'choice'`
-        // and the decision output modalities even when imported through OpenRouter (the name
-        // or resolved id contains "jev"), so the runtime never treats a Jev as generative.
-        const jev = isJevFamily(local.name, local.openRouterId, match?.id);
-        if (!match && !jev) continue;
+        const inferredKind = classifyModelInteractionKind(local.name, providerName, match?.id ?? local.openRouterId);
+        const jev = inferredKind === 'choice' || isJevFamily(local.name, local.openRouterId, match?.id);
+        const nonGenerativeKind = inferredKind !== 'generative' && local.interactionKind !== inferredKind ? inferredKind : undefined;
+        if (!match && !jev && !nonGenerativeKind) continue;
 
         const pricing = providerName === OPENROUTER_CONFIG.name && match?.id === local.name ? match?.pricing : undefined;
         updates.push({
           id: local.id,
           openRouterId: match?.id ?? local.openRouterId ?? local.name,
           inputModalities: match?.architecture?.input_modalities ?? local.inputModalities ?? [],
-          outputModalities: jev ? [...JEV_OUTPUT_MODALITIES] : (match?.architecture?.output_modalities ?? []),
+          outputModalities: jev ? [...JEV_OUTPUT_MODALITIES] : (match?.architecture?.output_modalities ?? local.outputModalities ?? []),
           pricePerMTokensIn: this.parsePricePerMTokens(pricing?.prompt),
           pricePerMTokensOut: this.parsePricePerMTokens(pricing?.completion),
           pricePerMTokensCachedIn: this.parsePricePerMTokens(pricing?.input_cache_read),
-          ...(jev ? { interactionKind: 'choice' as const, supportsTools: false, supportsStreaming: false } : {}),
+          ...(jev
+            ? {
+                interactionKind: 'choice' as const,
+                supportsTools: false,
+                supportsStreaming: false,
+              }
+            : nonGenerativeKind
+              ? {
+                  interactionKind: nonGenerativeKind,
+                  supportsTools: false,
+                  supportsStreaming: false,
+                }
+              : {}),
         });
       }
 

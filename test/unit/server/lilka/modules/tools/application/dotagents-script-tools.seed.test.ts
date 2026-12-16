@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { DotAgentsToolFilesService } from '@/server/lilka/tools/application/services/dotagents-tool-files.service';
 import { DOTAGENTS_SCRIPT_TOOLS, DotAgentsScriptToolsSeed } from '@/server/lilka/tools/outbound/seed/dotagents-script-tools.seed';
 import { SUBAGENT_TOOL_SPECS } from '@/server/lilka/tools/outbound/seed/dotagents-subagent-tools.data';
+import { DotAgentsSdkSyncService } from '@/server/shared/dotagents';
 
-describe('DotAgents script tool seeds', () => {
+describe('DotAgents script tool seeds (TS-first)', () => {
   it('ships a real TypeScript executor for every seeded tool (never a YAML-only stub)', () => {
     for (const tool of DOTAGENTS_SCRIPT_TOOLS) {
       expect(tool.entrypoint.endsWith('.ts')).toBe(true);
@@ -55,6 +56,56 @@ describe('DotAgents script tool seeds', () => {
       expect(DOTAGENTS_SCRIPT_TOOLS.some((tool) => tool.packSlug === 'code' && tool.slug === slug)).toBe(true);
   });
 
+  it('publishes the dedicated harness-control pack with hook pack tools and renamed line slugs', () => {
+    const harnessControl = DOTAGENTS_SCRIPT_TOOLS.filter((tool) => tool.packSlug === 'harness-control');
+    const harnessSlugs = new Set(harnessControl.map((tool) => tool.slug));
+
+    for (const expected of [
+      'get_harness_status',
+      'list_agents',
+      'create_agent',
+      'list_lines',
+      'get_line',
+      'create_line',
+      'update_line',
+      'delete_line',
+      'link_line_to_project',
+      'unlink_line_from_project',
+      'list_steps',
+      'list_hook_packs',
+      'create_hook_pack',
+      'save_hook_pack_source',
+      'save_pack_hook',
+      'toggle_pack_hook',
+      'delete_pack_hook',
+      'link_global_hook_pack',
+      'delete_hook_pack',
+      'get_agent_hook_pack',
+      'set_agent_hook_pack',
+      'list_commands',
+      'list_mcps',
+      'list_triggers',
+      'list_skills',
+    ]) {
+      expect(harnessSlugs.has(expected)).toBe(true);
+    }
+
+    // Legacy agency slugs must not be seeded anymore
+    const allSlugs = new Set(DOTAGENTS_SCRIPT_TOOLS.map((tool) => tool.slug));
+    for (const retired of [
+      'list_agencies',
+      'get_agency',
+      'create_agency',
+      'update_agency',
+      'delete_agency',
+      'link_agency_to_project',
+      'list_tasks_by_agency',
+    ]) {
+      expect(allSlugs.has(retired)).toBe(false);
+    }
+    expect(DOTAGENTS_SCRIPT_TOOLS.some((tool) => tool.packSlug === 'workspace' && tool.slug === 'list_tasks_by_line')).toBe(true);
+  });
+
   describe('bootstrap into the agents home', () => {
     let directory: string;
     let previous: string | undefined;
@@ -71,47 +122,51 @@ describe('DotAgents script tool seeds', () => {
       await rm(directory, { recursive: true, force: true });
     });
 
-    it('publishes the script definitions with their TypeScript and stays idempotent', async () => {
-      const files = new DotAgentsToolFilesService({} as never, {} as never);
-      // A copy seeded under the old code_mode pack must be retired, not duplicated.
-      await files.saveTool({
+    it('publishes typed defineTool TS modules and stays idempotent without retiring user edits', async () => {
+      const sdkSync = new DotAgentsSdkSyncService();
+      await sdkSync.syncUserSdk(directory);
+      const files = new DotAgentsToolFilesService({} as never, {} as never, sdkSync);
+
+      await files.saveToolSource({
         scope: 'user',
         projectId: null,
         packSlug: 'code_mode',
         slug: 'run_js',
-        definition: {
-          schema: 1,
-          kind: 'script',
-          name: 'run_js',
-          pack: 'code_mode',
-          description: 'legacy',
-          executor: { type: 'script', runtime: 'typescript', entrypoint: 'run_js.ts', seed_version: 1 },
-        },
-        sourceFiles: { 'run_js.ts': 'legacy source' },
+        source: `import { defineTool, z } from '@dotagents/sdk';
+export default defineTool({
+  name: 'run_js',
+  description: 'retired',
+  pack: 'code_mode',
+  input: z.object({}),
+  async execute() { return {}; },
+});
+`,
       });
       await new DotAgentsScriptToolsSeed(files).runBootstrap();
 
       const listed = await files.list(null);
       expect(listed.tools.find((tool) => tool.packSlug === 'code_mode' && tool.slug === 'run_js')).toBeUndefined();
-      expect(listed.tools.find((tool) => tool.packSlug === 'code' && tool.slug === 'run_js')?.definition.kind).toBe('script');
+      expect(listed.tools.find((tool) => tool.packSlug === 'code' && tool.slug === 'run_js')?.definition.runtime).toBe('sandbox');
       const execute = listed.tools.find((tool) => tool.packSlug === 'code_mode' && tool.slug === 'execute');
-      expect(execute?.definition.executor).toMatchObject({ type: 'bridge', capabilities: ['code_mode'], direct: true });
-      expect(execute?.sourceFiles?.['execute.ts']).toContain('context.lilka.code_mode.run');
+      expect(execute?.definition.runtime).toBe('in-process');
+      expect(execute?.definition.capabilities).toContain('code_mode');
+      expect(execute?.source).toContain('context.lilka.code_mode.run');
+
       const inspect = listed.tools.find((tool) => tool.scope === 'user' && tool.slug === 'inspect_subagent_delivery');
       expect(inspect?.packSlug).toBe('ai');
-      expect(inspect?.definition.kind).toBe('script');
-      expect(inspect?.sourceFiles?.['inspect_subagent_delivery.ts']).toContain('context.lilka.subagents.inspectDelivery');
+      expect(inspect?.definition.runtime).toBe('in-process');
+      expect(inspect?.source).toContain('context.lilka.subagents.inspectDelivery');
 
       for (const spec of SUBAGENT_TOOL_SPECS) {
         const tool = listed.tools.find((entry) => entry.scope === 'user' && entry.slug === spec.slug);
-        expect(tool?.definition.kind).toBe('script');
-        expect(tool?.sourceFiles?.[`${spec.slug}.ts`]).toContain('context.lilka.subagents.');
+        expect(tool?.definition.runtime).toBe('in-process');
+        expect(tool?.source).toContain('context.lilka.subagents.');
       }
 
-      // Same seed version: a second bootstrap leaves the user-editable copies in place.
-      const before = listed.tools.find((tool) => tool.slug === 'inspect_subagent_delivery')?.yaml;
+      // Second bootstrap leaves user-editable copies in place.
+      const before = listed.tools.find((tool) => tool.slug === 'inspect_subagent_delivery')?.source;
       await new DotAgentsScriptToolsSeed(files).runBootstrap();
-      expect((await files.list(null)).tools.find((tool) => tool.slug === 'inspect_subagent_delivery')?.yaml).toBe(before);
+      expect((await files.list(null)).tools.find((tool) => tool.slug === 'inspect_subagent_delivery')?.source).toBe(before);
     }, 30_000);
   });
 });

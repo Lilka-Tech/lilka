@@ -79,7 +79,7 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
   } | null>(null);
 
   const copyAgentMutation = trpc.agentRouter.copyAgentToProject.useMutation();
-  const copyAgencyMutation = trpc.agencyRouter.copyAgencyToProject.useMutation();
+  const copyAgencyMutation = trpc.lineRouter.copyLineToProject.useMutation();
   const copyCommandMutation = trpc.commandRouter.copyCommandToProject.useMutation();
   const cloneSkillMutation = trpc.skillRouter.cloneSkillToProject.useMutation();
 
@@ -90,7 +90,7 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
       return;
     }
     const typeSegment = item.type === 'agent' ? 'agents' : item.type === 'agency' ? 'agencies' : item.type === 'custom-tool' ? 'tools' : 'commands';
-    navigate(`/projects/${item.projectId}/harness/workshop/${typeSegment}/${encodeURIComponent(item.id)}/${item.type === 'agent' ? 'identity' : 'overview'}`);
+    navigate(`/projects/${item.projectId}/harness/resources/${typeSegment}/${encodeURIComponent(item.id)}/${item.type === 'agent' ? 'identity' : 'overview'}`);
   }, [item, navigate]);
 
   const handleInstallToProject = useCallback(() => {
@@ -130,7 +130,7 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
             targetProjectId,
           });
           resourceId = typeof copied.id === 'string' ? copied.id : null;
-          void utils.agencyRouter.queryAgencies.invalidate();
+          void utils.lineRouter.queryLines.invalidate();
         } else if (copyTarget.type === 'command') {
           if (!copyTarget.sourceProjectId) return;
           const copied = await copyCommandMutation.mutateAsync({
@@ -181,7 +181,7 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
     }
     const typeSegment = lastInstalledProject.type === 'agent' ? 'agents' : lastInstalledProject.type === 'agency' ? 'agencies' : 'commands';
     navigate(
-      `/projects/${lastInstalledProject.id}/harness/workshop/${typeSegment}/${encodeURIComponent(lastInstalledProject.resourceId)}/${lastInstalledProject.type === 'agent' ? 'identity' : 'overview'}`,
+      `/projects/${lastInstalledProject.id}/harness/resources/${typeSegment}/${encodeURIComponent(lastInstalledProject.resourceId)}/${lastInstalledProject.type === 'agent' ? 'identity' : 'overview'}`,
     );
   }, [lastInstalledProject, navigate]);
 

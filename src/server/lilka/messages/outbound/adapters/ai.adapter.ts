@@ -18,6 +18,7 @@ import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/se
 import { traceSourceReference } from '@/server/lilka/messages/journal/domain/services/trace-source-reference';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
+import { RemoteGitBranchService } from '@/server/lilka/projects/remote-branches/domain/services/remote-git-branch.service';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
@@ -44,6 +45,7 @@ import {
   type SubagentDiscoveryContext,
   type SubagentGenerationResult,
 } from '@/server/shared/types/message-generation.type';
+import { readSubagentControl } from '@/server/shared/types/subagent-control';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { AiContract } from '../../domain/contracts/ai.contract';
@@ -56,6 +58,7 @@ import { admissionJournalFor } from '../../domain/services/admission-journal';
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { buildDirectSkillInstructionBlocks, explicitSkillDelivery } from '../../domain/services/capability-context';
+import { readCodeModeEvent, withCodeModeParent } from '../../domain/services/code-mode-stream.helper';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
 import { admittedLanguageModel } from '../../domain/services/execution-admission';
@@ -73,8 +76,6 @@ import {
 import { JournalRetainedParts } from '../../domain/services/journal-transcript-retention';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { drainSubagentStream, readSubagentEvent } from '../../domain/services/subagent-discovery.helper';
-import { readCodeModeEvent, withCodeModeParent } from '../../domain/services/code-mode-stream.helper';
-import { readSubagentControl } from '@/server/shared/types/subagent-control';
 import { hasSuccessfulCorrelatedToolResult } from '../../domain/services/task-control-tool-result';
 import { AiStreamMapper, type AiStreamState, type ContextCompactionActivityEvent } from '../mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '../services/ai-stream-log-redactor.service';
@@ -116,6 +117,7 @@ export class AiAdapter implements AiContract {
     @Optional() private readonly moduleRef?: ModuleRef,
     @Optional() @InjectDataSource() private readonly admissionDataSource?: DataSource,
     @Optional() private readonly hookConfigurations?: HookConfigurationRepository,
+    @Optional() private readonly remoteGitBranches?: RemoteGitBranchService,
   ) {}
 
   async generateActionFields(input: Parameters<NonNullable<AiContract['generateActionFields']>>[0]) {
@@ -258,6 +260,26 @@ export class AiAdapter implements AiContract {
         ? await child.buildTools()
         : ((await this.toolSetBuilderContract.buildToolSet(capabilities.toolPermissions, {
             memoryPrincipal: executionContext.userProfileId,
+            activeModel: models[0]?.provider
+              ? {
+                  id: models[0].id,
+                  name: models[0].name,
+                  provider: {
+                    name: models[0].provider.name,
+                    apiKey: models[0].provider.apiKey ?? '',
+                    baseUrl: models[0].provider.baseUrl ?? '',
+                    authFields: models[0].provider.authFields ?? [],
+                    configurationRequired: models[0].provider.configurationRequired,
+                  },
+                }
+              : null,
+            agentName: agent.name,
+            actor: {
+              kind: params.parentConversationId || (executionContext.currentDepth ?? 0) > 0 ? 'subagent' : 'agent',
+              id: agent.id,
+              name: agent.name,
+              depth: executionContext.currentDepth ?? 0,
+            },
             engineCapabilities: {
               engineKind: models[0]?.provider?.name?.toLowerCase().includes('local') ? 'fast-local' : 'traditional',
               supportsTools: models[0]?.supportsTools ?? false,
@@ -296,7 +318,7 @@ export class AiAdapter implements AiContract {
             generationRunId: params.generationRunId,
           })) as ToolSet);
     };
-    const [promptContext, preBuiltTools, activeProject] = await Promise.all([
+    const [promptContext, preBuiltTools, activeProject, activeRemoteBranchSession] = await Promise.all([
       this.buildPromptContext(
         agent,
         resolvedCapabilities,
@@ -312,6 +334,10 @@ export class AiAdapter implements AiContract {
       ),
       buildTools(resolvedCapabilities),
       this.resolveActiveProject(params.projectId),
+      this.remoteGitBranches?.getActiveSession({
+        conversationId: params.conversationId,
+        taskId: params.taskId,
+      }) ?? Promise.resolve(null),
     ]);
     const { systemPrompt, instructionBlocks: baseInstructionBlocks } = promptContext;
     const knowledgeBlock = knowledgeInstructionBlock(params.knowledgeContext ?? '');
@@ -320,8 +346,9 @@ export class AiAdapter implements AiContract {
       lilkaExecutionInstructionBlock({
         agentName: agent.name,
         project: activeProject,
-        hasWorkspace: Boolean(params.context?.currentPath),
-        workspacePath: params.context?.currentPath,
+        hasWorkspace: Boolean(activeRemoteBranchSession || params.context?.currentPath),
+        workspacePath: activeRemoteBranchSession ? undefined : params.context?.currentPath,
+        activeGitBranch: activeRemoteBranchSession?.branch ?? null,
         toolNames: Object.keys(preBuiltTools),
         toolMode: Object.keys(preBuiltTools).length ? 'progressive' : 'none',
         skillNames: this.getAttachedSkills(resolvedCapabilities.skills).map((skill) => skill.name),
@@ -444,6 +471,7 @@ export class AiAdapter implements AiContract {
             await params.onProviderRequest?.();
             state.generationMetrics?.sent();
           },
+          onStepRequestCaptured: params.onProviderRequestBody,
           workingDirectory: params.context?.currentPath,
           abortSignal: params.abortSignal,
         });
@@ -642,8 +670,12 @@ export class AiAdapter implements AiContract {
     const discoveryCalls = new Map<string, { toolName: string; input: unknown }>();
     const codeModeParentIds = new Set<string>();
     for await (const chunk of result.fullStream) {
-      if (chunk.type === 'tool-call' && chunk.toolName === 'execute_tool') discoveryCalls.set(chunk.toolCallId, { toolName: chunk.toolName, input: chunk.input });
-      if (chunk.type === 'tool-call' && (chunk.toolName === 'execute' || (chunk.toolName === 'execute_tool' && (chunk.input as { name?: unknown })?.name === 'execute')))
+      if (chunk.type === 'tool-call' && chunk.toolName === 'execute_tool')
+        discoveryCalls.set(chunk.toolCallId, { toolName: chunk.toolName, input: chunk.input });
+      if (
+        chunk.type === 'tool-call' &&
+        (chunk.toolName === 'execute' || (chunk.toolName === 'execute_tool' && (chunk.input as { name?: unknown })?.name === 'execute'))
+      )
         codeModeParentIds.add(chunk.toolCallId);
       yield* this.drainAuthoredArguments(authoredArguments, state, onStreamPart);
       if (isContextCompactionActivityEvent(chunk)) {
@@ -898,6 +930,7 @@ export class AiAdapter implements AiContract {
       activeTools?: string[];
       initialToolChoiceOnly?: boolean;
       onProviderRequest?: () => Promise<void> | void;
+      onStepRequestCaptured?: (payload: { stepIndex: number; requestBody: unknown; capturedAt: string }) => Promise<void> | void;
       taskId?: string;
       stepId?: string | null;
       conversationId?: string;
@@ -953,6 +986,7 @@ export class AiAdapter implements AiContract {
       stopAfterAcceptedSubmit: options?.stopAfterAcceptedSubmit,
       // Actual provider dispatch owns this hook after its admission grant.
       onProviderRequest: undefined,
+      onStepRequestCaptured: options?.onStepRequestCaptured,
     };
 
     return this.aiStreamMapper.buildStreamResult(buildInput);
@@ -1330,7 +1364,7 @@ export class AiAdapter implements AiContract {
       content: currentContent.length === 1 && currentContent[0]?.type === 'text' ? currentContent[0].text : currentContent,
     } as ModelMessage;
 
-    return [...historyMessages, currentMessage];
+    return mergeAdjacentAssistantMessages([...historyMessages, currentMessage]);
   }
 
   /**
@@ -1654,4 +1688,33 @@ export class AiAdapter implements AiContract {
 
 function isContextCompactionActivityEvent(chunk: TextStreamPart<ToolSet> | ContextCompactionActivityEvent): chunk is ContextCompactionActivityEvent {
   return chunk.type === 'context-compaction-started' || chunk.type === 'context-compaction-completed' || chunk.type === 'context-compaction-failed';
+}
+
+function toAssistantContentParts(content: ModelMessage['content']): Array<Record<string, unknown>> {
+  if (typeof content === 'string') return content ? [{ type: 'text', text: content }] : [];
+  if (Array.isArray(content)) return content.map((part) => ({ ...(part as Record<string, unknown>) }));
+  return [];
+}
+
+/**
+ * Consecutive assistant messages (e.g. after multiple Stop -> Play continuations
+ * with no intervening tool/user row) are merged into one assistant message so
+ * strict providers (Anthropic, Gemini, OpenAI-compatible gateways) never reject
+ * back-to-back assistant roles.
+ */
+export function mergeAdjacentAssistantMessages(messages: ModelMessage[]): ModelMessage[] {
+  const merged: ModelMessage[] = [];
+  for (const message of messages) {
+    const previous = merged.at(-1);
+    if (message.role === 'assistant' && previous?.role === 'assistant') {
+      const combinedParts = [...toAssistantContentParts(previous.content), ...toAssistantContentParts(message.content)];
+      merged[merged.length - 1] = {
+        ...previous,
+        content: combinedParts.length > 0 ? (combinedParts as ModelMessage['content']) : '',
+      } as ModelMessage;
+      continue;
+    }
+    merged.push(message);
+  }
+  return merged;
 }

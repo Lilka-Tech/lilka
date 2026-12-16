@@ -2,18 +2,15 @@ import { Injectable } from '@nestjs/common';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AppearanceThemeEntity } from '../../domain/entities/appearance-theme.entity';
 import { AppearanceThemeRepository } from '../../domain/repositories/appearance-theme.repository';
-import { ClaudeCodeDarkAppearanceThemeData } from './claude-code-dark-appearance-theme.data';
-import { ClaudeCodeLightAppearanceThemeData } from './claude-code-light-appearance-theme.data';
 import { DefaultAppearanceThemeData } from './default-appearance-theme.data';
-import { SolarizedAppearanceThemeData } from './lilka-dark-appearance-theme.data';
 import { LilkaDarkAppearanceThemeData } from './lilka-dark-theme.data';
-import { LilkaLightAppearanceThemeData } from './lilka-light-appearance-theme.data';
-import { LilkaMediumLightAppearanceThemeData } from './lilka-medium-light-appearance-theme.data';
 
 type SeededThemeData = {
   readonly name: string;
   create: () => Partial<AppearanceThemeEntity>;
 };
+
+const RETIRED_BUILTIN_THEME_NAMES = new Set<string>(['Solarized', 'Lilka Light', 'Lilka Medium Light', 'Claude Code Dark', 'Claude Code Light']);
 
 @Injectable()
 export class AppearanceThemeSeed {
@@ -21,21 +18,12 @@ export class AppearanceThemeSeed {
     private readonly themeRepository: AppearanceThemeRepository,
     private readonly defaultThemeData: DefaultAppearanceThemeData,
     private readonly lilkaDarkThemeData: LilkaDarkAppearanceThemeData,
-    private readonly solarizedThemeData: SolarizedAppearanceThemeData,
-    private readonly lightThemeData: LilkaLightAppearanceThemeData,
-    private readonly mediumLightThemeData: LilkaMediumLightAppearanceThemeData,
-    private readonly claudeCodeDarkThemeData: ClaudeCodeDarkAppearanceThemeData,
-    private readonly claudeCodeLightThemeData: ClaudeCodeLightAppearanceThemeData,
   ) {}
 
   async runPostListenBootstrap(): Promise<void> {
     const defaultTheme = await this.upsertTheme(this.defaultThemeData);
     await this.upsertTheme(this.lilkaDarkThemeData);
-    await this.upsertTheme(this.solarizedThemeData);
-    await this.upsertTheme(this.lightThemeData);
-    await this.upsertTheme(this.mediumLightThemeData);
-    await this.upsertTheme(this.claudeCodeDarkThemeData);
-    await this.upsertTheme(this.claudeCodeLightThemeData);
+    await this.removeRetiredBuiltinThemes();
     await this.activateDefaultWhenNoThemeIsActive(defaultTheme.id);
   }
 
@@ -48,6 +36,15 @@ export class AppearanceThemeSeed {
       });
     }
     return this.themeRepository.createAppearanceTheme({ ...themeData.create(), isActive: false });
+  }
+
+  private async removeRetiredBuiltinThemes(): Promise<void> {
+    const themes = await this.themeRepository.listAppearanceThemes();
+    for (const theme of themes) {
+      if (theme.marketplaceId === null && RETIRED_BUILTIN_THEME_NAMES.has(theme.name)) {
+        await this.themeRepository.deleteAppearanceTheme(theme.id);
+      }
+    }
   }
 
   private async activateDefaultWhenNoThemeIsActive(defaultThemeId: UUID): Promise<void> {

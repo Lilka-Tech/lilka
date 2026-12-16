@@ -8,7 +8,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
-import { projectAgenciesPath, projectAgencyTaskPath } from '@/client/lilka/lib/projectWorkspaceStorage';
+import { projectLinesPath, projectLineTaskPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 import type { TaskResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
@@ -52,10 +52,10 @@ export function HarnessTasksContent() {
     (task: Pick<TaskResponse, 'id' | 'agencyId'>) => {
       if (!projectId) return;
       if (task.agencyId) {
-        navigate(projectAgencyTaskPath(projectId, task.agencyId, task.id));
+        navigate(projectLineTaskPath(projectId, task.agencyId, task.id));
         return;
       }
-      navigate(projectAgenciesPath(projectId));
+      navigate(projectLinesPath(projectId));
     },
     [navigate, projectId],
   );
@@ -83,7 +83,7 @@ export function HarnessTasksContent() {
           description={uiText('projects.run.linked.agencies.from.work.to.create.tasks.a1b2d6')}
           density="panel"
           role="note"
-          actions={[{ label: uiText('projects.open.work.9312b8'), variant: 'primary', onClick: () => navigate(projectAgenciesPath(projectId)) }]}
+          actions={[{ label: uiText('projects.open.work.9312b8'), variant: 'primary', onClick: () => navigate(projectLinesPath(projectId)) }]}
         />
       ) : (
         <div style={harnessEntityGridStyle}>

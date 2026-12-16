@@ -2,7 +2,7 @@ import type { Config } from 'tailwindcss';
 
 const config: Config = {
   darkMode: 'class',
-  content: ['./src/client/lilka/**/*.{ts,tsx}', './src/client/lilka/index.html'],
+  content: ['./src/client/lilka/**/*.{ts,tsx}', './src/client/lilka/index.html', './node_modules/streamdown/dist/*.js'],
   theme: {
     extend: {
       colors: {
@@ -11,6 +11,7 @@ const config: Config = {
         ring: 'var(--lk-accent)',
         background: 'var(--lk-bg)',
         foreground: 'var(--lk-fg)',
+        sidebar: 'var(--lk-bg-2-solid)',
         primary: {
           DEFAULT: 'var(--lk-fg)',
           foreground: 'var(--lk-bg)',

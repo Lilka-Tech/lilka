@@ -30,6 +30,7 @@ export const DEFAULT_WORKSPACE_PREFERENCES: WorkspacePreferences = {
   codeHiddenFilePatterns: [...DEFAULT_CODE_HIDDEN_FILE_PATTERNS],
   codeExplorerViewMode: 'tree',
   codeExplorerTreeDensity: 'default',
+  workShowGitTab: true,
 };
 
 type ActiveTheme = {
@@ -106,6 +107,8 @@ export function normalizeWorkspacePreferences(value: unknown): WorkspacePreferen
 
   const codeExplorerTreeDensity = CodeExplorerTreeDensitySchema.safeParse(value.codeExplorerTreeDensity);
   if (codeExplorerTreeDensity.success) next.codeExplorerTreeDensity = codeExplorerTreeDensity.data;
+
+  if (typeof value.workShowGitTab === 'boolean') next.workShowGitTab = value.workShowGitTab;
 
   return next;
 }
@@ -254,6 +257,10 @@ export function WorkspacePreferencesProvider({ children }: { children: ReactNode
   );
 
   return <WorkspacePreferencesContext.Provider value={value}>{children}</WorkspacePreferencesContext.Provider>;
+}
+
+export function useOptionalWorkspacePreferences(): WorkspacePreferencesContextValue | null {
+  return useContext(WorkspacePreferencesContext);
 }
 
 export function useWorkspacePreferences(): WorkspacePreferencesContextValue {

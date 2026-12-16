@@ -50,10 +50,10 @@ export function useProjectSync(projectId: string, options: UseProjectSyncOptions
     void utils.projectRouter.getProjectSyncState.invalidate({ projectId });
     void utils.agentRouter.queryAgents.invalidate();
     void utils.agentRouter.queryAgentsByIds.invalidate();
-    void utils.agencyRouter.queryAgencies.invalidate();
-    void utils.agencyRouter.queryAgenciesByIds.invalidate();
+    void utils.lineRouter.queryLines.invalidate();
+    void utils.lineRouter.queryLinesByIds.invalidate();
     void utils.conversationRouter.queryConversations.invalidate();
-  }, [projectId, utils.agencyRouter, utils.agentRouter, utils.conversationRouter, utils.projectRouter]);
+  }, [projectId, utils.lineRouter, utils.agentRouter, utils.conversationRouter, utils.projectRouter]);
 
   useEffect(() => {
     if (!runtimeState.lastSyncedAt || runtimeState.lastSyncedAt === lastSyncedRef.current) return;

@@ -1,15 +1,9 @@
 import { afterEach, expect, it } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Window } from 'happy-dom';
 import type { ReactNode } from 'react';
-import { act } from 'react';
-
-// Derived from spec RBUI-07/08/10 + T16 Done-when:
-// - the settings control keeps its structure/aria and its persistence: toggling
-//   the checkbox flips the persisted preference (context + localStorage), the
-//   same behavior as before the reskin;
-// - the control surface gains a micro-interaction when motion is allowed
-//   (data-motion=control + entry reveal on the section) and drops it under
-//   prefers-reduced-motion (data-motion=static, static section).
+import { act, useState } from 'react';
 
 function installDom() {
   const window = new Window();
@@ -35,8 +29,8 @@ function stubMatchMedia(matches: boolean) {
 }
 
 afterEach(() => {
-  const w = globalThis.window as unknown as { happyDOM?: { abort: () => void } };
-  w.happyDOM?.abort();
+  const w = globalThis.window as unknown as { happyDOM?: { abort: () => void } } | undefined;
+  w?.happyDOM?.abort();
 });
 
 async function render(node: ReactNode) {
@@ -54,43 +48,27 @@ async function render(node: ReactNode) {
   };
 }
 
-it('toggling the control persists the preference and applies the micro-interaction', async () => {
-  installDom();
-  stubMatchMedia(false);
-  const { ConversationPresentationProvider } = await import('@/client/lilka/contexts/ConversationPresentationContext');
-  const { ConversationPresentationSettings } = await import('@/client/lilka/features/settings/ConversationPresentationSettings');
-  const view = await render(
-    <ConversationPresentationProvider principal="settings-motion">
-      <ConversationPresentationSettings />
-    </ConversationPresentationProvider>,
-  );
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-  const toggle = view.container.querySelector('[role="switch"]') as HTMLButtonElement;
-  expect(toggle.getAttribute('aria-checked')).toBe('false');
-  await act(async () => toggle.click());
-  expect(toggle.getAttribute('aria-checked')).toBe('true');
-  const persisted = JSON.parse(globalThis.localStorage.getItem('lilka:conversation-presentation:settings-motion') ?? '{}');
-  expect(persisted.showMetrics).toBe(true);
-  await view.unmount();
+it('removes show-generation-metrics toggle from SettingsPage Appearance section', () => {
+  const source = readFileSync(join(process.cwd(), 'src/client/lilka/features/settings/SettingsPage.tsx'), 'utf-8');
+  expect(source).not.toContain('ConversationPresentationSettings');
 });
 
-it('drops the micro-interaction under reduced-motion while persistence still works', async () => {
+it('toggling a settings switch updates state and drops motion under prefers-reduced-motion', async () => {
   installDom();
   stubMatchMedia(true);
-  const { ConversationPresentationProvider } = await import('@/client/lilka/contexts/ConversationPresentationContext');
-  const { ConversationPresentationSettings } = await import('@/client/lilka/features/settings/ConversationPresentationSettings');
-  const view = await render(
-    <ConversationPresentationProvider principal="settings-motion-rm">
-      <ConversationPresentationSettings />
-    </ConversationPresentationProvider>,
-  );
-  const thumb = view.container.querySelector('[role="switch"] span span') as HTMLElement;
-  expect(thumb.style.transition).toBe('none');
+  const { Toggle } = await import('@/client/lilka/components/molecules/Toggle/Toggle');
+
+  function Probe() {
+    const [on, setOn] = useState(false);
+    return <Toggle on={on} ariaLabel="Reduced motion switch" onChange={setOn} />;
+  }
+
+  const view = await render(<Probe />);
   const toggle = view.container.querySelector('[role="switch"]') as HTMLButtonElement;
+  const thumb = view.container.querySelector('[role="switch"] span span') as HTMLElement;
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  expect(thumb.style.transition).toBe('none');
   await act(async () => toggle.click());
-  const persisted = JSON.parse(globalThis.localStorage.getItem('lilka:conversation-presentation:settings-motion-rm') ?? '{}');
-  expect(persisted.showMetrics).toBe(true);
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
   await view.unmount();
 });

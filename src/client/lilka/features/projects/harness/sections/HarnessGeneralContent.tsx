@@ -9,7 +9,6 @@ import { FolderPickerDialog } from '@/client/lilka/components/molecules/FolderPi
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { FormSelect } from '@/client/lilka/components/molecules/FormField/FormSelect';
 import { RecordingsTtlSelect } from '@/client/lilka/components/molecules/RecordingsTtlSelect/RecordingsTtlSelect';
-import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Grid, Inline } from '@/client/lilka/components/ui/layout';
@@ -49,7 +48,6 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [orphanedHarnessPath, setOrphanedHarnessPath] = useState<string | null>(null);
-  const [preservedHarnessPath, setPreservedHarnessPath] = useState<string | null>(null);
   const [formHydrated, setFormHydrated] = useState(false);
   const [newSubprojectName, setNewSubprojectName] = useState('');
   const [newSubprojectRelPath, setNewSubprojectRelPath] = useState('');
@@ -127,13 +125,6 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
 
   const requiredAcps = harnessStatus.data?.reconciliation?.acpBindings ?? [];
   const hasUnboundAcp = requiredAcps.some((item) => !item.localId);
-  const setSharing = trpc.harnessRouter.setSharing.useMutation({
-    onSuccess: async (result) => {
-      setPreservedHarnessPath(result.preservedHarnessPath ?? null);
-      await harnessStatus.refetch();
-      refetch();
-    },
-  });
   const ensureSharingFromDisk = trpc.harnessRouter.ensureSharingFromDisk.useMutation({
     onSuccess: async () => {
       await harnessStatus.refetch();
@@ -164,7 +155,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   useEffect(() => {
     if (!projectId || !project || project.workspaceKind === 'home') return;
     if (!project.localFolderPath?.trim() && !project.harnessRepositoryPath?.trim()) return;
-    if (project.harnessSharingEnabled || project.harnessAdoptionStatus === 'declined') return;
+    if (project.harnessSharingEnabled && project.harnessAdoptionStatus === 'adopted') return;
     if (ensureSharingAttemptedRef.current === projectId || isEnsureSharingPending) return;
     ensureSharingAttemptedRef.current = projectId;
     ensureSharingFromDiskMutate({ projectId });
@@ -416,40 +407,15 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
         <EditorialPanel
           eyebrow="DotAgents"
           title={uiText('harness.general.controlFolder.title')}
-          description={uiText('harness.general.controlFolder.description')}
-          badge={<Chip tone={project.harnessRepositoryPath ? 'ok' : 'default'}>{project.harnessRepositoryPath ? 'Pasta dedicada' : 'Padrão (.agents)'}</Chip>}
+          description="A sincronização com .agents é sempre ativa. Escolha uma pasta dedicada como raiz .agents do projeto e gerencie subprojetos de memória e skills."
+          badge={
+            <Inline gap={6} align="center">
+              <Chip tone="ok">Sync ativo</Chip>
+              <Chip tone={project.harnessRepositoryPath ? 'ok' : 'default'}>{project.harnessRepositoryPath ? 'Pasta dedicada' : 'Padrão (.agents)'}</Chip>
+            </Inline>
+          }
         >
-          <Toggle
-            on={project.harnessSharingEnabled}
-            disabled={setSharing.isPending || ensureSharingFromDisk.isPending}
-            onChange={(enabled) => setSharing.mutate({ projectId, enabled })}
-            label={
-              harnessStatus.data?.harnessMode === 'dedicated'
-                ? uiText('projects.synchronize.harness.repository.83a0c1')
-                : uiText('projects.share.this.project.s.harness.b0df47')
-            }
-            helpText={uiText('projects.yes.keeps.portable.resources.in.git.no.stops.new.46d2bc')}
-            ariaLabel={
-              harnessStatus.data?.harnessMode === 'dedicated'
-                ? uiText('projects.synchronize.harness.repository.83a0c1')
-                : uiText('projects.share.this.project.s.harness.b0df47')
-            }
-          />
-
           {ensureSharingFromDisk.isPending ? <InlineStatus compact>{uiText('components.validating.a82d53')}</InlineStatus> : null}
-
-          {preservedHarnessPath ? (
-            <InlineStatus tone="warning" compact>
-              {uiText('components.sharing.is.disabled.the.harness.remains.preserved.in.c97069')} <code>{preservedHarnessPath}</code>
-              {uiText('projects.no.files.were.removed.or.moved.2888b3')}
-            </InlineStatus>
-          ) : null}
-
-          {setSharing.isError ? (
-            <InlineStatus tone="error" compact role="alert">
-              {setSharing.error?.message ?? uiText('projects.could.not.change.harness.sharing.ba5288')}
-            </InlineStatus>
-          ) : null}
 
           {ensureSharingFromDisk.isError ? (
             <InlineStatus tone="error" compact role="alert">
@@ -497,7 +463,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                 id={`${fieldPrefix}-control-folder-select`}
                 label={uiText('harness.general.controlFolder.selectLabel')}
                 value={folderCandidates.find((c) => c.absolutePath === harnessRepoPath.trim())?.absolutePath ?? ''}
-                disabled={project.harnessSharingEnabled || setHarnessRepository.isPending}
+                disabled={setHarnessRepository.isPending}
                 onChange={(event) => setHarnessRepoPath(event.target.value)}
               >
                 <option value="">{uiText('harness.general.controlFolder.defaultOption')}</option>
@@ -525,12 +491,6 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
               </Button>
             </Inline>
 
-            {project.harnessSharingEnabled ? (
-              <InlineStatus tone="info" compact>
-                {uiText('harness.general.controlFolder.sharingDisabled')}
-              </InlineStatus>
-            ) : null}
-
             {harnessRepoPath.trim() || project?.harnessRepositoryPath ? (
               <div className={editorialStyles.inlineActions}>
                 {harnessRepoPath.trim() ? (
@@ -538,9 +498,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                     size="sm"
                     variant="accent"
                     className={styles.compactButton}
-                    disabled={
-                      project.harnessSharingEnabled || setHarnessRepository.isPending || harnessRepoPath.trim() === (project?.harnessRepositoryPath ?? '')
-                    }
+                    disabled={setHarnessRepository.isPending || harnessRepoPath.trim() === (project?.harnessRepositoryPath ?? '')}
                     onClick={() => setHarnessRepository.mutate({ projectId, repositoryPath: harnessRepoPath.trim() })}
                   >
                     {uiText('harness.general.controlFolder.apply')}
@@ -551,7 +509,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                     size="sm"
                     variant="default"
                     className={styles.compactButton}
-                    disabled={project.harnessSharingEnabled || setHarnessRepository.isPending}
+                    disabled={setHarnessRepository.isPending}
                     onClick={() => {
                       setHarnessRepoPath('');
                       setHarnessRepository.mutate({ projectId, repositoryPath: null });
@@ -585,8 +543,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                 </div>
                 <Text as="p" size={12} tone="muted" leading={1.5} className={styles.marginless}>
                   {uiText('harness.general.subprojects.help.prefix')}
-                  <code>{uiText('paths.agentsMd')}</code>, <code>{uiText('paths.domains')}</code>, <code>{uiText('paths.facts')}</code>,{' '}
-                  <code>{uiText('paths.chronicles')}</code>, <code>{uiText('paths.work')}</code>
+                  <code>.agents/memory/</code>
                   {uiText('harness.general.subprojects.help.andSkills')} <code>{uiText('paths.skills')}</code> {uiText('harness.general.subprojects.help.in')}{' '}
                   <code>{uiText('paths.subprojectAgents')}</code>
                   {uiText('harness.general.subprojects.help.trailing')}

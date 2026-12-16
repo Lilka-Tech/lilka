@@ -7,7 +7,7 @@ import { createApiDataSourceOptions } from '@/server/api/database/data-source';
 import { createApiDatabaseOptions } from '@/server/api/shared/api-database.config';
 import { overlayBridgeConfigPath } from '@/server/lilka/tools/domain/contracts/overlay-bridge-config';
 import { workBrowserBridgeConfigPath } from '@/server/lilka/tools/domain/contracts/work-browser-bridge-config';
-import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
+import { resolveLilkaDataDirectory, resolveWorkspaceTempDirectory } from '@/server/shared/helpers/lilka-data-directory';
 
 const environment = { ...process.env };
 const temporaryDirectories: string[] = [];
@@ -37,6 +37,16 @@ describe('Lilka home resolution', () => {
     mkdirSync(path.join(home, '.lilka'));
     expect(resolveLilkaDataDirectory('/tmp/lilka-dev/../lilka-isolated', home)).toBe('/tmp/lilka-isolated');
     expect(() => resolveLilkaDataDirectory('relative/data', home)).toThrow('absolute path');
+  });
+
+  it('resolves workspace ephemeral temp directory outside the workspace root', () => {
+    const baseTmp = '/tmp/lilka-test-base';
+    const workspace = '/Users/example/projects/lilka';
+    const resolved = resolveWorkspaceTempDirectory(workspace, baseTmp);
+    expect(resolved.startsWith(path.join(baseTmp, 'lilka-workspace-tmp', ''))).toBe(true);
+    expect(resolved.startsWith(workspace)).toBe(false);
+    expect(resolved).not.toContain('.agents-tmp');
+    expect(resolveWorkspaceTempDirectory('/Users/example/projects/lilka/.', baseTmp)).toBe(resolved);
   });
 });
 

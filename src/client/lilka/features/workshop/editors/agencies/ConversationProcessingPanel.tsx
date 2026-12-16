@@ -83,9 +83,9 @@ export function ConversationProcessingPanel({ agency, policy }: { agency: Agency
   const labs = trpc.knowledgeLabsRouter.queryLabs.useQuery({ projectId });
   const conversations = trpc.conversationRouter.queryConversations.useQuery({ projectId });
   const runs = trpc.conversationProcessingRouter.runs.useQuery({ agencyId: agency.id });
-  const update = trpc.agencyRouter.updateAgency.useMutation({
+  const update = trpc.lineRouter.updateLine.useMutation({
     onSuccess: () => {
-      void utils.agencyRouter.queryAgencyById.invalidate({ id: agency.id });
+      void utils.lineRouter.queryLineById.invalidate({ id: agency.id });
     },
   });
   const execute = trpc.conversationProcessingRouter.run.useMutation({

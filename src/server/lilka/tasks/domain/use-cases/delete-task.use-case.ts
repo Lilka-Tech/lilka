@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { RemoteGitBranchService } from '@/server/lilka/projects/remote-branches/domain/services/remote-git-branch.service';
 import { WorktreeService } from '@/server/lilka/projects/worktrees/domain/services/worktree.service';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
@@ -13,6 +14,7 @@ export class DeleteTaskUseCase {
     private readonly worktrees: WorktreeService,
     @InjectPinoLogger(DeleteTaskUseCase.name)
     private readonly logger: PinoLogger,
+    @Optional() private readonly remoteGitBranches?: RemoteGitBranchService,
   ) {}
 
   async execute(id: string): Promise<TaskEntity | null> {
@@ -31,6 +33,7 @@ export class DeleteTaskUseCase {
         for (const preserved of cleanup.filter((entry) => entry.outcome === 'preserved')) {
           this.logger.warn(`Preserved orphan worktree ${preserved.worktreePath}: ${preserved.reason}`);
         }
+        await this.remoteGitBranches?.cleanupOwner('task', id);
       }
       this.logger.debug(`completed`);
       return task;

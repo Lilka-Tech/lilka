@@ -155,23 +155,3 @@ export interface MemoryEngineRun {
   createdAt: string;
   updatedAt: string;
 }
-export const MEMORY_ENGINE_PORTABLE_PATH = 'memory-engines/active.json';
-export const PortableMemoryEngineSchema = z
-  .object({
-    schemaVersion: z.literal(1),
-    document: MemoryEngineDocumentSchema,
-    configuration: MemoryEngineConfigurationSchema,
-    dependencies: z.array(z.object({ kind: z.enum(['model', 'agency']), ref: z.string().uuid(), resolved: z.literal(false) }).strict()).max(20),
-  })
-  .strict();
-
-export interface MemoryEnginePortableImport {
-  scope: string;
-  draftId: string;
-  digest: string;
-  documentDigest: string;
-  text: string;
-  dependencies: z.infer<typeof PortableMemoryEngineSchema>['dependencies'];
-  state: 'pending-review';
-  createdAt: string;
-}

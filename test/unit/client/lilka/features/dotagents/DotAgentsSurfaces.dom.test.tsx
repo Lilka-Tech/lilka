@@ -77,18 +77,27 @@ function button(host: Element, label: string): HTMLButtonElement | undefined {
   return [...host.querySelectorAll('button')].find((candidate) => candidate.textContent?.trim() === label);
 }
 
-it('renders the DotAgents memory policy and saves the edited toggle', async () => {
-  const { host, root, close } = await setup();
+it('renders the injection precedence policy without consolidation/retention/prune controls and saves updated precedence', async () => {
+  const { browser, host, root, close } = await setup();
   const { MemoryPolicyPanel } = await import('@/client/lilka/features/memories/components/MemoryPolicyPanel');
   await act(async () => root.render(<MemoryPolicyPanel projectId="project-1" />));
 
-  expect(host.textContent).toContain('DotAgents memory policy');
-  const checkbox = host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[0];
-  await act(async () => checkbox.click());
-  expect(host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[0].checked).toBe(true);
+  expect(host.textContent).toContain('Memory injection policy');
+  expect(host.textContent).not.toContain('Consolidation');
+  expect(host.textContent).not.toContain('Retention');
+  expect(host.textContent).not.toContain('Prune consolidated facts');
+  expect(host.textContent).not.toContain('Work artifacts');
+
+  const technicalSelect = host.querySelector('select[aria-label="Technical context precedence"]') as HTMLSelectElement;
+  expect(technicalSelect).not.toBeNull();
+  const descriptor = Object.getOwnPropertyDescriptor(browser.HTMLSelectElement.prototype, 'value');
+  await act(async () => {
+    descriptor?.set?.call(technicalSelect, 'project>subproject>user');
+    technicalSelect.dispatchEvent(new browser.Event('change', { bubbles: true }));
+  });
   await act(async () => button(host, 'Save policy')?.click());
 
-  expect(writes.at(-1)?.config.work.enforce_artifacts).toBe(true);
+  expect(writes.at(-1)?.config.precedence.technical).toEqual(['project', 'subproject', 'user']);
   await close();
 });
 

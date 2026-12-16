@@ -14,7 +14,7 @@ mock.module('@/client/lilka/service', () => ({
   trpc: {
     recordingRouter: { listByProject: { useQuery: () => ({ data: [] }) } },
     agentRouter: { queryAgents: { useQuery: query('agent', true) }, queryAgentsByProject: { useQuery: query('agent') } },
-    agencyRouter: { queryAgencies: { useQuery: query('agency', true) }, queryAgenciesByProject: { useQuery: query('agency') } },
+    lineRouter: { queryLines: { useQuery: query('agency', true) }, queryLinesByProject: { useQuery: query('agency') } },
     skillRouter: { querySkills: { useQuery: () => ({ data: [] }) } },
     improvementRouter: { createProposal: { useMutation: () => ({ reset, mutate: () => {}, isPending: false }) } },
   },

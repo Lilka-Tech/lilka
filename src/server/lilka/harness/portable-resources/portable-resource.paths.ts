@@ -4,23 +4,44 @@ import { PortableSlugSchema } from './portable-resource.schemas';
 const assertSegment = (value: string) => PortableSlugSchema.parse(value.toLocaleLowerCase());
 
 export const PortableResourcePaths = {
-  skill(skillId: string): string {
-    return posix.join('skills', assertSegment(skillId), 'skill.md');
+  skill(skillSlug: string): string {
+    return posix.join('skills', assertSegment(skillSlug), 'skill.md');
   },
-  agent(agentId: string): string {
-    return posix.join('lilka-agents', assertSegment(agentId), 'agent.md');
+  agent(agentSlug: string): string {
+    return posix.join('agents', assertSegment(agentSlug), 'agent.md');
   },
-  agency(agencyId: string): string {
-    return posix.join('agencies', assertSegment(agencyId), 'agency.md');
+  agentConversation(agentSlug: string, conversationSlug: string): string {
+    return posix.join('agents', assertSegment(agentSlug), 'conversations', `${assertSegment(conversationSlug)}.md`);
+  },
+  line(lineSlug: string): string {
+    return posix.join('lines', assertSegment(lineSlug), 'line.md');
+  },
+  lineConversation(lineSlug: string, conversationSlug: string): string {
+    return posix.join('lines', assertSegment(lineSlug), 'conversations', `${assertSegment(conversationSlug)}.md`);
+  },
+  lineTask(lineSlug: string, taskSlug: string): string {
+    return posix.join('lines', assertSegment(lineSlug), 'tasks', `${assertSegment(taskSlug)}.md`);
+  },
+  command(commandSlug: string): string {
+    return posix.join('commands', `${assertSegment(commandSlug)}.md`);
+  },
+  trigger(triggerSlug: string): string {
+    return posix.join('triggers', `${assertSegment(triggerSlug)}.md`);
+  },
+  improvement(improvementSlug: string): string {
+    return posix.join('improvements', `${assertSegment(improvementSlug)}.md`);
+  },
+  fallbackConversation(conversationSlug: string): string {
+    return posix.join('conversations', `${assertSegment(conversationSlug)}.md`);
   },
   operationalMemory(relativePath: string): string {
     const normalized = posix.normalize(relativePath.replaceAll('\\', '/'));
     if (normalized.startsWith('../') || posix.isAbsolute(normalized) || normalized === 'investigative' || normalized.startsWith('investigative/')) {
       throw new Error('Operational memory path is outside its owned subtree');
     }
-    return posix.join('memories', normalized);
+    return posix.join('memory', normalized);
   },
   investigativeMemory(drawerId: string): string {
-    return posix.join('memories', 'investigative', `${assertSegment(drawerId)}.md`);
+    return posix.join('memory', 'investigative', `${assertSegment(drawerId)}.md`);
   },
 };

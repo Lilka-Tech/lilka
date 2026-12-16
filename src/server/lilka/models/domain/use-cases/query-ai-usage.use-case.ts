@@ -1,15 +1,26 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 
 type UsageRow = {
+  projectId: string | null;
+  projectName: string | null;
+  projectLocalFolderPath: string | null;
   providerId: string | null;
   providerName: string | null;
   modelId: string | null;
   modelName: string | null;
   providerKind: string | null;
   billingMode: string | null;
+  createdAt: string | Date | null;
   usage: string | Record<string, unknown> | null;
   hookCall: number | boolean;
+};
+
+export type QueryAiUsageInput = {
+  projectId?: string | null;
+  scope?: 'all' | 'project' | 'unassigned';
+  rangeDays?: 7 | 30 | 90 | null;
 };
 
 export type AiUsageTotals = {
@@ -38,7 +49,18 @@ export type AiUsageProvider = AiUsageTotals & {
   models: AiUsageModel[];
 };
 
+export type AiUsageProject = AiUsageTotals & {
+  projectId: string | null;
+  projectName: string;
+  isHome: boolean;
+  modelCount: number;
+};
+
 export type AiUsageReport = AiUsageTotals & {
+  selectedProjectId: string | null;
+  scope: 'all' | 'project' | 'unassigned';
+  rangeDays: number | null;
+  projects: AiUsageProject[];
   providers: AiUsageProvider[];
 };
 
@@ -57,19 +79,38 @@ const emptyTotals = (): AiUsageTotals => ({
   unpricedCalls: 0,
 });
 
+const UNASSIGNED_KEY = '__unassigned__';
+
 @Injectable()
 export class QueryAiUsageUseCase {
   constructor(private readonly dataSource: DataSource) {}
 
-  async execute(): Promise<AiUsageReport> {
-    const rows = (await this.dataSource.query(`
+  async execute(input?: QueryAiUsageInput): Promise<AiUsageReport> {
+    const scope: 'all' | 'project' | 'unassigned' = input?.scope ?? (input?.projectId ? 'project' : 'all');
+    const selectedProjectId = scope === 'project' ? (input?.projectId ?? null) : null;
+    const rangeDays = input?.rangeDays ?? null;
+
+    const params: unknown[] = [];
+    const whereClauses = ['(model_call.usage IS NOT NULL OR terminal_event.payload IS NOT NULL)'];
+    if (rangeDays && Number.isFinite(rangeDays) && rangeDays > 0) {
+      const cutoff = new Date(Date.now() - rangeDays * 24 * 60 * 60 * 1000).toISOString();
+      whereClauses.push('model_call.createdAt >= ?');
+      params.push(cutoff);
+    }
+
+    const rows = (await this.dataSource.query(
+      `
       SELECT
+        trace.projectId AS projectId,
+        project.name AS projectName,
+        project.localFolderPath AS projectLocalFolderPath,
         provider.id AS providerId,
         provider.name AS providerName,
         model.id AS modelId,
         model.name AS modelName,
         model_call.providerKind AS providerKind,
         provider.billingMode AS billingMode,
+        model_call.createdAt AS createdAt,
         COALESCE(model_call.usage, terminal_event.payload) AS usage,
         CASE WHEN EXISTS (
           SELECT 1 FROM trace_event_entity hook_event
@@ -77,24 +118,69 @@ export class QueryAiUsageUseCase {
             AND hook_event.type = 'hook.model-run.started'
         ) THEN 1 ELSE 0 END AS hookCall
       FROM execution_model_call_entity model_call
+      LEFT JOIN execution_trace_entity trace ON trace.id = model_call.executionId
+      LEFT JOIN project_entity project ON project.id = trace.projectId
       LEFT JOIN model_entity model ON model.id = model_call.modelId
       LEFT JOIN provider_entity provider ON provider.id = model.providerId
       LEFT JOIN trace_event_entity terminal_event
         ON terminal_event.modelCallId = model_call.id
         AND terminal_event.type = 'model.response.completed'
-      WHERE model_call.usage IS NOT NULL OR terminal_event.payload IS NOT NULL
+      WHERE ${whereClauses.join(' AND ')}
       ORDER BY model_call.createdAt DESC
-    `)) as UsageRow[];
+    `,
+      params,
+    )) as UsageRow[];
 
-    const report: AiUsageReport = { ...emptyTotals(), providers: [] };
+    const report: AiUsageReport = {
+      ...emptyTotals(),
+      selectedProjectId,
+      scope,
+      rangeDays,
+      projects: [],
+      providers: [],
+    };
+    const projectMap = new Map<string, { summary: AiUsageProject; distinctModels: Set<string> }>();
     const providers = new Map<string, AiUsageProvider>();
     const models = new Map<string, AiUsageModel>();
 
     for (const row of rows) {
       const usage = parseUsage(row.usage);
       if (!usage) continue;
+
+      const isHome = Boolean(row.projectLocalFolderPath && isHomeProjectPath(row.projectLocalFolderPath));
+      const projectKey = row.projectId ?? UNASSIGNED_KEY;
+      const projectName = row.projectName?.trim() || (row.projectId ? `Projeto ${row.projectId.slice(0, 8)}` : 'Home / Sem projeto');
+
       const providerName = row.providerName ?? (row.providerKind === 'acp' ? 'ACP' : '—');
       const providerKey = row.providerId ?? `kind:${row.providerKind ?? 'unknown'}`;
+      const modelName = row.modelName ?? (row.providerKind === 'acp' && row.modelId ? row.modelId : '—');
+      const modelKey = `${providerKey}:${row.modelId ?? modelName}`;
+
+      let projectEntry = projectMap.get(projectKey);
+      if (!projectEntry) {
+        projectEntry = {
+          summary: {
+            ...emptyTotals(),
+            projectId: row.projectId ?? null,
+            projectName,
+            isHome,
+            modelCount: 0,
+          },
+          distinctModels: new Set<string>(),
+        };
+        projectMap.set(projectKey, projectEntry);
+        report.projects.push(projectEntry.summary);
+      }
+      projectEntry.distinctModels.add(modelKey);
+      projectEntry.summary.modelCount = projectEntry.distinctModels.size;
+      addUsage(projectEntry.summary, usage, row.billingMode, Boolean(row.hookCall));
+
+      const matchesSelectedScope =
+        scope === 'all' ||
+        (scope === 'unassigned' && !row.projectId) ||
+        (scope === 'project' && selectedProjectId !== null && row.projectId === selectedProjectId);
+      if (!matchesSelectedScope) continue;
+
       let provider = providers.get(providerKey);
       if (!provider) {
         provider = {
@@ -107,8 +193,6 @@ export class QueryAiUsageUseCase {
         report.providers.push(provider);
       }
 
-      const modelName = row.modelName ?? (row.providerKind === 'acp' && row.modelId ? row.modelId : '—');
-      const modelKey = `${providerKey}:${row.modelId ?? modelName}`;
       let model = models.get(modelKey);
       if (!model) {
         model = { ...emptyTotals(), modelId: row.modelId, modelName };
@@ -121,6 +205,13 @@ export class QueryAiUsageUseCase {
       addUsage(model, usage, row.billingMode, Boolean(row.hookCall));
     }
 
+    report.projects.sort(
+      (left, right) =>
+        (right.costUsd ?? -1) - (left.costUsd ?? -1) ||
+        (right.totalTokens ?? 0) - (left.totalTokens ?? 0) ||
+        right.calls - left.calls ||
+        left.projectName.localeCompare(right.projectName),
+    );
     report.providers.sort((left, right) => (right.totalTokens ?? 0) - (left.totalTokens ?? 0) || left.providerName.localeCompare(right.providerName));
     for (const provider of report.providers) {
       provider.models.sort((left, right) => (right.totalTokens ?? 0) - (left.totalTokens ?? 0) || left.modelName.localeCompare(right.modelName));

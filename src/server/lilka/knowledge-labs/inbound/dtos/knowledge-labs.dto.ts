@@ -30,9 +30,15 @@ export const UpdateLabSchema = z.object({
   autoIngestConversations: z.boolean().optional(),
 });
 
-export const QueryLabByIdSchema = z.object({ id: UuidSchema, projectId: UuidSchema });
+export const QueryLabByIdSchema = z.object({
+  id: UuidSchema,
+  projectId: UuidSchema,
+});
 export const QueryLabsSchema = z.object({ projectId: UuidSchema });
-export const DeleteLabSchema = z.object({ id: UuidSchema, projectId: UuidSchema });
+export const DeleteLabSchema = z.object({
+  id: UuidSchema,
+  projectId: UuidSchema,
+});
 
 export const AddSourceSchema = z
   .object({
@@ -49,10 +55,18 @@ export const AddSourceSchema = z
     const uriError = knowledgeSourceUriError(input.sourceType, input.uri);
     if (uriError) context.addIssue({ code: 'custom', path: ['uri'], message: uriError });
     if ([KnowledgeSourceType.TEXT, KnowledgeSourceType.CODE].includes(input.sourceType) && !input.content?.trim()) {
-      context.addIssue({ code: 'custom', path: ['content'], message: `${input.sourceType} sources require non-empty content` });
+      context.addIssue({
+        code: 'custom',
+        path: ['content'],
+        message: `${input.sourceType} sources require non-empty content`,
+      });
     }
     if ([KnowledgeSourceType.FILE, KnowledgeSourceType.URL, KnowledgeSourceType.REPOSITORY].includes(input.sourceType) && !input.uri?.trim()) {
-      context.addIssue({ code: 'custom', path: ['uri'], message: `${input.sourceType} sources require a URI or project-relative path` });
+      context.addIssue({
+        code: 'custom',
+        path: ['uri'],
+        message: `${input.sourceType} sources require a URI or project-relative path`,
+      });
     }
     if (
       input.sourceType === KnowledgeSourceType.CONNECTOR &&
@@ -61,13 +75,26 @@ export const AddSourceSchema = z
         typeof input.metadata?.toolName !== 'string' ||
         !input.metadata.toolName.trim())
     ) {
-      context.addIssue({ code: 'custom', path: ['metadata'], message: 'Connector sources require connectorId and toolName metadata' });
+      context.addIssue({
+        code: 'custom',
+        path: ['metadata'],
+        message: 'Connector sources require connectorId and toolName metadata',
+      });
     }
   });
 
-export const RemoveSourceSchema = z.object({ id: UuidSchema, projectId: UuidSchema });
-export const ProcessSourceSchema = z.object({ id: UuidSchema, projectId: UuidSchema });
-export const QuerySourcesSchema = z.object({ labId: UuidSchema, projectId: UuidSchema });
+export const RemoveSourceSchema = z.object({
+  id: UuidSchema,
+  projectId: UuidSchema,
+});
+export const ProcessSourceSchema = z.object({
+  id: UuidSchema,
+  projectId: UuidSchema,
+});
+export const QuerySourcesSchema = z.object({
+  labId: UuidSchema,
+  projectId: UuidSchema,
+});
 export const KnowledgePageInputSchema = z.object({
   projectId: UuidSchema,
   labId: UuidSchema,
@@ -83,7 +110,9 @@ export const SearchKnowledgeSchema = z.object({
   limit: z.number().int().min(1).max(50).optional(),
   chunkTypes: z.array(z.enum(KnowledgeChunkType)).optional(),
 });
-export const RetrieveKnowledgeSchema = SearchKnowledgeSchema.omit({ chunkTypes: true });
+export const RetrieveKnowledgeSchema = SearchKnowledgeSchema.omit({
+  chunkTypes: true,
+});
 export const KnowledgeCitationResponseSchema = z.object({
   labId: UuidSchema,
   sourceId: UuidSchema,
@@ -153,16 +182,28 @@ export const CreateArtifactSchema = z.object({
   createdBy: z.string().nullable().optional(),
 });
 
-export const QueryArtifactsSchema = z.object({ labId: UuidSchema, projectId: UuidSchema });
-export const DeleteNoteSchema = z.object({ id: UuidSchema, projectId: UuidSchema });
-export const DeleteArtifactSchema = z.object({ id: UuidSchema, projectId: UuidSchema });
+export const QueryArtifactsSchema = z.object({
+  labId: UuidSchema,
+  projectId: UuidSchema,
+});
+export const DeleteNoteSchema = z.object({
+  id: UuidSchema,
+  projectId: UuidSchema,
+});
+export const DeleteArtifactSchema = z.object({
+  id: UuidSchema,
+  projectId: UuidSchema,
+});
 export const IncorporateDerivedSchema = z.object({
   id: UuidSchema,
   projectId: UuidSchema,
   kind: z.enum(['note', 'artifact']),
   createdBy: z.string().optional(),
 });
-export const IncorporateDerivedResponseSchema = z.object({ sourceId: UuidSchema, reused: z.boolean() });
+export const IncorporateDerivedResponseSchema = z.object({
+  sourceId: UuidSchema,
+  reused: z.boolean(),
+});
 export const SourceVersionResponseSchema = z.object({
   id: UuidSchema,
   sourceId: UuidSchema,
@@ -191,8 +232,14 @@ export const IngestionJobResponseSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
 });
-export const SourceVersionPageResponseSchema = z.object({ items: z.array(SourceVersionResponseSchema), nextCursor: z.string().nullable() });
-export const IngestionJobPageResponseSchema = z.object({ items: z.array(IngestionJobResponseSchema), nextCursor: z.string().nullable() });
+export const SourceVersionPageResponseSchema = z.object({
+  items: z.array(SourceVersionResponseSchema),
+  nextCursor: z.string().nullable(),
+});
+export const IngestionJobPageResponseSchema = z.object({
+  items: z.array(IngestionJobResponseSchema),
+  nextCursor: z.string().nullable(),
+});
 
 export const UpdateArtifactSchema = z.object({
   id: UuidSchema,
@@ -314,12 +361,27 @@ export const PendingIngestionResponseSchema = z.object({
   memory: z.number().int().nonnegative(),
 });
 
-export const QueryKnowledgeGraphSchema = z.object({ projectId: UuidSchema, labId: UuidSchema });
+export const QueryKnowledgeGraphSchema = z.object({
+  projectId: UuidSchema,
+  labId: UuidSchema,
+});
 
 export const KnowledgeGraphResponseSchema = z.object({
   labId: UuidSchema,
-  nodes: z.array(z.object({ id: z.string(), label: z.string(), degree: z.number().int().nonnegative() })),
-  edges: z.array(z.object({ source: z.string(), target: z.string(), weight: z.number().int().positive() })),
+  nodes: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      degree: z.number().int().nonnegative(),
+    }),
+  ),
+  edges: z.array(
+    z.object({
+      source: z.string(),
+      target: z.string(),
+      weight: z.number().int().positive(),
+    }),
+  ),
 });
 
 // --- Types ---
@@ -421,6 +483,45 @@ export function toLabResponse(entity: KnowledgeLabEntity): LabResponse {
     updatedAt: entity.updatedAt?.toISOString() ?? new Date().toISOString(),
   };
 }
+
+export const EmbeddingBackendSchema = z.enum(['ollama', 'openai-compatible']);
+
+export const EmbeddingSettingsResponseSchema = z.object({
+  modelId: z.string().nullable(),
+  model: z.string().nullable(),
+  providerId: z.string().nullable(),
+  providerName: z.string().nullable(),
+  credentialId: z.string().nullable(),
+  backend: EmbeddingBackendSchema.nullable(),
+  vectorStore: z
+    .object({
+      dimension: z.number().int().positive(),
+      model: z.string(),
+    })
+    .nullable(),
+  reprocessedRequired: z.boolean().optional(),
+});
+
+export const UpdateEmbeddingSettingsSchema = z.object({
+  modelId: z.uuid().nullable(),
+  credentialId: z.string().trim().max(200).nullable().optional(),
+});
+
+export const TestEmbeddingConnectionSchema = z
+  .object({
+    modelId: z.uuid().nullable().optional(),
+    credentialId: z.string().trim().max(200).nullable().optional(),
+  })
+  .optional();
+
+export const EmbeddingTestResponseSchema = z.object({
+  available: z.boolean(),
+  backend: EmbeddingBackendSchema.nullable(),
+  model: z.string().nullable(),
+  dimension: z.number().int().positive().nullable(),
+  latencyMs: z.number().int().nonnegative(),
+  error: z.string().nullable(),
+});
 
 export function toLabDetailResponse(entity: KnowledgeLabEntity): LabDetailResponse {
   return {

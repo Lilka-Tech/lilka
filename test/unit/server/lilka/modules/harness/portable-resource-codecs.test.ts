@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
@@ -10,10 +10,10 @@ import { PortableResourcePaths } from '@/server/lilka/harness/portable-resources
 const roots: string[] = [];
 afterEach(async () => Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))));
 
-describe('portable configuration codecs', () => {
-  it('round-trips one cohesive Lilka agent without machine credentials', () => {
+describe('portable configuration codecs (minimalist YAML frontmatter + pure Markdown)', () => {
+  it('round-trips one cohesive agent in YAML frontmatter + pure Markdown prompt with zero embedded JSON', () => {
     const value = {
-      metadata: { id: 'release-manager', name: 'Release manager', description: 'Coordinates releases', 'lilka-schema': 1 as const, enabled: true },
+      metadata: { id: 'release-manager', name: 'Release manager', description: 'Coordinates releases', enabled: true },
       systemPrompt: 'Require deployment evidence.',
       config: {
         backendRequirements: ['model:primary', 'acp:codex'],
@@ -30,13 +30,48 @@ describe('portable configuration codecs', () => {
       },
     };
     const markdown = PortableAgentCodec.serialize(value);
-    expect(PortableAgentCodec.parse(markdown)).toEqual(value);
+    expect(markdown).not.toContain('```json');
+    expect(markdown).not.toContain('lilka-agent-config');
+    expect(markdown).not.toContain('# System prompt');
+    expect(markdown).not.toContain('# Lilka configuration');
     expect(markdown).not.toContain('apiKey');
+    expect(markdown.endsWith('\n\nRequire deployment evidence.\n')).toBe(true);
+    expect(PortableAgentCodec.parse(markdown)).toEqual(value);
   });
 
-  it('round-trips a branched agency and retains unresolved stable references', () => {
+  it('parses DotAgents pack/slug tool references from both tools.allow and capabilities.tools.allow', () => {
+    const topLevelTools = PortableAgentCodec.parse(`---
+id: lilkagent-id
+name: lilkagent
+tools:
+  allow:
+    - workspace/read_project_file
+    - git/git_quick_status
+    - tool:builtin/web_fetch
+---
+
+Primary assistant.
+`);
+    expect(topLevelTools.config.toolRefs).toEqual(['workspace/read_project_file', 'git/git_quick_status', 'tool:builtin/web_fetch']);
+
+    const capabilityTools = PortableAgentCodec.parse(`---
+id: frontend-id
+name: Frontend Engineer
+capabilities:
+  tools:
+    allow:
+      - workspace/summarize_text
+      - git/git_quick_status
+---
+
+Build accessible UI.
+`);
+    expect(capabilityTools.config.toolRefs).toEqual(['workspace/summarize_text', 'git/git_quick_status']);
+  });
+
+  it('round-trips a branched agency with workflow in YAML frontmatter and description in Markdown body', () => {
     const value = {
-      metadata: { id: 'release', name: 'Release', description: 'Validated release', 'lilka-schema': 1 as const, version: 2 },
+      metadata: { id: 'release', name: 'Release', description: 'Validated release instructions.', version: 2 },
       config: {
         entryStepId: 'prepare',
         output: { path: 'out.md', format: 'md' },
@@ -66,44 +101,51 @@ describe('portable configuration codecs', () => {
         ],
       },
     };
-    expect(PortableAgencyCodec.parse(PortableAgencyCodec.serialize(value))).toEqual(value);
+    const markdown = PortableAgencyCodec.serialize(value);
+    expect(markdown).not.toContain('```json');
+    expect(markdown).not.toContain('lilka-agency-config');
+    expect(markdown).not.toContain('# Lilka workflow');
+    expect(markdown.endsWith('\n\nValidated release instructions.\n')).toBe(true);
+    expect(PortableAgencyCodec.parse(markdown)).toEqual(value);
   });
 
-  it('keeps protocol and Lilka namespaces distinct', () => {
+  it('uses clean plural lowercase dotagents paths without lilka-agents or agency-tasks', () => {
     expect(PortableResourcePaths.skill('Deploy-Service')).toBe('skills/deploy-service/skill.md');
-    expect(PortableResourcePaths.agent('Release-Manager')).toBe('lilka-agents/release-manager/agent.md');
-    expect(PortableResourcePaths.agency('Release')).toBe('agencies/release/agency.md');
+    expect(PortableResourcePaths.agent('Release-Manager')).toBe('agents/release-manager/agent.md');
+    expect(PortableResourcePaths.agentConversation('Release-Manager', 'Kickoff-Chat')).toBe('agents/release-manager/conversations/kickoff-chat.md');
+    expect(PortableResourcePaths.line('Release')).toBe('lines/release/line.md');
+    expect(PortableResourcePaths.lineTask('Release', 'Ship-V2')).toBe('lines/release/tasks/ship-v2.md');
     expect(() => PortableResourcePaths.operationalMemory('investigative/private.md')).toThrow();
   });
 
-  it('round-trips project Skill packages and observes direct filesystem edits', async () => {
+  it('round-trips project Skill packages directly without .lilka-skill.json or lockfiles', async () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-portable-config-'));
     roots.push(root);
     const store = new PortableConfigurationStore(new PortableFilesystem());
     await store.writeSkill(root, {
-      id: 'Deploy',
+      id: 'deploy',
       files: [
         { path: 'SKILL.md', content: '# Deploy' },
         { path: 'references/runbook.md', content: 'v1' },
       ],
+      metadata: { name: 'Deploy', description: 'Ships safely' },
     });
     await writeFile(join(root, 'skills/deploy/references/runbook.md'), 'v2');
-    expect(await store.readSkill(root, 'deploy')).toEqual({
-      id: 'deploy',
-      files: [
-        { path: 'references/runbook.md', content: 'v2' },
-        { path: 'skill.md', content: '# Deploy' },
-      ],
-    });
+    const read = await store.readSkill(root, 'deploy');
+    expect(read.id).toBe('deploy');
+    expect(read.metadata).toEqual({ name: 'Deploy', description: 'Ships safely' });
+    expect(read.files.map((f) => f.path)).toEqual(['references/runbook.md', 'skill.md']);
+    expect(await readFile(join(root, 'skills/deploy/skill.md'), 'utf8')).toContain('name: Deploy');
+    await expect(readFile(join(root, 'skills/deploy/.lilka-skill.json'), 'utf8')).rejects.toThrow();
   });
 
-  it('rejects invalid agency topology before projection', async () => {
+  it('rejects invalid agency topology before writing', async () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-portable-config-'));
     roots.push(root);
     const store = new PortableConfigurationStore(new PortableFilesystem());
     const document = PortableAgencyCodec.parse(
-      `---\nid: broken\nname: Broken\ndescription: Broken graph\nlilka-schema: 1\nversion: 1\n---\n\n# Lilka workflow\n\n\`\`\`json lilka-agency-config\n{"entryStepId":"a","output":{"path":null,"format":"md"},"steps":[{"id":"a","name":"A","description":null,"kind":"normal","agentRef":null,"subAgencyRef":null,"parentId":null,"allowedNextStepIds":["missing"],"maxRetries":3}]}\n\`\`\`\n`,
+      `---\nid: broken\nname: Broken\nentry: a\nstations:\n  - id: a\n    name: A\n    next:\n      - missing\n---\n\nBroken graph\n`,
     );
-    expect(() => store.writeAgency(root, document)).toThrow('missing next step');
+    await expect(store.writeLine(root, document)).rejects.toThrow('missing next step');
   });
 });

@@ -339,6 +339,28 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     });
     return (await this.toolSetBuilder.buildToolSet(permissions, {
       memoryPrincipal: executionContext?.userProfileId ?? resolvePrivateMemoryPrincipal(userSettings),
+      activeModel: model.provider
+        ? {
+            id: model.id,
+            name: model.name,
+            provider: {
+              name: model.provider.name,
+              apiKey: model.provider.apiKey ?? '',
+              baseUrl: model.provider.baseUrl ?? '',
+              authFields: model.provider.authFields ?? [],
+              configurationRequired: model.provider.configurationRequired,
+            },
+          }
+        : null,
+      agentName: parentAgent.name,
+      actor: {
+        kind: 'subagent',
+        id: parentAgent.id,
+        name: parentAgent.name,
+        depth,
+        ...(executionContext?.generationRunId ? { parentRunId: executionContext.generationRunId } : {}),
+        role,
+      },
       toolUseMode: AgentCapabilityMode.DISCOVERY,
       skillUseMode: AgentCapabilityMode.DISCOVERY,
       mcpUseMode: AgentCapabilityMode.DISCOVERY,

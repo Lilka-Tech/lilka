@@ -147,7 +147,7 @@ describe('AgencyTasksPanel', () => {
     expect(footer?.querySelector('button')).toBeNull();
     expect(container.querySelector('button[aria-label="New task for Agency One"]')?.textContent).toBe('');
   });
-  it('creates from the panel, opens the created task, and preserves the active thread', async () => {
+  it('creates from the panel, selects the created task via URL, and keeps Line mode active', async () => {
     await render();
     await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="New task for Agency One"]')?.click());
     expect(container.textContent).toContain('Create for project-one');
@@ -155,11 +155,11 @@ describe('AgencyTasksPanel', () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    expect(container.querySelector('[role="dialog"]')?.textContent).toContain('task-one project-one');
-    expect(container.querySelector('output')?.textContent).toContain('conversation=parent-thread');
-    expect(container.querySelector('output')?.textContent).toContain('task=task-one');
-    await click('Close task');
-    expect(container.querySelector('output')?.textContent).not.toContain('task=');
+    const output = container.querySelector('output')?.textContent ?? '';
+    expect(output).toContain('view=agencies');
+    expect(output).toContain('agency=agency-one');
+    expect(output).toContain('task=task-one');
+    expect(container.querySelector('[data-task-id="task-one"]')?.getAttribute('data-selected')).toBe('true');
   });
   it('keeps tasks in their own agency and collapses each agency independently', async () => {
     await render();
@@ -196,7 +196,7 @@ describe('AgencyTasksPanel', () => {
     expect(visibleGroup('agency-one')).toBe(false);
     expect(visibleGroup('agency-two')).toBe(true);
     await search('unknown');
-    expect(container.querySelector('[role="status"]')?.textContent).toContain('No tasks or agencies found');
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('No tasks or lines found');
     await search('');
     await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="New task for Agency One"]')?.click());
     expect(container.querySelector('input')?.value).toBe('');
@@ -205,11 +205,11 @@ describe('AgencyTasksPanel', () => {
   });
   it('opens the operational workflow using the agency eye icon', async () => {
     await render();
-    expect(container.querySelector('button[aria-label="View agency Agency Two"]')?.textContent).toBe('');
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="View agency Agency Two"]')?.click());
+    expect(container.querySelector('button[aria-label="View line Agency Two"]')?.textContent).toBe('');
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="View line Agency Two"]')?.click());
     expect(container.querySelector('output')?.textContent).toBe('/projects/project-one/work?view=agencies&agency=agency-two');
   });
-  it('closes the agency visualization when the eye icon is toggled while viewing that agency', async () => {
+  it('opens the Line overview (and never drops back to Chat) when clicking the eye icon from a task', async () => {
     await act(async () =>
       root.render(
         <MemoryRouter initialEntries={['/projects/project-one/work?view=agencies&agency=agency-two&task=task-two']}>
@@ -218,31 +218,31 @@ describe('AgencyTasksPanel', () => {
         </MemoryRouter>,
       ),
     );
-    const eye = container.querySelector<HTMLButtonElement>('button[aria-label="View agency Agency Two"]');
-    expect(eye?.getAttribute('aria-pressed')).toBe('true');
+    const eye = container.querySelector<HTMLButtonElement>('button[aria-label="View line Agency Two"]');
+    expect(eye?.getAttribute('aria-current')).toBeNull();
     await act(async () => eye?.click());
-    // Returns to the normal work surface, dropping the agency view and its selection.
+    // Navigates to the Line overview, clearing task while staying inside the Line view (never Chat).
     const output = container.querySelector('output')?.textContent ?? '';
-    expect(output.startsWith('/projects/project-one/work')).toBe(true);
-    expect(output).not.toContain('view=agencies');
-    expect(output).not.toContain('agency=agency-two');
-    expect(output).not.toContain('task=task-two');
+    expect(output).toBe('/projects/project-one/work?view=agencies&agency=agency-two');
+    expect(container.querySelector<HTMLButtonElement>('button[aria-label="View line Agency Two"]')?.getAttribute('aria-current')).toBe('page');
   });
-  it('opens existing task details when its row is selected', async () => {
+  it('selects an existing task in URL when its row is clicked', async () => {
     await render();
     await act(async () => container.querySelector<HTMLButtonElement>('[data-task-id="task-two"]')?.click());
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    expect(container.querySelector('[role="dialog"]')?.textContent).toContain('task-two project-one');
-    expect(container.querySelector('[role="dialog"]')?.getAttribute('data-inline')).toBe('true');
-    expect(container.querySelector('output')?.textContent).toContain('conversation=parent-thread');
+    const output = container.querySelector('output')?.textContent ?? '';
+    expect(output).toContain('view=agencies');
+    expect(output).toContain('agency=agency-two');
+    expect(output).toContain('task=task-two');
+    expect(container.querySelector('[data-task-id="task-two"]')?.getAttribute('data-selected')).toBe('true');
   });
   it('explains how to enable tasks when no agency is linked', async () => {
     scope.linkedAgencies = [];
     await render();
     expect(container.querySelector('button[aria-label="New task"]')).toBeNull();
-    expect(container.textContent).toContain('Link an agency');
+    expect(container.textContent).toContain('Link a line');
     expect(container.querySelector('[data-work-surface="agency"]')).not.toBeNull();
   });
   it('keeps an empty agency minimal without the empty-task message', async () => {
@@ -250,6 +250,6 @@ describe('AgencyTasksPanel', () => {
     await render();
     expect(container.textContent).not.toContain('No tasks in this project');
     expect(container.querySelector('button[aria-label="New task for Empty Agency"]')).not.toBeNull();
-    expect(container.querySelector('button[aria-label="View agency Empty Agency"]')).not.toBeNull();
+    expect(container.querySelector('button[aria-label="View line Empty Agency"]')).not.toBeNull();
   });
 });

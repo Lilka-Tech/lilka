@@ -13,7 +13,10 @@ export function modelWithCredential(model: ModelEntity, credentialId?: string): 
       !model.provider.authFields?.some((field) => field.value) &&
       !ProviderClassifier.isLocal(model.provider.name)
     ) {
-      return { ...model, provider: { ...model.provider, configurationRequired: true } };
+      return {
+        ...model,
+        provider: { ...model.provider, configurationRequired: true },
+      };
     }
     return model;
   }
@@ -42,8 +45,10 @@ export function assertCustomModelTarget(model: ModelEntity): void {
     model.routerConfig != null ||
     model.executionSequence != null ||
     [CUSTOM_MODELS_PROVIDER, 'lilka-free'].includes(model.provider.name) ||
-    model.interactionKind === 'choice'
+    model.interactionKind !== 'generative'
   ) {
-    throw new BadRequestException('Selecione um modelo generativo concreto. Modelos personalizados, Lilka Free e modelos de decisão não podem ser etapas.');
+    throw new BadRequestException(
+      'Selecione um modelo generativo concreto. Modelos personalizados, Lilka Free, Decisions, Embeddings e Transcrição não podem ser etapas.',
+    );
   }
 }

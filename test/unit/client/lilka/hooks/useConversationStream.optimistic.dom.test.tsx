@@ -10,6 +10,7 @@ import type { Root } from 'react-dom/client';
 let resolveActiveGuard: ((value: unknown) => void) | null = null;
 let deferGuard = false;
 let startGenerationCalls = 0;
+let continueGenerationCalls: any[] = [];
 let deferStart = false;
 let resolveStart: ((run: any) => void) | null = null;
 let cancelCalls: any[] = [];
@@ -126,6 +127,13 @@ mock.module('@/client/lilka/service', () => ({
           return { runId: `run-${startGenerationCalls}`, startedAt: new Date().toISOString() };
         },
       },
+      continueConversationGeneration: {
+        mutate: async (input: any) => {
+          continueGenerationCalls.push(input);
+          startGenerationCalls += 1;
+          return { runId: `continue-run-${startGenerationCalls}`, startedAt: new Date().toISOString() };
+        },
+      },
       cancelConversationGeneration: {
         mutate: async (input: any) => {
           cancelCalls.push(input);
@@ -157,6 +165,7 @@ beforeEach(() => {
   deferGuard = false;
   resolveActiveGuard = null;
   startGenerationCalls = 0;
+  continueGenerationCalls = [];
   deferStart = false;
   resolveStart = null;
   cancelCalls = [];
@@ -1035,4 +1044,37 @@ it('does not dispatch the old queued prompt through a new conversation after its
   });
   expect(startedPrompts).toEqual([]);
   expect(subscriptions).toHaveLength(0);
+});
+
+it('exposes canContinue after a stopped generation and resumes via continueConversationGeneration without adding a user bubble', async () => {
+  const React = require('react');
+  persistedMessages = [
+    { id: '019b96d2-8488-7c5f-9a91-7e39bb11d953', role: 'user', content: [{ type: 'text', text: 'Write tests' }], createdAt: new Date() },
+    {
+      id: '019b96d2-8488-7c5f-9a91-7e39bb11d954',
+      role: 'assistant',
+      content: 'Partial work',
+      lifecycleStatus: 'cancelled',
+      createdAt: new Date(),
+    },
+  ];
+  let api: ReturnType<typeof useConversationStream>;
+  function Harness() {
+    api = useConversationStream({ conversationId: 'conv-1', agentId: 'agent-1' });
+    return null;
+  }
+  await act(async () => root.render(React.createElement(Harness)));
+  expect(api!.canContinue).toBe(true);
+
+  await act(async () => {
+    await api!.continueGeneration();
+    for (let i = 0; i < 6; i++) await Promise.resolve();
+  });
+
+  expect(continueGenerationCalls).toHaveLength(1);
+  expect(continueGenerationCalls[0]).toMatchObject({ conversationId: 'conv-1', agentId: 'agent-1' });
+  expect(startedPrompts).toEqual([]);
+  expect(api!.messages.filter((m) => m.role === 'user')).toHaveLength(1);
+  expect(api!.isGenerating).toBe(true);
+  expect(api!.canContinue).toBe(false);
 });

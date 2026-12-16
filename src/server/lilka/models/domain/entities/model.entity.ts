@@ -31,8 +31,8 @@ export class ModelEntity {
   @ZodColumn({ type: 'simple-json', nullable: true }, CustomModelRouterConfigSchema.nullable().optional())
   routerConfig?: CustomModelRouterConfig | null;
 
-  @ZodColumn({ type: 'varchar', default: 'generative' }, z.enum(['generative', 'choice']).default('generative'))
-  interactionKind!: 'generative' | 'choice';
+  @ZodColumn({ type: 'varchar', default: 'generative' }, z.enum(['generative', 'choice', 'embedding', 'transcription']).default('generative'))
+  interactionKind!: 'generative' | 'choice' | 'embedding' | 'transcription';
 
   @ZodColumn({ default: true }, z.boolean())
   supportsTools!: boolean;

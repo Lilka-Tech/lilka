@@ -11,6 +11,7 @@ export interface ZedMessageFormatInput {
   lifecycle?: string | null;
   author?: string | null;
   agent?: string | null;
+  station?: string | null;
 }
 
 export interface ZedParsedMessage {
@@ -18,6 +19,7 @@ export interface ZedParsedMessage {
   content: string;
   streamParts?: Array<Record<string, unknown>>;
   author?: string | null;
+  station?: string | null;
 }
 
 export interface ZedParsedCompaction {
@@ -38,7 +40,7 @@ const ZED_TOOL_CALL_HEADER_RE = /^\*\*Tool Call:\s*(.+?)\*\*\s*$/;
 const ZED_TOOL_STATUS_RE = /^Status:\s*(.+?)\s*$/;
 const ZED_COMPACTION_HEADING_RE = /^##\s+Context Compaction(?:\s+\(([^)]+)\))?\s*$/;
 const ZED_USER_HEADING_RE = /^##\s+User(?:\s*\(([^)]+)\))?(?:\s+—\s+.*)?\s*$/;
-const ZED_ASSISTANT_HEADING_RE = /^##\s+Assistant(?:\s*\(([^)]+)\))?(?:\s+—\s+.*)?\s*$/;
+const ZED_ASSISTANT_HEADING_RE = /^##\s+Assistant(?:\s*\(([^)]+)\))?(?:\s+—\s+(.+?))?\s*$/;
 const ZED_SYSTEM_HEADING_RE = /^##\s+System(?:\s+—\s+.*)?\s*$/;
 const ZED_TOOL_HEADING_RE = /^##\s+Tool(?:\s+—\s+.*)?\s*$/;
 const ZED_SESSION_HEADING_RE = /^##\s+(?:Message\s+(?:from|to)\s+.+|Session message)\s*$/;
@@ -104,10 +106,14 @@ function containsUnfencedZedBoundary(text: string): boolean {
   return false;
 }
 
-export function formatZedRoleHeading(role: string, agentLabel?: string | null): string {
+export function formatZedRoleHeading(role: string, agentLabel?: string | null, stationLabel?: string | null): string {
   const label = agentLabel?.trim();
+  const station = stationLabel?.trim();
   if (role === MessageRole.USER) return '## User';
-  if (role === MessageRole.ASSISTANT) return label ? `## Assistant (\`${label}\`)` : '## Assistant';
+  if (role === MessageRole.ASSISTANT) {
+    const base = label ? `## Assistant (\`${label}\`)` : '## Assistant';
+    return station ? `${base} — ${station}` : base;
+  }
   if (role === MessageRole.SYSTEM) return '## System';
   if (role === MessageRole.TOOL) return '## Tool';
   return `## ${role}`;
@@ -186,12 +192,42 @@ export function formatToolOutputAsZedMarkdown(output: unknown, toolName?: string
   return `${fence}json\n${json}\n${fence}`;
 }
 
-export function formatToolCallAsZedMarkdown(input: { name: string; status: ZedToolCallStatus; output?: unknown }): string {
+function hasMeaningfulToolInput(input: unknown): boolean {
+  if (input === undefined || input === null) return false;
+  if (typeof input === 'string') return input.trim().length > 0;
+  if (Array.isArray(input)) return input.length > 0;
+  if (typeof input === 'object') return Object.keys(input as Record<string, unknown>).length > 0;
+  return true;
+}
+
+function formatToolInputAsZedMarkdown(input: unknown): string {
+  if (!hasMeaningfulToolInput(input)) return '';
+  if (typeof input === 'string') {
+    const trimmed = input.trimEnd();
+    const fence = safeMarkdownFence(trimmed);
+    return `Input:\n${fence}\n${trimmed}\n${fence}`;
+  }
+  const json = JSON.stringify(input, null, 2);
+  if (!json) return '';
+  const fence = safeMarkdownFence(json);
+  return `Input:\n${fence}json\n${json}\n${fence}`;
+}
+
+export function formatToolCallAsZedMarkdown(input: { name: string; status: ZedToolCallStatus; input?: unknown; output?: unknown }): string {
   const safeName = input.name.replaceAll('\n', ' ').trim() || 'tool';
   const header = `**Tool Call: ${safeName}**\nStatus: ${input.status}`;
+  const renderedInput = formatToolInputAsZedMarkdown(input.input);
   const renderedOutput = formatToolOutputAsZedMarkdown(input.output, safeName);
-  if (!renderedOutput) return header;
-  return `${header}\n\n${renderedOutput}`;
+  const sections = [header];
+  if (renderedInput) sections.push(renderedInput);
+  if (renderedOutput) {
+    if (renderedInput && !renderedOutput.startsWith('Terminal:') && !renderedOutput.startsWith('Diff:')) {
+      sections.push(`Output:\n${renderedOutput}`);
+    } else {
+      sections.push(renderedOutput);
+    }
+  }
+  return sections.join('\n\n');
 }
 
 function statusForUnresolvedToolCall(lifecycle?: string | null): ZedToolCallStatus {
@@ -209,7 +245,7 @@ function extractPlainContentText(content: string | Array<Record<string, unknown>
     } else if (part.type === 'reasoning' && typeof part.text === 'string' && part.text.trim()) {
       blocks.push(`<thinking>\n${part.text.trimEnd()}\n</thinking>`);
     } else if (part.type === 'tool-call' && typeof part.toolName === 'string') {
-      blocks.push(formatToolCallAsZedMarkdown({ name: part.toolName, status: 'Completed' }));
+      blocks.push(formatToolCallAsZedMarkdown({ name: part.toolName, status: 'Completed', input: part.input ?? part.args }));
     } else if (part.type === 'tool-result' && typeof part.toolName === 'string') {
       blocks.push(formatToolCallAsZedMarkdown({ name: part.toolName, status: 'Completed', output: part.output }));
     } else if (part.type === 'tool-error' && typeof part.toolName === 'string') {
@@ -233,6 +269,7 @@ export function formatAssistantBodyAsZedMarkdown(input: {
   interface ToolEntry {
     name: string;
     status: ZedToolCallStatus;
+    input?: unknown;
     output?: unknown;
     emitted: boolean;
   }
@@ -243,13 +280,16 @@ export function formatAssistantBodyAsZedMarkdown(input: {
     if (part.type === 'tool-call') {
       const id = typeof part.toolCallId === 'string' && part.toolCallId ? part.toolCallId : `__anon_${++syntheticToolCounter}`;
       const name = typeof part.toolName === 'string' && part.toolName.trim() ? part.toolName.trim() : 'tool';
+      const callInput = part.input ?? part.args;
       const existing = toolById.get(id);
       if (existing) {
         existing.name = name;
+        if (hasMeaningfulToolInput(callInput)) existing.input = callInput;
       } else {
         toolById.set(id, {
           name,
           status: statusForUnresolvedToolCall(input.lifecycle),
+          ...(hasMeaningfulToolInput(callInput) ? { input: callInput } : {}),
           emitted: false,
         });
       }
@@ -339,7 +379,7 @@ export function formatAssistantBodyAsZedMarkdown(input: {
       const entry = toolById.get(id);
       if (entry && !entry.emitted) {
         entry.emitted = true;
-        blocks.push(formatToolCallAsZedMarkdown({ name: entry.name, status: entry.status, output: entry.output }));
+        blocks.push(formatToolCallAsZedMarkdown({ name: entry.name, status: entry.status, input: entry.input, output: entry.output }));
         afterToolCall = true;
       }
       continue;
@@ -386,7 +426,8 @@ export function formatMessageBodyAsZedMarkdown(message: ZedMessageFormatInput): 
 
 export function formatMessageAsZedMarkdown(message: ZedMessageFormatInput, options?: { includeAgentInHeading?: boolean }): string {
   const agentLabel = options?.includeAgentInHeading ? (message.agent ?? message.author ?? null) : null;
-  const heading = formatZedRoleHeading(message.role, agentLabel);
+  const stationLabel = options?.includeAgentInHeading ? (message.station ?? null) : null;
+  const heading = formatZedRoleHeading(message.role, agentLabel, stationLabel);
   const body = formatMessageBodyAsZedMarkdown(message);
   if (!body.trim()) return `${heading}\n\n`;
   return `${heading}\n\n${body.trimEnd()}\n\n`;
@@ -411,7 +452,7 @@ export function createZedJournalStreamFormatter(options: { role: string; lifecyc
   let emittedText = false;
   let needsSeparator = false;
   let afterToolCall = false;
-  const pendingTools = new Map<string, string>();
+  const pendingTools = new Map<string, { name: string; input?: unknown }>();
 
   const openHeader = (): string => `${formatZedRoleHeading(options.role)}\n\n`;
 
@@ -461,21 +502,22 @@ export function createZedJournalStreamFormatter(options: { role: string; lifecyc
     if (type === 'tool-call') {
       const id = typeof part.toolCallId === 'string' && part.toolCallId ? part.toolCallId : `anon_${pendingTools.size + 1}`;
       const name = typeof part.toolName === 'string' && part.toolName.trim() ? part.toolName.trim() : 'tool';
-      pendingTools.set(id, name);
+      const callInput = part.input ?? part.args;
+      pendingTools.set(id, { name, ...(hasMeaningfulToolInput(callInput) ? { input: callInput } : {}) });
       return '';
     }
 
     if (type === 'tool-result' || type === 'tool-output-available' || type === 'tool-error' || type === 'tool-output-error' || type === 'tool-output-denied') {
       out += closeThinking();
       const id = typeof part.toolCallId === 'string' ? part.toolCallId : '';
-      const storedName = id ? pendingTools.get(id) : undefined;
+      const stored = id ? pendingTools.get(id) : undefined;
       if (id) pendingTools.delete(id);
-      const name = (typeof part.toolName === 'string' && part.toolName.trim()) || storedName || 'tool';
+      const name = (typeof part.toolName === 'string' && part.toolName.trim()) || stored?.name || 'tool';
       const status: ZedToolCallStatus =
         type === 'tool-output-denied' ? 'Rejected' : type === 'tool-error' || type === 'tool-output-error' ? 'Failed' : 'Completed';
       const payload = type === 'tool-error' || type === 'tool-output-error' || type === 'tool-output-denied' ? (part.error ?? part.output) : part.output;
       if (emittedContent || needsSeparator) out += '\n\n';
-      out += formatToolCallAsZedMarkdown({ name, status, output: payload });
+      out += formatToolCallAsZedMarkdown({ name, status, input: stored?.input, output: payload });
       emittedContent = true;
       needsSeparator = true;
       afterToolCall = true;
@@ -488,9 +530,9 @@ export function createZedJournalStreamFormatter(options: { role: string; lifecyc
   const finish = (): string => {
     let out = closeThinking();
     const fallbackStatus = statusForUnresolvedToolCall(options.lifecycle);
-    for (const [, name] of pendingTools) {
+    for (const [, stored] of pendingTools) {
       if (emittedContent || needsSeparator) out += '\n\n';
-      out += formatToolCallAsZedMarkdown({ name, status: fallbackStatus });
+      out += formatToolCallAsZedMarkdown({ name: stored.name, status: fallbackStatus, input: stored.input });
       emittedContent = true;
       needsSeparator = true;
       afterToolCall = true;
@@ -515,6 +557,67 @@ export function createZedJournalStreamFormatter(options: { role: string; lifecyc
 // Parser: Pure Zed Markdown -> Structured Lilka messages & compactions
 // ---------------------------------------------------------------------------
 
+function parseToolBodyInputAndOutput(raw: string): { input: unknown; outputRaw: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { input: {}, outputRaw: '' };
+
+  const bodyLines = trimmed.split('\n');
+  if (bodyLines[0]?.trim() !== 'Input:') {
+    if (bodyLines[0]?.trim() === 'Output:' || bodyLines[0]?.trim() === 'Result:') {
+      return { input: {}, outputRaw: bodyLines.slice(1).join('\n').trim() };
+    }
+    return { input: {}, outputRaw: trimmed };
+  }
+
+  let localFence: FenceState | null = null;
+  let sawInputFence = false;
+  const inputLines: string[] = [];
+  let outputStartIdx = bodyLines.length;
+
+  for (let idx = 1; idx < bodyLines.length; idx += 1) {
+    const currentLine = bodyLines[idx]!;
+    const currentTrimmed = currentLine.trim();
+    const nextFence = updateFenceState(currentLine, localFence);
+    const wasInFence = localFence !== null;
+    localFence = nextFence;
+
+    if (wasInFence && localFence === null) {
+      sawInputFence = true;
+      inputLines.push(currentLine);
+      continue;
+    }
+    if (!wasInFence && localFence === null) {
+      if (
+        currentTrimmed === 'Output:' ||
+        currentTrimmed === 'Result:' ||
+        currentTrimmed.startsWith('Terminal:') ||
+        currentTrimmed.startsWith('Diff:') ||
+        currentTrimmed.startsWith('Error:')
+      ) {
+        outputStartIdx = idx;
+        break;
+      }
+      if (sawInputFence && currentTrimmed !== '') {
+        outputStartIdx = idx;
+        break;
+      }
+    }
+    inputLines.push(currentLine);
+  }
+
+  const parsedInput = parseToolOutputPayload(inputLines.join('\n').trim());
+  let remaining = bodyLines.slice(outputStartIdx).join('\n').trim();
+  if (remaining.startsWith('Output:\n')) remaining = remaining.slice('Output:\n'.length).trim();
+  else if (remaining === 'Output:') remaining = '';
+  else if (remaining.startsWith('Result:\n')) remaining = remaining.slice('Result:\n'.length).trim();
+  else if (remaining === 'Result:') remaining = '';
+
+  return {
+    input: parsedInput !== undefined ? parsedInput : {},
+    outputRaw: remaining,
+  };
+}
+
 function parseToolOutputPayload(raw: string): unknown {
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
@@ -525,6 +628,10 @@ function parseToolOutputPayload(raw: string): unknown {
     } catch {
       return trimmed;
     }
+  }
+  const plainFenceMatch = trimmed.match(/^(`{3,})\s*\n([\s\S]*?)\n\1\s*$/);
+  if (plainFenceMatch?.[2] !== undefined) {
+    return plainFenceMatch[2];
   }
   return trimmed;
 }
@@ -568,12 +675,12 @@ function parseAssistantBodyBlocks(
       }
     } else if (mode === 'tool') {
       const toolCallId = `zed_tc_${++toolCounter.count}`;
-      const outputRaw = buffer.join('\n').trim();
+      const { input: parsedToolInput, outputRaw } = parseToolBodyInputAndOutput(buffer.join('\n'));
       streamParts.push({
         type: 'tool-call',
         toolCallId,
         toolName: activeToolName,
-        input: {},
+        input: parsedToolInput,
       });
       if (isFailedToolStatus(activeToolStatus)) {
         streamParts.push({
@@ -623,6 +730,7 @@ function parseAssistantBodyBlocks(
         } else if (
           toolBlankAfterClosedFence &&
           !ZED_TOOL_CALL_HEADER_RE.test(trimmed) &&
+          !trimmed.startsWith('Input:') &&
           !trimmed.startsWith('Diff:') &&
           !trimmed.startsWith('Terminal:') &&
           !trimmed.startsWith('Output:') &&
@@ -697,7 +805,7 @@ export function parseZedThreadMarkdown(source: string): ParsedZedThread {
 
   type ActiveSection =
     | { kind: 'leading' }
-    | { kind: 'message'; role: MessageRole; author?: string | null; mergeableAssistant?: boolean; lines: string[] }
+    | { kind: 'message'; role: MessageRole; author?: string | null; station?: string | null; mergeableAssistant?: boolean; lines: string[] }
     | { kind: 'compaction'; status: string; lines: string[] };
 
   let section: ActiveSection = { kind: 'leading' };
@@ -740,7 +848,8 @@ export function parseZedThreadMarkdown(source: string): ParsedZedThread {
           Boolean(section.mergeableAssistant) &&
           lastFlushedWasAssistantAfterTool &&
           previous?.role === MessageRole.ASSISTANT &&
-          (section.author == null || (previous.author ?? null) === section.author);
+          (section.author == null || (previous.author ?? null) === section.author) &&
+          (section.station == null || (previous.station ?? null) === section.station);
 
         if (canMerge && previous) {
           const prevParts = previous.streamParts ?? (previous.content ? [{ type: 'text-delta', text: previous.content }] : []);
@@ -753,6 +862,7 @@ export function parseZedThreadMarkdown(source: string): ParsedZedThread {
             content: parsed.content,
             streamParts: parsed.streamParts,
             author: section.author ?? null,
+            ...(section.station ? { station: section.station } : {}),
           });
         }
 
@@ -804,7 +914,8 @@ export function parseZedThreadMarkdown(source: string): ParsedZedThread {
       if (assistantMatch) {
         flushSection();
         const rawAuthor = assistantMatch[1]?.trim().replace(/^`|`$/g, '') || null;
-        section = { kind: 'message', role: MessageRole.ASSISTANT, author: rawAuthor, mergeableAssistant: true, lines: [] };
+        const rawStation = assistantMatch[2]?.trim().replace(/^`|`$/g, '') || null;
+        section = { kind: 'message', role: MessageRole.ASSISTANT, author: rawAuthor, station: rawStation, mergeableAssistant: true, lines: [] };
         continue;
       }
 

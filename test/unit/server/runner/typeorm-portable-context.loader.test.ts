@@ -17,7 +17,7 @@ async function harnessArchive() {
   cleanup.push(root);
   const storeRoot = await mkdtemp(join(tmpdir(), 'lilka-runner-store-'));
   cleanup.push(storeRoot);
-  await mkdir(join(root, 'resources/agencies'), { recursive: true });
+  await mkdir(join(root, 'resources/lines'), { recursive: true });
   await mkdir(join(root, 'resources/agents'), { recursive: true });
   await writeFile(
     join(root, 'manifest.yaml'),
@@ -28,7 +28,7 @@ project:
 resources:
   agency:
     - id: incident
-      path: resources/agencies/incident.yaml
+      path: resources/lines/incident.yaml
   agent:
     - id: triage
       path: resources/agents/triage.yaml
@@ -42,7 +42,7 @@ systemPrompt: Analyze the alert
 `,
   );
   await writeFile(
-    join(root, 'resources/agencies/incident.yaml'),
+    join(root, 'resources/lines/incident.yaml'),
     `ref: agency:incident
 name: Incident
 description: incident agency

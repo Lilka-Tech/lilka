@@ -75,6 +75,14 @@ export type SubagentRole = 'team-leader' | 'worker';
 export type ToolSetBuildOptions = {
   /** Server-captured account assertion for this run; never supplied by the model. */
   memoryPrincipal?: string | null;
+  /** Active LLM model for the current turn (primary agent or subagent). */
+  activeModel?: import('./ai-provider.type').AiModelConfig | null;
+  /** Optional support/fast LLM model override for the current turn. */
+  supportModel?: import('./ai-provider.type').AiModelConfig | null;
+  /** Executing agent or subagent display name. */
+  agentName?: string | null;
+  /** Agnostic actor identity (identical surface for agent and subagent). */
+  actor?: import('@/shared/dotagents-sdk').DotAgentsActor | null;
   engineCapabilities?: import('./agent-harness-engine-capabilities').AgentHarnessEngineCapabilities;
   onCustomToolResolution?: (resolution: CustomToolResolution) => void;
   toolUseMode?: AgentCapabilityMode;

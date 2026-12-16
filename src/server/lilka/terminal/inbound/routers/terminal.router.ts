@@ -1,6 +1,7 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
 import type { WorkspaceSelection } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
+import { TerminalSessionService } from '../../domain/services/terminal-session.service';
 import { CreateTerminalSessionUseCase } from '../../domain/use-cases/create-terminal-session.use-case';
 import { DestroyTerminalSessionUseCase } from '../../domain/use-cases/destroy-terminal-session.use-case';
 import { ListTerminalSessionsUseCase } from '../../domain/use-cases/list-terminal-sessions.use-case';
@@ -13,7 +14,10 @@ import {
   TerminalDestroyInput,
   TerminalResizeInput,
   TerminalSessionListResponseSchema,
+  TerminalSessionProcessesInput,
+  TerminalSessionProcessesResponseSchema,
   TerminalSessionResponseSchema,
+  TerminalStopProcessInput,
   TerminalSubscribeInput,
   TerminalSuccessResponseSchema,
   TerminalWriteInput,
@@ -31,6 +35,7 @@ export class TerminalRouter {
     private readonly listTerminalSessionsUseCase: ListTerminalSessionsUseCase,
     private readonly subscribeTerminalOutputUseCase: SubscribeTerminalOutputUseCase,
     private readonly subscribeTerminalSessionsUseCase: SubscribeTerminalSessionsUseCase,
+    private readonly terminalSessionService: TerminalSessionService,
   ) {}
 
   @Query({ output: TerminalSessionListResponseSchema })
@@ -39,6 +44,17 @@ export class TerminalRouter {
     const sessions = this.listTerminalSessionsUseCase.execute();
     this.logger.debug(`completed count=${sessions.length}`);
     return sessions;
+  }
+
+  @Query({ input: TerminalSessionProcessesInput, output: TerminalSessionProcessesResponseSchema })
+  async listSessionProcesses(@Input() data: { sessionId: string }) {
+    return this.terminalSessionService.listSessionProcesses(data.sessionId);
+  }
+
+  @Mutation({ input: TerminalStopProcessInput, output: TerminalSuccessResponseSchema })
+  async stopSessionProcess(@Input() data: { sessionId: string; pid: number }) {
+    const success = await this.terminalSessionService.stopSessionProcess(data.sessionId, data.pid);
+    return { success };
   }
 
   @Mutation({ input: CreateTerminalInput, output: TerminalSessionResponseSchema })

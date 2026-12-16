@@ -1,27 +1,21 @@
-import { access, mkdir, readdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { access, copyFile, mkdir, readdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { DOTAGENTS_DIR, DOTAGENTS_LAYOUT, isValidDotAgentsSlug } from '@/server/shared/dotagents';
-import {
-  type DotAgentsToolDocument,
-  type DotAgentsToolPackDocument,
-  parseToolPackYaml,
-  parseToolYaml,
-  serializeToolPackYaml,
-  serializeToolYaml,
-} from '@/server/shared/dotagents/dotagents-tool.schema';
+import { DOTAGENTS_DIR, DOTAGENTS_LAYOUT, DotAgentsSdkSyncService, importDotAgentsModule, isValidDotAgentsSlug } from '@/server/shared/dotagents';
+import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
+import { type AnyDefinedTool, type DefinedToolPack, isDefinedTool, isDefinedToolPack } from '@/shared/dotagents-sdk';
 import { ProjectEntity } from '../../../projects/domain/entities/project.entity';
 import type { ToolDefinition } from '../../domain/types/tool.types';
 import { ToolRegistryAdapter } from '../../outbound/adapters/tool-registry.adapter';
 
 export type DotAgentsToolScope = 'user' | 'project';
+export type DotAgentsToolLinkKind = 'reexport' | 'extended' | 'local';
 
 export interface ScopedDotAgentsTool {
   slug: string;
-  packSlug: string | null;
+  packSlug: string;
   scope: DotAgentsToolScope;
   projectId: string | null;
   scopeRoot: string;
@@ -29,9 +23,11 @@ export interface ScopedDotAgentsTool {
   absolutePath: string;
   overridesGlobal: boolean;
   overriddenByProject: boolean;
+  linkKind: DotAgentsToolLinkKind;
+  linkedFrom: string | null;
   definition: Record<string, unknown>;
+  source: string;
   sourceFiles?: Record<string, string>;
-  yaml: string;
 }
 
 export interface ScopedDotAgentsToolPack {
@@ -42,7 +38,7 @@ export interface ScopedDotAgentsToolPack {
   relativePath: string;
   absolutePath: string;
   definition: Record<string, unknown>;
-  yaml: string;
+  source: string;
 }
 
 export interface ScopedDotAgentsTools {
@@ -50,43 +46,149 @@ export interface ScopedDotAgentsTools {
   packs: ScopedDotAgentsToolPack[];
 }
 
-const YAML_FILE = /\.(?:yaml|yml)$/i;
-const SOURCE_FILE = /\.(?:ts|mts|js|mjs|py|sh|md|json)$/i;
+const TS_FILE = /\.(?:ts|mts)$/i;
+const TEST_OR_TYPE_FILE = /(?:\.test|\.spec|\.d)\.(?:ts|mts)$/i;
+const AUX_SOURCE_FILE = /\.(?:ts|mts|js|mjs|md|json)$/i;
+const REEXPORT_PATTERN = /export\s+(?:\{\s*default(?:\s+as\s+\w+)?\s*\}|\*)\s+from\s+['"](@agents\/tools\/[^'"]+)['"]/;
+const EXTEND_IMPORT_PATTERN = /from\s+['"](@agents\/tools\/[^'"]+)['"]/;
+
+/**
+ * Clones the reference tools catalog from `~/.agents/tools/` physically into a
+ * project's `{projectAgentsRoot}/tools/` directory so `./.agents/tools/` is
+ * 100% self-contained and portable across other harnesses beyond Lilka.
+ */
+export async function cloneGlobalToolsDirectory(
+  userAgentsRoot: string,
+  projectAgentsRoot: string,
+  options: { overwriteExisting?: boolean } = {},
+): Promise<{ packs: number; files: number }> {
+  const sourceRoot = resolve(userAgentsRoot, DOTAGENTS_LAYOUT.toolsDir);
+  const targetRoot = resolve(projectAgentsRoot, DOTAGENTS_LAYOUT.toolsDir);
+  if (sourceRoot === targetRoot) return { packs: 0, files: 0 };
+
+  const packEntries = await readdir(sourceRoot, { withFileTypes: true }).catch(() => []);
+  let packs = 0;
+  let files = 0;
+
+  for (const entry of packEntries) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+    const srcPackDir = join(sourceRoot, entry.name);
+    const dstPackDir = join(targetRoot, entry.name);
+    const copied = await copyPackFiles(srcPackDir, dstPackDir, Boolean(options.overwriteExisting));
+    if (copied > 0) {
+      packs += 1;
+      files += copied;
+    }
+  }
+
+  return { packs, files };
+}
+
+async function copyPackFiles(srcDir: string, dstDir: string, overwriteExisting: boolean): Promise<number> {
+  const entries = await readdir(srcDir, { withFileTypes: true }).catch(() => []);
+  let copied = 0;
+  for (const entry of entries) {
+    if (entry.name.startsWith('.')) continue;
+    const srcPath = join(srcDir, entry.name);
+    const dstPath = join(dstDir, entry.name);
+    if (entry.isDirectory()) {
+      copied += await copyPackFiles(srcPath, dstPath, overwriteExisting);
+      continue;
+    }
+    if (!entry.isFile() || !AUX_SOURCE_FILE.test(entry.name) || TEST_OR_TYPE_FILE.test(entry.name)) continue;
+    if (!overwriteExisting) {
+      const exists = await access(dstPath)
+        .then(() => true)
+        .catch(() => false);
+      if (exists) continue;
+    }
+    await mkdir(dirname(dstPath), { recursive: true });
+    await copyFile(srcPath, dstPath);
+    copied += 1;
+  }
+  return copied;
+}
 
 /** `_name.ts` files are shared helpers for every tool in the pack. */
 function sourceFileBelongsTo(name: string, slug: string): boolean {
-  return name.startsWith('_') || name === slug || name.startsWith(`${slug}.`) || name.startsWith(`${slug}-`);
+  return name.startsWith('_') || name === `${slug}.ts` || name.startsWith(`${slug}.`) || name.startsWith(`${slug}-`);
+}
+
+function detectLinkMetadata(source: string): { linkKind: DotAgentsToolLinkKind; linkedFrom: string | null } {
+  const reexport = REEXPORT_PATTERN.exec(source);
+  if (reexport) return { linkKind: 'reexport', linkedFrom: reexport[1] };
+  const imported = EXTEND_IMPORT_PATTERN.exec(source);
+  if (imported) return { linkKind: 'extended', linkedFrom: imported[1] };
+  return { linkKind: 'local', linkedFrom: null };
+}
+
+function serializeToolMetadata(tool: AnyDefinedTool, packSlug: string): Record<string, unknown> {
+  return {
+    name: tool.name,
+    description: tool.description,
+    pack: packSlug,
+    version: tool.version,
+    tags: [...tool.tags],
+    readOnly: tool.readOnly,
+    requiresApproval: tool.requiresApproval,
+    directExpose: tool.directExpose,
+    runtime: tool.runtime,
+    ...(tool.timeoutMs !== undefined ? { timeoutMs: tool.timeoutMs } : {}),
+    ...(tool.maxOutputBytes !== undefined ? { maxOutputBytes: tool.maxOutputBytes } : {}),
+    ...(tool.env.length > 0 ? { env: [...tool.env] } : {}),
+    capabilities: [...tool.capabilities],
+    parameters: tool.parametersJsonSchema,
+  };
+}
+
+function serializePackMetadata(pack: DefinedToolPack, slug: string): Record<string, unknown> {
+  return {
+    name: pack.name,
+    slug,
+    description: pack.description,
+    version: pack.version,
+    icon: pack.icon,
+    tags: [...pack.tags],
+    toolNames: pack.tools.map((tool) => tool.name),
+  };
 }
 
 /**
- * Shareable TypeScript mirror of a native tool: its parameter contract and the
- * function that executes it. Written next to the YAML in the user's `.agents`.
+ * Generates a clean TypeScript `defineTool(...)` mirror for a native tool when
+ * restoring default packs.
  */
 export function nativeToolSource(tool: ToolDefinition): string {
-  const parameters = JSON.stringify(tool.parametersSchema ?? { type: 'object', properties: {} }, null, 2);
-  const description = tool.description.replace(/\s+/g, ' ').replace(/\*\//g, '* /').trim();
-  const lines = [
-    '/**',
-    ` * Lilka native tool: ${tool.name}`,
-    ` * ${description}`,
-    ` * Group: ${tool.group}${tool.readOnly ? ' · read-only' : ''}`,
-    ...(tool.executeIn ? [` * Executed in the ${tool.executeIn} runtime.`] : []),
-    ' *',
-    ' * Shareable mirror of the server-side implementation. Keep parameters in sync with the YAML manifest.',
-    ' */',
-    `export const parameters = ${parameters} as const;`,
-    '',
-  ];
-  lines.push(`export const execute = ${tool.execute!.toString()};`, '');
-  return lines.join('\n');
+  const description = JSON.stringify(tool.description);
+  const name = JSON.stringify(tool.name);
+  const pack = JSON.stringify(tool.group);
+  return `import { defineTool, z } from '@dotagents/sdk';
+
+export default defineTool({
+  name: ${name},
+  description: ${description},
+  pack: ${pack},
+  readOnly: ${Boolean(tool.readOnly)},
+  runtime: 'in-process',
+  input: z.record(z.string(), z.unknown()),
+  async execute(input, ctx) {
+    ctx.log.debug('Executing native tool ${tool.name}', { actor: ctx.actor.name });
+    return { tool: ${name}, input };
+  },
+});
+`;
 }
 
-/** Filesystem source of truth for `.agents/tools` in the user and project scopes. */
+/**
+ * TS-first filesystem source of truth for `.agents/tools/` in both the global
+ * user catalog (`~/.agents/tools/`) and project workspaces (`{project}/.agents/tools/`).
+ * Legacy YAML manifests are intentionally not loaded.
+ */
 @Injectable()
 export class DotAgentsToolFilesService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly registry: ToolRegistryAdapter,
+    @Optional() private readonly sdkSync?: DotAgentsSdkSyncService,
   ) {}
 
   async list(projectId: string | null): Promise<ScopedDotAgentsTools> {
@@ -104,113 +206,189 @@ export class DotAgentsToolFilesService {
     return { tools, packs: [...user.packs, ...project.packs] };
   }
 
-  async saveTool(input: {
+  /** Lists all tools and packs in the global `~/.agents/tools/` catalog. */
+  async listGlobalCatalog(): Promise<ScopedDotAgentsTools> {
+    return this.scan(this.userRoot(), 'user', null);
+  }
+
+  /** Lists only the tools and packs explicitly linked or authored in a project's `.agents/tools/`. */
+  async listProjectTools(projectId: string): Promise<ScopedDotAgentsTools> {
+    const projectRoot = await this.projectRoot(projectId);
+    if (!projectRoot) return { tools: [], packs: [] };
+    return this.scan(projectRoot, 'project', projectId);
+  }
+
+  /**
+   * Clones a reference tool from `~/.agents/tools/{pack}/{slug}.ts` (along with
+   * its helper files and pack index when absent) physically into
+   * `{project}/.agents/tools/{localPack}/{localSlug}.ts` so the project's
+   * `.agents/tools/` remains self-contained and portable for other harnesses.
+   */
+  async linkGlobalTool(input: {
+    projectId: string;
+    globalPackSlug: string;
+    globalToolSlug: string;
+    localSlug?: string;
+    localPackSlug?: string;
+  }): Promise<ScopedDotAgentsTool> {
+    this.assertSlug(input.globalToolSlug, 'tool');
+    this.assertGroupSlug(input.globalPackSlug);
+    const localSlug = input.localSlug?.trim() || input.globalToolSlug;
+    this.assertSlug(localSlug, 'tool');
+    const localPackSlug = (input.localPackSlug?.trim() || input.globalPackSlug).trim();
+    this.assertGroupSlug(localPackSlug);
+
+    const globalPackDir = join(this.userRoot(), DOTAGENTS_LAYOUT.toolsDir, input.globalPackSlug);
+    const globalPath = join(globalPackDir, `${input.globalToolSlug}.ts`);
+    if (!(await this.exists(globalPath))) {
+      throw new NotFoundException(`GLOBAL_TOOL_NOT_FOUND:${input.globalPackSlug}/${input.globalToolSlug}`);
+    }
+
+    const source = await readFile(globalPath, 'utf8');
+    const extraFiles = await this.readSourceFiles(globalPackDir, input.globalToolSlug);
+    if (extraFiles) {
+      delete extraFiles[`${input.globalToolSlug}.ts`];
+    }
+
+    const projectRoot = await this.rootFor('project', input.projectId);
+    const localPackDir = join(projectRoot, DOTAGENTS_LAYOUT.toolsDir, localPackSlug);
+    const globalIndexPath = join(globalPackDir, 'index.ts');
+    const localIndexPath = join(localPackDir, 'index.ts');
+    if ((await this.exists(globalIndexPath)) && !(await this.exists(localIndexPath))) {
+      const indexSource = await readFile(globalIndexPath, 'utf8');
+      await this.writeAtomically(localIndexPath, indexSource);
+    }
+
+    return this.saveToolSource({
+      scope: 'project',
+      projectId: input.projectId,
+      packSlug: localPackSlug,
+      slug: localSlug,
+      source,
+      extraFiles,
+    });
+  }
+
+  /**
+   * Clones an entire reference tool pack from `~/.agents/tools/{packSlug}/`
+   * physically into `{project}/.agents/tools/{packSlug}/` (copying `index.ts`,
+   * every tool module, and all helper files) so `./.agents/tools/` is fully
+   * standalone and usable by external harnesses.
+   */
+  async linkGlobalPack(input: { projectId: string; packSlug: string }): Promise<ScopedDotAgentsToolPack> {
+    this.assertSlug(input.packSlug, 'pack');
+    const globalPackDir = join(this.userRoot(), DOTAGENTS_LAYOUT.toolsDir, input.packSlug);
+    const globalPackIndex = join(globalPackDir, 'index.ts');
+    if (!(await this.exists(globalPackIndex))) {
+      throw new NotFoundException(`GLOBAL_TOOL_PACK_NOT_FOUND:${input.packSlug}`);
+    }
+    const projectRoot = await this.rootFor('project', input.projectId);
+    await this.sdkSync?.ensureProjectTsconfig(projectRoot, this.userRoot());
+    const targetPackDir = join(projectRoot, DOTAGENTS_LAYOUT.toolsDir, input.packSlug);
+    await copyPackFiles(globalPackDir, targetPackDir, true);
+    const inspected = await this.readPack(join(targetPackDir, 'index.ts'), projectRoot, 'project', input.projectId, input.packSlug);
+    if (!inspected) {
+      throw new BadRequestException(`INVALID_DOTAGENTS_TOOL_PACK:${input.packSlug}/index.ts must export default defineToolPack(...)`);
+    }
+    return inspected;
+  }
+
+  /**
+   * Clones all reference tool packs from `~/.agents/tools/` into the active
+   * project's `.agents/tools/` directory.
+   */
+  async cloneAllGlobalToolsToProject(input: { projectId: string; overwriteExisting?: boolean }): Promise<{ packs: number; files: number }> {
+    const projectRoot = await this.rootFor('project', input.projectId);
+    await this.sdkSync?.ensureProjectTsconfig(projectRoot, this.userRoot());
+    return cloneGlobalToolsDirectory(this.userRoot(), projectRoot, { overwriteExisting: input.overwriteExisting });
+  }
+
+  /**
+   * Validates and writes a self-contained TS tool (`defineTool(...)` or re-export)
+   * atomically to `.agents/tools/`.
+   */
+  async saveToolSource(input: {
     scope: DotAgentsToolScope;
     projectId: string | null;
-    packSlug: string | null;
+    packSlug: string;
     slug: string;
-    definition: Record<string, unknown>;
-    sourceFiles?: Record<string, string>;
+    source: string;
+    extraFiles?: Record<string, string>;
     removeSourceFiles?: string[];
   }): Promise<ScopedDotAgentsTool> {
     this.assertSlug(input.slug, 'tool');
-    if (input.packSlug) this.assertSlug(input.packSlug, 'pack');
+    this.assertGroupSlug(input.packSlug);
     const root = await this.rootFor(input.scope, input.projectId);
-    const toolsDirectory = join(root, DOTAGENTS_LAYOUT.toolsDir);
-    const directory = input.packSlug ? join(toolsDirectory, input.packSlug) : toolsDirectory;
+    if (input.scope === 'project') {
+      await this.sdkSync?.ensureProjectTsconfig(root, this.userRoot());
+    } else {
+      await this.sdkSync?.syncUserSdk(root);
+    }
+
+    const directory = join(root, DOTAGENTS_LAYOUT.toolsDir, input.packSlug);
     await mkdir(directory, { recursive: true });
-    if (input.packSlug) await this.ensurePack(directory, input.packSlug);
+    await this.writeSourceFiles(directory, input.slug, input.extraFiles, input.removeSourceFiles);
 
-    const parsed = parseToolYaml(
-      serializeToolYaml({
-        ...(input.definition as DotAgentsToolDocument),
-        schema: 1,
-        name: String(input.definition.name ?? input.slug),
-        description: String(input.definition.description ?? `Tool ${input.slug}`),
-        ...(input.packSlug ? { pack: input.packSlug } : {}),
-      }),
-    );
-    const absolutePath = join(directory, `${input.slug}.yaml`);
-    await this.writeAtomically(absolutePath, serializeToolYaml(parsed));
-    await this.writeSourceFiles(directory, input.slug, input.sourceFiles, input.removeSourceFiles);
-    return {
-      slug: input.slug,
-      packSlug: input.packSlug,
-      scope: input.scope,
-      projectId: input.scope === 'project' ? input.projectId : null,
-      scopeRoot: root,
-      relativePath: join(DOTAGENTS_DIR, DOTAGENTS_LAYOUT.toolsDir, input.packSlug ?? '', `${input.slug}.yaml`),
-      absolutePath,
-      overridesGlobal: false,
-      overriddenByProject: false,
-      definition: parsed as unknown as Record<string, unknown>,
-      yaml: await readFile(absolutePath, 'utf8'),
-      ...(input.sourceFiles ? { sourceFiles: input.sourceFiles } : {}),
-    };
-  }
+    const absolutePath = join(directory, `${input.slug}.ts`);
+    const previous = await readFile(absolutePath, 'utf8').catch(() => null);
+    await this.writeAtomically(absolutePath, input.source);
 
-  /** Source files belong to the tool whose slug prefixes their names. */
-  private assertSourceFileName(name: string, slug?: string): void {
-    if (basename(name) !== name || !SOURCE_FILE.test(name) || (slug && !sourceFileBelongsTo(name, slug)))
-      throw new BadRequestException(`INVALID_SOURCE_FILE:${name}`);
-  }
-
-  private async writeSourceFiles(directory: string, slug: string, sourceFiles?: Record<string, string>, removeSourceFiles?: string[]): Promise<void> {
-    for (const [name, content] of Object.entries(sourceFiles ?? {})) {
-      this.assertSourceFileName(name, slug);
-      await this.writeAtomically(join(directory, name), content);
-    }
-    for (const name of removeSourceFiles ?? []) {
-      this.assertSourceFileName(name);
-      await unlink(join(directory, name)).catch(() => undefined);
+    try {
+      const inspected = await this.readTool(absolutePath, root, input.scope, input.projectId, input.packSlug);
+      if (!inspected) {
+        throw new BadRequestException(`INVALID_DOTAGENTS_TOOL_MODULE:${input.slug}.ts must export default defineTool(...)`);
+      }
+      return inspected;
+    } catch (error) {
+      if (previous !== null) await this.writeAtomically(absolutePath, previous);
+      else await unlink(absolutePath).catch(() => undefined);
+      throw error instanceof BadRequestException
+        ? error
+        : new BadRequestException(`INVALID_DOTAGENTS_TOOL_MODULE:${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
-  async deleteTool(input: { scope: DotAgentsToolScope; projectId: string | null; packSlug: string | null; slug: string }): Promise<void> {
-    this.assertSlug(input.slug, 'tool');
+  async savePackSource(input: { scope: DotAgentsToolScope; projectId: string | null; slug: string; source: string }): Promise<ScopedDotAgentsToolPack> {
+    this.assertSlug(input.slug, 'pack');
     const root = await this.rootFor(input.scope, input.projectId);
-    const directory = input.packSlug ? join(root, DOTAGENTS_LAYOUT.toolsDir, input.packSlug) : join(root, DOTAGENTS_LAYOUT.toolsDir);
-    const path = join(directory, `${input.slug}.yaml`);
+    if (input.scope === 'project') {
+      await this.sdkSync?.ensureProjectTsconfig(root, this.userRoot());
+    }
+    const directory = join(root, DOTAGENTS_LAYOUT.toolsDir, input.slug);
+    await mkdir(directory, { recursive: true });
+    const absolutePath = join(directory, 'index.ts');
+    const previous = await readFile(absolutePath, 'utf8').catch(() => null);
+    await this.writeAtomically(absolutePath, input.source);
+
+    try {
+      const inspected = await this.readPack(absolutePath, root, input.scope, input.projectId, input.slug);
+      if (!inspected) {
+        throw new BadRequestException(`INVALID_DOTAGENTS_TOOL_PACK:${input.slug}/index.ts must export default defineToolPack(...)`);
+      }
+      return inspected;
+    } catch (error) {
+      if (previous !== null) await this.writeAtomically(absolutePath, previous);
+      else await unlink(absolutePath).catch(() => undefined);
+      throw error instanceof BadRequestException
+        ? error
+        : new BadRequestException(`INVALID_DOTAGENTS_TOOL_PACK:${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  async deleteTool(input: { scope: DotAgentsToolScope; projectId: string | null; packSlug: string; slug: string }): Promise<void> {
+    this.assertSlug(input.slug, 'tool');
+    this.assertGroupSlug(input.packSlug);
+    const root = await this.rootFor(input.scope, input.projectId);
+    const directory = join(root, DOTAGENTS_LAYOUT.toolsDir, input.packSlug);
+    const path = join(directory, `${input.slug}.ts`);
     await unlink(path).catch(() => {
       throw new NotFoundException(`TOOL_NOT_FOUND:${input.slug}`);
     });
-    // The YAML owns its sibling sources; leaving them behind would surface as
-    // orphans when the same slug is seeded into another pack.
     for (const name of await readdir(directory).catch(() => [] as string[])) {
-      if (SOURCE_FILE.test(name) && sourceFileBelongsTo(name, input.slug)) await unlink(join(directory, name)).catch(() => undefined);
+      if (AUX_SOURCE_FILE.test(name) && !name.startsWith('_') && sourceFileBelongsTo(name, input.slug)) {
+        await unlink(join(directory, name)).catch(() => undefined);
+      }
     }
-  }
-
-  async savePack(input: {
-    scope: DotAgentsToolScope;
-    projectId: string | null;
-    slug: string;
-    definition: Record<string, unknown>;
-  }): Promise<ScopedDotAgentsToolPack> {
-    this.assertSlug(input.slug, 'pack');
-    const root = await this.rootFor(input.scope, input.projectId);
-    const directory = join(root, DOTAGENTS_LAYOUT.toolsDir, input.slug);
-    await mkdir(directory, { recursive: true });
-    const parsed = parseToolPackYaml(
-      serializeToolPackYaml({
-        ...(input.definition as DotAgentsToolPackDocument),
-        schema: 1,
-        name: String(input.definition.name ?? input.slug),
-        slug: input.slug,
-      }),
-    );
-    const absolutePath = join(directory, DOTAGENTS_LAYOUT.toolPackFile);
-    await this.writeAtomically(absolutePath, serializeToolPackYaml(parsed));
-    return {
-      slug: input.slug,
-      scope: input.scope,
-      projectId: input.scope === 'project' ? input.projectId : null,
-      scopeRoot: root,
-      relativePath: join(DOTAGENTS_DIR, DOTAGENTS_LAYOUT.toolsDir, input.slug, DOTAGENTS_LAYOUT.toolPackFile),
-      absolutePath,
-      definition: parsed as unknown as Record<string, unknown>,
-      yaml: await readFile(absolutePath, 'utf8'),
-    };
   }
 
   async deletePack(input: { scope: DotAgentsToolScope; projectId: string | null; slug: string }): Promise<void> {
@@ -233,6 +411,13 @@ export class DotAgentsToolFilesService {
   }
 
   async installOfficialPack(input: { packSlug: string; scope: DotAgentsToolScope; projectId: string | null }): Promise<{ installed: boolean }> {
+    if (input.scope === 'project' && input.projectId) {
+      const globalPackIndex = join(this.userRoot(), DOTAGENTS_LAYOUT.toolsDir, input.packSlug, 'index.ts');
+      if (await this.exists(globalPackIndex)) {
+        await this.linkGlobalPack({ projectId: input.projectId, packSlug: input.packSlug });
+        return { installed: true };
+      }
+    }
     const entry = this.registryGroups().find(({ group }) => group === input.packSlug);
     if (!entry) throw new NotFoundException(`PACK_NOT_FOUND:${input.packSlug}`);
     const root = await this.rootFor(input.scope, input.projectId);
@@ -259,72 +444,24 @@ export class DotAgentsToolFilesService {
   private async writeDefaultPack(root: string, group: string, tools: ToolDefinition[], overwriteExisting: boolean): Promise<number> {
     const directory = join(root, DOTAGENTS_LAYOUT.toolsDir, group);
     await mkdir(directory, { recursive: true });
-    await this.ensurePackManifest(directory, group, tools.length, overwriteExisting);
     let written = 0;
+    const slugs: string[] = [];
     for (const tool of tools) {
-      if (await this.writeToolFiles(directory, group, tool, overwriteExisting)) written += 1;
+      slugs.push(tool.name);
+      const filePath = join(directory, `${tool.name}.ts`);
+      if (overwriteExisting || !(await this.exists(filePath))) {
+        await this.writeAtomically(filePath, nativeToolSource(tool));
+        written += 1;
+      }
+    }
+    const packPath = join(directory, 'index.ts');
+    if (overwriteExisting || !(await this.exists(packPath))) {
+      const imports = slugs.map((slug, idx) => `import tool_${idx} from './${slug}';`).join('\n');
+      const refs = slugs.map((_, idx) => `tool_${idx}`).join(', ');
+      const barrel = `import { defineToolPack } from '@dotagents/sdk';\n${imports}\n\nexport default defineToolPack({\n  name: ${JSON.stringify(group)},\n  description: ${JSON.stringify(`${tools.length} built-in ${group} tools`)},\n  tools: [${refs}],\n});\n`;
+      await this.writeAtomically(packPath, barrel);
     }
     return written;
-  }
-
-  private async ensurePackManifest(directory: string, group: string, toolCount: number, overwriteExisting: boolean): Promise<void> {
-    const packPath = join(directory, DOTAGENTS_LAYOUT.toolPackFile);
-    if (!overwriteExisting && (await this.exists(packPath))) return;
-    const pack = parseToolPackYaml(
-      serializeToolPackYaml({
-        schema: 1,
-        name: group,
-        slug: group,
-        description: `${toolCount} built-in ${group} tools`,
-        icon: 'wrench',
-        version: '1.0.0',
-        tags: [],
-        enabled: true,
-        status: 'ready',
-      }),
-    );
-    await this.writeAtomically(packPath, serializeToolPackYaml(pack));
-  }
-
-  /** Writes the YAML manifest and, when it exists, the TS mirror. Returns whether the YAML was written. */
-  private async writeToolFiles(directory: string, group: string, tool: ToolDefinition, overwriteExisting: boolean): Promise<boolean> {
-    const parametersSchema = tool.parametersSchema ?? { type: 'object', properties: {} };
-    const path = join(directory, `${tool.name}.yaml`);
-    let written = false;
-    if (overwriteExisting || !(await this.exists(path))) {
-      const document = parseToolYaml(
-        serializeToolYaml({
-          schema: 1,
-          kind: 'builtin',
-          name: tool.name,
-          description: tool.description,
-          handler: tool.name,
-          pack: group,
-          enabled: true,
-          tags: [],
-          version: '1.0.0',
-          requires_approval: false,
-          status: 'ready',
-          input_schema: parametersSchema,
-          parameters: parametersSchema,
-        }),
-      );
-      await this.writeAtomically(path, serializeToolYaml(document));
-      written = true;
-    }
-    // The executable function is mirrored next to the YAML so the tool code is
-    // shareable between projects. Tools without an inline executor stay
-    // YAML-only instead of shipping a stub that only throws.
-    if (!tool.execute) return written;
-    const sourcePath = join(directory, `${tool.name}.ts`);
-    if (overwriteExisting || !(await this.exists(sourcePath))) await this.writeAtomically(sourcePath, nativeToolSource(tool));
-    return written;
-  }
-
-  private exists(path: string): Promise<boolean> {
-    return access(path)
-      .then(() => true)
-      .catch(() => false);
   }
 
   private async scan(root: string, scope: DotAgentsToolScope, projectId: string | null): Promise<ScopedDotAgentsTools> {
@@ -333,36 +470,78 @@ export class DotAgentsToolFilesService {
     const tools: ScopedDotAgentsTool[] = [];
     const packs: ScopedDotAgentsToolPack[] = [];
     for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
-      if (entry.name.startsWith('.') || entry.name === DOTAGENTS_LAYOUT.toolsDir) continue;
+      if (entry.name.startsWith('.') || entry.name.startsWith('_')) continue;
       const absolutePath = join(toolsDirectory, entry.name);
       if (entry.isDirectory()) {
-        const packPath = join(absolutePath, DOTAGENTS_LAYOUT.toolPackFile);
-        const packYaml = await readFile(packPath, 'utf8').catch(() => null);
-        if (packYaml) {
-          const definition = parseToolPackYaml(packYaml);
-          packs.push({
-            slug: definition.slug ?? entry.name,
-            scope,
-            projectId,
-            scopeRoot: root,
-            relativePath: join(DOTAGENTS_DIR, DOTAGENTS_LAYOUT.toolsDir, entry.name, DOTAGENTS_LAYOUT.toolPackFile),
-            absolutePath: packPath,
-            definition: definition as unknown as Record<string, unknown>,
-            yaml: packYaml,
-          });
+        const packIndex = join(absolutePath, 'index.ts');
+        if (await this.exists(packIndex)) {
+          const pack = await this.readPack(packIndex, root, scope, projectId, entry.name);
+          if (pack) {
+            packs.push(pack);
+            // If this pack index re-exports a whole global pack without sibling files, expose its tools too
+            const dirEntries = await readdir(absolutePath, { withFileTypes: true }).catch(() => []);
+            const siblingToolFiles = dirEntries.filter(
+              (f) => f.isFile() && TS_FILE.test(f.name) && !TEST_OR_TYPE_FILE.test(f.name) && !f.name.startsWith('_') && f.name !== 'index.ts',
+            );
+            if (siblingToolFiles.length === 0) {
+              const packMod = await importDotAgentsModule<{ default?: unknown }>(packIndex).catch(() => null);
+              if (packMod && isDefinedToolPack(packMod.default)) {
+                const { linkKind, linkedFrom } = detectLinkMetadata(pack.source);
+                for (const tool of packMod.default.tools) {
+                  tools.push({
+                    slug: tool.name,
+                    packSlug: entry.name,
+                    scope,
+                    projectId,
+                    scopeRoot: root,
+                    relativePath: join(DOTAGENTS_DIR, DOTAGENTS_LAYOUT.toolsDir, entry.name, 'index.ts'),
+                    absolutePath: packIndex,
+                    overridesGlobal: false,
+                    overriddenByProject: false,
+                    linkKind,
+                    linkedFrom,
+                    definition: serializeToolMetadata(tool, entry.name),
+                    source: pack.source,
+                  });
+                }
+              }
+            }
+          }
         }
-        for (const file of await readdir(absolutePath, { withFileTypes: true }).catch(() => [])) {
-          if (!file.isFile() || !YAML_FILE.test(file.name) || file.name === DOTAGENTS_LAYOUT.toolPackFile) continue;
+        for (const file of (await readdir(absolutePath, { withFileTypes: true }).catch(() => [])).sort((a, b) => a.name.localeCompare(b.name))) {
+          if (!file.isFile() || !TS_FILE.test(file.name) || TEST_OR_TYPE_FILE.test(file.name) || file.name.startsWith('_') || file.name === 'index.ts') {
+            continue;
+          }
           const tool = await this.readTool(join(absolutePath, file.name), root, scope, projectId, entry.name);
           if (tool) tools.push(tool);
         }
-        continue;
       }
-      if (!entry.isFile() || !YAML_FILE.test(entry.name)) continue;
-      const tool = await this.readTool(absolutePath, root, scope, projectId, null);
-      if (tool) tools.push(tool);
+      // Loose root `.agents/tools/*.ts` files are ignored: every tool must live inside a group folder.
     }
     return { tools, packs };
+  }
+
+  private async readPack(
+    absolutePath: string,
+    root: string,
+    scope: DotAgentsToolScope,
+    projectId: string | null,
+    slug: string,
+  ): Promise<ScopedDotAgentsToolPack | null> {
+    const source = await readFile(absolutePath, 'utf8').catch(() => null);
+    if (!source) return null;
+    const mod = await importDotAgentsModule<{ default?: unknown }>(absolutePath).catch(() => null);
+    if (!mod || !isDefinedToolPack(mod.default)) return null;
+    return {
+      slug,
+      scope,
+      projectId,
+      scopeRoot: root,
+      relativePath: join(DOTAGENTS_DIR, DOTAGENTS_LAYOUT.toolsDir, slug, 'index.ts'),
+      absolutePath,
+      definition: serializePackMetadata(mod.default, slug),
+      source,
+    };
   }
 
   private async readTool(
@@ -370,58 +549,66 @@ export class DotAgentsToolFilesService {
     root: string,
     scope: DotAgentsToolScope,
     projectId: string | null,
-    packSlug: string | null,
+    packSlug: string,
   ): Promise<ScopedDotAgentsTool | null> {
-    const yaml = await readFile(absolutePath, 'utf8').catch(() => null);
-    if (!yaml) return null;
-    const parsed = parseToolYaml(yaml);
-    const slug = basename(absolutePath).replace(YAML_FILE, '');
+    const source = await readFile(absolutePath, 'utf8').catch(() => null);
+    if (!source) return null;
+    const mod = await importDotAgentsModule<{ default?: unknown }>(absolutePath).catch(() => null);
+    if (!mod || !isDefinedTool(mod.default)) return null;
+    const defined = mod.default;
+    const slug = basename(absolutePath).replace(TS_FILE, '');
+    const { linkKind, linkedFrom } = detectLinkMetadata(source);
     const sourceFiles = await this.readSourceFiles(dirname(absolutePath), slug);
     return {
       slug,
-      packSlug: packSlug ?? parsed.pack ?? null,
+      packSlug,
       scope,
       projectId,
       scopeRoot: root,
-      relativePath: join(DOTAGENTS_DIR, DOTAGENTS_LAYOUT.toolsDir, packSlug ?? '', basename(absolutePath)),
+      relativePath: join(DOTAGENTS_DIR, DOTAGENTS_LAYOUT.toolsDir, packSlug, basename(absolutePath)),
       absolutePath,
       overridesGlobal: false,
       overriddenByProject: false,
-      definition: parsed as unknown as Record<string, unknown>,
+      linkKind,
+      linkedFrom,
+      definition: serializeToolMetadata(defined, packSlug),
+      source,
       ...(sourceFiles ? { sourceFiles } : {}),
-      yaml,
     };
   }
 
-  /**
-   * Sibling implementation files (e.g. the TS function behind a tool) shown next
-   * to the YAML. Only files owned by this tool are returned: `{slug}.ts`,
-   * `{slug}.test.ts`, `{slug}-helper.py`, ... so tools sharing a pack directory
-   * never display each other's code.
-   */
   private async readSourceFiles(directory: string, slug: string): Promise<Record<string, string> | undefined> {
     const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
     const files: Record<string, string> = {};
     for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
-      if (!entry.isFile() || !SOURCE_FILE.test(entry.name) || !sourceFileBelongsTo(entry.name, slug)) continue;
+      if (!entry.isFile() || !AUX_SOURCE_FILE.test(entry.name) || !sourceFileBelongsTo(entry.name, slug)) continue;
       const content = await readFile(join(directory, entry.name), 'utf8').catch(() => null);
       if (content !== null) files[entry.name] = content;
     }
     return Object.keys(files).length > 0 ? files : undefined;
   }
 
-  private async ensurePack(directory: string, slug: string): Promise<void> {
-    const path = join(directory, DOTAGENTS_LAYOUT.toolPackFile);
-    if (
-      await access(path)
-        .then(() => true)
-        .catch(() => false)
-    )
-      return;
-    const pack = parseToolPackYaml(
-      serializeToolPackYaml({ schema: 1, name: slug, slug, description: '', icon: 'wrench', version: '1.0.0', tags: [], enabled: true, status: 'ready' }),
-    );
-    await this.writeAtomically(path, serializeToolPackYaml(pack));
+  private assertSourceFileName(name: string, slug?: string): void {
+    if (basename(name) !== name || !AUX_SOURCE_FILE.test(name) || (slug && !sourceFileBelongsTo(name, slug))) {
+      throw new BadRequestException(`INVALID_SOURCE_FILE:${name}`);
+    }
+  }
+
+  private async writeSourceFiles(directory: string, slug: string, sourceFiles?: Record<string, string>, removeSourceFiles?: string[]): Promise<void> {
+    for (const [name, content] of Object.entries(sourceFiles ?? {})) {
+      this.assertSourceFileName(name, slug);
+      await this.writeAtomically(join(directory, name), content);
+    }
+    for (const name of removeSourceFiles ?? []) {
+      this.assertSourceFileName(name);
+      await unlink(join(directory, name)).catch(() => undefined);
+    }
+  }
+
+  private exists(path: string): Promise<boolean> {
+    return access(path)
+      .then(() => true)
+      .catch(() => false);
   }
 
   private async rootFor(scope: DotAgentsToolScope, projectId: string | null): Promise<string> {
@@ -432,12 +619,15 @@ export class DotAgentsToolFilesService {
   }
 
   private userRoot(): string {
-    const override = process.env.LILKA_AGENTS_HOME?.trim();
-    return override || join(homedir(), DOTAGENTS_DIR);
+    return resolveDotAgentsUserRoot();
   }
 
   private async projectRoot(projectId: string | null): Promise<string | null> {
-    const localFolderPath = await this.projectWorkspaceRoot(projectId);
+    if (!projectId) return null;
+    const project = await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: projectId as never });
+    const dedicated = project?.harnessRepositoryPath?.trim();
+    if (dedicated) return dedicated;
+    const localFolderPath = project?.localFolderPath?.trim();
     return localFolderPath ? join(localFolderPath, DOTAGENTS_DIR) : null;
   }
 
@@ -455,14 +645,21 @@ export class DotAgentsToolFilesService {
     await rename(temporary, path);
   }
 
-  private key(packSlug: string | null, slug: string): string {
-    return `${packSlug ?? '_'}:${slug}`;
+  private key(packSlug: string, slug: string): string {
+    return `${packSlug}:${slug}`;
+  }
+
+  private assertGroupSlug(value: string | null | undefined): void {
+    const trimmed = typeof value === 'string' ? value.trim() : '';
+    if (!trimmed) {
+      throw new BadRequestException('TOOL_GROUP_REQUIRED');
+    }
+    this.assertSlug(trimmed, 'group');
   }
 
   private assertSlug(value: string, label: string): void {
-    // Tool and pack identities are snake_case by convention (file_read,
-    // code_mode); the DotAgents slug rule is validated on the hyphenated form.
-    if (!isValidDotAgentsSlug(value) && !isValidDotAgentsSlug(value.replaceAll('_', '-')))
+    if (!isValidDotAgentsSlug(value) && !isValidDotAgentsSlug(value.replaceAll('_', '-'))) {
       throw new BadRequestException(`INVALID_${label.toUpperCase()}_SLUG:${value}`);
+    }
   }
 }

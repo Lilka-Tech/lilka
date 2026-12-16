@@ -65,7 +65,10 @@ export async function packPortableRuntimeDirectory(portableRoot: string): Promis
       portable: true,
       filter: (path) => {
         const normalized = path.replace(/^\.\//, '');
-        return !['conversations', 'agency-tasks'].some((directory) => normalized === directory || normalized.startsWith(`${directory}/`));
+        if (normalized === 'conversations' || normalized.startsWith('conversations/')) return false;
+        if (/^agents\/[^/]+\/conversations(?:\/|$)/.test(normalized)) return false;
+        if (/^agencies\/[^/]+\/(?:conversations|tasks)(?:\/|$)/.test(normalized)) return false;
+        return true;
       },
     },
     ['.'],
@@ -113,7 +116,7 @@ export async function unpackHarnessBundle(bytes: Uint8Array): Promise<HarnessFil
 }
 
 export function assertValidHarnessBundle(files: HarnessFileMap): void {
-  if (!files.has('manifest.yaml') && !files.has('lilka.json')) throw new Error('Harness bundle is missing manifest.yaml or lilka.json');
+  if (!files.has('manifest.yaml') && !files.has('config.yaml')) throw new Error('Harness bundle is missing manifest.yaml or config.yaml');
   for (const [path, body] of files) {
     assertSafeHarnessRelativePath(path);
     if (BUNDLE_PATH.test(path)) throw new Error(`Harness bundle path is not portable: ${path}`);
@@ -121,18 +124,14 @@ export function assertValidHarnessBundle(files: HarnessFileMap): void {
   }
   if (files.has('manifest.yaml')) assertManifestResourcePaths(readYaml(files, 'manifest.yaml'));
   else {
-    const source = files.get('lilka.json');
-    if (!source) throw new Error('Harness bundle is missing lilka.json');
-    const manifest = JSON.parse(source.toString('utf8')) as {
-      schemaVersion?: unknown;
-    };
-    if (manifest.schemaVersion !== 1) throw new Error('Portable Harness bundle uses an unsupported lilka.json schema');
+    const config = readYaml(files, 'config.yaml');
+    if (config.schema !== 1) throw new Error('Portable Harness bundle uses an unsupported config.yaml schema');
   }
 }
 
 export function resolveRuntimeFromHarnessBundle(files: HarnessFileMap, target: { kind: 'agent' | 'agency'; id: string }): CloudRuntimeSnapshot {
   assertValidHarnessBundle(files);
-  if (files.has('lilka.json')) return resolvePortableRuntime(files, target);
+  if (files.has('config.yaml')) return resolvePortableRuntime(files, target);
   if (target.kind === 'agent') return resolveAgentRuntime(files, target.id);
   return resolveAgencyRuntime(files, target.id);
 }
@@ -141,7 +140,7 @@ function resolvePortableRuntime(files: HarnessFileMap, target: { kind: 'agent' |
   const normalize = (value: string) => (value.includes(':') ? value.slice(value.indexOf(':') + 1) : value).toLocaleLowerCase();
   const agents = new Map<string, ReturnType<typeof PortableAgentCodec.parse>>();
   for (const [path, body] of files) {
-    if (!/^lilka-agents\/[^/]+\/agent\.md$/.test(path)) continue;
+    if (!/^agents\/[^/]+\/agent\.md$/.test(path)) continue;
     const document = PortableAgentCodec.parse(body.toString('utf8'));
     agents.set(normalize(document.metadata.id), document);
   }

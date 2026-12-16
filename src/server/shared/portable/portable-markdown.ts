@@ -16,16 +16,6 @@ export function parsePortableMarkdown<T>(source: string, schema: z.ZodType<T>): 
 
 export function serializePortableMarkdown(attributes: Record<string, unknown>, body: string): string {
   const header = stringify(attributes, { lineWidth: 0, sortMapEntries: true }).trimEnd();
-  return `---\n${header}\n---\n\n${body.trim()}\n`;
-}
-
-export function extractTypedJsonSection(source: string, language: string): unknown {
-  const escaped = language.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const matches = [...source.matchAll(new RegExp('```json ' + escaped + '\\n([\\s\\S]*?)\\n```', 'g'))];
-  if (matches.length !== 1) throw new Error(`Expected exactly one ${language} section`);
-  return JSON.parse(matches[0][1]);
-}
-
-export function typedJsonSection(language: string, value: unknown): string {
-  return `\`\`\`json ${language}\n${JSON.stringify(value, null, 2)}\n\`\`\``;
+  const trimmedBody = body.replaceAll('\r\n', '\n').trim();
+  return trimmedBody ? `---\n${header}\n---\n\n${trimmedBody}\n` : `---\n${header}\n---\n`;
 }

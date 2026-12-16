@@ -8,12 +8,12 @@ import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { improvementTargetVersion } from '@/server/lilka/improvements/domain/services/improvement-target-version';
 import type { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
-import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
-import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
-import { WorkspaceToolsMappers } from '../../outbound/tools/workspace-mappers';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { type ExecutionBackendEntry, ExecutionSequenceSchema } from '@/server/shared/types/execution-sequence';
+import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
+import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
+import { WorkspaceToolsMappers } from '../../outbound/tools/workspace-mappers';
 
 type ListToolsInput = { query?: string; includeParameterSchema?: boolean; limit?: number };
 type AssignableToolSummary = {

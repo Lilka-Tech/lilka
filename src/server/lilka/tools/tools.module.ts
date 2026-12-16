@@ -11,6 +11,7 @@ import { DotAgentsToolFilesService } from '@/server/lilka/tools/application/serv
 import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { DotAgentsScriptToolsSeed } from '@/server/lilka/tools/outbound/seed/dotagents-script-tools.seed';
+import { DotAgentsSdkSyncService } from '@/server/shared/dotagents';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { AgentEntity } from '../agents/domain/entities/agent.entity';
 import { FilesystemModule } from '../filesystem/filesystem.module';
@@ -97,6 +98,7 @@ import { HttpToolsProvider } from './outbound/tools/system/general/http.tools';
   providers: [
     ToolRepository,
     ToolRouter,
+    DotAgentsSdkSyncService,
     DotAgentsToolFilesService,
     DotAgentsScriptRunnerService,
     DotAgentsScriptToolsSeed,
@@ -161,6 +163,7 @@ import { HttpToolsProvider } from './outbound/tools/system/general/http.tools';
     CustomToolRuntimeService,
   ],
   exports: [
+    DotAgentsSdkSyncService,
     DotAgentsToolFilesService,
     DotAgentsScriptRunnerService,
     DotAgentsScriptToolsSeed,

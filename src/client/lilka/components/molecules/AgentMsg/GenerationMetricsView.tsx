@@ -8,9 +8,17 @@ import { type MetricsUsage, resolveGenerationMetrics } from './resolve-generatio
 const format = (value: number, decimals = 1) => new Intl.NumberFormat(UI_LOCALE, { maximumFractionDigits: decimals }).format(value);
 const time = (value: number) => (value < 1000 ? `${format(value, 0)} ms` : `${format(value / 1000)} s`);
 
-export function GenerationMetricsView(props: { telemetry?: unknown; usage?: MetricsUsage | null; duration?: string; outputText?: string; streaming: boolean }) {
+export function GenerationMetricsView(props: {
+  telemetry?: unknown;
+  usage?: MetricsUsage | null;
+  duration?: string;
+  outputText?: string;
+  streaming: boolean;
+  /** Forces metrics visible inside dedicated Detailed/Debug views regardless of clean-chat preference. */
+  forceShow?: boolean;
+}) {
   const preference = useConversationPresentation();
-  if (!preference?.showMetrics || props.streaming) return null;
+  if ((!preference?.showMetrics && !props.forceShow) || props.streaming) return null;
   const metrics = resolveGenerationMetrics(props);
   const costValue = metricNumber(props.usage?.costUsd);
   const cost =

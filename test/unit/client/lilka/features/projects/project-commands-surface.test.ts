@@ -16,11 +16,13 @@ describe('project-scoped Commands surface', () => {
 
   it('lists and mutates commands through the project scope', () => {
     const section = read('src/client/lilka/features/projects/harness/sections/HarnessCommandsContent.tsx');
+    const editor = read('src/client/lilka/features/workshop/editors/commands/CommandTriggerSection.tsx');
     expect(section).toContain('scope?.projectId');
     expect(section).not.toContain('agentId');
     expect(section).toContain('queryCommands');
     expect(section).toContain('createCommand');
-    expect(section).toContain('updateCommand');
     expect(section).toContain('deleteCommand');
+    expect(section).toContain('CommandEditorShell');
+    expect(editor).toContain('updateCommand');
   });
 });

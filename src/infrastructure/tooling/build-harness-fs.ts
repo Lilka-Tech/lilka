@@ -77,7 +77,7 @@ function materializeReleaseArtifacts(): void {
 }
 
 const fingerprint = computeFingerprint();
-const cacheDirectory = resolve('.lilka/cache/native', fingerprint);
+const cacheDirectory = resolve('node_modules/.cache/lilka/native', fingerprint);
 
 const cacheHit = cacheArtifactsExist(cacheDirectory);
 if (cacheHit) {

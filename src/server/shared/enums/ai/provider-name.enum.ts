@@ -34,6 +34,8 @@ export enum ProviderName {
   COREWEAVE = 'coreweave',
   /** TypeSafe System One (Jev closed decisions). */
   TYPESAFE = 'typesafe',
+  /** Local on-device Whisper speech-to-text runtime. */
+  WHISPER_LOCAL = 'whisper-local',
   /** Umbrella meta-provider that aggregates every free resource (free tiers, OAuth subscriptions, ACP agents). */
   LILKA_FREE = 'lilka-free',
 }

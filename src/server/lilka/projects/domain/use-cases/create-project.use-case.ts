@@ -7,7 +7,6 @@ import type { Result } from '@/server/shared/types/result-helper.type';
 import { ProjectDefaultKnowledgeLabContract } from '../contracts/project-default-knowledge-lab.contract';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
-import { ProjectConfigFileService } from '../services/project-config-file.service';
 import { ProjectHarnessCreationDetectorService } from '../services/project-harness-creation-detector.service';
 import { ProjectWorkspacePolicyService } from '../services/project-workspace-policy.service';
 
@@ -29,7 +28,6 @@ export class CreateProjectUseCase {
     @Optional() private readonly harnessDetector?: ProjectHarnessCreationDetectorService,
     @Optional() private readonly defaultKnowledgeLab?: ProjectDefaultKnowledgeLabContract,
     @Optional() private readonly hookDefaults?: ProjectHookDefaultsService,
-    @Optional() private readonly projectConfig?: ProjectConfigFileService,
   ) {}
 
   async execute(data: CreateProjectInput, actorId?: string | null): Promise<Result<ProjectEntity>> {
@@ -59,7 +57,6 @@ export class CreateProjectUseCase {
       });
       project.harnessDiscovery = harnessDiscovery;
       await this.hookDefaults?.ensureProjectDefaults(project.id);
-      await this.projectConfig?.write(project);
       if (this.defaultKnowledgeLab) {
         try {
           await this.defaultKnowledgeLab.ensureForProject(project.id);

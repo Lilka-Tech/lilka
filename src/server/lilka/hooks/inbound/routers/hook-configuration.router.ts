@@ -4,12 +4,21 @@ import { TRPCError } from '@trpc/server';
 import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import type { Repository } from 'typeorm';
 import { z } from 'zod';
+import { DotAgentsHookLoaderService } from '@/server/lilka/hooks/application/services/dotagents-hook-loader.service';
 import { DotAgentsMemoryHooksService } from '@/server/lilka/hooks/application/services/dotagents-memory-hooks.service';
 import { DotAgentsMemoryScopeService } from '@/server/lilka/memories/domain/services/dotagents-memory-scope.service';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { DotAgentsMemoryHooksFileSchema } from '@/server/shared/dotagents/dotagents-memory.schema';
 import { HookBundleInstallationService } from '../../application/services/hook-bundle-installation.service';
 import {
+  AgentDotAgentsBindingsInputSchema,
+  AgentDotAgentsBindingsSchema,
+  CloneAllGlobalHooksInputSchema,
+  CloneAllGlobalHooksResultSchema,
+  CreateDotAgentsHookPackInputSchema,
+  DeleteDotAgentsHookPackInputSchema,
+  DeleteDotAgentsPackHookInputSchema,
+  DeleteDotAgentsTsHookInputSchema,
   HookDefinitionListSchema,
   HookDefinitionResponseSchema,
   HookDotAgentsFileListSchema,
@@ -27,6 +36,22 @@ import {
   HookPreviewInputSchema,
   HookPreviewResponseSchema,
   HookValidationResponseSchema,
+  InstallOfficialHookPackInputSchema,
+  InstallOfficialHookPackOutputSchema,
+  LinkGlobalHookInputSchema,
+  LinkGlobalHookPackInputSchema,
+  ListDotAgentsTsHooksInputSchema,
+  OfficialHookPackListSchema,
+  SaveAgentDotAgentsBindingsInputSchema,
+  SaveDotAgentsHookPackSourceInputSchema,
+  SaveDotAgentsPackHookInputSchema,
+  SaveDotAgentsTsHookInputSchema,
+  ScopedDotAgentsHookPackSchema,
+  ScopedDotAgentsHookPacksSchema,
+  ScopedDotAgentsHookSchema,
+  ScopedDotAgentsHooksSchema,
+  SetDotAgentsPackHookEnabledInputSchema,
+  UpdateDotAgentsHookModelsInputSchema,
 } from '../dtos/hook-configuration.dto';
 import { HookConfigurationService } from '../hook-configuration.service';
 
@@ -37,6 +62,7 @@ export class HookConfigurationRouter {
     private readonly memoryHooks: DotAgentsMemoryHooksService,
     private readonly memoryScope: DotAgentsMemoryScopeService,
     @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
+    private readonly tsHooks: DotAgentsHookLoaderService,
     @Optional() private readonly bundleInstallation?: HookBundleInstallationService,
   ) {}
 
@@ -89,20 +115,33 @@ export class HookConfigurationRouter {
     return this.hooks.list(requireActor(ctx), input.owner).catch(throwHookError);
   }
 
-  @Mutation({ input: HookMutationInputSchema, output: HookValidationResponseSchema })
+  @Mutation({
+    input: HookMutationInputSchema,
+    output: HookValidationResponseSchema,
+  })
   validateHookDraft(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookMutationInputSchema>) {
     requireActor(ctx);
     return this.hooks.validate(requireActor(ctx), input.draft).catch(throwHookError);
   }
 
-  @Mutation({ input: HookMutationInputSchema, output: HookDefinitionResponseSchema })
+  @Mutation({
+    input: HookMutationInputSchema,
+    output: HookDefinitionResponseSchema,
+  })
   createHook(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookMutationInputSchema>) {
     return this.hooks.create(requireActor(ctx), input.draft).catch(throwHookError);
   }
 
-  @Mutation({ input: HookMutationInputSchema, output: HookDefinitionResponseSchema })
+  @Mutation({
+    input: HookMutationInputSchema,
+    output: HookDefinitionResponseSchema,
+  })
   updateHook(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookMutationInputSchema>) {
-    if (!input.expectedRevision || !input.id) throw new TRPCError({ code: 'BAD_REQUEST', message: 'HOOK_ID_AND_REVISION_REQUIRED' });
+    if (!input.expectedRevision || !input.id)
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: 'HOOK_ID_AND_REVISION_REQUIRED',
+      });
     return this.hooks.update(requireActor(ctx), input.id, input.expectedRevision, input.draft).catch(throwHookError);
   }
 
@@ -135,7 +174,11 @@ export class HookConfigurationRouter {
 
   @Mutation({ input: HookIdInputSchema })
   deleteHook(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookIdInputSchema>) {
-    if (!input.expectedRevision) throw new TRPCError({ code: 'BAD_REQUEST', message: 'HOOK_REVISION_REQUIRED' });
+    if (!input.expectedRevision)
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: 'HOOK_REVISION_REQUIRED',
+      });
     return this.hooks.delete(requireActor(ctx), input.id, input.expectedRevision).catch(throwHookError);
   }
 
@@ -144,9 +187,16 @@ export class HookConfigurationRouter {
     return this.hooks.preview(requireActor(ctx), input).catch(throwHookError);
   }
 
-  @Mutation({ input: HookPreviewInputSchema, output: HookPreviewResponseSchema })
+  @Mutation({
+    input: HookPreviewInputSchema,
+    output: HookPreviewResponseSchema,
+  })
   simulateHookDraft(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookPreviewInputSchema>) {
-    if (!input.draft) throw new TRPCError({ code: 'BAD_REQUEST', message: 'HOOK_DRAFT_REQUIRED' });
+    if (!input.draft)
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: 'HOOK_DRAFT_REQUIRED',
+      });
     return this.hooks.preview(requireActor(ctx), input).catch(throwHookError);
   }
 
@@ -155,25 +205,39 @@ export class HookConfigurationRouter {
     return this.hooks.executions(requireActor(ctx), input.projectId, input.cursor, input.limit, input).catch(throwHookError);
   }
 
-  @Query({ input: HookDotAgentsProjectInputSchema, output: HookDotAgentsFileListSchema })
+  @Query({
+    input: HookDotAgentsProjectInputSchema,
+    output: HookDotAgentsFileListSchema,
+  })
   listDotAgentsHookFiles(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookDotAgentsProjectInputSchema>) {
     return this.hooks.listDotAgentsFiles(requireActor(ctx), input.projectId).catch(throwHookError);
   }
 
   @Mutation({
     input: HookDotAgentsProjectInputSchema,
-    output: z.object({ exported: z.number().int().nonnegative(), files: z.array(HookDotAgentsFileSchema) }),
+    output: z.object({
+      exported: z.number().int().nonnegative(),
+      files: z.array(HookDotAgentsFileSchema),
+    }),
   })
   exportDotAgentsProject(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookDotAgentsProjectInputSchema>) {
     return this.hooks.exportDotAgentsProject(requireActor(ctx), input.projectId).catch(throwHookError);
   }
 
-  @Mutation({ input: HookDotAgentsProjectInputSchema, output: HookDotAgentsImportResultSchema })
+  @Mutation({
+    input: HookDotAgentsProjectInputSchema,
+    output: HookDotAgentsImportResultSchema,
+  })
   importDotAgentsHooks(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookDotAgentsProjectInputSchema>) {
     return this.hooks.importDotAgentsHooks(requireActor(ctx), input.projectId).catch(throwHookError);
   }
 
-  @Mutation({ input: HookDotAgentsWriteInputSchema, output: HookDotAgentsFileSchema.extend({ imported: z.object({ created: z.boolean(), id: z.uuid() }) }) })
+  @Mutation({
+    input: HookDotAgentsWriteInputSchema,
+    output: HookDotAgentsFileSchema.extend({
+      imported: z.object({ created: z.boolean(), id: z.uuid() }),
+    }),
+  })
   writeDotAgentsHook(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookDotAgentsWriteInputSchema>) {
     return this.hooks.writeDotAgentsHook(requireActor(ctx), input.projectId, input.name, input.yaml, input.expectedYaml).catch(throwHookError);
   }
@@ -183,9 +247,198 @@ export class HookConfigurationRouter {
     return this.hooks.exportDotAgentsHook(requireActor(ctx), input.id).catch(throwHookError);
   }
 
-  @Query({ input: HookMigrationDiagnosticsInputSchema, output: HookMigrationDiagnosticsSchema })
+  @Query({
+    input: HookMigrationDiagnosticsInputSchema,
+    output: HookMigrationDiagnosticsSchema,
+  })
   hookMigrationDiagnostics(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookMigrationDiagnosticsInputSchema>) {
     return this.hooks.diagnostics(requireActor(ctx), input.owner).catch(throwHookError);
+  }
+
+  @Query({ input: ListDotAgentsTsHooksInputSchema, output: ScopedDotAgentsHookPacksSchema })
+  listDotAgentsHookPacks(@Input() input: z.infer<typeof ListDotAgentsTsHooksInputSchema>) {
+    return this.tsHooks.listPacks(input.projectId ?? null).catch(throwHookError);
+  }
+
+  @Query({ input: ListDotAgentsTsHooksInputSchema, output: OfficialHookPackListSchema })
+  listOfficialHookPacks(@Input() input: z.infer<typeof ListDotAgentsTsHooksInputSchema>) {
+    return this.tsHooks.listOfficialHookPacks(input.projectId ?? null).catch(throwHookError);
+  }
+
+  @Mutation({ input: InstallOfficialHookPackInputSchema, output: InstallOfficialHookPackOutputSchema })
+  installOfficialHookPack(@Input() input: z.infer<typeof InstallOfficialHookPackInputSchema>) {
+    return this.tsHooks
+      .installOfficialHookPack({
+        packSlug: input.packSlug,
+        scope: input.scope,
+        projectId: input.projectId ?? null,
+        agentName: input.agentName,
+      })
+      .catch(throwHookError);
+  }
+
+  @Mutation({ input: CreateDotAgentsHookPackInputSchema, output: ScopedDotAgentsHookPackSchema })
+  createDotAgentsHookPack(@Input() input: z.infer<typeof CreateDotAgentsHookPackInputSchema>) {
+    return this.tsHooks
+      .createHookPack({
+        scope: input.scope,
+        projectId: input.projectId ?? null,
+        packSlug: input.packSlug,
+        name: input.name,
+        description: input.description,
+      })
+      .catch(throwHookError);
+  }
+
+  @Mutation({ input: SaveDotAgentsHookPackSourceInputSchema, output: ScopedDotAgentsHookPackSchema })
+  saveDotAgentsHookPackSource(@Input() input: z.infer<typeof SaveDotAgentsHookPackSourceInputSchema>) {
+    return this.tsHooks
+      .saveHookPackSource({
+        scope: input.scope,
+        projectId: input.projectId ?? null,
+        packSlug: input.packSlug,
+        source: input.source,
+      })
+      .catch(throwHookError);
+  }
+
+  @Mutation({ input: SaveDotAgentsPackHookInputSchema, output: ScopedDotAgentsHookSchema })
+  saveDotAgentsPackHook(@Input() input: z.infer<typeof SaveDotAgentsPackHookInputSchema>) {
+    return this.tsHooks
+      .savePackHookSource({
+        scope: input.scope,
+        projectId: input.projectId ?? null,
+        packSlug: input.packSlug,
+        slug: input.slug,
+        source: input.source,
+      })
+      .catch(throwHookError);
+  }
+
+  @Mutation({ input: SetDotAgentsPackHookEnabledInputSchema, output: ScopedDotAgentsHookSchema })
+  setDotAgentsPackHookEnabled(@Input() input: z.infer<typeof SetDotAgentsPackHookEnabledInputSchema>) {
+    return this.tsHooks
+      .setPackHookEnabled({
+        scope: input.scope,
+        projectId: input.projectId ?? null,
+        packSlug: input.packSlug,
+        slug: input.slug,
+        enabled: input.enabled,
+      })
+      .catch(throwHookError);
+  }
+
+  @Mutation({ input: UpdateDotAgentsHookModelsInputSchema, output: z.object({ updated: z.boolean() }) })
+  updateDotAgentsHookModels(@Input() input: z.infer<typeof UpdateDotAgentsHookModelsInputSchema>) {
+    return this.tsHooks
+      .updateHookModels({
+        scope: input.scope,
+        projectId: input.projectId ?? null,
+        packSlug: input.packSlug,
+        hookSlug: input.hookSlug ?? null,
+        models: input.models,
+      })
+      .catch(throwHookError);
+  }
+
+  @Mutation({ input: DeleteDotAgentsPackHookInputSchema, output: z.boolean() })
+  async deleteDotAgentsPackHook(@Input() input: z.infer<typeof DeleteDotAgentsPackHookInputSchema>) {
+    await this.tsHooks
+      .deletePackHook({
+        scope: input.scope,
+        projectId: input.projectId ?? null,
+        packSlug: input.packSlug,
+        slug: input.slug,
+      })
+      .catch(throwHookError);
+    return true;
+  }
+
+  @Mutation({ input: LinkGlobalHookPackInputSchema, output: ScopedDotAgentsHookPackSchema })
+  linkGlobalHookPack(@Input() input: z.infer<typeof LinkGlobalHookPackInputSchema>) {
+    return this.tsHooks.linkGlobalHookPack(input).catch(throwHookError);
+  }
+
+  @Mutation({ input: DeleteDotAgentsHookPackInputSchema, output: z.boolean() })
+  async deleteDotAgentsHookPack(@Input() input: z.infer<typeof DeleteDotAgentsHookPackInputSchema>) {
+    await this.tsHooks
+      .deleteHookPack({
+        scope: input.scope,
+        projectId: input.projectId ?? null,
+        packSlug: input.packSlug,
+      })
+      .catch(throwHookError);
+    return true;
+  }
+
+  @Query({ input: ListDotAgentsTsHooksInputSchema, output: ScopedDotAgentsHooksSchema })
+  listDotAgentsTsHooks(@Input() input: z.infer<typeof ListDotAgentsTsHooksInputSchema>) {
+    return this.tsHooks.list(input.projectId ?? null).catch(throwHookError);
+  }
+
+  @Query({ output: ScopedDotAgentsHooksSchema })
+  listGlobalHookCatalog() {
+    return this.tsHooks.listGlobalCatalog().catch(throwHookError);
+  }
+
+  @Mutation({ input: SaveDotAgentsTsHookInputSchema, output: ScopedDotAgentsHookSchema })
+  saveDotAgentsTsHook(@Input() input: z.infer<typeof SaveDotAgentsTsHookInputSchema>) {
+    return this.tsHooks
+      .saveHookSource({
+        scope: input.scope,
+        projectId: input.projectId ?? null,
+        event: input.event,
+        slug: input.slug,
+        source: input.source,
+      })
+      .catch(throwHookError);
+  }
+
+  @Mutation({ input: LinkGlobalHookInputSchema, output: ScopedDotAgentsHookSchema })
+  linkGlobalHook(@Input() input: z.infer<typeof LinkGlobalHookInputSchema>) {
+    return this.tsHooks.linkGlobalHook(input).catch(throwHookError);
+  }
+
+  @Mutation({ input: CloneAllGlobalHooksInputSchema, output: CloneAllGlobalHooksResultSchema })
+  cloneAllGlobalHooksToProject(@Input() input: z.infer<typeof CloneAllGlobalHooksInputSchema>) {
+    return this.tsHooks.cloneAllGlobalHooksToProject(input).catch(throwHookError);
+  }
+
+  @Mutation({ input: DeleteDotAgentsTsHookInputSchema, output: z.boolean() })
+  async deleteDotAgentsTsHook(@Input() input: z.infer<typeof DeleteDotAgentsTsHookInputSchema>) {
+    await this.tsHooks
+      .deleteHook({
+        scope: input.scope,
+        projectId: input.projectId ?? null,
+        event: input.event,
+        slug: input.slug,
+      })
+      .catch(throwHookError);
+    return true;
+  }
+
+  @Query({ input: AgentDotAgentsBindingsInputSchema, output: AgentDotAgentsBindingsSchema.nullable() })
+  readAgentDotAgentsBindings(@Input() input: z.infer<typeof AgentDotAgentsBindingsInputSchema>) {
+    return this.tsHooks
+      .readAgentBindings({
+        projectId: input.projectId ?? null,
+        agentName: input.agentName,
+      })
+      .catch(throwHookError);
+  }
+
+  @Mutation({ input: SaveAgentDotAgentsBindingsInputSchema, output: AgentDotAgentsBindingsSchema })
+  saveAgentDotAgentsBindings(@Input() input: z.infer<typeof SaveAgentDotAgentsBindingsInputSchema>) {
+    return this.tsHooks
+      .writeAgentBindings({
+        projectId: input.projectId ?? null,
+        agentName: input.agentName,
+        tools: input.tools,
+        hookPack: input.hookPack,
+        hooks: input.hooks,
+        supportModel: input.supportModel,
+      })
+      .catch(throwHookError);
   }
 }
 
@@ -194,14 +447,38 @@ export interface DesktopAuthenticatedContext {
 }
 
 function requireActor(ctx: DesktopAuthenticatedContext): string {
-  if (!ctx?.userId) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'AUTHENTICATION_REQUIRED' });
+  if (!ctx?.userId)
+    throw new TRPCError({
+      code: 'UNAUTHORIZED',
+      message: 'AUTHENTICATION_REQUIRED',
+    });
   return ctx.userId;
 }
 
 function throwHookError(error: unknown): never {
-  if (error instanceof BadRequestException) throw new TRPCError({ code: 'BAD_REQUEST', message: error.message, cause: error });
-  if (error instanceof ConflictException) throw new TRPCError({ code: 'CONFLICT', message: error.message, cause: error });
-  if (error instanceof ForbiddenException) throw new TRPCError({ code: 'FORBIDDEN', message: error.message, cause: error });
-  if (error instanceof NotFoundException) throw new TRPCError({ code: 'NOT_FOUND', message: error.message, cause: error });
+  if (error instanceof BadRequestException)
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: error.message,
+      cause: error,
+    });
+  if (error instanceof ConflictException)
+    throw new TRPCError({
+      code: 'CONFLICT',
+      message: error.message,
+      cause: error,
+    });
+  if (error instanceof ForbiddenException)
+    throw new TRPCError({
+      code: 'FORBIDDEN',
+      message: error.message,
+      cause: error,
+    });
+  if (error instanceof NotFoundException)
+    throw new TRPCError({
+      code: 'NOT_FOUND',
+      message: error.message,
+      cause: error,
+    });
   throw error;
 }

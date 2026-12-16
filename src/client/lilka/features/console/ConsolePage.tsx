@@ -20,21 +20,47 @@ import {
 
 // Load only the selected console section. MCP inventory must not wait for
 // settings/model editors or compete with speculative catalog imports.
-const loadAcpView = () => import('./views/AcpView/AcpView.js').then((module) => ({ default: module.AcpView }));
-const loadIntelligenceCatalogView = () => import('./views/IntelligenceCatalogView/index.js').then((module) => ({ default: module.IntelligenceCatalogView }));
-const loadKnowledgeLabsView = () => import('./views/KnowledgeLabsView/index.js').then((module) => ({ default: module.KnowledgeLabsView }));
-const loadMcpView = () => import('./views/McpView/McpView.js').then((module) => ({ default: module.McpView }));
-const loadPluginsView = () => import('./views/PluginsView/PluginsView.js').then((module) => ({ default: module.PluginsView }));
+const loadAcpView = () =>
+  import('./views/AcpView/AcpView.js').then((module) => ({
+    default: module.AcpView,
+  }));
+const loadIntelligenceCatalogView = () =>
+  import('./views/IntelligenceCatalogView/index.js').then((module) => ({
+    default: module.IntelligenceCatalogView,
+  }));
+const loadKnowledgeLabsView = () =>
+  import('./views/KnowledgeLabsView/index.js').then((module) => ({
+    default: module.KnowledgeLabsView,
+  }));
+const loadMcpView = () =>
+  import('./views/McpView/McpView.js').then((module) => ({
+    default: module.McpView,
+  }));
+const loadPluginsView = () =>
+  import('./views/PluginsView/PluginsView.js').then((module) => ({
+    default: module.PluginsView,
+  }));
 
-const OAuthTab = lazy(() => import('./views/AiView/OAuthTab.js').then((module) => ({ default: module.OAuthTab })));
-const UsageTab = lazy(() => import('./views/AiView/UsageTab.js').then((module) => ({ default: module.UsageTab })));
-const ExecutionRecoveryTab = lazy(() =>
-  import('./views/SettingsView/tabs/ExecutionRecoveryTab.js').then((module) => ({ default: module.ExecutionRecoveryTab })),
+const OAuthTab = lazy(() =>
+  import('./views/AiView/OAuthTab.js').then((module) => ({
+    default: module.OAuthTab,
+  })),
 );
-const ModelsTab = lazy(() => import('./views/SettingsView/tabs/ModelsTab.js').then((module) => ({ default: module.ModelsTab })));
-const ProvidersTab = lazy(() => import('./views/SettingsView/tabs/ProvidersTab.js').then((module) => ({ default: module.ProvidersTab })));
-const TranscriptionTab = lazy(() => import('./views/SettingsView/tabs/TranscriptionTab.js').then((module) => ({ default: module.TranscriptionTab })));
-const UpdatesTab = lazy(() => import('./views/SettingsView/tabs/UpdatesTab.js').then((module) => ({ default: module.UpdatesTab })));
+const ModelsTab = lazy(() =>
+  import('./views/SettingsView/tabs/ModelsTab.js').then((module) => ({
+    default: module.ModelsTab,
+  })),
+);
+const ProvidersTab = lazy(() =>
+  import('./views/SettingsView/tabs/ProvidersTab.js').then((module) => ({
+    default: module.ProvidersTab,
+  })),
+);
+const UpdatesTab = lazy(() =>
+  import('./views/SettingsView/tabs/UpdatesTab.js').then((module) => ({
+    default: module.UpdatesTab,
+  })),
+);
 
 const AcpView = lazy(loadAcpView);
 const IntelligenceCatalogView = lazy(loadIntelligenceCatalogView);
@@ -45,7 +71,10 @@ const PluginsView = lazy(loadPluginsView);
 const STORAGE_KEY = 'lilka:consoleLocation:v2';
 
 export function ConsolePage() {
-  const { category, section } = useParams<{ category?: string; section?: string }>();
+  const { category, section } = useParams<{
+    category?: string;
+    section?: string;
+  }>();
   const location = useLocation();
   const navigate = useNavigate();
   const resolved = findConsoleLocation(category, section);
@@ -82,10 +111,16 @@ export function ConsolePage() {
     <div className={styles.rootColumn}>
       <WorkspaceShell>
         <ContextNav
-          items={resolved.category.sections.map((item) => ({ id: item.id, label: item.label, icon: item.icon }))}
+          items={resolved.category.sections.map((item) => ({
+            id: item.id,
+            label: item.label,
+            icon: item.icon,
+          }))}
           activeId={resolved.section.id}
           onSelect={(next) => navigate(consolePath(resolved.category.id, next as ConsoleSectionId))}
-          ariaLabel={uiText('console.sections.of.01ac1a', { value0: resolved.category.label })}
+          ariaLabel={uiText('console.sections.of.01ac1a', {
+            value0: resolved.category.label,
+          })}
         />
         <Suspense
           fallback={
@@ -133,7 +168,11 @@ export function ConsoleContent({
         groups={CONSOLE_CATEGORIES.map((category) => ({
           id: category.id,
           label: category.label,
-          items: category.sections.map((item) => ({ id: item.id, label: item.label, icon: item.icon })),
+          items: category.sections.map((item) => ({
+            id: item.id,
+            label: item.label,
+            icon: item.icon,
+          })),
         }))}
         activeId={resolved.id}
         onSelect={(next) => handleSelect(next as ConsoleSectionId)}
@@ -167,7 +206,12 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
       return <AcpView />;
     case 'models':
       return (
-        <TechnicalContent title="Models" description={uiText('console.models.available.to.all.agents.in.this.installation.600207')} icon="Model" owner={owner}>
+        <TechnicalContent
+          title="Models"
+          description="Catálogo de referência da instalação (~/.agents) separado em Geração, Decisions, Embeddings e Transcrição. Projetos e hooks escolhem explicitamente deste catálogo."
+          icon="Model"
+          owner={owner}
+        >
           <ModelsTab />
         </TechnicalContent>
       );
@@ -191,39 +235,6 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
           owner={owner}
         >
           <OAuthTab />
-        </TechnicalContent>
-      );
-    case 'usage':
-      return (
-        <TechnicalContent
-          title={uiText('components.usage.and.costs.5fc88f')}
-          description={uiText('console.aggregated.telemetry.for.this.installation.not.attributed.to.an.e758c2')}
-          icon="Activity"
-          owner={owner}
-        >
-          <UsageTab />
-        </TechnicalContent>
-      );
-    case 'transcription':
-      return (
-        <TechnicalContent
-          title={uiText('console.transcription.runtime.43e4ff')}
-          description={uiText('console.whisper.model.and.dependencies.installed.on.this.device.87794d')}
-          icon="Mic"
-          owner={owner}
-        >
-          <TranscriptionTab />
-        </TechnicalContent>
-      );
-    case 'execution':
-      return (
-        <TechnicalContent
-          title={uiText('console.execution.and.recovery.5a379d')}
-          description={uiText('console.resume.behavior.and.limits.applied.by.this.installation.d9371e')}
-          icon="Activity"
-          owner={owner}
-        >
-          <ExecutionRecoveryTab />
         </TechnicalContent>
       );
     case 'updates':

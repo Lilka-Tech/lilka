@@ -37,6 +37,8 @@ const compilerOptions: monaco.typescript.CompilerOptions = {
     '@/*': ['/src/*'],
     '@client/*': ['/src/client/*'],
     '@server/*': ['/src/server/*'],
+    '@dotagents/sdk': ['/node_modules/@dotagents/sdk/index.ts'],
+    '@agents/*': ['/node_modules/@agents/*'],
   },
   allowNonTsExtensions: true,
   allowJs: true,

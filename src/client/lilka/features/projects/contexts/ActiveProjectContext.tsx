@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useMemo } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
@@ -50,10 +50,38 @@ function toHarnessAgency(agency: AgencyResponse): ProjectHarnessAgency {
 
 export function ActiveProjectProvider({ children }: { children: ReactNode }) {
   const { projectId = '' } = useParams<{ projectId: string }>();
+  const utils = trpc.useUtils();
   const projectQuery = trpc.projectRouter.queryProjectById.useQuery({ id: projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
-  const syncStateQuery = trpc.projectRouter.getProjectSyncState.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
-
   const project = (projectQuery.data ?? null) as ProjectWithRemoteMeta | null;
+  const syncStateQuery = trpc.projectRouter.getProjectSyncState.useQuery({ projectId }, { enabled: Boolean(projectId && project), staleTime: 30_000 });
+
+  const ensureSharingFromDisk = trpc.harnessRouter.ensureSharingFromDisk.useMutation({
+    onSuccess: async (result) => {
+      if (!result?.adopted) return;
+      await Promise.all([
+        projectQuery.refetch(),
+        utils.conversationRouter.queryConversations.invalidate({ projectId }),
+        utils.taskRouter.queryTasks.invalidate({ projectId }),
+        utils.lineRouter.queryLinesByIds.invalidate(),
+        utils.lineRouter.queryLinesByProject.invalidate({ projectId }),
+        utils.agentRouter.queryAgentsByIds.invalidate(),
+        utils.agentRouter.queryAgentsByProject.invalidate({ projectId }),
+        utils.harnessRouter.status.invalidate({ id: projectId }),
+      ]);
+    },
+  });
+  const ensureAttemptedKeyRef = useRef<string | null>(null);
+  const { mutate: ensureSharingFromDiskMutate, isPending: isEnsureSharingPending } = ensureSharingFromDisk;
+
+  useEffect(() => {
+    if (!projectId || !project || project.workspaceKind === 'home') return;
+    if (!project.localFolderPath?.trim() && !project.harnessRepositoryPath?.trim()) return;
+    if ((project.harnessSharingEnabled && project.harnessAdoptionStatus === 'adopted') || project.harnessAdoptionStatus === 'declined') return;
+    const attemptKey = `${projectId}:${project.harnessAdoptionStatus}:${String(project.harnessSharingEnabled)}`;
+    if (ensureAttemptedKeyRef.current === attemptKey || isEnsureSharingPending) return;
+    ensureAttemptedKeyRef.current = attemptKey;
+    ensureSharingFromDiskMutate({ projectId });
+  }, [projectId, project, isEnsureSharingPending, ensureSharingFromDiskMutate]);
 
   // Stabilize array references to avoid unnecessary deep comparisons in TanStack Query on every render.
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentional serialized-key dependency for referential stability
@@ -62,10 +90,7 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
   const linkedAgencyIds = useMemo(() => project?.linkedAgencyIds ?? [], [project?.linkedAgencyIds?.join(',')]);
 
   const agentsByIdsQuery = trpc.agentRouter.queryAgentsByIds.useQuery({ ids: linkedAgentIds }, { enabled: linkedAgentIds.length > 0, staleTime: 30_000 });
-  const agenciesByIdsQuery = trpc.agencyRouter.queryAgenciesByIds.useQuery(
-    { ids: linkedAgencyIds },
-    { enabled: linkedAgencyIds.length > 0, staleTime: 30_000 },
-  );
+  const agenciesByIdsQuery = trpc.lineRouter.queryLinesByIds.useQuery({ ids: linkedAgencyIds }, { enabled: linkedAgencyIds.length > 0, staleTime: 30_000 });
 
   const remoteId = syncStateQuery.data?.remoteId ?? null;
   const isShared = Boolean(remoteId && syncStateQuery.data?.syncEnabled);

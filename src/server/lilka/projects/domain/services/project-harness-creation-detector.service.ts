@@ -1,7 +1,7 @@
-import { lstat, readFile } from 'node:fs/promises';
+import { lstat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { PortableManifestSchema } from '@/server/lilka/harness/portable/portable-manifest.schema';
+import { hasDotAgentsProjectRoot } from '@/server/shared/dotagents/dotagents-project-config.schema';
 import { HARNESS_DIRECTORY_NAME, type HarnessResourceType } from '@/server/shared/schemas/harness-git.schema';
 
 export type ProjectHarnessDiscoveryStatus = 'absent' | 'invalid' | 'pending_review' | 'adopted' | 'declined';
@@ -35,14 +35,9 @@ export class ProjectHarnessCreationDetectorService {
       if (!root) return { ...base, status: 'absent', manifestVersion: null };
       if (root.isSymbolicLink()) throw new Error('The portable root cannot be a symbolic link');
       if (!root.isDirectory()) throw new Error('The portable root is not a directory');
-      const source = await readFile(join(portablePath, 'lilka.json'), 'utf8').catch((error: NodeJS.ErrnoException) => {
-        if (error.code === 'ENOENT') return null;
-        throw error;
-      });
-      if (!source) return { ...base, status: 'absent', manifestVersion: null };
-      const manifest = PortableManifestSchema.parse(JSON.parse(source));
-      if (manifest.migration.incomplete) throw new Error('Portable initialization is incomplete');
-      return { ...base, status: 'pending_review', originId: manifest.project.id };
+      const hasArtifacts = await hasDotAgentsProjectRoot(portablePath);
+      if (!hasArtifacts) return { ...base, status: 'absent', manifestVersion: null };
+      return { ...base, status: 'pending_review', originId: null };
     } catch (error) {
       return { ...base, status: 'invalid', diagnostics: [error instanceof Error ? error.message : String(error)] };
     }

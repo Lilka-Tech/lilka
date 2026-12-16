@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 import { acpRawReaderBudget } from '@/server/lilka/messages/domain/services/acp-bounded-reader';
 import { ClosedAgentExecutorService, type ClosedExecutionResult } from '@/server/lilka/messages/domain/services/resumable-agent-executor.service';
 import { ExecutionJournalService } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { replayStreamBudget, reserveStreamBytes, streamResourceSnapshot } from '@/server/shared/helpers/http/stream-resource-budget';
 import { currentTransportObserver, transportOwner } from '@/server/shared/helpers/http/transport-owner';
 import { ConversationRunSettlementBus, type ConversationRunSettlementStatus } from '@/server/shared/modules/runtime/conversation-run-settlement.bus';
@@ -319,6 +320,64 @@ export class ConversationGenerationRunService {
     const conversationId = run.conversationId ?? (await this.waitForConversationId(run));
     this.logger.debug(`completed runId="${run.runId}", conversationId="${conversationId}"`);
     return this.toResponse({ ...run, conversationId });
+  }
+
+  async continueGeneration(input: Omit<StartConversationGenerationInput, 'userPrompt'> & { conversationId: UUID }): Promise<ConversationGenerationRunSnapshot> {
+    this.logger.debug(`continue input=${JSON.stringify({ conversationId: input.conversationId, agentId: input.agentId })}`);
+    if (!input.agentId) throw new BadRequestException('agentId is required to continue conversation generation');
+    if (!input.conversationId) throw new BadRequestException('conversationId is required to continue conversation generation');
+    this.assertConversationAvailable(input.conversationId);
+    await this.assertConversationResumable(input.conversationId);
+    const effectivePolicyHash = await this.closedSessionFactory?.effectivePolicyHash?.(input.agentId);
+    const continuationInput: StartConversationGenerationInput = {
+      ...input,
+      userPrompt: '',
+      continueGeneration: true,
+    };
+    const run = this.createGenerativeRun(continuationInput, effectivePolicyHash);
+
+    await this.runRepo.upsert({
+      id: run.runId,
+      conversationId: input.conversationId,
+      agentId: input.agentId,
+      status: 'pending',
+      startedAt: run.startedAt,
+      executorKind: 'generative',
+      effectivePolicyHash,
+      stepCount: 0,
+      effectCount: 0,
+    });
+
+    this.execute(run, continuationInput);
+    this.logger.debug(`completed continue runId="${run.runId}", conversationId="${input.conversationId}"`);
+    return this.toResponse({ ...run, conversationId: input.conversationId });
+  }
+
+  private async assertConversationResumable(conversationId: UUID): Promise<void> {
+    const latestRun = await this.queryLatestByConversationId(conversationId);
+    if (latestRun?.executorKind === 'closed') {
+      throw new BadRequestException('CONVERSATION_NOT_RESUMABLE');
+    }
+    if (this.messagesRepository?.findHistoryPageByConversationId) {
+      const page = await this.messagesRepository.findHistoryPageByConversationId(conversationId, { limit: 10 });
+      const visible = page.messages.filter(
+        (message) =>
+          !message.supersededAt &&
+          message.contextExclusionReason !== 'superseded_by_continuation' &&
+          message.contextExclusionReason !== 'superseded_by_revision',
+      );
+      const lastMessage = visible.at(-1);
+      if (!lastMessage) {
+        throw new BadRequestException('CONVERSATION_NOT_RESUMABLE');
+      }
+      if (lastMessage.role === MessageRole.ASSISTANT) {
+        if (lastMessage.lifecycleStatus === 'cancelled' || lastMessage.lifecycleStatus === 'failed') return;
+        throw new BadRequestException('CONVERSATION_NOT_RESUMABLE');
+      }
+      if (lastMessage.role === MessageRole.USER) return;
+    }
+    if (latestRun && (latestRun.status === 'cancelled' || latestRun.status === 'error')) return;
+    throw new BadRequestException('CONVERSATION_NOT_RESUMABLE');
   }
 
   private assertConversationAvailable(conversationId?: UUID): void {

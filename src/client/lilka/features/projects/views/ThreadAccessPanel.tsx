@@ -22,6 +22,29 @@ const buttonStyle: CSSProperties = {
   font: 'inherit',
   fontSize: 12,
 };
+
+const subagentPillStyle: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  padding: '1px 6px',
+  borderRadius: 999,
+  border: '1px solid color-mix(in oklab, var(--lk-info) 38%, var(--lk-border))',
+  background: 'var(--lk-info-soft)',
+  color: 'var(--lk-info)',
+  fontFamily: 'var(--lk-ff-mono)',
+  fontSize: 10,
+  fontWeight: 600,
+  lineHeight: 1.4,
+  whiteSpace: 'nowrap',
+  flexShrink: 0,
+};
+
+const userControlledPillStyle: CSSProperties = {
+  ...subagentPillStyle,
+  border: '1px solid color-mix(in oklab, var(--lk-ok) 38%, var(--lk-border))',
+  background: 'color-mix(in oklab, var(--lk-ok) 12%, transparent)',
+  color: 'var(--lk-ok)',
+};
 const MAX_THREAD_DEPTH = 8;
 type ThreadAccessProps = {
   conversationId: string;
@@ -38,11 +61,15 @@ function ThreadBranch({
   onSelectParent,
   onSelectConversation,
   label,
+  isSubagent = false,
+  userControlled = false,
   onSelectSelf,
   depth,
   ancestors,
 }: ThreadAccessProps & {
   label?: string;
+  isSubagent?: boolean;
+  userControlled?: boolean;
   onSelectSelf?: () => void;
   depth: number;
   ancestors: string[];
@@ -78,9 +105,20 @@ function ThreadBranch({
     <>
       {label ? (
         <Inline align="center" style={{ minWidth: 0 }}>
-          <button type="button" style={{ ...buttonStyle, flex: 1, minWidth: 0 }} title={label} onClick={onSelectSelf}>
-            <Icon name="Chat" size="sm" />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+          <button
+            type="button"
+            style={{ ...buttonStyle, flex: 1, minWidth: 0 }}
+            title={isSubagent ? `${label} — ${userControlled ? t('subagents.userControlledBadge') : t('subagents.delegatedBanner')}` : label}
+            data-child-kind={isSubagent ? 'subagent' : 'sidechat'}
+            onClick={onSelectSelf}
+          >
+            <Icon name={isSubagent ? 'Agents' : 'Chat'} size="sm" />
+            <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+            {isSubagent ? (
+              <span style={userControlled ? userControlledPillStyle : subagentPillStyle} data-testid="thread-subagent-badge">
+                {t('subagents.badge')}
+              </span>
+            ) : null}
           </button>
           {toggle}
         </Inline>
@@ -111,6 +149,8 @@ function ThreadBranch({
               <ThreadBranch
                 conversationId={child.id}
                 label={child.title}
+                isSubagent={Boolean(child.isSubagent)}
+                userControlled={Boolean(child.userControlled)}
                 onSelectParent={onSelectParent}
                 onSelectConversation={onSelectConversation}
                 depth={depth + 1}

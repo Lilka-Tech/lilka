@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import type { AgentContract } from '../contracts/agent.contract';
+import { AgentContract } from '../contracts/agent.contract';
 import type {
   ClosedConversationExecutionSession,
   ClosedExecutionCheckpoint,

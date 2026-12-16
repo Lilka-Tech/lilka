@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
 import { WorktreeService } from '@/server/lilka/projects/worktrees/domain/services/worktree.service';
 import type { WorkspaceRequest, WorkspaceSelection } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { HomeDotAgentsConversationService } from '../../application/services/home-dotagents-conversation.service';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
 import { ConversationTargetScopeService } from '../services/conversation-target-scope.service';
@@ -17,6 +18,7 @@ export class CreateConversationUseCase {
     private readonly conversationRepository: ConversationRepository,
     private readonly worktrees: WorktreeService,
     private readonly targetScope: ConversationTargetScopeService,
+    @Optional() private readonly homeDotAgents?: HomeDotAgentsConversationService,
   ) {}
 
   async execute(initialData: DeepPartial<ConversationEntity> & { workspace?: WorkspaceRequest }): Promise<ConversationEntity> {
@@ -75,6 +77,12 @@ export class CreateConversationUseCase {
     } catch (error) {
       if (conversationId && workspaceRequest?.mode === 'isolated' && workspaceSelection) await this.worktrees.removeManagedSelection(workspaceSelection);
       throw error;
+    }
+
+    if (!conversation.projectId && this.homeDotAgents) {
+      await this.homeDotAgents.projectHomeConversation(conversation.id).catch((error) => {
+        this.logger.warn(`Failed projecting Home conversation ${conversation.id} to ~/.agents: ${error instanceof Error ? error.message : String(error)}`);
+      });
     }
 
     this.logger.info(`Conversation with id ${conversation.id} created (baselineSha=${baselineSha ?? 'none'})`);

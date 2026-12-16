@@ -26,7 +26,7 @@ function getStepKind(step: StepResponse, steps: StepResponse[]): 'agent' | 'suba
 }
 
 export function TeamRosterList({ agencyId, selectedStepId, onSelectStep, onAddStep }: TeamRosterListProps) {
-  const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { enabled: !!agencyId });
+  const stepsQuery = trpc.stationRouter.queryStationsByLine.useQuery(agencyId, { enabled: !!agencyId });
   const steps = (stepsQuery.data ?? []) as StepResponse[];
 
   const rootSteps = useMemo(() => sortSteps(steps.filter((s) => !s.parentId)), [steps]);

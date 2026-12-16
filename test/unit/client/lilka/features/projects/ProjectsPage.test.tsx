@@ -5,13 +5,15 @@ import { join } from 'node:path';
 const source = () => readFileSync(join(process.cwd(), 'src/client/lilka/features/projects/ProjectsListLayout.tsx'), 'utf-8');
 
 describe('ProjectsListLayout', () => {
-  it('keeps the sidebar navigation with projects, notifications and marketplace entries', () => {
+  it('keeps the sidebar navigation with projects, notifications, marketplace and settings entries', () => {
     const code = source();
     expect(code).toContain("uiText('components.projects.2ae76d')");
     expect(code).toContain("uiText('home.title')");
     expect(code).toContain("uiText('inbox.notifications.e9c967')");
     expect(code).toContain('label="Marketplace"');
     expect(code).toContain('label="Console"');
+    expect(code).toContain('icon="Settings" label={uiText(\'chat.settings.cfe85a\')}');
+    expect(code).not.toContain("uiText('settings.profile.d197d5')");
   });
 
   it('opens projects directly from a card grid without a detail panel or open action', () => {
@@ -23,6 +25,8 @@ describe('ProjectsListLayout', () => {
     expect(code).toContain("navigate(projectWorkspacePath(projectId, 'work')");
     expect(code).not.toContain('ProjectDetailContent');
     expect(code).not.toContain('Open project');
+    expect(code).not.toContain('manageButton');
+    expect(code).not.toContain('onOpenHarness');
   });
 
   it('keeps the new-project dialog and searchable empty state', () => {

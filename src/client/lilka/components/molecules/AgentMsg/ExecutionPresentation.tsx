@@ -4,6 +4,7 @@ import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationP
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentMsgPart } from './AgentMsg.helpers';
 import styles from './ExecutionPresentation.module.css';
+import { isPromotedFileEditPart, isPromotedSecretRequestPart } from './tool-action-summary.helpers';
 
 export { ToolPresentationSecretsContext } from './tool-presentation-secrets-context';
 export const ExecutionDisclosureKeysContext = createContext<ReadonlyMap<AgentMsgPart, string> | undefined>(undefined);
@@ -26,7 +27,9 @@ export function requiresAttention(part: AgentMsgPart): boolean {
 }
 
 function isActivityEligible(part: AgentMsgPart): boolean {
-  return part.type === 'reasoning' || part.type === 'tool-call' || part.type === 'activity';
+  // Keep `reasoning` as an independent first-class sibling block so thinking is
+  // never mislabeled as a tool command or visually nested above tool calls.
+  return part.type === 'tool-call' || part.type === 'activity';
 }
 
 export type ExecutionRenderSegment =
@@ -77,7 +80,7 @@ export function segmentExecutionParts(parts: AgentMsgPart[]): ExecutionRenderSeg
 
   for (let index = 0; index < parts.length; index += 1) {
     const part = parts[index]!;
-    if (part.type === 'text' || requiresAttention(part) || !isActivityEligible(part)) {
+    if (part.type === 'text' || requiresAttention(part) || isPromotedFileEditPart(part) || isPromotedSecretRequestPart(part) || !isActivityEligible(part)) {
       flushActivity();
       segments.push({ kind: 'foreground', part, index });
       continue;

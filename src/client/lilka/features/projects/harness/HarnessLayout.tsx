@@ -4,14 +4,6 @@ import { useAppToast } from '@/client/lilka/components/molecules/Toast/ToastProv
 import { Text } from '@/client/lilka/components/ui/text';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { HarnessKnowledgeContent } from '@/client/lilka/features/projects/harness/sections/HarnessKnowledgeContent';
-import { AgencyEditorShell } from '@/client/lilka/features/workshop/editors/agencies/AgencyEditorShell';
-import { AgentEditorShell } from '@/client/lilka/features/workshop/editors/agents/AgentEditorShell';
-import { CommandEditorShell } from '@/client/lilka/features/workshop/editors/commands/CommandEditorShell';
-import { ToolEditorShell } from '@/client/lilka/features/workshop/editors/tools/ToolEditorShell';
-import { ToolPackEditorShell } from '@/client/lilka/features/workshop/editors/tools/ToolPackEditorShell';
-import { WorkshopEmptyEditor } from '@/client/lilka/features/workshop/WorkshopEmptyEditor';
-import { WorkshopExplorer } from '@/client/lilka/features/workshop/WorkshopExplorer';
-import { getSectionsForType, type WorkshopResourceType } from '@/client/lilka/features/workshop/workshop.types';
 import { t as uiText } from '@/client/lilka/i18n';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { ProjectRecordingsSection } from '../views/sections/ProjectRecordingsSection';
@@ -62,16 +54,40 @@ const HARNESS_RESPONSIVE_CSS = `
   [data-resource-editor-nav] > div { display: flex; flex-shrink: 0; }
   [data-resource-editor-nav] [data-section-group-label] { display: none; }
   [data-resource-editor-nav] button { width: auto !important; white-space: nowrap; }
-
-}
-@media (max-width: 720px) {
-  [data-workshop-pane] { flex-direction: column !important; }
-  [data-workshop-pane] [data-workshop-explorer] { width: 100% !important; min-width: 0 !important; max-width: none !important; max-height: 160px; border-right: 0; border-bottom: 1px solid var(--lk-border); }
 }
 `;
 
+export interface HarnessToast {
+  showSuccess: (msg: string) => void;
+  showInfo: (msg: string) => void;
+  showError: (msg: string) => void;
+}
+
+export interface HarnessResourceRouteProps {
+  resourceId: string | null;
+  editorSection: string | null;
+  onSelectResource: (id: string | null, requestedSection?: string) => void;
+  onEditorSectionChange: (section: string) => void;
+  toast: HarnessToast;
+}
+
+const VALID_WORKSHOP_REDIRECT_SECTIONS = new Set(['agents', 'lines', 'commands', 'tools', 'hooks']);
+
+function WorkshopLegacyRedirect() {
+  const { projectId } = useActiveProject();
+  const params = useParams<{ resourceType?: string; resourceId?: string; editorSection?: string }>();
+  const sectionId = params.resourceType && VALID_WORKSHOP_REDIRECT_SECTIONS.has(params.resourceType) ? params.resourceType : 'agents';
+  let target = `/projects/${projectId}/harness/resources/${sectionId}`;
+  if (params.resourceId) {
+    target += `/${encodeURIComponent(params.resourceId)}`;
+    if (params.editorSection) target += `/${encodeURIComponent(params.editorSection)}`;
+  }
+  return <Navigate to={target} replace />;
+}
+
 export function HarnessLayout() {
   const { success: showSuccess, info: showInfo, error: showError } = useAppToast();
+  const toast: HarnessToast = { showSuccess, showInfo, showError };
 
   return (
     <main style={rootStyle} aria-label={uiText('harness.name')}>
@@ -81,14 +97,15 @@ export function HarnessLayout() {
         <Route index element={<HarnessRedirect to="resources/agents" />} />
         <Route path="overview" element={<HarnessRedirect to="resources/agents" />} />
         <Route path="resources/sharing" element={<HarnessRedirect to="resources/general" />} />
-        <Route path="resources/:sectionId" element={<HarnessShell toast={{ showSuccess, showInfo, showError }} />} />
+        <Route path="resources/:sectionId" element={<HarnessShell toast={toast} />} />
+        <Route path="resources/:sectionId/:resourceId" element={<HarnessShell toast={toast} />} />
+        <Route path="resources/:sectionId/:resourceId/:editorSection" element={<HarnessShell toast={toast} />} />
         <Route path="harness-improvements" element={<HarnessRedirect to="resources/improvements" />} />
-        {/* Settings moved into Resources; Hooks are managed per Agent. */}
         <Route path="settings/*" element={<HarnessRedirect to="resources/general" />} />
-        <Route path="workshop" element={<HarnessRedirect to="workshop/agents" />} />
-        <Route path="workshop/:resourceType" element={<HarnessWorkshopShell toast={{ showSuccess, showInfo, showError }} />} />
-        <Route path="workshop/:resourceType/:resourceId" element={<HarnessWorkshopShell toast={{ showSuccess, showInfo, showError }} />} />
-        <Route path="workshop/:resourceType/:resourceId/:section" element={<HarnessWorkshopShell toast={{ showSuccess, showInfo, showError }} />} />
+        <Route path="workshop" element={<HarnessRedirect to="resources/agents" />} />
+        <Route path="workshop/:resourceType" element={<WorkshopLegacyRedirect />} />
+        <Route path="workshop/:resourceType/:resourceId" element={<WorkshopLegacyRedirect />} />
+        <Route path="workshop/:resourceType/:resourceId/:editorSection" element={<WorkshopLegacyRedirect />} />
         <Route path="*" element={<HarnessRedirect to="resources/agents" />} />
       </Routes>
     </main>
@@ -96,28 +113,47 @@ export function HarnessLayout() {
 }
 
 interface HarnessShellProps {
-  toast: {
-    showSuccess: (msg: string) => void;
-    showInfo: (msg: string) => void;
-    showError: (msg: string) => void;
-  };
+  toast: HarnessToast;
+}
+
+function defaultEditorSectionFor(sectionId: string): string {
+  if (sectionId === 'lines') return 'flow';
+  if (sectionId === 'hooks') return 'hooks';
+  return 'overview';
 }
 
 function HarnessShell({ toast }: HarnessShellProps) {
-  const params = useParams<{ sectionId?: string; '*'?: string }>();
+  const params = useParams<{ sectionId?: string; resourceId?: string; editorSection?: string }>();
   const navigate = useNavigate();
   const { projectId } = useActiveProject();
   const { harnessNavigationHidden } = useWorkspaceChrome();
 
-  // Derive category and section from URL
   const { activeCategory, activeSection, canonicalPath } = useHarnessRoute(params);
   const activeSections = getSectionsForCategory(activeCategory);
   const showSectionPicker = harnessNavigationHidden && activeSections.length > 1;
 
   if (canonicalPath) return <Navigate to={`/projects/${projectId}/harness/${canonicalPath}`} replace />;
 
+  const sectionId = activeSection?.id ?? 'agents';
+  const resourceId = params.resourceId ?? null;
+  const editorSection = params.editorSection ?? null;
+
   const handleSectionSelect = (section: HarnessSectionDef) => {
     navigate(`/projects/${projectId}/harness/${section.path}`);
+  };
+
+  const handleSelectResource = (id: string | null, requestedSection?: string) => {
+    if (!id) {
+      navigate(`/projects/${projectId}/harness/resources/${sectionId}`, { replace: true });
+      return;
+    }
+    const targetSection = requestedSection ?? editorSection ?? defaultEditorSectionFor(sectionId);
+    navigate(`/projects/${projectId}/harness/resources/${sectionId}/${encodeURIComponent(id)}/${targetSection}`);
+  };
+
+  const handleEditorSectionChange = (nextSection: string) => {
+    if (!resourceId) return;
+    navigate(`/projects/${projectId}/harness/resources/${sectionId}/${encodeURIComponent(resourceId)}/${nextSection}`);
   };
 
   return (
@@ -131,157 +167,16 @@ function HarnessShell({ toast }: HarnessShellProps) {
         sections={activeSections}
         onSectionSelect={handleSectionSelect}
         showSectionPicker={showSectionPicker}
-        toast={toast}
+        resourceRoute={{
+          resourceId,
+          editorSection,
+          onSelectResource: handleSelectResource,
+          onEditorSectionChange: handleEditorSectionChange,
+          toast,
+        }}
       />
     </div>
   );
-}
-
-interface HarnessWorkshopShellProps {
-  toast: {
-    showSuccess: (msg: string) => void;
-    showInfo: (msg: string) => void;
-    showError: (msg: string) => void;
-  };
-}
-
-function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
-  const params = useParams<{
-    resourceType?: string;
-    resourceId?: string;
-    section?: string;
-  }>();
-  const navigate = useNavigate();
-  const { projectId } = useActiveProject();
-  const { workshopExplorerHidden } = useWorkspaceChrome();
-
-  const resourceType = (params.resourceType ?? 'agents') as WorkshopResourceType;
-  const resourceId = params.resourceId ?? null;
-  const section = params.section ?? null;
-
-  const validTypes: WorkshopResourceType[] = ['agents', 'agencies', 'commands', 'tools'];
-  const activeType = validTypes.includes(resourceType) ? resourceType : 'agents';
-  if (!validTypes.includes(resourceType)) return <Navigate to={`/projects/${projectId}/harness/workshop/agents`} replace />;
-  if (section && !getSectionsForType(activeType).some((candidate) => candidate.id === section)) {
-    const fallback = activeType === 'agencies' ? 'flow' : 'overview';
-    return <Navigate to={`/projects/${projectId}/harness/workshop/${activeType}/${encodeURIComponent(resourceId ?? '')}/${fallback}`} replace />;
-  }
-
-  const handleResourceSelect = (id: string, requestedSection?: string) => {
-    if (!id) {
-      navigate(`/projects/${projectId}/harness/workshop/${activeType}`, {
-        replace: true,
-      });
-      return;
-    }
-    const targetSection = requestedSection ?? section ?? (activeType === 'agencies' ? 'flow' : 'overview');
-    navigate(`/projects/${projectId}/harness/workshop/${activeType}/${encodeURIComponent(id)}/${targetSection}`);
-  };
-
-  const handleSectionChange = (newSection: string) => {
-    if (resourceId) {
-      navigate(`/projects/${projectId}/harness/workshop/${activeType}/${encodeURIComponent(resourceId)}/${newSection}`);
-    }
-  };
-
-  const handleResourceTypeChange = (nextType: WorkshopResourceType) => {
-    navigate(`/projects/${projectId}/harness/workshop/${nextType}`);
-  };
-
-  return (
-    <div style={harnessShellStyle} data-harness-shell>
-      <div
-        data-workshop-pane
-        data-has-selection={Boolean(resourceId)}
-        style={{
-          display: 'flex',
-          flex: 1,
-          minWidth: 0,
-          minHeight: 0,
-          overflow: 'hidden',
-        }}
-      >
-        {!workshopExplorerHidden ? (
-          <WorkshopExplorer
-            resourceType={activeType}
-            projectId={projectId}
-            activeResourceId={resourceId}
-            onSelectResource={handleResourceSelect}
-            onResourceTypeChange={handleResourceTypeChange}
-            toast={toast}
-          />
-        ) : null}
-        <WorkshopEditorArea
-          resourceType={activeType}
-          resourceId={resourceId}
-          section={section}
-          projectId={projectId}
-          onSectionChange={handleSectionChange}
-          onSelectResource={handleResourceSelect}
-          toast={toast}
-        />
-      </div>
-    </div>
-  );
-}
-
-interface EditorAreaProps {
-  resourceType: WorkshopResourceType;
-  resourceId: string | null;
-  section: string | null;
-  projectId: string;
-  onSectionChange: (section: string) => void;
-  onSelectResource: (id: string, requestedSection?: string) => void;
-  toast: {
-    showSuccess: (msg: string) => void;
-    showInfo: (msg: string) => void;
-    showError: (msg: string) => void;
-  };
-}
-
-function WorkshopEditorArea({ resourceType, resourceId, section, projectId, onSectionChange, onSelectResource, toast }: EditorAreaProps) {
-  const navigate = useNavigate();
-
-  const handleResourceCreated = (id: string, requestedSection?: string) => {
-    if (!id) return;
-    const targetSection = requestedSection ?? section ?? (resourceType === 'agencies' ? 'flow' : 'overview');
-    navigate(`/projects/${projectId}/harness/workshop/${resourceType}/${encodeURIComponent(id)}/${targetSection}`);
-  };
-
-  if (!resourceId) {
-    return <WorkshopEmptyEditor resourceType={resourceType} projectId={projectId} onResourceCreated={handleResourceCreated} toast={toast} />;
-  }
-
-  switch (resourceType) {
-    case 'agents':
-      return <AgentEditorShell agentId={resourceId} section={section ?? 'overview'} onSectionChange={onSectionChange} projectId={projectId} toast={toast} />;
-    case 'agencies':
-      return <AgencyEditorShell agencyId={resourceId} section={section ?? 'flow'} onSectionChange={onSectionChange} projectId={projectId} toast={toast} />;
-    case 'commands':
-      return (
-        <CommandEditorShell commandId={resourceId} section={section ?? 'overview'} onSectionChange={onSectionChange} projectId={projectId} toast={toast} />
-      );
-    case 'tools':
-      return resourceId.startsWith('pack:') || resourceId.startsWith('dotpack:') ? (
-        <ToolPackEditorShell
-          packRef={resourceId.startsWith('pack:') ? resourceId.slice(5) : resourceId}
-          projectId={projectId}
-          onSelectResource={(id) => onSelectResource(id)}
-          toast={toast}
-        />
-      ) : (
-        <ToolEditorShell
-          toolRef={resourceId}
-          section={section ?? 'overview'}
-          projectId={projectId}
-          toast={toast}
-          onSectionChange={onSectionChange}
-          onSelectResource={(id) => onSelectResource(id)}
-        />
-      );
-    default:
-      return <WorkshopEmptyEditor resourceType={resourceType} projectId={projectId} onResourceCreated={handleResourceCreated} toast={toast} />;
-  }
 }
 
 export function useHarnessRoute(params: Parameters<typeof resolveFromUrl>[0]) {
@@ -290,23 +185,36 @@ export function useHarnessRoute(params: Parameters<typeof resolveFromUrl>[0]) {
 }
 
 export function resolveFromUrl(
-  params: { sectionId?: string },
+  params: { sectionId?: string; resourceId?: string; editorSection?: string },
   pathname: string,
 ): {
   activeCategory: HarnessCategory;
   activeSection: HarnessSectionDef | null;
   canonicalPath: string | null;
 } {
-  // pathname pattern: /projects/:id/harness/resources/:sectionId
   const pathAfterHarness = pathname.split('/harness/')[1] ?? 'resources/agents';
+  const resourcesSection = getSectionsForCategory('resources')[0] ?? null;
 
-  // Workshop category is handled by a separate shell
-  if (pathAfterHarness.startsWith('workshop')) {
+  if (pathAfterHarness.startsWith('settings/')) {
+    const normalizedId = params.sectionId === 'lines' ? 'agencies' : params.sectionId;
+    const requested = normalizedId ? HARNESS_SECTIONS.find((s) => s.id === normalizedId) : null;
+    const target = requested ?? HARNESS_SECTIONS.find((candidate) => candidate.id === 'general') ?? resourcesSection;
     return {
-      activeCategory: 'workshop',
-      activeSection: null,
-      canonicalPath: null,
+      activeCategory: 'resources',
+      activeSection: target,
+      canonicalPath: target?.path ?? 'resources/general',
     };
+  }
+
+  if (params.sectionId) {
+    const byId = HARNESS_SECTIONS.find((s) => s.id === params.sectionId);
+    if (byId) {
+      return {
+        activeCategory: byId.category,
+        activeSection: byId,
+        canonicalPath: null,
+      };
+    }
   }
 
   const section = HARNESS_SECTIONS.find((s) => s.path === pathAfterHarness);
@@ -318,26 +226,6 @@ export function resolveFromUrl(
     };
   }
 
-  // Fallback: try to find by sectionId param
-  if (params.sectionId) {
-    const byId = HARNESS_SECTIONS.find((s) => s.id === params.sectionId);
-    if (byId)
-      return {
-        activeCategory: byId.category,
-        activeSection: byId,
-        canonicalPath: byId.path === pathAfterHarness ? null : byId.path,
-      };
-  }
-
-  const resourcesSection = getSectionsForCategory('resources')[0] ?? null;
-  if (pathAfterHarness.startsWith('settings/')) {
-    const general = HARNESS_SECTIONS.find((section) => section.id === 'general') ?? resourcesSection;
-    return {
-      activeCategory: 'resources',
-      activeSection: general,
-      canonicalPath: general?.path ?? 'resources/general',
-    };
-  }
   return {
     activeCategory: 'resources',
     activeSection: resourcesSection,
@@ -351,16 +239,12 @@ interface ContentAreaProps {
   sections: HarnessSectionDef[];
   onSectionSelect: (section: HarnessSectionDef) => void;
   showSectionPicker?: boolean;
-  toast: {
-    showSuccess: (msg: string) => void;
-    showInfo: (msg: string) => void;
-    showError: (msg: string) => void;
-  };
+  resourceRoute: HarnessResourceRouteProps;
 }
 
 const SECTION_DESCRIPTIONS: Record<string, string> = {
   agents: uiText('projects.available.in.this.project.s.broker.and.cowork.they.df4a9d'),
-  agencies: uiText('projects.workflows.executed.in.this.project.create.and.monitor.tasks.fac30e'),
+  lines: uiText('projects.workflows.executed.in.this.project.create.and.monitor.tasks.fac30e'),
   tasks: uiText('projects.completed.and.archived.tasks.from.this.project.s.harness.a1b2d4'),
   conversations: uiText('projects.broker.and.cowork.conversation.history.using.this.project.s.860673'),
   commands: uiText('projects.commands.available.to.agents.and.automations.in.this.project.434c79'),
@@ -373,12 +257,11 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   triggers: uiText('projects.automations.and.triggers.configured.for.the.project.ed8e61'),
   improvements: uiText('projects.improvement.manager.proposals.automatic.approval.and.scheduling.through.self.346bdf'),
   general: uiText('projects.project.name.local.folder.and.general.settings.a8cdec'),
-  hooks: 'Lifecycle automation owned by this project.',
+  hooks: 'Pacotes de hooks TypeScript (.agents/hooks/) atribuíveis a cada agente do projeto.',
 };
 
-function HarnessContentArea({ section, category, sections, onSectionSelect, showSectionPicker = false, toast }: ContentAreaProps) {
+function HarnessContentArea({ section, category, sections, onSectionSelect, showSectionPicker = false, resourceRoute }: ContentAreaProps) {
   const { projectId } = useActiveProject();
-  const [triggerHeaderActionsTarget, setTriggerHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
   const [generalHeaderActionsTarget, setGeneralHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
 
   if (!section) {
@@ -403,22 +286,6 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, show
     );
   }
 
-  if (section.id === 'triggers') {
-    return (
-      <HarnessContentShell
-        section={section}
-        category={category}
-        description={description}
-        sectionOptions={sections}
-        onSectionSelect={onSectionSelect}
-        showSectionPicker={showSectionPicker}
-        headerActions={<div ref={setTriggerHeaderActionsTarget} style={{ display: 'contents' }} />}
-      >
-        <HarnessTriggersContent headerActionsTarget={triggerHeaderActionsTarget} />
-      </HarnessContentShell>
-    );
-  }
-
   return (
     <HarnessContentShell
       section={section}
@@ -428,31 +295,31 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, show
       onSectionSelect={onSectionSelect}
       showSectionPicker={showSectionPicker}
     >
-      {renderSectionContent(section.id, toast, projectId)}
+      {renderSectionContent(section.id, resourceRoute, projectId)}
     </HarnessContentShell>
   );
 }
 
-function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'], projectId: string) {
+function renderSectionContent(sectionId: string, resourceRoute: HarnessResourceRouteProps, projectId: string) {
   switch (sectionId) {
     case 'agents':
-      return <HarnessAgentsContent toast={toast} />;
-    case 'agencies':
-      return <HarnessAgenciesContent toast={toast} />;
+      return <HarnessAgentsContent {...resourceRoute} />;
+    case 'lines':
+      return <HarnessAgenciesContent {...resourceRoute} />;
     case 'tasks':
       return <HarnessTasksContent />;
     case 'conversations':
       return <HarnessConversationsContent />;
     case 'commands':
-      return <HarnessCommandsContent />;
+      return <HarnessCommandsContent {...resourceRoute} />;
     case 'memories':
       return <HarnessMemoriesContent />;
     case 'skills':
       return <HarnessSkillsContent />;
     case 'hooks':
-      return <HarnessHooksContent projectId={projectId} />;
+      return <HarnessHooksContent projectId={projectId} {...resourceRoute} />;
     case 'tools':
-      return <HarnessToolsContent toast={toast} />;
+      return <HarnessToolsContent {...resourceRoute} />;
     case 'knowledge':
       return <HarnessKnowledgeContent />;
     case 'secrets':
@@ -460,7 +327,7 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
     case 'recordings':
       return <ProjectRecordingsSection embedded />;
     case 'triggers':
-      return null; // Handled directly in HarnessContentArea with flush mode
+      return <HarnessTriggersContent />;
     case 'improvements':
       return <HarnessImprovementsContent />;
     case 'general':

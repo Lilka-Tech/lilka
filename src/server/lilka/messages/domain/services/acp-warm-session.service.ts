@@ -10,7 +10,7 @@ import { WorktreeService } from '@/server/lilka/projects/worktrees/domain/servic
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
 import type { UUID } from '@/server/shared/types/uuid';
-import type { AcpProcessManagerContract } from '../contracts/acp-process-manager.contract';
+import { AcpProcessManagerContract } from '../contracts/acp-process-manager.contract';
 import { type AcpDiscoveryResult, type AcpLiveConnectionHandle, type AcpPermittedMcp, AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AgentCapabilityResolverService } from './agent-capability-resolver.service';

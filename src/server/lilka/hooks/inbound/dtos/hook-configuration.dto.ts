@@ -34,10 +34,19 @@ export const HookDefinitionDraftSchema = z
       if (condition.op === 'not') return usesDecision(condition.condition);
       return 'path' in condition && condition.path.startsWith('decision.');
     };
-    if (usesDecision(draft.condition)) context.addIssue({ code: 'custom', path: ['condition'], message: 'HOOK_DECISION_CONDITIONS_UNSUPPORTED' });
+    if (usesDecision(draft.condition))
+      context.addIssue({
+        code: 'custom',
+        path: ['condition'],
+        message: 'HOOK_DECISION_CONDITIONS_UNSUPPORTED',
+      });
     draft.actions.forEach((action, index) => {
       if (usesDecision(action.config.condition))
-        context.addIssue({ code: 'custom', path: ['actions', index, 'config', 'condition'], message: 'HOOK_DECISION_CONDITIONS_UNSUPPORTED' });
+        context.addIssue({
+          code: 'custom',
+          path: ['actions', index, 'config', 'condition'],
+          message: 'HOOK_DECISION_CONDITIONS_UNSUPPORTED',
+        });
     });
   });
 export const HookMutationInputSchema = z
@@ -75,8 +84,14 @@ export const HookExecutionInputSchema = z
   .strict();
 export const HookMigrationDiagnosticsInputSchema = z.object({ owner: HookOwnerSchema }).strict();
 export const HookDotAgentsProjectInputSchema = z.object({ projectId: z.uuid() }).strict();
-export const HookDotAgentsFileSchema = z.object({ name: z.string(), path: z.string(), yaml: z.string() });
-export const HookDotAgentsFileListSchema = z.object({ files: z.array(HookDotAgentsFileSchema) });
+export const HookDotAgentsFileSchema = z.object({
+  name: z.string(),
+  path: z.string(),
+  yaml: z.string(),
+});
+export const HookDotAgentsFileListSchema = z.object({
+  files: z.array(HookDotAgentsFileSchema),
+});
 export const HookDotAgentsImportResultSchema = z.object({
   imported: z.number().int().nonnegative(),
   created: z.number().int().nonnegative(),
@@ -139,5 +154,196 @@ export const HookMigrationDiagnosticsSchema = z.array(
     diagnostic: z.string().nullable(),
   }),
 );
+
+export const DotAgentsHookScopeSchema = z.enum(['user', 'project']);
+export const DotAgentsHookLinkKindSchema = z.enum(['reexport', 'extended', 'local']);
+
+export const ScopedDotAgentsHookSchema = z.object({
+  slug: z.string(),
+  packSlug: z.string().nullable().optional(),
+  event: HookEventNameSchema,
+  ref: z.string(),
+  scope: DotAgentsHookScopeSchema,
+  projectId: z.string().nullable(),
+  scopeRoot: z.string(),
+  relativePath: z.string(),
+  absolutePath: z.string(),
+  overridesGlobal: z.boolean(),
+  overriddenByProject: z.boolean(),
+  linkKind: DotAgentsHookLinkKindSchema,
+  linkedFrom: z.string().nullable(),
+  definition: z.record(z.string(), z.unknown()),
+  source: z.string(),
+});
+
+export const ScopedDotAgentsHookPackSchema = z.object({
+  slug: z.string(),
+  scope: DotAgentsHookScopeSchema,
+  projectId: z.string().nullable(),
+  scopeRoot: z.string(),
+  relativePath: z.string(),
+  absolutePath: z.string(),
+  overridesGlobal: z.boolean(),
+  overriddenByProject: z.boolean(),
+  linkKind: DotAgentsHookLinkKindSchema,
+  linkedFrom: z.string().nullable(),
+  definition: z.record(z.string(), z.unknown()),
+  source: z.string(),
+  hooks: z.array(ScopedDotAgentsHookSchema),
+});
+
+export const ScopedDotAgentsHookPacksSchema = z.object({
+  packs: z.array(ScopedDotAgentsHookPackSchema),
+  events: z.array(HookEventNameSchema),
+});
+
+export const OfficialHookPreviewSchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  event: HookEventNameSchema,
+  description: z.string(),
+  enabled: z.boolean(),
+});
+
+export const OfficialHookPackSummarySchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  description: z.string(),
+  version: z.string(),
+  publisher: z.string(),
+  tags: z.array(z.string()),
+  publishedAt: z.string(),
+  hooks: z.array(OfficialHookPreviewSchema),
+  installedInUser: z.boolean(),
+  installedInProject: z.boolean(),
+});
+
+export const OfficialHookPackListSchema = z.array(OfficialHookPackSummarySchema);
+
+export const InstallOfficialHookPackInputSchema = z.object({
+  packSlug: z.string().min(1).max(96),
+  scope: DotAgentsHookScopeSchema,
+  projectId: z.string().nullable().optional(),
+  agentName: z.string().trim().min(1).max(200).optional(),
+});
+
+export const InstallOfficialHookPackOutputSchema = z.object({
+  pack: ScopedDotAgentsHookPackSchema,
+  boundAgent: z.string().nullable(),
+});
+
+export const ScopedDotAgentsHooksSchema = z.object({
+  hooks: z.array(ScopedDotAgentsHookSchema),
+  events: z.array(HookEventNameSchema),
+});
+
+export const ListDotAgentsTsHooksInputSchema = z.object({
+  projectId: z.string().nullable().optional(),
+});
+export const CreateDotAgentsHookPackInputSchema = z.object({
+  scope: DotAgentsHookScopeSchema,
+  projectId: z.string().nullable().optional(),
+  packSlug: z.string().min(1).max(96),
+  name: z.string().min(1).max(160).optional(),
+  description: z.string().max(1000).optional(),
+});
+export const SaveDotAgentsHookPackSourceInputSchema = z.object({
+  scope: DotAgentsHookScopeSchema,
+  projectId: z.string().nullable().optional(),
+  packSlug: z.string().min(1).max(96),
+  source: z.string().min(1),
+});
+export const SaveDotAgentsPackHookInputSchema = z.object({
+  scope: DotAgentsHookScopeSchema,
+  projectId: z.string().nullable().optional(),
+  packSlug: z.string().min(1).max(96),
+  slug: z.string().min(1).max(96),
+  source: z.string().min(1),
+});
+export const SetDotAgentsPackHookEnabledInputSchema = z.object({
+  scope: DotAgentsHookScopeSchema,
+  projectId: z.string().nullable().optional(),
+  packSlug: z.string().min(1).max(96),
+  slug: z.string().min(1).max(96),
+  enabled: z.boolean(),
+});
+export const DeleteDotAgentsPackHookInputSchema = z.object({
+  scope: DotAgentsHookScopeSchema,
+  projectId: z.string().nullable().optional(),
+  packSlug: z.string().min(1).max(96),
+  slug: z.string().min(1).max(96),
+});
+export const LinkGlobalHookPackInputSchema = z.object({
+  projectId: z.string().min(1),
+  packSlug: z.string().min(1).max(96),
+});
+export const DeleteDotAgentsHookPackInputSchema = z.object({
+  scope: DotAgentsHookScopeSchema,
+  projectId: z.string().nullable().optional(),
+  packSlug: z.string().min(1).max(96),
+});
+export const SaveDotAgentsTsHookInputSchema = z.object({
+  scope: DotAgentsHookScopeSchema,
+  projectId: z.string().nullable().optional(),
+  event: HookEventNameSchema,
+  slug: z.string().min(1).max(96),
+  source: z.string().min(1),
+});
+export const LinkGlobalHookInputSchema = z.object({
+  projectId: z.string().min(1),
+  event: HookEventNameSchema,
+  globalHookSlug: z.string().min(1).max(96),
+  localSlug: z.string().min(1).max(96).optional(),
+});
+export const CloneAllGlobalHooksInputSchema = z.object({
+  projectId: z.string().min(1),
+  overwriteExisting: z.boolean().optional(),
+});
+export const CloneAllGlobalHooksResultSchema = z.object({
+  packs: z.number().int().nonnegative(),
+  files: z.number().int().nonnegative(),
+});
+export const DeleteDotAgentsTsHookInputSchema = z.object({
+  scope: DotAgentsHookScopeSchema,
+  projectId: z.string().nullable().optional(),
+  event: HookEventNameSchema,
+  slug: z.string().min(1).max(96),
+});
+export const AgentDotAgentsBindingsInputSchema = z.object({
+  projectId: z.string().nullable().optional(),
+  agentName: z.string().min(1).max(200),
+});
+export const AgentDotAgentsBindingsSchema = z.object({
+  agentSlug: z.string(),
+  agentPath: z.string(),
+  scope: DotAgentsHookScopeSchema,
+  supportModel: z.string().nullable(),
+  hookPack: z.string().nullable(),
+  tools: z.array(z.string()),
+  hooks: z.record(z.string(), z.string().nullable()),
+});
+export const DotAgentsHookModelsConfigSchema = z.object({
+  model: z.string().trim().max(200).nullable().optional(),
+  support: z.string().trim().max(200).nullable().optional(),
+  decisions: z.string().trim().max(200).nullable().optional(),
+  embeddings: z.string().trim().max(200).nullable().optional(),
+});
+
+export const UpdateDotAgentsHookModelsInputSchema = z.object({
+  scope: DotAgentsHookScopeSchema,
+  projectId: z.string().nullable().optional(),
+  packSlug: z.string().min(1).max(96),
+  hookSlug: z.string().min(1).max(96).nullable().optional(),
+  models: DotAgentsHookModelsConfigSchema,
+});
+
+export const SaveAgentDotAgentsBindingsInputSchema = z.object({
+  projectId: z.string().nullable().optional(),
+  agentName: z.string().min(1).max(200),
+  tools: z.array(z.string()).optional(),
+  hookPack: z.string().nullable().optional(),
+  hooks: z.partialRecord(HookEventNameSchema, z.string().min(1).nullable()).optional(),
+  supportModel: z.string().nullable().optional(),
+});
 
 export type HookDefinitionDraft = z.infer<typeof HookDefinitionDraftSchema>;

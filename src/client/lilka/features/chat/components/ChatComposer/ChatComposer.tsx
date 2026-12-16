@@ -183,6 +183,8 @@ export interface ChatComposerProps {
   onSend: (text: string, attachments: ChatComposerAttachment[], command?: CommandInvocation) => void | Promise<void>;
   onQueue?: (text: string, attachments: ChatComposerAttachment[], command?: CommandInvocation) => void | Promise<void>;
   onStop?: () => void | Promise<unknown>;
+  canContinue?: boolean;
+  onContinue?: () => void | Promise<unknown>;
   queuedMessages?: QueuedConversationMessage[];
   onUpdateQueuedMessage?: (id: string, text: string) => void;
   onRemoveQueuedMessage?: (id: string) => void;
@@ -191,6 +193,8 @@ export interface ChatComposerProps {
   disabled?: boolean;
   /** Block submission while leaving the draft editable during preparation. */
   sendDisabled?: boolean;
+  /** Skip the read-only executor readiness preflight (used by Home in-chat onboarding). */
+  bypassExecutorPreflight?: boolean;
   placeholder?: string;
   fileCandidates?: PromptFileCandidate[];
   agents?: AgentPickerItem[];
@@ -246,6 +250,8 @@ export function ChatComposer({
   onSend,
   onQueue,
   onStop,
+  canContinue = false,
+  onContinue,
   queuedMessages = [],
   onUpdateQueuedMessage,
   onRemoveQueuedMessage,
@@ -253,6 +259,7 @@ export function ChatComposer({
   generating = false,
   disabled = false,
   sendDisabled = false,
+  bypassExecutorPreflight = false,
   placeholder = uiText('chat.ask.anything.enter.to.send.e7db68'),
   fileCandidates = [],
   agents = [],
@@ -502,7 +509,7 @@ export function ChatComposer({
     const submittedCommand = selectedCommand;
     setIsSubmitting(true);
     // Read-only preflight preserves the visible draft and attachments before dispatch.
-    if (selectedAgentId && mode === 'send') {
+    if (!bypassExecutorPreflight && selectedAgentId && mode === 'send') {
       try {
         const diagnostic = await api.messageRouter.queryExecutorReadiness.fetch({ agentId: selectedAgentId, ...(projectId ? { projectId } : {}) });
         if (currentAgentId.current !== selectedAgentId) {
@@ -550,6 +557,47 @@ export function ChatComposer({
         setSelectedCommand(submittedCommand);
       }
       window.requestAnimationFrame(() => textareaRef.current?.focus());
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleContinue = async () => {
+    if (!canContinueAction || !onContinue) return;
+    setIsSubmitting(true);
+    if (!bypassExecutorPreflight && selectedAgentId) {
+      try {
+        const diagnostic = await api.messageRouter.queryExecutorReadiness.fetch({ agentId: selectedAgentId, ...(projectId ? { projectId } : {}) });
+        if (currentAgentId.current !== selectedAgentId) {
+          setIsSubmitting(false);
+          return;
+        }
+        if (diagnostic.status === 'unavailable') {
+          setExecutorUnavailable(true);
+          setIsSubmitting(false);
+          return;
+        }
+        setExecutorUnavailable(false);
+      } catch (error) {
+        setSubmissionError({
+          message: error instanceof Error ? error.message : uiText('qa.executor.check.failed'),
+          text: '',
+          attachmentNames: [],
+        });
+        setIsSubmitting(false);
+        return;
+      }
+    }
+    setSubmissionError(null);
+    try {
+      await onContinue();
+    } catch (error) {
+      console.error('Failed to continue generation:', error);
+      setSubmissionError({
+        message: error instanceof Error ? error.message : uiText('chat.continue.failed'),
+        text: '',
+        attachmentNames: [],
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -627,12 +675,11 @@ export function ChatComposer({
   };
 
   const requiresAgentSelection = Boolean(onAgentChange);
-  const canSend =
-    !disabled &&
-    !sendDisabled &&
-    !isSubmitting &&
-    (text.trim().length > 0 || attachments.length > 0) &&
-    (!requiresAgentSelection || (agents.length > 0 && Boolean(selectedAgentId)));
+  const hasDraft = text.trim().length > 0 || attachments.length > 0;
+  const canSend = !disabled && !sendDisabled && !isSubmitting && hasDraft && (!requiresAgentSelection || (agents.length > 0 && Boolean(selectedAgentId)));
+  const showContinue = Boolean(!generating && canContinue && onContinue && !hasDraft);
+  const canContinueAction =
+    showContinue && !disabled && !sendDisabled && !isSubmitting && (!requiresAgentSelection || (agents.length > 0 && Boolean(selectedAgentId)));
   const showAgentPicker = Boolean(onAgentChange) && agents.length > 0;
   const showAgentSetupActions = Boolean(onAgentChange) && agents.length === 0 && (onCreateAgent || onImportAgent);
 
@@ -904,6 +951,19 @@ export function ChatComposer({
                 className={`${styles.borderedIconButton} ${styles.dangerText}`}
               >
                 <Icon name="Stop" size="sm" />
+              </Button>
+            ) : showContinue ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                onClick={() => void handleContinue()}
+                disabled={!canContinueAction}
+                aria-label={uiText('chat.continue.generation')}
+                title={uiText('chat.continue.generation')}
+                className={`${styles.borderedIconButton} ${styles.continueText}`}
+              >
+                <Icon name="PlayO" size="sm" />
               </Button>
             ) : (
               <Button

@@ -1,24 +1,50 @@
 const docs = 'https://github.com/Lilka-Tech/lilka#readme';
 const github = 'https://github.com/Lilka-Tech';
 
+export type SiteFooterLabels = {
+  product: string;
+  documentation: string;
+  github: string;
+  security: string;
+  privacy: string;
+  retention: string;
+  terms: string;
+  contribute: string;
+  contributors: string;
+  copyright: string;
+};
+
+const defaultLabels: SiteFooterLabels = {
+  product: 'Lilka',
+  documentation: 'Documentation',
+  github: 'GitHub',
+  security: 'Security',
+  privacy: 'Privacy',
+  retention: 'Data retention',
+  terms: 'Terms of use',
+  contribute: 'Contribute',
+  contributors: 'Contributors',
+  copyright: '© 2026 Lilka Tech',
+};
+
 /**
  * Shared footer for the company and product pages. Product navigation comes
  * first so every page can be traversed without the header; legal links stay in
  * the same order as the existing site.
  */
-export function SiteFooter() {
+export function SiteFooter({ labels = defaultLabels }: { labels?: SiteFooterLabels }) {
   return (
     <footer className="measure landing-footer">
-      <a href="/lilka">Lilka</a>
-      <a href={docs}>Documentation</a>
-      <a href={github}>GitHub</a>
-      <a href="/security">Security</a>
-      <a href="/privacy">Privacy</a>
-      <a href="/retention">Data retention</a>
-      <a href="/terms">Terms of use</a>
-      <a href="/contribute">Contribute</a>
-      <a href="/contributors">Contributors</a>
-      <span>© 2026 Lilka Tech</span>
+      <a href="/lilka">{labels.product}</a>
+      <a href={docs}>{labels.documentation}</a>
+      <a href={github}>{labels.github}</a>
+      <a href="/security">{labels.security}</a>
+      <a href="/privacy">{labels.privacy}</a>
+      <a href="/retention">{labels.retention}</a>
+      <a href="/terms">{labels.terms}</a>
+      <a href="/contribute">{labels.contribute}</a>
+      <a href="/contributors">{labels.contributors}</a>
+      <span>{labels.copyright}</span>
     </footer>
   );
 }

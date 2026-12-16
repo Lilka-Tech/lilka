@@ -95,7 +95,7 @@ it('preserves landmarks, hero heading and content after the redesign', async () 
   // Single hero H1 with the real copy.
   const h1s = [...container.querySelectorAll('h1')];
   expect(h1s.length).toBe(1);
-  const { landingCopy } = await import('@/client/website/copy/landing.en');
+  const { landingCopy } = await import('@/client/website/copy/landing.pt');
   expect(h1s[0]?.textContent).toContain(landingCopy.hero.title);
   await view.unmount();
 });

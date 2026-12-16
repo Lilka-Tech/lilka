@@ -1,4 +1,6 @@
 import type { HookEventName } from '@/server/shared/hooks';
+import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
+import type { DotAgentsActor } from '@/shared/dotagents-sdk';
 
 export type StableBoundary = 'run' | 'turn' | 'context' | 'tool';
 export type StablePhase = 'before' | 'after' | 'error' | 'cancel';
@@ -55,6 +57,10 @@ export interface StableLifecycleEvent {
   userId?: string;
   projectId?: string;
   agentId?: string;
+  agentName?: string;
+  activeModel?: AiModelConfig | null;
+  supportModel?: AiModelConfig | null;
+  actor?: DotAgentsActor | null;
   actionPath?: string[];
   toolName?: string;
   operationKind?: string;

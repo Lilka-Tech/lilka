@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -13,13 +13,9 @@ import { AgencyKanbanProvider } from '@/client/lilka/hooks/AgencyKanbanContext';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t } from '@/client/lilka/i18n';
 import { WORK_NEW_AGENCY_TASK_EVENT } from '@/client/lilka/lib/events';
-import { projectAgenciesPath, projectWorkspacePath } from '@/client/lilka/lib/projectWorkspaceStorage';
+import { projectLinesPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 import styles from './AgencyTasksPanel.module.css';
-
-const TaskHistory = lazy(() =>
-  import('../components/AgencyTaskHistoryModal/AgencyTaskHistoryModal.js').then((module) => ({ default: module.AgencyTaskHistoryModal })),
-);
 
 function normalizeSearch(value: string) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase().trim();
@@ -130,7 +126,7 @@ function AgencyTasksList({
   });
   const [params, setParams] = useSearchParams();
   const selectedId = params.get('agency') === agencyId ? params.get('task') : null;
-  const isViewingThisAgency = params.get('view') === 'agencies' && params.get('agency') === agencyId;
+  const isViewingThisLineOverview = params.get('view') === 'agencies' && params.get('agency') === agencyId && !params.get('task');
   useEffect(() => {
     if (creating || selectedId) setExpanded(true);
   }, [creating, selectedId]);
@@ -143,7 +139,6 @@ function AgencyTasksList({
   }, [kanban.tasks, utils, projectId, agencyId]);
   // Agency queries are shared across projects; only expose this project's tasks.
   const tasks = ((tasksQuery.data ?? []) as unknown as TaskLike[]).filter((task) => task.projectId === projectId && task.agencyId === agencyId);
-  const selectedTask = tasks.find((task) => task.id === selectedId);
   const agencyMatches = normalizeSearch(agencyName).includes(query);
   const visibleTasks = tasks.filter((task) => agencyMatches || normalizeSearch(task.input ?? '').includes(query));
   const hasMatches = agencyMatches || visibleTasks.length > 0;
@@ -153,6 +148,7 @@ function AgencyTasksList({
   }, [agencyId, hasMatches, tasksQuery.isLoading, tasksQuery.error, onMatchChange]);
   const selectTask = (taskId: string | null) => {
     const next = new URLSearchParams(params);
+    next.set('view', 'agencies');
     next.set('agency', agencyId);
     if (taskId) next.set('task', taskId);
     else next.delete('task');
@@ -198,27 +194,17 @@ function AgencyTasksList({
             <Icon name={creating ? 'X' : 'Plus'} size="sm" />
           </Button>
           <Button
-            variant="ghost"
+            variant={isViewingThisLineOverview ? 'default' : 'ghost'}
             size="sm"
             aria-label={t('work.viewAgencyNamed', { name: agencyName })}
             title={t('work.viewAgencyNamed', { name: agencyName })}
             iconOnly
-            aria-pressed={isViewingThisAgency}
+            aria-current={isViewingThisLineOverview ? 'page' : undefined}
             onClick={() => {
-              if (isViewingThisAgency) {
-                // Toggle the visualization closed: drop the agency view and return to the
-                // normal work surface, clearing the agency/task selection it carried.
-                const next = new URLSearchParams(params);
-                next.delete('view');
-                next.delete('agency');
-                next.delete('task');
-                navigate({ pathname: projectWorkspacePath(projectId, 'work'), search: next.toString() });
-                return;
-              }
-              navigate(projectAgenciesPath(projectId, agencyId));
+              navigate(projectLinesPath(projectId, agencyId));
             }}
           >
-            <Icon name={isViewingThisAgency ? 'EyeOff' : 'Eye'} size="sm" />
+            <Icon name="Eye" size="sm" />
           </Button>
         </div>
         <div id={`agency-tasks-${agencyId}`} hidden={!showExpanded} className={styles.agencyBody}>
@@ -257,21 +243,6 @@ function AgencyTasksList({
           )}
         </div>
       </div>
-      {selectedId ? (
-        <Suspense fallback={<p role="status">{t('ui.loading.efa64f')}</p>}>
-          <TaskHistory
-            key={selectedId}
-            isOpen
-            inline
-            agencyId={agencyId}
-            agencyName={agencyName}
-            taskId={selectedId}
-            taskLabel={selectedTask ? taskLabel(selectedTask, agencyName) : undefined}
-            projectId={projectId}
-            onClose={() => selectTask(null)}
-          />
-        </Suspense>
-      ) : null}
     </AgencyKanbanProvider>
   );
 }

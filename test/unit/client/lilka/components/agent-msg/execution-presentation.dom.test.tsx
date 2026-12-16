@@ -168,12 +168,14 @@ describe('execution presentation', () => {
       await act(async () => activityToggle!.click());
       const toolHeader = container.querySelector('[data-tool-call-id="t1"] > button') as HTMLElement;
       expect(toolHeader.getAttribute('aria-expanded')).toBe('false');
+      expect(toolHeader.textContent).toContain('README.md');
+      expect(container.textContent).not.toContain('OK');
       await act(async () => toolHeader.click());
       expect(toolHeader.getAttribute('aria-expanded')).toBe('true');
-      expect(container.textContent).toContain('README.md');
+      expect(container.textContent).toContain('OK');
       await act(async () => toolHeader.click());
       expect(toolHeader.getAttribute('aria-expanded')).toBe('false');
-      expect(container.textContent).not.toContain('README.md');
+      expect(container.textContent).not.toContain('OK');
     } finally {
       await act(async () => root.unmount());
       container.remove();

@@ -95,8 +95,9 @@ import { ProjectRepositoryAdapter } from './outbound/adapters/project.repository
 import { TypeOrmProjectSnapshotUnitOfWorkAdapter } from './outbound/adapters/typeorm-project-snapshot-unit-of-work.adapter';
 import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm-project-sync-mapping.repository';
 import { LegacyHomeProjectCleanupSeed } from './outbound/seed/legacy-home-project-cleanup.seed';
-import { ProjectConfigSeed } from './outbound/seed/project-config.seed';
 import { ProjectsCatalogSeed } from './outbound/seed/projects-catalog.seed';
+import { RemoteGitBranchService } from './remote-branches/domain/services/remote-git-branch.service';
+import { RemoteGitBranchSessionStore } from './remote-branches/domain/services/remote-git-branch-session.store';
 import { DiffParserService } from './worktrees/domain/services/diff-parser.service';
 import { WorktreeService } from './worktrees/domain/services/worktree.service';
 import { WorktreeRouter } from './worktrees/inbound/routers/worktree.router';
@@ -157,6 +158,8 @@ import { WorktreeRouter } from './worktrees/inbound/routers/worktree.router';
     DiffParserService,
     WorktreeService,
     WorktreeRouter,
+    RemoteGitBranchSessionStore,
+    RemoteGitBranchService,
     GitStatusRouter,
     GetGitStatusUseCase,
     GetWorkspaceGitStatusUseCase,
@@ -167,7 +170,6 @@ import { WorktreeRouter } from './worktrees/inbound/routers/worktree.router';
     HarnessRepositoryPolicyService,
     ProjectHarnessCreationDetectorService,
     ProjectConfigFileService,
-    ProjectConfigSeed,
     ProjectsCatalogFileService,
     ProjectsCatalogSeed,
     LegacyHomeProjectCleanupSeed,
@@ -202,6 +204,7 @@ import { WorktreeRouter } from './worktrees/inbound/routers/worktree.router';
   exports: [
     ProjectRepository,
     WorktreeService,
+    RemoteGitBranchService,
     ProjectWorkspacePolicyService,
     HarnessRepositoryPolicyService,
     HarnessRefResolverService,

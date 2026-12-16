@@ -198,6 +198,30 @@ function extractParallelContinuationHandoffs(records: StepExecutionRecord[], tas
   return handoffs;
 }
 
+function inferSourceRecordForMessage(message: TaskExecutionMessageLike, records: StepExecutionRecord[]): StepExecutionRecord | undefined {
+  if (message.stepId) {
+    const byId = findRecord(records, message.stepId);
+    if (byId) return byId;
+  }
+  const msgTime = message.createdAt ? new Date(message.createdAt).getTime() : Number.NaN;
+  if (Number.isFinite(msgTime)) {
+    const byWindow = records.find((record) => {
+      const start = record.startedAt ? new Date(record.startedAt).getTime() : Number.NaN;
+      const end = record.completedAt ? new Date(record.completedAt).getTime() : Number.NaN;
+      if (Number.isFinite(start) && Number.isFinite(end)) {
+        return msgTime >= start - 2_000 && msgTime <= end + 2_000;
+      }
+      return false;
+    });
+    if (byWindow) return byWindow;
+  }
+  const authorName = (message as TaskExecutionMessageLike & { authorName?: string | null }).authorName?.trim();
+  if (authorName) {
+    return [...records].reverse().find((record) => record.agentName?.trim() === authorName);
+  }
+  return undefined;
+}
+
 function extractSendTaskHandoffsFromMessages(
   messages: TaskExecutionMessageLike[],
   records: StepExecutionRecord[],
@@ -218,13 +242,14 @@ function extractSendTaskHandoffsFromMessages(
       const instruction = typeof input.instruction === 'string' ? input.instruction.trim() : '';
       const targetStepId = typeof input.targetStepId === 'string' ? input.targetStepId : null;
       if (!instruction) continue;
-      const sourceStepId = message.stepId ?? null;
-      const sourceRecord = findRecord(records, sourceStepId);
+      const sourceRecord = inferSourceRecordForMessage(message, records);
+      const sourceStepId = message.stepId ?? sourceRecord?.stepId ?? null;
       const targetRecord = findRecord(records, targetStepId);
+      const authorFallback = (message as TaskExecutionMessageLike & { authorName?: string | null }).authorName?.trim() || null;
       handoffs.push({
         id: `send_task:${toolCallId}`,
         kind: 'send_task',
-        fromAgentName: sourceRecord?.agentName?.trim() || resolveAgentName(task, sourceStepId) || uiText('components.agent.354b2d'),
+        fromAgentName: sourceRecord?.agentName?.trim() || authorFallback || resolveAgentName(task, sourceStepId) || uiText('components.agent.354b2d'),
         toAgentName: resolveHandoffTargetName(task, targetStepId, targetRecord),
         instruction,
         fromStepId: sourceStepId,

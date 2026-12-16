@@ -69,7 +69,7 @@ function DotAgentsToolShell({
   toast,
 }: {
   scope: 'user' | 'project';
-  packSlug: string | null;
+  packSlug: string;
   slug: string;
   projectId: string;
   section: string;
@@ -81,7 +81,7 @@ function DotAgentsToolShell({
   };
 }) {
   const scopedQuery = trpc.toolRouter.listScopedTools.useQuery({ projectId });
-  const match = scopedQuery.data?.tools.find((entry) => entry.scope === scope && entry.slug === slug && (entry.packSlug ?? null) === packSlug);
+  const match = scopedQuery.data?.tools.find((entry) => entry.scope === scope && entry.slug === slug && entry.packSlug === packSlug);
   if (scopedQuery.isLoading) {
     return (
       <section style={panelStyle}>

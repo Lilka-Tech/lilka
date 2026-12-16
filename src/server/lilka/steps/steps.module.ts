@@ -16,14 +16,14 @@ import { QueryStepsUseCase } from './domain/use-cases/query-steps.use-case';
 import { QueryStepsByAgencyUseCase } from './domain/use-cases/query-steps-by-agency.use-case';
 import { UpdateStepUseCase } from './domain/use-cases/update-step.use-case';
 import { StepReferenceValidator } from './domain/validators/step-reference.validator';
-import { StepRouter } from './inbound/routers/step.router';
+import { StationRouter } from './inbound/routers/station.router';
 
 import { StepRepositoryAdapter } from './outbound/adapters/step.repository.adapter';
 
 @Module({
   imports: [TypeOrmModule.forFeature([StepEntity]), forwardRef(() => AgencyCoreModule), forwardRef(() => AgentsModule)],
   providers: [
-    StepRouter,
+    StationRouter,
     { provide: StepRepository, useClass: StepRepositoryAdapter },
     AgencyFinalStepService,
     AgencyGraphTopologyService,

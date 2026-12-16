@@ -10,12 +10,7 @@ export type MemoryEngineToolSpec = {
 
 const SCOPE_PROPERTY = { type: 'string', enum: Object.values(MemoryStoreScopeType) };
 
-const spec = (
-  slug: string,
-  description: string,
-  properties: Record<string, unknown>,
-  required: string[],
-): MemoryEngineToolSpec => ({
+const spec = (slug: string, description: string, properties: Record<string, unknown>, required: string[]): MemoryEngineToolSpec => ({
   slug,
   description,
   parameters: {
@@ -33,7 +28,12 @@ export const MEMORY_ENGINE_TOOL_SPECS: readonly MemoryEngineToolSpec[] = [
     { modelId: { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] } },
     ['modelId'],
   ),
-  spec('memory_engine_read', 'Read the active scoped memory engine or a draft. The server selects project and private owner.', { draftId: { type: 'string' } }, []),
+  spec(
+    'memory_engine_read',
+    'Read the active scoped memory engine or a draft. The server selects project and private owner.',
+    { draftId: { type: 'string' } },
+    [],
+  ),
   spec(
     'memory_engine_create_draft',
     'Create an owned customization of the active engine. It does not activate the draft.',

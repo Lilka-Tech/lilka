@@ -4,6 +4,7 @@ import { ConversationEntity } from '../entities/conversation.entity';
 
 export abstract class ConversationRepository {
   abstract findAll(options?: { limit?: number; offset?: number; includeChildren?: boolean }): Promise<ConversationEntity[]>;
+  abstract findAllHome(options?: { limit?: number; offset?: number; includeChildren?: boolean }): Promise<ConversationEntity[]>;
   abstract findAllByProjectId(projectId: UUID, options?: { limit?: number; offset?: number; includeChildren?: boolean }): Promise<ConversationEntity[]>;
   abstract findSideChildren(parentConversationId: UUID): Promise<ConversationEntity[]>;
   abstract findConversationMetadataById(id: UUID): Promise<ConversationEntity>;

@@ -27,25 +27,28 @@ export class KnowledgeReconciliationService implements OnModuleInit {
    * sources are marked `stale` so the user reprocesses them to repopulate embeddings. Retrieval
    * degrades to lexical-only until then. Non-fatal: a failure here never blocks startup.
    */
-  private async reconcileVectorStore(): Promise<void> {
+  async reconcileVectorStore(): Promise<{ changed: boolean; previousModel: string | null; currentModel: string }> {
+    const activeModel = typeof this.embeddings.activeModelKey === 'function' ? await this.embeddings.activeModelKey() : this.embeddings.model;
     try {
       const config = await this.vectorStore.getConfig();
-      if (!config) return; // Store never initialized yet; nothing to reconcile.
-      if (config.model === this.embeddings.model) return;
+      if (!config) return { changed: false, previousModel: null, currentModel: activeModel };
+      if (config.model === activeModel) return { changed: false, previousModel: config.model, currentModel: activeModel };
       await this.vectorStore.clearAll();
       await runSerializedTransaction(this.dataSource, async (manager) => {
         await manager.query("UPDATE knowledge_source_entity SET status = 'stale' WHERE status = 'ready' AND publishedVersionId IS NOT NULL");
         await manager.query(
           `INSERT INTO knowledge_vector_config (id, dimension, model, updatedAt) VALUES (1, ?, ?, CURRENT_TIMESTAMP)
            ON CONFLICT(id) DO UPDATE SET model = excluded.model, updatedAt = CURRENT_TIMESTAMP`,
-          [config.dimension, this.embeddings.model],
+          [config.dimension, activeModel],
         );
       });
       this.logger.warn(
-        `Embedding model changed (${config.model} -> ${this.embeddings.model}); cleared vector store and marked published sources stale for reprocessing.`,
+        `Embedding model changed (${config.model} -> ${activeModel}); cleared vector store and marked published sources stale for reprocessing.`,
       );
+      return { changed: true, previousModel: config.model, currentModel: activeModel };
     } catch (error) {
       this.logger.warn(`Vector store reconciliation skipped: ${error instanceof Error ? error.message : String(error)}`);
+      return { changed: false, previousModel: null, currentModel: activeModel };
     }
   }
 

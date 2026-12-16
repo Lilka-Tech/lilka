@@ -7,6 +7,7 @@ import { Repository } from 'typeorm';
 import { z } from 'zod';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
+import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { MemoryBackendKind, MemoryStoreScopeType } from '../../domain/memory-runtime.types';
 import { DotAgentsMemoryFilesService } from '../../domain/services/dotagents-memory-files.service';
 import { DotAgentsMemoryScopeService } from '../../domain/services/dotagents-memory-scope.service';
@@ -26,6 +27,13 @@ import {
   type DotAgentsMemoryScopeTargetInput,
   DotAgentsMemoryScopeTargetSchema,
   DotAgentsMemoryTreeResponseSchema,
+  MemoryDirectoryCreateResponseSchema,
+  MemoryDirectoryDeleteResponseSchema,
+  MemoryDirectoryFilePathSchema,
+  MemoryDirectoryFileReadResponseSchema,
+  MemoryDirectoryFileWriteResponseSchema,
+  MemoryDirectoryFileWriteSchema,
+  MemoryDirectoryTreeResponseSchema,
   type MemoryRuntimeTargetInput,
   NativeMemoryConflictSchema,
   NativeMemoryDeleteSchema,
@@ -164,6 +172,36 @@ export class MemoryRouter {
     };
   }
 
+  @Query({ input: DotAgentsMemoryScopeTargetSchema, output: MemoryDirectoryTreeResponseSchema })
+  async listMemoryDirectoryTree(@Input() input: DotAgentsMemoryScopeTargetInput) {
+    const root = await this.memoryScopeRoot(input);
+    return this.dotAgentsFiles.listDirectoryTree(root);
+  }
+
+  @Query({ input: MemoryDirectoryFilePathSchema, output: MemoryDirectoryFileReadResponseSchema })
+  async readMemoryFile(@Input() input: z.infer<typeof MemoryDirectoryFilePathSchema>) {
+    const root = await this.memoryScopeRoot(input);
+    return this.dotAgentsFiles.readMemoryFile(root, input.relativePath);
+  }
+
+  @Mutation({ input: MemoryDirectoryFileWriteSchema, output: MemoryDirectoryFileWriteResponseSchema })
+  async writeMemoryFile(@Input() input: z.infer<typeof MemoryDirectoryFileWriteSchema>) {
+    const root = await this.memoryScopeRoot(input);
+    return this.dotAgentsFiles.writeMemoryFile(root, input.relativePath, input.content);
+  }
+
+  @Mutation({ input: MemoryDirectoryFilePathSchema, output: MemoryDirectoryCreateResponseSchema })
+  async createMemoryDirectory(@Input() input: z.infer<typeof MemoryDirectoryFilePathSchema>) {
+    const root = await this.memoryScopeRoot(input);
+    return this.dotAgentsFiles.createMemoryDirectory(root, input.relativePath);
+  }
+
+  @Mutation({ input: MemoryDirectoryFilePathSchema, output: MemoryDirectoryDeleteResponseSchema })
+  async deleteMemoryEntry(@Input() input: z.infer<typeof MemoryDirectoryFilePathSchema>) {
+    const root = await this.memoryScopeRoot(input);
+    return this.dotAgentsFiles.deleteMemoryEntry(root, input.relativePath);
+  }
+
   private async memoryRoots(input: DotAgentsMemoryScopeTargetInput) {
     const project = await this.projectFor(input);
     if (!project) return [{ scope: 'user' as const, root: this.dotAgentsScope.userRoot() }];
@@ -173,9 +211,14 @@ export class MemoryRouter {
   private async memoryScopeRoot(input: DotAgentsMemoryScopeTargetInput): Promise<string> {
     if (input.scope === 'user') return this.dotAgentsScope.userRoot();
     const project = await this.projectFor(input);
-    const workspace = project?.localFolderPath?.trim();
-    if (!project || !workspace) throw new BadRequestException('Project scope requires a configured local folder');
+    if (!project) throw new BadRequestException('Project not found');
+    const workspace = project.localFolderPath?.trim();
+    if (workspace && isHomeProjectPath(workspace)) return this.dotAgentsScope.userRoot();
+    if (!workspace && !project.harnessRepositoryPath?.trim()) {
+      throw new BadRequestException('Project scope requires a configured local folder');
+    }
     if (input.scope === 'subproject') {
+      if (!workspace) throw new BadRequestException('Project scope requires a configured local folder');
       if (!input.subprojectPath) throw new BadRequestException('Subproject scope requires subprojectPath');
       const base = resolve(workspace);
       const candidate = resolve(base, input.subprojectPath);

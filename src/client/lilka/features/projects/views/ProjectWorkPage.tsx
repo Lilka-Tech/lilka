@@ -3,9 +3,10 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import { useOptionalWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { ChatPage } from '@/client/lilka/features/chat/ChatPage';
 import { t as uiText } from '@/client/lilka/i18n';
-import { projectAgencyTaskPath } from '@/client/lilka/lib/projectWorkspaceStorage';
+import { projectLineTaskPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { useWorkCtrlTShortcut } from '../hooks/useWorkCtrlTShortcut';
 import { projectHasGitWorkspace } from '../projectGitWorkspace';
@@ -19,6 +20,11 @@ import { WorkConversationIndexHostProvider } from './workConversationIndexHostCo
 // chat layout). This keeps the agency workflow a lightweight, self-contained view.
 const AgencyKanbanMonitorPane = lazy(() =>
   import('../components/AgencyKanbanMonitorPane/AgencyKanbanMonitorPane.js').then((module) => ({ default: module.AgencyKanbanMonitorPane })),
+);
+const AgencyConversationExecutionPanel = lazy(() =>
+  import('@/client/lilka/features/chat/components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel.js').then((module) => ({
+    default: module.AgencyConversationExecutionPanel,
+  })),
 );
 
 const FILES_PANEL_WIDTH_KEY = 'lilka:work:filesPanelWidth';
@@ -35,6 +41,8 @@ export function ProjectWorkPage() {
   const navigate = useNavigate();
   const { scope } = useActiveProject();
   const { codeSidebarHidden, workLeftSidebarHidden, setWorkConversationFocus, setCodeSidebarHidden } = useWorkspaceChrome();
+  const workspacePreferences = useOptionalWorkspacePreferences();
+  const showGitTab = workspacePreferences?.preferences.workShowGitTab ?? true;
   const activeSection = workSectionFromLocation(location.pathname, searchParams.get('view'));
   const hasGitRepositories = projectHasGitWorkspace(scope?.project);
   const isHomeProject = scope?.project.workspaceKind === 'home';
@@ -42,14 +50,19 @@ export function ProjectWorkPage() {
   // Resolve against the project's linked agencies so an unknown/stale id falls
   // back to the first linked agency instead of rendering an empty workflow.
   const requestedAgencyId = searchParams.get('agency');
+  const activeTaskId = searchParams.get('task');
   const activeAgencyId = useMemo(() => {
     const linked = scope?.linkedAgencies ?? [];
     if (requestedAgencyId && linked.some((agency) => agency.id === requestedAgencyId)) return requestedAgencyId;
     return linked[0]?.id ?? null;
   }, [requestedAgencyId, scope?.linkedAgencies]);
+  const activeAgencyName = useMemo(
+    () => scope?.linkedAgencies.find((agency) => agency.id === activeAgencyId)?.name ?? null,
+    [activeAgencyId, scope?.linkedAgencies],
+  );
   // An unavailable inspection must not remove the diff entry. The changes
   // panel can show the query error and retry when the server recovers.
-  const showChangesOption = !isHomeProject && (hasGitRepositories || scope?.project.workspaceKind === 'unconfigured');
+  const showChangesOption = showGitTab && !isHomeProject && (hasGitRepositories || scope?.project.workspaceKind === 'unconfigured');
   // The right "Visão do painel lateral" is always present on the chat surface
   // (collapsible only via the right dock / codeSidebarHidden). It hosts the
   // conversations section by default plus files/terminal/etc.
@@ -154,7 +167,23 @@ export function ProjectWorkPage() {
               flexDirection: 'column',
             }}
           >
-            {activeSection === 'agencies' && activeAgencyId ? (
+            {activeAgencyId && activeTaskId ? (
+              <Suspense
+                fallback={
+                  <div style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }} role="status">
+                    {uiText('projects.loading.agency.workflow.015530')}
+                  </div>
+                }
+              >
+                <AgencyConversationExecutionPanel
+                  key={`${activeAgencyId}:${activeTaskId}`}
+                  agencyId={activeAgencyId}
+                  agencyName={activeAgencyName}
+                  linkedTaskId={activeTaskId}
+                  projectId={scope.projectId}
+                />
+              </Suspense>
+            ) : activeSection === 'agencies' && activeAgencyId ? (
               // The task panel's eye icon navigates here (view=agencies). Render ONLY
               // the self-contained DAG monitor (not the full ProjectAgenciesPage) so
               // the chat layout and shared sidebar width are never disturbed.
@@ -169,7 +198,7 @@ export function ProjectWorkPage() {
                   key={activeAgencyId}
                   agencyId={activeAgencyId}
                   projectId={scope.projectId}
-                  onSelectTask={(taskId) => navigate(projectAgencyTaskPath(scope.projectId, activeAgencyId, taskId))}
+                  onSelectTask={(taskId) => navigate(projectLineTaskPath(scope.projectId, activeAgencyId, taskId))}
                 />
               </Suspense>
             ) : (
@@ -183,7 +212,7 @@ export function ProjectWorkPage() {
           <SidebarSlide hidden={!rightPanelVisible} side="right" fluidWidth>
             {
               // Chat surface: the unified panel owns the conversations section
-              // (the chat list is portaled here) alongside files/terminal/etc.
+              // (the chat list is portaled here) alongside lines/tasks/files/terminal/etc.
               <ResizableWorkSidePanel resizeAriaLabel={uiText('projects.resize.files.panel.9bae71')} storageKey={FILES_PANEL_WIDTH_KEY}>
                 <WorkspaceFilesPanel
                   key={scope.projectId}
@@ -191,6 +220,8 @@ export function ProjectWorkPage() {
                   localFolderPath={scope.project.localFolderPath ?? ''}
                   showChangesOption={showChangesOption}
                   showConversationsOption
+                  showTasksOption={!isHomeProject}
+                  defaultAgencyId={scope.linkedAgencies[0]?.id ?? null}
                 />
               </ResizableWorkSidePanel>
             }

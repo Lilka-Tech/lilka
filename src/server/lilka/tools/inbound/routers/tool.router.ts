@@ -5,22 +5,32 @@ import { CapabilityCatalogService } from '@/server/lilka/tools/application/servi
 import { DotAgentsToolFilesService } from '@/server/lilka/tools/application/services/dotagents-tool-files.service';
 import { CapabilityCatalogResponseSchema, QueryCapabilityCatalogInput } from '@/server/lilka/tools/inbound/dtos/capability-catalog.dto';
 import {
+  type CloneAllGlobalToolsInput,
+  CloneAllGlobalToolsInputSchema,
+  CloneAllGlobalToolsResponseSchema,
   type DeleteScopedToolInput,
   DeleteScopedToolInputSchema,
   type DeleteToolPackInput,
   DeleteToolPackInputSchema,
+  DotAgentsSdkTypesResponseSchema,
   type InstallOfficialPackInput,
   InstallOfficialPackInputSchema,
+  type LinkGlobalPackInput,
+  LinkGlobalPackInputSchema,
+  type LinkGlobalToolInput,
+  LinkGlobalToolInputSchema,
   ListOfficialPacksInputSchema,
+  type ListProjectToolsInput,
+  ListProjectToolsInputSchema,
   type ListScopedToolsInput,
   ListScopedToolsInputSchema,
   OfficialPacksSchema,
   RestoreDefaultToolsInputSchema,
   RestoreDefaultToolsResponseSchema,
-  type SaveDeclarativeToolInput,
-  SaveDeclarativeToolInputSchema,
-  type SaveToolPackInput,
-  SaveToolPackInputSchema,
+  type SaveToolPackSourceInput,
+  SaveToolPackSourceInputSchema,
+  type SaveToolSourceInput,
+  SaveToolSourceInputSchema,
   ScopedDotAgentsToolPackSchema,
   ScopedDotAgentsToolSchema,
   ScopedDotAgentsToolsSchema,
@@ -29,6 +39,7 @@ import {
 } from '@/server/lilka/tools/inbound/dtos/dotagents-tool.dto';
 import { QueryToolByIdInput, ToolListResponseSchema, ToolResponseSchema } from '@/server/lilka/tools/inbound/dtos/tool.dto';
 import { toToolListResponse, toToolResponse } from '@/server/lilka/tools/inbound/formatters/tool-response.formatter';
+import { readDotAgentsSdkSources } from '@/server/shared/dotagents';
 import { QueryToolByIdUseCase } from '../../domain/use-cases/query-tool-by-id.use-case';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 
@@ -73,22 +84,58 @@ export class ToolRouter {
     return this.dotAgentsTools.list(input.projectId ?? null);
   }
 
+  @Query({ output: ScopedDotAgentsToolsSchema })
+  async listGlobalToolCatalog() {
+    return this.dotAgentsTools.listGlobalCatalog();
+  }
+
+  @Query({ input: ListProjectToolsInputSchema, output: ScopedDotAgentsToolsSchema })
+  async listProjectTools(@Input() input: ListProjectToolsInput) {
+    return this.dotAgentsTools.listProjectTools(input.projectId);
+  }
+
+  @Query({ output: DotAgentsSdkTypesResponseSchema })
+  async getDotAgentsSdkTypes() {
+    const [files, catalog] = await Promise.all([readDotAgentsSdkSources(), this.dotAgentsTools.listGlobalCatalog()]);
+    const globalTools = catalog.tools.map((tool) => ({
+      alias: `@agents/tools/${tool.packSlug}/${tool.slug}`,
+      packSlug: tool.packSlug,
+      slug: tool.slug,
+    }));
+    return { files, globalTools };
+  }
+
   @Query({ input: ListOfficialPacksInputSchema, output: OfficialPacksSchema })
   async listOfficialPacks(@Input() input: { projectId?: string | null }) {
     return this.dotAgentsTools.listOfficialPacks(input.projectId ?? null);
   }
 
-  @Mutation({ input: SaveDeclarativeToolInputSchema, output: ScopedDotAgentsToolSchema })
-  async saveDeclarativeTool(@Input() input: SaveDeclarativeToolInput) {
-    return this.dotAgentsTools.saveTool({
+  @Mutation({ input: SaveToolSourceInputSchema, output: ScopedDotAgentsToolSchema })
+  async saveToolSource(@Input() input: SaveToolSourceInput) {
+    return this.dotAgentsTools.saveToolSource({
       scope: input.scope,
       projectId: input.projectId ?? null,
       slug: input.slug,
       packSlug: input.packSlug,
-      definition: input.definition,
-      sourceFiles: input.sourceFiles,
+      source: input.source,
+      extraFiles: input.extraFiles,
       removeSourceFiles: input.removeSourceFiles,
     });
+  }
+
+  @Mutation({ input: LinkGlobalToolInputSchema, output: ScopedDotAgentsToolSchema })
+  async linkGlobalTool(@Input() input: LinkGlobalToolInput) {
+    return this.dotAgentsTools.linkGlobalTool(input);
+  }
+
+  @Mutation({ input: LinkGlobalPackInputSchema, output: ScopedDotAgentsToolPackSchema })
+  async linkGlobalPack(@Input() input: LinkGlobalPackInput) {
+    return this.dotAgentsTools.linkGlobalPack(input);
+  }
+
+  @Mutation({ input: CloneAllGlobalToolsInputSchema, output: CloneAllGlobalToolsResponseSchema })
+  async cloneAllGlobalToolsToProject(@Input() input: CloneAllGlobalToolsInput) {
+    return this.dotAgentsTools.cloneAllGlobalToolsToProject(input);
   }
 
   @Mutation({ input: DeleteScopedToolInputSchema, output: z.boolean() })
@@ -102,13 +149,13 @@ export class ToolRouter {
     return true;
   }
 
-  @Mutation({ input: SaveToolPackInputSchema, output: ScopedDotAgentsToolPackSchema })
-  async saveToolPack(@Input() input: SaveToolPackInput) {
-    return this.dotAgentsTools.savePack({
+  @Mutation({ input: SaveToolPackSourceInputSchema, output: ScopedDotAgentsToolPackSchema })
+  async saveToolPackSource(@Input() input: SaveToolPackSourceInput) {
+    return this.dotAgentsTools.savePackSource({
       scope: input.scope,
       projectId: input.projectId ?? null,
       slug: input.slug,
-      definition: input.definition,
+      source: input.source,
     });
   }
 

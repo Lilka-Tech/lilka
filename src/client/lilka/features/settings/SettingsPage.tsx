@@ -13,14 +13,16 @@ import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { AccountSignInSection, GoogleSignInButton, validateMockSignIn } from '@/client/lilka/features/account/SignInPanel';
 import { FileExplorerLayoutManager } from '@/client/lilka/features/appearance/FileExplorerLayoutManager';
 import { OwnershipChip } from '@/client/lilka/features/console/components/OwnershipChip';
 import { IconThemeManager, ThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
 import { BackgroundManager } from '@/client/lilka/features/console/views/AppearanceView/BackgroundManager';
+import { ExecutionRecoveryTab } from '@/client/lilka/features/console/views/SettingsView/tabs/ExecutionRecoveryTab';
 import { isUiLanguage, setUiLanguage, UI_LANGUAGE, type UiLanguage, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { ConversationPresentationSettings } from './ConversationPresentationSettings';
+import { LilkagentSettings } from './LilkagentSettings';
 import styles from './SettingsPage.module.css';
 import {
   DEFAULT_PERSONAL_SETTINGS_SECTION,
@@ -30,6 +32,7 @@ import {
   type PersonalSettingsSection,
   personalSettingsPath,
 } from './settings-navigation';
+import { TranscriptionSettingsBody } from './TranscriptionSettings';
 
 function SettingsPanel({
   eyebrow,
@@ -112,7 +115,7 @@ export function SettingsContent({
         items={PERSONAL_SETTINGS_SECTIONS.map((item) => ({ ...item }))}
         activeId={section}
         onSelect={(next) => handleSelect(next as PersonalSettingsSection)}
-        ariaLabel={uiText('settings.personal.settings.50603a')}
+        ariaLabel={uiText('chat.settings.cfe85a')}
         variant="explorer"
       />
       <PersonalSection section={section} />
@@ -130,8 +133,30 @@ function PersonalSection({ section }: { section: PersonalSettingsSection }): Rea
   switch (section) {
     case 'account':
       return <AccountSettings />;
+    case 'lilkagent':
+      return <LilkagentSettings />;
     case 'appearance':
       return <AppearanceSettings />;
+    case 'transcription':
+      return (
+        <PersonalContent
+          title={uiText('console.transcription.cd57aa')}
+          description="Escolha qual modelo de transcrição cadastrado em Console › Models será usado em prompts de voz, gravações e ferramentas de áudio."
+          icon="Mic"
+        >
+          <TranscriptionSettingsBody />
+        </PersonalContent>
+      );
+    case 'execution':
+      return (
+        <PersonalContent
+          title={uiText('console.execution.and.recovery.5a379d')}
+          description={uiText('console.resume.behavior.and.limits.applied.by.this.installation.d9371e')}
+          icon="Activity"
+        >
+          <ExecutionRecoveryTab includeUserContextLimit />
+        </PersonalContent>
+      );
     case 'notifications':
       return <NotificationSettings />;
   }
@@ -153,7 +178,7 @@ function PersonalContent({
 }) {
   return (
     <ContentShell
-      breadcrumbs={[uiText('settings.personal.settings.50603a'), title]}
+      breadcrumbs={[uiText('chat.settings.cfe85a'), title]}
       title={title}
       description={description}
       icon={icon}
@@ -415,6 +440,24 @@ function AccountSettings() {
   );
 }
 
+function WorkPanelGitTabSettings() {
+  const { preferences, updatePreferences } = useWorkspacePreferences();
+  const label = uiText('appearance.showGitTab.label');
+  return (
+    <div className={`lk-form-panel ${styles.toggleRow}`}>
+      <div className={styles.toggleRowText}>
+        <Text as="span" size={13} tone="default">
+          {label}
+        </Text>
+        <Text as="span" size={12} tone="secondary" leading={1.45}>
+          {uiText('appearance.showGitTab.description')}
+        </Text>
+      </div>
+      <Toggle on={preferences.workShowGitTab} ariaLabel={label} onChange={(checked) => updatePreferences({ workShowGitTab: checked })} />
+    </div>
+  );
+}
+
 function AppearanceSettings() {
   return (
     <PersonalContent
@@ -423,7 +466,7 @@ function AppearanceSettings() {
       icon="Settings"
     >
       <Stack className={styles.stackGap18}>
-        <ConversationPresentationSettings />
+        <WorkPanelGitTabSettings />
         <ThemeManager />
         <IconThemeManager />
         <FileExplorerLayoutManager />

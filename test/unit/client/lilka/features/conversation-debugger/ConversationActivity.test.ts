@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { activityRunsRefetchInterval, messagesForExecution } from '@/client/lilka/features/conversation-debugger/ConversationActivity';
 
 describe('ConversationActivity', () => {
+  it('removes the legacy Details & metrics / Traces / Debug header tab switcher and uses DshExecutionInspector directly', () => {
+    const source = readFileSync(join(process.cwd(), 'src/client/lilka/features/conversation-debugger/ConversationActivity.tsx'), 'utf-8');
+    expect(source).not.toContain('conversation-debugger.tab.details');
+    expect(source).not.toContain('conversation-debugger.tab.traces');
+    expect(source).not.toContain('PersistedMessagesTelemetryFallback');
+    expect(source).toContain('<DshExecutionInspector');
+  });
+
   it('polls immediately while a conversation is generating, including before its first trace appears', () => {
     expect(activityRunsRefetchInterval(true, false)).toBe(1_000);
     expect(activityRunsRefetchInterval(false, true)).toBe(5_000);

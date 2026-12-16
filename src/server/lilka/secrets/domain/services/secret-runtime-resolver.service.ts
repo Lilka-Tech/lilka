@@ -102,6 +102,8 @@ export class SecretRuntimeResolverService {
     }
     const userSecretId = await this.directory.findUserSecretId(ctx.userId, name);
     if (userSecretId) return this.links.downloadAndCacheUserSecret(ctx.userId, userSecretId);
+    const localUserEnv = await this.localVault?.resolveUserEnvByName?.(name);
+    if (localUserEnv) return localUserEnv;
     const sharedSecretId = await this.directory.findSharedSecretId(ctx.userId, name);
     if (sharedSecretId) return this.links.downloadAndCacheSharedSecret(ctx.userId, sharedSecretId);
     return null;

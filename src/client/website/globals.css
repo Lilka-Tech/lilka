@@ -107,11 +107,11 @@ img {
 }
 .brand-wordmark {
 	display: block;
-	width: 92px;
-	height: 34px;
-	border-radius: var(--lk-radius-sm);
-	object-fit: cover;
-	object-position: center;
+	width: auto;
+	height: 26px;
+	object-fit: contain;
+	object-position: left center;
+	filter: brightness(0) invert(1);
 }
 .nav-links a:hover,
 .text-link:hover {
@@ -505,8 +505,8 @@ h3 {
 		width: min(100% - 28px, 1360px);
 	}
 	.brand-wordmark {
-		width: 80px;
-		height: 30px;
+		width: auto;
+		height: 22px;
 	}
 	h1 {
 		font-size: clamp(42px, 12vw, 60px);

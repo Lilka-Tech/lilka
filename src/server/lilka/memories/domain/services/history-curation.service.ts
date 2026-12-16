@@ -79,8 +79,6 @@ export class HistoryCurationService implements OnModuleDestroy {
     const engines = this.modules.get(MemoryEngineStoreService, { strict: false });
     const migration = await this.modules.get(MemoryEngineMigrationService, { strict: false }).preview(input);
     if (migration.pending) throw new Error('Memory engine migration requires resolution before capture activation');
-    const portable = await engines.readPortableImport(input);
-    if (portable?.state === 'pending-review') throw new Error('Memory engine import requires review before capture activation');
     const effective = await engines.read(input);
     if (!effective.binding.configuration.enabled) throw new Error('Memory engine extraction is disabled');
     const extraction = effective.revision.document.stages.find((stage) => stage.kind === 'extraction');
@@ -407,13 +405,6 @@ export class HistoryCurationService implements OnModuleDestroy {
                 await this.db
                   .getRepository(CurationBatchEntity)
                   .update({ id: batch.id, state: 'pending' }, { errorCode: 'MEMORY_ENGINE_MIGRATION_REQUIRES_RESOLUTION' });
-                continue;
-              }
-              const portable = await engines.readPortableImport(engineInput);
-              if (portable?.state === 'pending-review') {
-                await this.db
-                  .getRepository(CurationBatchEntity)
-                  .update({ id: batch.id, state: 'pending' }, { errorCode: 'MEMORY_ENGINE_IMPORT_REQUIRES_RESOLUTION' });
                 continue;
               }
               engineRun = batch.authority.engineRunId

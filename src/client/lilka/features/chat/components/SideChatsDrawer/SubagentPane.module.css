@@ -16,3 +16,33 @@
   color: var(--lk-text-muted);
   font-size: 12px;
 }
+
+.takeoverBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--lk-border);
+  background: var(--lk-bg-2-solid);
+  flex-shrink: 0;
+}
+
+.takeoverInfo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--lk-fg-2);
+}
+
+.takeoverIcon {
+  flex-shrink: 0;
+  color: var(--lk-info);
+}
+
+.takeoverText {
+  min-width: 0;
+}

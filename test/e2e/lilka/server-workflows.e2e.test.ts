@@ -121,19 +121,19 @@ describe('Lilka server workflows E2E', () => {
       inputTemplate: 'Updated {{input}} with NVIDIA model',
     });
 
-    const childAgency = await trpc.agencyRouter.createAgency.mutate({
+    const childAgency = await trpc.lineRouter.createLine.mutate({
       name: 'NVIDIA Server E2E Subagency',
       description: 'Nested agency used by endpoint coverage',
       outputPath: './outputs/nvidia-server-e2e/sub',
     });
-    const agency = await trpc.agencyRouter.createAgency.mutate({
+    const agency = await trpc.lineRouter.createLine.mutate({
       name: 'NVIDIA Server E2E Agency',
       description: 'Agency used by endpoint coverage',
       outputPath: './outputs/nvidia-server-e2e',
     });
-    const firstStep = await trpc.stepRouter.createStep.mutate({ agencyId: agency.id, agentId: agent.id, name: 'Plan' });
-    const childStep = await trpc.stepRouter.createStep.mutate({ agencyId: agency.id, subAgencyId: childAgency.id, name: 'Delegate' });
-    const gateStep = await trpc.stepRouter.createStep.mutate({
+    const firstStep = await trpc.stationRouter.createStation.mutate({ agencyId: agency.id, agentId: agent.id, name: 'Plan' });
+    const childStep = await trpc.stationRouter.createStation.mutate({ agencyId: agency.id, subAgencyId: childAgency.id, name: 'Delegate' });
+    const gateStep = await trpc.stationRouter.createStation.mutate({
       agencyId: agency.id,
       agentId: agent.id,
       name: 'Review',

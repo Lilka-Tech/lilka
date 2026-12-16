@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
-import { writeLastActiveProjectId, writeProjectLastTab } from '@/client/lilka/lib/projectWorkspaceStorage';
+import { clearLastActiveProjectId, writeLastActiveProjectId, writeProjectLastTab } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
 import { normalizeProjectWorkspaceTab, projectWorkspacePath } from '@/client/lilka/lib/routes';
 import { trpc } from '@/client/lilka/service';
@@ -84,7 +84,7 @@ function TransientRoutes() {
           </Suspense>
         }
       />
-      <Route path="workshop/*" element={<Navigate to="../harness/workshop" replace />} />
+      <Route path="workshop/*" element={<Navigate to="../harness/resources/agents" replace />} />
       <Route path="memories" element={<Navigate to="../harness/resources/memories" replace />} />
       <Route path="recordings" element={<Navigate to="../harness/resources/recordings" replace />} />
       <Route path="providers/*" element={<Navigate to="../harness/resources/general" replace />} />
@@ -113,9 +113,13 @@ function ProjectWorkspaceShell() {
   const utils = trpc.useUtils();
 
   useEffect(() => {
+    if (!project) {
+      if (!isProjectLoading && !isError && projectId) clearLastActiveProjectId(projectId);
+      return;
+    }
     writeProjectLastTab(projectId, activeTab);
     writeLastActiveProjectId(projectId);
-  }, [projectId, activeTab]);
+  }, [activeTab, isError, isProjectLoading, project, projectId]);
 
   useEffect(() => {
     if (!projectId) return;

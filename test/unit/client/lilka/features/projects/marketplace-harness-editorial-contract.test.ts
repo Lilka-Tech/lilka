@@ -38,35 +38,38 @@ describe('Marketplace and Harness editorial UI contract', () => {
     expect(marketplaceStyles).toContain('.sortSelect:focus-visible');
   });
 
-  it('keeps Harness routes while making navigation adaptive and Workshop types integrated', () => {
+  it('unifies Harness routes under resources while keeping adaptive navigation and legacy redirects', () => {
     const layout = read('src/client/lilka/features/projects/harness/HarnessLayout.tsx');
     const types = read('src/client/lilka/features/projects/harness/harness.types.ts');
     const styles = read('src/client/lilka/features/projects/harness/HarnessEditorial.module.css');
     const agents = read('src/client/lilka/features/projects/harness/sections/HarnessAgentsContent.tsx');
+    const hooks = read('src/client/lilka/features/projects/harness/sections/HarnessHooksContent.tsx');
     const memories = read('src/client/lilka/features/projects/harness/sections/HarnessMemoriesContent.tsx');
     const shell = read('src/client/lilka/features/projects/harness/HarnessContentShell.tsx');
-    const workshop = read('src/client/lilka/features/workshop/WorkshopExplorer.tsx');
 
     expect(layout).toContain('activeSections.length > 1');
     expect(layout).toContain('path="resources/:sectionId"');
+    expect(layout).toContain('path="resources/:sectionId/:resourceId/:editorSection"');
     expect(layout).toContain('<Route path="settings/*" element={<HarnessRedirect to="resources/general" />} />');
-    expect(layout).toContain('path="workshop/:resourceType/:resourceId/:section"');
+    expect(layout).toContain('path="workshop/:resourceType/:resourceId/:editorSection"');
     expect(layout).toContain('<Route path="overview" element={<HarnessRedirect to="resources/agents" />} />');
     expect(layout).toContain('<Route path="resources/sharing" element={<HarnessRedirect to="resources/general" />} />');
     expect(types).not.toContain("label: 'Visão geral'");
     expect(types).not.toContain("category: 'overview'");
+    expect(types).not.toContain("category: 'workshop'");
     expect(types).not.toContain("label: 'TIG Roots'");
     expect(types).not.toContain("label: 'Equipe e sincronização'");
     expect(layout).not.toContain('<HarnessTeamContent />');
+    expect(layout).not.toContain('WorkshopExplorer');
     expect(styles).toContain('background: var(--lk-bg);');
     expect(styles).not.toContain('var(--lk-bg) 96%, var(--lk-accent)');
     expect(styles).toContain('.sectionItem:focus-visible');
-    expect(agents).not.toContain('integrado automaticamente após o período de inatividade');
+    expect(agents).toContain('HarnessMasterDetail');
+    expect(agents).toContain('AgentEditorShell');
+    expect(hooks).toContain('HarnessMasterDetail');
+    expect(hooks).toContain('HookPackEditorShell');
     expect(memories).toContain('<NativeMemoryWorkspace mode="project" projectId={projectId} />');
     expect(memories).not.toContain('<MemoryTriggerInfoCard />');
-    expect(layout).toContain('onResourceTypeChange={handleResourceTypeChange}');
     expect(shell).toContain('showSectionPicker ? styles.sectionPickerVisible');
-    expect(workshop).toContain("aria-label={uiText('components.workshop.resource.types.dde1fc')}");
-    expect(workshop).toContain('WORKSHOP_RESOURCE_TYPES.map');
   });
 });

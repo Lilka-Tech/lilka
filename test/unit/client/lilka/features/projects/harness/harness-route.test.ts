@@ -17,11 +17,11 @@ describe('resolveFromUrl', () => {
     expect(result.canonicalPath).toBe('resources/general');
   });
 
-  it('resolves workshop category', () => {
+  it('canonicalizes the retired workshop category into Resources', () => {
     const result = resolveFromUrl({}, `${base}/workshop/agents`);
-    expect(result.activeCategory).toBe('workshop');
-    expect(result.activeSection).toBeNull();
-    expect(result.canonicalPath).toBeNull();
+    expect(result.activeCategory).toBe('resources');
+    expect(result.activeSection?.id).toBe('agents');
+    expect(result.canonicalPath).toBe('resources/agents');
   });
 
   it('falls back to first resources section for unknown paths', () => {

@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { StringHelper } from '@/server/shared/helpers/string.helper';
-import { ModelEntity } from '../entities/model.entity';
+import type { ModelEntity } from '../entities/model.entity';
 import { ModelsRepository, type ModelTransactionalRepository } from '../repositories/models.repository';
+import { classifyModelInteractionKind } from '../services/model-kind-classifier';
 
 export type ModelSyncSummary = {
   created: number;
@@ -23,7 +24,7 @@ export class SyncProviderModelsUseCase {
     private readonly modelsRepository: ModelsRepository,
   ) {}
 
-  async execute(providerId: string, remoteModelNames: string[]): Promise<ModelSyncSummary> {
+  async execute(providerId: string, remoteModelNames: string[], providerName?: string): Promise<ModelSyncSummary> {
     this.logger.info(`Syncing ${remoteModelNames.length} models for provider ${providerId}`);
 
     const desiredModelNames = StringHelper.uniqueNonEmpty(remoteModelNames);
@@ -32,7 +33,7 @@ export class SyncProviderModelsUseCase {
     const result = await this.modelsRepository.runInTransaction(async (txRepo) => {
       const modelIndex = await this.loadProviderModelIndex(txRepo, providerId);
 
-      const createUpdateResult = await this.createOrUpdateDesiredModels(txRepo, providerId, desiredModelNames, modelIndex.byName);
+      const createUpdateResult = await this.createOrUpdateDesiredModels(txRepo, providerId, desiredModelNames, modelIndex.byName, providerName);
       const removed = await this.removeStaleModels(txRepo, modelIndex.all, desiredModelNameSet);
 
       return {
@@ -65,6 +66,7 @@ export class SyncProviderModelsUseCase {
     providerId: string,
     desiredModelNames: string[],
     existingByName: Map<string, ModelEntity[]>,
+    providerName?: string,
   ): Promise<Pick<ModelSyncSummary, 'created' | 'deduplicated'>> {
     let created = 0;
     let deduplicated = 0;
@@ -72,11 +74,14 @@ export class SyncProviderModelsUseCase {
     for (const modelName of desiredModelNames) {
       const existingModels = existingByName.get(modelName) ?? [];
       if (existingModels.length === 0) {
+        const interactionKind = classifyModelInteractionKind(modelName, providerName);
+        const isGenerative = interactionKind === 'generative';
         await txRepo.createAndSave({
           providerId,
           name: modelName,
-          supportsTools: true,
-          supportsStreaming: true,
+          interactionKind,
+          supportsTools: isGenerative,
+          supportsStreaming: isGenerative,
         });
         created += 1;
         continue;

@@ -308,7 +308,7 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
   }
   log(`agents: ${Object.keys(agents).length}`);
 
-  const agency = await trpc.mutate('agencyRouter.createAgency', {
+  const agency = await trpc.mutate('lineRouter.createLine', {
     name: 'Dev Task Agency',
     description: 'Collect evidence, plan, implement, review, ship. Review can send work back to Execute.',
     projectId: project.id,
@@ -336,7 +336,7 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
   ];
   const steps = {};
   for (const definition of stepDefinitions) {
-    steps[definition.key] = await trpc.mutate('stepRouter.createStep', {
+    steps[definition.key] = await trpc.mutate('stationRouter.createStation', {
       agencyId: agency.id,
       agentId: agents[definition.agent].id,
       name: definition.name,
@@ -346,7 +346,7 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
     });
   }
   // Every agency owns a mandatory terminal "Completed" step; the last authored step flows into it.
-  const agencySteps = await trpc.query('stepRouter.queryStepsByAgency', agency.id);
+  const agencySteps = await trpc.query('stationRouter.queryStationsByLine', agency.id);
   const finalStep = agencySteps.find((step) => step.stepKind === 'final');
   if (finalStep) steps.completed = finalStep;
   const flow = {
@@ -357,9 +357,9 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
     ...(finalStep ? { ship: ['completed'] } : {}),
   };
   for (const [from, targets] of Object.entries(flow)) {
-    await trpc.mutate('stepRouter.updateStep', { id: steps[from].id, allowedNextStepIds: targets.map((key) => steps[key].id) });
+    await trpc.mutate('stationRouter.updateStation', { id: steps[from].id, allowedNextStepIds: targets.map((key) => steps[key].id) });
   }
-  await trpc.mutate('agencyRouter.updateAgency', { id: agency.id, entryStepId: steps.collect.id });
+  await trpc.mutate('lineRouter.updateLine', { id: agency.id, entryStepId: steps.collect.id });
   log(`agency: ${agency.id} (${Object.keys(steps).length} steps)`);
 
   const ids = {

@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { AcpWarmSessionService } from '@/server/lilka/messages/domain/services/acp-warm-session.service';
 import { ConversationGenerationRunService } from '@/server/lilka/messages/domain/services/conversation-generation-run.service';
+import { RemoteGitBranchService } from '@/server/lilka/projects/remote-branches/domain/services/remote-git-branch.service';
 import { WorktreeService } from '@/server/lilka/projects/worktrees/domain/services/worktree.service';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
+import { HomeDotAgentsConversationService } from '../../application/services/home-dotagents-conversation.service';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
 
@@ -19,6 +21,8 @@ export class DeleteConversationUseCase {
     private readonly conversationRepository: ConversationRepository,
     private readonly worktrees: WorktreeService,
     private readonly moduleRef: ModuleRef,
+    @Optional() private readonly remoteGitBranches?: RemoteGitBranchService,
+    @Optional() private readonly homeDotAgents?: HomeDotAgentsConversationService,
   ) {}
 
   async execute(id: UUID): Promise<ConversationEntity> {
@@ -45,6 +49,11 @@ export class DeleteConversationUseCase {
       await this.cancelRunningGeneration(id);
       const conversation = await this.conversationRepository.deleteConversation(id, { includeMessages: false });
       await this.cleanupOwnedWorktree(id, existing, conversation);
+      if (!existing.projectId && this.homeDotAgents) {
+        await this.homeDotAgents.deleteHomeConversation(id).catch((error) => {
+          this.logger.warn(`Failed removing Home conversation ${id} from ~/.agents: ${error instanceof Error ? error.message : String(error)}`);
+        });
+      }
       this.logger.info(`Conversation with id ${id} deleted`);
       if (closing) await sink?.emit({ ...lifecycle, phase: 'after' });
       return conversation;
@@ -84,5 +93,6 @@ export class DeleteConversationUseCase {
     for (const preserved of cleanup.filter((entry) => entry.outcome === 'preserved')) {
       this.logger.warn(`Preserved orphan worktree ${preserved.worktreePath}: ${preserved.reason}`);
     }
+    await this.remoteGitBranches?.cleanupOwner('conversation', id);
   }
 }

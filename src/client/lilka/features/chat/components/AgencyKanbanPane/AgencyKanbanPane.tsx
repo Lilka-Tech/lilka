@@ -41,8 +41,8 @@ import styles from './AgencyKanbanPane.module.css';
 export type AgencyPaneTab = 'kanban' | 'flow' | 'task' | 'config';
 
 const PANE_TABS: { id: Exclude<AgencyPaneTab, 'task'>; label: string; icon: 'Grid' | 'Split' | 'Settings' }[] = [
-  { id: 'kanban', label: 'Kanban', icon: 'Grid' },
-  { id: 'flow', label: uiText('components.flowchart.48881b'), icon: 'Split' },
+  { id: 'kanban', label: 'Board', icon: 'Grid' },
+  { id: 'flow', label: 'Stations', icon: 'Split' },
   { id: 'config', label: uiText('chat.settings.cfe85a'), icon: 'Settings' },
 ];
 
@@ -109,9 +109,9 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   /* Delete mutation */
-  const deleteAgencyMutation = trpc.agencyRouter.deleteAgency.useMutation({
+  const deleteAgencyMutation = trpc.lineRouter.deleteLine.useMutation({
     onSuccess: () => {
-      utils.agencyRouter.queryAgencies.invalidate();
+      utils.lineRouter.queryLines.invalidate();
       setPendingDelete(false);
       setDeleteError(null);
       onAgencyDeleted?.();

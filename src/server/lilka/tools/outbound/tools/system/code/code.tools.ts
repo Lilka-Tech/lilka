@@ -1,7 +1,7 @@
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { Injectable } from '@nestjs/common';
-import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.types';
+import type { ToolDefinition, ToolExecutionScope } from '@server/lilka/tools/domain/types/tool.types';
 import type ts from 'typescript';
 import { FileSearchContract } from '@/server/lilka/filesystem/domain/contracts/file-search.contract';
 import { LspContract } from '@/server/lilka/lsp/domain/contracts/lsp.contract';
@@ -18,6 +18,14 @@ export class CodeToolsProvider {
     readonly _lsp: LspContract,
   ) {}
 
+  private async resolveWorkspaceInput(userPath: string, scope?: ToolExecutionScope): Promise<{ targetPath: string; workspaceRoot?: string }> {
+    const workspaceRoot = (await scope?.resolveWorkspaceRoot?.()) ?? scope?.workspacePath ?? undefined;
+    if (!workspaceRoot || isAbsolute(userPath) || userPath === '~' || userPath.startsWith('~/')) {
+      return { targetPath: userPath, workspaceRoot };
+    }
+    return { targetPath: resolve(workspaceRoot, userPath), workspaceRoot };
+  }
+
   build(): Record<string, ToolDefinition> {
     return {
       extract_symbols: {
@@ -31,9 +39,10 @@ export class CodeToolsProvider {
           },
           required: ['path'],
         },
-        execute: async ({ path }: { path: string }) => {
+        execute: async ({ path }: { path: string }, _abortSignal?: AbortSignal, scope?: ToolExecutionScope) => {
           const ts = await loadTypeScript();
-          const validatedPath = await this.fileValidator.validatePath(path);
+          const { targetPath, workspaceRoot } = await this.resolveWorkspaceInput(path, scope);
+          const validatedPath = await this.fileValidator.validatePath(targetPath, workspaceRoot);
           const sourceText = await readFile(validatedPath, 'utf8');
           const sourceFile = ts.createSourceFile(validatedPath, sourceText, ts.ScriptTarget.Latest, true);
 
@@ -74,9 +83,10 @@ export class CodeToolsProvider {
           },
           required: ['path'],
         },
-        execute: async ({ path }: { path: string }) => {
+        execute: async ({ path }: { path: string }, _abortSignal?: AbortSignal, scope?: ToolExecutionScope) => {
           const ts = await loadTypeScript();
-          const validatedPath = await this.fileValidator.validatePath(path);
+          const { targetPath, workspaceRoot } = await this.resolveWorkspaceInput(path, scope);
+          const validatedPath = await this.fileValidator.validatePath(targetPath, workspaceRoot);
           const sourceText = await readFile(validatedPath, 'utf8');
           const sourceFile = ts.createSourceFile(validatedPath, sourceText, ts.ScriptTarget.Latest, true);
 
@@ -128,8 +138,13 @@ export class CodeToolsProvider {
           },
           required: ['path', 'startLine', 'endLine', 'content'],
         },
-        execute: async ({ path, startLine, endLine, content }: { path: string; startLine: number; endLine: number; content: string }) => {
-          const validatedPath = await this.fileValidator.validatePath(path);
+        execute: async (
+          { path, startLine, endLine, content }: { path: string; startLine: number; endLine: number; content: string },
+          _abortSignal?: AbortSignal,
+          scope?: ToolExecutionScope,
+        ) => {
+          const { targetPath, workspaceRoot } = await this.resolveWorkspaceInput(path, scope);
+          const validatedPath = await this.fileValidator.validateWritablePath(targetPath, workspaceRoot);
           const sourceText = await readFile(validatedPath, 'utf8');
           const lines = sourceText.split('\n');
 
@@ -158,9 +173,9 @@ export class CodeToolsProvider {
           },
           required: ['query'],
         },
-        execute: async ({ query, dirPath }: { query: string; dirPath?: string }) => {
-          const targetDir = dirPath || '.';
-          const results = await this.fileSearch.searchFiles(targetDir, query);
+        execute: async ({ query, dirPath }: { query: string; dirPath?: string }, _abortSignal?: AbortSignal, scope?: ToolExecutionScope) => {
+          const { targetPath, workspaceRoot } = await this.resolveWorkspaceInput(dirPath || '.', scope);
+          const results = await this.fileSearch.searchFiles(targetPath, query, workspaceRoot);
           return results.length ? results.map((r) => `${r.filePath || r.path}:${r.line || 0}: ${r.content || ''}`).join('\n') : 'No results found.';
         },
       },
@@ -180,21 +195,26 @@ export class CodeToolsProvider {
           },
           required: ['path'],
         },
-        execute: async ({
-          path,
-          depth = 3,
-          includes,
-          excludes,
-          parseImportsExports,
-        }: {
-          path: string;
-          depth?: number;
-          includes?: string[];
-          excludes?: string[];
-          parseImportsExports?: boolean;
-        }) => {
+        execute: async (
+          {
+            path,
+            depth = 3,
+            includes,
+            excludes,
+            parseImportsExports,
+          }: {
+            path: string;
+            depth?: number;
+            includes?: string[];
+            excludes?: string[];
+            parseImportsExports?: boolean;
+          },
+          _abortSignal?: AbortSignal,
+          scope?: ToolExecutionScope,
+        ) => {
           const ts = parseImportsExports ? await loadTypeScript() : undefined;
-          const validatedPath = await this.fileValidator.validatePath(path);
+          const { targetPath, workspaceRoot } = await this.resolveWorkspaceInput(path, scope);
+          const validatedPath = await this.fileValidator.validatePath(targetPath, workspaceRoot);
 
           const pathStat = await stat(validatedPath);
           if (!pathStat.isDirectory()) {

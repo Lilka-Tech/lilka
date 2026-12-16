@@ -266,8 +266,7 @@ export async function createChatE2EServer(options: { realProvider?: boolean; dat
     return { app, baseUrl: `http://127.0.0.1:${address.port}`, mockAi };
   }
   const defaultProject =
-    persistedProject ??
-    (await app.get(DataSource).getRepository('ProjectEntity').save({ name: 'Default project', description: 'Chat e2e default project' }));
+    persistedProject ?? (await app.get(DataSource).getRepository('ProjectEntity').save({ name: 'Default project', description: 'Chat e2e default project' }));
   const accountId = randomUUID();
   const dataSource = app.get(DataSource);
   const settings = await app.get(GetOrCreateDefaultUserSettingsUseCase).execute();

@@ -19,13 +19,12 @@ import {
   toStartedLabel,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { LiveProgress } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
-import { HookExecutionInspection } from '@/client/lilka/features/hooks/inspection/HookExecutionInspection';
 import { TaskExecutionHistory } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory';
 import { isCloudExecutionTask } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t as uiText } from '@/client/lilka/i18n';
-import { projectAgenciesPath } from '@/client/lilka/lib/projectWorkspaceStorage';
+import { projectLinesPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 import styles from './AgencyConversationExecutionPanel.module.css';
 
@@ -54,6 +53,8 @@ export function AgencyConversationExecutionPanel({
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const {
     tasks,
+    steps,
+    entryStepId,
     isLoading,
     retryTask,
     cancelTask,
@@ -165,24 +166,34 @@ export function AgencyConversationExecutionPanel({
   const canRetry = taskStatus === 'error' || taskStatus === 'skipped' || taskStatus === 'cancelled';
 
   return (
-    <section className={styles.panelRoot} aria-live="polite" aria-label={uiText('chat.agency.task.execution.0bfd31')}>
+    <section
+      className={styles.panelRoot}
+      data-work-main={!hideHeader ? 'true' : undefined}
+      aria-live="polite"
+      aria-label={uiText('chat.agency.task.execution.0bfd31')}
+    >
       {!hideHeader && (
         <div className={styles.panelHeader}>
-          <Inline gap={10} align="start" wrap>
+          <div className={styles.headerRow}>
             <div className={styles.titleColumn}>
-              <Text as="div" size={13} weight={700} tone="default" leading={1.35} className={styles.taskTitle}>
+              <div className={styles.lineEyebrow}>
+                <Icon name="Agency" size="sm" />
+                <span>{resolvedAgencyName}</span>
+              </div>
+              <Text as="div" size={14} weight={600} tone="default" leading={1.35} className={styles.taskTitle}>
                 {displayTaskLabel(hydratedTask, resolvedAgencyName, conversationTitle)}
               </Text>
               <Inline gap={8} align="center" wrap className={styles.metaRow}>
                 <span className={styles.mono}>{toShortId(hydratedTask.id)}</span>
+                <span>·</span>
                 <span>{toStartedLabel(hydratedTask.createdAt)}</span>
                 {taskStatus && <StatusChip status={taskStatus} />}
               </Inline>
             </div>
-            <Inline gap={6} align="center" wrap>
+            <Inline gap={6} align="center" wrap className={styles.headerActions}>
               {projectId && !hideKanbanLink && (
-                <Button variant="ghost" size="sm" leftIcon={<Icon name="Grid" size="sm" />} onClick={() => navigate(projectAgenciesPath(projectId, agencyId))}>
-                  {uiText('components.view.in.kanban.f5c5bc')}
+                <Button variant="ghost" size="sm" leftIcon={<Icon name="Agency" size="sm" />} onClick={() => navigate(projectLinesPath(projectId, agencyId))}>
+                  Ver Line
                 </Button>
               )}
               {canCancel && (
@@ -199,7 +210,7 @@ export function AgencyConversationExecutionPanel({
                 <Icon name="Trash" size="sm" /> {uiText('chat.delete.8e7c13')}
               </Button>
             </Inline>
-          </Inline>
+          </div>
 
           {resolvedErrorMessage && (
             <div role="alert" className={styles.alert}>
@@ -211,12 +222,6 @@ export function AgencyConversationExecutionPanel({
       )}
 
       <div className={styles.panelBody}>
-        {projectId && (
-          <details>
-            <summary>{uiText('hooks.inspection.title')}</summary>
-            <HookExecutionInspection projectId={projectId} taskId={hydratedTask.id} />
-          </details>
-        )}
         {hideHeader && (
           <Inline gap={10} align="center" wrap className={styles.compactMetaRow}>
             {taskStatus && <StatusChip status={taskStatus} />}
@@ -251,9 +256,19 @@ export function AgencyConversationExecutionPanel({
           </div>
         )}
         <TaskExecutionHistory
-          initialTab={hideHeader ? 'actions' : undefined}
+          initialTab={hideHeader ? 'actions' : 'execution'}
+          projectId={projectId}
+          entryStepId={entryStepId}
           records={historyRecords}
           messages={timelineMessages}
+          stationDefinitions={steps.map((step) => ({
+            id: step.id,
+            name: step.name,
+            agentName: step.agentId ? (agentMap.get(step.agentId)?.name ?? null) : null,
+            parentId: step.parentId ?? null,
+            allowedNextStepIds: step.allowedNextStepIds,
+            stepKind: step.stepKind ?? null,
+          }))}
           historyError={timelineQuery.error?.message}
           originalTaskInput={hydratedTask.input}
           task={hydratedTask}
@@ -293,7 +308,7 @@ export function AgencyConversationExecutionPanel({
             try {
               await deleteTask(hydratedTask.id);
               if (projectId) {
-                navigate(projectAgenciesPath(projectId, agencyId));
+                navigate(projectLinesPath(projectId, agencyId));
               } else {
                 navigate(-1);
               }

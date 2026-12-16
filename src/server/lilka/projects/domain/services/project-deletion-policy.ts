@@ -42,6 +42,10 @@ function metadataFor(manager: EntityManager, table: string) {
   return manager.connection?.entityMetadatas.find((item) => item.tableName === table);
 }
 
+function hasColumn(metadata: ReturnType<typeof metadataFor>, name: string): boolean {
+  return Boolean(metadata?.columns?.some((column) => column.propertyName === name || column.databaseName === name));
+}
+
 /**
  * Cascade-delete every resource a project owns, inside the caller's transaction,
  * and return the side effects that must fire once the transaction commits.
@@ -55,6 +59,7 @@ export async function cascadeDeleteProjectOwnedResources(manager: EntityManager,
   const sideEffects = await collectDeletionSideEffects(manager, projectId);
   await deleteOwnedHooks(manager, projectId);
   await deleteOwnedAgencySteps(manager, projectId);
+  await detachNonCascadingReferences(manager, projectId);
   await deleteCascadeRows(manager, projectId);
   return sideEffects;
 }
@@ -115,7 +120,8 @@ async function deleteOwnedHooks(manager: EntityManager, projectId: string): Prom
 async function deleteOwnedAgencySteps(manager: EntityManager, projectId: string): Promise<void> {
   // Remove steps of every agency owned by the project first. Steps have a
   // NOT NULL agencyId with ON DELETE CASCADE, but we delete them explicitly to
-  // also clear steps whose subAgencyId points at an agency being removed.
+  // clear self-referential parentId links (ON DELETE NO ACTION) and steps whose
+  // subAgencyId points at an agency being removed.
   if (tableExists(manager, 'step_entity') && tableExists(manager, 'agency_entity')) {
     const agencyMetadata = metadataFor(manager, 'agency_entity');
     const stepMetadata = metadataFor(manager, 'step_entity');
@@ -124,8 +130,74 @@ async function deleteOwnedAgencySteps(manager: EntityManager, projectId: string)
       const agencyIds = agencies.map((agency) => (agency as { id: string }).id);
       if (agencyIds.length) {
         const stepRepo = manager.getRepository(stepMetadata.target);
+        if (hasColumn(stepMetadata, 'parentId')) {
+          const steps = await stepRepo
+            .createQueryBuilder('step')
+            .select('step.id', 'id')
+            .where('step.agencyId IN (:...ids) OR step.subAgencyId IN (:...ids)', { ids: agencyIds })
+            .getRawMany<{ id: string }>();
+          const stepIds = steps.map((step) => step.id);
+          if (stepIds.length) {
+            await stepRepo
+              .createQueryBuilder()
+              .update()
+              .set({ parentId: null })
+              .where('id IN (:...stepIds) OR parentId IN (:...stepIds)', { stepIds })
+              .execute();
+          }
+        }
         await stepRepo.createQueryBuilder().delete().where('agencyId IN (:...ids)', { ids: agencyIds }).execute();
         await stepRepo.createQueryBuilder().delete().where('subAgencyId IN (:...ids)', { ids: agencyIds }).execute();
+      }
+    }
+  }
+}
+
+/**
+ * Clear SQLite ON DELETE NO ACTION foreign keys before cascade-deleting
+ * project-owned agencies and agents so deletion never fails with
+ * SQLITE_CONSTRAINT regardless of row deletion order or cross-scope links.
+ */
+async function detachNonCascadingReferences(manager: EntityManager, projectId: string): Promise<void> {
+  if (tableExists(manager, 'agency_entity')) {
+    const agencyMetadata = metadataFor(manager, 'agency_entity');
+    if (agencyMetadata) {
+      const agencyRepo = manager.getRepository(agencyMetadata.target);
+      const agencies = await agencyRepo.find({ where: { projectId } });
+      const agencyIds = agencies.map((agency) => (agency as { id: string }).id);
+      if (agencyIds.length) {
+        if (tableExists(manager, 'filesystem_watcher_entity')) {
+          const watcherMetadata = metadataFor(manager, 'filesystem_watcher_entity');
+          if (watcherMetadata) {
+            await manager.getRepository(watcherMetadata.target).createQueryBuilder().delete().where('agencyId IN (:...ids)', { ids: agencyIds }).execute();
+          }
+        }
+        if (hasColumn(agencyMetadata, 'parentAgencyId')) {
+          await agencyRepo
+            .createQueryBuilder()
+            .update()
+            .set({ parentAgencyId: null })
+            .where('projectId = :projectId OR parentAgencyId IN (:...ids)', { projectId, ids: agencyIds })
+            .execute();
+        }
+      }
+    }
+  }
+
+  if (tableExists(manager, 'step_entity') && tableExists(manager, 'agent_entity')) {
+    const agentMetadata = metadataFor(manager, 'agent_entity');
+    const stepMetadata = metadataFor(manager, 'step_entity');
+    if (agentMetadata && stepMetadata && hasColumn(stepMetadata, 'agentId')) {
+      const agents = await manager.getRepository(agentMetadata.target).find({ where: { scopeProjectId: projectId } });
+      const agentIds = agents.map((agent) => (agent as { id: string }).id);
+      if (agentIds.length) {
+        await manager
+          .getRepository(stepMetadata.target)
+          .createQueryBuilder()
+          .update()
+          .set({ agentId: null })
+          .where('agentId IN (:...ids)', { ids: agentIds })
+          .execute();
       }
     }
   }
@@ -157,6 +229,8 @@ export async function deleteProjectLocalMetadata(manager: EntityManager, project
   }
   if ((await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='behavior_prompt_history'")).length)
     await manager.query('DELETE FROM behavior_prompt_history WHERE projectId = ?', [projectId]);
+  if ((await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='remote_git_branch_sessions'")).length)
+    await manager.query('DELETE FROM remote_git_branch_sessions WHERE project_id = ?', [projectId]);
   const revisionSets = metadata.find((item) => item.tableName === 'project_workspace_revision_set_entity');
   const revisions = metadata.find((item) => item.tableName === 'project_workspace_revision_entity');
   if (revisionSets && revisions) {

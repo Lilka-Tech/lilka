@@ -5,39 +5,39 @@ import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
-import { AgencyDagView } from './DagView';
 import styles from './EditorTab.module.css';
+import { LineStationsEditor } from './LineStationsEditor';
 
-/** Graph editor. Layout follows the routes configured between steps. */
+/** Structured vertical Stations editor for a Line. */
 export function EditorTab({ agencyId }: { agencyId: string }) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const utils = trpc.useUtils();
-  const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { enabled: Boolean(agencyId) });
-  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { enabled: Boolean(agencyId), staleTime: 30_000 });
+  const stepsQuery = trpc.stationRouter.queryStationsByLine.useQuery(agencyId, { enabled: Boolean(agencyId) });
+  const agencyQuery = trpc.lineRouter.queryLineById.useQuery({ id: agencyId }, { enabled: Boolean(agencyId), staleTime: 30_000 });
   const projectId = (agencyQuery.data as AgencyResponse | undefined)?.projectId ?? null;
   const entryStepId = (agencyQuery.data as AgencyResponse | undefined)?.entryStepId ?? null;
   // biome-ignore lint/style/noNonNullAssertion: guarded by enabled: !!projectId
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId: projectId! }, { enabled: !!projectId });
-  const agenciesQuery = trpc.agencyRouter.queryAgenciesByProject.useQuery(
+  const agenciesQuery = trpc.lineRouter.queryLinesByProject.useQuery(
     // biome-ignore lint/style/noNonNullAssertion: guarded by enabled: Boolean(projectId)
     { projectId: projectId! },
     { enabled: Boolean(projectId) },
   );
-  const invalidate = () => void utils.stepRouter.queryStepsByAgency.invalidate(agencyId);
-  const invalidateAgency = () => void utils.agencyRouter.queryAgencyById.invalidate({ id: agencyId });
-  const createStep = trpc.stepRouter.createStep.useMutation({
+  const invalidate = () => void utils.stationRouter.queryStationsByLine.invalidate(agencyId);
+  const invalidateAgency = () => void utils.lineRouter.queryLineById.invalidate({ id: agencyId });
+  const createStep = trpc.stationRouter.createStation.useMutation({
     onSuccess: (step) => {
       invalidate();
       invalidateAgency();
       setSelectedNodeId(step.id);
     },
   });
-  const updateStep = trpc.stepRouter.updateStep.useMutation({ onSuccess: invalidate });
-  const updateAgency = trpc.agencyRouter.updateAgency.useMutation({
+  const updateStep = trpc.stationRouter.updateStation.useMutation({ onSuccess: invalidate });
+  const updateAgency = trpc.lineRouter.updateLine.useMutation({
     onSuccess: invalidateAgency,
   });
-  const deleteStep = trpc.stepRouter.deleteStep.useMutation({
+  const deleteStep = trpc.stationRouter.deleteStation.useMutation({
     onSuccess: () => {
       invalidate();
       invalidateAgency();
@@ -61,7 +61,7 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
           {connectionError}
         </Text>
       ) : null}
-      <AgencyDagView
+      <LineStationsEditor
         steps={steps}
         agents={agents}
         agencies={agencies}
@@ -72,8 +72,8 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
         onAddStep={() =>
           createStep.mutate({
             agencyId,
-            name: uiText('console.new.step.db32d2'),
-            description: uiText('components.describe.the.goal.of.this.step.08cc42'),
+            name: 'Nova Station',
+            description: 'Descreva a responsabilidade desta station.',
             agentId: agents[0]?.id,
             allowedNextStepIds: [],
             maxRetries: 3,
@@ -91,9 +91,6 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
             return;
           }
           setConnectionError(null);
-          // Multiple arrows are workflow-owned fan-out. The server forwards
-          // the output to every connected step instead of asking an agent to
-          // choose a destination.
           updateStep.mutate({ id: sourceId, allowedNextStepIds: [...new Set([...(source.allowedNextStepIds ?? []), targetId])] });
         }}
         onDisconnect={(sourceId, targetId) => {

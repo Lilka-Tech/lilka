@@ -322,7 +322,7 @@ export async function runResourceScenarios({ scenario, projects, rpc, mutate, ev
     };
     const agentPackage = { ...packageBase, type: 'agent', entrypoint: { kind: 'agent', name: agentName }, agent: definition, agents: [] };
     const install = (packageJson, catalogId, version) =>
-      mutate('a', 'agencyRouter.importMarketplacePackage', {
+      mutate('a', 'lineRouter.importMarketplacePackage', {
         projectId: projects.a.id,
         packageJson,
         source: { catalog: 'public', catalogId, version, digest: createHash('sha256').update(JSON.stringify(packageJson)).digest('hex') },
@@ -397,13 +397,13 @@ export async function runResourceScenarios({ scenario, projects, rpc, mutate, ev
     const remoteAgency = (
       await eventually(
         'B sees installed marketplace agency',
-        () => rpc('b', 'agencyRouter.queryAgenciesByProject', { projectId: projects.b.id }),
+        () => rpc('b', 'lineRouter.queryLinesByProject', { projectId: projects.b.id }),
         (agencies) => agencies.some((agency) => agency.name === agencyName),
       )
     ).find((agency) => agency.name === agencyName);
     const remoteSteps = await eventually(
       'B resolves installed agency graph',
-      () => rpc('b', 'stepRouter.queryStepsByAgency', remoteAgency.id),
+      () => rpc('b', 'stationRouter.queryStationsByLine', remoteAgency.id),
       (steps) => steps.some((step) => step.name === 'Calculate' && step.agentId === ownedAgentB.id),
     );
     equal(remoteSteps.filter((step) => step.name === 'Calculate').length, 1);
@@ -422,7 +422,7 @@ export async function runResourceScenarios({ scenario, projects, rpc, mutate, ev
     equal((await install(nextAgency, 'sharing-marketplace-agency', '1.1.0')).agencyId, installedAgency.agencyId);
     const upgradedSteps = await eventually(
       'B sees marketplace graph upgrade',
-      () => rpc('b', 'stepRouter.queryStepsByAgency', remoteAgency.id),
+      () => rpc('b', 'stationRouter.queryStationsByLine', remoteAgency.id),
       (steps) => steps.length === 4 && steps.some((step) => step.name === 'Review'),
     );
     ok(upgradedSteps.every((step) => !step.agentId || step.agentId === ownedAgentB.id));
@@ -493,7 +493,7 @@ export async function runResourceScenarios({ scenario, projects, rpc, mutate, ev
     equal(read.includes('MEMORY_SHARED_FIRST_3049'), false);
     const status = await rpc('b', 'memoryRouter.queryRuntimeStatus', memoryTarget('b'));
     equal(status.portableWikiMode, 'stopped-store-bridge');
-    equal(status.wikiRoot, '/workspace/.agents/memories');
+    equal(status.wikiRoot, '/workspace/.agents/memory');
     ok(status.dataDir.startsWith('/home/lilka/.lilka/'));
   });
   await scenario('private user memory stays isolated and project deletion propagates through the bridge', async () => {

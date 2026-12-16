@@ -1,6 +1,7 @@
 import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { createThemeDraft, mapThemeManifests, themeDraftToArtifact } from '@/client/lilka/features/console/views/AppearanceView/appearanceView.mappers';
 
 const local: any = {
@@ -83,6 +84,23 @@ it('opens creation from theme list and saves edited theme before publication wit
     await click('Publish to Marketplace');
     expect(saves).toBe(2);
     expect(published).toBeNull();
+
+    let currentUrl = '';
+    function LocationProbe() {
+      const loc = useLocation();
+      currentUrl = `${loc.pathname}${loc.search}`;
+      return null;
+    }
+    await act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={['/projects?view=settings&section=appearance']}>
+          <ThemeManager />
+          <LocationProbe />
+        </MemoryRouter>,
+      ),
+    );
+    await click('Add');
+    expect(currentUrl).toBe('/projects?view=marketplace&category=theme');
   } finally {
     await act(async () => root.unmount());
     browser.happyDOM.abort();

@@ -1,51 +1,63 @@
 import { describe, expect, it } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CodeModeRunnerService } from '@/server/lilka/tools/application/services/code-mode-runner.service';
 import { DotAgentsCodeModeCapabilityService } from '@/server/lilka/tools/application/services/dotagents-code-mode-capability.service';
 import { DotAgentsScriptRunnerService } from '@/server/lilka/tools/application/services/dotagents-script-runner.service';
+import { DotAgentsToolFilesService } from '@/server/lilka/tools/application/services/dotagents-tool-files.service';
 import { DotAgentsToolLoaderService } from '@/server/lilka/tools/application/services/dotagents-tool-loader.service';
 import type { ToolDefinition, ToolExecutionScope } from '@/server/lilka/tools/domain/types/tool.types';
-import { DOTAGENTS_SCRIPT_TOOLS } from '@/server/lilka/tools/outbound/seed/dotagents-script-tools.seed';
+import { DOTAGENTS_SCRIPT_TOOLS, renderDefinedToolSource } from '@/server/lilka/tools/outbound/seed/dotagents-script-tools.seed';
+import { DotAgentsSdkSyncService } from '@/server/shared/dotagents';
 
 const logger = { info() {}, warn() {} } as never;
 const executeSeed = DOTAGENTS_SCRIPT_TOOLS.find((tool) => tool.packSlug === 'code_mode' && tool.slug === 'execute')!;
 
 async function loadExecuteTool() {
   const directory = await mkdtemp(join(tmpdir(), 'lilka-code-mode-bridge-'));
-  await mkdir(join(directory, 'tools', 'code_mode'), { recursive: true });
-  await writeFile(join(directory, 'tools', 'code_mode', executeSeed.entrypoint), executeSeed.source);
+  const previousHome = process.env.LILKA_AGENTS_HOME;
+  process.env.LILKA_AGENTS_HOME = directory;
+  const sdkSync = new DotAgentsSdkSyncService();
+  await sdkSync.syncUserSdk(directory);
+
+  const files = new DotAgentsToolFilesService({ getRepository: () => ({ findOneBy: async () => null }) } as never, { values: () => [] } as never, sdkSync);
+  await files.saveToolSource({
+    scope: 'user',
+    projectId: null,
+    packSlug: 'code_mode',
+    slug: executeSeed.slug,
+    source: renderDefinedToolSource(executeSeed),
+  });
+
   const registered = new Map<string, ToolDefinition>();
   const registry = {
     get: (name: string) => registered.get(name),
     register: (name: string, definition: ToolDefinition) => registered.set(name, definition),
   } as never;
-  const tools = [
-    {
-      slug: executeSeed.slug,
-      packSlug: 'code_mode',
-      scope: 'user',
-      projectId: null,
-      scopeRoot: directory,
-      relativePath: '.agents/tools/code_mode/execute.yaml',
-      absolutePath: join(directory, 'tools', 'code_mode', 'execute.yaml'),
-      overridesGlobal: false,
-      overriddenByProject: false,
-      yaml: '',
-      definition: executeSeed.definition,
-      sourceFiles: { [executeSeed.entrypoint]: executeSeed.source },
-    },
-  ];
-  const files = { list: async () => ({ tools, packs: [] }), projectWorkspaceRoot: async () => directory } as never;
   const capability = new DotAgentsCodeModeCapabilityService(new CodeModeRunnerService());
   const capabilities = {
     build: (granted: string[], scope?: ToolExecutionScope) => (granted.includes('code_mode') ? { code_mode: capability.build(scope) } : {}),
   };
 
-  const loaded = await new DotAgentsToolLoaderService(logger, files, new DotAgentsScriptRunnerService(), registry, capabilities as never).loadUserScriptTools();
+  const loaded = await new DotAgentsToolLoaderService(
+    logger,
+    files,
+    new DotAgentsScriptRunnerService(),
+    registry,
+    capabilities as never,
+    undefined,
+    sdkSync,
+  ).loadUserScriptTools();
   expect(loaded.loaded).toEqual(['execute']);
-  return { directory, execute: registered.get('execute')!.execute! };
+  return {
+    cleanup: async () => {
+      if (previousHome === undefined) delete process.env.LILKA_AGENTS_HOME;
+      else process.env.LILKA_AGENTS_HOME = previousHome;
+      await rm(directory, { recursive: true, force: true });
+    },
+    execute: registered.get('execute')!.execute!,
+  };
 }
 
 async function collect(stream: AsyncIterable<unknown>) {
@@ -60,7 +72,7 @@ async function collect(stream: AsyncIterable<unknown>) {
 
 describe('DotAgents code-mode bridge pack', () => {
   it('runs code that calls tools and tags nested events with the parent call', async () => {
-    const { directory, execute } = await loadExecuteTool();
+    const { cleanup, execute } = await loadExecuteTool();
     try {
       const calls: Array<[string, Record<string, unknown>]> = [];
       const { events, final } = await collect(
@@ -84,16 +96,16 @@ describe('DotAgents code-mode bridge pack', () => {
       expect(events.filter((event) => event.type === 'code-mode-tool-result')).toHaveLength(2);
       expect(events.every((event) => event.parentToolCallId === 'parent-1')).toBe(true);
     } finally {
-      await rm(directory, { recursive: true, force: true });
+      await cleanup();
     }
   }, 20_000);
 
   it('fails cleanly when code mode has no dispatcher', async () => {
-    const { directory, execute } = await loadExecuteTool();
+    const { cleanup, execute } = await loadExecuteTool();
     try {
       await expect(collect(execute({ code: 'return 1;' }, undefined, {}) as AsyncIterable<unknown>)).rejects.toThrow(/unavailable/);
     } finally {
-      await rm(directory, { recursive: true, force: true });
+      await cleanup();
     }
   }, 20_000);
 });

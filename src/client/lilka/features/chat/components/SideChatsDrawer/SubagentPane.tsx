@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { ackPendingSideChatComment, drainPendingSideChatComments } from '@/client/lilka/features/chat/sideChatTargets';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
@@ -26,8 +28,10 @@ export interface SubagentPaneProps {
   /** When true (user-created side chat), show the "send main chat context" toggle.
    * Agent-created subagents pass false and only see the read-only indicator. */
   editableContext?: boolean;
+  /** True when this child conversation was spawned as a delegated subagent. */
+  isSubagent?: boolean;
   /** Other subagents/side chats of the same parent, for the top-bar switcher dropdown. */
-  siblings?: Array<{ id: string; title: string; generating: boolean; unread: boolean }>;
+  siblings?: Array<{ id: string; title: string; generating: boolean; unread: boolean; isSubagent?: boolean; userControlled?: boolean }>;
   activeId?: string | null;
   onSelectSibling?: (id: string) => void;
   onCreateSibling?: () => void;
@@ -54,6 +58,7 @@ export function SubagentPane({
   active,
   onBack,
   editableContext = false,
+  isSubagent = false,
   siblings,
   activeId,
   onSelectSibling,
@@ -69,12 +74,13 @@ export function SubagentPane({
 
   const context: WorkspaceContextInput | undefined = workspaceCwd ? { currentPath: workspaceCwd } : undefined;
 
-  const { messages, historyNavigation, streaming, isGenerating, error, resend, send, queue, cancel, respondToAcpUserPrompt } = useConversationStream({
-    conversationId: conversation.id,
-    agentId: agentId ?? undefined,
-    context,
-    surfaceActive: active,
-  });
+  const { messages, historyNavigation, streaming, isGenerating, error, canContinue, continueGeneration, resend, send, queue, cancel, respondToAcpUserPrompt } =
+    useConversationStream({
+      conversationId: conversation.id,
+      agentId: agentId ?? undefined,
+      context,
+      surfaceActive: active,
+    });
 
   const appendReviewComment = useCallback(
     (detail: { id?: string; filePath?: string; line?: number; content?: string; comment?: string }) => {
@@ -167,19 +173,40 @@ export function SubagentPane({
 
   const historyShared = conversation.parentHistoryAccess !== false;
   const hasMessages = messages.length > 0;
+  const effectiveIsSubagent = Boolean(isSubagent || conversation.isSubagent);
+  const isUserControlled = Boolean(conversation.userControlled);
+  const needsTakeover = effectiveIsSubagent && !isUserControlled;
   const setHistoryAccess = trpc.conversationRouter.setSideChatHistoryAccess.useMutation({
     onSuccess: (updated) => {
       utils.conversationRouter.queryConversationById.setData({ id: conversation.id }, updated);
     },
     onError: (mutationError) => onError?.(mutationError.message),
   });
+  const takeOverSubagent = trpc.conversationRouter.takeOverSubagent.useMutation({
+    onSuccess: (updated) => {
+      utils.conversationRouter.queryConversationById.setData({ id: conversation.id }, updated);
+      if (conversation.parentConversationId) {
+        void utils.conversationRouter.querySideChildren.invalidate({ parentConversationId: conversation.parentConversationId as never });
+      }
+    },
+    onError: (mutationError) => onError?.(mutationError.message),
+  });
+
+  const handleTakeControl = async () => {
+    if (isGenerating) {
+      await cancel().catch(() => {});
+    }
+    await takeOverSubagent.mutateAsync({ conversationId: conversation.id });
+  };
 
   return (
     <div className={styles.root} style={{ display: active ? 'flex' : 'none' }}>
       <SubagentTopBar
         title={conversation.title}
         shared={historyShared}
-        editableContext={editableContext}
+        editableContext={editableContext && !effectiveIsSubagent}
+        isSubagent={effectiveIsSubagent}
+        userControlled={isUserControlled}
         locked={hasMessages}
         pending={setHistoryAccess.isPending}
         onBack={onBack}
@@ -200,11 +227,15 @@ export function SubagentPane({
         {error && (
           <div className="px-5 py-1.5 text-[11.5px] text-err text-center" role="alert">
             <span>{error.message}</span>
-            {resend && (
+            {canContinue ? (
+              <button type="button" className="ml-2 underline font-semibold" onClick={() => void continueGeneration()}>
+                {uiText('chat.continue.action')}
+              </button>
+            ) : resend ? (
               <button type="button" className="ml-2 underline font-semibold" onClick={() => void resend()}>
                 {uiText('components.resend.7ab7bf')}
               </button>
-            )}
+            ) : null}
           </div>
         )}
         {!agentId ? (
@@ -217,19 +248,39 @@ export function SubagentPane({
             {uiText('subagents.starting')}
           </p>
         ) : null}
-        <ChatComposer
-          value={draftValue}
-          onValueChange={setDraftValue}
-          attachments={draftAttachments}
-          onAttachmentsChange={setDraftAttachments}
-          placeholder={uiText('sideChats.composer.placeholder')}
-          generating={isGenerating}
-          sendDisabled={!agentId || updateConversation.isPending}
-          projectId={typeof conversation.projectId === 'string' ? conversation.projectId : null}
-          onSend={(text, attachments, command) => submit(text, attachments, command, 'send')}
-          onQueue={(text, attachments, command) => submit(text, attachments, command, 'queue')}
-          onStop={() => void cancel()}
-        />
+        {needsTakeover ? (
+          <div className={styles.takeoverBar} data-testid="subagent-takeover-bar">
+            <div className={styles.takeoverInfo}>
+              <Icon name="Agents" size="sm" className={styles.takeoverIcon} aria-hidden="true" />
+              <span className={styles.takeoverText}>{isGenerating ? uiText('subagents.delegatedRunningBanner') : uiText('subagents.delegatedBanner')}</span>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={takeOverSubagent.isPending}
+              data-testid="subagent-take-control-btn"
+              onClick={() => void handleTakeControl()}
+            >
+              {takeOverSubagent.isPending ? uiText('subagents.takingControl') : uiText('subagents.takeControl')}
+            </Button>
+          </div>
+        ) : (
+          <ChatComposer
+            value={draftValue}
+            onValueChange={setDraftValue}
+            attachments={draftAttachments}
+            onAttachmentsChange={setDraftAttachments}
+            placeholder={uiText('sideChats.composer.placeholder')}
+            generating={isGenerating}
+            sendDisabled={!agentId || updateConversation.isPending}
+            projectId={typeof conversation.projectId === 'string' ? conversation.projectId : null}
+            onSend={(text, attachments, command) => submit(text, attachments, command, 'send')}
+            onQueue={(text, attachments, command) => submit(text, attachments, command, 'queue')}
+            onStop={() => void cancel()}
+            canContinue={canContinue}
+            onContinue={() => void continueGeneration()}
+          />
+        )}
       </Stack>
     </div>
   );

@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial } from 'typeorm';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { MemoryExtractionStatus } from '@/server/shared/enums/memories/memory-extraction-status.enum';
+import { HomeDotAgentsConversationService } from '../../application/services/home-dotagents-conversation.service';
 import { ConversationAutoIngestContract } from '../contracts/conversation-auto-ingest.contract';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
@@ -21,6 +22,7 @@ export class UpdateConversationUseCase {
     private readonly transitions: ConversationTransitionService,
     private readonly queryConversationById: QueryConversationByIdUseCase,
     @Optional() private readonly autoIngest?: ConversationAutoIngestContract,
+    @Optional() private readonly homeDotAgents?: HomeDotAgentsConversationService,
   ) {}
 
   async execute(input: UpdateConversationInput) {
@@ -86,6 +88,12 @@ export class UpdateConversationUseCase {
       } catch (error) {
         this.logger.warn(`Auto-ingest for conversation ${updated.id} failed (non-fatal): ${error instanceof Error ? error.message : String(error)}`);
       }
+    }
+
+    if (!updated.projectId && this.homeDotAgents) {
+      await this.homeDotAgents.projectHomeConversation(updated.id).catch((error) => {
+        this.logger.warn(`Failed projecting updated Home conversation ${updated.id} to ~/.agents: ${error instanceof Error ? error.message : String(error)}`);
+      });
     }
 
     return this.queryConversationById.execute(id);

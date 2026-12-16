@@ -3,7 +3,10 @@ import { access, mkdir, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/pro
 import { homedir, tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import {
   buildTranscriptionError,
   formatTranscriptionPrerequisiteHint,
@@ -11,7 +14,9 @@ import {
 } from '@/server/lilka/tools/domain/services/transcription-prerequisites';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
+import type { UUID } from '@/server/shared/types/uuid';
 import { RemoteTranscriptionService } from './remote-transcription.service';
 import { WhisperModelStore } from './whisper-model-store';
 
@@ -86,6 +91,7 @@ export class TranscriptionService {
     private readonly fileValidator: FileValidationService,
     private readonly userSettings?: GetOrCreateDefaultUserSettingsUseCase,
     private readonly remoteTranscription?: RemoteTranscriptionService,
+    @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
   ) {}
 
   async transcribeAudio(options: {
@@ -98,7 +104,15 @@ export class TranscriptionService {
     await this.assertMediaFile(sourcePath);
 
     const remote = await this.resolveRemote(options.model, options.language);
-    if (remote) return { sourcePath, model: remote.model, ...(await this.remoteTranscription!.transcribe({ path: sourcePath, ...remote })) };
+    if (remote)
+      return {
+        sourcePath,
+        model: remote.model,
+        ...(await this.remoteTranscription!.transcribe({
+          path: sourcePath,
+          ...remote,
+        })),
+      };
 
     const defaults = await this.resolveDefaults(options.model, options.language);
     const model = defaults.model;
@@ -160,7 +174,10 @@ export class TranscriptionService {
       if (metadata.hasAudio) {
         const preparedAudioPath = await this.extractAudioFromVideo(sourcePath, workDir);
         const whisperOutput = remote
-          ? await this.remoteTranscription!.transcribe({ path: preparedAudioPath, ...remote })
+          ? await this.remoteTranscription!.transcribe({
+              path: preparedAudioPath,
+              ...remote,
+            })
           : await this.runWhisper({
               audioPath: preparedAudioPath,
               workDir,
@@ -199,6 +216,19 @@ export class TranscriptionService {
     }
   }
 
+  private async lookupSelectedCatalogModel(modelId?: string | null): Promise<ModelEntity | null> {
+    if (!modelId?.trim() || !this.dataSource) return null;
+    const model = await this.dataSource
+      .getRepository(ModelEntity)
+      .findOne({
+        where: { id: modelId.trim() as UUID },
+        relations: { provider: true },
+      })
+      .catch(() => null);
+    if (!model?.provider || model.interactionKind !== 'transcription') return null;
+    return model;
+  }
+
   private async resolveRemote(model?: WhisperModel, language?: string) {
     if (model) return null;
     let settings: UserSettingsEntity | null | undefined;
@@ -207,14 +237,15 @@ export class TranscriptionService {
     } catch {
       throw new Error('Transcription preferences are temporarily unavailable. Retry before choosing a different model.');
     }
-    if (settings?.transcriptionBackend !== 'openai-compatible') return null;
+    const selected = await this.lookupSelectedCatalogModel(settings?.transcriptionModelId);
+    if (!selected || selected.provider.name === ProviderName.WHISPER_LOCAL) return null;
     if (!this.remoteTranscription) throw new BadRequestException('Remote transcription is unavailable.');
-    if (!settings.transcriptionModel?.trim()) throw new BadRequestException('Configure a transcription model in Console.');
-    const requestedLanguage = language?.trim() || settings.transcriptionLanguage?.trim();
+    const requestedLanguage = language?.trim() || settings?.transcriptionLanguage?.trim();
     return {
-      providerId: settings.transcriptionProviderId,
-      credentialId: settings.transcriptionCredentialId,
-      model: settings.transcriptionModel.trim(),
+      modelId: selected.id,
+      providerId: selected.provider.id,
+      credentialId: settings?.transcriptionCredentialId ?? null,
+      model: selected.name,
       language: requestedLanguage?.split(/[-_]/)[0],
     };
   }
@@ -234,7 +265,9 @@ export class TranscriptionService {
 
   async prerequisites(): Promise<{ ffmpeg: boolean; whisper: boolean }> {
     const [ffmpeg, whisper] = await Promise.all([
-      this.runCommand('ffmpeg', 'ffmpeg', ['-version'], { timeout: 10_000 }).then(
+      this.runCommand('ffmpeg', 'ffmpeg', ['-version'], {
+        timeout: 10_000,
+      }).then(
         () => true,
         () => false,
       ),
@@ -253,18 +286,29 @@ export class TranscriptionService {
     } catch {
       throw new Error('Transcription preferences are temporarily unavailable. Retry before choosing a different model.');
     }
-    const configured = model ?? settings?.transcriptionWhisperModel ?? 'base';
+    const selected = !model ? await this.lookupSelectedCatalogModel(settings?.transcriptionModelId) : null;
+    const configured = model ?? (selected?.provider.name === ProviderName.WHISPER_LOCAL ? selected.name : null) ?? 'base';
     this.assertWhisperModel(configured);
     const requestedLanguage = language?.trim() || settings?.transcriptionLanguage?.trim() || undefined;
     // Whisper accepts language codes/names, not BCP-47 regions such as pt-BR.
     const resolvedLanguage =
       requestedLanguage && /^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})+$/i.test(requestedLanguage) ? requestedLanguage.split(/[-_]/)[0].toLowerCase() : requestedLanguage;
-    return { model: configured, ...(resolvedLanguage ? { language: resolvedLanguage } : {}) };
+    return {
+      model: configured,
+      ...(resolvedLanguage ? { language: resolvedLanguage } : {}),
+    };
   }
 
-  async getConfiguration(): Promise<{ model: string; language?: string; backend?: string; providerId?: string | null; credentialId?: string | null }> {
+  async getConfiguration(): Promise<{
+    model: string;
+    modelId?: string | null;
+    language?: string;
+    backend?: string;
+    providerId?: string | null;
+    credentialId?: string | null;
+  }> {
     const remote = await this.resolveRemote();
-    return remote ? { ...remote, backend: 'openai-compatible' } : this.resolveDefaults();
+    return remote ? { ...remote, backend: 'openai-compatible' } : { ...(await this.resolveDefaults()), backend: 'whisper-local' };
   }
 
   private async resolveWhisperPath(): Promise<string> {
@@ -349,8 +393,12 @@ export class TranscriptionService {
   }
 
   private async assertFfmpegAvailable(): Promise<void> {
-    await this.runCommand('ffmpeg', 'ffmpeg', ['-version'], { timeout: 10_000 });
-    await this.runCommand('ffprobe', 'ffprobe', ['-version'], { timeout: 10_000 });
+    await this.runCommand('ffmpeg', 'ffmpeg', ['-version'], {
+      timeout: 10_000,
+    });
+    await this.runCommand('ffprobe', 'ffprobe', ['-version'], {
+      timeout: 10_000,
+    });
   }
 
   private async prepareAudioForWhisper(sourcePath: string, workDir: string): Promise<string> {
@@ -404,7 +452,10 @@ export class TranscriptionService {
     }
 
     try {
-      await this.runCommand('whisper', whisperPath, args, { timeout: 15 * 60_000, maxBuffer: 16 * 1024 * 1024 });
+      await this.runCommand('whisper', whisperPath, args, {
+        timeout: 15 * 60_000,
+        maxBuffer: 16 * 1024 * 1024,
+      });
     } catch (error) {
       this.whisperPathPromise = null;
       throw error;

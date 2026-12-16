@@ -24,7 +24,6 @@
     "src/client/lilka/features/projects/views/sections/ProjectTriggersSection.tsx",
     "test/e2e/**/*.browser.mjs",
     "test/e2e/sharing/*.ts",
-    "test/integration/server/lilka/harness/fixtures/portable-skill-publication.worker.ts",
     "test/scripts/validate-memory-ui-playwright-cli.cjs",
     "src/server/lilka/bootstrap/run-local-bootstrap.ts",
     "src/client/lilka/electron/webview-guest-preload.ts",

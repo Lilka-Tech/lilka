@@ -1,14 +1,12 @@
 import { lstat, mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
 import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents';
 import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
 import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { MEMORY_ENGINE_PORTABLE_PATH } from '../memory-engine.types';
 import { MemoryStoreScopeType, type ResolveMemoryStoreInput } from '../memory-runtime.types';
-import { MemoryEngineStoreService } from './memory-engine-store.service';
 import { decodeNativeMemory, encodeNativeMemory } from './native-memory-document';
 import {
   memoryDigest,
@@ -48,10 +46,7 @@ export interface NativeMemoryProjectionStatus {
 export class NativeMemoryProjectionService {
   private readonly fs = new PortableFilesystem();
   private readonly locks = new Map<string, Promise<unknown>>();
-  constructor(
-    private readonly store: NativeMemoryStoreService,
-    @Optional() private readonly engines?: MemoryEngineStoreService,
-  ) {}
+  constructor(private readonly store: NativeMemoryStoreService) {}
   async root(input: ResolveMemoryStoreInput): Promise<string | null> {
     nativeMemoryScope(input);
     if (input.scope.type === MemoryStoreScopeType.USER) return join(resolveLilkaDataDirectory(), 'memory', 'users', input.scope.id);
@@ -65,13 +60,11 @@ export class NativeMemoryProjectionService {
   /**
    * DotAgents memory lives in `.agents/memory` (policy, facts, domains,
    * chronicles and work). The previous projection used `.agents/memories` for
-   * `memory.md` and `.agents/memory-engines` for the engine file; both are
-   * absorbed once. A newer file at the destination always wins.
+   * `memory.md`; it is absorbed once. A newer file at the destination always wins.
    */
   private async migrateLegacyLayout(portableRoot: string): Promise<void> {
     const memory = join(portableRoot, DOTAGENTS_LAYOUT.memoryDir);
     await this.absorbLegacyDirectory(join(portableRoot, DOTAGENTS_LAYOUT.legacyMemoriesDir), memory);
-    await this.absorbLegacyDirectory(join(portableRoot, 'memory-engines'), join(memory, 'memory-engines'));
   }
 
   private async absorbLegacyDirectory(legacy: string, destination: string): Promise<void> {
@@ -101,7 +94,6 @@ export class NativeMemoryProjectionService {
   }
   async status(input: ResolveMemoryStoreInput): Promise<NativeMemoryProjectionStatus> {
     await this.store.initialize();
-    await this.engines?.initialize();
     const scope = nativeMemoryScope(input);
     const destination = await this.destination(input);
     const root = destination.root;
@@ -112,12 +104,7 @@ export class NativeMemoryProjectionService {
     return {
       root,
       enabled: destination.enabled,
-      pending:
-        Number(pending[0].count) +
-        (this.engines && input.scope.type === MemoryStoreScopeType.PROJECT
-          ? Number((await this.store.db.query('SELECT COUNT(*) AS count FROM memory_engine_outbox WHERE scope=?', [scope]))[0]?.count ?? 0) +
-            Number((await this.store.db.query('SELECT COUNT(*) AS count FROM memory_engine_imports WHERE scope=?', [scope]))[0]?.count ?? 0)
-          : 0),
+      pending: Number(pending[0].count),
       conflicts: rows.filter((row: ProjectionRow) => row.conflict).map((row: ProjectionRow) => ({ path: row.path, ...JSON.parse(row.conflict ?? '{}') })),
       errors: [
         ...new Set([
@@ -135,7 +122,6 @@ export class NativeMemoryProjectionService {
       .then(async () => {
         try {
           await this.reconcileUnlocked(input);
-          await this.reconcileEngine(input);
           const root = await this.root(input);
           if (root) await this.checkpoint(input, root, ':scan', null);
           return this.status(input);
@@ -290,140 +276,6 @@ export class NativeMemoryProjectionService {
       }
     }
     return this.status(input);
-  }
-  async engineStatus(input: ResolveMemoryStoreInput) {
-    await this.store.initialize();
-    await this.engines?.initialize();
-    const destination = await this.destination(input);
-    const enabled = input.scope.type === MemoryStoreScopeType.PROJECT && destination.enabled;
-    const root = input.scope.type === MemoryStoreScopeType.PROJECT ? destination.root : null;
-    const [row] = enabled
-      ? await this.store.db.query('SELECT * FROM native_memory_projection WHERE scope=? AND root=? AND path=?', [
-          nativeMemoryScope(input),
-          destination.root ?? ':unresolved',
-          MEMORY_ENGINE_PORTABLE_PATH,
-        ])
-      : [];
-    const pending =
-      this.engines && input.scope.type === MemoryStoreScopeType.PROJECT
-        ? await this.store.db.query('SELECT 1 FROM memory_engine_outbox WHERE scope=?', [nativeMemoryScope(input)])
-        : [];
-    const review = this.engines ? await this.engines.readPortableImport(input) : null;
-    return {
-      root,
-      path: MEMORY_ENGINE_PORTABLE_PATH,
-      enabled,
-      pending: pending.length,
-      conflict: row?.conflict ? (JSON.parse(row.conflict).engineConflict ?? null) : null,
-      requiresReview: review !== null,
-      draftId: review?.draftId ?? null,
-      dependencies: review?.dependencies ?? [],
-      errors: [...(await this.status(input)).errors],
-    };
-  }
-  private async reconcileEngine(input: ResolveMemoryStoreInput): Promise<void> {
-    if (!this.engines || input.scope.type !== MemoryStoreScopeType.PROJECT) return;
-    const memoryRoot = await this.root(input);
-    if (!memoryRoot) return;
-    const scope = nativeMemoryScope(input);
-    const initial = await this.engines.portableSnapshot(input);
-    const effective = initial.effective;
-    let database = initial.text,
-      projectedRevision = effective.binding.revision;
-    const file = await this.fs.readText(memoryRoot, MEMORY_ENGINE_PORTABLE_PATH, 128 * 1024).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return null;
-      throw error;
-    });
-    const [row] = await this.store.db.query('SELECT * FROM native_memory_projection WHERE scope=? AND root=? AND path=?', [
-      scope,
-      memoryRoot,
-      MEMORY_ENGINE_PORTABLE_PATH,
-    ]);
-    const base = row?.base ?? null;
-    if (file === database) {
-      await this.checkpoint(input, memoryRoot, MEMORY_ENGINE_PORTABLE_PATH, file);
-      const previousReview = await this.engines.readPortableImport(input);
-      if (previousReview) await this.engines.discardPortableImport(input, previousReview.digest);
-      await this.acknowledgeEngine(input, effective.binding.revision);
-      return;
-    }
-    if (
-      file !== base &&
-      database !== base &&
-      !(
-        !row &&
-        effective.binding.revision === 1 &&
-        (effective.definition.ownerType === 'system' || (effective.definition.templateId === 'system:project' && effective.revision.number === 1))
-      )
-    ) {
-      await this.checkpoint(input, memoryRoot, MEMORY_ENGINE_PORTABLE_PATH, base, JSON.stringify({ database: null, file, engineConflict: { database, file } }));
-      return;
-    }
-    if (file !== base && file !== null) {
-      const imported = await this.engines.importPortable(input, file, effective.binding.revision);
-      if (imported.requiresReview) return;
-      const next = await this.engines.portableSnapshot(input);
-      database = next.text;
-      projectedRevision = next.effective.binding.revision;
-    } else if (file === null && base !== null && database === base) {
-      await this.checkpoint(input, memoryRoot, MEMORY_ENGINE_PORTABLE_PATH, base, JSON.stringify({ database: null, file, engineConflict: { database, file } }));
-      return;
-    }
-    if (database !== null) {
-      await this.fs.writeTextAtomic(memoryRoot, MEMORY_ENGINE_PORTABLE_PATH, database, { expectedText: file });
-      if ((await this.fs.readText(memoryRoot, MEMORY_ENGINE_PORTABLE_PATH)) !== database) throw new Error('Engine projection readback failed');
-      await this.checkpoint(input, memoryRoot, MEMORY_ENGINE_PORTABLE_PATH, database);
-      await this.acknowledgeEngine(input, projectedRevision);
-    }
-  }
-  private async acknowledgeEngine(input: ResolveMemoryStoreInput, revision: number) {
-    if (!this.engines) return;
-    await runSerializedTransaction(this.store.db, (manager) =>
-      manager.query('DELETE FROM memory_engine_outbox WHERE scope=? AND revision=?', [nativeMemoryScope(input), revision]),
-    );
-  }
-  resolveEngineConflict(input: ResolveMemoryStoreInput, options: { resolution: 'database' | 'file'; expectedBindingRevision: number }) {
-    const scope = nativeMemoryScope(input);
-    const prior = this.locks.get(scope) ?? Promise.resolve();
-    const result = prior.catch(() => undefined).then(() => this.resolveEngineConflictUnlocked(input, options));
-    this.locks.set(scope, result);
-    return result;
-  }
-  private async resolveEngineConflictUnlocked(input: ResolveMemoryStoreInput, options: { resolution: 'database' | 'file'; expectedBindingRevision: number }) {
-    if (!this.engines || input.scope.type !== MemoryStoreScopeType.PROJECT) throw new Error('Project engine projection unavailable');
-    const memoryRoot = await this.root(input);
-    if (!memoryRoot) throw new Error('Engine projection disabled');
-    const root = memoryRoot;
-    const [row] = await this.store.db.query('SELECT * FROM native_memory_projection WHERE scope=? AND root=? AND path=?', [
-      nativeMemoryScope(input),
-      memoryRoot,
-      MEMORY_ENGINE_PORTABLE_PATH,
-    ]);
-    const conflict = row?.conflict ? JSON.parse(row.conflict).engineConflict : null;
-    if (!conflict) throw new Error('Engine configuration conflict not found');
-    const effective = await this.engines.read(input);
-    if (effective.binding.revision !== options.expectedBindingRevision) throw new Error('Engine binding changed');
-    const file = await this.fs.readText(root, MEMORY_ENGINE_PORTABLE_PATH, 128 * 1024).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return null;
-      throw error;
-    });
-    const database = await this.engines.portable(input);
-    if (file !== conflict.file || database !== conflict.database) throw new Error('Engine conflict changed; reconcile again');
-    if (options.resolution === 'file' && file !== null) {
-      const imported = await this.engines.importPortable(input, file, effective.binding.revision);
-      if (imported.requiresReview) {
-        await this.checkpoint(input, memoryRoot, MEMORY_ENGINE_PORTABLE_PATH, database);
-        return this.engineStatus(input);
-      }
-    }
-    const previousReview = await this.engines.readPortableImport(input);
-    const projected = await this.engines.portableSnapshot(input);
-    const text = projected.text;
-    await this.fs.writeTextAtomic(root, MEMORY_ENGINE_PORTABLE_PATH, text, { expectedText: file });
-    await this.checkpoint(input, memoryRoot, MEMORY_ENGINE_PORTABLE_PATH, text);
-    await this.acknowledgeEngine(input, projected.effective.binding.revision);
-    if (previousReview) await this.engines.discardPortableImport(input, previousReview.digest);
-    return this.engineStatus(input);
   }
   async forget(input: ResolveMemoryStoreInput, options: { path: string; expectedBody: string; expectedRevision?: number }): Promise<void> {
     nativeMemoryPath(options.path);

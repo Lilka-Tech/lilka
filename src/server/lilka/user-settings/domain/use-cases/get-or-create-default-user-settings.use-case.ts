@@ -4,7 +4,9 @@ import type { ModelPreferenceEntity } from '../entities/model-preference.entity'
 import type { UserSettingsEntity } from '../entities/user-settings.entity';
 import { UserSettingsRepository } from '../repositories/user-settings.repository';
 
-type UserSettingsWithPreferences = UserSettingsEntity & { modelPreferences: ModelPreferenceEntity[] };
+type UserSettingsWithPreferences = UserSettingsEntity & {
+  modelPreferences: ModelPreferenceEntity[];
+};
 
 @Injectable()
 export class GetOrCreateDefaultUserSettingsUseCase {
@@ -40,16 +42,16 @@ export class GetOrCreateDefaultUserSettingsUseCase {
         existing.contextWindowCapTokens = null;
         needsSave = true;
       }
-      if (!existing.transcriptionBackend) {
-        existing.transcriptionBackend = 'whisper-local';
-        needsSave = true;
-      }
-      if (!existing.transcriptionWhisperModel) {
-        existing.transcriptionWhisperModel = 'base';
+      if (existing.transcriptionModelId === undefined) {
+        existing.transcriptionModelId = null;
         needsSave = true;
       }
       if (existing.transcriptionLanguage === undefined) {
         existing.transcriptionLanguage = null;
+        needsSave = true;
+      }
+      if (existing.embeddingModelId === undefined) {
+        existing.embeddingModelId = null;
         needsSave = true;
       }
       if (existing.localDisplayName === undefined) {
@@ -80,7 +82,9 @@ export class GetOrCreateDefaultUserSettingsUseCase {
         const draft = this.userSettingsRepository.createSettingsDraft({});
         const saved = await this.userSettingsRepository.saveSettings(draft);
         this.logger.info('Completed fetching or creating default user settings');
-        return Object.assign(saved, { modelPreferences: [] as ModelPreferenceEntity[] });
+        return Object.assign(saved, {
+          modelPreferences: [] as ModelPreferenceEntity[],
+        });
       })();
       this.firstCreation = pending;
       void pending

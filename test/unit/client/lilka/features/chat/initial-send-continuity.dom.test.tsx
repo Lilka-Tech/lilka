@@ -91,7 +91,7 @@ mock.module('@/client/lilka/service', () => ({
     conversationRouter: {
       queryConversationById: { useQuery: () => ({ data: { kind: 'agent', targetId: 'agent-1', messages: history }, isLoading: history.length === 0 }) },
     },
-    agencyRouter: { queryAgencyById: { useQuery: () => ({}) } },
+    lineRouter: { queryLineById: { useQuery: () => ({}) } },
     messageRouter: {
       queryConversationMessagesPage: { useQuery: () => ({ data: { items: [], nextCursor: null }, refetch: async () => {}, isLoading: false }) },
       queryTaskMessagesPage: { useQuery: () => ({ data: { items: [], nextCursor: null }, refetch: async () => {}, isLoading: false }) },

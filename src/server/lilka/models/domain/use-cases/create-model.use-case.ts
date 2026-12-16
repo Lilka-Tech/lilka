@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ModelEntity } from '../entities/model.entity';
+import type { ModelEntity } from '../entities/model.entity';
 import { type ModelCreatePayload, ModelsRepository } from '../repositories/models.repository';
+import { classifyModelInteractionKind } from '../services/model-kind-classifier';
 
 @Injectable()
 export class CreateModelUseCase {
@@ -15,7 +16,16 @@ export class CreateModelUseCase {
     let data: ModelCreatePayload = initialData;
 
     if (!data.name?.trim()) throw new BadRequestException('O nome do modelo não pode ficar vazio.');
-    data = { ...data, name: data.name.trim() };
+    const trimmedName = data.name.trim();
+    const interactionKind = data.interactionKind ?? classifyModelInteractionKind(trimmedName);
+    const isGenerative = interactionKind === 'generative';
+    data = {
+      ...data,
+      name: trimmedName,
+      interactionKind,
+      supportsTools: data.supportsTools ?? isGenerative,
+      supportsStreaming: data.supportsStreaming ?? isGenerative,
+    };
 
     this.logger.info(`Creating model with name ${data.name}`);
 

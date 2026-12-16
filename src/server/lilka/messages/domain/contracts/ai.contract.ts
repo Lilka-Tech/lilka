@@ -111,6 +111,8 @@ export abstract class AiContract {
     onProviderRequest?: () => Promise<void> | void;
     /** Captures only the semantic context prepared for the model; transport and journal metadata stay in their owning records. */
     onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
+    /** Captures the exact serialized provider HTTP request body sent on each model round-trip step. */
+    onProviderRequestBody?: (payload: { stepIndex: number; requestBody: unknown; capturedAt: string }) => Promise<void> | void;
     onStreamPart?: (
       part: MessageStreamChunk,
       sourceReference: string,

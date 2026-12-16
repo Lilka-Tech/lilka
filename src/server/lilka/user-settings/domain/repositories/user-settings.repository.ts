@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { Repository } from 'typeorm';
 import type { ModelPurpose } from '@/server/shared/enums/ai/model-purpose.enum';
 import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ModelPreferenceEntity } from '../entities/model-preference.entity';
@@ -39,12 +39,11 @@ export type UserSettingsUpdatePayload = {
   taskTitleRegenerateEvery?: number | null;
   resumeInterruptedTasks?: boolean;
   contextWindowCapTokens?: number | null;
-  transcriptionBackend?: 'whisper-local' | 'openai-compatible';
-  transcriptionProviderId?: string | null;
-  transcriptionModel?: string | null;
+  transcriptionModelId?: string | null;
   transcriptionCredentialId?: string | null;
-  transcriptionWhisperModel?: string;
   transcriptionLanguage?: string | null;
+  embeddingModelId?: string | null;
+  embeddingCredentialId?: string | null;
 };
 
 export type UserSettingsUpdateData = UserSettingsUpdatePayload & { id: string };
@@ -63,7 +62,10 @@ export class UserSettingsRepository {
   // ----- Settings -----
 
   async findFirstIdentity(): Promise<Pick<UserSettingsEntity, 'id' | 'activeAccountId'> | null> {
-    return this.settingsRepo.findOne({ where: {}, select: { id: true, activeAccountId: true } });
+    return this.settingsRepo.findOne({
+      where: {},
+      select: { id: true, activeAccountId: true },
+    });
   }
 
   async findFirstWithPreferences(): Promise<(UserSettingsEntity & { modelPreferences: ModelPreferenceEntity[] }) | null> {
@@ -97,7 +99,9 @@ export class UserSettingsRepository {
 
   async findByIdWithPreferencesOrFail(id: string): Promise<UserSettingsEntity & { modelPreferences: ModelPreferenceEntity[] }> {
     this.logger.debug(`input=${id}`);
-    const settings = await this.settingsRepo.findOneOrFail({ where: { id: id as string } });
+    const settings = await this.settingsRepo.findOneOrFail({
+      where: { id: id as string },
+    });
     const modelPreferences = await this.preferenceRepo.find({
       where: { userSettings: { id: settings.id } },
       relations: ['model'],
@@ -143,7 +147,9 @@ export class UserSettingsRepository {
     const preference = this.preferenceRepo.create({
       purpose: data.purpose,
       model: { id: data.modelId } as ModelPreferenceEntity['model'],
-      userSettings: { id: data.settingsId } as ModelPreferenceEntity['userSettings'],
+      userSettings: {
+        id: data.settingsId,
+      } as ModelPreferenceEntity['userSettings'],
     });
     const result = runSerializedManagerTransaction(this.preferenceRepo.manager, (manager) => manager.getRepository(ModelPreferenceEntity).save(preference));
     this.logger.debug('completed');
@@ -154,7 +160,9 @@ export class UserSettingsRepository {
     this.logger.debug(`input=${JSON.stringify(data)}`);
     const result = this.preferenceRepo.create({
       purpose: data.purpose,
-      userSettings: { id: data.settingsId } as ModelPreferenceEntity['userSettings'],
+      userSettings: {
+        id: data.settingsId,
+      } as ModelPreferenceEntity['userSettings'],
       model: null,
     });
     this.logger.debug('completed');

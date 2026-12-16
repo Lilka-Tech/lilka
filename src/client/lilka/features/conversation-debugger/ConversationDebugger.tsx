@@ -4,7 +4,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CognitiveOperationDetails, cognitiveEventPresentation } from '@/client/lilka/components/molecules/CognitiveOperationDetails';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
-import { HookExecutionInspection } from '@/client/lilka/features/hooks';
+import { HookExecutionInspection } from '@/client/lilka/features/hooks/inspection';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import styles from './ConversationDebugger.module.css';

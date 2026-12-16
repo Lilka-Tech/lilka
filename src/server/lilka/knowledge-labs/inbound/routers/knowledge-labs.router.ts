@@ -1,7 +1,10 @@
 import { InjectRepository } from '@nestjs/typeorm';
+import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { LessThan, type Repository } from 'typeorm';
+import { UserSettingsRepository } from '@/server/lilka/user-settings/domain/repositories/user-settings.repository';
+import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { throwDomainError } from '@/server/shared/trpc/domain-error';
 import type { UUID } from '@/server/shared/types/uuid';
 import { KnowledgeIngestionJobEntity } from '../../domain/entities/knowledge-ingestion-job.entity';
@@ -11,7 +14,10 @@ import { KnowledgeNoteRepository } from '../../domain/repositories/knowledge-not
 import { KnowledgeSourceRepository } from '../../domain/repositories/knowledge-source.repository';
 import { KnowledgeAccessPolicyService } from '../../domain/services/knowledge-access-policy.service';
 import { KnowledgeGraphService } from '../../domain/services/knowledge-graph.service';
+import { KnowledgeReconciliationService } from '../../domain/services/knowledge-reconciliation.service';
 import { KnowledgeRetrievalService } from '../../domain/services/knowledge-retrieval.service';
+import { KnowledgeVectorStoreService } from '../../domain/services/knowledge-vector-store.service';
+import { LocalEmbeddingProviderService } from '../../domain/services/local-embedding-provider.service';
 import { AddKnowledgeSourceUseCase } from '../../domain/use-cases/add-knowledge-source.use-case';
 import { CreateKnowledgeArtifactUseCase } from '../../domain/use-cases/create-knowledge-artifact.use-case';
 import { CreateKnowledgeLabUseCase } from '../../domain/use-cases/create-knowledge-lab.use-case';
@@ -43,6 +49,8 @@ import {
   DeleteArtifactSchema,
   DeleteLabSchema,
   DeleteNoteSchema,
+  EmbeddingSettingsResponseSchema,
+  EmbeddingTestResponseSchema,
   IncorporateDerivedResponseSchema,
   IncorporateDerivedSchema,
   IngestionJobPageResponseSchema,
@@ -74,6 +82,7 @@ import {
   SourceListResponseSchema,
   SourceResponseSchema,
   SourceVersionPageResponseSchema,
+  TestEmbeddingConnectionSchema,
   toArtifactResponse,
   toChunkResponse,
   toLabDetailResponse,
@@ -81,6 +90,7 @@ import {
   toNoteResponse,
   toSourceResponse,
   UpdateArtifactSchema,
+  UpdateEmbeddingSettingsSchema,
   type UpdateLabInput,
   UpdateLabSchema,
   type UpdateNoteInput,
@@ -115,6 +125,11 @@ export class KnowledgeLabsRouter {
     private readonly versionRepository: Repository<KnowledgeSourceVersionEntity>,
     @InjectRepository(KnowledgeIngestionJobEntity)
     private readonly jobRepository: Repository<KnowledgeIngestionJobEntity>,
+    private readonly embeddingsService: LocalEmbeddingProviderService,
+    private readonly vectorStore: KnowledgeVectorStoreService,
+    private readonly reconciliationService: KnowledgeReconciliationService,
+    private readonly userSettingsRepository: UserSettingsRepository,
+    private readonly getOrCreateUserSettings: GetOrCreateDefaultUserSettingsUseCase,
   ) {}
 
   @Query({ input: QueryLabsSchema, output: LabListResponseSchema })
@@ -353,5 +368,52 @@ export class KnowledgeLabsRouter {
   async queryKnowledgeGraph(@Input() data: { projectId: UUID; labId: UUID }) {
     await this.accessPolicy.assertLabInProject(data.labId, data.projectId).catch(throwDomainError);
     return this.graphService.getGraph(data.labId);
+  }
+
+  @Query({ output: EmbeddingSettingsResponseSchema })
+  async getEmbeddingSettings() {
+    const [effective, vectorStore] = await Promise.all([this.embeddingsService.getEffectiveConfig(), this.vectorStore.getConfig().catch(() => null)]);
+    return {
+      modelId: effective.modelId,
+      model: effective.model,
+      providerId: effective.providerId,
+      providerName: effective.providerName,
+      credentialId: effective.credentialId,
+      backend: effective.backend,
+      vectorStore,
+    };
+  }
+
+  @Mutation({ input: UpdateEmbeddingSettingsSchema, output: EmbeddingSettingsResponseSchema })
+  async updateEmbeddingSettings(@Input() data: { modelId: string | null; credentialId?: string | null }) {
+    const settings = await this.getOrCreateUserSettings.execute();
+    if (!settings) throw new Error('User settings unavailable');
+    if (data.modelId) {
+      const candidate = await this.embeddingsService.getEffectiveConfig({ modelId: data.modelId, credentialId: data.credentialId ?? null });
+      if (!candidate.model) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Selecione um modelo válido da categoria Embeddings em Console › Models.' });
+      }
+    }
+    await this.userSettingsRepository.updateSettings(settings.id, {
+      embeddingModelId: data.modelId,
+      embeddingCredentialId: data.modelId ? data.credentialId?.trim() || null : null,
+    });
+    const reconciled = await this.reconciliationService.reconcileVectorStore();
+    const [effective, vectorStore] = await Promise.all([this.embeddingsService.getEffectiveConfig(), this.vectorStore.getConfig().catch(() => null)]);
+    return {
+      modelId: effective.modelId,
+      model: effective.model,
+      providerId: effective.providerId,
+      providerName: effective.providerName,
+      credentialId: effective.credentialId,
+      backend: effective.backend,
+      vectorStore,
+      reprocessedRequired: reconciled.changed,
+    };
+  }
+
+  @Mutation({ input: TestEmbeddingConnectionSchema, output: EmbeddingTestResponseSchema })
+  async testEmbeddingConnection(@Input() data?: { modelId?: string | null; credentialId?: string | null }) {
+    return this.embeddingsService.testConnection(data);
   }
 }

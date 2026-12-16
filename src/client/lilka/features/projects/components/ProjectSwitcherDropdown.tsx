@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { focusFirstMenuItem, rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -27,9 +27,9 @@ const triggerStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 4,
-  height: 28,
+  height: 24,
   padding: '0 8px',
-  borderRadius: 6,
+  borderRadius: 5,
   border: 'none',
   background: 'transparent',
   color: 'var(--lk-fg-2)',
@@ -41,14 +41,15 @@ const triggerStyle: CSSProperties = {
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
   boxShadow: 'none',
-  transition: 'background 120ms ease',
+  transition: 'background 120ms ease, color 120ms ease',
   appearance: 'none',
   WebkitAppearance: 'none',
 } as CSSProperties;
 
 const triggerHoverStyle: CSSProperties = {
   ...triggerStyle,
-  background: 'var(--lk-accent-soft)',
+  background: 'var(--lk-bg-2)',
+  color: 'var(--lk-fg)',
 };
 
 const menuStyle: CSSProperties = {
@@ -93,34 +94,14 @@ const nameSpanStyle: CSSProperties = {
   minWidth: 0,
 };
 
-const rowStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  width: '100%',
-  transition: 'background 80ms ease',
-};
-
-const rowItemStyle: CSSProperties = {
-  ...itemStyle,
-  flex: 1,
-  minWidth: 0,
-};
-
-const gearButtonStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: 28,
-  height: 28,
-  marginRight: 6,
-  flexShrink: 0,
-  border: 'none',
-  borderRadius: 6,
-  background: 'transparent',
-  color: 'var(--lk-fg-3)',
-  cursor: 'pointer',
-  transition: 'background 80ms ease, color 80ms ease, opacity 80ms ease',
-};
+function harnessSectionSuffixFromPath(pathname: string): string | null {
+  const match = /^\/projects\/[^/]+\/harness(?:\/(.*))?$/.exec(pathname);
+  if (!match) return null;
+  const segments = (match[1] ?? '').split('/').filter(Boolean);
+  if (segments.length >= 2) return `${segments[0]}/${segments[1]}`;
+  if (segments.length === 1) return segments[0];
+  return '';
+}
 
 export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }: ProjectSwitcherDropdownProps) {
   const [open, setOpen] = useState(false);
@@ -129,7 +110,11 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
   const wrapperRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const location = useLocation();
   const navigate = useNavigate();
+
+  const harnessSuffix = harnessSectionSuffixFromPath(location.pathname);
+  const isInHarness = harnessSuffix !== null;
 
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
   const utils = trpc.useUtils();
@@ -139,11 +124,11 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
   const prefetchProject = useCallback(
     (projectId: string) => {
       if (projectId === currentProjectId) return;
-      prefetchRouteChunk('projectWork');
+      prefetchRouteChunk(isInHarness ? 'harness' : 'projectWork');
       void utils.projectRouter.queryProjectById.prefetch({ id: projectId });
       void utils.projectRouter.getProjectSyncState.prefetch({ projectId });
     },
-    [currentProjectId, utils],
+    [currentProjectId, isInHarness, utils],
   );
 
   const openMenu = useCallback(() => {
@@ -179,17 +164,14 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
   const projects = (projectsQuery.data ?? []).slice().sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 
   const handleSelect = (projectId: string) => {
-    // Always navigate to the project's work (broker) tab, even when it is the
-    // current project — the user may be on another tab (e.g. harness) and expect
-    // clicking the project name to take them back to the broker view.
     writeLastActiveProjectId(projectId);
+    if (isInHarness) {
+      const target = harnessSuffix ? `/projects/${projectId}/harness/${harnessSuffix}` : projectWorkspacePath(projectId, 'harness');
+      navigate(target);
+      setOpen(false);
+      return;
+    }
     navigate(projectWorkspacePath(projectId, 'work'), { state: { newProjectConversation: crypto.randomUUID() } });
-    setOpen(false);
-  };
-
-  const handleOpenHarness = (projectId: string) => {
-    writeLastActiveProjectId(projectId);
-    navigate(projectWorkspacePath(projectId, 'harness'));
     setOpen(false);
   };
 
@@ -224,27 +206,18 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
               onKeyDown={(event) => rovingFocusOnKeyDown(event)}
             >
               {projects.map((project) => (
-                <div key={project.id} style={rowStyle}>
-                  <button
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={project.id === currentProjectId}
-                    style={{ ...rowItemStyle, ...(project.id === currentProjectId ? { color: 'var(--lk-accent)' } : {}) }}
-                    onClick={() => handleSelect(project.id)}
-                    onMouseEnter={() => prefetchProject(project.id)}
-                  >
-                    <Icon name={project.id === currentProjectId ? 'Check' : 'Folder'} size="sm" />
-                    <span style={nameSpanStyle}>{project.name}</span>
-                  </button>
-                  <button
-                    type="button"
-                    style={gearButtonStyle}
-                    aria-label={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
-                    onClick={() => handleOpenHarness(project.id)}
-                  >
-                    <Icon name="Settings" size="sm" />
-                  </button>
-                </div>
+                <button
+                  key={project.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={project.id === currentProjectId}
+                  style={{ ...itemStyle, ...(project.id === currentProjectId ? { color: 'var(--lk-accent)' } : {}) }}
+                  onClick={() => handleSelect(project.id)}
+                  onMouseEnter={() => prefetchProject(project.id)}
+                >
+                  <Icon name={project.id === currentProjectId ? 'Check' : 'Folder'} size="sm" />
+                  <span style={nameSpanStyle}>{project.name}</span>
+                </button>
               ))}
             </div>,
             document.body,

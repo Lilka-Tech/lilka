@@ -141,7 +141,7 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
       const destination = await resolveAgencyNotificationDestination(notification.metadata, {
         task: (id) => utils.taskRouter.queryTaskById.fetch({ id }),
         agency: async (id) => {
-          const agency = await utils.agencyRouter.queryAgencyById.fetch({ id });
+          const agency = await utils.lineRouter.queryLineById.fetch({ id });
           return { projectId: typeof agency.projectId === 'string' ? agency.projectId : null };
         },
         lastProject: readLastActiveProjectId,

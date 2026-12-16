@@ -41,26 +41,26 @@ type Step = {
   description: string;
   allowedNextStepIds: string[];
 };
-const steps = (agencyId: string) => query<Step[]>('stepRouter.queryStepsByAgency', agencyId);
+const steps = (agencyId: string) => query<Step[]>('stationRouter.queryStationsByLine', agencyId);
 const editor = (projectId: string, agencyId: string, section = 'flow') => `/projects/${projectId}/harness/workshop/agencies/${agencyId}/${section}`;
 
 async function createAgency(page: Page, projectId: string, name: string) {
   await page.goto(`/projects/${projectId}/harness/workshop/agencies`);
-  const agency = await save<{ id: string }>(page, 'agencyRouter.createAgency', () => page.getByRole('button', { name: 'Create Agency', exact: true }).click());
+  const agency = await save<{ id: string }>(page, 'lineRouter.createLine', () => page.getByRole('button', { name: 'Create Agency', exact: true }).click());
   await page.goto(editor(projectId, agency.id, 'details'));
   await page.getByRole('textbox', { name: 'Agency name', exact: true }).fill(name);
   await page.getByRole('textbox', { name: 'Agency description', exact: true }).fill('Edited QA: agent, subagency, parallel workers and persisted completion.');
-  await save(page, 'agencyRouter.updateAgency', () => page.getByRole('button', { name: 'Save settings', exact: true }).click());
+  await save(page, 'lineRouter.updateLine', () => page.getByRole('button', { name: 'Save settings', exact: true }).click());
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Agency name', exact: true })).toHaveValue(name);
   await page.goto(editor(projectId, agency.id, 'overview'));
-  await save(page, 'agencyRouter.updateAgency', () => page.getByRole('checkbox', { name: /Run tasks in Lilka Cloud/ }).click());
-  await expect.poll(async () => (await query<{ cloudEnabled: boolean }>('agencyRouter.queryAgencyById', { id: agency.id })).cloudEnabled).toBe(false);
+  await save(page, 'lineRouter.updateLine', () => page.getByRole('checkbox', { name: /Run tasks in Lilka Cloud/ }).click());
+  await expect.poll(async () => (await query<{ cloudEnabled: boolean }>('lineRouter.queryLineById', { id: agency.id })).cloudEnabled).toBe(false);
   await page.goto(editor(projectId, agency.id));
   return agency.id;
 }
 async function addStep(page: Page, name: string, agentIds: string[], kind: 'agent' | 'subagency' | 'parallel' = 'agent', subAgencyId?: string) {
-  const created = await save<Step>(page, 'stepRouter.createStep', () => page.getByRole('button', { name: 'Add step', exact: true }).click());
+  const created = await save<Step>(page, 'stationRouter.createStation', () => page.getByRole('button', { name: 'Add step', exact: true }).click());
   const dialog = page.getByRole('dialog', { name: 'Step name', exact: true });
   await dialog.getByRole('textbox', { name: 'Step name', exact: true }).fill(name);
   if (kind === 'subagency') await dialog.getByRole('button', { name: 'Subagency', exact: true }).click();
@@ -78,7 +78,7 @@ async function addStep(page: Page, name: string, agentIds: string[], kind: 'agen
   await dialog
     .getByRole('textbox', { name: 'Instructions', exact: true })
     .fill(`Edited instructions for ${name}. Preserve workspace; use send_task for transitions.`);
-  await save(page, 'stepRouter.updateStep', () => dialog.getByRole('button', { name: 'Save step', exact: true }).click());
+  await save(page, 'stationRouter.updateStation', () => dialog.getByRole('button', { name: 'Save step', exact: true }).click());
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   return created.id;

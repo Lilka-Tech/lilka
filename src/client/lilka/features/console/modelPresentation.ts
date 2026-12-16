@@ -1,15 +1,22 @@
 import type { ChipTone } from '@/client/lilka/components/atoms/Chip';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 
+export type ModelInteractionKind = 'generative' | 'choice' | 'embedding' | 'transcription';
+
 export type ModelListItem = {
   id: string;
   name: string;
+  interactionKind?: ModelInteractionKind | null;
   contextWindow?: number | null;
   openRouterId?: string | null;
   pricePerMTokensIn?: number | null;
   pricePerMTokensOut?: number | null;
   pricePerMTokensCachedIn?: number | null;
-  provider?: { id: string; name: string; billingMode: 'local' | 'metered' | 'subscription' | 'unknown' } | null;
+  provider?: {
+    id: string;
+    name: string;
+    billingMode: 'local' | 'metered' | 'subscription' | 'unknown';
+  } | null;
 };
 
 export type ModelMetadataStatus = 'enriched' | 'partial' | 'pending';
@@ -22,6 +29,8 @@ export type ModelMetadataStatus = 'enriched' | 'partial' | 'pending';
 const PROVIDER_LABELS: Record<string, string> = {
   'lilka-free': 'Lilka Free',
   'custom-models': 'Modelos personalizados',
+  'whisper-local': 'Whisper Local',
+  typesafe: 'TypeSafe (Jev System One)',
   cerebras: 'Cerebras',
   sambanova: 'SambaNova',
   groq: 'Groq',
@@ -59,14 +68,20 @@ export function modelMetadataStatus(model: ModelListItem): ModelMetadataStatus {
   return 'pending';
 }
 
-export function modelMetadataBadge(status: ModelMetadataStatus): { label: string; tone: ChipTone } {
+export function modelMetadataBadge(status: ModelMetadataStatus): {
+  label: string;
+  tone: ChipTone;
+} {
   switch (status) {
     case 'enriched':
       return { label: uiText('components.synced.21d92e'), tone: 'ok' };
     case 'partial':
       return { label: 'Manual', tone: 'info' };
     default:
-      return { label: uiText('components.pending.metadata.047d55'), tone: 'default' };
+      return {
+        label: uiText('components.pending.metadata.047d55'),
+        tone: 'default',
+      };
   }
 }
 
@@ -89,7 +104,11 @@ export function modelDisplayBucket(model: ModelListItem): ModelDisplayBucket {
   return 'ready';
 }
 
-export function groupModelsWithinProvider(models: ModelListItem[]): Array<{ bucket: ModelDisplayBucket; label: string; models: ModelListItem[] }> {
+export function groupModelsWithinProvider(models: ModelListItem[]): Array<{
+  bucket: ModelDisplayBucket;
+  label: string;
+  models: ModelListItem[];
+}> {
   const buckets: Record<ModelDisplayBucket, ModelListItem[]> = {
     ready: [],
     pendingMetadata: [],
@@ -100,16 +119,32 @@ export function groupModelsWithinProvider(models: ModelListItem[]): Array<{ buck
     buckets[modelDisplayBucket(model)].push(model);
   }
 
-  const sections: Array<{ bucket: ModelDisplayBucket; label: string; models: ModelListItem[] }> = [];
+  const sections: Array<{
+    bucket: ModelDisplayBucket;
+    label: string;
+    models: ModelListItem[];
+  }> = [];
 
   if (buckets.ready.length > 0) {
-    sections.push({ bucket: 'ready', label: uiText('console.with.metadata.968fe3'), models: buckets.ready });
+    sections.push({
+      bucket: 'ready',
+      label: uiText('console.with.metadata.968fe3'),
+      models: buckets.ready,
+    });
   }
   if (buckets.pendingMetadata.length > 0) {
-    sections.push({ bucket: 'pendingMetadata', label: uiText('components.pending.metadata.047d55'), models: buckets.pendingMetadata });
+    sections.push({
+      bucket: 'pendingMetadata',
+      label: uiText('components.pending.metadata.047d55'),
+      models: buckets.pendingMetadata,
+    });
   }
   if (buckets.experimental.length > 0) {
-    sections.push({ bucket: 'experimental', label: uiText('components.experimental.09cc1d'), models: buckets.experimental });
+    sections.push({
+      bucket: 'experimental',
+      label: uiText('components.experimental.09cc1d'),
+      models: buckets.experimental,
+    });
   }
 
   return sections;
@@ -121,7 +156,10 @@ export function countPendingMetadata(models: ModelListItem[]): number {
 
 export function formatSyncSummary(synced: number, failedCount: number): string {
   if (failedCount > 0) {
-    return uiText('console.provider.s.synced.failed.7cdda5', { value0: synced, value1: failedCount });
+    return uiText('console.provider.s.synced.failed.7cdda5', {
+      value0: synced,
+      value1: failedCount,
+    });
   }
   return uiText('console.provider.s.synced.f7de18', { value0: synced });
 }

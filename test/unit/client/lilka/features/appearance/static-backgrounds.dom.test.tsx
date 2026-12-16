@@ -107,6 +107,9 @@ test('real contexts mount only static CSS for all legacy effects, without animat
       expect(staticBackgroundStyle(definition(effect)).animation).toBeUndefined();
     }
     expect(frames).toBe(0);
+    const noiseStyle = staticBackgroundStyle(definition('noise'));
+    expect(String(noiseStyle.backgroundImage)).toContain('feTurbulence');
+    expect(Number(noiseStyle.opacity)).toBeGreaterThanOrEqual(0.18);
   } finally {
     await act(() => root.unmount());
     globalThis.requestAnimationFrame = previous;

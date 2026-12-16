@@ -1,8 +1,5 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { lstat, readdir } from 'node:fs/promises';
 import { z } from 'zod';
-import { DOTAGENTS_LAYOUT } from './dotagents-slug';
-import { parseYamlObject } from './dotagents-yaml.codec';
 
 export const ProjectSubprojectSchema = z
   .object({
@@ -13,13 +10,29 @@ export const ProjectSubprojectSchema = z
 
 export type ProjectSubproject = z.infer<typeof ProjectSubprojectSchema>;
 
-/** Reads the registered subprojects from `<root>/config.yaml` without requiring the projects module. */
-export async function readProjectSubprojects(scopeRoot: string): Promise<ProjectSubproject[]> {
-  const source = await readFile(join(scopeRoot, DOTAGENTS_LAYOUT.configFile), 'utf8').catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return null;
-    throw error;
-  });
-  if (!source?.trim()) return [];
-  const parsed = parseYamlObject(source) ?? {};
-  return z.array(ProjectSubprojectSchema).max(256).catch([]).parse(parsed.subprojects);
+const DOTAGENTS_PROJECT_MARKERS = new Set([
+  'agents',
+  'lines',
+  'tools',
+  'hooks',
+  'skills',
+  'memory',
+  'knowledge',
+  'commands',
+  'templates',
+  'triggers',
+  'improvements',
+  'agents.md',
+  'tsconfig.json',
+]);
+
+/**
+ * Returns true when `<root>` is a non-symlink `.agents` directory containing
+ * portable DotAgents artifacts (without requiring any Lilka-specific config.yaml).
+ */
+export async function hasDotAgentsProjectRoot(root: string): Promise<boolean> {
+  const stats = await lstat(root).catch(() => null);
+  if (!stats || stats.isSymbolicLink() || !stats.isDirectory()) return false;
+  const entries = await readdir(root).catch(() => [] as string[]);
+  return entries.some((entry) => DOTAGENTS_PROJECT_MARKERS.has(entry.toLowerCase()));
 }

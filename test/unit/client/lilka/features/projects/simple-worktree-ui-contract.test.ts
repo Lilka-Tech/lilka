@@ -44,8 +44,7 @@ describe('simple worktree UI contract', () => {
     expect(reviewWorkspace).not.toContain('refetchInterval: 15_000');
     expect(reviewWorkspace).toContain('filesystemWatcherRouter.subscribeFolderChanges.useSubscription');
     expectLabel(titlebar, 'Show files and terminals');
-    expect(titlebar).toContain('ProjectWorktreeSwitcher');
-    expect(titlebar).toContain('projectHasGitWorkspace');
+    expect(titlebar).not.toContain('ProjectWorktreeSwitcher');
     expect(titlebar).toContain('toggleCodeSidebarHidden');
     expect(work).not.toContain('setCodeSidebarHidden(true)');
     expect(work).toContain('hidden={!rightPanelVisible}');
@@ -70,28 +69,19 @@ describe('simple worktree UI contract', () => {
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('borderTop');
   });
 
-  it('offers worktree selection directly in the new-conversation button and a simple isolation toggle for tasks', () => {
+  it('keeps chat and task creation free of manual worktree pickers', () => {
     const chat = read('src/client/lilka/features/chat/ChatPage.tsx');
+    const sidebar = read('src/client/lilka/features/chat/components/ChatSidebar/ChatSidebar.tsx');
     const task = read('src/client/lilka/features/task-workflow/components/AgencyTaskCreateForm/AgencyTaskCreateForm.tsx');
     const composer = read('src/client/lilka/features/chat/components/ChatComposer/ChatComposer.tsx');
     expect(chat).not.toContain('Onde executar este chat');
-    expect(chat).toContain('Workspace');
-    expect(chat).toContain('NewChatWorktreeBasePicker');
-    expect(chat).toContain('chatUseWorkspace');
-    expect(chat).toContain('projectScope && (chatWorktrees.data?.repositories.length ?? 0) > 0');
-    expect(chat).not.toContain('checkout principal');
-    expectLabel(chat, 'Base branch');
-    expect(chat).toContain('selectedRepository.branches');
-    expectLabel(chat, 'Repository for the new worktree');
-    expect(chat).toContain('__new__:');
+    expect(chat).not.toContain('NewChatWorktreeBasePicker');
+    expect(chat).not.toContain('chatUseWorkspace');
+    expect(chat).not.toContain('handleStartAgentDraftInWorktree');
+    expect(sidebar).not.toContain('chat.createInWorktree');
+    expect(task).not.toContain('components.separate.worktree.25fb9a');
     expect(composer).toContain('{workspaceControl && <div');
     expect(composer.indexOf('{workspaceControl && <div')).toBeLessThan(composer.indexOf('<AttachmentPicker'));
-    expect(chat).toContain('handleStartAgentDraftInWorktree');
-    expectLabel(chat, 'Base branch');
-    expectLabel(read('src/client/lilka/features/chat/components/ChatSidebar/ChatSidebar.tsx'), 'Create in worktree');
-    expectLabel(task, 'Separate worktree');
-    expectLabel(task, 'Advanced · edit bases');
-    expect(task).toContain('__new__:');
   });
 
   it('renders only the lightweight DAG monitor in the Work center for the agencies section', () => {
@@ -116,7 +106,7 @@ describe('simple worktree UI contract', () => {
     const monitor = read('src/client/lilka/features/projects/components/AgencyKanbanMonitorPane/AgencyKanbanMonitorPane.tsx');
     const task = read('src/client/lilka/features/task-workflow/components/AgencyTaskCreateForm/AgencyTaskCreateForm.tsx');
     expect(page).not.toContain('Criar task com');
-    expectLabel(page, 'Selected agency workflow');
+    expectLabel(page, 'Selected line workflow');
     expect(page).toContain('<AgencyKanbanMonitorPane');
     expect(page).not.toContain('Ver monitoramento');
     expect(monitor).toContain('aria-controls="agency-task-create-surface"');
@@ -127,7 +117,6 @@ describe('simple worktree UI contract', () => {
     expectLabel(task, 'Configure execution and attachments');
     expect(task).not.toContain('createPortal');
     expect(task).not.toContain('aria-haspopup="dialog"');
-    expect(task.indexOf('configure.execution.and.attachments')).toBeLessThan(task.indexOf('separate.worktree'));
   });
 
   it('makes the agency list and workflow split resizable and persistent', () => {
@@ -135,7 +124,7 @@ describe('simple worktree UI contract', () => {
     const resourceExplorer = read('src/client/lilka/components/shells/ResourceExplorer.tsx');
     const resourceExplorerCss = read('src/client/lilka/components/shells/ResourceExplorer.module.css');
     expect(page).toContain('sidebarWidths[mode]');
-    expectLabel(page, 'Resize agency list and workflow');
+    expectLabel(page, 'Resize line list and workflow');
     expect(page).toContain('onPointerDown={startAgenciesResize}');
     expect(page).toContain('onKeyDown={resizeAgenciesWithKeyboard}');
     expect(page).toContain('setSidebarWidth(mode, agenciesListWidth)');

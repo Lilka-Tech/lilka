@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { IsNull, type Repository } from 'typeorm';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { normalizeAgentIoProfile } from '@/server/lilka/agents/domain/services/agent-io-profile.policy';
@@ -88,7 +88,12 @@ type MarketplacePackage = {
 
 export type ImportMarketplacePackageInput = {
   packageJson: Record<string, unknown>;
-  source?: { catalog: 'public' | 'paid'; catalogId: string; version: string; digest: string };
+  source?: {
+    catalog: 'public' | 'paid';
+    catalogId: string;
+    version: string;
+    digest: string;
+  };
   projectId: string;
 };
 
@@ -206,7 +211,11 @@ export class ImportMarketplacePackageUseCase {
           version: source.version,
           digest: digest!,
           projectScope: projectId,
-          target: { ...target, agentsByName: Object.fromEntries(agentIdsByName), packageHash },
+          target: {
+            ...target,
+            agentsByName: Object.fromEntries(agentIdsByName),
+            packageHash,
+          },
         }),
       );
     };
@@ -444,7 +453,9 @@ export class ImportMarketplacePackageUseCase {
       return matched.id;
     }
 
-    const uniqueName = resolveUniqueResourceName(name, projectAgents, { projectName });
+    const uniqueName = resolveUniqueResourceName(name, projectAgents, {
+      projectName,
+    });
     const toolCallPermissions = await this.resolveToolPermissions(agentDef.toolRefs ?? [], projectId);
     const created = await this.createAgentUseCase.execute({
       type: AgentType.INTERNAL,
@@ -499,7 +510,9 @@ export class ImportMarketplacePackageUseCase {
     const uniqueNames = [...new Set(toolRefs.map((name) => name.trim()).filter(Boolean))];
     const resolved = await Promise.all(
       uniqueNames.map(async (name) => {
-        const projectTool = await this.tools?.findOne({ where: { name, projectId } });
+        const projectTool = await this.tools?.findOne({
+          where: { name, projectId },
+        });
         if (projectTool) return projectTool;
         return this.tools?.findOne({ where: { name, projectId: IsNull() } });
       }),
@@ -517,7 +530,7 @@ export class ImportMarketplacePackageUseCase {
     const requirements = policy?.requirements ?? {};
     const compatible = models.filter(
       (model) =>
-        model.interactionKind !== 'choice' &&
+        model.interactionKind === 'generative' &&
         (!requirements.interactionKind || model.interactionKind === requirements.interactionKind) &&
         (!requirements.supportsTools || model.supportsTools) &&
         (!requirements.supportsStreaming || model.supportsStreaming) &&

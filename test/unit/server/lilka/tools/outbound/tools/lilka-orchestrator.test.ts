@@ -2,11 +2,9 @@ import { describe, expect, it, mock } from 'bun:test';
 import { LilkaToolsOrchestrator } from '@/server/lilka/tools/outbound/tools/lilka-orchestrator';
 
 function buildOrchestrator() {
-  const toolGroups = {
-  };
+  const toolGroups = {};
 
-  const orchestrator = new LilkaToolsOrchestrator(
-  );
+  const orchestrator = new LilkaToolsOrchestrator();
 
   return { orchestrator, toolGroups };
 }

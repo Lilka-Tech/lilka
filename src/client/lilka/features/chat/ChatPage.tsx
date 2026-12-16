@@ -36,17 +36,17 @@ import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversa
 import { useSharedGenerationActivity } from '@/client/lilka/hooks/useSharedGenerationActivity';
 import { t as uiText } from '@/client/lilka/i18n';
 import { WORK_NEW_CHAT_EVENT } from '@/client/lilka/lib/events';
-import { projectAgenciesPath } from '@/client/lilka/lib/projectWorkspaceStorage';
+import { projectLinesPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { SubagentState } from '@/client/lilka/types';
 import { getPrimaryAcpProvider, isAcpAgent, shouldExposeAcpOptionsInChat, shouldWarmAcpInChat } from '@/client/lilka/utils/agentPresentation';
 import { createStreamUiState, reduceStreamEventState } from '@/client/lilka/utils/stream-event-state';
 import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationStreamAttachmentInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
+import { LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
-import { sanitizeGitBranchName, suggestBranchNameFromTitle } from '@/server/shared/helpers/git-branch.helper';
 import { useWorkspaceSurfaceActive } from '../projects/contexts/WorkspaceSurfaceActivityContext';
 import styles from './ChatPage.module.css';
 import { CHAT_CONTENT_MAX_WIDTH } from './chatLayout';
@@ -54,7 +54,7 @@ import { AgencyConversationExecutionPanel } from './components/AgencyConversatio
 import type { ChatAction } from './components/ChatActionsMenu';
 import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from './components/ChatComposer';
 import { type ChatCategory, ChatContextNav } from './components/ChatContextNav/ChatContextNav';
-import { type ActiveConversationMenuOptions, ChatConversationList, ChatSidebar } from './components/ChatSidebar';
+import { type ActiveConversationMenuOptions, ChatConversationList, ChatSidebar, LOCAL_DRAFT_CONVERSATION_ID } from './components/ChatSidebar';
 import { ClosedRunInput } from './components/ClosedRunInput';
 import { ConversationWorkspacePicker } from './components/ConversationWorkspacePicker/ConversationWorkspacePicker';
 import { ImportChatMarkdownDialog, type ImportChatMarkdownPayload } from './components/ImportChatMarkdownDialog';
@@ -168,6 +168,23 @@ function toSubagentStateMap(subagents: import('@/client/lilka/utils/stream-event
   }
   return map;
 }
+export interface ChatFirstSendInterceptPayload {
+  text: string;
+  attachments: ChatComposerAttachment[];
+  command?: CommandInvocation;
+  agentId: string;
+  resumeSend: (overrideAgentId?: string) => Promise<void>;
+}
+
+export interface ChatDraftSenderInput {
+  agentId: string;
+  text: string;
+  attachments?: ChatComposerAttachment[];
+  command?: CommandInvocation;
+}
+
+export type ChatDraftSender = (input: ChatDraftSenderInput) => Promise<void>;
+
 export interface ChatPageProps {
   projectScope?: ProjectScope | null;
   hideContextNav?: boolean;
@@ -176,6 +193,22 @@ export interface ChatPageProps {
   category?: ChatCategory;
   sidebarHeader?: ReactNode;
   openInLocalDraft?: boolean;
+  /**
+   * Minimalist Home chat mode: hides project chrome, notices, tabs and agent picker,
+   * always starts in a fresh draft targeting the global `lilkagent`, and centers the
+   * composer when empty.
+   */
+  homeMode?: boolean;
+  /** Optional gate run before creating a new conversation from the empty composer. Return true to pause sending. */
+  onInterceptFirstSend?: (payload: ChatFirstSendInterceptPayload) => boolean | Promise<boolean>;
+  /** Registers a live draft-send callback so parents (like Home onboarding) can resume sending even after remount. */
+  onReadyDraftSender?: (sender: ChatDraftSender | null) => void;
+  /** Optional replacement pane rendered inside the draft area (e.g., Home in-chat onboarding thread). */
+  emptyMainOverride?: ReactNode;
+  /** Optional intro/welcome content rendered above the live composer inside an empty draft. */
+  emptyThreadHeader?: ReactNode;
+  /** Called when the user navigates to an existing conversation or starts a fresh draft. */
+  onResetEmptyOverride?: () => void;
   /**
    * Which edge hosts the conversation index. `'left'` (default) keeps the
    * legacy {@link ChatSidebar} shell on the left. `'right'` docks the shell-less
@@ -195,6 +228,12 @@ export function ChatPage({
   category,
   sidebarHeader,
   openInLocalDraft = false,
+  homeMode = false,
+  onInterceptFirstSend,
+  onReadyDraftSender,
+  emptyMainOverride,
+  emptyThreadHeader,
+  onResetEmptyOverride,
   conversationListPlacement = 'left',
 }: ChatPageProps) {
   const navigate = useNavigate();
@@ -214,6 +253,7 @@ export function ChatPage({
   const pendingRowExportRef = useRef<{ conversationId: string; action: ChatAction } | null>(null);
   const [activeConversationMenu, setActiveConversationMenu] = useState<ActiveConversationMenuOptions>({});
   const [activityConversationId, setActivityConversationId] = useState<string | null>(null);
+  const [activityFocusMessageId, setActivityFocusMessageId] = useState<string | null>(null);
   const activePaneMenuRef = useRef<((action: ChatAction) => void) | null>(null);
   const [internalChatCategory, setInternalChatCategory] = useState<ChatCategory>('all');
   const chatCategory = category ?? internalChatCategory;
@@ -224,7 +264,7 @@ export function ChatPage({
   // toggle owns visibility; standalone chat keeps its own chatSidebarHidden.
   // `external` placement lives inside the right panel's conversations section —
   // its visibility is governed by that section's toggle, never by a left toggle.
-  const leftSidebarHidden = conversationListPlacement === 'external' ? false : hideContextNav ? workLeftSidebarHidden : chatSidebarHidden;
+  const leftSidebarHidden = homeMode ? false : conversationListPlacement === 'external' ? false : hideContextNav ? workLeftSidebarHidden : chatSidebarHidden;
   const {
     activeConversationId,
     setActiveConversationId: setShellActiveConversationId,
@@ -257,14 +297,44 @@ export function ChatPage({
   const setActiveConversationId = useConversationRouteSelection(setShellActiveConversationId);
   const handleManageAgent = useCallback(
     (agentId: string) => {
+      if (homeMode) {
+        navigate('/projects?view=settings&section=lilkagent');
+        return;
+      }
       navigate(
-        projectScope ? `/projects/${projectScope.projectId}/harness/workshop/agents/${encodeURIComponent(agentId)}/identity` : '/console/intelligence/catalog',
+        projectScope ? `/projects/${projectScope.projectId}/harness/resources/agents/${encodeURIComponent(agentId)}/identity` : '/console/intelligence/catalog',
       );
     },
-    [navigate, projectScope],
+    [homeMode, navigate, projectScope],
   );
+  const [draftStartedAt, setDraftStartedAt] = useState<Date | null>(() => (openInLocalDraft || homeMode ? new Date() : null));
+  const draftScopeKey = homeMode ? 'home' : (projectScope?.projectId ?? 'global');
+  const previousDraftScopeRef = useRef(draftScopeKey);
+  useEffect(() => {
+    if (previousDraftScopeRef.current !== draftScopeKey) {
+      previousDraftScopeRef.current = draftScopeKey;
+      setDraftStartedAt(openInLocalDraft || homeMode ? new Date() : null);
+    }
+  }, [draftScopeKey, homeMode, openInLocalDraft]);
+  useEffect(() => {
+    if (isDraftOpen) {
+      setDraftStartedAt((current) => current ?? new Date());
+    }
+  }, [isDraftOpen]);
+
+  const handleStartDraft = useCallback(() => {
+    onResetEmptyOverride?.();
+    setDraftStartedAt((current) => current ?? new Date());
+    startShellDraft();
+    setActiveConversationId(null, { replace: false });
+  }, [onResetEmptyOverride, setActiveConversationId, startShellDraft]);
   const handleSelectConversation = useCallback(
     (id: string | null) => {
+      if (id === LOCAL_DRAFT_CONVERSATION_ID) {
+        handleStartDraft();
+        return;
+      }
+      onResetEmptyOverride?.();
       if (pendingRowExportRef.current?.conversationId !== id) pendingRowExportRef.current = null;
       setIsDraftOpen(false);
       if (id && id === activeConversationId && activityConversationId === id) {
@@ -274,12 +344,8 @@ export function ChatPage({
       if (id !== activeConversationId) setActivityConversationId(null);
       setActiveConversationId(id, { replace: false });
     },
-    [activeConversationId, activityConversationId, setActiveConversationId, setIsDraftOpen],
+    [activeConversationId, activityConversationId, handleStartDraft, onResetEmptyOverride, setActiveConversationId, setIsDraftOpen],
   );
-  const handleStartDraft = useCallback(() => {
-    startShellDraft();
-    setActiveConversationId(null, { replace: false });
-  }, [setActiveConversationId, startShellDraft]);
   const previousConversationParam = useRef<string | null>(null);
   useEffect(() => {
     const resolveDraftId = () => (isDraftOpen || !activeConversationId ? 'new' : activeConversationId);
@@ -379,7 +445,7 @@ export function ChatPage({
     isLoading: isLoadingGlobalConversations,
     isFetching: isFetchingGlobal,
     error: globalConversationsError,
-  } = useConversations({ surface: 'chat', enabled: !projectScope && isWorkspaceSurfaceActive });
+  } = useConversations({ surface: 'chat', scope: homeMode ? 'home' : 'all', enabled: !projectScope && isWorkspaceSurfaceActive });
   const {
     conversations: projectScopedConversations,
     isLoading: isLoadingProjectConversations,
@@ -397,16 +463,27 @@ export function ChatPage({
   const agents = useMemo(() => {
     // System agents are internal hook engines and are never chat targets.
     const globalAgents = ((agentsQuery.data ?? []) as ChatAgent[]).filter((agent) => agent.type !== 'system');
+    if (homeMode) {
+      const globalLilkagent =
+        globalAgents.find(
+          (agent) => agent.name.toLowerCase() === LILKAGENT_NAME.toLowerCase() && !(agent as { scopeProjectId?: string | null }).scopeProjectId,
+        ) ?? globalAgents.find((agent) => agent.name.toLowerCase() === LILKAGENT_NAME.toLowerCase());
+      return globalLilkagent ? [globalLilkagent] : globalAgents;
+    }
     if (!projectScope) return globalAgents;
     return projectScope.linkedAgents as ChatAgent[];
-  }, [agentsQuery.data, projectScope]);
+  }, [agentsQuery.data, homeMode, projectScope]);
   useEffect(() => {
     if (!projectScope && agentsQuery.isLoading) return;
     setSelectedAgentId((current) => {
+      if (homeMode) {
+        const next = agents[0]?.id ?? null;
+        return next === current ? current : next;
+      }
       const next = resolveChatAgentSelection(agents, current);
       return next === current ? current : next;
     });
-  }, [agents, agentsQuery.isLoading, projectScope, setSelectedAgentId]);
+  }, [agents, agentsQuery.isLoading, homeMode, projectScope, setSelectedAgentId]);
   const utils = trpc.useUtils();
   const agentSetupActions = useMemo(
     () => ({
@@ -433,71 +510,6 @@ export function ChatPage({
     },
     [setSelectedAgentId, toast, utils.agentRouter.queryAgents],
   );
-  const chatWorktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery(
-    {
-      projectId: projectScope?.projectId ?? '00000000-0000-0000-0000-000000000000',
-    },
-    { enabled: Boolean(projectScope), staleTime: 5_000 },
-  );
-  const [chatWorkspacePaths, setChatWorkspacePaths] = useState<Record<string, string>>({});
-  const [chatUseWorkspace, setChatUseWorkspace] = useState(false);
-  // Per-repository branch name for a new isolated worktree. Seeded from the
-  // draft title's slug; a manual edit marks the repo dirty so re-seeding stops.
-  const [chatWorktreeBranchNames, setChatWorktreeBranchNames] = useState<Record<string, string>>({});
-  const [chatWorktreeBranchNameDirty, setChatWorktreeBranchNameDirty] = useState<Record<string, boolean>>({});
-  useEffect(() => {
-    const repositories = chatWorktrees.data?.repositories;
-    if (!repositories?.length) return;
-    setChatWorkspacePaths((current) =>
-      Object.fromEntries(
-        repositories.map((repository) => [
-          repository.repositoryPath,
-          current[repository.repositoryPath] ??
-            `__new__:${repository.worktrees.find((worktree) => worktree.isMain && !worktree.detached)?.branch ?? repository.branches[0] ?? ''}`,
-        ]),
-      ),
-    );
-  }, [chatWorktrees.data]);
-  const draftTitle = getDraft('new').text;
-  useEffect(() => {
-    const repositories = chatWorktrees.data?.repositories;
-    if (!repositories?.length) return;
-    const suggestion = suggestBranchNameFromTitle(draftTitle);
-    // Merge into the existing map: re-seed only repos the user hasn't edited,
-    // and never overwrite an edited value. Repos that entered `repositories`
-    // after mount get initialized here too.
-    setChatWorktreeBranchNames((current) => {
-      const next = { ...current };
-      for (const repository of repositories) {
-        const path = repository.repositoryPath;
-        if (!chatWorktreeBranchNameDirty[path]) next[path] = suggestion;
-        else if (next[path] === undefined) next[path] = '';
-      }
-      return next;
-    });
-  }, [chatWorktrees.data, draftTitle, chatWorktreeBranchNameDirty]);
-  const handleWorktreeBranchNamesChange = useCallback(
-    (next: Record<string, string>) => {
-      // A cleared field (blank) reverts to "not dirty" so the auto-suggestion
-      // can resume, matching the backend's blank -> auto-generated fallback.
-      setChatWorktreeBranchNameDirty((dirty) => {
-        const updated = { ...dirty };
-        for (const [path, value] of Object.entries(next)) {
-          if (value === chatWorktreeBranchNames[path]) continue;
-          updated[path] = value.trim().length > 0;
-        }
-        return updated;
-      });
-      setChatWorktreeBranchNames(next);
-    },
-    [chatWorktreeBranchNames],
-  );
-  // Reset the isolated-worktree draft state whenever a fresh new-chat draft
-  // opens, so a previous chat's branch names/dirty flags don't leak forward.
-  const resetChatWorktreeBranchState = useCallback(() => {
-    setChatWorktreeBranchNames({});
-    setChatWorktreeBranchNameDirty({});
-  }, []);
 
   const agencies = useMemo(() => {
     if (projectScope) return projectScope.linkedAgencies as ChatAgency[];
@@ -557,7 +569,7 @@ export function ChatPage({
     if (!activeConversationId || !projectScope) return;
     const activeConversation = projectScopedConversations.find((conversation) => conversation.id === activeConversationId);
     if (activeConversation?.kind !== ConversationKind.AGENCY) return;
-    navigate(projectAgenciesPath(projectScope.projectId, activeConversation.targetId ?? undefined));
+    navigate(projectLinesPath(projectScope.projectId, activeConversation.targetId ?? undefined));
     setActiveConversationId(null);
   }, [activeConversationId, navigate, projectScope, projectScopedConversations, setActiveConversationId]);
 
@@ -609,14 +621,22 @@ export function ChatPage({
     // The real conversation is now created lazily on the first message send
     // (see `startAgentConversation`), so an abandoned draft leaves no trace.
     completedProjectOpeningRef.current = projectOpeningIntent;
-    setChatUseWorkspace(false);
     setShellActiveConversationId(null);
     setIsDraftOpen(true);
   }, [isProjectOpening, projectOpeningIntent, projectScope, searchParams, setIsDraftOpen, setShellActiveConversationId]);
 
+  const homeOpeningInitializedRef = useRef(false);
+  useEffect(() => {
+    if (!homeMode || homeOpeningInitializedRef.current) return;
+    homeOpeningInitializedRef.current = true;
+    if (searchParams.has('conversation')) return;
+    setShellActiveConversationId(null);
+    setIsDraftOpen(true);
+  }, [homeMode, searchParams, setIsDraftOpen, setShellActiveConversationId]);
+
   // Auto-select the most recent conversation that already has content; otherwise open a draft.
   useEffect(() => {
-    if (openInLocalDraft || searchParams.has('conversation')) return;
+    if (openInLocalDraft || homeMode || searchParams.has('conversation')) return;
     if (!activeConversationId && !isDraftOpen && conversations.length > 0) {
       const preferred = pickPreferredConversation(conversations);
       if (preferred) {
@@ -625,7 +645,7 @@ export function ChatPage({
       }
       setIsDraftOpen(true);
     }
-  }, [conversations, activeConversationId, isDraftOpen, openInLocalDraft, searchParams, setActiveConversationId, setIsDraftOpen]);
+  }, [conversations, activeConversationId, isDraftOpen, openInLocalDraft, homeMode, searchParams, setActiveConversationId, setIsDraftOpen]);
 
   // If the selected conversation disappears (deleted, filtered, or project changed), fall back.
   useEffect(() => {
@@ -642,7 +662,7 @@ export function ChatPage({
       : (globalConversations as unknown as ClientConversationListItem[]).find((conversation) => conversation.id === activeConversationId);
 
     if (rawConversation?.kind === ConversationKind.AGENCY && projectScope) {
-      navigate(projectAgenciesPath(projectScope.projectId, rawConversation.targetId ?? undefined));
+      navigate(projectLinesPath(projectScope.projectId, rawConversation.targetId ?? undefined));
       setActiveConversationId(null);
       return;
     }
@@ -747,8 +767,6 @@ export function ChatPage({
         );
       }
 
-      const baseBranches = buildNewWorktreeBaseBranches(chatUseWorkspace, chatWorktrees.data?.repositories ?? [], chatWorkspacePaths);
-      const branchNames = buildNewWorktreeBranchNames(chatUseWorkspace, chatWorktrees.data?.repositories ?? [], chatWorktreeBranchNames);
       const next = await create.mutateAsync({
         kind: ConversationKind.AGENT,
         surface: ConversationSurface.CHAT,
@@ -756,17 +774,6 @@ export function ChatPage({
         targetName: selectedAgent.name,
         title: titleFromPrompt(text, attachments),
         ...(projectScope ? { projectId: projectScope.projectId } : {}),
-        ...(projectScope && (chatWorktrees.data?.repositories.length ?? 0) > 0
-          ? {
-              workspace: chatUseWorkspace
-                ? {
-                    mode: 'isolated' as const,
-                    baseBranches,
-                    ...(branchNames ? { branchNames } : {}),
-                  }
-                : { mode: 'current' as const },
-            }
-          : {}),
       });
 
       setCreatedConversation(next as unknown as ClientConversationListItem);
@@ -776,24 +783,11 @@ export function ChatPage({
         attachments: uploaded.length > 0 ? uploaded : undefined,
         command,
       });
+      setDraftStartedAt(null);
       setIsDraftOpen(false);
       setActiveConversationId(next.id);
-      resetChatWorktreeBranchState();
     },
-    [
-      agents,
-      chatUseWorkspace,
-      chatWorkspacePaths,
-      chatWorktreeBranchNames,
-      chatWorktrees.data,
-      create,
-      projectScope,
-      resetChatWorktreeBranchState,
-      setActiveConversationId,
-      setIsDraftOpen,
-      setPendingInitialSend,
-      toast,
-    ],
+    [agents, create, projectScope, setActiveConversationId, setIsDraftOpen, setPendingInitialSend, toast],
   );
 
   const handleStartDraftSend = useCallback(
@@ -807,23 +801,36 @@ export function ChatPage({
     [toast, startAgentConversation],
   );
 
-  const handleStartAgentDraft = useCallback(() => {
-    setChatUseWorkspace(false);
-    resetChatWorktreeBranchState();
-    handleStartDraft();
-  }, [handleStartDraft, resetChatWorktreeBranchState]);
+  useEffect(() => {
+    if (!onReadyDraftSender) return;
+    onReadyDraftSender(async ({ agentId, text, attachments = [], command }) => {
+      const effectiveAgentId = agentId || selectedAgentId || agents[0]?.id || '';
+      if (!effectiveAgentId) {
+        toast.error(uiText('chat.choose.an.agent.to.start.the.conversation.9842d3'));
+        return;
+      }
+      if (text.trim() || attachments.length > 0) {
+        setOptimisticSend({ text: text.trim(), attachments, agentId: effectiveAgentId });
+      }
+      try {
+        await startAgentConversation(effectiveAgentId, text, attachments, command);
+        clearDraft('new');
+      } catch (error) {
+        setOptimisticSend(null);
+        throw error;
+      }
+    });
+    return () => {
+      onReadyDraftSender(null);
+    };
+  }, [agents, clearDraft, onReadyDraftSender, selectedAgentId, startAgentConversation, toast]);
 
-  const handleStartAgentDraftInWorktree = useCallback(() => {
-    // The picker already contains the user-selected bases and branch names.
-    // Preserve them when confirming; reset only when opening a fresh draft.
-    setChatUseWorkspace(true);
+  const handleStartAgentDraft = useCallback(() => {
     handleStartDraft();
   }, [handleStartDraft]);
 
   useEffect(() => {
     const onNewChat = () => {
-      setChatUseWorkspace(false);
-      resetChatWorktreeBranchState();
       handleStartDraft();
       if (projectScope) {
         setSearchParams(
@@ -839,11 +846,21 @@ export function ChatPage({
     };
     window.addEventListener(WORK_NEW_CHAT_EVENT, onNewChat);
     return () => window.removeEventListener(WORK_NEW_CHAT_EVENT, onNewChat);
-  }, [handleStartDraft, projectScope, resetChatWorktreeBranchState, setSearchParams]);
+  }, [handleStartDraft, projectScope, setSearchParams]);
 
   // Row actions always target the selected row. Inactive exports wait for its pane to load.
   const handleSidebarConversationAction = useCallback(
     (conversationId: string, action: 'share' | 'rename' | 'delete' | ChatAction) => {
+      if (conversationId === LOCAL_DRAFT_CONVERSATION_ID) {
+        if (action === 'delete') {
+          setDraftStartedAt(null);
+          clearDraft('new');
+          setIsDraftOpen(false);
+          const fallback = pickPreferredConversation(conversations);
+          if (fallback) setActiveConversationId(fallback.id, { replace: true });
+        }
+        return;
+      }
       if (action === 'manage-agent') {
         const target = typedAllConversations.find((conversation) => conversation.id === conversationId);
         if (target?.targetId) handleManageAgent(target.targetId);
@@ -876,7 +893,16 @@ export function ChatPage({
       const title = target?.title?.trim() || conversationId;
       setDeleteConversationTarget({ id: conversationId, title });
     },
-    [activeConversationId, typedAllConversations, handleManageAgent, handleSelectConversation],
+    [
+      activeConversationId,
+      clearDraft,
+      conversations,
+      handleManageAgent,
+      handleSelectConversation,
+      setActiveConversationId,
+      setIsDraftOpen,
+      typedAllConversations,
+    ],
   );
 
   const handleDeleteConversation = useCallback(() => {
@@ -964,41 +990,47 @@ export function ChatPage({
 
   // Determine which sidebar to render
   const renderSidebar = () => {
-    const worktreeRepositories = projectScope ? (chatWorktrees.data?.repositories ?? []) : [];
-    const invalidBranchRepos = invalidWorktreeBranchRepos(worktreeRepositories, chatWorktreeBranchNames);
-    const worktreeDisabledReason =
-      invalidBranchRepos.length > 0
-        ? uiText('chat.invalid.branch.name.in.429ed0', {
-            value0: invalidBranchRepos.map((repository) => repository.repositoryRelativePath).join(', '),
-          })
-        : undefined;
+    const newDraftData = getDraft('new');
+    const draftAgentId = resolveChatAgentSelection(agents, selectedAgentId);
+    const draftAgent = agents.find((agent) => agent.id === draftAgentId) ?? null;
+    const showDraftInList = Boolean(isDraftOpen || draftStartedAt);
+    const localDraftRow: ConversationListItemResponse | null = showDraftInList
+      ? {
+          id: LOCAL_DRAFT_CONVERSATION_ID as never,
+          title:
+            newDraftData.text.trim() || newDraftData.attachments.length > 0
+              ? titleFromPrompt(newDraftData.text, newDraftData.attachments)
+              : uiText('work.newThread'),
+          kind: ConversationKind.AGENT,
+          surface: ConversationSurface.CHAT,
+          targetId: draftAgent?.id ?? null,
+          targetName: draftAgent?.name ?? null,
+          projectId: projectScope?.projectId ?? null,
+          createdAt: draftStartedAt ?? new Date(),
+          updatedAt: draftStartedAt ?? new Date(),
+        }
+      : null;
+    const sidebarConversations = localDraftRow
+      ? [localDraftRow, ...(filteredConversations as unknown as ConversationListItemResponse[])]
+      : (filteredConversations as unknown as ConversationListItemResponse[]);
+
     // One prop set drives both lateralities: the left `ChatSidebar` shell and
     // the shell-less `ChatConversationList` docked in the right side panel.
     const listProps = {
-      isLoadingInitial: isLoadingSidebarConversations && filteredConversations.length === 0,
-      conversations: filteredConversations as unknown as ConversationListItemResponse[],
+      isLoadingInitial: isLoadingSidebarConversations && sidebarConversations.length === 0,
+      hideEmptyState: homeMode && !showDraftInList,
+      conversations: sidebarConversations,
       generatingConversationIds,
       unreadConversationIds,
-      activeId: isDraftOpen ? null : activeConversationId,
+      activeId: isDraftOpen ? LOCAL_DRAFT_CONVERSATION_ID : activeConversationId,
       onSelect: handleSelectConversation,
       onNewConversation: handleStartAgentDraft,
-      onImportConversation: () => {
-        setImportChatError(null);
-        setImportChatOpen(true);
-      },
-      onNewConversationInWorktree: projectScope && worktreeRepositories.length ? handleStartAgentDraftInWorktree : undefined,
-      worktreeCreationDisabled: Boolean(worktreeDisabledReason),
-      worktreeCreationDisabledReason: worktreeDisabledReason,
-      worktreeBasePicker:
-        projectScope && worktreeRepositories.length ? (
-          <NewChatWorktreeBasePicker
-            repositories={worktreeRepositories}
-            values={chatWorkspacePaths}
-            onValuesChange={setChatWorkspacePaths}
-            branchNames={chatWorktreeBranchNames}
-            onBranchNamesChange={handleWorktreeBranchNamesChange}
-          />
-        ) : undefined,
+      onImportConversation: homeMode
+        ? undefined
+        : () => {
+            setImportChatError(null);
+            setImportChatOpen(true);
+          },
       onConversationAction: handleSidebarConversationAction,
       activeConversationMenu: { ...activeConversationMenu, canInspect: Boolean(projectScope?.projectId) },
       targetIdentity,
@@ -1053,36 +1085,60 @@ export function ChatPage({
     // While a brand-new conversation is being created/navigated, show the user's
     // message and a preparing indicator immediately (zero-delay feedback). This
     // stays until the real ActiveChatPane has mounted and taken over.
+    if (emptyMainOverride && isDraftOpen && !active) {
+      return <div className="flex-1 flex flex-col min-h-0">{emptyMainOverride}</div>;
+    }
     if (isDraftOpen || (optimisticSend && !active)) {
       return (
         <div className="flex-1 flex flex-col min-h-0">
           <EmptyState
             pendingSend={optimisticSend}
+            hideAgentPicker={homeMode}
+            bypassExecutorPreflight={Boolean(onInterceptFirstSend)}
             onSend={async (text, attachments, target, command) => {
-              // Show the user's message + a preparing indicator immediately, before
-              // the create round-trip. Cleared once the real conversation pane mounts.
-              if (text.trim() || attachments.length > 0) {
-                setOptimisticSend({ text: text.trim(), attachments, agentId: target?.kind === 'agent' ? target.id : (selectedAgentId ?? null) });
+              const resolvedAgentId = target?.kind === 'agent' ? target.id : (selectedAgentId ?? agents[0]?.id ?? null);
+              const executeSend = async (overrideAgentId?: string) => {
+                const effectiveAgentId = overrideAgentId || resolvedAgentId;
+                // Show the user's message + a preparing indicator immediately, before
+                // the create round-trip. Cleared once the real conversation pane mounts.
+                if (text.trim() || attachments.length > 0) {
+                  setOptimisticSend({ text: text.trim(), attachments, agentId: effectiveAgentId });
+                }
+                try {
+                  await handleStartDraftSend(text, attachments, effectiveAgentId ? { kind: 'agent', id: effectiveAgentId } : target, command);
+                  clearDraft('new');
+                } catch (error) {
+                  // Creation failed: drop the optimistic transcript so the user can retry.
+                  setOptimisticSend(null);
+                  throw error;
+                }
+              };
+              if (onInterceptFirstSend) {
+                const intercepted = await onInterceptFirstSend({
+                  text,
+                  attachments,
+                  command,
+                  agentId: resolvedAgentId ?? '',
+                  resumeSend: executeSend,
+                });
+                if (intercepted) {
+                  clearDraft('new');
+                  return;
+                }
               }
-              try {
-                await handleStartDraftSend(text, attachments, target, command);
-                clearDraft('new');
-              } catch (error) {
-                // Creation failed: drop the optimistic transcript so the user can retry.
-                setOptimisticSend(null);
-                throw error;
-              }
+              await executeSend();
             }}
             agents={agents}
             selectedAgentId={selectedAgentId}
             onSelectedAgentChange={setSelectedAgentId}
-            allowedAgentIds={projectScope ? agents.map((agent) => agent.id) : undefined}
+            allowedAgentIds={projectScope || homeMode ? agents.map((agent) => agent.id) : undefined}
             draftValue={getDraft('new').text}
             onDraftValueChange={(text) => setDraft('new', text, getDraft('new').attachments)}
             draftAttachments={getDraft('new').attachments}
             onDraftAttachmentsChange={(attachments) => setDraft('new', getDraft('new').text, attachments)}
             projectScope={projectScope}
-            agentSetupActions={agentSetupActions}
+            agentSetupActions={homeMode ? undefined : agentSetupActions}
+            emptyThreadHeader={emptyThreadHeader}
           />
         </div>
       );
@@ -1116,8 +1172,13 @@ export function ChatPage({
           projectScope={projectScope}
           onRegisterMenuHandler={handleRegisterActivePaneMenu}
           activityOpen={activityConversationId === active.id}
-          onActivityOpenChange={(open) => setActivityConversationId(open ? active.id : null)}
-          agentSetupActions={agentSetupActions}
+          activityFocusMessageId={activityConversationId === active.id ? activityFocusMessageId : null}
+          onActivityOpenChange={(open, focusMsgId) => {
+            setActivityConversationId(open ? active.id : null);
+            setActivityFocusMessageId(open ? (focusMsgId ?? null) : null);
+          }}
+          agentSetupActions={homeMode ? undefined : agentSetupActions}
+          hideAgentPicker={homeMode}
         />
       );
     }
@@ -1140,7 +1201,7 @@ export function ChatPage({
             conversations section, so render it here without a SidebarSlide. */}
         {conversationListPlacement === 'external' ? renderSidebar() : null}
         <div className={mainColumnClassName} data-work-main>
-          {!projectScope && <GlobalWorkspaceNotice surface="chat" />}
+          {!projectScope && !homeMode && <GlobalWorkspaceNotice surface="chat" />}
           <main
             className={`${mainClassName} flex-1 min-h-0`}
             aria-label={
@@ -1216,197 +1277,6 @@ export function ChatPage({
   );
 }
 
-export function NewChatWorktreeBasePicker({
-  repositories,
-  values,
-  onValuesChange,
-  branchNames,
-  onBranchNamesChange,
-}: {
-  repositories: ChatWorkspaceRepository[];
-  values: Record<string, string>;
-  onValuesChange: (value: Record<string, string>) => void;
-  branchNames: Record<string, string>;
-  onBranchNamesChange: (value: Record<string, string>) => void;
-}) {
-  const [selectedRepositoryPath, setSelectedRepositoryPath] = useState(repositories[0]?.repositoryPath ?? '');
-  const selectedRepository = repositories.find((repository) => repository.repositoryPath === selectedRepositoryPath) ?? repositories[0];
-  const selectedBranch = (values[selectedRepository?.repositoryPath ?? ''] ?? '').replace(/^__new__:/, '');
-  const rawBranchName = branchNames[selectedRepository?.repositoryPath ?? ''] ?? '';
-  const sanitizedBranchName = sanitizeGitBranchName(rawBranchName);
-  const branchNameInvalid = rawBranchName.trim().length > 0 && sanitizedBranchName.length === 0;
-  const branchNameNormalized = rawBranchName.trim().length > 0 && sanitizedBranchName !== rawBranchName.trim();
-  const isRepositoryNameInvalid = (repository: ChatWorkspaceRepository): boolean => {
-    const raw = (branchNames[repository.repositoryPath] ?? '').trim();
-    return raw.length > 0 && sanitizeGitBranchName(raw).length === 0;
-  };
-  const invalidOtherRepos = repositories.filter(
-    (repository) => repository.repositoryPath !== selectedRepository?.repositoryPath && isRepositoryNameInvalid(repository),
-  );
-
-  if (!selectedRepository) return null;
-
-  return (
-    <div className={styles.pickerRoot}>
-      {repositories.length > 1 ? (
-        <Text as="label" tone="muted" className={styles.pickerLabel}>
-          {uiText('chat.repository.074421')}
-          <select
-            className={`lk-select lk-control-compact ${styles.pickerSelect}`}
-            aria-label={uiText('chat.repository.for.the.new.worktree.2798fa')}
-            value={selectedRepository.repositoryPath}
-            onChange={(event) => setSelectedRepositoryPath(event.target.value)}
-          >
-            {repositories.map((repository) => (
-              <option key={repository.repositoryPath} value={repository.repositoryPath}>
-                {isRepositoryNameInvalid(repository)
-                  ? uiText('chat..a6256e', {
-                      value0: repository.repositoryRelativePath,
-                    })
-                  : repository.repositoryRelativePath}
-              </option>
-            ))}
-          </select>
-        </Text>
-      ) : null}
-      <Text as="label" tone="muted" className={styles.pickerLabel}>
-        {uiText('components.base.branch.1a0c3c')}
-        {repositories.length === 1 ? ` · ${selectedRepository.repositoryRelativePath}` : ''}
-        <select
-          className={`lk-select lk-control-compact ${styles.pickerSelect}`}
-          aria-label={uiText('chat.base.branch.for.9d246a', {
-            value0: selectedRepository.repositoryRelativePath,
-          })}
-          value={selectedBranch}
-          onChange={(event) =>
-            onValuesChange({
-              ...values,
-              [selectedRepository.repositoryPath]: `__new__:${event.target.value}`,
-            })
-          }
-        >
-          {selectedRepository.branches.map((branch) => (
-            <option key={branch} value={branch}>
-              {branch}
-            </option>
-          ))}
-        </select>
-      </Text>
-      <Text as="label" tone="muted" className={styles.pickerLabel}>
-        {uiText('chat.branch.name.5528c2')}
-        <input
-          className={`lk-input ${styles.branchInput}`}
-          aria-label={uiText('chat.branch.name.for.163c65', {
-            value0: selectedRepository.repositoryRelativePath,
-          })}
-          aria-invalid={branchNameInvalid}
-          aria-describedby="lk-worktree-branch-hint"
-          value={rawBranchName}
-          placeholder="ex.: minha-feature"
-          maxLength={100}
-          onChange={(event) =>
-            onBranchNamesChange({
-              ...branchNames,
-              [selectedRepository.repositoryPath]: event.target.value,
-            })
-          }
-          style={{
-            border: branchNameInvalid ? '1px solid var(--lk-err)' : undefined,
-          }}
-        />
-        {branchNameInvalid ? (
-          <Text id="lk-worktree-branch-hint" role="alert" as="span" size={10} tone="err" leading={1.35}>
-            {uiText('chat.invalid.git.branch.name.use.letters.numbers.hyphens.or.f129af')}
-          </Text>
-        ) : branchNameNormalized ? (
-          <Text id="lk-worktree-branch-hint" as="span" size={10} tone="muted" leading={1.35}>
-            {uiText('chat.will.be.created.as.3513f8')}
-            {sanitizedBranchName}”.
-          </Text>
-        ) : rawBranchName.trim().length === 0 ? (
-          <Text id="lk-worktree-branch-hint" as="span" size={10} tone="muted" leading={1.35}>
-            {uiText('chat.leave.blank.to.generate.a.managed.name.automatically.d613be')}
-          </Text>
-        ) : (
-          <span id="lk-worktree-branch-hint" />
-        )}
-      </Text>
-      {repositories.length > 1 ? (
-        <Text as="span" size={10} tone="muted" leading={1.35}>
-          {repositories.length} {uiText('chat.repositories.will.be.isolated.select.another.repository.above.to.781c19')}
-        </Text>
-      ) : null}
-      {invalidOtherRepos.length > 0 ? (
-        <Text role="alert" as="span" size={10} tone="err" leading={1.35}>
-          {uiText('chat.invalid.branch.name.in.62c2ee')} {invalidOtherRepos.map((repository) => repository.repositoryRelativePath).join(', ')}.
-        </Text>
-      ) : null}
-    </div>
-  );
-}
-
-export type ChatWorkspaceRepository = {
-  repositoryPath: string;
-  repositoryRelativePath: string;
-  branches: string[];
-  worktrees: Array<{
-    worktreePath: string;
-    branch: string;
-    detached: boolean;
-    isMain: boolean;
-    assignedTo: Array<{ id: string }>;
-  }>;
-};
-
-export function buildNewWorktreeBaseBranches(
-  enabled: boolean,
-  repositories: ChatWorkspaceRepository[],
-  values: Record<string, string>,
-): Record<string, string> | undefined {
-  if (!enabled) return undefined;
-  return repositories.reduce<Record<string, string>>((result, repository) => {
-    const selected = values[repository.repositoryPath] ?? '';
-    if (selected.startsWith('__new__:')) result[repository.repositoryPath] = selected.slice('__new__:'.length);
-    return result;
-  }, {});
-}
-
-/**
- * Builds the per-repository branch names for a new isolated workspace,
- * sanitizing each value. Repositories with a blank/unusable name are omitted so
- * the backend falls back to an auto-generated managed branch. Returns undefined
- * when the workspace toggle is off, or an empty object when no repo has a name.
- */
-export function buildNewWorktreeBranchNames(
-  enabled: boolean,
-  repositories: ChatWorkspaceRepository[],
-  branchNames: Record<string, string>,
-): Record<string, string> | undefined {
-  if (!enabled) return undefined;
-  return repositories.reduce<Record<string, string>>((result, repository) => {
-    const sanitized = sanitizeGitBranchName(branchNames[repository.repositoryPath] ?? '');
-    if (sanitized) result[repository.repositoryPath] = sanitized;
-    return result;
-  }, {});
-}
-
-/**
- * Every repository's branch name must be either blank (auto-generated fallback)
- * or sanitize to a non-empty value. A name that becomes empty after
- * sanitization (only forbidden characters) blocks creation.
- */
-export function areWorktreeBranchNamesValid(repositories: ChatWorkspaceRepository[], branchNames: Record<string, string>): boolean {
-  return invalidWorktreeBranchRepos(repositories, branchNames).length === 0;
-}
-
-/** Repositories whose (non-blank) branch name sanitizes to an empty string. */
-export function invalidWorktreeBranchRepos(repositories: ChatWorkspaceRepository[], branchNames: Record<string, string>): ChatWorkspaceRepository[] {
-  return repositories.filter((repository) => {
-    const raw = (branchNames[repository.repositoryPath] ?? '').trim();
-    return raw.length > 0 && sanitizeGitBranchName(raw).length === 0;
-  });
-}
-
 /**
  * Zero-delay transcript shown the instant a new conversation's first message is
  * sent, before the create round-trip and the real pane mount complete. Renders the
@@ -1456,11 +1326,13 @@ interface ActiveChatPaneProps {
   projectScope?: ProjectScope | null;
   onRegisterMenuHandler?: (handler: ((action: ChatAction) => void) | null, options: ActiveConversationMenuOptions) => void;
   activityOpen?: boolean;
-  onActivityOpenChange?: (open: boolean) => void;
+  activityFocusMessageId?: string | null;
+  onActivityOpenChange?: (open: boolean, focusMessageId?: string | null) => void;
   agentSetupActions?: {
     onCreateAgent?: () => void;
     onImportAgent?: () => void;
   };
+  hideAgentPicker?: boolean;
 }
 
 /**
@@ -1487,9 +1359,11 @@ export function ActiveChatPane({
   projectScope = null,
   onRegisterMenuHandler,
   activityOpen = false,
+  activityFocusMessageId = null,
   onActivityOpenChange,
   agentSetupActions,
   surfaceActive = true,
+  hideAgentPicker = false,
 }: ActiveChatPaneProps) {
   // Stable taskId per conversation (client-synthesized until backend exposes one).
   const taskId = useMemo(() => {
@@ -1537,6 +1411,8 @@ export function ActiveChatPane({
     streaming,
     isGenerating,
     send,
+    canContinue,
+    continueGeneration,
     resend,
     queue,
     steer,
@@ -1607,7 +1483,7 @@ export function ActiveChatPane({
 
   // Fetch agency steps (names only) when this is an agency conversation, to
   // drive `AgencyFlowInline`. Skipped for agent-kind conversations.
-  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery(
+  const agencyQuery = trpc.lineRouter.queryLineById.useQuery(
     { id: conversationTargetId ?? '' },
     {
       enabled: conversation.kind === ConversationKind.AGENCY && Boolean(conversationTargetId),
@@ -1761,6 +1637,8 @@ export function ActiveChatPane({
       contextCheckpoints={contextCheckpoints}
       streaming={streaming}
       error={error}
+      canContinue={canContinue}
+      continueGeneration={continueGeneration}
       resend={resend}
       isLoading={isLoading}
       send={send}
@@ -1796,8 +1674,11 @@ export function ActiveChatPane({
       respondToAcpUserPrompt={respondToAcpUserPrompt}
       projectScope={projectScope}
       activityOpen={activityOpen}
-      onActivityClose={() => onActivityOpenChange?.(false)}
+      activityFocusMessageId={activityFocusMessageId}
+      onActivityOpen={(focusMsgId) => onActivityOpenChange?.(true, focusMsgId ?? null)}
+      onActivityClose={() => onActivityOpenChange?.(false, null)}
       agentSetupActions={agentSetupActions}
+      hideAgentPicker={hideAgentPicker}
     />
   );
 }
@@ -1815,6 +1696,8 @@ function ActiveChatPaneWithChanges({
   contextCheckpoints,
   streaming,
   error,
+  canContinue,
+  continueGeneration,
   resend,
   isLoading,
   send,
@@ -1847,8 +1730,11 @@ function ActiveChatPaneWithChanges({
   respondToAcpUserPrompt,
   projectScope,
   activityOpen,
+  activityFocusMessageId,
+  onActivityOpen,
   onActivityClose,
   agentSetupActions,
+  hideAgentPicker = false,
 }: {
   conversation: ClientConversationListItem;
   conversationTargetId: string | undefined;
@@ -1861,6 +1747,8 @@ function ActiveChatPaneWithChanges({
   streaming: any;
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — error shape from hook
   error: any;
+  canContinue: boolean;
+  continueGeneration: () => Promise<void>;
   resend: (() => Promise<void>) | null;
   isLoading: boolean;
   send: (
@@ -1910,11 +1798,14 @@ function ActiveChatPaneWithChanges({
   }) => Promise<void>;
   projectScope?: ProjectScope | null;
   activityOpen: boolean;
+  activityFocusMessageId?: string | null;
+  onActivityOpen: (focusMessageId?: string) => void;
   onActivityClose: () => void;
   agentSetupActions?: {
     onCreateAgent?: () => void;
     onImportAgent?: () => void;
   };
+  hideAgentPicker?: boolean;
 }) {
   const projectId = projectScope?.projectId ?? null;
   const workspaceProjectId = projectId ?? conversation.projectId ?? null;
@@ -1951,6 +1842,7 @@ function ActiveChatPaneWithChanges({
           }
           streaming={streaming}
           onRespondToAcpUserPrompt={respondToAcpUserPrompt}
+          onInspectActivity={projectId ? onActivityOpen : undefined}
           onEditUserMessage={(messageId, nextText) =>
             void send(nextText, undefined, undefined, {
               editFromMessageId: messageId,
@@ -1962,11 +1854,15 @@ function ActiveChatPaneWithChanges({
         {error && (
           <div className="px-5 py-1.5 text-[11.5px] text-err text-center" role="alert">
             <span>{error.message}</span>
-            {resend && (
+            {canContinue ? (
+              <button type="button" className="ml-2 underline font-semibold" onClick={() => void continueGeneration()}>
+                {uiText('chat.continue.action')}
+              </button>
+            ) : resend ? (
               <button type="button" className="ml-2 underline font-semibold" onClick={() => void resend()}>
                 {uiText('components.resend.7ab7bf')}
               </button>
-            )}
+            ) : null}
           </div>
         )}
 
@@ -2049,16 +1945,21 @@ function ActiveChatPaneWithChanges({
           onRemoveQueuedMessage={removeQueuedMessage}
           onSteerQueuedMessage={steer}
           onStop={cancel}
+          canContinue={canContinue}
+          onContinue={async () => {
+            if (workspaceBlocked || agentStatus !== 'ready' || updateConversation.isPending) return;
+            await continueGeneration();
+          }}
           generating={isGenerating}
           disabled={workspaceBlocked || isLoading || agentStatus !== 'ready' || updateConversation.isPending}
           projectId={projectScope?.projectId ?? null}
           fileCandidates={promptFileCandidates}
           agents={agents}
           selectedAgentId={selectedAgentId}
-          onAgentChange={(agentId) => void handleComposerAgentChange(agentId)}
+          onAgentChange={hideAgentPicker ? undefined : (agentId) => void handleComposerAgentChange(agentId)}
           agentSelectionDisabled={isLoading || updateConversation.isPending}
-          onCreateAgent={agentSetupActions?.onCreateAgent}
-          onImportAgent={agentSetupActions?.onImportAgent}
+          onCreateAgent={hideAgentPicker ? undefined : agentSetupActions?.onCreateAgent}
+          onImportAgent={hideAgentPicker ? undefined : agentSetupActions?.onImportAgent}
           acpProvider={acpProvider && acpWarm.providerName ? { ...acpProvider, name: acpWarm.providerName } : acpProvider}
           showAcpOptions={showAcpOptions}
           acpAgentId={warmAgentId}
@@ -2089,6 +1990,7 @@ function ActiveChatPaneWithChanges({
               projectId={projectId}
               conversationId={conversation.id}
               messages={messages}
+              focusMessageId={activityFocusMessageId}
               live={streaming !== null}
               overlay
               onClose={onActivityClose}
@@ -2119,6 +2021,10 @@ interface EmptyStateProps {
     onCreateAgent?: () => void;
     onImportAgent?: () => void;
   };
+  centerComposer?: boolean;
+  hideAgentPicker?: boolean;
+  bypassExecutorPreflight?: boolean;
+  emptyThreadHeader?: ReactNode;
 }
 
 /** EmptyState — nova conversa com agente. Tasks de agência ficam na aba Agências. */
@@ -2136,6 +2042,10 @@ export function EmptyState({
   projectScope = null,
   workspaceControl,
   agentSetupActions,
+  centerComposer = false,
+  hideAgentPicker = false,
+  bypassExecutorPreflight = false,
+  emptyThreadHeader,
 }: EmptyStateProps) {
   const allowedAgents = useMemo(() => (allowedAgentIds ? agents.filter((agent) => allowedAgentIds.includes(agent.id)) : agents), [agents, allowedAgentIds]);
   const selectedAgent = selectedAgentId;
@@ -2154,43 +2064,58 @@ export function EmptyState({
     enabled: Boolean(resolvedAgent && shouldWarmAcpInChat(resolvedAgent) && selectedAgent && projectScope?.projectId),
   });
 
+  const composerNode = (
+    <ChatComposer
+      disabled={Boolean(pendingSend)}
+      generating={Boolean(pendingSend)}
+      bypassExecutorPreflight={bypassExecutorPreflight}
+      value={draftValue}
+      onValueChange={onDraftValueChange}
+      attachments={draftAttachments}
+      onAttachmentsChange={onDraftAttachmentsChange}
+      onSend={async (text, attachments, command) => {
+        if (!target && !hideAgentPicker) return;
+        await onSend(text, attachments, target, command);
+      }}
+      agents={allowedAgents}
+      selectedAgentId={selectedAgent}
+      onAgentChange={hideAgentPicker ? undefined : onSelectedAgentChange}
+      onCreateAgent={hideAgentPicker ? undefined : agentSetupActions?.onCreateAgent}
+      onImportAgent={hideAgentPicker ? undefined : agentSetupActions?.onImportAgent}
+      acpProvider={acpProvider && acpWarm.providerName ? { ...acpProvider, name: acpWarm.providerName } : acpProvider}
+      showAcpOptions={showAcpOptions}
+      acpAgentId={selectedAgent}
+      acpDiscovery={acpWarm.discovery}
+      acpWarmStatus={acpWarm.status}
+      acpWarmSessionId={acpWarm.warmSessionId}
+      acpConversationId={draftConversationId}
+      onAcpRefresh={acpWarm.refresh}
+      onAcpDiscoveryUpdate={acpWarm.patchDiscovery}
+      nativeAudioInput={!acpProvider && Boolean(resolvedAgent?.model?.inputModalities?.includes('audio'))}
+      projectId={projectScope?.projectId ?? null}
+      workspaceControl={workspaceControl}
+    />
+  );
+
+  if (centerComposer && !pendingSend) {
+    return (
+      <Stack className={`${paneChromeClassName} ${styles.paneChrome}`}>
+        <div className={styles.centeredEmptyState}>{composerNode}</div>
+      </Stack>
+    );
+  }
+
   return (
     <Stack className={`${paneChromeClassName} ${styles.paneChrome}`}>
       {pendingSend ? (
         <OptimisticSendingPane text={pendingSend.text} attachmentCount={pendingSend.attachments.length} />
+      ) : emptyThreadHeader ? (
+        <div className={`${emptyStateClassName} ${styles.emptyScroller}`}>{emptyThreadHeader}</div>
       ) : (
         <div className={`${emptyStateClassName} ${styles.emptyScroller}`} aria-hidden="true" />
       )}
 
-      <ChatComposer
-        disabled={Boolean(pendingSend)}
-        generating={Boolean(pendingSend)}
-        value={draftValue}
-        onValueChange={onDraftValueChange}
-        attachments={draftAttachments}
-        onAttachmentsChange={onDraftAttachmentsChange}
-        onSend={async (text, attachments, command) => {
-          if (!target) return;
-          await onSend(text, attachments, target, command);
-        }}
-        agents={allowedAgents}
-        selectedAgentId={selectedAgent}
-        onAgentChange={onSelectedAgentChange}
-        onCreateAgent={agentSetupActions?.onCreateAgent}
-        onImportAgent={agentSetupActions?.onImportAgent}
-        acpProvider={acpProvider && acpWarm.providerName ? { ...acpProvider, name: acpWarm.providerName } : acpProvider}
-        showAcpOptions={showAcpOptions}
-        acpAgentId={selectedAgent}
-        acpDiscovery={acpWarm.discovery}
-        acpWarmStatus={acpWarm.status}
-        acpWarmSessionId={acpWarm.warmSessionId}
-        acpConversationId={draftConversationId}
-        onAcpRefresh={acpWarm.refresh}
-        onAcpDiscoveryUpdate={acpWarm.patchDiscovery}
-        nativeAudioInput={!acpProvider && Boolean(resolvedAgent?.model?.inputModalities?.includes('audio'))}
-        projectId={projectScope?.projectId ?? null}
-        workspaceControl={workspaceControl}
-      />
+      {composerNode}
     </Stack>
   );
 }

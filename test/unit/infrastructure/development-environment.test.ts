@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { developmentEnvironment } from '../../../src/infrastructure/tooling/development-environment.mjs';
+import { developmentEnvironment, testDevelopmentEnvironment } from '../../../src/infrastructure/tooling/development-environment.mjs';
 
 describe('daily-use and development isolation', () => {
   it('overrides inherited production databases and mutable roots', () => {
@@ -49,5 +49,45 @@ describe('daily-use and development isolation', () => {
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
+  });
+});
+
+describe('isolated test instance', () => {
+  it('uses its own data directory, ports and local service origins', () => {
+    const home = '/private/tmp/lilka-home';
+    const env = testDevelopmentEnvironment({}, home);
+
+    expect(env.LILKA_DATA_DIR).toBe(path.join(home, '.lilka-test'));
+    expect(env.LILKA_DATA_DIR).not.toBe(developmentEnvironment({}, home).LILKA_DATA_DIR);
+    expect(env.LILKA_DATABASE_PATH).toBe(path.join(home, '.lilka-test', 'lilka.db'));
+    expect(env.PORT).toBe('3100');
+    expect(env.LILKA_DEV_SERVER_PORT).toBe('3100');
+    expect(env.LILKA_DEV_API_PORT).toBe('3101');
+    expect(env.LILKA_SERVER_PORT).toBe('3100');
+    expect(env.LILKA_VITE_PORT).toBe('5180');
+    expect(env.CODING_AGENTS_PORT).toBe('3103');
+    expect(env.LILKA_PLATFORM_API_URL).toBe('http://127.0.0.1:3101');
+    expect(env.LILKA_CODING_AGENTS_API_URL).toBe('http://127.0.0.1:3103');
+    expect(env.LILKA_SUPERVISOR_HEALTH_URL).toBe('http://127.0.0.1:3100/health');
+  });
+
+  it('honors explicit test overrides', () => {
+    const env = testDevelopmentEnvironment(
+      {
+        LILKA_TEST_DATA_DIR: '/private/tmp/lilka-custom-test',
+        LILKA_TEST_SERVER_PORT: '4100',
+        LILKA_TEST_API_PORT: '4101',
+        LILKA_TEST_CODING_AGENTS_PORT: '4103',
+        LILKA_TEST_VITE_PORT: '5280',
+      },
+      '/private/tmp/lilka-home',
+    );
+
+    expect(env.LILKA_DATA_DIR).toBe('/private/tmp/lilka-custom-test');
+    expect(env.PORT).toBe('4100');
+    expect(env.LILKA_DEV_API_PORT).toBe('4101');
+    expect(env.CODING_AGENTS_PORT).toBe('4103');
+    expect(env.LILKA_VITE_PORT).toBe('5280');
+    expect(env.LILKA_CODING_AGENTS_API_URL).toBe('http://127.0.0.1:4103');
   });
 });

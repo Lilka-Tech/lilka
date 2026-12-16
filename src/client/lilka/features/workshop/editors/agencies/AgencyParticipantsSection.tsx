@@ -80,7 +80,9 @@ export function AgencyParticipantsSection({ agency }: AgencyParticipantsSectionP
           key={agent.id}
           type="button"
           style={{ ...cardStyle, textAlign: 'left', cursor: 'pointer' }}
-          onClick={() => navigate(projectId ? `/projects/${projectId}/harness/workshop/agents/${agent.id}/identity` : '/console/intelligence/catalog')}
+          onClick={() =>
+            navigate(projectId ? `/projects/${projectId}/harness/resources/agents/${encodeURIComponent(agent.id)}/identity` : '/console/intelligence/catalog')
+          }
           aria-label={uiText('harness.implementation.openAgent', { name: agent.name })}
         >
           <Icon name="Agents" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />

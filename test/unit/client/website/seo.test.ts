@@ -69,7 +69,9 @@ describe('website SEO', () => {
     withDom('https://lilka.tech/lilka', () => {
       applyPageSeo('/lilka');
 
-      expect(document.title).toBe('Lilka — Turn intent into systems that run');
+      expect(document.title).toBe('Lilka — Runtime agêntico sem caixa-preta');
+      expect(document.documentElement.lang).toBe('pt-BR');
+      expect(document.querySelector('meta[property="og:locale"]')?.getAttribute('content')).toBe('pt_BR');
       expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://lilka.tech/lilka');
       expect(document.getElementById('lilka-structured-data')?.textContent).toContain('"@type":"SoftwareApplication"');
       expect(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content')).toBe('Lilka');

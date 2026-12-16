@@ -18,7 +18,8 @@ function read(principal: string): Snapshot {
     return {
       principal,
       mode: value.mode === 'detailed' ? 'detailed' : 'summary',
-      showMetrics: value.showMetrics === true,
+      // Inline chat generation metrics are hidden by default now that metrics live in Inspect.
+      showMetrics: false,
       expansions: Object.fromEntries(Object.entries(value.expansions ?? {}).filter(([, open]) => typeof open === 'boolean')) as Record<string, boolean>,
     };
   } catch {
@@ -39,7 +40,7 @@ export function ConversationPresentationProvider({ principal, children }: { prin
       setStored((previous) => {
         const next = mutate(previous.principal === principal ? previous : read(principal));
         try {
-          localStorage.setItem(storageKey(principal), JSON.stringify({ mode: next.mode, showMetrics: next.showMetrics, expansions: next.expansions }));
+          localStorage.setItem(storageKey(principal), JSON.stringify({ mode: next.mode, showMetrics: false, expansions: next.expansions }));
         } catch {
           /* Remains usable in memory. */
         }
@@ -48,7 +49,7 @@ export function ConversationPresentationProvider({ principal, children }: { prin
     },
     [principal],
   );
-  const setShowMetrics = useCallback((showMetrics: boolean) => update((current) => ({ ...current, showMetrics })), [update]);
+  const setShowMetrics = useCallback((_showMetrics: boolean) => update((current) => ({ ...current, showMetrics: false })), [update]);
   const setMode = useCallback((mode: ActivityPresentationMode) => update((current) => ({ ...current, mode })), [update]);
   const setExpansions = useCallback(
     (values: Record<string, boolean>) => update((current) => ({ ...current, expansions: { ...current.expansions, ...values } })),

@@ -12,6 +12,8 @@ export type StartConversationGenerationInput = {
   conversationMessage?: ConversationMessageProvenance;
   /** Runtime-only delivery recovery: reuse the validated incoming USER, never accepted from HTTP/model payloads. */
   resumeUserMessageId?: UUID;
+  /** Runtime continuation of the latest interrupted/failed turn without persisting a new USER message. */
+  continueGeneration?: boolean;
   /** Reuse captured context and skip lifecycle effects for a validated failed delivery attempt. */
   deliveryRecovery?: boolean;
   /** Runtime callback after the incoming message and its attribution are durable, before inference. */

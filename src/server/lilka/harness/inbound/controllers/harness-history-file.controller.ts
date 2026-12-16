@@ -36,7 +36,7 @@ export class HarnessHistoryFileController implements OnModuleInit {
       try {
         const { entry, stream } = await this.bundles.streamProjectHistoryFile(projectId, path);
         return reply
-          .header('content-type', entry.path.endsWith('.ndjson') ? 'application/x-ndjson' : 'text/markdown; charset=utf-8')
+          .header('content-type', 'text/markdown; charset=utf-8')
           .header('content-length', String(entry.bytes))
           .header('etag', `"${entry.digest}"`)
           .send(stream);

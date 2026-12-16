@@ -67,9 +67,9 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
       void utils.taskRouter.queryTasksByAgencyMetadata.reset({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT });
     });
   }, [agencyId, cacheAdmitted, utils]);
-  const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
+  const stepsQuery = trpc.stationRouter.queryStationsByLine.useQuery(agencyId, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
-  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
+  const agencyQuery = trpc.lineRouter.queryLineById.useQuery({ id: agencyId }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
 
   // --- Mutations ---
   const retryMutation = trpc.taskRouter.retryTask.useMutation({

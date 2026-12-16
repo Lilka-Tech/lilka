@@ -43,12 +43,21 @@ export const PROJECT_SNAPSHOT_SCHEMA_VERSION = PROJECT_SNAPSHOT_VERSION;
 const RefSchema = z.string().min(1).max(512);
 const PortableHookRefSchema = RefSchema.refine((value) => !z.uuid().safeParse(value).success, 'Hook snapshot refs must not contain bare local IDs');
 const PortableHookReferenceSchema = z
-  .object({ type: z.enum(['agent', 'agency', 'tool', 'mcp', 'script', 'retrieval', 'transform']), ref: PortableHookRefSchema })
+  .object({
+    type: z.enum(['agent', 'agency', 'tool', 'mcp', 'script', 'retrieval', 'transform']),
+    ref: PortableHookRefSchema,
+  })
   .strict();
 const PortableActionFailurePolicySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('continue') }).strict(),
   z.object({ kind: z.literal('stop') }).strict(),
-  z.object({ kind: z.literal('retry'), maxAttempts: z.number().int().min(1).max(10), delayMs: z.number().int().min(0).max(60_000) }).strict(),
+  z
+    .object({
+      kind: z.literal('retry'),
+      maxAttempts: z.number().int().min(1).max(10),
+      delayMs: z.number().int().min(0).max(60_000),
+    })
+    .strict(),
   z.object({ kind: z.literal('fallback'), actionId: PortableHookRefSchema }).strict(),
 ]);
 export const PortableProjectHookActionSchema = z
@@ -94,7 +103,9 @@ export const SnapshotExecutionBackendSchema = ExecutionBackendEntrySchema.extend
 export function snapshotExecutionBackendRef(entry: z.infer<typeof SnapshotExecutionBackendSchema>): string {
   return entry.ref ?? buildHarnessRef(entry.type === 'acp' ? 'acp-provider' : 'model', entry.id);
 }
-const SnapshotRouterModelSchema = SnapshotExecutionBackendSchema.extend({ type: z.literal('model') });
+const SnapshotRouterModelSchema = SnapshotExecutionBackendSchema.extend({
+  type: z.literal('model'),
+});
 export const SnapshotRouterConfigSchema = CustomModelRouterConfigSchema.extend({
   candidates: z.array(SnapshotRouterModelSchema).min(1).max(20),
   decisionModel: SnapshotRouterModelSchema,
@@ -161,7 +172,7 @@ export const ModelSnapshotSchema = z.object({
   routerConfig: SnapshotRouterConfigSchema.nullable().optional(),
   providerRef: RefSchema,
   name: z.string().min(1).max(200),
-  interactionKind: z.enum(['generative', 'choice']).default('generative'),
+  interactionKind: z.enum(['generative', 'choice', 'embedding', 'transcription']).default('generative'),
   supportsTools: z.boolean().default(true),
   supportsStreaming: z.boolean().default(true),
   contextWindow: z.number().int().positive().nullable().optional(),
@@ -371,7 +382,11 @@ export const AgentSnapshotSchema = z
     reasoningEffort: z.number().nullable().optional(),
     ioProfile: AgentIoProfileSchema.superRefine((profile, ctx) => {
       if (profile.response?.source.toolRef && z.uuid().safeParse(profile.response.source.toolRef).success) {
-        ctx.addIssue({ code: 'custom', path: ['response', 'source', 'toolRef'], message: 'Agent ioProfile toolRef must not contain bare local IDs' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['response', 'source', 'toolRef'],
+          message: 'Agent ioProfile toolRef must not contain bare local IDs',
+        });
       }
       for (const [index, req] of (profile.integrationRequirements ?? []).entries()) {
         if (z.uuid().safeParse(req.ref).success) {
@@ -796,7 +811,10 @@ export function reconcilePortableProjectHooks(
   current: PortableProjectHook[],
   incoming: PortableProjectHook[],
   availableRefs: ReadonlySet<string>,
-): { hooks: PortableProjectHook[]; diagnostics: ProjectHookImportDiagnostic[] } {
+): {
+  hooks: PortableProjectHook[];
+  diagnostics: ProjectHookImportDiagnostic[];
+} {
   const diagnostics: ProjectHookImportDiagnostic[] = [];
   const reconciled = incoming.map((hook) => {
     const copy = structuredClone(hook);
@@ -806,18 +824,31 @@ export function reconcilePortableProjectHooks(
     if (hasDecisionGate) {
       // An imported condition must never silently depend on a removed external decision engine.
       copy.enabled = false;
-      diagnostics.push({ hookRef: hook.ref, actionRef: null, code: 'SYSTEM_ONE_REMOVED_REVIEW_REQUIRED', reference: 'decision.*' });
+      diagnostics.push({
+        hookRef: hook.ref,
+        actionRef: null,
+        code: 'SYSTEM_ONE_REMOVED_REVIEW_REQUIRED',
+        reference: 'decision.*',
+      });
     }
     copy.actions = hook.actions.map((action) => {
       if (!action.reference || availableRefs.has(action.reference.ref)) return structuredClone(action);
-      diagnostics.push({ hookRef: hook.ref, actionRef: action.ref, code: 'HOOK_REFERENCE_UNAVAILABLE', reference: action.reference.ref });
+      diagnostics.push({
+        hookRef: hook.ref,
+        actionRef: action.ref,
+        code: 'HOOK_REFERENCE_UNAVAILABLE',
+        reference: action.reference.ref,
+      });
       return { ...structuredClone(action), enabled: false };
     });
     return copy;
   });
   const byRef = new Map(current.map((hook) => [hook.ref, structuredClone(hook)]));
   for (const hook of reconciled) byRef.set(hook.ref, hook);
-  return { hooks: [...byRef.values()].sort((left, right) => left.order - right.order || left.ref.localeCompare(right.ref)), diagnostics };
+  return {
+    hooks: [...byRef.values()].sort((left, right) => left.order - right.order || left.ref.localeCompare(right.ref)),
+    diagnostics,
+  };
 }
 
 function portableConditionUsesDecision(condition: unknown): boolean {

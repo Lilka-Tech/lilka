@@ -1,4 +1,7 @@
-import { extractTypedJsonSection, parsePortableMarkdown, serializePortableMarkdown, typedJsonSection } from './portable-markdown';
+import { z } from 'zod';
+import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { parsePortableMarkdown, serializePortableMarkdown } from './portable-markdown';
 import {
   type PortableAgencyConfig,
   PortableAgencyConfigSchema,
@@ -13,37 +16,269 @@ import {
 export type PortableAgentDocument = { metadata: PortableAgentMetadata; systemPrompt: string; config: PortableAgentConfig };
 export type PortableAgencyDocument = { metadata: PortableAgencyMetadata; config: PortableAgencyConfig };
 
-function section(markdown: string, heading: string, nextHeading?: string): string {
-  const start = markdown.indexOf(`# ${heading}\n`);
-  if (start < 0) throw new Error(`Missing ${heading} section`);
-  const from = start + heading.length + 3;
-  const end = nextHeading ? markdown.indexOf(`\n# ${nextHeading}\n`, from) : -1;
-  return markdown.slice(from, end < 0 ? undefined : end).trim();
+const RawObjectSchema = z.record(z.string(), z.unknown());
+
+function pruneUndefined(record: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined));
 }
 
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+}
+
+/**
+ * Pure YAML-frontmatter + Markdown-body codec for `.agents/agents/{slug}/agent.md`.
+ * All agent configuration (including tools, models, parameters, context, and
+ * robust nested configs) lives in YAML frontmatter; the Markdown body IS the
+ * agent's system prompt. Zero embedded JSON blocks.
+ */
 export const PortableAgentCodec = {
   parse(source: string): PortableAgentDocument {
-    const document = parsePortableMarkdown(source, PortableAgentMetadataSchema);
+    const { attributes, body } = parsePortableMarkdown(source, RawObjectSchema);
+
+    const removedFields = [
+      'executionStrategy',
+      'decisionModelRef',
+      'decisionMode',
+      'decisionPolicy',
+      'cognitivePolicy',
+      'decisionRequirements',
+      'execution_strategy',
+      'decision_model_ref',
+      'decision_mode',
+      'decision_policy',
+      'cognitive_policy',
+      'decision_requirements',
+    ];
+    for (const key of removedFields) {
+      if (key in attributes && attributes[key] !== undefined) {
+        throw new Error(`Agent cognitive topology fields were removed: ${key}`);
+      }
+    }
+
+    const metadata = PortableAgentMetadataSchema.parse({
+      id: attributes.id,
+      name: attributes.name,
+      description: attributes.description ?? '',
+      enabled: attributes.enabled ?? true,
+    });
+
+    const parameters = asRecord(attributes.parameters);
+    const context = asRecord(attributes.context);
+    const capabilities = asRecord(attributes.capabilities);
+    const tools = asRecord(attributes.tools) ?? asRecord(capabilities?.tools);
+    const skills = asRecord(attributes.skills) ?? asRecord(capabilities?.skills);
+    const mcps = asRecord(attributes.mcps) ?? asRecord(capabilities?.mcps);
+
+    const modelRequirements = Array.isArray(attributes.models) ? attributes.models : typeof attributes.model === 'string' ? [attributes.model] : [];
+
+    const generation = pruneUndefined({
+      temperature: parameters?.temperature,
+      topP: parameters?.top_p,
+      presencePenalty: parameters?.presence_penalty,
+      frequencyPenalty: parameters?.frequency_penalty,
+      reasoningEffort: parameters?.reasoning_effort,
+    });
+
+    const config = PortableAgentConfigSchema.parse(
+      pruneUndefined({
+        backendRequirements: attributes.backend_requirements ?? [],
+        modelRequirements,
+        generationModelRef: attributes.generation_model,
+        modelDependencies: attributes.model_dependencies,
+        modelDefinitions: attributes.model_definitions,
+        providerDependencies: attributes.provider_dependencies,
+        acpDependencies: attributes.acp_dependencies,
+        builtinToolDependencies: tools?.builtin_dependencies,
+        toolRefs: tools?.allow ?? [],
+        toolUseMode: tools?.mode ?? 'progressive',
+        toolExecutionMode: tools?.execution ?? 'sync',
+        skillRefs: skills?.allow ?? [],
+        skillUseMode: skills?.mode ?? 'progressive',
+        mcpRefs: mcps?.allow ?? [],
+        mcpUseMode: mcps?.mode ?? 'progressive',
+        advisorBindings: attributes.advisors,
+        knowledgeLabRefs: attributes.knowledge,
+        injectSkillMarkdown: context?.inject_skill_markdown,
+        generativeUiEnabled: context?.generative_ui,
+        injectKnowledgeContext: context?.inject_knowledge,
+        injectProjectMemory: context?.inject_project_memory,
+        injectUserMemory: context?.inject_user_memory,
+        contextStrategy: context?.strategy,
+        agentType: attributes.type,
+        executionSequence: attributes.execution_sequence ?? [],
+        decisionGraph: attributes.decision_graph,
+        actionSurface: attributes.action_surface,
+        generation,
+      }),
+    );
+
     return {
-      metadata: document.attributes,
-      systemPrompt: section(document.body, 'System prompt', 'Lilka configuration'),
-      config: PortableAgentConfigSchema.parse(extractTypedJsonSection(document.body, 'lilka-agent-config')),
+      metadata,
+      systemPrompt: body,
+      config,
     };
   },
+
   serialize(value: PortableAgentDocument): string {
-    return serializePortableMarkdown(
-      value.metadata,
-      `# System prompt\n\n${value.systemPrompt.trim()}\n\n# Lilka configuration\n\n${typedJsonSection('lilka-agent-config', value.config)}`,
-    );
+    const metadata = PortableAgentMetadataSchema.parse(value.metadata);
+    const config = PortableAgentConfigSchema.parse(value.config);
+
+    const parameters = pruneUndefined({
+      temperature: config.generation.temperature ?? undefined,
+      top_p: config.generation.topP ?? undefined,
+      presence_penalty: config.generation.presencePenalty ?? undefined,
+      frequency_penalty: config.generation.frequencyPenalty ?? undefined,
+      reasoning_effort: config.generation.reasoningEffort ?? undefined,
+    });
+
+    const context = pruneUndefined({
+      strategy: config.contextStrategy && config.contextStrategy !== AgentContextStrategy.SLIDING_WINDOW ? config.contextStrategy : undefined,
+      inject_skill_markdown: config.injectSkillMarkdown === false ? false : undefined,
+      generative_ui: config.generativeUiEnabled === false ? false : undefined,
+      inject_knowledge: config.injectKnowledgeContext === false ? false : undefined,
+      inject_project_memory: config.injectProjectMemory === false ? false : undefined,
+      inject_user_memory: config.injectUserMemory === false ? false : undefined,
+    });
+
+    const tools = pruneUndefined({
+      mode: config.toolUseMode !== 'progressive' ? config.toolUseMode : undefined,
+      execution: config.toolExecutionMode !== 'sync' ? config.toolExecutionMode : undefined,
+      allow: config.toolRefs.length ? config.toolRefs : undefined,
+      builtin_dependencies: config.builtinToolDependencies?.length ? config.builtinToolDependencies : undefined,
+    });
+
+    const skills = pruneUndefined({
+      mode: config.skillUseMode !== 'progressive' ? config.skillUseMode : undefined,
+      allow: config.skillRefs.length ? config.skillRefs : undefined,
+    });
+
+    const mcps = pruneUndefined({
+      mode: config.mcpUseMode !== 'progressive' ? config.mcpUseMode : undefined,
+      allow: config.mcpRefs.length ? config.mcpRefs : undefined,
+    });
+
+    const frontmatter = pruneUndefined({
+      id: metadata.id,
+      name: metadata.name,
+      description: metadata.description.trim() ? metadata.description : undefined,
+      enabled: metadata.enabled === false ? false : undefined,
+      type: config.agentType && config.agentType !== AgentType.INTERNAL ? config.agentType : undefined,
+      model: config.modelRequirements.length === 1 ? config.modelRequirements[0] : undefined,
+      models: config.modelRequirements.length > 1 ? config.modelRequirements : undefined,
+      generation_model: config.generationModelRef ?? undefined,
+      backend_requirements: config.backendRequirements.length ? config.backendRequirements : undefined,
+      execution_sequence: config.executionSequence.length ? config.executionSequence : undefined,
+      model_dependencies: config.modelDependencies?.length ? config.modelDependencies : undefined,
+      model_definitions: config.modelDefinitions?.length ? config.modelDefinitions : undefined,
+      provider_dependencies: config.providerDependencies?.length ? config.providerDependencies : undefined,
+      acp_dependencies: config.acpDependencies?.length ? config.acpDependencies : undefined,
+      parameters: Object.keys(parameters).length ? parameters : undefined,
+      context: Object.keys(context).length ? context : undefined,
+      tools: Object.keys(tools).length ? tools : undefined,
+      skills: Object.keys(skills).length ? skills : undefined,
+      mcps: Object.keys(mcps).length ? mcps : undefined,
+      advisors: config.advisorBindings?.length ? config.advisorBindings : undefined,
+      knowledge: config.knowledgeLabRefs?.length ? config.knowledgeLabRefs : undefined,
+      decision_graph: config.decisionGraph ?? undefined,
+      action_surface: config.actionSurface ?? undefined,
+    });
+
+    return serializePortableMarkdown(frontmatter, value.systemPrompt.trim());
   },
 };
 
+/**
+ * Pure YAML-frontmatter + Markdown-body codec for `.agents/lines/{slug}/line.md`.
+ * All workflow configuration (entry station, output, stations, conversation processing)
+ * lives in YAML frontmatter; the Markdown body IS the line description/context.
+ * Zero embedded JSON blocks.
+ */
 export const PortableAgencyCodec = {
   parse(source: string): PortableAgencyDocument {
-    const document = parsePortableMarkdown(source, PortableAgencyMetadataSchema);
-    return { metadata: document.attributes, config: PortableAgencyConfigSchema.parse(extractTypedJsonSection(document.body, 'lilka-agency-config')) };
+    const { attributes, body } = parsePortableMarkdown(source, RawObjectSchema);
+
+    const description = body.trim() || (typeof attributes.description === 'string' ? attributes.description.trim() : '');
+    const metadata = PortableAgencyMetadataSchema.parse({
+      id: attributes.id,
+      name: attributes.name,
+      description,
+      version: attributes.version ?? 1,
+    });
+
+    const rawOutput = asRecord(attributes.output);
+    const rawStations = Array.isArray(attributes.stations) ? attributes.stations : [];
+
+    const config = PortableAgencyConfigSchema.parse(
+      pruneUndefined({
+        versions: attributes.versions,
+        entryStepId: attributes.entry ?? null,
+        conversationProcessing: attributes.conversation_processing,
+        output: {
+          path: (rawOutput?.path as string | null | undefined) ?? null,
+          format: (rawOutput?.format as string | undefined) ?? 'md',
+        },
+        steps: rawStations.map((raw) => {
+          const station = asRecord(raw) ?? {};
+          return pruneUndefined({
+            id: station.id,
+            name: station.name,
+            description: station.description ?? null,
+            kind: station.kind ?? 'normal',
+            agentRef: station.agent ?? null,
+            subAgencyRef: station.sub_line ?? null,
+            parentId: station.parent ?? null,
+            allowedNextStepIds: station.next ?? [],
+            maxRetries: station.max_retries ?? 3,
+            qualityGate: station.quality_gate,
+            curationStage: station.curation_stage,
+          });
+        }),
+      }),
+    );
+
+    return { metadata, config };
   },
+
   serialize(value: PortableAgencyDocument): string {
-    return serializePortableMarkdown(value.metadata, `# Lilka workflow\n\n${typedJsonSection('lilka-agency-config', value.config)}`);
+    const metadata = PortableAgencyMetadataSchema.parse(value.metadata);
+    const config = PortableAgencyConfigSchema.parse(value.config);
+
+    const output =
+      config.output.format !== 'md' || config.output.path !== null
+        ? pruneUndefined({
+            format: config.output.format,
+            path: config.output.path ?? undefined,
+          })
+        : undefined;
+
+    const stations = config.steps.map((step) =>
+      pruneUndefined({
+        id: step.id,
+        name: step.name,
+        kind: step.kind !== 'normal' ? step.kind : undefined,
+        description: step.description ?? undefined,
+        agent: step.agentRef ?? undefined,
+        sub_line: step.subAgencyRef ?? undefined,
+        parent: step.parentId ?? undefined,
+        next: step.allowedNextStepIds.length ? step.allowedNextStepIds : undefined,
+        max_retries: step.maxRetries !== 3 ? step.maxRetries : undefined,
+        quality_gate: step.qualityGate,
+        curation_stage: step.curationStage ?? undefined,
+      }),
+    );
+
+    const frontmatter = pruneUndefined({
+      id: metadata.id,
+      name: metadata.name,
+      version: metadata.version !== 1 ? metadata.version : undefined,
+      entry: config.entryStepId ?? undefined,
+      output,
+      conversation_processing: config.conversationProcessing ?? undefined,
+      versions: config.versions?.length ? config.versions : undefined,
+      stations: stations.length ? stations : undefined,
+    });
+
+    return serializePortableMarkdown(frontmatter, metadata.description.trim());
   },
 };

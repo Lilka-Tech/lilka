@@ -20,16 +20,13 @@ import { PortableDatabaseHistoryProjector } from './history/portable-database-hi
 import { PortableHistoryBundleService } from './history/portable-history-bundle.service';
 import { PortableHistoryProjectionService } from './history/portable-history-projection.service';
 import { PortableHistorySanitizer } from './history/portable-history-sanitizer.service';
-import { PortableJournalService } from './history/portable-journal.service';
 import { HarnessHistoryFileController } from './inbound/controllers/harness-history-file.controller';
 import { HarnessRouter } from './inbound/routers/harness.router';
 import { PortableFilesystem } from './portable/portable-filesystem.service';
-import { PortableManifestStore } from './portable/portable-manifest.store';
 import { PortableRootResolver } from './portable/portable-root-resolver.service';
 import { PortableSyncStateService } from './portable/portable-sync-state.service';
 import { PortableConfigurationImportService } from './portable-resources/portable-configuration-import.service';
 import { PortableConfigurationProjectionService } from './portable-resources/portable-configuration-projection.service';
-import { PortableConfigurationReconciliationService } from './portable-resources/portable-configuration-reconciliation.service';
 import { PortableConfigurationStore } from './portable-resources/portable-configuration-store.service';
 
 @Module({
@@ -48,8 +45,6 @@ import { PortableConfigurationStore } from './portable-resources/portable-config
     PortableConfigurationStore,
     PortableConfigurationProjectionService,
     PortableConfigurationImportService,
-    PortableConfigurationReconciliationService,
-    PortableManifestStore,
     PortableSyncStateService,
     HarnessLocationResolver,
     HarnessCheckpointService,
@@ -60,7 +55,6 @@ import { PortableConfigurationStore } from './portable-resources/portable-config
     PortableHistorySanitizer,
     PortableDatabaseHistoryProjector,
     PortableDatabaseHistoryImporter,
-    PortableJournalService,
     PortableHistoryProjectionService,
     PortableHistoryBundleService,
     ExternalRulesImportService,

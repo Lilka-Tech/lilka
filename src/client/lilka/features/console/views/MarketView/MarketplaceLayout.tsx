@@ -21,7 +21,14 @@ import { MarketplacePreviewDialog } from './MarketplacePreviewDialog';
 import { MarketplacePublishDialog } from './MarketplacePublishDialog';
 import { dispatchMarketInstall } from './marketInstall.handler';
 import { countMarketplaceTypes, marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel, MARKETPLACE_TYPES } from './marketplaceTypes';
-import { filterMarketItemsBySearch, filterMarketItemsByTab, marketplaceArtifactKey, sortMarketItems, toGitMarketplaceItems } from './marketView.mappers';
+import {
+  filterMarketItemsBySearch,
+  filterMarketItemsByTab,
+  marketplaceArtifactKey,
+  sortMarketItems,
+  toGitMarketplaceItems,
+  toOfficialHookPackItems,
+} from './marketView.mappers';
 import {
   beginLoginGatedPurchase,
   clearPendingMarketplaceInstall,
@@ -82,13 +89,20 @@ function categoryLabel(category: MarketCategory): string {
   return found?.label ?? 'Marketplace';
 }
 
+function isMarketCategory(value: string | null | undefined): value is MarketCategory {
+  return Boolean(value && MARKET_CATEGORIES.some((item) => item.id === value));
+}
+
 // --- Main layout component ---
 
-export function MarketplaceLayout() {
+export function MarketplaceLayout({ initialCategory }: { initialCategory?: string } = {}) {
   const { getAccessToken, isAuthenticated, isMockAuth } = useAuth();
   const navigate = useNavigate();
   const workspaceRef = useRef<HTMLDivElement>(null);
-  const [category, setCategory] = useState<MarketCategory>('discover');
+  const [category, setCategory] = useState<MarketCategory>(() => (isMarketCategory(initialCategory) ? initialCategory : 'discover'));
+  useEffect(() => {
+    if (isMarketCategory(initialCategory)) setCategory(initialCategory);
+  }, [initialCategory]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sort, setSort] = useState<MarketSortId>('recent');
   const [search, setSearch] = useState('');
@@ -186,6 +200,9 @@ export function MarketplaceLayout() {
   const installGitPlugin = trpc.marketplaceCatalogRouter.installGitPlugin.useMutation();
   const installDotAgentsHook = trpc.hookConfigurationRouter.writeDotAgentsHook.useMutation();
   const installHookBundle = trpc.hookConfigurationRouter.installHookBundle.useMutation();
+  const installOfficialHookPack = trpc.hookConfigurationRouter.installOfficialHookPack.useMutation();
+  const deleteOfficialHookPack = trpc.hookConfigurationRouter.deleteDotAgentsHookPack.useMutation();
+  const officialHookPacksQuery = trpc.hookConfigurationRouter.listOfficialHookPacks.useQuery({ projectId: null }, { staleTime: 30_000 });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
   const [hookInstallAgent, setHookInstallAgent] = useState('');
   const installationsQuery = trpc.marketplaceCatalogRouter.listMarketplaceInstallations.useQuery(undefined, { staleTime: 30_000 });
@@ -261,11 +278,11 @@ export function MarketplaceLayout() {
     },
   });
 
-  const importPackage = trpc.agencyRouter.importMarketplacePackage.useMutation({
+  const importPackage = trpc.lineRouter.importMarketplacePackage.useMutation({
     onSuccess: (result) => {
       setInstallationNotice(result.migration ?? null);
       void utils.agentRouter.queryAgents.invalidate();
-      void utils.agencyRouter.queryAgencies.invalidate();
+      void utils.lineRouter.queryLines.invalidate();
       setInstallError(null);
       setPreviewItem(null);
     },
@@ -418,10 +435,13 @@ export function MarketplaceLayout() {
     installationsQuery.data,
   ]);
 
+  const officialHookPackItems = useMemo(() => toOfficialHookPackItems(officialHookPacksQuery.data ?? []), [officialHookPacksQuery.data]);
+
   const items: MarketItem[] = useMemo(() => {
     const allItems = sortMarketItems(
       filterMarketItemsByTab(
         [
+          ...officialHookPackItems,
           ...toGitMarketplaceItems(catalogQuery.data ?? [], localInstallState),
           ...paidItems.map((item) => ({
             ...item,
@@ -451,7 +471,7 @@ export function MarketplaceLayout() {
     const searched = filterMarketItemsBySearch(allItems, search);
     if (category === 'installed') return searched.filter((i) => i.installed || i.active);
     return searched;
-  }, [catalogQuery.data, category, filter, localInstallState, paidItems, search, sort]);
+  }, [catalogQuery.data, category, filter, localInstallState, officialHookPackItems, paidItems, search, sort]);
 
   const selectedItem = useMemo(() => {
     const item = items.find((candidate) => candidate.id === selectedId) ?? null;
@@ -521,6 +541,7 @@ export function MarketplaceLayout() {
 
   const categoryCounts = useMemo(() => {
     const allItems = [
+      ...officialHookPackItems,
       ...toGitMarketplaceItems(catalogQuery.data ?? [], localInstallState),
 
       ...paidItems.map((item) => ({
@@ -544,7 +565,7 @@ export function MarketplaceLayout() {
     ];
 
     return countMarketplaceTypes(allItems);
-  }, [catalogQuery.data, localInstallState, paidItems]);
+  }, [catalogQuery.data, localInstallState, officialHookPackItems, paidItems]);
 
   const categoriesWithCounts = useMemo(
     () =>
@@ -574,7 +595,7 @@ export function MarketplaceLayout() {
         marketItem.type === 'toolPack' ||
         marketItem.type === 'plugin' ||
         marketItem.type === 'hook') &&
-      (marketItem.marketplaceCatalogId || marketItem.paidListingVersionId || marketItem.officialPackSlug)
+      (marketItem.marketplaceCatalogId || marketItem.paidListingVersionId || marketItem.officialPackSlug || marketItem.officialHookPackSlug)
     ) {
       setPendingInstallItem(marketItem);
       return;
@@ -657,6 +678,7 @@ export function MarketplaceLayout() {
       installGitPlugin: (input) => installGitPlugin.mutateAsync(input),
       installDotAgentsHook: (input) => installDotAgentsHook.mutateAsync(input),
       installHookBundle: (input) => installHookBundle.mutateAsync(input),
+      installOfficialHookPack: (input) => installOfficialHookPack.mutateAsync(input),
       agentName: hookInstallAgent || undefined,
       installOfficialPack: (input) => installOfficialPack.mutateAsync(input),
       saveTool: (input) => saveMarketplaceTool.mutateAsync(input as never),
@@ -666,6 +688,7 @@ export function MarketplaceLayout() {
       .then(async (result) => {
         if (
           !marketItem.officialPackSlug &&
+          !marketItem.officialHookPackSlug &&
           marketItem.marketplaceCatalogId &&
           marketItem.marketplaceCatalogVersion &&
           marketItem.type !== 'agent' &&
@@ -687,7 +710,7 @@ export function MarketplaceLayout() {
         if (marketItem.type === 'skill') void utils.skillRouter.querySkills.invalidate();
         if (marketItem.type === 'agent' || marketItem.type === 'agency') {
           void utils.agentRouter.queryAgents.invalidate();
-          void utils.agencyRouter.queryAgencies.invalidate();
+          void utils.lineRouter.queryLines.invalidate();
           void utils.projectRouter.queryProjects.invalidate();
         }
         if (marketItem.type === 'tool' || marketItem.type === 'toolPack') {
@@ -698,7 +721,11 @@ export function MarketplaceLayout() {
           void utils.toolGroupRouter.queryToolGroups.invalidate();
         }
         if (marketItem.type === 'plugin') void utils.pluginRouter.listPlugins.invalidate();
-        if (marketItem.type === 'hook' && projectId) void utils.hookConfigurationRouter.listDotAgentsHookFiles.invalidate({ projectId });
+        if (marketItem.type === 'hook') {
+          void utils.hookConfigurationRouter.listOfficialHookPacks.invalidate();
+          void utils.hookConfigurationRouter.listDotAgentsHookPacks.invalidate();
+          if (projectId) void utils.hookConfigurationRouter.listDotAgentsHookFiles.invalidate({ projectId });
+        }
       })
       .catch((error) => {
         setInstallError(error instanceof Error ? error.message : uiText('console.failed.to.install.the.marketplace.item.538231'));
@@ -728,9 +755,11 @@ export function MarketplaceLayout() {
       else if (target.kind === 'plugin') await removeMarketplacePlugin.mutateAsync({ pluginId: target.pluginId });
       else if (target.kind === 'officialToolPack')
         await uninstallToolPack.mutateAsync({ packSlug: target.packSlug, scope: target.scope, projectId: target.projectId ?? null });
+      else if (target.kind === 'officialHookPack')
+        await deleteOfficialHookPack.mutateAsync({ packSlug: target.packSlug, scope: target.scope, projectId: target.projectId ?? null });
       else if (target.kind === 'toolPack') await removeMarketplacePack.mutateAsync({ projectId: target.projectId ?? null, packRef: target.ref, force: false });
       else await removeMarketplaceTool.mutateAsync({ projectId: target.projectId ?? null, toolRef: target.ref, force: false });
-      if (target.kind !== 'officialToolPack' && pendingRemoval?.marketplaceCatalogId) {
+      if (target.kind !== 'officialToolPack' && target.kind !== 'officialHookPack' && pendingRemoval?.marketplaceCatalogId) {
         await forgetInstallation.mutateAsync({
           catalog: 'public',
           artifactType: pendingRemoval.type,
@@ -753,6 +782,8 @@ export function MarketplaceLayout() {
         utils.pluginRouter.listPlugins.invalidate(),
         utils.customToolRouter.list.invalidate(),
         utils.toolRouter.listOfficialPacks.invalidate(),
+        utils.hookConfigurationRouter.listOfficialHookPacks.invalidate(),
+        utils.hookConfigurationRouter.listDotAgentsHookPacks.invalidate(),
         utils.toolRouter.listScopedTools.invalidate(),
         utils.toolRouter.queryTools.invalidate(),
         utils.toolGroupRouter.queryToolGroups.invalidate(),
@@ -803,6 +834,7 @@ export function MarketplaceLayout() {
     saveRemoteSkill.isPending ||
     installCatalogSkill.isPending ||
     installOfficialPack.isPending ||
+    installOfficialHookPack.isPending ||
     importPackage.isPending;
 
   return (
@@ -887,9 +919,18 @@ export function MarketplaceLayout() {
             description={uiText('console.select.the.project.where.you.want.to.install.df7aa7', { value0: pendingInstallItem.title })}
             allowGlobal={
               !pendingInstallItem.paidListingVersionId &&
-              (pendingInstallItem.type === 'tool' || pendingInstallItem.type === 'toolPack' || pendingInstallItem.type === 'plugin')
+              (pendingInstallItem.type === 'tool' ||
+                pendingInstallItem.type === 'toolPack' ||
+                pendingInstallItem.type === 'plugin' ||
+                Boolean(pendingInstallItem.officialHookPackSlug))
             }
-            globalLabel={pendingInstallItem.type === 'plugin' ? 'Global (~/.agents/plugins)' : 'Global (~/.agents/tools)'}
+            globalLabel={
+              pendingInstallItem.type === 'plugin'
+                ? 'Global (~/.agents/plugins)'
+                : pendingInstallItem.type === 'hook'
+                  ? 'Global (~/.agents/hooks)'
+                  : 'Global (~/.agents/tools)'
+            }
             globalDescription="Disponível em todos os projetos, editável diretamente em ~/.agents/"
             onSelectGlobal={handleProjectPickerSelectGlobal}
             onSelect={handleProjectPickerSelect}
@@ -930,6 +971,7 @@ export function MarketplaceLayout() {
             removeMarketplaceTool.isPending ||
             removeMarketplacePack.isPending ||
             uninstallToolPack.isPending ||
+            deleteOfficialHookPack.isPending ||
             removeMarketplacePlugin.isPending ||
             removeMarketplaceTheme.isPending ||
             removeMarketplaceIcon.isPending

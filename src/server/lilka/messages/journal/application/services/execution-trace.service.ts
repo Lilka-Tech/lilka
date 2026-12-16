@@ -187,6 +187,95 @@ export class ExecutionTraceService {
     return this.captureContextSnapshot(trace, { spanId: input.spanId, modelCallId: input.modelCallId, context: input.context });
   }
 
+  /**
+   * Enriches an existing context snapshot with the exact HTTP JSON request payload
+   * sent over the wire to the LLM provider for each SDK round-trip step, upgrading
+   * `transportCaptureLevel` to `exact_transport`.
+   */
+  async attachProviderTransportRequest(
+    traceId: string,
+    input: { modelCallId?: string | null; stepIndex: number; requestBody: unknown; capturedAt?: string },
+  ): Promise<boolean> {
+    if (!traceId || input.requestBody === undefined || input.requestBody === null) return false;
+    const where = input.modelCallId ? { traceId, modelCallId: input.modelCallId } : { traceId };
+    const snapshot = await this.snapshots.findOne({ where, order: { createdAt: 'DESC' } });
+    if (!snapshot) return false;
+
+    const sanitizedBody = this.redaction.sanitizeExactRecord(input.requestBody);
+    const compactedBody = this.compactSnapshotValue(sanitizedBody) ?? sanitizedBody;
+    const bodyJson = JSON.stringify(compactedBody);
+    const providerRequestDigest = createHash('sha256').update(bodyJson).digest('hex');
+
+    let baseContext: Record<string, unknown> = {};
+    if (snapshot.context && typeof snapshot.context === 'object' && !Array.isArray(snapshot.context)) {
+      baseContext = { ...snapshot.context };
+    } else if (snapshot.bodyDigest && this.snapshotBodies) {
+      const storedBody = await this.snapshotBodies.findOne({ where: { digest: snapshot.bodyDigest } });
+      if (storedBody?.content) {
+        try {
+          const parsed = JSON.parse(storedBody.content);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            baseContext = parsed as Record<string, unknown>;
+          }
+        } catch {
+          baseContext = {};
+        }
+      }
+    }
+
+    const existingSteps = Array.isArray(baseContext.providerRequestSteps)
+      ? (baseContext.providerRequestSteps as Array<{ stepIndex: number; capturedAt?: string; body: unknown }>).filter(
+          (entry) => entry && typeof entry.stepIndex === 'number' && entry.stepIndex !== input.stepIndex,
+        )
+      : [];
+    const nextSteps = [
+      ...existingSteps,
+      {
+        stepIndex: input.stepIndex,
+        capturedAt: input.capturedAt ?? new Date().toISOString(),
+        body: compactedBody,
+      },
+    ].sort((a, b) => a.stepIndex - b.stepIndex);
+
+    const nextContext: Record<string, unknown> = {
+      ...baseContext,
+      exactProviderRequest: nextSteps[0]?.body ?? compactedBody,
+      providerRequestSteps: nextSteps,
+    };
+
+    const serialized = JSON.stringify(nextContext);
+    const byteLength = Buffer.byteLength(serialized, 'utf8');
+    const bodyDigest = byteLength > 128 * 1024 && this.snapshotBodies ? createHash('sha256').update(serialized).digest('hex') : null;
+    const snapshotBodies = this.snapshotBodies;
+
+    if (this.snapshots.manager) {
+      await runSerializedManagerTransaction(this.snapshots.manager, async (manager) => {
+        if (bodyDigest && snapshotBodies) {
+          await manager.getRepository(ContextSnapshotBodyEntity).upsert({ digest: bodyDigest, byteLength, content: serialized }, ['digest']);
+        }
+        await manager.getRepository(ContextSnapshotEntity).update(snapshot.id, {
+          transportCaptureLevel: 'exact_transport',
+          providerRequestDigest,
+          context: (bodyDigest ? null : nextContext) as never,
+          bodyDigest,
+          byteLength,
+        });
+      });
+    } else {
+      if (bodyDigest && snapshotBodies) {
+        await snapshotBodies.upsert({ digest: bodyDigest, byteLength, content: serialized }, ['digest']);
+      }
+      await this.snapshots.update(snapshot.id, {
+        transportCaptureLevel: 'exact_transport',
+        providerRequestDigest,
+        context: (bodyDigest ? null : nextContext) as never,
+        bodyDigest,
+        byteLength,
+      });
+    }
+    return true;
+  }
+
   private async captureContextSnapshot(
     trace: ExecutionTraceEntity,
     input: { taskId?: string | null; stepId?: string | null; spanId?: string | null; modelCallId?: string | null; context: unknown },

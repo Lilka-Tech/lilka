@@ -12,10 +12,14 @@ import type { UUID } from '@/server/shared/types/uuid';
 type RuntimeModel = {
   id: string;
   name: string;
-  interactionKind?: 'generative' | 'choice' | null;
+  interactionKind?: 'generative' | 'choice' | 'embedding' | 'transcription' | null;
   provider?: { id?: string; name?: string | null } | null;
 };
-type Provider = { id: string; name: string; credentials?: { id: string; name: string; configured: boolean }[] };
+type Provider = {
+  id: string;
+  name: string;
+  credentials?: { id: string; name: string; configured: boolean }[];
+};
 
 function initialSelection(agent: AgentResponse): ExecutionBackendEntry | undefined {
   return (
@@ -24,8 +28,21 @@ function initialSelection(agent: AgentResponse): ExecutionBackendEntry | undefin
   );
 }
 
-export function AgentRuntimeSection({ agent, projectId, embedded }: { agent: AgentResponse; projectId: string; embedded?: boolean }) {
-  const runtime = trpc.agentRouter.queryAgentEffectiveRuntime.useQuery({ agentId: agent.id, projectId }, { enabled: Boolean(agent.id && projectId) });
+export function AgentRuntimeSection({
+  agent,
+  projectId,
+  embedded,
+  onSaved,
+}: {
+  agent: AgentResponse;
+  projectId?: string;
+  embedded?: boolean;
+  onSaved?: () => void;
+}) {
+  const runtime = trpc.agentRouter.queryAgentEffectiveRuntime.useQuery(
+    { agentId: agent.id, projectId: projectId ?? '' },
+    { enabled: Boolean(agent.id && projectId) },
+  );
   const modelsQuery = trpc.modelRouter.queryModels.useQuery();
   const providersQuery = trpc.providerRouter.queryProviders.useQuery();
   const freeSetupQuery = trpc.freeSetupRouter.describeFreeSetup.useQuery();
@@ -71,8 +88,12 @@ export function AgentRuntimeSection({ agent, projectId, embedded }: { agent: Age
       await save.mutateAsync({ id: agent.id, executionSequence: [next] });
       setLegacySequence(false);
       setError('');
-      await utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
-      await runtime.refetch();
+      if (projectId) {
+        await utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
+        await runtime.refetch();
+      }
+      await utils.agentRouter.queryAgents.invalidate();
+      onSaved?.();
     } catch (cause) {
       setSelection(previous);
       setError(cause instanceof Error ? cause.message : uiText('agentRuntime.saveModelFailed'));
@@ -127,7 +148,9 @@ export function AgentRuntimeSection({ agent, projectId, embedded }: { agent: Age
                   type="search"
                   className="lk-model-picker__search"
                   aria-label={uiText('agentRuntime.models.filterAria')}
-                  placeholder={uiText('agentRuntime.models.searchPlaceholder', { count: models.length })}
+                  placeholder={uiText('agentRuntime.models.searchPlaceholder', {
+                    count: models.length,
+                  })}
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />
@@ -143,7 +166,12 @@ export function AgentRuntimeSection({ agent, projectId, embedded }: { agent: Age
                               className="lk-model-picker__option"
                               disabled={save.isPending}
                               aria-pressed={selection?.type === 'model' && selection.id === model.id}
-                              onClick={() => void select({ type: 'model', id: model.id as UUID })}
+                              onClick={() =>
+                                void select({
+                                  type: 'model',
+                                  id: model.id as UUID,
+                                })
+                              }
                             >
                               <span className="lk-model-picker__option-name">{model.name}</span>
                             </button>
@@ -165,7 +193,11 @@ export function AgentRuntimeSection({ agent, projectId, embedded }: { agent: Age
                   value={selection?.credentialId ?? ''}
                   disabled={save.isPending}
                   onChange={(event) =>
-                    void select({ type: 'model', id: selectedModel.id as UUID, ...(event.target.value ? { credentialId: event.target.value as UUID } : {}) })
+                    void select({
+                      type: 'model',
+                      id: selectedModel.id as UUID,
+                      ...(event.target.value ? { credentialId: event.target.value as UUID } : {}),
+                    })
                   }
                 >
                   <option value="">{uiText('agentRuntime.singleModel.primaryCredential')}</option>

@@ -12,7 +12,6 @@ import {
   parseMemoryPolicyConfig,
   serializeMemoryPolicyConfig,
 } from '@/server/shared/dotagents/dotagents-memory.schema';
-import { readProjectSubprojects } from '@/server/shared/dotagents/dotagents-project-config.schema';
 import { DOTAGENTS_DIR } from '@/server/shared/dotagents/dotagents-slug';
 import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
 
@@ -40,13 +39,13 @@ export class DotAgentsMemoryScopeService {
   }
 
   /** Technical precedence: subproject, project, user. */
-  async rootsForProject(project: Pick<ProjectEntity, 'localFolderPath' | 'harnessRepositoryPath'>): Promise<DotAgentsMemoryRoot[]> {
+  async rootsForProject(project: Pick<ProjectEntity, 'localFolderPath' | 'harnessRepositoryPath' | 'subprojects'>): Promise<DotAgentsMemoryRoot[]> {
     // nestjs-doctor-ignore-next-line architecture/no-manual-instantiation
     const resolved = await new PortableRootResolver().resolveForProject(project);
     const roots: DotAgentsMemoryRoot[] = [];
     const workspace = project.localFolderPath?.trim();
     if (workspace && isAbsolute(workspace)) {
-      for (const subproject of await readProjectSubprojects(resolved.root).catch(() => [])) {
+      for (const subproject of project.subprojects ?? []) {
         const candidate = resolve(workspace, subproject.path);
         const relativePath = relative(resolve(workspace), candidate);
         if (!relativePath || relativePath.startsWith('..') || isAbsolute(relativePath)) continue;

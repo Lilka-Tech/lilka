@@ -83,7 +83,7 @@ it('marks the shell is-reduced so micro-interactions are disabled when reduced-m
   const shell = view.container.querySelector('.site-shell.landing');
   expect(shell?.classList.contains('is-reduced')).toBe(true);
   // Content and CTA still present (only motion is gated, not content).
-  const { landingCopy } = await import('@/client/website/copy/landing.en');
+  const { landingCopy } = await import('@/client/website/copy/landing.pt');
   expect(view.container.querySelector('.landing-cta-interactive')?.textContent).toBe(landingCopy.download.button);
   await view.unmount();
 });

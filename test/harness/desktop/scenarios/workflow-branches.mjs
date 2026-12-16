@@ -37,15 +37,15 @@ export async function seedWorkflowBranches(args) {
     fallbackModelIds: [],
     fallbackAcpProviderIds: [],
   });
-  const right = await client.stepRouter.createStep.mutate({
+  const right = await client.stationRouter.createStation.mutate({
     agencyId: seeded.agencyId,
     agentId: agent.id,
     name: 'Fixture right branch',
     stepKind: 'normal',
     maxRetries: 1,
   });
-  await client.stepRouter.updateStep.mutate({ id: seeded.firstStepId, allowedNextStepIds: [seeded.secondStepId, right.id] });
-  await client.stepRouter.updateStep.mutate({ id: right.id, allowedNextStepIds: [seeded.finalStepId] });
+  await client.stationRouter.updateStation.mutate({ id: seeded.firstStepId, allowedNextStepIds: [seeded.secondStepId, right.id] });
+  await client.stationRouter.updateStation.mutate({ id: right.id, allowedNextStepIds: [seeded.finalStepId] });
   return { ...seeded, rightStepId: right.id };
 }
 export function workflowBranchScript(ids) {

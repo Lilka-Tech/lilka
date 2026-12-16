@@ -4,7 +4,7 @@ import type { MiddlewareOptions, MiddlewareResponse, TRPCMiddleware } from 'nest
 import { DataSource } from 'typeorm';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
-const PROJECT_READ_ROUTERS = new Set(['agentRouter', 'agencyRouter', 'stepRouter', 'conversationRouter', 'projectRouter']);
+const PROJECT_READ_ROUTERS = new Set(['agentRouter', 'lineRouter', 'stationRouter', 'conversationRouter', 'projectRouter']);
 const PROJECT_READ_PATHS = new Set([
   'skillRouter.querySkills',
   'skillRouter.querySkillById',

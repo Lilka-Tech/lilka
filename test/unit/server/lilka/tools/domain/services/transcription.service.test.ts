@@ -1,9 +1,25 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { join } from 'node:path';
 import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 
 const mockLogger = { debug: mock(() => {}), error: mock(() => {}), info: mock(() => {}), warn: mock(() => {}) } as any;
+
+const WHISPER_TINY_MODEL_ID = '11111111-1111-4111-8111-111111111111';
+const mockWhisperDataSource = {
+  getRepository: () => ({
+    findOne: async ({ where }: { where: { id: string } }) =>
+      where.id === WHISPER_TINY_MODEL_ID
+        ? {
+            id: WHISPER_TINY_MODEL_ID,
+            name: 'tiny',
+            interactionKind: 'transcription',
+            provider: { id: '22222222-2222-4222-8222-222222222222', name: ProviderName.WHISPER_LOCAL },
+          }
+        : null,
+  }),
+} as any;
 
 const ASSETS_DIR = join(import.meta.dir, '../../../../../../assets');
 const AUDIO_PATH = join(ASSETS_DIR, 'audio-teste.ogg');
@@ -24,10 +40,15 @@ describe('TranscriptionService — transcribeAudio (real ffmpeg + whisper)', () 
     await expect(unavailable.getConfiguration()).rejects.toThrow('preferences are temporarily unavailable');
     await expect(unavailable.transcribeAudio({ path: AUDIO_PATH })).rejects.toThrow('preferences are temporarily unavailable');
   });
-  it('uses the Console Whisper model and language when the call omits overrides', async () => {
-    const configured = new TranscriptionService(new FileValidationService(mockLogger), {
-      execute: async () => ({ transcriptionWhisperModel: 'tiny', transcriptionLanguage: 'pt' }),
-    } as any);
+  it('uses the catalog Whisper model and language when the call omits overrides', async () => {
+    const configured = new TranscriptionService(
+      new FileValidationService(mockLogger),
+      {
+        execute: async () => ({ transcriptionModelId: WHISPER_TINY_MODEL_ID, transcriptionLanguage: 'pt' }),
+      } as any,
+      undefined,
+      mockWhisperDataSource,
+    );
     const result = await configured.transcribeAudio({ path: AUDIO_PATH });
 
     expect(result.model).toBe('tiny');
@@ -36,10 +57,15 @@ describe('TranscriptionService — transcribeAudio (real ffmpeg + whisper)', () 
   }, 60_000);
 
   it('normalizes a configured BCP-47 region before passing the language to real Whisper', async () => {
-    const configured = new TranscriptionService(new FileValidationService(mockLogger), {
-      execute: async () => ({ transcriptionWhisperModel: 'tiny', transcriptionLanguage: 'pt-BR' }),
-    } as any);
-    expect(await configured.getConfiguration()).toEqual({ model: 'tiny', language: 'pt' });
+    const configured = new TranscriptionService(
+      new FileValidationService(mockLogger),
+      {
+        execute: async () => ({ transcriptionModelId: WHISPER_TINY_MODEL_ID, transcriptionLanguage: 'pt-BR' }),
+      } as any,
+      undefined,
+      mockWhisperDataSource,
+    );
+    expect(await configured.getConfiguration()).toEqual({ backend: 'whisper-local', model: 'tiny', language: 'pt' });
     const result = await configured.transcribeAudio({ path: AUDIO_PATH });
     expect(result.language).toBe('pt');
     expect(result.transcript.trim().length).toBeGreaterThan(0);

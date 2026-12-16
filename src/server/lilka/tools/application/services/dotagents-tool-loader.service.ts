@@ -1,58 +1,25 @@
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents';
+import { DotAgentsRuntimeContextFactory } from '@/server/lilka/models/application/services/dotagents-runtime-context.factory';
+import { RemoteGitBranchService } from '@/server/lilka/projects/remote-branches/domain/services/remote-git-branch.service';
+import { DotAgentsSdkSyncService, importDotAgentsModule, registerDotAgentsModuleResolver } from '@/server/shared/dotagents';
 import { isAsyncGeneratorFunction } from '@/server/shared/helpers/async-iterable.helper';
+import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
+import { type AnyDefinedTool, type DotAgentsContext, isDefinedTool, isDefinedToolPack } from '@/shared/dotagents-sdk';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
 import type { ToolDefinition, ToolExecutionScope } from '../../domain/types/tool.types';
 import { DotAgentsCapabilityService } from './dotagents-capability.service';
 import { DotAgentsScriptRunnerService } from './dotagents-script-runner.service';
-import { DotAgentsToolFilesService } from './dotagents-tool-files.service';
-
-type ScriptExecutor = {
-  type?: string;
-  entrypoint?: string;
-  timeoutMs?: number;
-  timeout_ms?: number;
-  env?: unknown;
-  capabilities?: unknown;
-  direct?: boolean;
-};
-
-type DotAgentsDefinition = {
-  kind?: string;
-  name?: string;
-  description?: string;
-  pack?: string;
-  group?: string;
-  read_only?: boolean;
-  parameters?: Record<string, unknown>;
-  input_schema?: Record<string, unknown>;
-  executor?: ScriptExecutor;
-};
-
-type ScopedScriptTool = {
-  slug: string;
-  packSlug: string | null;
-  scope: string;
-  scopeRoot: string;
-  definition: Record<string, unknown>;
-  sourceFiles?: Record<string, string>;
-};
-
-const definitionOf = (tool: ScopedScriptTool): DotAgentsDefinition => tool.definition as DotAgentsDefinition;
-const nameOf = (tool: ScopedScriptTool): string => String(definitionOf(tool).name ?? tool.slug);
-const isScriptTool = (tool: ScopedScriptTool): boolean => definitionOf(tool).kind === 'script';
-const groupOf = (tool: ScopedScriptTool, definition: DotAgentsDefinition): string =>
-  String(definition.pack ?? definition.group ?? tool.packSlug ?? 'custom_tools');
-const schemaOf = (definition: DotAgentsDefinition): ToolDefinition['parametersSchema'] =>
-  (definition.parameters ?? definition.input_schema ?? { type: 'object', properties: {} }) as ToolDefinition['parametersSchema'];
+import { DotAgentsToolFilesService, type ScopedDotAgentsTool } from './dotagents-tool-files.service';
 
 /**
- * Registers user-scope DotAgents script tools (`kind: script`) into the runtime
- * registry, so `.agents/tools/*.ts` are real callable tools. A native tool with
- * the same name wins until its pack is migrated.
+ * Registers TS-first DotAgents tools (`defineTool(...)` / `defineToolPack(...)`)
+ * into the runtime registry and loads project-linked tools on demand.
+ *
+ * Every tool receives the exact same agnostic `DotAgentsContext` (required
+ * `model`, optional `supportModel`, optional `decisions`, uniform `actor`,
+ * `workspace`, `session`, and narrowed `host` capabilities), whether called by
+ * a primary agent or a nested subagent, in-process or in an isolated sandbox.
  */
 @Injectable()
 export class DotAgentsToolLoaderService {
@@ -62,147 +29,215 @@ export class DotAgentsToolLoaderService {
     private readonly runner: DotAgentsScriptRunnerService,
     private readonly registry: ToolRegistryContract,
     private readonly capabilities: DotAgentsCapabilityService,
+    @Optional() private readonly contextFactory?: DotAgentsRuntimeContextFactory,
+    @Optional() private readonly sdkSync?: DotAgentsSdkSyncService,
+    @Optional() private readonly remoteGitBranches?: RemoteGitBranchService,
   ) {}
 
   async loadUserScriptTools(): Promise<{ loaded: string[]; skipped: string[] }> {
+    await this.sdkSync?.syncUserSdk();
+    registerDotAgentsModuleResolver();
+
     const loaded: string[] = [];
     const skipped: string[] = [];
-    for (const tool of await this.listTools()) {
-      if (!isScriptTool(tool)) continue;
-      const name = nameOf(tool);
-      const definition = await this.toToolDefinition(tool);
-      if (!definition || this.registry.get(name)) {
-        skipped.push(name);
+    const catalog = await this.files.listGlobalCatalog().catch((error: unknown) => {
+      this.logger.warn(`Could not read global DotAgents tools: ${error instanceof Error ? error.message : String(error)}`);
+      return { tools: [], packs: [] };
+    });
+
+    for (const item of catalog.tools) {
+      const definition = await this.toToolDefinition(item);
+      if (!definition || this.registry.get(definition.name)) {
+        skipped.push(definition?.name ?? item.slug);
         continue;
       }
-      this.registry.register(name, definition);
-      loaded.push(name);
+      this.registry.register(definition.name, definition);
+      loaded.push(definition.name);
     }
-    if (loaded.length > 0) this.logger.info(`Loaded DotAgents script tools: ${loaded.join(', ')}`);
+    if (loaded.length > 0) this.logger.info(`Loaded DotAgents TS tools: ${loaded.join(', ')}`);
     return { loaded, skipped };
   }
 
-  private async listTools(): Promise<ScopedScriptTool[]> {
-    try {
-      return (await this.files.list(null)).tools;
-    } catch (error) {
-      this.logger.warn(`Could not read DotAgents tools: ${error instanceof Error ? error.message : String(error)}`);
-      return [];
-    }
-  }
-
-  private async toToolDefinition(tool: ScopedScriptTool): Promise<ToolDefinition | null> {
-    const definition = definitionOf(tool);
-    const entrypoint = definition.executor?.entrypoint;
-    if (!entrypoint) {
-      this.logger.warn(`DotAgents tool ${nameOf(tool)} has no entrypoint; keeping its YAML only`);
-      return null;
-    }
-    const base = {
-      name: nameOf(tool),
-      description: definition.description ?? nameOf(tool),
-      group: groupOf(tool, definition),
-      parametersSchema: schemaOf(definition),
-      readOnly: definition.read_only,
-      dotAgentsManaged: true,
-      ...(definition.executor?.direct === true ? { directExpose: true } : {}),
-    };
-    if (definition.executor?.type === 'bridge') {
-      const bridge = await this.bridgeModule(tool, entrypoint);
-      return { ...base, execute: bridge.execute, ...(bridge.toModelOutput ? { toModelOutput: bridge.toModelOutput } : {}) };
-    }
-    const files = tool.sourceFiles;
-    if (!files?.[entrypoint]) {
-      this.logger.warn(`DotAgents tool ${nameOf(tool)} has no entrypoint source; keeping its YAML only`);
-      return null;
-    }
-    return { ...base, execute: this.executorFor(tool, entrypoint, files) };
-  }
-
   /**
-   * Bridge tools run in-process against the declared capability surface. The
-   * TS file receives `(input, context)` where `context.lilka` exposes only the
-   * capabilities listed in the YAML executor.
+   * Loads all tools explicitly linked or authored inside `{project}/.agents/tools/`.
+   * Project-scoped agents resolve their tools from this set.
    */
-  private async bridgeModule(
-    tool: ScopedScriptTool,
-    entrypoint: string,
-  ): Promise<{ execute: NonNullable<ToolDefinition['execute']>; toModelOutput?: NonNullable<ToolDefinition['toModelOutput']> }> {
-    const path = join(tool.scopeRoot, DOTAGENTS_LAYOUT.toolsDir, tool.packSlug ?? '', entrypoint);
-    const module = (await import(pathToFileURL(path).href)) as { default?: unknown; execute?: unknown; toModelOutput?: unknown };
-    const run = typeof module.default === 'function' ? module.default : typeof module.execute === 'function' ? module.execute : null;
-    if (!run) throw new Error(`DotAgents bridge tool ${nameOf(tool)} must export default or execute`);
-    const declared = definitionOf(tool).executor?.capabilities;
-    const capabilities = Array.isArray(declared) ? declared.filter((entry): entry is string => typeof entry === 'string') : [];
+  async loadProjectToolDefinitions(projectId: string): Promise<Map<string, ToolDefinition>> {
+    registerDotAgentsModuleResolver();
+    const map = new Map<string, ToolDefinition>();
+    const project = await this.files.listProjectTools(projectId).catch((error: unknown) => {
+      this.logger.warn(`Could not read project DotAgents tools (${projectId}): ${error instanceof Error ? error.message : String(error)}`);
+      return { tools: [], packs: [] };
+    });
+
+    for (const item of project.tools) {
+      const definition = await this.toToolDefinition(item);
+      if (definition) map.set(definition.name, definition);
+    }
+    return map;
+  }
+
+  private async toToolDefinition(item: ScopedDotAgentsTool): Promise<ToolDefinition | null> {
+    const mod = await importDotAgentsModule<{ default?: unknown }>(item.absolutePath).catch((error: unknown) => {
+      this.logger.warn(`Failed to import DotAgents tool ${item.relativePath}: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    });
+    if (!mod) return null;
+
+    let tool: AnyDefinedTool | null = null;
+    if (isDefinedTool(mod.default)) {
+      tool = mod.default;
+    } else if (isDefinedToolPack(mod.default)) {
+      tool = mod.default.tools.find((candidate) => candidate.name === item.slug) ?? null;
+    }
+    if (!tool) return null;
+
+    const group = tool.pack ?? item.packSlug ?? 'custom_tools';
+    const base: Omit<ToolDefinition, 'execute'> = {
+      name: tool.name,
+      description: tool.description,
+      group,
+      parametersSchema: tool.parametersJsonSchema as ToolDefinition['parametersSchema'],
+      readOnly: tool.readOnly,
+      dotAgentsManaged: true,
+      ...(tool.directExpose ? { directExpose: true } : {}),
+      ...(tool.toModelOutput ? { toModelOutput: tool.toModelOutput as NonNullable<ToolDefinition['toModelOutput']> } : {}),
+    };
+
+    if (tool.runtime === 'in-process') {
+      return this.wrapInProcess(base, tool, item);
+    }
+    return this.wrapSandbox(base, tool, item);
+  }
+
+  private wrapInProcess(base: Omit<ToolDefinition, 'execute'>, tool: AnyDefinedTool, item: ScopedDotAgentsTool): ToolDefinition {
+    const capabilities = [...tool.capabilities];
+    const streaming = isAsyncGeneratorFunction(tool.execute);
     const execute = (args: unknown, optionsOrSignal?: unknown, scope?: ToolExecutionScope) => {
       const { abortSignal, toolCallId } = normalizeCallOptions(optionsOrSignal);
-      const context = this.contextFor(tool, capabilities, scope, abortSignal, toolCallId);
-      if (isAsyncGeneratorFunction(run)) {
-        const generator = run as (input: unknown, context: unknown) => AsyncGenerator<unknown>;
+      const parsedArgs = tool.input.parse(args ?? {});
+      const ctxPromise = this.buildContext(item, capabilities, scope, abortSignal, toolCallId);
+      if (streaming) {
+        const generator = tool.execute as unknown as (input: unknown, ctx: unknown) => AsyncGenerator<unknown>;
         return (async function* () {
-          yield* generator(args, await context);
+          yield* generator(parsedArgs, await ctxPromise);
         })();
       }
-      return context.then((resolved) => (run as (input: unknown, context: unknown) => unknown)(args, resolved));
+      return ctxPromise.then((ctx) => tool.execute(parsedArgs, ctx as never));
     };
     return {
+      ...base,
+      ...(streaming ? { streaming: true } : {}),
       execute: execute as NonNullable<ToolDefinition['execute']>,
-      ...(isAsyncGeneratorFunction(run) ? { streaming: true } : {}),
-      ...(typeof module.toModelOutput === 'function' ? { toModelOutput: module.toModelOutput as NonNullable<ToolDefinition['toModelOutput']> } : {}),
     };
   }
 
-  private async contextFor(
-    tool: ScopedScriptTool,
+  private wrapSandbox(base: Omit<ToolDefinition, 'execute'>, tool: AnyDefinedTool, item: ScopedDotAgentsTool): ToolDefinition {
+    return {
+      ...base,
+      execute: async (args, optionsOrSignal, scope) => {
+        const { abortSignal, toolCallId } = normalizeCallOptions(optionsOrSignal);
+        const parsedArgs = tool.input.parse(args ?? {});
+        const dotAgentsContext = await this.buildContext(item, [], scope, abortSignal, toolCallId);
+        return this.runner.execute({
+          modulePath: item.absolutePath,
+          args: parsedArgs,
+          dotAgentsContext,
+          timeoutMs: tool.timeoutMs,
+          maxOutputBytes: tool.maxOutputBytes,
+          env: [...tool.env],
+          abortSignal,
+        });
+      },
+    };
+  }
+
+  private async buildContext(
+    item: ScopedDotAgentsTool,
     capabilities: string[],
     scope: ToolExecutionScope | undefined,
     abortSignal?: AbortSignal,
     toolCallId?: string,
-  ): Promise<Record<string, unknown>> {
-    return {
-      projectId: scope?.projectId ?? null,
-      agentId: scope?.agentId ?? null,
-      conversationId: scope?.conversationId ?? null,
-      taskId: scope?.taskId ?? null,
-      memoryPrincipal: scope?.memoryPrincipal ?? null,
-      projectRoot: await this.files.projectWorkspaceRoot(scope?.projectId ?? null),
-      agentsRoot: tool.scopeRoot,
-      ...(abortSignal ? { abortSignal } : {}),
-      ...(toolCallId ? { toolCallId } : {}),
-      lilka: this.capabilities.build(capabilities, scope),
+  ): Promise<DotAgentsContext<Record<string, unknown>>> {
+    const projectRoot = await this.resolveExecutionRoot(scope);
+    const host = capabilities.length > 0 ? this.capabilities.build(capabilities, scope) : {};
+    const actor = scope?.actor ?? {
+      kind: scope?.subagent?.hasParentConversation || (scope?.subagent?.currentDepth ?? 0) > 0 ? ('subagent' as const) : ('agent' as const),
+      id: scope?.agentId ?? 'anonymous',
+      name: scope?.agentName ?? 'agent',
+      depth: scope?.subagent?.currentDepth ?? 0,
+      ...(scope?.subagent?.role ? { role: scope.subagent.role } : {}),
     };
-  }
 
-  private executorFor(tool: ScopedScriptTool, entrypoint: string, files: Record<string, string>): NonNullable<ToolDefinition['execute']> {
-    const executor = definitionOf(tool).executor;
-    const timeoutMs = executor?.timeoutMs ?? executor?.timeout_ms;
-    const env = Array.isArray(executor?.env) ? executor.env.filter((key): key is string => typeof key === 'string') : undefined;
-    return async (args, abortSignal, scope) =>
-      this.runner.execute({
-        files,
-        entrypoint,
-        args,
-        context: {
-          scope: tool.scope,
-          agentsRoot: tool.scopeRoot,
-          projectId: scope?.projectId ?? null,
+    if (!this.contextFactory) {
+      const unavailableModel = {
+        id: 'unavailable',
+        provider: 'unavailable',
+        generateText: async () => {
+          throw new Error('DOTAGENTS_MODEL_UNAVAILABLE');
+        },
+        generateObject: async () => {
+          throw new Error('DOTAGENTS_MODEL_UNAVAILABLE');
+        },
+      };
+      return {
+        actor,
+        workspace: {
+          projectId: scope?.projectId ?? item.projectId ?? null,
+          projectRoot,
+          agentsRoot: item.scopeRoot,
+          globalAgentsRoot: resolveDotAgentsUserRoot(),
+          cwd: projectRoot,
+        },
+        session: {
           conversationId: scope?.conversationId ?? null,
           taskId: scope?.taskId ?? null,
-          memoryPrincipal: scope?.memoryPrincipal ?? null,
-          projectRoot: await this.files.projectWorkspaceRoot(scope?.projectId ?? null),
+          runId: scope?.runId ?? scope?.subagent?.generationRunId ?? null,
+          principal: scope?.memoryPrincipal ?? null,
+          toolCallId,
         },
-        timeoutMs,
-        env,
-        abortSignal,
-      });
+        model: unavailableModel,
+        host: host as Record<string, unknown>,
+        signal: abortSignal,
+        log: {
+          debug: () => {},
+          info: () => {},
+          warn: () => {},
+          error: () => {},
+        },
+      };
+    }
+
+    return this.contextFactory.build({
+      projectId: scope?.projectId ?? item.projectId ?? null,
+      agentId: scope?.agentId ?? null,
+      agentName: scope?.agentName ?? null,
+      conversationId: scope?.conversationId ?? null,
+      taskId: scope?.taskId ?? null,
+      runId: scope?.runId ?? scope?.subagent?.generationRunId ?? null,
+      principal: scope?.memoryPrincipal ?? null,
+      toolCallId,
+      projectRoot,
+      agentsRoot: item.scopeRoot,
+      cwd: projectRoot,
+      signal: abortSignal,
+      activeModel: scope?.activeModel ?? null,
+      supportModel: scope?.supportModel ?? null,
+      actor,
+      host,
+    });
+  }
+
+  private async resolveExecutionRoot(scope: ToolExecutionScope | undefined): Promise<string | null> {
+    const resolvedByScope = await scope?.resolveWorkspaceRoot?.();
+    if (resolvedByScope?.trim()) return resolvedByScope.trim();
+    const remoteCheckout = await this.remoteGitBranches?.resolveActiveCheckoutPath(scope);
+    if (remoteCheckout?.trim()) return remoteCheckout.trim();
+    if (scope?.workspacePath?.trim()) return scope.workspacePath.trim();
+    return this.files.projectWorkspaceRoot(scope?.projectId ?? null);
   }
 }
 
-/**
- * Bridge tools may be called by the SDK directly (second argument is the call
- * options) or through the discovery proxy (second argument is the turn's
- * AbortSignal). Normalize both without widening the tool contract.
- */
 function normalizeCallOptions(value: unknown): { abortSignal?: AbortSignal; toolCallId?: string } {
   if (value instanceof AbortSignal) return { abortSignal: value };
   if (value && typeof value === 'object') {

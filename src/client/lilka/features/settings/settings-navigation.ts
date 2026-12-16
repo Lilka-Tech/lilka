@@ -1,13 +1,36 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 
-export type PersonalSettingsSection = 'account' | 'appearance' | 'notifications';
-export type ProjectsHubView = 'home' | 'projects' | 'notifications' | 'marketplace' | 'console' | 'settings';
+export type PersonalSettingsSection = 'account' | 'lilkagent' | 'appearance' | 'transcription' | 'execution' | 'notifications';
+export type ProjectsHubView = 'home' | 'projects' | 'usage' | 'notifications' | 'marketplace' | 'console' | 'settings';
 
-export const PERSONAL_SETTINGS_SECTIONS: readonly { id: PersonalSettingsSection; label: string; icon: IconName }[] = [
+export const PERSONAL_SETTINGS_SECTIONS: readonly {
+  id: PersonalSettingsSection;
+  label: string;
+  icon: IconName;
+}[] = [
   { id: 'account', label: uiText('components.account.4d0751'), icon: 'User' },
-  { id: 'appearance', label: uiText('settings.appearance.8ecb9f'), icon: 'Settings' },
-  { id: 'notifications', label: uiText('inbox.notifications.e9c967'), icon: 'Bell' },
+  { id: 'lilkagent', label: uiText('settings.lilkagent.nav'), icon: 'Agents' },
+  {
+    id: 'appearance',
+    label: uiText('settings.appearance.8ecb9f'),
+    icon: 'Settings',
+  },
+  {
+    id: 'transcription',
+    label: uiText('console.transcription.cd57aa'),
+    icon: 'Mic',
+  },
+  {
+    id: 'execution',
+    label: uiText('console.execution.52a6ac'),
+    icon: 'Activity',
+  },
+  {
+    id: 'notifications',
+    label: uiText('inbox.notifications.e9c967'),
+    icon: 'Bell',
+  },
 ];
 
 export const DEFAULT_PERSONAL_SETTINGS_SECTION: PersonalSettingsSection = 'account';
@@ -16,7 +39,8 @@ export const isPersonalSettingsSection = (value: string | undefined): value is P
   PERSONAL_SETTINGS_SECTIONS.some((section) => section.id === value);
 
 export const parseProjectsHubView = (value: string | null | undefined): ProjectsHubView => {
-  if (value === 'home' || value === 'settings' || value === 'notifications' || value === 'marketplace' || value === 'console') return value;
+  if (value === 'home' || value === 'usage' || value === 'settings' || value === 'notifications' || value === 'marketplace' || value === 'console')
+    return value;
   return 'projects';
 };
 
@@ -34,9 +58,11 @@ export const projectsHubPath = (view: ProjectsHubView = 'projects', section?: Pe
   const params = new URLSearchParams({ view });
   if (view === 'settings') params.set('section', (section as PersonalSettingsSection) ?? DEFAULT_PERSONAL_SETTINGS_SECTION);
   if (view === 'console' && section) params.set('section', section);
+  if (view === 'usage' && section) params.set('project', section);
+  if (view === 'marketplace' && section) params.set('category', section);
   return `/projects?${params.toString()}`;
 };
 
-/** Keep saved Voice links pointing to the single device transcription surface. */
+/** Keep saved Voice links pointing to Settings › Transcription. */
 export const legacyVoiceSettingsPath = (section: string | null | undefined): string | null =>
-  section === 'voice' ? projectsHubPath('console', 'transcription') : null;
+  section === 'voice' ? personalSettingsPath('transcription') : null;

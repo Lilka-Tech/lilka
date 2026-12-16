@@ -1,6 +1,22 @@
 .shell {
   container-type: inline-size;
 }
+
+.header {
+  padding: 14px 18px;
+  background: color-mix(in oklab, var(--lk-bg) 55%, var(--lk-panel));
+}
+
+.tabsBarWrap {
+  display: flex;
+  align-items: center;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--lk-border);
+  background: color-mix(in oklab, var(--lk-bg) 35%, var(--lk-panel));
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
 @container (max-width: 700px) {
   .body {
     flex-direction: column !important;

@@ -1,13 +1,27 @@
 import { exec, execFile } from 'node:child_process';
+import { isAbsolute, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { Injectable } from '@nestjs/common';
-import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { Injectable, Optional } from '@nestjs/common';
+import type { ToolDefinition, ToolExecutionScope } from '@/server/lilka/tools/domain/types/tool.types';
+import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 
 const execFileAsync = promisify(execFile);
 const execAsync = promisify(exec);
 
 @Injectable()
 export class AstGrepToolsProvider {
+  constructor(@Optional() private readonly fileValidator?: FileValidationService) {}
+
+  private async resolveTarget(userPath: string, scope?: ToolExecutionScope): Promise<{ targetPath: string; workspaceRoot?: string }> {
+    const workspaceRoot = (await scope?.resolveWorkspaceRoot?.()) ?? scope?.workspacePath ?? undefined;
+    const candidate = !workspaceRoot || isAbsolute(userPath) || userPath === '~' || userPath.startsWith('~/') ? userPath : resolve(workspaceRoot, userPath);
+    if (this.fileValidator && workspaceRoot) {
+      const validated = await this.fileValidator.validatePath(candidate, workspaceRoot);
+      return { targetPath: validated, workspaceRoot };
+    }
+    return { targetPath: candidate, workspaceRoot };
+  }
+
   build(): Record<string, ToolDefinition> {
     return {
       ast_grep: {
@@ -22,7 +36,7 @@ export class AstGrepToolsProvider {
           },
           required: ['pattern', 'path'],
         },
-        execute: async ({ pattern, path }: { pattern: string; path: string }) => {
+        execute: async ({ pattern, path }: { pattern: string; path: string }, _abortSignal?: AbortSignal, scope?: ToolExecutionScope) => {
           try {
             await execAsync('which sg');
           } catch (_error) {
@@ -30,7 +44,9 @@ export class AstGrepToolsProvider {
           }
 
           try {
-            const { stdout } = await execFileAsync('sg', ['run', '--pattern', pattern, '--json', path], {
+            const { targetPath, workspaceRoot } = await this.resolveTarget(path, scope);
+            const { stdout } = await execFileAsync('sg', ['run', '--pattern', pattern, '--json', targetPath], {
+              ...(workspaceRoot ? { cwd: workspaceRoot } : {}),
               maxBuffer: 10 * 1024 * 1024,
             });
             return this.formatOutput(stdout);
@@ -57,18 +73,24 @@ export class AstGrepToolsProvider {
           },
           required: ['pattern', 'replacement', 'path'],
         },
-        execute: async ({ pattern, replacement, path, dryRun }: { pattern: string; replacement: string; path: string; dryRun?: boolean }) => {
+        execute: async (
+          { pattern, replacement, path, dryRun }: { pattern: string; replacement: string; path: string; dryRun?: boolean },
+          _abortSignal?: AbortSignal,
+          scope?: ToolExecutionScope,
+        ) => {
           try {
             await execAsync('which sg');
           } catch (_error) {
             return 'Error: ast-grep (sg) is not installed. Please instruct the user to run "brew install ast-grep".';
           }
 
+          const { targetPath, workspaceRoot } = await this.resolveTarget(path, scope);
           const isDryRun = dryRun !== false; // defaults to true
 
           if (isDryRun) {
             try {
-              const { stdout } = await execFileAsync('sg', ['run', '--pattern', pattern, '--rewrite', replacement, '--json', path], {
+              const { stdout } = await execFileAsync('sg', ['run', '--pattern', pattern, '--rewrite', replacement, '--json', targetPath], {
+                ...(workspaceRoot ? { cwd: workspaceRoot } : {}),
                 maxBuffer: 10 * 1024 * 1024,
               });
               const diffPreview = this.formatEditPreview(stdout);
@@ -82,13 +104,16 @@ export class AstGrepToolsProvider {
             }
           } else {
             try {
-              const { stdout } = await execFileAsync('sg', ['run', '--pattern', pattern, '--rewrite', replacement, '--update-all', path], {
+              const { stdout } = await execFileAsync('sg', ['run', '--pattern', pattern, '--rewrite', replacement, '--update-all', targetPath], {
+                ...(workspaceRoot ? { cwd: workspaceRoot } : {}),
                 maxBuffer: 10 * 1024 * 1024,
               });
 
               // Try to generate a diff using git to show what actually changed
               try {
-                const { stdout: diffOutput } = await execAsync(`git diff ${path}`);
+                const { stdout: diffOutput } = await execFileAsync('git', ['diff', '--', targetPath], {
+                  ...(workspaceRoot ? { cwd: workspaceRoot } : {}),
+                });
                 if (diffOutput.trim()) {
                   return diffOutput;
                 }

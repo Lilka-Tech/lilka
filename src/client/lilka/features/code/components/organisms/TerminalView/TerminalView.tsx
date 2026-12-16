@@ -73,9 +73,18 @@ export function TerminalView({ sessionId, active, onExited }: TerminalViewProps)
       fontFamily: 'var(--lk-ff-mono, "JetBrains Mono", "Fira Code", monospace)',
       lineHeight: 1.35,
       scrollback: 5000,
-      screenReaderMode: true,
+      screenReaderMode: false,
       theme,
       allowProposedApi: true,
+    });
+
+    // Ensure xterm.js always processes navigation/history keys directly instead of
+    // letting outer app keybindings swallow or mangle them while the terminal is focused.
+    terminal.attachCustomKeyEventHandler((event) => {
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.stopPropagation();
+      }
+      return true;
     });
 
     const fitAddon = new FitAddon();

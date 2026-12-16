@@ -163,8 +163,7 @@ export class DotAgentsConversationCapabilityService {
         const conversationMessages = messagesByConversation.get(conversation.id) ?? [];
         const matchedTerms = normalizedTerms.filter(
           (term) =>
-            termMatches(term, title) ||
-            conversationMessages.some((message) => termMatches(term, normalizeSearchText(visibleMessageText(message.content)))),
+            termMatches(term, title) || conversationMessages.some((message) => termMatches(term, normalizeSearchText(visibleMessageText(message.content)))),
         );
         const matches = searchMode === 'and' ? matchedTerms.length === normalizedTerms.length : matchedTerms.length > 0;
         if (!matches) continue;

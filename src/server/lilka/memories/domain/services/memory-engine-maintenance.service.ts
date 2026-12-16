@@ -16,8 +16,6 @@ export class MemoryEngineMaintenanceService {
   /** Explicit hook/tool only. Findings are inspectable correction work, never
    * permission to delete a record, invent a source or silently rewrite skills. */
   async run(input: ResolveMemoryStoreInput, principalId: string, originKey: string) {
-    const imported = await this.engines.readPortableImport(input);
-    if (imported?.state === 'pending-review') throw new Error('Engine configuration import requires review');
     const run = await this.engines.beginRun(input, { kind: 'maintenance', principalId, originKey, sourceIds: [] });
     if (run.state === 'completed') return run.checkpoint;
     if (!run.snapshot.configuration.enabled || !run.snapshot.document.stages.some((stage) => stage.kind === 'maintenance')) return { disabled: true };

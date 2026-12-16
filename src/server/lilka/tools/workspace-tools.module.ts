@@ -13,12 +13,13 @@ import { FilesystemModule } from '../filesystem/filesystem.module';
 import { GoalsModule } from '../goals/goals.module';
 import { HarnessModule } from '../harness/harness.module';
 import { HooksModule } from '../hooks/hooks.module';
-import { LspModule } from '../lsp/lsp.module';
 import { ImprovementsModule } from '../improvements/improvements.module';
 import { KnowledgeLabsModule } from '../knowledge-labs/knowledge-labs.module';
+import { LspModule } from '../lsp/lsp.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { MemoriesModule } from '../memories/memories.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
+import { ModelEnginesModule } from '../models/model-engines.module';
 import { ModelsModule } from '../models/models.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ProjectEntity } from '../projects/domain/entities/project.entity';
@@ -62,6 +63,7 @@ import { ToolsModule } from './tools.module';
     AgencyModule,
     AgentsModule,
     ModelsModule,
+    ModelEnginesModule,
     ProvidersModule,
     StepsModule,
     CommandsModule,

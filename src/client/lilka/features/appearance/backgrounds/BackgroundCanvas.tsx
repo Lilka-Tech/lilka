@@ -63,6 +63,9 @@ export function surfaceBackgroundDefinition(definition: AppearanceBackgroundDefi
   };
 }
 
+const NOISE_SVG_DATA_URI =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='2.4' intercept='-0.7'/%3E%3CfeFuncG type='linear' slope='2.4' intercept='-0.7'/%3E%3CfeFuncB type='linear' slope='2.4' intercept='-0.7'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")";
+
 export function staticBackgroundStyle(definition: AppearanceBackgroundDefinition, surface?: string): CSSProperties {
   const color = definition.colors[0] ?? 'var(--lk-accent)';
   const secondary = definition.colors[1] ?? color;
@@ -80,12 +83,17 @@ export function staticBackgroundStyle(definition: AppearanceBackgroundDefinition
     };
   if (definition.effect === 'lines' || definition.effect === 'rb-threads' || definition.effect === 'rb-waves')
     return { ...base, backgroundImage: `linear-gradient(${alpha} 1px, transparent 1px)`, backgroundSize: size };
-  if (definition.effect === 'noise')
+  if (definition.effect === 'noise') {
+    const grainSize = `${Math.max(96, definition.scale)}px ${Math.max(96, definition.scale)}px`;
+    const contrastOpacity = Math.min(0.42, Math.max(0.18, Number(definition.opacity.toFixed(3))));
     return {
       ...base,
-      backgroundImage: `repeating-radial-gradient(circle at 20% 30%, ${alpha} 0 0.7px, transparent 0.8px 4px)`,
-      backgroundSize: `${Math.max(12, definition.scale)}px ${Math.max(12, definition.scale)}px`,
+      opacity: contrastOpacity,
+      backgroundImage: NOISE_SVG_DATA_URI,
+      backgroundRepeat: 'repeat',
+      backgroundSize: grainSize,
     };
+  }
   return {
     ...base,
     opacity: definition.opacity,

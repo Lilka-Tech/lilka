@@ -19,10 +19,22 @@ const GROUPS = [
     icon: 'git-branch',
   },
   {
+    name: 'Git Workspace',
+    slug: 'git_workspace',
+    description: 'Ferramentas completas para trabalhar diretamente em branches do repositório Git (ler, buscar, editar, executar e publicar)',
+    icon: 'git-branch',
+  },
+  {
     name: 'Workspace',
     slug: 'workspace',
-    description: 'Ferramentas de gerenciamento do workspace',
+    description: 'Ferramentas operacionais do workspace (tarefas, conversas, memória, conhecimento e administração remota)',
     icon: 'layout',
+  },
+  {
+    name: 'Harness Control',
+    slug: 'harness-control',
+    description: 'Controle completo do Harness do projeto: agentes, lines, steps, pacotes de hooks, commands, skills, triggers, schedules e MCPs',
+    icon: 'sliders',
   },
   {
     name: 'Skills',

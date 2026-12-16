@@ -22,4 +22,26 @@ describe('resolveElectronCompanionScript', () => {
     writeFileSync(script, '// preload');
     expect(resolveElectronCompanionScript('preload.js', electronDir)).toBe(script);
   });
+
+  it('resolves sibling dist-electron-dev when bun build inlines __dirname to the electron source folder', () => {
+    const packageRoot = mkdtempSync(path.join(tmpdir(), 'lilka-electron-dev-'));
+    const electronDir = path.join(packageRoot, 'electron');
+    const distDevDir = path.join(packageRoot, 'dist-electron-dev');
+    mkdirSync(electronDir, { recursive: true });
+    mkdirSync(distDevDir, { recursive: true });
+    const script = path.join(distDevDir, 'preload.js');
+    writeFileSync(script, '// preload');
+    expect(resolveElectronCompanionScript('preload.js', electronDir)).toBe(script);
+  });
+
+  it('prefers the runtime bundle directory over an inlined source directory', () => {
+    const packageRoot = mkdtempSync(path.join(tmpdir(), 'lilka-electron-runtime-'));
+    const sourceDir = path.join(packageRoot, 'electron');
+    const runtimeDir = path.join(packageRoot, 'custom-runtime-out');
+    mkdirSync(sourceDir, { recursive: true });
+    mkdirSync(runtimeDir, { recursive: true });
+    const script = path.join(runtimeDir, 'preload.js');
+    writeFileSync(script, '// preload');
+    expect(resolveElectronCompanionScript('preload.js', sourceDir, runtimeDir)).toBe(script);
+  });
 });

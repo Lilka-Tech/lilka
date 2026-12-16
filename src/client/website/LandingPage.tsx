@@ -1,12 +1,10 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
-import { ModuleField } from './components/ModuleField';
 import { SiteFooter } from './components/SiteFooter';
 import { SiteHeader } from './components/SiteHeader';
-import { WaterBlocks } from './components/WaterBlocks';
 import { WebsiteBackground } from './components/WebsiteBackground';
 import { getWebsiteConfig } from './config';
-import { landingCopy } from './copy/landing.en';
+import { landingCopy } from './copy/landing.pt';
 import { type TourScene, tourAsset, tourFrame } from './landing-media';
 
 const copy = landingCopy;
@@ -104,10 +102,8 @@ function Tour({ scene, caption, alt }: { scene: TourScene; caption: string; alt:
 }
 
 /**
- * An editorial section. The heading and prose sit in a reading column; the media (a real product
- * tour, screenshots, or a diagram) sits beside it and alternates sides down the page. The imagery
- * and the generous spacing do the dividing — no margin labels, no hairline rules. `kicker` is a
- * small, quiet lead-in (not a tracked-out margin tag).
+ * Editorial section with a clear reading column and alternating real product media.
+ * Keeps `.chapter-body` around the animated `<h2>` so typography rhythm and motion hooks stay consistent.
  */
 function Section({
   id,
@@ -117,6 +113,7 @@ function Section({
   media,
   side = 'right',
   wide = false,
+  full = false,
   children,
 }: {
   id: string;
@@ -126,14 +123,15 @@ function Section({
   media?: ReactNode;
   side?: 'left' | 'right';
   wide?: boolean;
+  full?: boolean;
   children: ReactNode;
 }) {
+  const layoutClass = full ? ' is-full' : media ? '' : ' is-textonly';
   return (
-    <section id={id} className={`editorial${media ? '' : ' is-textonly'}${wide ? ' is-wide' : ''} side-${side}`}>
+    <section id={id} className={`editorial${layoutClass}${wide ? ' is-wide' : ''} side-${side}`}>
       <div className="measure-wide editorial-grid">
         <div className="editorial-text">
           <p className="editorial-kicker">{kicker}</p>
-          {/* keep .chapter-body wrapper so the animated h2 keeps its hook and rhythm */}
           <div className="chapter-body">
             <AnimatedText as="h2" reduced={reduced}>
               {title}
@@ -147,38 +145,70 @@ function Section({
   );
 }
 
-/** The versioned project harness in git, and what stays on the machine. Typographic, not a card kit. */
-function HarnessDiagram() {
-  const { folder, entries, excluded, branch, caption } = copy.share.diagram;
+/** Compact agency process flow showing explicit stages, roles, and the review return loop. */
+function AgencyFlowDiagram() {
+  const { label, steps, loopNote } = copy.agencies.flow;
   return (
-    <figure className="diagram diagram-sharing">
-      <div className="diagram-tree" aria-hidden="true">
-        <div className="diagram-root">{folder}</div>
-        <ul>
-          {entries.map((entry) => (
-            <li key={entry}>{entry}/</li>
-          ))}
-        </ul>
+    <figure className="agency-flow" aria-label={label}>
+      <div className="agency-flow-head">
+        <span className="agency-flow-title">{label}</span>
+        <span className="agency-flow-meta">5 etapas · 1 gate de revisão</span>
       </div>
-      <svg className="diagram-link" viewBox="0 0 160 220" aria-hidden="true" focusable="false">
-        <path d="M0 110 H60 C100 110 100 40 140 40" />
-        <path d="M0 110 H60 C100 110 100 180 140 180" />
-        <circle cx="140" cy="40" r="4" />
-        <circle cx="140" cy="180" r="4" />
-      </svg>
-      <div className="diagram-targets" aria-hidden="true">
-        <div className="diagram-target is-shared">
-          <span className="diagram-target-kind">git</span>
-          <span className="diagram-target-name">{branch}</span>
-          <span className="diagram-target-note">versioned with the repository</span>
+      <ol className="agency-flow-steps">
+        {steps.map((item) => (
+          <li key={item.step} className={`agency-step${'isGate' in item && item.isGate ? ' is-gate' : ''}`}>
+            <span className="agency-step-num">{item.step}</span>
+            <strong className="agency-step-name">{item.name}</strong>
+            <span className="agency-step-role">{item.role}</span>
+            <span className="agency-step-note">{item.note}</span>
+          </li>
+        ))}
+      </ol>
+      <figcaption className="agency-flow-loop">
+        <span className="agency-loop-badge" aria-hidden="true">
+          ↺ Revisão → Execução
+        </span>
+        <span>{loopNote}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** Clean directory tree comparing shared `.agents/` in Git vs personal `~/.agents/` on the machine. */
+function DotagentsDiagram() {
+  const { shared, local, caption } = copy.dotagents.trees;
+  return (
+    <figure className="diagram diagram-dotagents">
+      <div className="dotagents-grid">
+        <div className="dotagents-pane is-shared">
+          <div className="dotagents-pane-head">
+            <code className="dotagents-root">{shared.root}</code>
+            <span className="dotagents-badge is-shared">{shared.badge}</span>
+          </div>
+          <p className="dotagents-pane-note">{shared.note}</p>
+          <ul className="dotagents-list">
+            {shared.entries.map((entry) => (
+              <li key={entry.path}>
+                <code>{entry.path}</code>
+                <span>{entry.desc}</span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <div className="diagram-target is-private">
-          <span className="diagram-target-kind">this machine only</span>
-          {excluded.map((item) => (
-            <span key={item} className="diagram-target-name">
-              {item}
-            </span>
-          ))}
+        <div className="dotagents-pane is-local">
+          <div className="dotagents-pane-head">
+            <code className="dotagents-root">{local.root}</code>
+            <span className="dotagents-badge">{local.badge}</span>
+          </div>
+          <p className="dotagents-pane-note">{local.note}</p>
+          <ul className="dotagents-list">
+            {local.entries.map((entry) => (
+              <li key={entry.path}>
+                <code>{entry.path}</code>
+                <span>{entry.desc}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
       <figcaption>{caption}</figcaption>
@@ -203,158 +233,189 @@ export function LandingPage() {
         brandHref="/"
         links={[
           { href: '/', label: copy.nav.company },
-          { href: `#${copy.product.id}`, label: copy.nav.product },
-          { href: `#${copy.intent.id}`, label: copy.nav.howItWorks },
-          { href: `#${copy.inspect.id}`, label: copy.nav.inspect },
-          { href: `#${copy.compose.id}`, label: copy.nav.compose },
+          { href: `#${copy.pillars.id}`, label: copy.nav.pillars },
+          { href: `#${copy.context.id}`, label: copy.nav.context },
+          { href: `#${copy.agencies.id}`, label: copy.nav.agencies },
+          { href: `#${copy.tools.id}`, label: copy.nav.tools },
+          { href: `#${copy.dotagents.id}`, label: copy.nav.dotagents },
           { href: '/security', label: copy.nav.security },
         ]}
         cta={cta}
       />
 
       <main>
-        <section id="top" className="measure hero">
+        {/* Seção 1 — Hero: Posicionamento Direto + Alfinetada Inicial */}
+        <section id={copy.hero.id} className="measure-wide hero">
           <div className="hero-grid">
             <div className="hero-statement">
+              <p className="hero-eyebrow">{copy.hero.eyebrow}</p>
               <AnimatedText as="h1" reduced={reduced}>
                 {copy.hero.title}
               </AnimatedText>
               <p className="hero-lede">{copy.hero.subtitle}</p>
+              <p className="hero-jab">{copy.hero.jab}</p>
               <div className="hero-actions">
                 {cta}
-                <a className="landing-link" href={`#${copy.intent.id}`}>
+                <a className="landing-link" href={`#${copy.pillars.id}`}>
                   {copy.hero.ctaSecondary}
                 </a>
               </div>
-              <p className="hero-trust">{copy.hero.trustCue}</p>
             </div>
-            <div className="hero-figure">
-              <WaterBlocks reduced={reduced} />
-              <p className="hero-figure-caption">{copy.hero.stageCaption}</p>
-            </div>
+            <figure className="hero-screenshot">
+              <div className="hero-shot-frame">
+                <img src={copy.hero.screenshot.src} alt={copy.hero.screenshot.alt} width={tourFrame.width} height={tourFrame.height} />
+              </div>
+              <figcaption>{copy.hero.screenshot.caption}</figcaption>
+            </figure>
           </div>
         </section>
 
-        <Section id={copy.intent.id} kicker={copy.intent.label} title={copy.intent.title} reduced={reduced}>
-          {copy.intent.paragraphs.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
+        {/* Seção 2 — Clareza, Controle e Simplicidade (A Proposta Central) */}
+        <Section
+          id={copy.pillars.id}
+          kicker={copy.pillars.label}
+          title={copy.pillars.title}
+          reduced={reduced}
+          wide
+          side="right"
+          media={<Tour scene="permissions" caption={copy.pillars.tour.caption} alt={copy.pillars.tour.alt} />}
+        >
+          <p>{copy.pillars.lead}</p>
+          <dl className="pillars-list">
+            {copy.pillars.items.map((item) => (
+              <div key={item.name} className="pillar-item">
+                <dt>{item.name}</dt>
+                <dd>{item.body}</dd>
+              </div>
+            ))}
+          </dl>
+          <aside className="contrast-strip" aria-label="Contraste com concorrentes">
+            <div className="contrast-col">
+              <span className="contrast-label">{copy.pillars.contrast.competitorLabel}</span>
+              <p>{copy.pillars.contrast.competitorBody}</p>
+            </div>
+            <div className="contrast-col is-lilka">
+              <span className="contrast-label">{copy.pillars.contrast.lilkaLabel}</span>
+              <p>{copy.pillars.contrast.lilkaBody}</p>
+            </div>
+          </aside>
         </Section>
 
+        {/* Seção 3 — Context Switch e Personalização Explícita dos Agentes */}
         <Section
-          id={copy.product.id}
-          kicker={copy.product.label}
-          title={copy.product.title}
+          id={copy.context.id}
+          kicker={copy.context.label}
+          title={copy.context.title}
+          reduced={reduced}
+          wide
+          side="left"
+          media={
+            <div className="media-stack">
+              <Tour scene="context" caption={copy.context.tour.caption} alt={copy.context.tour.alt} />
+              <figure className="shot">
+                <img src={copy.context.agentShot.src} alt={copy.context.agentShot.alt} loading="lazy" />
+                <figcaption>{copy.context.agentShot.caption}</figcaption>
+              </figure>
+            </div>
+          }
+        >
+          <p>{copy.context.lead}</p>
+          <dl className="facets single-col">
+            {copy.context.highlights.map((item) => (
+              <div key={item.name} className="facet">
+                <dt>{item.name}</dt>
+                <dd>{item.body}</dd>
+              </div>
+            ))}
+          </dl>
+        </Section>
+
+        {/* Seção 4 — Agências: Processos Definidos e Autônomos */}
+        <Section
+          id={copy.agencies.id}
+          kicker={copy.agencies.label}
+          title={copy.agencies.title}
           reduced={reduced}
           wide
           side="right"
           media={
-            <div className="shot-stack">
-              {copy.product.shots.map((shot) => (
-                <figure key={shot.src} className="shot">
-                  <img src={shot.src} alt={shot.alt} loading="lazy" />
-                  <figcaption>{shot.caption}</figcaption>
-                </figure>
-              ))}
+            <div className="media-stack">
+              <AgencyFlowDiagram />
+              <Tour scene="agencies" caption={copy.agencies.tour.caption} alt={copy.agencies.tour.alt} />
             </div>
           }
         >
-          {copy.product.paragraphs.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
+          <p className="punchline">“{copy.agencies.jab}”</p>
+          {copy.agencies.points.map((point) => (
+            <p key={point}>{point}</p>
           ))}
         </Section>
 
+        {/* Seção 5 — Clareza nas Tools, Mecanismos e Integrações (Discovery em Escala Mínima) */}
         <Section
-          id={copy.agency.id}
-          kicker={copy.agency.label}
-          title={copy.agency.title}
+          id={copy.tools.id}
+          kicker={copy.tools.label}
+          title={copy.tools.title}
           reduced={reduced}
+          wide
           side="left"
-          media={<Tour scene="agencies" caption={copy.agency.tour.caption} alt={copy.agency.tour.alt} />}
+          media={<Tour scene="transparency" caption={copy.tools.tour.caption} alt={copy.tools.tour.alt} />}
         >
-          <p className="punchline">
-            {copy.agency.punchline} {copy.agency.punchlineEmphasis}
-          </p>
-          {copy.agency.paragraphs.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-          <figure className="agency-figure">
-            <ModuleField reduced={reduced} />
-            <figcaption>{copy.agency.figureCaption}</figcaption>
-          </figure>
-        </Section>
-
-        <Section
-          id={copy.teach.id}
-          kicker={copy.teach.label}
-          title={copy.teach.title}
-          reduced={reduced}
-          side="right"
-          media={<Tour scene="context" caption={copy.teach.tour.caption} alt={copy.teach.tour.alt} />}
-        >
-          {copy.teach.paragraphs.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-        </Section>
-
-        <Section
-          id={copy.inspect.id}
-          kicker={copy.inspect.label}
-          title={copy.inspect.title}
-          reduced={reduced}
-          side="left"
-          media={<Tour scene="transparency" caption={copy.inspect.tour.caption} alt={copy.inspect.tour.alt} />}
-        >
-          {copy.inspect.paragraphs.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-          <dl className="facets">
-            {copy.inspect.facets.map((facet) => (
-              <div key={facet.name} className="facet">
-                <dt>{facet.name}</dt>
-                <dd>{facet.body}</dd>
+          <dl className="facets single-col">
+            {copy.tools.items.map((item) => (
+              <div key={item.name} className="facet">
+                <dt>{item.name}</dt>
+                <dd>{item.body}</dd>
               </div>
             ))}
           </dl>
-          <p className="permission-line">{copy.inspect.permissionLine}</p>
-          <div className="editorial-media-inline">
-            <Tour scene="permissions" caption={copy.inspect.permissionTour.caption} alt={copy.inspect.permissionTour.alt} />
+          <p className="subtle-note">{copy.tools.discoveryNote}</p>
+        </Section>
+
+        {/* Seção 6 — Padrão dotagents (.agents/ e ~/.agents/) */}
+        <Section
+          id={copy.dotagents.id}
+          kicker={copy.dotagents.label}
+          title={copy.dotagents.title}
+          reduced={reduced}
+          wide
+          side="right"
+          media={<DotagentsDiagram />}
+        >
+          {copy.dotagents.paragraphs.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </Section>
+
+        {/* Seção 7 — "GrokBot & Concorrentes": Comparativo Rápido e Sem Levar a Sério Demais */}
+        <Section id={copy.compare.id} kicker={copy.compare.label} title={copy.compare.title} reduced={reduced} full>
+          <p className="compare-lead">{copy.compare.lead}</p>
+          <div className="compare-grid">
+            {copy.compare.rows.map((row) => (
+              <article key={row.name} className={`compare-card${row.highlight ? ' is-lilka' : ''}`}>
+                <h3>{row.name}</h3>
+                <p>{row.verdict}</p>
+                <ul className="compare-tags">
+                  {row.tags.map((tag) => (
+                    <li key={tag}>{tag}</li>
+                  ))}
+                </ul>
+              </article>
+            ))}
           </div>
         </Section>
 
-        <Section id={copy.compose.id} kicker={copy.compose.label} title={copy.compose.title} reduced={reduced}>
-          {copy.compose.paragraphs.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-          <ul className="pieces">
-            {copy.compose.pieces.map((piece) => (
-              <li key={piece}>{piece}</li>
-            ))}
-          </ul>
-        </Section>
-
-        <Section id={copy.share.id} kicker={copy.share.label} title={copy.share.title} reduced={reduced} side="right" media={<HarnessDiagram />}>
-          {copy.share.paragraphs.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-          <p className="soon">{copy.share.marketplaceNote}</p>
-        </Section>
-
-        <Section id={copy.trust.id} kicker={copy.trust.label} title={copy.trust.title} reduced={reduced}>
-          {copy.trust.paragraphs.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-          <a className="landing-link" href={copy.trust.linkHref}>
-            {copy.trust.link}
-          </a>
-        </Section>
-
+        {/* Seção 8 — Rodapé: Local-First, Transparência e Chamada Final */}
         <section id={copy.download.id} className="measure closing">
-          <h2>
-            {copy.download.title} {copy.download.titleEmphasis}
-          </h2>
+          <p className="editorial-kicker">{copy.download.label}</p>
+          <h2>{copy.download.title}</h2>
           <p className="closing-note">{copy.download.body}</p>
-          {cta}
+          <div className="closing-actions">
+            {cta}
+            <a className="landing-link" href="/security">
+              {copy.download.securityLink}
+            </a>
+          </div>
           <div className="download-platforms">
             <a className="landing-link" href={downloads.lilkaDownloadUrl}>
               macOS (Apple Silicon)
@@ -369,7 +430,7 @@ export function LandingPage() {
         </section>
       </main>
 
-      <SiteFooter />
+      <SiteFooter labels={copy.footer} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
+import { editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -8,11 +9,7 @@ import { MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runt
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { useMemoryNameMaps } from '../hooks/useMemoryNameMaps';
 import { formatScopeLabel, memoryLabelStyle, scopeInjectionHints, scopeTypeLabels } from '../memoryUiShared';
-import { HistoryPanel } from './HistoryPanel';
-import { MemoryEnginePanel } from './MemoryEnginePanel';
 import { MemoryExplainerCard } from './MemoryExplainerCard';
-import { MemoryInjectionPreview } from './MemoryInjectionPreview';
-import { MemoryPolicyPanel } from './MemoryPolicyPanel';
 import { NativeMemoryPanel } from './NativeMemoryPanel';
 
 const selectorStyle: CSSProperties = {
@@ -130,8 +127,6 @@ export function MemoryScopeDetail({
   scopeId,
   ready,
   showExplainer = false,
-  showInjectionPreview = true,
-  projectIdForPreview,
   editable = true,
 }: {
   scopeType: MemoryScopeType;
@@ -156,13 +151,9 @@ export function MemoryScopeDetail({
     projectId: scopeType === MemoryScopeType.PROJECT ? scopeId : null,
   };
   return (
-    <div className="memory-stack">
+    <div className={editorialStyles.stack}>
       {showExplainer && <MemoryExplainerCard compact focus={scopeType === MemoryScopeType.PROJECT ? 'project' : 'global'} />}
-      {showInjectionPreview && <MemoryInjectionPreview projectId={projectIdForPreview ?? (scopeType === MemoryScopeType.PROJECT ? scopeId : null)} />}
-      <MemoryPolicyPanel projectId={projectIdForPreview ?? (scopeType === MemoryScopeType.PROJECT ? scopeId : null)} editable={editable} />
       <NativeMemoryPanel key={`${target.scopeType}:${target.projectId ?? 'user'}`} target={target} editable={editable} />
-      <MemoryEnginePanel target={target} editable={editable} />
-      <HistoryPanel projectId={target.projectId ?? undefined} editable={editable} />
     </div>
   );
 }

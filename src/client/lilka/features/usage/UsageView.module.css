@@ -1,0 +1,142 @@
+.rootRow {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.rangeGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md);
+  background: var(--lk-bg-2);
+}
+
+.rangeBtn {
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--lk-r-sm);
+  background: transparent;
+  color: var(--lk-fg-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.rangeBtn:hover {
+  color: var(--lk-fg-1);
+}
+
+.rangeBtnActive {
+  background: var(--lk-bg-1);
+  border-color: var(--lk-border);
+  color: var(--lk-fg-1);
+  font-weight: 600;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--lk-bg-2);
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border-right: 1px solid var(--lk-divider);
+}
+
+.metricLabel {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.metricValue {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.cell {
+  padding: 9px 12px;
+  border-top: 1px solid var(--lk-divider);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.headCell {
+  border-top: 0;
+}
+
+.headCellLeft {
+  border-top: 0;
+  text-align: left;
+}
+
+.cellModel {
+  text-align: left;
+  white-space: normal;
+  min-width: 180px;
+}
+
+.cellStrong {
+  font-weight: 600;
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.headRow {
+  color: var(--lk-fg-3);
+  font-size: 11px;
+}
+
+.modelName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.projectRow {
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.projectRow:hover {
+  background: var(--lk-bg-3);
+}
+
+.projectBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.errorDetail {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

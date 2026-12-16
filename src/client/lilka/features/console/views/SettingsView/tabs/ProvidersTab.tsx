@@ -99,7 +99,7 @@ const createAuthFieldDraft = (field?: Partial<AuthFieldDraft>): AuthFieldDraft =
 
 const isSystemProvider = (name: string) => SYSTEM_PROVIDER_NAMES.has(name.toLowerCase());
 
-const LOCAL_PROVIDER_NAMES = new Set(['ollama', 'lmstudio', 'llamacpp', 'vllm', 'laya-local']);
+const LOCAL_PROVIDER_NAMES = new Set(['ollama', 'lmstudio', 'llamacpp', 'vllm', 'whisper-local', 'laya-local']);
 
 const isLocalProvider = (name: string) => LOCAL_PROVIDER_NAMES.has(name.toLowerCase());
 

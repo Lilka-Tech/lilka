@@ -41,7 +41,17 @@ const explorerShellStyle: CSSProperties = {
   background: 'transparent',
 };
 
-function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption }: { showChangesOption: boolean; showConversationsOption: boolean }) {
+function WorkspaceFilesPanelContent({
+  showChangesOption,
+  showConversationsOption,
+  showTasksOption,
+  defaultAgencyId,
+}: {
+  showChangesOption: boolean;
+  showConversationsOption: boolean;
+  showTasksOption: boolean;
+  defaultAgencyId?: string | null;
+}) {
   const { projectRoot, projectRootStatus, workspaceBoundaryRoot, projectId } = useProject();
   const { openFile, openTerminal, setActiveTab, openScratchDocument } = useEditor();
   const conversationIndexHost = useWorkConversationIndexHost();
@@ -52,7 +62,17 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
   const selectAuxiliaryView = useCallback(
     (view: ReviewAuxiliaryView) => {
       setAuxiliaryView(view);
-      if (view !== 'tasks' && searchParams.get('view') === 'agencies') {
+      if (view === 'tasks') {
+        if (searchParams.get('view') !== 'agencies' && !searchParams.has('task') && defaultAgencyId) {
+          const next = new URLSearchParams(searchParams);
+          next.set('view', 'agencies');
+          next.set('agency', defaultAgencyId);
+          next.delete('task');
+          setSearchParams(next, { replace: true });
+        }
+        return;
+      }
+      if (searchParams.get('view') === 'agencies' || (view === 'conversations' && (searchParams.has('task') || searchParams.has('agency')))) {
         const next = new URLSearchParams(searchParams);
         next.delete('view');
         next.delete('agency');
@@ -60,7 +80,7 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
         setSearchParams(next, { replace: true });
       }
     },
-    [searchParams, setSearchParams],
+    [defaultAgencyId, searchParams, setSearchParams],
   );
   useWorkAuxiliaryNavigation(selectAuxiliaryView);
   const showBrowserOnAgentActivity = useCallback(() => setAuxiliaryView('browser'), []);
@@ -82,9 +102,13 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
       pendingSubagentsParentRef.current = null;
     }
     if (!activeConversationId && auxiliaryView === 'subagents' && !pendingSubagentsParentRef.current) {
-      setAuxiliaryView('files');
+      if (searchParams.get('view') === 'agencies' || searchParams.has('task')) {
+        setAuxiliaryView('tasks');
+      } else {
+        setAuxiliaryView(showConversationsOption ? 'conversations' : 'files');
+      }
     }
-  }, [activeConversationId, auxiliaryView]);
+  }, [activeConversationId, auxiliaryView, searchParams, showConversationsOption]);
   useEffect(() => {
     registerSideChatPanelActivator((parentId) => {
       // Explicit request to reveal the side-chats panel for `parentId`: remember it
@@ -105,6 +129,7 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
     return typeof targetId === 'string' ? targetId : null;
   }, [parentConversationQuery.data]);
   const [explorerResetKey, setExplorerResetKey] = useState(0);
+  const [terminalResetKey, setTerminalResetKey] = useState(0);
   const terminalCounter = useRef(0);
   const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId: projectId ?? '' }, { enabled: Boolean(projectId) });
   const terminalWorktreePath = useMemo(
@@ -188,6 +213,11 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
     setActiveTab(EXPLORER_TAB_KEY);
     setExplorerResetKey((current) => current + 1);
   }, [setActiveTab]);
+
+  const navigateToTerminalRoot = useCallback(() => {
+    setAuxiliaryView('terminal');
+    setTerminalResetKey((current) => current + 1);
+  }, []);
 
   const handleExplorerOpenFile = useCallback(
     (path: string) => {
@@ -294,7 +324,9 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
               onViewChange={selectAuxiliaryView}
               showChangesOption={showChangesOption}
               showConversationsOption={showConversationsOption}
+              showTasksOption={showTasksOption}
               onNavigateToFilesRoot={navigateToFilesRoot}
+              onNavigateToTerminalRoot={navigateToTerminalRoot}
               split
               middle={middle}
             />
@@ -362,7 +394,7 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
               display: auxiliaryView === 'terminal' ? 'flex' : 'none',
             }}
           >
-            <ReviewTerminalPanel visible={auxiliaryView === 'terminal'} onRequestCreateTerminal={handleNewTerminal} />
+            <ReviewTerminalPanel visible={auxiliaryView === 'terminal'} listResetKey={terminalResetKey} onRequestCreateTerminal={handleNewTerminal} />
           </div>
           {activeConversationId ? (
             <div
@@ -447,11 +479,15 @@ export function WorkspaceFilesPanel({
   localFolderPath,
   showChangesOption = false,
   showConversationsOption = false,
+  showTasksOption = false,
+  defaultAgencyId = null,
 }: {
   projectId: string;
   localFolderPath: string;
   showChangesOption?: boolean;
   showConversationsOption?: boolean;
+  showTasksOption?: boolean;
+  defaultAgencyId?: string | null;
 }) {
   return (
     <WorkspaceFilesProviders projectId={projectId} localFolderPath={localFolderPath}>
@@ -462,7 +498,12 @@ export function WorkspaceFilesPanel({
         style={{ flex: 1, width: '100%', minWidth: 0, minHeight: 0, background: 'transparent' }}
         aria-label={uiText('harness.implementation.ui.28')}
       >
-        <WorkspaceFilesPanelContent showChangesOption={showChangesOption} showConversationsOption={showConversationsOption} />
+        <WorkspaceFilesPanelContent
+          showChangesOption={showChangesOption}
+          showConversationsOption={showConversationsOption}
+          showTasksOption={showTasksOption}
+          defaultAgencyId={defaultAgencyId}
+        />
       </Inline>
     </WorkspaceFilesProviders>
   );

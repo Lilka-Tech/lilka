@@ -5,6 +5,7 @@ import { act, type ReactNode } from 'react';
 let scope: any;
 let hidden = false;
 let focusCleared = false;
+let workShowGitTab = true;
 mock.module('react-router-dom', () => ({
   useLocation: () => ({ pathname: '/projects/a/work' }),
   useSearchParams: () => [new URLSearchParams(), () => {}],
@@ -18,6 +19,11 @@ mock.module('@/client/lilka/contexts/WorkspaceChromeContext', () => ({
     setWorkConversationFocus: (value: boolean) => {
       focusCleared = !value;
     },
+  }),
+}));
+mock.module('@/client/lilka/contexts/WorkspacePreferencesContext', () => ({
+  useOptionalWorkspacePreferences: () => ({
+    preferences: { workShowGitTab },
   }),
 }));
 mock.module('@/client/lilka/features/projects/contexts/ActiveProjectContext', () => ({ useActiveProject: () => ({ scope }) }));
@@ -84,7 +90,13 @@ it('always shows the unified side panel with the conversations section on the ch
     // dedicated Changes view is not the default anymore for the chat surface.
     await render('project', true);
     expect(container.textContent).toContain('Lista de conversas');
+    expect(container.textContent).toContain('Diff vazio');
     expect(container.textContent).not.toContain('Revisão Git');
+    // Appearance Git tab disabled hides the diff tab even on Git projects.
+    workShowGitTab = false;
+    await render('project', true);
+    expect(container.textContent).not.toContain('Diff vazio');
+    workShowGitTab = true;
     // Collapsing the right dock (codeSidebarHidden) removes the whole panel.
     hidden = true;
     await render('project', false);

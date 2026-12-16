@@ -14,11 +14,9 @@ import {
   type MemoryEngineDraft,
   type MemoryEngineEffective,
   type MemoryEngineEvaluation,
-  type MemoryEnginePortableImport,
   type MemoryEngineRevision,
   type MemoryEngineRun,
   MemoryEngineStageKindSchema,
-  PortableMemoryEngineSchema,
 } from '../memory-engine.types';
 import { MemoryStoreScopeType, type ResolveMemoryStoreInput } from '../memory-runtime.types';
 import { DEFAULT_MEMORY_ENGINE_REVISION, defaultMemoryEngineDocument } from './memory-engine-default-document';
@@ -54,14 +52,12 @@ export class MemoryEngineStoreService {
           'CREATE TABLE IF NOT EXISTS memory_engine_runs(id TEXT PRIMARY KEY,scope TEXT NOT NULL,origin_key TEXT NOT NULL,revision INTEGER NOT NULL,payload TEXT NOT NULL,UNIQUE(scope,origin_key))',
         );
         await manager.query('CREATE TABLE IF NOT EXISTS memory_engine_audit(id TEXT PRIMARY KEY,scope TEXT NOT NULL,payload TEXT NOT NULL)');
-        await manager.query('CREATE TABLE IF NOT EXISTS memory_engine_outbox(scope TEXT PRIMARY KEY,revision INTEGER NOT NULL)');
         await manager.query(
           'CREATE TABLE IF NOT EXISTS memory_engine_activations(scope TEXT NOT NULL,request_key TEXT NOT NULL,fingerprint TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(scope,request_key))',
         );
         await manager.query(
           'CREATE TABLE IF NOT EXISTS memory_engine_draft_requests(scope TEXT NOT NULL,request_key TEXT NOT NULL,fingerprint TEXT NOT NULL,draft_id TEXT NOT NULL,PRIMARY KEY(scope,request_key))',
         );
-        await manager.query('CREATE TABLE IF NOT EXISTS memory_engine_imports(scope TEXT PRIMARY KEY,payload TEXT NOT NULL)');
         await manager.query('CREATE TABLE IF NOT EXISTS memory_engine_schema(version INTEGER PRIMARY KEY)');
         await manager.query('INSERT OR IGNORE INTO memory_engine_schema VALUES (1)');
       }).catch((error) => {
@@ -214,10 +210,6 @@ export class MemoryEngineStoreService {
       'INSERT INTO memory_engine_bindings VALUES (?,?,?) ON CONFLICT(scope) DO UPDATE SET revision=excluded.revision,payload=excluded.payload',
       [binding.scope, binding.revision, JSON.stringify(binding)],
     );
-    await manager.query('INSERT INTO memory_engine_outbox VALUES (?,?) ON CONFLICT(scope) DO UPDATE SET revision=excluded.revision', [
-      binding.scope,
-      binding.revision,
-    ]);
     await manager.query('INSERT INTO memory_engine_audit VALUES (?,?,?)', [
       randomUUID(),
       binding.scope,
@@ -506,9 +498,7 @@ export class MemoryEngineStoreService {
         )
           throw new ConflictException('Evaluated activation base changed');
         this.authorized(input, definition);
-        const pending = parse<MemoryEnginePortableImport>((await manager.query('SELECT * FROM memory_engine_imports WHERE scope=?', [scope]))[0]);
-        const configuration = pending?.draftId === draft.id ? PortableMemoryEngineSchema.parse(JSON.parse(pending.text)).configuration : binding.configuration;
-        const next = { ...binding, configuration, engineId: definition.id, revisionId: revision.id, revision: binding.revision + 1, updatedAt: now() };
+        const next = { ...binding, engineId: definition.id, revisionId: revision.id, revision: binding.revision + 1, updatedAt: now() };
         await this.saveBinding(manager, next, binding, 'activate');
         await manager.query('INSERT INTO memory_engine_activations VALUES (?,?,?,?)', [scope, options.requestKey, fingerprint, JSON.stringify(next)]);
       },
@@ -635,93 +625,5 @@ export class MemoryEngineStoreService {
       await manager.query('UPDATE memory_engine_runs SET revision=?,payload=? WHERE id=? AND scope=?', [next.revision, JSON.stringify(next), run.id, scope]);
       return next;
     });
-  }
-  async portable(input: ResolveMemoryStoreInput): Promise<string | null> {
-    if (input.scope.type !== MemoryStoreScopeType.PROJECT) return null;
-    return (await this.portableSnapshot(input)).text;
-  }
-  async portableSnapshot(input: ResolveMemoryStoreInput): Promise<{ effective: MemoryEngineEffective; text: string }> {
-    if (input.scope.type !== MemoryStoreScopeType.PROJECT) throw new BadRequestException('Private engine cannot be exported');
-    const effective = await this.ensureBinding(input);
-    const dependencies = effective.revision.document.stages.flatMap((stage) => [
-      ...(stage.modelRef ? [{ kind: 'model' as const, ref: stage.modelRef, resolved: false as const }] : []),
-      ...(stage.options.agencyId ? [{ kind: 'agency' as const, ref: stage.options.agencyId, resolved: false as const }] : []),
-    ]);
-    return {
-      effective,
-      text:
-        JSON.stringify(
-          PortableMemoryEngineSchema.parse({
-            schemaVersion: 1,
-            document: effective.revision.document,
-            configuration: effective.binding.configuration,
-            dependencies,
-          }),
-          null,
-          2,
-        ) + '\n',
-    };
-  }
-  async readPortableImport(input: ResolveMemoryStoreInput): Promise<MemoryEnginePortableImport | null> {
-    await this.initialize();
-    return parse((await this.db.query('SELECT * FROM memory_engine_imports WHERE scope=?', [nativeMemoryScope(input)]))[0]);
-  }
-  async clearPortableImport(input: ResolveMemoryStoreInput, documentDigest: string): Promise<void> {
-    await this.initialize();
-    await this.mutation(input, async (manager) => {
-      const pending = parse<MemoryEnginePortableImport>(
-        (await manager.query('SELECT * FROM memory_engine_imports WHERE scope=?', [nativeMemoryScope(input)]))[0],
-      );
-      if (pending?.documentDigest === documentDigest) await manager.query('DELETE FROM memory_engine_imports WHERE scope=?', [nativeMemoryScope(input)]);
-    });
-  }
-  async discardPortableImport(input: ResolveMemoryStoreInput, expectedDigest: string): Promise<void> {
-    await this.initialize();
-    await this.mutation(input, async (manager) => {
-      const pending = parse<MemoryEnginePortableImport>(
-        (await manager.query('SELECT * FROM memory_engine_imports WHERE scope=?', [nativeMemoryScope(input)]))[0],
-      );
-      if (pending?.digest === expectedDigest) await manager.query('DELETE FROM memory_engine_imports WHERE scope=?', [nativeMemoryScope(input)]);
-    });
-  }
-  async importPortable(
-    input: ResolveMemoryStoreInput,
-    text: string,
-    expectedBindingRevision: number,
-  ): Promise<{ effective: MemoryEngineEffective; draft: MemoryEngineDraft | null; requiresReview: boolean }> {
-    if (input.scope.type !== MemoryStoreScopeType.PROJECT) throw new BadRequestException('Private engines cannot be imported from Harness');
-    if (Buffer.byteLength(text) > 128 * 1024) throw new BadRequestException('Engine configuration too large');
-    const portable = PortableMemoryEngineSchema.parse(JSON.parse(text));
-    const effective = await this.ensureBinding(input);
-    if (effective.binding.revision !== expectedBindingRevision) throw new ConflictException('Engine binding changed while importing');
-    const documentDigest = memoryDigest(JSON.stringify(portable.document));
-    if (documentDigest !== effective.revision.digest) {
-      const digest = memoryDigest(text);
-      const draft = await this.createDraft(input, {
-        document: portable.document,
-        name: 'Imported project memory engine',
-        requestKey: `portable:${digest}:${expectedBindingRevision}`,
-      });
-      const pending: MemoryEnginePortableImport = {
-        scope: nativeMemoryScope(input),
-        draftId: draft.id,
-        digest,
-        documentDigest,
-        text,
-        dependencies: portable.dependencies,
-        state: 'pending-review',
-        createdAt: now(),
-      };
-      await this.mutation(input, (manager) =>
-        manager.query('INSERT INTO memory_engine_imports VALUES (?,?) ON CONFLICT(scope) DO UPDATE SET payload=excluded.payload', [
-          pending.scope,
-          JSON.stringify(pending),
-        ]),
-      );
-      return { effective, draft, requiresReview: true };
-    }
-    const next = await this.configure(input, { expectedRevision: expectedBindingRevision, configuration: portable.configuration });
-    await this.clearPortableImport(input, documentDigest);
-    return { effective: next, draft: null, requiresReview: false };
   }
 }

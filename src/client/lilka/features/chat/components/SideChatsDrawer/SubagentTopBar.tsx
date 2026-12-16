@@ -15,6 +15,8 @@ export function SubagentTopBar({
   title,
   shared,
   editableContext,
+  isSubagent = false,
+  userControlled = false,
   locked,
   pending,
   onBack,
@@ -28,11 +30,13 @@ export function SubagentTopBar({
   title: string;
   shared: boolean;
   editableContext: boolean;
+  isSubagent?: boolean;
+  userControlled?: boolean;
   locked: boolean;
   pending: boolean;
   onBack?: () => void;
   onToggleContext: (next: boolean) => void;
-  siblings?: Array<{ id: string; title: string; generating: boolean; unread: boolean }>;
+  siblings?: Array<{ id: string; title: string; generating: boolean; unread: boolean; isSubagent?: boolean; userControlled?: boolean }>;
   activeId?: string | null;
   onSelectSibling?: (id: string) => void;
   onCreateSibling?: () => void;
@@ -44,11 +48,11 @@ export function SubagentTopBar({
   const menuItems: ActionMenuItem<string>[] = [
     ...otherSiblings.map((sibling) => ({
       action: sibling.id,
-      label: sibling.title,
+      label: sibling.isSubagent ? `${sibling.title} (${uiText('subagents.badge')})` : sibling.title,
       icon: sibling.generating ? (
         <span role="img" aria-label={uiText('subagents.generating')} data-testid="subagent-generating-dot" className={styles.generatingDot} />
       ) : (
-        <Icon name="Chat" size="sm" className={styles.menuChatIcon} />
+        <Icon name={sibling.isSubagent ? 'Agents' : 'Chat'} size="sm" className={styles.menuChatIcon} />
       ),
     })),
     ...(onCreateSibling
@@ -73,9 +77,19 @@ export function SubagentTopBar({
         </button>
       ) : null}
 
-      <Text data-testid="subagent-title" title={title} as="span" size={12} weight={600} className={styles.title}>
-        {title}
-      </Text>
+      <div className={styles.titleGroup}>
+        <Text data-testid="subagent-title" title={title} as="span" size={12} weight={600} className={styles.title}>
+          {title}
+        </Text>
+        {isSubagent ? (
+          <span
+            data-testid="subagent-origin-badge"
+            className={userControlled ? `${styles.subagentBadge} ${styles.subagentBadgeControlled}` : styles.subagentBadge}
+          >
+            {userControlled ? uiText('subagents.userControlledBadge') : uiText('subagents.badge')}
+          </span>
+        ) : null}
+      </div>
       {editableContext ? (
         <div
           data-testid="subagent-context-toggle"
@@ -85,7 +99,7 @@ export function SubagentTopBar({
           style={{ color: locked ? 'var(--lk-fg-4)' : 'var(--lk-fg-2)' }}
         >
           <Icon name="Layers" size="sm" className={styles.layersIcon} style={{ color: shared && !locked ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
-          <span>{uiText('sideChats.sendMainContext')}</span>
+          <span className={styles.contextLabel}>{uiText('sideChats.sendMainContext')}</span>
           <span className={styles.toggleWrap}>
             <Toggle on={shared} disabled={locked || pending} ariaLabel={uiText('sideChats.sendMainContext')} onChange={(next) => onToggleContext(next)} />
           </span>
@@ -104,8 +118,6 @@ export function SubagentTopBar({
           <span>{label}</span>
         </Text>
       )}
-
-      <div className={styles.spacer} />
 
       {showSwitcher ? (
         <ActionMenu<string>

@@ -208,6 +208,14 @@ export class DotAgentsKnowledgeCapabilityService {
       mimeType: typeof input.mimeType === 'string' ? input.mimeType : null,
       metadata: input.metadata && typeof input.metadata === 'object' ? (input.metadata as Record<string, unknown>) : null,
     });
-    return { success: true, entity: 'knowledge_source', action: 'added', id: source.id, name: source.name, sourceType: source.sourceType, status: source.status };
+    return {
+      success: true,
+      entity: 'knowledge_source',
+      action: 'added',
+      id: source.id,
+      name: source.name,
+      sourceType: source.sourceType,
+      status: source.status,
+    };
   }
 }

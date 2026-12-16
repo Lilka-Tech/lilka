@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "typeRoots": [
+      "./.sdk/node_modules/@types"
+    ],
+    "types": [
+      "node",
+      "bun"
+    ],
+    "paths": {
+      "@dotagents/sdk": [
+        "./.sdk/sdk/index.ts"
+      ],
+      "@agents/tools/*": [
+        "./.sdk/tools/*"
+      ],
+      "@agents/hooks/*": [
+        "./.sdk/hooks/*"
+      ],
+      "zod": [
+        "./.sdk/node_modules/zod"
+      ]
+    }
+  },
+  "include": [
+    "tools/**/*.ts",
+    "hooks/**/*.ts"
+  ]
+}

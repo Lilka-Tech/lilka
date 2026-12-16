@@ -42,18 +42,40 @@
 
 .copyRow {
   margin-top: 8px;
+  opacity: 0.65;
+  transition: opacity 120ms ease;
+}
+
+.responseRoot:hover .copyRow,
+.responseRoot:focus-within .copyRow,
+.responseHiddenIdentity:hover .copyRow,
+.responseHiddenIdentity:focus-within .copyRow,
+.copyRow:hover,
+.copyRow:focus-within {
+  opacity: 1;
 }
 
 .copyButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 4px;
+  gap: 5px;
+  padding: 4px 6px;
   border-radius: 6px;
   border: 0;
   background: none;
-  color: var(--lk-fg-2);
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff);
+  font-size: 11px;
   cursor: pointer;
+  transition:
+    color 120ms ease,
+    background 120ms ease;
+}
+
+.copyButton:hover {
+  color: var(--lk-fg);
+  background: color-mix(in oklab, var(--lk-bg-2) 85%, transparent);
 }
 
 .responseHiddenIdentity {
@@ -123,7 +145,10 @@
 }
 
 .groupsRow {
-  width: max-content;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 10px;
+  width: 100%;
 }
 
 .groupTitle {
@@ -173,11 +198,33 @@
 
 .activityContent {
   margin-top: 7px;
-  padding-left: 2px;
+  padding-left: 10px;
+  border-left: 1px solid color-mix(in srgb, var(--lk-border) 85%, transparent);
   display: flex;
   flex-direction: column;
   gap: var(--lk-chat-activity-gap, 8px);
   min-width: 0;
+}
+
+.activityLiveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lk-accent);
+  flex-shrink: 0;
+  animation: lk-pulse-dot 1.4s ease-in-out infinite;
+}
+
+@keyframes lk-pulse-dot {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
 }
 
 .acpResolved {
@@ -280,17 +327,22 @@
   -webkit-backdrop-filter: none;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   max-width: 100%;
   border: 0;
   background: transparent;
-  padding: 0;
+  padding: 1px 0;
   margin: 0;
   text-align: left;
   cursor: pointer;
   font-family: var(--lk-ff);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.45;
+}
+
+.toolCallIcon {
+  flex-shrink: 0;
+  opacity: 0.72;
 }
 
 .toolCallCaption {
@@ -302,6 +354,48 @@
   cursor: text;
   color: inherit;
   font-size: inherit;
+  font-weight: 500;
+}
+
+.toolCallTarget {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--lk-ff-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+  color: var(--lk-fg-4);
+}
+
+.toolCallStatusRunning {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lk-accent);
+  flex-shrink: 0;
+  animation: lk-pulse-dot 1.4s ease-in-out infinite;
+}
+
+.toolCallStatusOk {
+  color: var(--lk-fg-4);
+  opacity: 0.75;
+  flex-shrink: 0;
+}
+
+.toolCallStatusErr {
+  color: var(--lk-err);
+  flex-shrink: 0;
+}
+
+.toolCallErrorPreview {
+  margin: 3px 0 0 18px;
+  padding: 3px 8px;
+  border-left: 2px solid color-mix(in srgb, var(--lk-err) 65%, transparent);
+  font-size: 11px;
+  color: var(--lk-err);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .codeModeChildren {
@@ -361,6 +455,24 @@
   margin-top: 6px;
 }
 
+.reasoningBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 10px;
+  border-left: 2px solid color-mix(in srgb, var(--lk-border) 85%, transparent);
+  min-width: 0;
+}
+
+.reasoningStatusLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--lk-fg-3);
+}
+
 .reasoningRoot {
   min-width: 0;
 }
@@ -370,7 +482,7 @@
   overflow-wrap: anywhere;
   word-break: break-word;
   line-height: 1.58;
-  color: color-mix(in srgb, var(--lk-fg) 58%, transparent);
+  color: color-mix(in srgb, var(--lk-fg) 62%, transparent);
   user-select: text;
   cursor: text;
 }

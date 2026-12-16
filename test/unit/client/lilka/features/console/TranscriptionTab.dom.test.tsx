@@ -1,23 +1,100 @@
 import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 
 const writes: any[] = [];
-let savedSettings: any = { id: 'settings', transcriptionBackend: 'whisper-local', transcriptionWhisperModel: 'base', transcriptionLanguage: null };
-const providers = [
-  { id: 'provider-1', name: 'Transcription API', baseUrl: 'https://audio.example/v1', credentials: [{ id: 'key-1', name: 'Work key', configured: true }] },
+let savedSettings: any = {
+  id: 'settings',
+  transcriptionModelId: 'model-whisper-base',
+  transcriptionCredentialId: null,
+  transcriptionLanguage: null,
+};
+const catalogModels = [
+  {
+    id: 'model-whisper-base',
+    name: 'base',
+    interactionKind: 'transcription',
+    provider: {
+      id: 'prov-whisper',
+      name: 'whisper-local',
+      billingMode: 'local',
+    },
+  },
+  {
+    id: 'model-whisper-tiny',
+    name: 'tiny',
+    interactionKind: 'transcription',
+    provider: {
+      id: 'prov-whisper',
+      name: 'whisper-local',
+      billingMode: 'local',
+    },
+  },
+  {
+    id: 'model-remote',
+    name: 'whisper-1',
+    interactionKind: 'transcription',
+    provider: { id: 'prov-openai', name: 'openai', billingMode: 'metered' },
+  },
+  {
+    id: 'model-chat',
+    name: 'gpt-4o',
+    interactionKind: 'generative',
+    provider: { id: 'prov-openai', name: 'openai', billingMode: 'metered' },
+  },
 ];
+const providers = [
+  {
+    id: 'prov-whisper',
+    name: 'whisper-local',
+    baseUrl: 'local://whisper',
+    credentials: [],
+  },
+  {
+    id: 'prov-openai',
+    name: 'openai',
+    baseUrl: 'https://api.openai.com/v1',
+    hasApiKey: true,
+    credentials: [{ id: 'key-1', name: 'Work key', configured: true }],
+  },
+];
+
 mock.module('@/client/lilka/service', () => ({
   trpc: {
-    useUtils: () => ({ userSettingsRouter: { queryUserSettings: { invalidate: async () => {} } } }),
-    providerRouter: { queryProviders: { useQuery: () => ({ data: providers, isLoading: false, isError: false }) } },
+    useUtils: () => ({
+      userSettingsRouter: { queryUserSettings: { invalidate: async () => {} } },
+    }),
+    modelRouter: {
+      queryModels: {
+        useQuery: () => ({
+          data: catalogModels,
+          isLoading: false,
+          isError: false,
+        }),
+      },
+    },
+    providerRouter: {
+      queryProviders: {
+        useQuery: () => ({ data: providers, isLoading: false, isError: false }),
+      },
+    },
     userSettingsRouter: {
       queryUserSettings: { useQuery: () => ({ data: savedSettings }) },
-      updateUserSettings: { useMutation: () => ({ mutate: (input: unknown) => writes.push(input), isPending: false }) },
+      updateUserSettings: {
+        useMutation: () => ({
+          mutate: (input: unknown) => writes.push(input),
+          isPending: false,
+          isError: false,
+          isSuccess: false,
+        }),
+      },
     },
   },
 }));
-it('model is visible without profile-language flag; explicit consent and cancel use dedicated API', async () => {
+
+it('lists only transcription models from Console › Models and handles local Whisper download consent', async () => {
+  writes.length = 0;
   const browser = new Window();
   Object.assign(globalThis, {
     window: browser,
@@ -31,7 +108,11 @@ it('model is visible without profile-language flag; explicit consent and cancel 
   let downloading = false;
   globalThis.fetch = (async (url, options) => {
     const value = String(url);
-    requests.push({ url: value, method: options?.method || 'GET', body: options?.body });
+    requests.push({
+      url: value,
+      method: options?.method || 'GET',
+      body: options?.body,
+    });
     if (value.includes('/health')) return Response.json({ ffmpeg: true, whisper: true });
     if (options?.method === 'POST') {
       downloading = true;
@@ -42,31 +123,46 @@ it('model is visible without profile-language flag; explicit consent and cancel 
       return Response.json({ cancelled: true });
     }
     return Response.json([
-      { model: 'base', available: false, downloading, source: 'https://official.invalid/base.pt', receivedBytes: 10, totalBytes: 100, error: null },
+      {
+        model: 'base',
+        available: false,
+        downloading,
+        source: 'https://official.invalid/base.pt',
+        receivedBytes: 10,
+        totalBytes: 100,
+        error: null,
+      },
     ]);
   }) as typeof fetch;
+
   const { createRoot } = await import('react-dom/client');
-  const { TranscriptionTab } = await import('@/client/lilka/features/console/views/SettingsView/tabs/TranscriptionTab');
+  const { TranscriptionSettingsBody } = await import('@/client/lilka/features/settings/TranscriptionSettings');
   const host = browser.document.createElement('div');
   browser.document.body.append(host);
   const root = createRoot(host as never);
   try {
-    await act(async () => root.render(<TranscriptionTab />));
-    expect(host.querySelector<HTMLSelectElement>('[aria-label="Local Whisper model"]')?.value).toBe('base');
-    expect(host.querySelector('[aria-label="Local Whisper model"]')?.querySelectorAll('option').length).toBe(7);
-    const select = host.querySelector<HTMLSelectElement>('[aria-label="Local Whisper model"]')!;
-    await act(async () => {
-      select.value = 'tiny';
-      select.dispatchEvent(new browser.Event('change', { bubbles: true }));
-    });
-    expect(writes).toEqual([{ id: 'settings', transcriptionWhisperModel: 'tiny' }]);
-    await act(async () => [...host.querySelectorAll('button')].find((x) => x.textContent === 'Download selected model')!.click());
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <TranscriptionSettingsBody />
+        </MemoryRouter>,
+      ),
+    );
+    const select = host.querySelector<HTMLSelectElement>('[aria-label="Modelo de transcrição"]')!;
+    expect(select.value).toBe('model-whisper-base');
+    // Only the default placeholder + 3 transcription models (never gpt-4o generative!)
+    const optionTexts = [...select.querySelectorAll('option')].map((o) => o.textContent ?? '');
+    expect(optionTexts.some((text) => text.includes('gpt-4o'))).toBe(false);
+    expect(optionTexts.some((text) => text.includes('whisper-1'))).toBe(true);
+
+    await act(async () => [...host.querySelectorAll('button')].find((x) => x.textContent?.includes('Download selected model'))!.click());
     await act(async () => [...host.querySelectorAll('dialog button')].find((x) => x.textContent === 'Cancel')!.click());
     expect(requests.some((x) => x.method === 'POST')).toBe(false);
-    await act(async () => [...host.querySelectorAll('button')].find((x) => x.textContent === 'Download selected model')!.click());
-    await act(async () => [...host.querySelectorAll('dialog button')].find((x) => x.textContent === 'Download selected model')!.click());
+
+    await act(async () => [...host.querySelectorAll('button')].find((x) => x.textContent?.includes('Download selected model'))!.click());
+    await act(async () => [...host.querySelectorAll('dialog button')].find((x) => x.textContent?.includes('Download selected model'))!.click());
     expect(requests.find((x) => x.method === 'POST')?.body).toBe(JSON.stringify({ confirmDownload: true }));
-    await act(async () => [...host.querySelectorAll('button')].find((x) => x.textContent === 'Cancel download')!.click());
+    await act(async () => [...host.querySelectorAll('button')].find((x) => x.textContent?.includes('Cancel download'))!.click());
     expect(requests.some((x) => x.method === 'DELETE' && x.url.includes('/base/download'))).toBe(true);
   } finally {
     await act(async () => root.unmount());
@@ -75,14 +171,13 @@ it('model is visible without profile-language flag; explicit consent and cancel 
   }
 });
 
-it('uses a configured provider without probing or downloading local Whisper, and saves the selected model/key together', async () => {
+it('uses a remote transcription catalog model without probing local Whisper and saves modelId + credentialId', async () => {
   writes.length = 0;
   savedSettings = {
-    ...savedSettings,
-    transcriptionBackend: 'openai-compatible',
-    transcriptionProviderId: 'provider-1',
-    transcriptionModel: 'speech-model',
+    id: 'settings',
+    transcriptionModelId: 'model-remote',
     transcriptionCredentialId: 'key-1',
+    transcriptionLanguage: 'pt',
   };
   const browser = new Window();
   Object.assign(globalThis, {
@@ -98,31 +193,35 @@ it('uses a configured provider without probing or downloading local Whisper, and
     requests.push(String(url));
     return Response.json([]);
   }) as typeof fetch;
+
   const { createRoot } = await import('react-dom/client');
-  const { TranscriptionTab } = await import('@/client/lilka/features/console/views/SettingsView/tabs/TranscriptionTab');
+  const { TranscriptionSettingsBody } = await import('@/client/lilka/features/settings/TranscriptionSettings');
   const host = document.createElement('div');
   const root = createRoot(host);
   try {
-    await act(async () => root.render(<TranscriptionTab />));
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <TranscriptionSettingsBody />
+        </MemoryRouter>,
+      ),
+    );
     expect(requests).toEqual([]);
-    expect(host.querySelector('[aria-label="Local Whisper model"]')).toBeNull();
-    expect(host.querySelector<HTMLSelectElement>('[aria-label="Provider key"]')?.value).toBe('key-1');
-    expect(host.querySelector<HTMLInputElement>('[aria-label="Transcription model"]')?.value).toBe('speech-model');
-    await act(async () => [...host.querySelectorAll('button')].find((button) => button.textContent === 'Save transcription configuration')!.click());
+    const modelSelect = host.querySelector<HTMLSelectElement>('[aria-label="Modelo de transcrição"]')!;
+    expect(modelSelect.value).toBe('model-remote');
+    const langInput = host.querySelector<HTMLInputElement>('[aria-label="Default transcription language"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')!.set!.call(langInput, 'en');
+      langInput.dispatchEvent(new browser.Event('input', { bubbles: true }));
+    });
+    const saveBtn = [...host.querySelectorAll('button')].find((button) => button.textContent?.includes('Salvar transcrição'))!;
+    await act(async () => saveBtn.click());
     expect(writes.at(-1)).toEqual({
       id: 'settings',
-      transcriptionBackend: 'openai-compatible',
-      transcriptionProviderId: 'provider-1',
-      transcriptionModel: 'speech-model',
+      transcriptionModelId: 'model-remote',
       transcriptionCredentialId: 'key-1',
+      transcriptionLanguage: 'en',
     });
-    const provider = host.querySelector<HTMLSelectElement>('[aria-label="Transcription provider"]')!;
-    await act(async () => {
-      provider.value = '';
-      provider.dispatchEvent(new browser.Event('change', { bubbles: true }));
-    });
-    const save = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Save transcription configuration')!;
-    expect(save.disabled).toBe(true);
   } finally {
     await act(async () => root.unmount());
     globalThis.fetch = previousFetch;

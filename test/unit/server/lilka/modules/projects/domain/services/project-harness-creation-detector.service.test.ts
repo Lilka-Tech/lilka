@@ -12,24 +12,10 @@ async function root(): Promise<string> {
   return directory;
 }
 
-function manifest(overrides: Record<string, unknown> = {}) {
-  return {
-    schemaVersion: 1,
-    project: { id: 'origin-project', name: 'Shared' },
-    resources: [],
-    aliases: {},
-    migration: { source: 'embedded', sourceVersion: 2, migratedAt: new Date().toISOString(), backupPath: null, incomplete: false },
-    checkpoint: { reconciledAt: null, revision: 0 },
-    tombstones: [],
-    extensions: {},
-    ...overrides,
-  };
-}
-
-async function writeManifest(projectRoot: string, value: unknown = manifest()): Promise<string> {
+async function writePortableHarness(projectRoot: string): Promise<string> {
   const harness = join(projectRoot, '.agents');
-  await mkdir(harness, { recursive: true });
-  await writeFile(join(harness, 'lilka.json'), JSON.stringify(value));
+  await mkdir(join(harness, 'tools'), { recursive: true });
+  await writeFile(join(harness, 'tools', 'ping.ts'), 'export default {};\n');
   return harness;
 }
 
@@ -49,41 +35,30 @@ describe('ProjectHarnessCreationDetectorService', () => {
     });
   });
 
-  it('detects a compatible portable manifest for review', async () => {
+  it('detects a valid .agents directory with portable artifacts (without config.yaml) for adoption', async () => {
     const projectRoot = await root();
-    await writeManifest(projectRoot);
+    await writePortableHarness(projectRoot);
 
     expect(await detector.inspect(projectRoot)).toMatchObject({
       status: 'pending_review',
       manifestVersion: 1,
-      originId: 'origin-project',
+      originId: null,
       resourceCounts: {},
       eventCount: 0,
       diagnostics: [],
     });
   });
 
-  it('returns invalid for an incomplete migration instead of offering import', async () => {
-    const projectRoot = await root();
-    await writeManifest(projectRoot, manifest({ migration: { ...manifest().migration, incomplete: true } }));
-    expect(await detector.inspect(projectRoot)).toMatchObject({ status: 'invalid' });
-  });
-
-  it('returns invalid for malformed manifests and future schema versions', async () => {
-    const malformedRoot = await root();
-    const harness = await writeManifest(malformedRoot);
-    await writeFile(join(harness, 'lilka.json'), '{not json');
-    expect(await detector.inspect(malformedRoot)).toMatchObject({ status: 'invalid' });
-
-    const futureRoot = await root();
-    await writeManifest(futureRoot, manifest({ schemaVersion: 99 }));
-    expect(await detector.inspect(futureRoot)).toMatchObject({ status: 'invalid' });
+  it('reports absent when .agents exists but contains no portable DotAgents folders', async () => {
+    const emptyRoot = await root();
+    await mkdir(join(emptyRoot, '.agents'), { recursive: true });
+    expect(await detector.inspect(emptyRoot)).toMatchObject({ status: 'absent', manifestVersion: null });
   });
 
   it('rejects a symlinked .agents root without following it', async () => {
     const projectRoot = await root();
     const external = await root();
-    await writeManifest(external);
+    await writePortableHarness(external);
     await symlink(join(external, '.agents'), join(projectRoot, '.agents'));
     expect(await detector.inspect(projectRoot)).toMatchObject({ status: 'invalid' });
   });

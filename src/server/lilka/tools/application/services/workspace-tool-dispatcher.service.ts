@@ -4,7 +4,7 @@ import { QueryFailedError } from 'typeorm';
 import { MemoryReconciliationRequiredError } from '@/server/lilka/memories/domain/services/memory-reconciliation-required.error';
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
-import { WORKSPACE_TOOL_GROUP } from '@/server/lilka/tools/domain/types/tool.types';
+import { HARNESS_CONTROL_TOOL_GROUP, WORKSPACE_TOOL_GROUP } from '@/server/lilka/tools/domain/types/tool.types';
 
 @Injectable()
 export class WorkspaceToolDispatcher {
@@ -17,7 +17,7 @@ export class WorkspaceToolDispatcher {
   private getMap(): Map<string, ToolDefinition> {
     const workspaceTools = new Map<string, ToolDefinition>();
     for (const tool of this.toolRegistry.values()) {
-      if (tool.group === WORKSPACE_TOOL_GROUP) {
+      if (tool.group === WORKSPACE_TOOL_GROUP || tool.group === HARNESS_CONTROL_TOOL_GROUP) {
         workspaceTools.set(tool.name, tool);
       }
     }

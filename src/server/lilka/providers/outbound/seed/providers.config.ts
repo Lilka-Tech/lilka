@@ -150,6 +150,11 @@ export const TYPESAFE_CONFIG = {
   baseUrl: 'https://api.typesafe.ai',
 } as const;
 
+export const WHISPER_LOCAL_CONFIG = {
+  name: ProviderName.WHISPER_LOCAL,
+  baseUrl: 'local://whisper',
+} as const;
+
 export const ALL_PROVIDER_CONFIGS = [
   OPENCODE_CONFIG,
   OPENROUTER_CONFIG,
@@ -179,4 +184,5 @@ export const ALL_PROVIDER_CONFIGS = [
   BEDROCK_CONFIG,
   GOOGLE_VERTEX_CONFIG,
   TYPESAFE_CONFIG,
+  WHISPER_LOCAL_CONFIG,
 ] satisfies ProviderSeedConfig[];

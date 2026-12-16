@@ -5,7 +5,7 @@ export type System2Backend = 'model' | 'acp';
 
 export type AgentModelSummary = {
   id: string;
-  interactionKind?: 'generative' | 'choice' | null;
+  interactionKind?: 'generative' | 'choice' | 'embedding' | 'transcription' | null;
 };
 
 export function currentModelSequence(agent: AgentResponse): string[] {
@@ -52,7 +52,12 @@ export function resolveAgentCognitiveKind(agent: AgentResponse, models: AgentMod
   const acpId = currentAcpId(agent);
   const primary =
     models.find((model) => model.id === sequence[0]) ??
-    (agent.model?.id ? { id: String(agent.model.id), interactionKind: agent.model.interactionKind as never } : undefined);
+    (agent.model?.id
+      ? {
+          id: String(agent.model.id),
+          interactionKind: agent.model.interactionKind as never,
+        }
+      : undefined);
   return deriveCognitiveKind(acpId, primary);
 }
 

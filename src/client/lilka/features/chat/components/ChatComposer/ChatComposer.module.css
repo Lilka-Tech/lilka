@@ -44,6 +44,10 @@
   color: var(--lk-err);
 }
 
+.continueText {
+  color: var(--lk-accent);
+}
+
 .composerOuter {
   width: 100%;
   padding: 12px 20px 20px;

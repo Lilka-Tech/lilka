@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "ref": "99999999-9999-4999-8999-999999999903",
+  "deleted": false,
+  "kind": "source",
+  "labRef": "99999999-9999-4999-8999-999999999901",
+  "name": "NestJS DI & Biome Guardrails",
+  "sourceType": "code",
+  "content": "// Sempre manter imports de valor em construtores NestJS (nunca `import type`).\n// Sempre rodar Biome passando o arquivo de configuração do projeto:\n// bunx biome check --config-path src/infrastructure/repo/configs/biome.json\n\nimport { Injectable } from '@nestjs/common';\nimport { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';\n\n@Injectable()\nexport class ExampleService {\n  constructor(private readonly projects: ProjectRepository) {}\n}\n",
+  "mimeType": "text/typescript",
+  "metadata": {
+    "language": "typescript",
+    "guardrail": "nestjs-di"
+  },
+  "indexed": false,
+  "disabled": false
+}

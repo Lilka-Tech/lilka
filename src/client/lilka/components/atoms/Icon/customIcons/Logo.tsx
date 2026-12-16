@@ -1,4 +1,4 @@
-import lilkaLogoMark from '@brand/logo-mark.jpeg';
+import lilkaIcon from '@brand/icon.png';
 import { forwardRef, type SVGProps } from 'react';
 
 /**
@@ -8,7 +8,7 @@ export const Logo = forwardRef<SVGSVGElement, SVGProps<SVGSVGElement>>((props, r
   return (
     <svg ref={ref} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Lilka" {...props}>
       <title>Lilka</title>
-      <image href={lilkaLogoMark} width="24" height="24" preserveAspectRatio="xMidYMid slice" />
+      <image href={lilkaIcon} width="24" height="24" preserveAspectRatio="xMidYMid meet" />
     </svg>
   );
 });

@@ -4,7 +4,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { AgencyConfigPanel } from '@/client/lilka/features/chat/components/AgencyConfigDrawer';
 import { t as uiText } from '@/client/lilka/i18n';
-import { projectAgenciesPath } from '@/client/lilka/lib/projectWorkspaceStorage';
+import { projectLinesPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import { ResourceEditorShell } from '../../ResourceEditorShell';
@@ -27,7 +27,7 @@ interface AgencyEditorShellProps {
 
 export function AgencyEditorShell({ agencyId, section, onSectionChange, projectId, toast: _toast }: AgencyEditorShellProps) {
   const navigate = useNavigate();
-  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { staleTime: 15_000 });
+  const agencyQuery = trpc.lineRouter.queryLineById.useQuery({ id: agencyId }, { staleTime: 15_000 });
   const agency = agencyQuery.data as AgencyResponse | null | undefined;
 
   if (agencyQuery.isLoading && !agency) {
@@ -80,7 +80,7 @@ export function AgencyEditorShell({ agencyId, section, onSectionChange, projectI
         <Button
           size="sm"
           title={uiText('workshop.open.the.agency.in.work.to.configure.and.start.4ae6c6')}
-          onClick={() => navigate(projectAgenciesPath(projectId, agencyId))}
+          onClick={() => navigate(projectLinesPath(projectId, agencyId))}
         >
           {uiText('workshop.open.execution.577b5e')}
         </Button>

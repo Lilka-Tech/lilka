@@ -15,7 +15,7 @@ mock.module('@/client/lilka/service', () => ({
   trpc: {
     useUtils: () => ({}),
     agentRouter: { queryAgents: { useQuery: () => query([]) }, copyAgentToProject: mutation },
-    agencyRouter: { queryAgencies: { useQuery: () => query([]) }, copyAgencyToProject: mutation },
+    lineRouter: { queryLines: { useQuery: () => query([]) }, copyLineToProject: mutation },
     projectRouter: { queryProjects: { useQuery: () => query(projects) } },
     skillRouter: {
       querySkillCatalog: {
@@ -80,11 +80,11 @@ it('opens duplicate tool refs under their owning project without exposing instal
     await click('Tool p2');
     expect(container.textContent).not.toContain('Install in project');
     await click('Open in project');
-    expect(destination).toBe('/projects/p2/harness/workshop/tools/tool%2Fshared/overview');
+    expect(destination).toBe('/projects/p2/harness/resources/tools/tool%2Fshared/overview');
     await click('Back');
     await click('Tool p1');
     await click('Open in project');
-    expect(destination).toBe('/projects/p1/harness/workshop/tools/tool%2Fshared/overview');
+    expect(destination).toBe('/projects/p1/harness/resources/tools/tool%2Fshared/overview');
   } finally {
     await act(async () => root.unmount());
     browser.happyDOM.abort();

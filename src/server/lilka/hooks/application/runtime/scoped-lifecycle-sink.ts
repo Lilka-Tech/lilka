@@ -1,21 +1,22 @@
-import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import type { DataSource } from 'typeorm';
-import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { GenerationRunHookDiagnosticsService } from '@/server/lilka/messages/domain/services/generation-run-hook-diagnostics.service';
 import { type EmittableLifecycleEvent, resolveEventName, type StableLifecycleSink } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
-import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
 import { IMPROVEMENT_MANAGER_AGENT_ID } from '@/server/shared/constants/improvement-manager.constants';
-import { DOTAGENTS_DIR } from '@/server/shared/dotagents';
-import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
 import type { HookEventName } from '@/server/shared/hooks';
 import { HookConfigurationRepository } from '../../domain/hook-configuration.repository';
 import { IdleSkillReviewService } from '../../domain/services/idle-skill-review.service';
-import { DotAgentsHookDefinitionSource } from '../../outbound/sources/dotagents-hook-definition.source';
-import { useFileHookSource } from './hook-source-policy';
 import { EffectiveHookPlanResolver, type HookPlanDefinition } from '../planning/effective-hook-plan-resolver';
+import { type DotAgentsTsHookExecutorService, snapshotStateForInspection } from '../services/dotagents-ts-hook-executor.service';
 import type { DotAgentsDeferredTask, DotAgentsMemoryRuntimeContract, DotAgentsMemoryTaskExecutor } from './dotagents-memory-runtime.contract';
-import { type ActionExecutionResult, HookRuntimeCoordinator, type HookRuntimeEvent, type RuntimeAction } from './hook-runtime-coordinator';
+import {
+  type ActionExecutionResult,
+  type HookMutationTrace,
+  HookRuntimeCoordinator,
+  type HookRuntimeEvent,
+  type RuntimeAction,
+} from './hook-runtime-coordinator';
 
 type Scope = { user: string; project: string; agent: string };
 type Captured = { definitions: HookPlanDefinition[]; scope: Scope };
@@ -35,7 +36,6 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
   private readonly resolver = new EffectiveHookPlanResolver();
   private readonly runtime = new HookRuntimeCoordinator();
   private readonly captured = new Map<string, Captured>();
-  private readonly dotAgentsSources = new Map<string, DotAgentsHookDefinitionSource>();
 
   constructor(
     private readonly dataSource: DataSource,
@@ -53,6 +53,8 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     private readonly idleReviews?: IdleSkillReviewService,
     private readonly memoryRuntime?: DotAgentsMemoryRuntimeContract,
     private readonly memoryTasks?: DotAgentsMemoryTaskExecutor,
+    private readonly tsHookExecutor?: DotAgentsTsHookExecutorService,
+    private readonly putHookContent?: (text: string) => string,
   ) {
     this.repository = new HookConfigurationRepository(dataSource);
   }
@@ -92,7 +94,11 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
       return initialState;
     }
     let state = initialState;
+    const resolvedEvent: SinkLifecycleEvent = { ...event, eventName };
     if (this.memoryRuntime) {
+      const beforeMemory = snapshotStateForInspection(eventName, resolvedEvent, state);
+      const beforeMemoryList = readMemorySections(state);
+      const memoryStartedAt = Date.now();
       const memory = await this.memoryRuntime.run({
         eventName,
         projectId: event.projectId,
@@ -103,9 +109,112 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
         state: initialState,
       });
       state = memory.toolInput ? { ...memory.state, toolInput: memory.toolInput } : memory.state;
+      const afterMemoryList = readMemorySections(state);
+      const addedMemory = afterMemoryList.slice(beforeMemoryList.length);
+      const memoryMutations: HookMutationTrace[] = addedMemory.map((content) => ({
+        kind: 'memory.inject',
+        section: 'memory',
+        content: content.slice(0, 8_000),
+        charsAdded: content.length,
+      }));
+      if (memory.toolInput) {
+        memoryMutations.push({
+          kind: 'tool.input.patch',
+          patchedKeys: Object.keys(memory.toolInput),
+          before: beforeMemory.toolInput,
+          after: memory.toolInput,
+        });
+      }
+      if (memoryMutations.length > 0 && this.onEvent) {
+        const afterMemory = snapshotStateForInspection(eventName, resolvedEvent, state);
+        await this.onEvent(
+          {
+            hookExecutionId: `memory-runtime:${runId}:${eventName}:${randomUUID()}`,
+            actionExecutionId: randomUUID(),
+            actionId: 'memory-runtime',
+            planRevision: 'dotagents-memory',
+            event: eventName,
+            status: 'completed',
+            attempt: 1,
+            condition: { expression: 'always', matched: true },
+            effectTypes: memoryMutations.map((m) => m.kind),
+            timingMs: Math.max(0, Date.now() - memoryStartedAt),
+            identity: { agentId: event.agentId, taskId: event.taskId },
+            metadata: {
+              inspection: {
+                hookRef: '.agents/memory',
+                hookName: 'Memory Runtime',
+                eventName,
+                outcome: 'injected',
+                before: beforeMemory,
+                after: afterMemory,
+                mutations: memoryMutations,
+              },
+            },
+            errorCode: null,
+            cancellationReason: null,
+            provenance: {
+              sourceScope: 'dotagents',
+              resolutionReason: 'memory-runtime',
+              order: 0,
+              tieBreak: 'memory-runtime',
+              executor: 'memory-runtime',
+              failurePolicy: 'continue',
+              fallback: null,
+            },
+          },
+          resolvedEvent,
+        );
+      }
     }
     const captured = await this.captureForEvent(event, runId);
-    const resolvedEvent: SinkLifecycleEvent = { ...event, eventName };
+    if (this.tsHookExecutor) {
+      const tsOutcome = await this.tsHookExecutor.executeForEvent({
+        eventName,
+        event: resolvedEvent,
+        state,
+        putContent: this.putHookContent,
+      });
+      state = tsOutcome.state;
+      if (this.onEvent && tsOutcome.traces.length > 0) {
+        for (let idx = 0; idx < tsOutcome.traces.length; idx += 1) {
+          const trace = tsOutcome.traces[idx]!;
+          await this.onEvent(
+            {
+              hookExecutionId: `ts-hook:${runId}:${trace.hookRef}:${randomUUID()}`,
+              actionExecutionId: randomUUID(),
+              actionId: trace.hookRef,
+              planRevision: 'dotagents-ts',
+              event: eventName,
+              status: trace.status,
+              attempt: trace.attempt,
+              condition: { expression: 'match', matched: true },
+              effectTypes: trace.effectTypes,
+              timingMs: trace.timingMs,
+              identity: { agentId: event.agentId, taskId: event.taskId },
+              metadata: { inspection: trace.inspection },
+              errorCode: trace.error ?? null,
+              cancellationReason: null,
+              provenance: {
+                sourceScope: 'dotagents',
+                resolutionReason: 'ts-hook',
+                order: idx + 1,
+                tieBreak: trace.hookRef,
+                executor: 'dotagents-ts',
+                failurePolicy: 'continue',
+                fallback: null,
+              },
+            },
+            resolvedEvent,
+          );
+        }
+      }
+      if (tsOutcome.blocked) {
+        this.releaseCompletedRun(eventName, runId);
+        await this.onBoundary?.(resolvedEvent);
+        return state;
+      }
+    }
     const deferred = Array.isArray(state.dotAgentsDeferredTasks) ? (state.dotAgentsDeferredTasks as DotAgentsDeferredTask[]) : [];
     if (this.memoryTasks && deferred.length > 0) {
       await this.memoryTasks.execute(deferred, resolvedEvent, captured.scope, state);
@@ -233,37 +342,8 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
   }
 
   private async capture(scope: Scope): Promise<Captured> {
-    const fromFiles = useFileHookSource() ? await this.fileDefinitions(scope) : null;
-    const definitions =
-      fromFiles ??
-      (await Promise.all((['user', 'project', 'agent'] as const).map((owner) => this.repository.listForOwner(owner, scope[owner])))).flat();
+    const definitions = (await Promise.all((['user', 'project', 'agent'] as const).map((owner) => this.repository.listForOwner(owner, scope[owner])))).flat();
     return { definitions: structuredClone(definitions as HookPlanDefinition[]), scope };
-  }
-
-  /**
-   * Definitions from `.agents`. Returns null when the project has no workspace
-   * folder, so the caller keeps the SQLite projection instead of losing hooks.
-   * One cached source per owner keeps the mtime cache warm.
-   */
-  private async fileDefinitions(scope: Scope): Promise<unknown[] | null> {
-    const project = scope.project ? await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: scope.project as never }) : null;
-    if (!project?.localFolderPath) return null;
-    const projectRoot = join(project.localFolderPath, DOTAGENTS_DIR);
-    const key = `${scope.user}:${scope.project}:${scope.agent}`;
-    let source = this.dotAgentsSources.get(key);
-    if (!source) {
-      source = new DotAgentsHookDefinitionSource({
-        roots: async () => [
-          { scope: 'project', root: projectRoot },
-          { scope: 'user', root: resolveDotAgentsUserRoot() },
-        ],
-        owners: () => ({ user: scope.user, project: scope.project, agent: scope.agent }),
-        resolveAgent: async (name) => (await this.dataSource.getRepository(AgentEntity).findOne({ where: { name } }))?.id ?? null,
-      });
-      if (this.dotAgentsSources.size > 64) this.dotAgentsSources.clear();
-      this.dotAgentsSources.set(key, source);
-    }
-    return Promise.all((['user', 'project', 'agent'] as const).map((owner) => source.listForOwner(owner, scope[owner]))).then((items) => items.flat());
   }
 }
 
@@ -273,6 +353,13 @@ function numberOrZero(value: unknown): number {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readMemorySections(state: Record<string, unknown>): string[] {
+  const ctx = isRecord(state.context) ? state.context : null;
+  const sections = ctx && isRecord(ctx.sections) ? ctx.sections : null;
+  const list = sections?.memory;
+  return Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string') : [];
 }
 
 function withProvenance(event: HookRuntimeEvent, plan: ReturnType<EffectiveHookPlanResolver['resolve']>): HookRuntimeEvent {

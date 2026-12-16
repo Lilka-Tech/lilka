@@ -35,52 +35,6 @@ export async function compose(args, options) {
   }
   return docker([...composeArgs, ...args], options);
 }
-
-export async function withSharedSyncBarrier(operation) {
-  const child = spawn('docker', [...composeArgs, 'exec', '-T', 'lilka-a', 'bun', 'test/e2e/sharing/lock-barrier.ts'], {
-    cwd: root,
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-  let output = '';
-  let error = '';
-  const exited = new Promise((resolve) => {
-    child.once('exit', resolve);
-    child.once('error', () => resolve(-1));
-  });
-  child.stdin.on('error', () => undefined);
-  const ready = new Promise((resolve, reject) => {
-    const deadline = setTimeout(() => reject(new Error(`Shared lock barrier timed out: ${output}\n${error}`)), 20_000);
-    child.stdout.on('data', (data) => {
-      output += data;
-      if (output.includes('SHARING_LOCK_READY')) {
-        clearTimeout(deadline);
-        resolve();
-      }
-    });
-    child.stderr.on('data', (data) => {
-      error += data;
-    });
-    child.once('error', (cause) => {
-      clearTimeout(deadline);
-      reject(cause);
-    });
-    child.once('exit', (code) => {
-      clearTimeout(deadline);
-      reject(new Error(`Shared lock barrier exited ${code}: ${output}\n${error}`));
-    });
-  });
-  let result;
-  let code;
-  try {
-    await ready;
-    result = await operation();
-  } finally {
-    child.stdin.end();
-    code = await exited;
-  }
-  if (code !== 0) throw new Error(`Shared lock barrier exited ${code}: ${output}\n${error}`);
-  return result;
-}
 export async function diagnostics() {
   await mkdir(report, { recursive: true });
   for (const [name, args] of [

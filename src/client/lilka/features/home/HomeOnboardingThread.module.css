@@ -1,0 +1,154 @@
+.root {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 28px clamp(16px, 4vw, 48px) 40px;
+  display: flex;
+  justify-content: center;
+}
+
+.thread {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.agentBubble {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 680px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-panel);
+  min-width: 0;
+}
+
+.agentHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 10px;
+}
+
+.modeOption {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  text-align: left;
+  cursor: pointer;
+  color: var(--lk-fg);
+  transition:
+    border-color 140ms ease,
+    background 140ms ease;
+}
+
+.modeOption:hover {
+  border-color: var(--lk-border-strong);
+}
+
+.modeOption[data-selected="true"] {
+  border-color: var(--lk-accent);
+  background: color-mix(in oklab, var(--lk-accent-soft) 65%, var(--lk-panel));
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--lk-accent) 30%, transparent);
+}
+
+.modeTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.fieldRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fieldGrow {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.customProviderBox {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+}
+
+.acpList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.acpCatalogScroll {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.acpItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  flex-wrap: wrap;
+}
+
+.acpItem[data-selected="true"] {
+  border-color: var(--lk-accent);
+  background: color-mix(in oklab, var(--lk-accent-soft) 55%, var(--lk-panel));
+}
+
+.acpInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.actionsRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}

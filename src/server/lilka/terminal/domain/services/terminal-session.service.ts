@@ -1,16 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { EventEmitter, on } from 'node:events';
 import { mkdir } from 'node:fs/promises';
-import { resolve } from 'node:path';
 import { HttpException, HttpStatus, Inject, Injectable, NotFoundException, Optional, PayloadTooLargeException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { resolveWorkspaceTempDirectory } from '@/server/shared/helpers/lilka-data-directory';
 import { resolveUserShell } from '@/server/shared/helpers/resolve-user-shell.helper';
-import { WORKSPACE_EPHEMERAL_DIRECTORY_NAME } from '@/server/shared/schemas/harness-git.schema';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import { TerminalPtyContract, type TerminalPtyHandle } from '../contracts/terminal-pty.contract';
 import type { TerminalOutput, TerminalResize, TerminalSession } from '../entities/terminal-session.entity';
 import { mergeTerminalSessionPolicy } from '../policies/merge-terminal-session.policy';
 import { TERMINAL_SESSION_POLICY, type TerminalSessionPolicy } from '../policies/terminal-session.policy';
+import { inspectDescendantProcesses, type TerminalSessionProcess } from './terminal-process-tree.helper';
 
 type ManagedSession = {
   meta: TerminalSession;
@@ -22,7 +22,7 @@ type ManagedSession = {
 };
 
 const MAX_OUTPUT_BUFFER_SIZE = 200_000;
-const INTERACTIVE_SHELL_STARTUP_TIMEOUT_MS = 1_500;
+const INTERACTIVE_SHELL_STARTUP_TIMEOUT_MS = 5_000;
 
 export type ShellCommandResult = {
   output: string;
@@ -157,6 +157,25 @@ export class TerminalSessionService {
 
   list(): TerminalSession[] {
     return Array.from(this.sessions.values()).map((s) => s.meta);
+  }
+
+  async listSessionProcesses(sessionId: string): Promise<TerminalSessionProcess[]> {
+    const session = this.sessions.get(sessionId);
+    if (!session) return [];
+    return inspectDescendantProcesses(session.meta.pid);
+  }
+
+  async stopSessionProcess(sessionId: string, pid: number): Promise<boolean> {
+    const session = this.sessions.get(sessionId);
+    if (!session) return false;
+    const descendants = await inspectDescendantProcesses(session.meta.pid);
+    if (!descendants.some((proc) => proc.pid === pid)) return false;
+    try {
+      process.kill(pid, 'SIGTERM');
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   destroy(sessionId: string): void {
@@ -384,7 +403,7 @@ export class TerminalSessionService {
   }): Promise<{ shell: string; args?: string[]; env: Record<string, string> }> {
     const userShell = resolveUserShell();
     const workspaceRoot = options.sandboxRoot ?? options.cwd;
-    const sandboxTmp = resolve(workspaceRoot, WORKSPACE_EPHEMERAL_DIRECTORY_NAME);
+    const sandboxTmp = resolveWorkspaceTempDirectory(workspaceRoot);
     await mkdir(sandboxTmp, { recursive: true }).catch(() => undefined);
 
     const env: Record<string, string> = {
@@ -392,10 +411,15 @@ export class TerminalSessionService {
       ...options.env,
       // Preserve the user's real HOME so the shell loads their own profile
       // (.zshrc/.zprofile, .bashrc/.bash_profile, PowerShell $PROFILE).
+      // Always advertise xterm-256color because the client is xterm.js; inheriting
+      // TERM=dumb or empty TERM from Electron/GUI launchers disables ZLE and makes
+      // ArrowUp echo literal `^[[A`.
       // biome-ignore lint/style/useNamingConvention: environment variable names
-      TERM: process.env.TERM ?? 'xterm-256color',
+      TERM: 'xterm-256color',
       // biome-ignore lint/style/useNamingConvention: environment variable names
-      LANG: process.env.LANG ?? 'en_US.UTF-8',
+      COLORTERM: 'truecolor',
+      // biome-ignore lint/style/useNamingConvention: environment variable names
+      LANG: process.env.LANG || 'en_US.UTF-8',
       // biome-ignore lint/style/useNamingConvention: environment variable names
       TMPDIR: sandboxTmp,
     };

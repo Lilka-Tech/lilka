@@ -4,11 +4,12 @@ import { redactProjectSnapshotText } from '@/server/shared/helpers/project-snaps
 
 const HTTPS_WITH_CREDS = /^(https?):\/\/(?:[^@/]+@)(.+)$/i;
 const GIT_SSH_PATTERN = /^git@[^:]+:[^\s]+$/;
+const SSH_URL_PATTERN = /^ssh:\/\/[^\s]+$/i;
 const HTTP_PATTERN = /^https?:\/\/[^\s]+$/;
 
 export function isValidGitRemoteUrl(url: string): boolean {
   const trimmed = url.trim();
-  return HTTP_PATTERN.test(trimmed) || GIT_SSH_PATTERN.test(trimmed);
+  return HTTP_PATTERN.test(trimmed) || GIT_SSH_PATTERN.test(trimmed) || SSH_URL_PATTERN.test(trimmed);
 }
 
 /** Strips embedded credentials and normalizes whitespace before sharing or persisting. */

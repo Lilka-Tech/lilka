@@ -277,3 +277,24 @@ it('updates active appearances when another version is selected, but skips the s
     expect(calls).toHaveLength(1);
   }
 });
+
+it('installs official hook packs into global or project scope with optional agent binding', async () => {
+  const recorded: Array<Record<string, unknown>> = [];
+  const { dispatch } = createDispatch({
+    installOfficialHookPack: async (input) => {
+      recorded.push(input);
+      return { pack: { slug: input.packSlug }, boundAgent: input.agentName ?? null };
+    },
+    projectId: null,
+  });
+
+  await dispatchMarketInstall(marketItem({ type: 'hook', officialHookPackSlug: 'codex', title: 'Codex' }), dispatch);
+  expect(recorded[0]).toEqual({ packSlug: 'codex', scope: 'user', projectId: null });
+
+  await dispatchMarketInstall(marketItem({ type: 'hook', officialHookPackSlug: 'claude-code', title: 'Claude Code' }), {
+    ...dispatch,
+    projectId: 'proj-42',
+    agentName: 'coder',
+  });
+  expect(recorded[1]).toEqual({ packSlug: 'claude-code', scope: 'project', projectId: 'proj-42', agentName: 'coder' });
+});

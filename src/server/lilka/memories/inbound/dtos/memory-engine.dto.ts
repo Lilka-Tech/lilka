@@ -168,21 +168,6 @@ export const EngineMigrationInputSchema = EngineTargetSchema.extend({
   decision: z.enum(['defaults', 'preserve']),
   agencyId: z.uuid().optional(),
 });
-export const EngineProjectionStatusSchema = z.object({
-  root: z.string().nullable(),
-  path: z.string(),
-  enabled: z.boolean(),
-  pending: z.number(),
-  requiresReview: z.boolean(),
-  draftId: z.string().nullable(),
-  dependencies: z.array(z.object({ kind: z.string(), ref: z.string(), resolved: z.boolean() })),
-  conflict: z.object({ database: z.string().nullable(), file: z.string().nullable() }).nullable(),
-  errors: z.array(z.string()),
-});
-export const EngineProjectionResolveSchema = EngineTargetSchema.extend({
-  resolution: z.enum(['database', 'file']),
-  expectedBindingRevision: z.number().int().positive(),
-});
 export const EngineRollbackSchema = EngineTargetSchema.extend({
   revisionId: z.string().min(1),
 });

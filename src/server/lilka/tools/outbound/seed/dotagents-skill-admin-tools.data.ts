@@ -71,7 +71,11 @@ export const SKILL_ADMIN_TOOL_SPECS: readonly SkillAdminToolSpec[] = [
     slug: 'delete_skill',
     description:
       'Permanently delete a skill and all its associated files (SKILL.md, manifest, scripts, etc.). Destructive: agents using this skill lose those instructions.',
-    parameters: { type: 'object', properties: { id: { type: 'string', description: 'The unique identifier of the skill to be destroyed.' } }, required: ['id'] },
+    parameters: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'The unique identifier of the skill to be destroyed.' } },
+      required: ['id'],
+    },
     body: `  const skill = (await context.lilka.skills_admin.delete(String(input.id ?? ''))) as { id: string; name: string | null };
   return { success: true, entity: 'skill', action: 'deleted', ...skill };`,
   },

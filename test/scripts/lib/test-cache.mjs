@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-const DEFAULT_CACHE_DIR = resolve('.lilka/test-cache');
+const DEFAULT_CACHE_DIR = resolve('node_modules/.cache/lilka/test-cache');
 
 /**
  * @param {string | undefined} override

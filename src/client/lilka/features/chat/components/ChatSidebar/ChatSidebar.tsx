@@ -1,14 +1,11 @@
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { type ReactNode, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { Stack } from '@/client/lilka/components/ui/layout';
-import { Panel } from '@/client/lilka/components/ui/panel';
 import { Skeleton } from '@/client/lilka/components/ui/skeleton';
-import { Text } from '@/client/lilka/components/ui/text';
 import { ActionMenu, type ActionMenuItem } from '@/client/lilka/features/chat/components/ActionMenu';
 import type { ChatAction } from '@/client/lilka/features/chat/components/ChatActionsMenu';
 import { isPlaceholderConversation } from '@/client/lilka/features/chat/conversationPresentation';
@@ -17,6 +14,8 @@ import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { SIDEBAR_RAIL_MIN_WIDTH, useSidebarRail, WORK_SIDEBAR_MAX_WIDTH } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import styles from './ChatSidebar.module.css';
+
+export const LOCAL_DRAFT_CONVERSATION_ID = '__local_draft__';
 
 export type ConversationRowAction = Extract<ChatAction, 'share' | 'rename' | 'delete' | 'manage-agent' | 'inspect' | 'export-json' | 'export-md'>;
 
@@ -33,10 +32,6 @@ export interface ChatSidebarProps {
   onSelect: (id: string) => void;
   onNewConversation?: () => void;
   onImportConversation?: () => void;
-  onNewConversationInWorktree?: () => void;
-  worktreeBasePicker?: ReactNode;
-  worktreeCreationDisabled?: boolean;
-  worktreeCreationDisabledReason?: string;
   onConversationAction?: (conversationId: string, action: ConversationRowAction) => void;
   activeConversationMenu?: ActiveConversationMenuOptions;
   targetIdentity: TargetIdentityMap;
@@ -45,6 +40,8 @@ export interface ChatSidebarProps {
   renderThreadChildren?: (conversationId: string) => ReactNode;
   /** First fetch with no cached rows — show skeleton instead of an empty list or staggered pop-in. */
   isLoadingInitial?: boolean;
+  /** Hide the empty-conversations placeholder when there is no active search query (used on Home). */
+  hideEmptyState?: boolean;
 }
 
 type TargetIdentityMap = Map<string, { name: string }>;
@@ -73,7 +70,7 @@ function bucketConversations(conversations: ConversationListItemResponse[]): Con
   const activeConversations: ConversationListItemResponse[] = [];
 
   for (const conversation of conversations) {
-    if (isPlaceholderConversation(conversation)) {
+    if (conversation.id !== LOCAL_DRAFT_CONVERSATION_ID && isPlaceholderConversation(conversation)) {
       placeholders.push(conversation);
       continue;
     }
@@ -174,6 +171,15 @@ export function rowActionItems(
   conversation: ConversationListItemResponse,
   activeConversationMenu?: ActiveConversationMenuOptions,
 ): ActionMenuItem<ConversationRowAction>[] {
+  if (conversation.id === LOCAL_DRAFT_CONVERSATION_ID) {
+    return [
+      {
+        action: 'delete',
+        label: uiText('chat.delete.conversation.594d4d'),
+        danger: true,
+      },
+    ];
+  }
   const lifecycleItems: ActionMenuItem<ConversationRowAction>[] = [
     { action: 'share', label: uiText('chat.share.conversation.ae8bd1') },
     { action: 'rename', label: uiText('chat.rename.conversation.4fd6e2') },
@@ -271,7 +277,8 @@ function ConversationRow({
   rail?: boolean;
   renderThreadChildren?: (conversationId: string) => ReactNode;
 }) {
-  const muted = isPlaceholderConversation(conversation);
+  const isDraft = conversation.id === LOCAL_DRAFT_CONVERSATION_ID;
+  const muted = !isDraft && isPlaceholderConversation(conversation);
   const isActive = conversation.id === activeId;
   const worktreeBranch = conversationWorktreeBranch(conversation);
 
@@ -279,6 +286,7 @@ function ConversationRow({
     <li
       className={`lk-conversation-row ${styles.conversationRow}`}
       data-selected={isActive}
+      data-draft={isDraft ? 'true' : undefined}
       data-running={Boolean(generating)}
       data-rail={rail ? 'true' : undefined}
       style={{ paddingLeft: renderThreadChildren && !rail ? 20 : undefined }}
@@ -295,7 +303,7 @@ function ConversationRow({
         rail={rail}
         onClick={() => onSelect(conversation.id)}
       />
-      {!rail ? renderThreadChildren?.(conversation.id) : null}
+      {!rail && !isDraft ? renderThreadChildren?.(conversation.id) : null}
       {generating && (
         <span className="lk-sr-only" role="status">
           {uiText('chat.execution.in.progress.8b4289')}
@@ -346,10 +354,6 @@ export function ChatConversationList({
   onSelect,
   onNewConversation,
   onImportConversation,
-  onNewConversationInWorktree,
-  worktreeBasePicker,
-  worktreeCreationDisabled = false,
-  worktreeCreationDisabledReason,
   onConversationAction,
   activeConversationMenu,
   targetIdentity,
@@ -357,6 +361,7 @@ export function ChatConversationList({
   header,
   renderThreadChildren,
   isLoadingInitial = false,
+  hideEmptyState = false,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
   const rail = useSidebarRail();
@@ -402,7 +407,7 @@ export function ChatConversationList({
               </ul>
             </section>
           ))}
-        {!isLoadingInitial && sections.length === 0 && !rail && (
+        {!isLoadingInitial && sections.length === 0 && !rail && (!hideEmptyState || Boolean(query)) && (
           <EmptyState
             icon="Chat"
             density="inline"
@@ -443,211 +448,26 @@ export function ChatConversationList({
           </Button>
         )}
 
-        {onNewConversation && (
-          <NewConversationButton
-            onCurrent={onNewConversation}
-            onWorktree={onNewConversationInWorktree}
-            worktreeBasePicker={worktreeBasePicker}
-            worktreeCreationDisabled={worktreeCreationDisabled}
-            worktreeCreationDisabledReason={worktreeCreationDisabledReason}
-            rail={rail}
-          />
-        )}
+        {onNewConversation && <NewConversationButton onCurrent={onNewConversation} rail={rail} />}
       </div>
     </>
   );
 }
 
-export function NewConversationButton({
-  onCurrent,
-  onWorktree,
-  worktreeBasePicker,
-  worktreeCreationDisabled = false,
-  worktreeCreationDisabledReason,
-  rail = false,
-}: {
-  onCurrent: () => void;
-  onWorktree?: () => void;
-  worktreeBasePicker?: ReactNode;
-  worktreeCreationDisabled?: boolean;
-  worktreeCreationDisabledReason?: string;
-  rail?: boolean;
-}) {
-  const [worktreeMenuOpen, setWorktreeMenuOpen] = useState(false);
-  const [worktreeMenuPosition, setWorktreeMenuPosition] = useState({
-    left: 12,
-    top: 12,
-    width: 380,
-  });
-  const anchorRef = useRef<HTMLFieldSetElement | null>(null);
-  const worktreeMenuRef = useRef<HTMLDivElement | null>(null);
-  const canChooseWorkspace = Boolean(onWorktree && worktreeBasePicker);
-
-  const worktreeTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const openNativeSelect = useRef<HTMLSelectElement | null>(null);
-  // In rail mode we only expose the single round "new conversation" button; the
-  // worktree/git split control is hidden to keep the rail one-icon wide.
-  const showWorktreeControl = canChooseWorkspace && !rail;
-  const closeWorktreeMenu = useCallback(() => {
-    setWorktreeMenuOpen(false);
-    requestAnimationFrame(() => worktreeTriggerRef.current?.focus());
-  }, []);
-
-  useEffect(() => {
-    if (!worktreeMenuOpen) {
-      openNativeSelect.current = null;
-      return;
-    }
-    const frame = requestAnimationFrame(() => worktreeMenuRef.current?.querySelector<HTMLElement>('input, select, button, [tabindex="0"]')?.focus());
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (target && !anchorRef.current?.contains(target) && !worktreeMenuRef.current?.contains(target)) closeWorktreeMenu();
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeWorktreeMenu();
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      cancelAnimationFrame(frame);
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [worktreeMenuOpen, closeWorktreeMenu]);
-
-  useLayoutEffect(() => {
-    if (!worktreeMenuOpen) return;
-    const positionMenu = () => {
-      const anchor = anchorRef.current;
-      const menu = worktreeMenuRef.current;
-      if (!anchor || !menu) return;
-      const anchorRect = anchor.getBoundingClientRect();
-      const width = Math.min(380, window.innerWidth - 24);
-      const height = Math.min(menu.offsetHeight, window.innerHeight - 24);
-      const left = Math.min(Math.max(12, anchorRect.left), window.innerWidth - width - 12);
-      const top = Math.min(Math.max(12, anchorRect.top - height - 6), window.innerHeight - height - 12);
-      setWorktreeMenuPosition({ left, top, width });
-    };
-    positionMenu();
-    window.addEventListener('resize', positionMenu);
-    return () => window.removeEventListener('resize', positionMenu);
-  }, [worktreeMenuOpen]);
-
+export function NewConversationButton({ onCurrent, rail = false }: { onCurrent: () => void; rail?: boolean }) {
   return (
-    <fieldset
-      ref={anchorRef}
-      aria-label={t('work.newThread')}
-      data-rail={rail ? 'true' : undefined}
-      className={styles.newChatFieldset}
-      onBlurCapture={(event) => {
-        const nextTarget = event.relatedTarget as Node | null;
-        if (nextTarget && !event.currentTarget.contains(nextTarget) && !worktreeMenuRef.current?.contains(nextTarget)) setWorktreeMenuOpen(false);
-      }}
-    >
-      <div className="lk-new-chat-control" data-picker-open={worktreeMenuOpen} data-rail={rail ? 'true' : undefined}>
-        {showWorktreeControl && (
-          <div className="lk-new-chat-control__worktree">
-            <button
-              ref={worktreeTriggerRef}
-              type="button"
-              className="lk-new-chat-control__button"
-              aria-label={t('chat.newChatWorktree')}
-              title={t('chat.newChatWorktree')}
-              aria-haspopup="dialog"
-              aria-expanded={worktreeMenuOpen}
-              onClick={() => setWorktreeMenuOpen((open) => !open)}
-            >
-              <Icon name="Git" size="sm" aria-hidden />
-            </button>
-          </div>
-        )}
+    <fieldset aria-label={t('work.newThread')} data-rail={rail ? 'true' : undefined} className={styles.newChatFieldset}>
+      <div className="lk-new-chat-control" data-rail={rail ? 'true' : undefined}>
         <button
           type="button"
           className="lk-new-chat-control__button lk-new-chat-control__current"
           aria-label={t('work.newThread')}
           title={t('work.newThread')}
-          onClick={() => {
-            setWorktreeMenuOpen(false);
-            onCurrent();
-          }}
+          onClick={onCurrent}
         >
           <Icon name="Pencil" size="sm" aria-hidden />
         </button>
       </div>
-      {worktreeMenuOpen
-        ? createPortal(
-            <Panel
-              ref={worktreeMenuRef}
-              role="dialog"
-              aria-label={t('chat.worktreeBaseTitle')}
-              onPointerDownCapture={(event) => {
-                if (event.target instanceof HTMLSelectElement) openNativeSelect.current = event.target;
-              }}
-              onChangeCapture={(event) => {
-                if (event.target instanceof HTMLSelectElement) openNativeSelect.current = null;
-              }}
-              onKeyDownCapture={(event) => {
-                if (!(event.target instanceof HTMLSelectElement)) return;
-                if (event.key === ' ' || event.key === 'F4' || (event.altKey && event.key === 'ArrowDown')) openNativeSelect.current = event.target;
-                else if (event.key === 'Enter') openNativeSelect.current = null;
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape' && !event.defaultPrevented) {
-                  if (event.target === openNativeSelect.current) {
-                    openNativeSelect.current = null;
-                    event.stopPropagation();
-                    return;
-                  }
-                  event.preventDefault();
-                  event.stopPropagation();
-                  closeWorktreeMenu();
-                }
-              }}
-              as="div"
-              radius={10}
-              padding={12}
-              className={styles.worktreeMenu}
-              style={{
-                left: worktreeMenuPosition.left,
-                top: worktreeMenuPosition.top,
-                width: worktreeMenuPosition.width,
-              }}
-            >
-              <div className={styles.worktreeMenuHeader}>
-                <Text as="strong" tone="default" className={styles.worktreeMenuTitle}>
-                  {t('chat.isolatedChatTitle')}
-                </Text>
-                <Text as="span" tone="muted" leading={1.35} className={styles.worktreeMenuHint}>
-                  {t('chat.worktreeBaseHelp')}
-                </Text>
-              </div>
-              {worktreeBasePicker}
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  setWorktreeMenuOpen(false);
-                  onWorktree?.();
-                }}
-                disabled={worktreeCreationDisabled}
-                title={worktreeCreationDisabled ? worktreeCreationDisabledReason : undefined}
-                aria-describedby={worktreeCreationDisabled && worktreeCreationDisabledReason ? 'lk-worktree-create-reason' : undefined}
-                className={styles.worktreeCreateButton}
-              >
-                {t('chat.createInWorktree')}
-              </Button>
-              <Button size="sm" variant="ghost" onClick={closeWorktreeMenu}>
-                {t('common.cancel')}
-              </Button>
-              {worktreeCreationDisabled && worktreeCreationDisabledReason ? (
-                <Text id="lk-worktree-create-reason" role="alert" as="span" tone="err" leading={1.35} className={styles.worktreeMenuHint}>
-                  {worktreeCreationDisabledReason}
-                </Text>
-              ) : null}
-            </Panel>,
-            document.body,
-          )
-        : null}
     </fieldset>
   );
 }

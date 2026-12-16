@@ -1,10 +1,10 @@
 import 'reflect-metadata';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
-import { MEMORY_ENGINE_PORTABLE_PATH, MemoryEngineDocumentSchema } from '@/server/lilka/memories/domain/memory-engine.types';
+import { MemoryEngineDocumentSchema } from '@/server/lilka/memories/domain/memory-engine.types';
 import { MemoryBackendKind, MemoryStoreScopeType, type ResolveMemoryStoreInput } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { MemoryEngineStoreService } from '@/server/lilka/memories/domain/services/memory-engine-store.service';
 import { encodeNativeMemory, NativeMemoryProjectionService } from '@/server/lilka/memories/domain/services/native-memory-projection.service';
@@ -21,7 +21,7 @@ beforeEach(async () => {
   db = await new DataSource({ type: 'sqlite', database: join(root, 'db.sqlite'), entities: [] }).initialize();
   engines = new MemoryEngineStoreService(db);
   native = new NativeMemoryStoreService(db);
-  projection = new NativeMemoryProjectionService(native, engines);
+  projection = new NativeMemoryProjectionService(native);
   input = {
     backend: MemoryBackendKind.OPERATIONAL,
     scope: { type: MemoryStoreScopeType.PROJECT, id: '11111111-1111-4111-8111-111111111111' },
@@ -251,77 +251,14 @@ describe('memory engine registry', () => {
     expect(await engines.listDrafts(input)).toHaveLength(1);
   });
 });
-describe('engine configuration projection through native reconciliation', () => {
-  it('writes project configuration outside memory and never exports private owner/run/source IDs', async () => {
-    const privateInput = user('22222222-2222-4222-8222-222222222222');
-    await engines.createDraft(privateInput);
-    expect(await engines.portable(privateInput)).toBeNull();
-    await engines.beginRun(input, { originKey: 'private-evidence', principalId: 'private-owner', sourceIds: ['private-source'], kind: 'extraction' });
+describe('native memory projection without memory-engines artifacts in .agents', () => {
+  it('never writes memory/memory-engines/active.json into .agents during reconciliation', async () => {
     const status = await projection.reconcile(input);
     expect(status.pending).toBe(0);
-    const text = await readFile(join(root, '.agents', 'memories', MEMORY_ENGINE_PORTABLE_PATH), 'utf8');
-    expect(text).not.toContain('private-owner');
-    expect(text).not.toContain('private-source');
-    expect(text).not.toContain(privateInput.scope.id);
-    expect((await projection.engineStatus(input)).pending).toBe(0);
+    await expect(lstat(join(root, '.agents', 'memory', 'memory-engines'))).rejects.toThrow();
+    await expect(lstat(join(root, '.agents', 'memory', 'memory-engines', 'active.json'))).rejects.toThrow();
   });
-  it('pauses configuration projection with Harness sync and preserves external divergent edits', async () => {
-    await projection.reconcile(input);
-    const path = join(root, '.agents', 'memories', MEMORY_ENGINE_PORTABLE_PATH);
-    const before = await readFile(path, 'utf8');
-    input.project!.harnessSharingEnabled = false;
-    await engines.configure(input, { expectedRevision: 1, configuration: { enabled: false, maxCandidates: 5, maxCharacters: 10000 } });
-    await projection.reconcile(input);
-    expect(await readFile(path, 'utf8')).toBe(before);
-    const external = JSON.parse(before);
-    external.configuration.maxCandidates = 6;
-    await writeFile(path, JSON.stringify(external, null, 2) + '\n');
-    input.project!.harnessSharingEnabled = true;
-    await projection.reconcile(input);
-    expect((await projection.engineStatus(input)).conflict).not.toBeNull();
-    expect(await readFile(path, 'utf8')).toContain('6');
-    await projection.resolveEngineConflict(input, { resolution: 'database', expectedBindingRevision: 2 });
-    expect((await projection.engineStatus(input)).conflict).toBeNull();
-  });
-  it('keeps a configuration mutation pending when it races projection acknowledgement', async () => {
-    await projection.reconcile(input);
-    await engines.configure(input, { expectedRevision: 1, configuration: { enabled: false, maxCandidates: 5, maxCharacters: 10000 } });
-    const filesystem = (projection as unknown as { fs: { writeTextAtomic: (...args: any[]) => Promise<void> } }).fs;
-    const original = filesystem.writeTextAtomic.bind(filesystem);
-    let mutated = false;
-    filesystem.writeTextAtomic = async (...args) => {
-      await original(...args);
-      if (!mutated && args[1] === MEMORY_ENGINE_PORTABLE_PATH) {
-        mutated = true;
-        await engines.configure(input, { expectedRevision: 2, configuration: { enabled: true, maxCandidates: 7, maxCharacters: 11000 } });
-      }
-    };
-    await projection.reconcile(input);
-    expect((await projection.engineStatus(input)).pending).toBe(1);
-    expect(JSON.parse(await readFile(join(root, '.agents', 'memories', MEMORY_ENGINE_PORTABLE_PATH), 'utf8')).configuration.maxCandidates).toBe(5);
-    filesystem.writeTextAtomic = original;
-    await projection.reconcile(input);
-    expect((await projection.engineStatus(input)).pending).toBe(0);
-    expect(JSON.parse(await readFile(join(root, '.agents', 'memories', MEMORY_ENGINE_PORTABLE_PATH), 'utf8')).configuration.maxCandidates).toBe(7);
-  });
-  it('keeps an explicit file conflict choice awaiting review and clears review when files return to the database state', async () => {
-    await projection.reconcile(input);
-    const path = join(root, '.agents', 'memories', MEMORY_ENGINE_PORTABLE_PATH);
-    const external = JSON.parse(await readFile(path, 'utf8'));
-    external.document.stages[0].prompt = 'Conflicting external instructions';
-    await engines.configure(input, { expectedRevision: 1, configuration: { enabled: true, maxCandidates: 4, maxCharacters: 12000 } });
-    await writeFile(path, JSON.stringify(external, null, 2));
-    await projection.reconcile(input);
-    expect((await projection.engineStatus(input)).conflict).not.toBeNull();
-    await projection.resolveEngineConflict(input, { resolution: 'file', expectedBindingRevision: 2 });
-    await projection.reconcile(input);
-    const review = await projection.engineStatus(input);
-    expect(review.requiresReview).toBe(true);
-    expect(review.conflict).toBeNull();
-    await writeFile(path, (await engines.portable(input))!);
-    await projection.reconcile(input);
-    expect((await projection.engineStatus(input)).requiresReview).toBe(false);
-  });
+
   it('preserves SQLite evidence on title edits and refuses evidence forged in portable headers', async () => {
     const memory = await native.write(input, {
       path: 'facts/provenance.md',
@@ -333,7 +270,7 @@ describe('engine configuration projection through native reconciliation', () => 
       },
     });
     await projection.reconcile(input);
-    const path = join(root, '.agents', 'memories', memory.path);
+    const path = join(root, '.agents', 'memory', memory.path);
     await writeFile(path, encodeNativeMemory({ ...memory, title: 'Edited title' }));
     await projection.reconcile(input);
     expect((await native.read(input, memory.path))?.metadata?.claims).toEqual(memory.metadata!.claims);
@@ -342,28 +279,6 @@ describe('engine configuration projection through native reconciliation', () => 
     await writeFile(path, forged);
     expect((await projection.reconcile(input)).errors.length).toBeGreaterThan(0);
     expect((await native.read(input, memory.path))?.title).toBe('Edited title');
-  });
-  it('imports semantic engine changes as reviewable drafts and activates only after evaluated approval', async () => {
-    await mkdir(join(root, '.agents', 'memories', 'memory-engines'), { recursive: true });
-    const effective = await engines.read(input),
-      portable = JSON.parse((await engines.portable(input))!);
-    portable.document.stages[0].prompt = 'Project custom extraction';
-    await writeFile(join(root, '.agents', 'memories', MEMORY_ENGINE_PORTABLE_PATH), JSON.stringify(portable, null, 2) + '\n');
-    await projection.reconcile(input);
-    const status = await projection.engineStatus(input);
-    expect(status.requiresReview).toBe(true);
-    expect((await engines.read(input)).revision.id).toBe(effective.revision.id);
-    const approved = await publish(input, status.draftId!);
-    await engines.activate(input, {
-      engineId: approved.revision.engineId,
-      revisionId: approved.revision.id,
-      expectedBindingRevision: 1,
-      evaluationId: approved.evaluation.id,
-      requestKey: 'import-approved',
-    });
-    await projection.reconcile(input);
-    expect((await projection.engineStatus(input)).requiresReview).toBe(false);
-    expect((await engines.read(input)).revision.document.stages[0].prompt).toBe('Project custom extraction');
   });
 });
 it('publishes native evidence and derived metadata in the same SQLite transaction and invalidates unsupported manual edits', async () => {

@@ -161,8 +161,7 @@ export class HookConfigurationService {
       await this.syncDotAgents(updated);
       // A definition read from a YAML with a custom name is updated in place.
       const source = await this.fileDefinition(id);
-      if (source?.sourcePath)
-        await this.dotagents?.overwriteHookFile(source.sourcePath, hookToPortableYaml(updated as never)).catch(() => undefined);
+      if (source?.sourcePath) await this.dotagents?.overwriteHookFile(source.sourcePath, hookToPortableYaml(updated as never)).catch(() => undefined);
       return updated;
     } catch (error) {
       if (error instanceof HookRevisionConflictError) throw new ConflictException(error.message);

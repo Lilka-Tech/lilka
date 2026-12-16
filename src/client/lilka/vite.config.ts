@@ -6,7 +6,10 @@ import electron from 'vite-plugin-electron/simple';
 // Overridable so an isolated Lilka instance (e.g. website product-tour recordings)
 // can run next to the regular dev server without touching the developer's data.
 const lilkaServer = `http://127.0.0.1:${process.env.LILKA_SERVER_PORT ?? '3000'}`;
+const platformApiServer = `http://127.0.0.1:${process.env.LILKA_DEV_API_PORT ?? '3001'}`;
 const devServerPort = Number(process.env.LILKA_VITE_PORT ?? 5173);
+// The isolated `start:test` instance must not react to source edits.
+const frozen = process.env.LILKA_VITE_FROZEN === 'true';
 
 const clientRoot = path.resolve(__dirname);
 const infraEnvDir = path.resolve(__dirname, '../../infrastructure/env');
@@ -106,6 +109,8 @@ const config = defineConfig(({ mode }) => {
     },
     server: {
       port: devServerPort,
+      hmr: frozen ? false : undefined,
+      watch: frozen ? null : undefined,
       proxy: {
         '/trpc': {
           ws: true,
@@ -136,16 +141,16 @@ const config = defineConfig(({ mode }) => {
           changeOrigin: true,
         },
         '/api/trpc': {
-          target: 'http://127.0.0.1:3001',
+          target: platformApiServer,
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api/, ''),
         },
         '/v1': {
-          target: 'http://127.0.0.1:3001',
+          target: platformApiServer,
           changeOrigin: true,
         },
         '/webhook/stripe-marketplace': {
-          target: 'http://127.0.0.1:3001',
+          target: platformApiServer,
           changeOrigin: true,
         },
       },

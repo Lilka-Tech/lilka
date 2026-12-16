@@ -71,8 +71,9 @@ const OrmModule = TypeOrmModule.forRootAsync({
     database: databasePath,
     enableWAL: true,
     busyTimeout: 5_000,
-    // Synchronize is reserved for a brand-new local database. Existing schemas
-    // are upgraded only by versioned, transactional migrations.
+    // Synchronize creates brand-new local databases; existing databases are
+    // upgraded non-destructively via additive schema sync in initializeLilkaDataSource
+    // so SQLite triggers (e.g. skill_package_revision, diagnostic budgets) stay intact.
     synchronize: !existsSync(databasePath),
     // Every domain module registers its entities through forFeature(). Keeping
     // this enabled avoids filesystem globs that disappear after Bun bundling.

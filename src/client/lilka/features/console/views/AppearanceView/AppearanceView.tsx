@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useInRouterContext, useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -12,6 +13,7 @@ import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { consolePanelContentStyle, consolePanelStyle, consoleTabSectionsCss, consoleViewRootStyle } from '@/client/lilka/features/console/consoleViewLayout';
+import { projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ColorThemeManifest, IconThemeManifest } from '@/server/shared/schemas/appearance-schemas';
 import { NATIVE_ICON_NAMES, NATIVE_THEME_NAMES } from '@/server/shared/types/appearance-native-names';
@@ -46,6 +48,30 @@ export function AppearanceView() {
   );
 }
 
+function RouterAddThemeMarketplaceButton() {
+  const navigate = useNavigate();
+  return (
+    <Button
+      variant="default"
+      leftIcon={<Icon name="Plus" size="sm" />}
+      aria-label={uiText('console.add.theme.marketplace.aria')}
+      onClick={() => navigate(projectsHubPath('marketplace', 'theme'))}
+    >
+      {uiText('console.add.theme.marketplace')}
+    </Button>
+  );
+}
+
+function AddThemeMarketplaceButton() {
+  const inRouter = useInRouterContext();
+  if (inRouter) return <RouterAddThemeMarketplaceButton />;
+  return (
+    <Button variant="default" leftIcon={<Icon name="Plus" size="sm" />} aria-label={uiText('console.add.theme.marketplace.aria')}>
+      {uiText('console.add.theme.marketplace')}
+    </Button>
+  );
+}
+
 export function ThemeManager() {
   const { clearError, activeThemeId, availableThemes, busy, errorMessage, isLoading, localThemes, message, removeTheme, saveTheme, selectTheme } =
     useAppearanceThemes();
@@ -75,16 +101,19 @@ export function ThemeManager() {
         pad={false}
       >
         <div className={styles.listBody}>
-          <Button
-            variant="primary"
-            onClick={() => {
-              setDraft(createThemeDraft());
-              clearError();
-              setEditing(true);
-            }}
-          >
-            {uiText('console.create.theme.c4f516')}
-          </Button>
+          <Inline gap={8} wrap>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setDraft(createThemeDraft());
+                clearError();
+                setEditing(true);
+              }}
+            >
+              {uiText('console.create.theme.c4f516')}
+            </Button>
+            <AddThemeMarketplaceButton />
+          </Inline>
           {errorMessage ? (
             <InlineStatus tone="error" icon="X" compact>
               {uiText('console.could.not.update.appearance.435069')} {errorMessage}

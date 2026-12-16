@@ -10,12 +10,14 @@ export interface PortableHistoryBundleEntry {
   digest: string;
 }
 
+const HISTORY_FILE_PATTERN = /^(?:agents\/[^/]+\/conversations\/[^/]+\.md|lines\/[^/]+\/(?:conversations|tasks)\/[^/]+\.md|conversations\/[^/]+\.md)$/;
+
 @Injectable()
 export class PortableHistoryBundleService {
   async inventory(portableRoot: string): Promise<PortableHistoryBundleEntry[]> {
     const root = resolve(portableRoot);
     const entries: PortableHistoryBundleEntry[] = [];
-    for (const directory of ['conversations', 'agency-tasks']) await this.visit(root, resolve(root, directory), entries);
+    for (const directory of ['agents', 'lines', 'conversations']) await this.visit(root, resolve(root, directory), entries);
     return entries.sort((left, right) => left.path.localeCompare(right.path));
   }
 
@@ -38,8 +40,12 @@ export class PortableHistoryBundleService {
       const path = resolve(directory, entry.name);
       const details = await lstat(path);
       if (details.isSymbolicLink()) throw new Error(`Portable history bundle cannot include a symlink: ${relative(root, path)}`);
-      if (details.isDirectory()) await this.visit(root, path, output);
-      else if (details.isFile() && /\.(?:md|ndjson)$/.test(entry.name)) {
+      if (details.isDirectory()) {
+        await this.visit(root, path, output);
+        continue;
+      }
+      const normalized = relative(root, path).replaceAll('\\', '/');
+      if (details.isFile() && HISTORY_FILE_PATTERN.test(normalized)) {
         const hash = createHash('sha256');
         await new Promise<void>((resolvePromise, reject) => {
           const stream = createReadStream(path);
@@ -48,7 +54,7 @@ export class PortableHistoryBundleService {
           stream.on('error', reject);
         });
         output.push({
-          path: relative(root, path).replaceAll('\\', '/'),
+          path: normalized,
           bytes: details.size,
           digest: `sha256:${hash.digest('hex')}`,
         });
