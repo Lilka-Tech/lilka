@@ -333,4 +333,149 @@ export default defineTool({
     });
     expect(withGenSupport.supportModel?.id).toBe('anthropic/claude-haiku-4-5');
   });
+
+  it('resolves multimodal slots with precedence override -> Console defaults -> activeModel fallback (input modalities) and honors disabled', async () => {
+    const activeOmniConfig: AiModelConfig = {
+      id: 'model-omni',
+      name: 'gemini-2.5-pro',
+      provider: { name: 'google', apiKey: 'g-key', baseUrl: '', authFields: [] },
+    };
+    const catalog = [
+      {
+        id: 'model-omni',
+        name: 'gemini-2.5-pro',
+        interactionKind: 'generative',
+        inputModalities: ['text', 'image', 'audio', 'video'],
+        outputModalities: ['text'],
+        provider: { id: 'p-google', name: 'google', apiKey: 'g-key', baseUrl: '', authFields: [], credentials: [] },
+      },
+      {
+        id: 'model-text-only',
+        name: 'deepseek-chat',
+        interactionKind: 'generative',
+        inputModalities: ['text'],
+        outputModalities: ['text'],
+        provider: { id: 'p-ds', name: 'deepseek', apiKey: 'd-key', baseUrl: '', authFields: [], credentials: [] },
+      },
+      {
+        id: 'model-img-default',
+        name: 'gpt-image-1',
+        interactionKind: 'media',
+        inputModalities: ['text', 'image'],
+        outputModalities: ['image'],
+        provider: { id: 'p-openai', name: 'openai', apiKey: 'o-key', baseUrl: '', authFields: [], credentials: [] },
+      },
+      {
+        id: 'model-img-override',
+        name: 'gemini-2.5-flash-image',
+        interactionKind: 'generative',
+        inputModalities: ['text', 'image'],
+        outputModalities: ['text', 'image'],
+        provider: { id: 'p-google', name: 'google', apiKey: 'g-key', baseUrl: '', authFields: [], credentials: [] },
+      },
+      {
+        id: 'model-tts',
+        name: 'tts-1',
+        interactionKind: 'media',
+        inputModalities: ['text'],
+        outputModalities: ['audio'],
+        provider: { id: 'p-openai', name: 'openai', apiKey: 'o-key', baseUrl: '', authFields: [], credentials: [] },
+      },
+      {
+        id: 'model-veo',
+        name: 'veo-2.0-generate-001',
+        interactionKind: 'media',
+        inputModalities: ['text', 'image'],
+        outputModalities: ['video'],
+        provider: { id: 'p-google', name: 'google', apiKey: 'g-key', baseUrl: '', authFields: [], credentials: [] },
+      },
+      {
+        id: 'model-whisper',
+        name: 'whisper-1',
+        interactionKind: 'transcription',
+        inputModalities: ['audio'],
+        outputModalities: ['text', 'transcription'],
+        provider: { id: 'p-openai', name: 'openai', apiKey: 'o-key', baseUrl: '', authFields: [], credentials: [] },
+      },
+    ];
+    const userSettings = {
+      id: 'settings-1',
+      transcriptionModelId: 'model-whisper',
+      transcriptionCredentialId: null,
+      embeddingModelId: null,
+      embeddingCredentialId: null,
+      defaultCapabilityModels: {
+        imageGeneration: { modelId: 'model-img-default', credentialId: null },
+        audioGeneration: { modelId: 'model-tts', credentialId: null },
+        videoGeneration: { modelId: 'model-veo', credentialId: null },
+        transcription: { modelId: 'model-whisper', credentialId: null },
+      },
+    };
+    const fakeDataSource = {
+      getRepository: (entity: { name?: string }) => {
+        if (entity?.name === 'UserSettingsEntity') {
+          return { findOne: async () => userSettings };
+        }
+        return {
+          findOne: async ({ where }: { where?: { id?: string; interactionKind?: string } }) =>
+            catalog.find((m) => (!where?.id || m.id === where.id) && (!where?.interactionKind || m.interactionKind === where.interactionKind)) ?? null,
+          find: async ({ where }: { where?: { name?: string; interactionKind?: string } }) =>
+            catalog.filter((m) => (!where?.name || m.name === where.name) && (!where?.interactionKind || m.interactionKind === where.interactionKind)),
+          findOneBy: async () => null,
+        };
+      },
+    };
+    const aiPort = {
+      getModelInstanceAsync: async () => ({}) as never,
+      getImageModelInstanceAsync: async () => ({}) as never,
+      getSpeechModelInstanceAsync: async () => ({}) as never,
+      getVideoModelInstanceAsync: async () => ({}) as never,
+      getTranscriptionModelInstanceAsync: async () => ({}) as never,
+    };
+    const logger = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
+    const factory = new DotAgentsRuntimeContextFactory(logger as never, aiPort as never, fakeDataSource as never);
+
+    // 1. Console defaults populate image/audio/video/transcription; active omni model populates vision/audioInput/videoInput
+    const ctxDefault = await factory.build({
+      agentsRoot: '/tmp/.agents',
+      activeModel: activeOmniConfig,
+    });
+    expect(ctxDefault.image?.id).toBe('openai/gpt-image-1');
+    expect(ctxDefault.audio?.id).toBe('openai/tts-1');
+    expect(ctxDefault.video?.id).toBe('google/veo-2.0-generate-001');
+    expect(ctxDefault.transcription?.id).toBe('openai/whisper-1');
+    expect(ctxDefault.vision?.id).toBe('google/gemini-2.5-pro');
+    expect(ctxDefault.audioInput?.id).toBe('google/gemini-2.5-pro');
+    expect(ctxDefault.videoInput?.id).toBe('google/gemini-2.5-pro');
+
+    // 2. Explicit override beats Console defaults; 'disabled' suppresses even activeModel fallback; invalid capability is rejected
+    const ctxOverride = await factory.build({
+      agentsRoot: '/tmp/.agents',
+      activeModel: activeOmniConfig,
+      models: {
+        image: 'google/gemini-2.5-flash-image',
+        audio: 'deepseek/deepseek-chat', // lacks audio_generation -> rejected
+        vision: 'disabled',
+        video: 'disabled',
+      },
+    });
+    expect(ctxOverride.image?.id).toBe('google/gemini-2.5-flash-image');
+    expect(ctxOverride.audio).toBeUndefined();
+    expect(ctxOverride.vision).toBeUndefined();
+    expect(ctxOverride.video).toBeUndefined();
+    expect(ctxOverride.audioInput?.id).toBe('google/gemini-2.5-pro');
+
+    // 3. Text-only activeModel does NOT falsely expose vision/audioInput/videoInput
+    const ctxTextOnly = await factory.build({
+      agentsRoot: '/tmp/.agents',
+      activeModel: {
+        id: 'model-text-only',
+        name: 'deepseek-chat',
+        provider: { name: 'deepseek', apiKey: 'd-key', baseUrl: '', authFields: [] },
+      },
+    });
+    expect(ctxTextOnly.vision).toBeUndefined();
+    expect(ctxTextOnly.audioInput).toBeUndefined();
+    expect(ctxTextOnly.videoInput).toBeUndefined();
+  });
 });

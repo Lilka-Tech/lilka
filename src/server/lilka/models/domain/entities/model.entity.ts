@@ -7,6 +7,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableNumberSchema, NullableStringSchema } from '@/server/shared/zod/zod.schema';
+import { MODEL_INTERACTION_KINDS, type ModelInteractionKind } from '@/shared/models/model-capabilities';
 
 @Entity()
 export class ModelEntity {
@@ -31,8 +32,8 @@ export class ModelEntity {
   @ZodColumn({ type: 'simple-json', nullable: true }, CustomModelRouterConfigSchema.nullable().optional())
   routerConfig?: CustomModelRouterConfig | null;
 
-  @ZodColumn({ type: 'varchar', default: 'generative' }, z.enum(['generative', 'choice', 'embedding', 'transcription']).default('generative'))
-  interactionKind!: 'generative' | 'choice' | 'embedding' | 'transcription';
+  @ZodColumn({ type: 'varchar', default: 'generative' }, z.enum(MODEL_INTERACTION_KINDS).default('generative'))
+  interactionKind!: ModelInteractionKind;
 
   @ZodColumn({ default: true }, z.boolean())
   supportsTools!: boolean;
@@ -48,6 +49,9 @@ export class ModelEntity {
 
   @ZodColumn({ type: 'simple-json', nullable: true }, z.array(z.string()).nullable().optional())
   outputModalities?: string[];
+
+  @ZodColumn({ default: false }, z.boolean().default(false))
+  capabilitiesManualOverride!: boolean;
 
   @ZodColumn({ nullable: true }, NullableStringSchema)
   openRouterId?: string;

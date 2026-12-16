@@ -12,7 +12,9 @@ import { consoleLabelStyle, consoleSectionBodyStyle } from '@/client/lilka/featu
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import type { McpExplorationProfileConfig } from '@/server/shared/types/decision-exploration';
 import styles from './McpEditorPanel.module.css';
+import { McpExplorationFacetsCard } from './McpExplorationFacetsCard';
 
 export type McpServer = {
   id: string;
@@ -23,6 +25,7 @@ export type McpServer = {
   url?: string | null;
   envData?: Record<string, string> | null;
   tools?: Array<{ id?: string; name: string; description: string }>;
+  explorationProfile?: McpExplorationProfileConfig | null;
   connectionStatus?: 'connected' | 'disconnected';
   isProjectShadow?: boolean;
   originCapabilityId?: string | null;
@@ -413,6 +416,8 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
           </div>
         </CollapsibleCard>
       )}
+
+      {server ? <McpExplorationFacetsCard serverId={server.id} initialProfile={server.explorationProfile} /> : null}
 
       <CollapsibleCard defaultExpanded title={uiText('console.actions.66c341')} subtitle={uiText('console.save.connect.and.delete.515786')}>
         <div style={sectionBodyStyle}>

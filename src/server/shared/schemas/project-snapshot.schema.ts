@@ -172,7 +172,7 @@ export const ModelSnapshotSchema = z.object({
   routerConfig: SnapshotRouterConfigSchema.nullable().optional(),
   providerRef: RefSchema,
   name: z.string().min(1).max(200),
-  interactionKind: z.enum(['generative', 'choice', 'embedding', 'transcription']).default('generative'),
+  interactionKind: z.enum(['generative', 'choice', 'embedding', 'transcription', 'media']).default('generative'),
   supportsTools: z.boolean().default(true),
   supportsStreaming: z.boolean().default(true),
   contextWindow: z.number().int().positive().nullable().optional(),

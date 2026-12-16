@@ -3,7 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { StringHelper } from '@/server/shared/helpers/string.helper';
 import type { ModelEntity } from '../entities/model.entity';
 import { ModelsRepository, type ModelTransactionalRepository } from '../repositories/models.repository';
-import { classifyModelInteractionKind } from '../services/model-kind-classifier';
+import { classifyModelProfile } from '../services/model-kind-classifier';
 
 export type ModelSyncSummary = {
   created: number;
@@ -74,14 +74,15 @@ export class SyncProviderModelsUseCase {
     for (const modelName of desiredModelNames) {
       const existingModels = existingByName.get(modelName) ?? [];
       if (existingModels.length === 0) {
-        const interactionKind = classifyModelInteractionKind(modelName, providerName);
-        const isGenerative = interactionKind === 'generative';
+        const profile = classifyModelProfile(modelName, providerName);
         await txRepo.createAndSave({
           providerId,
           name: modelName,
-          interactionKind,
-          supportsTools: isGenerative,
-          supportsStreaming: isGenerative,
+          interactionKind: profile.interactionKind,
+          inputModalities: profile.inputModalities,
+          outputModalities: profile.outputModalities,
+          supportsTools: profile.supportsTools,
+          supportsStreaming: profile.supportsStreaming,
         });
         created += 1;
         continue;

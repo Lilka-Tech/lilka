@@ -41,7 +41,7 @@ import { LspMessageResponseSchema, SubscribeLspSchema } from "../../../server/li
 import { PublicationRepositoriesOutputSchema, PublishFreePackageInputSchema, PublishFreePackageOutputSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/free-publication.schema";
 import { BrowseMarketplaceCatalogInputSchema, DownloadMarketplacePackageInputSchema, DownloadMarketplacePackageOutputSchema, InstallGitPluginInputSchema, MarketplaceCatalogEntriesSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/marketplace-catalog.schema";
 import { LinePublicPreviewSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/agency-public-preview";
-import { ConnectMcpSchema, CreateMcpSchema, DeleteMcpSchema, DisconnectMcpSchema, McpCatalogResponseSchema, McpListResponseSchema, McpResponseSchema, QueryMcpByIdSchema, UpdateMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
+import { ConnectMcpSchema, CreateMcpSchema, DeleteMcpSchema, DisconnectMcpSchema, McpCatalogResponseSchema, McpExplorationPreviewResponseSchema, McpListResponseSchema, McpResponseSchema, QueryMcpByIdSchema, UpdateMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
 import { HistoryDeletionIdSchema, HistoryDeletionListSchema, HistoryDeletionPageSchema, HistoryDeletionResponseSchema, ReassessHistoryDeletionResponseSchema, ReassessHistoryDeletionSchema, RequestHistoryDeletionSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/history-deletion.dto";
 import { ConfigureHistorySchema, HistoryJournalInputSchema, HistoryJournalOutputSchema, HistoryOverviewSchema, HistoryOverviewTargetSchema, HistorySourceIdSchema, HistoryStorageInputSchema, HistoryStorageUsageSchema, HistoryTargetSchema, ReadHistoryResponseSchema, ReauthorizeHistoryBatchSchema, RunHistoryResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/history.dto";
 import { EngineCandidateResolveSchema, EngineCandidateSchema, EngineCandidatesInputSchema, EngineCandidatesSchema, EngineConfigurationUpdateSchema, EngineCreateDraftSchema, EngineDomainInputSchema, EngineDomainSchema, EngineDraftIdSchema, EngineDraftSchema, EngineEffectiveSchema, EngineEvaluationSchema, EngineMigrationInputSchema, EngineMigrationPreviewSchema, EngineRevisionSchema, EngineRollbackSchema, EngineTargetSchema, EngineUpdateDraftSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory-engine.dto";
@@ -73,7 +73,7 @@ import { AppearanceThemeIdInputSchema, AppearanceThemeListResponseSchema, Appear
 import { ApplyCustomToolRevocationsInputSchema, BindCustomToolMcpInputSchema, CustomToolProjectInputSchema, CustomToolRefInputSchema, CustomToolSecretInputSchema, CustomToolSecretStatusInputSchema, CustomToolTraceInputSchema, DeleteCustomToolInputSchema, DeleteCustomToolPackInputSchema, RemoveCustomToolSecretInputSchema, SaveCustomToolInputSchema, SaveCustomToolPackInputSchema, SetCustomToolEnabledInputSchema, TestCustomToolInputSchema } from "../../../server/lilka/tools/inbound/routers/../dtos/custom-tool.dto";
 import { OfficeBinaryResponseSchema, OfficeDocumentToMarkdownSchema, OfficeMarkdownResponseSchema, OfficeMarkdownToDocumentSchema } from "../../../server/lilka/tools/inbound/routers/../dtos/office.dto";
 import { QueryToolByIdInput, QueryToolGroupBySlugInput, ToolGroupListResponseSchema, ToolGroupResponseSchema, ToolListResponseSchema, ToolResponseSchema } from "@/server/lilka/tools/inbound/dtos/tool.dto";
-import { CloneAllGlobalToolsInputSchema, CloneAllGlobalToolsResponseSchema, DeleteScopedToolInputSchema, DeleteToolPackInputSchema, DotAgentsSdkTypesResponseSchema, InstallOfficialPackInputSchema, LinkGlobalPackInputSchema, LinkGlobalToolInputSchema, ListOfficialPacksInputSchema, ListProjectToolsInputSchema, ListScopedToolsInputSchema, OfficialPacksSchema, RestoreDefaultToolsInputSchema, RestoreDefaultToolsResponseSchema, SaveToolPackSourceInputSchema, SaveToolSourceInputSchema, ScopedDotAgentsToolPackSchema, ScopedDotAgentsToolSchema, ScopedDotAgentsToolsSchema, UninstallToolPackInputSchema } from "@/server/lilka/tools/inbound/dtos/dotagents-tool.dto";
+import { CloneAllGlobalToolsInputSchema, CloneAllGlobalToolsResponseSchema, DeleteScopedToolInputSchema, DeleteToolPackInputSchema, DotAgentsSdkTypesResponseSchema, InstallOfficialPackInputSchema, LinkGlobalPackInputSchema, LinkGlobalToolInputSchema, ListOfficialPacksInputSchema, ListProjectToolsInputSchema, ListScopedToolsInputSchema, OfficialPacksSchema, RestoreDefaultToolsInputSchema, RestoreDefaultToolsResponseSchema, SaveToolPackSourceInputSchema, SaveToolSourceInputSchema, ScopedDotAgentsToolPackSchema, ScopedDotAgentsToolSchema, ScopedDotAgentsToolsSchema, UninstallToolPackInputSchema, UpdateDotAgentsToolModelsInputSchema } from "@/server/lilka/tools/inbound/dtos/dotagents-tool.dto";
 import { CapabilityCatalogResponseSchema, QueryCapabilityCatalogInput } from "@/server/lilka/tools/inbound/dtos/capability-catalog.dto";
 import { RemoteAdminRequestSchema } from "../../../server/lilka/tools/outbound/remote/remote-administration.schema";
 import { DeleteTriggerResponseSchema, MutationCreateTriggerInput, MutationDeleteTriggerInput, MutationUpdateTriggerInput, QueryTriggerByIdInput, QueryTriggersInput, QueryValidateCronInput, TriggerListResponseSchema, TriggerResponseSchema, ValidateCronResponseSchema } from "../../../server/lilka/triggers/inbound/routers/../dtos/trigger.dto";
@@ -1106,6 +1106,10 @@ const appRouter = t.router({
     queryMcpById: publicProcedure
       .input(QueryMcpByIdSchema)
       .output(McpResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryMcpExplorationPreview: publicProcedure
+      .input(QueryMcpByIdSchema)
+      .output(McpExplorationPreviewResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createMcp: publicProcedure
       .input(CreateMcpSchema)
@@ -2378,6 +2382,10 @@ const appRouter = t.router({
     saveToolPackSource: publicProcedure
       .input(SaveToolPackSourceInputSchema)
       .output(ScopedDotAgentsToolPackSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateDotAgentsToolModels: publicProcedure
+      .input(UpdateDotAgentsToolModelsInputSchema)
+      .output(z.object({ updated: z.boolean() }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteToolPack: publicProcedure
       .input(DeleteToolPackInputSchema)

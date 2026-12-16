@@ -4,11 +4,13 @@ import { BadRequestException, Injectable, NotFoundException, Optional } from '@n
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import type { ModelInteractionKind } from '@/server/lilka/models/domain/services/model-kind-classifier';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import {
+  cleanDotAgentsModelsConfig,
   DOTAGENTS_DIR,
   DOTAGENTS_LAYOUT,
+  DOTAGENTS_MODEL_SLOT_CAPABILITY,
+  DOTAGENTS_MODEL_SLOTS,
   type DotAgentsAgentHooksByEvent,
   DotAgentsSdkSyncService,
   importDotAgentsModule,
@@ -18,6 +20,7 @@ import {
   parseAgentMarkdown,
   parseDotAgentsBackendEntry,
   parseStaticDotAgentsHookMetadata,
+  patchDotAgentsModelsInSource,
   recordTrustedDotAgentsDigest,
   registerDotAgentsModuleResolver,
   serializeAgentMarkdown,
@@ -35,6 +38,7 @@ import {
   isDefinedHook,
   isDefinedHookPack,
 } from '@/shared/dotagents-sdk';
+import { modelHasCapability } from '@/shared/models/model-capabilities';
 import { findOfficialHookPack, OFFICIAL_HOOK_PACKS } from '../../outbound/catalog/official-hook-packs.catalog';
 
 export type DotAgentsHookScope = 'user' | 'project';
@@ -540,7 +544,7 @@ export default defineHookPack({
   }): Promise<{ updated: boolean }> {
     this.assertPackSlug(input.packSlug);
     const root = await this.rootFor(input.scope, input.projectId);
-    const cleaned = cleanModelsConfig(input.models);
+    const cleaned = cleanDotAgentsModelsConfig(input.models);
     if (cleaned) {
       await this.assertValidHookModelKinds(cleaned);
     }
@@ -551,7 +555,7 @@ export default defineHookPack({
       const absolutePath = join(root, DOTAGENTS_LAYOUT.hooksDir, input.packSlug, `${slug}.ts`);
       const source = await readFile(absolutePath, 'utf8').catch(() => null);
       if (!source) throw new NotFoundException(`HOOK_NOT_FOUND:${input.packSlug}/${slug}`);
-      const nextSource = patchModelsInSource(source, 'defineHook', cleaned);
+      const nextSource = patchDotAgentsModelsInSource(source, 'defineHook', cleaned);
       if (!nextSource) throw new BadRequestException(`HOOK_MODELS_NOT_PATCHABLE:${input.packSlug}/${slug}`);
       await this.savePackHookSource({
         scope: input.scope,
@@ -566,7 +570,7 @@ export default defineHookPack({
     const indexPath = join(root, DOTAGENTS_LAYOUT.hooksDir, input.packSlug, 'index.ts');
     const source = await readFile(indexPath, 'utf8').catch(() => null);
     if (!source) throw new NotFoundException(`HOOK_PACK_NOT_FOUND:${input.packSlug}`);
-    const nextSource = patchModelsInSource(source, 'defineHookPack', cleaned);
+    const nextSource = patchDotAgentsModelsInSource(source, 'defineHookPack', cleaned);
     if (!nextSource) throw new BadRequestException(`HOOK_PACK_MODELS_NOT_PATCHABLE:${input.packSlug}`);
     await this.saveHookPackSource({
       scope: input.scope,
@@ -579,37 +583,12 @@ export default defineHookPack({
 
   private async assertValidHookModelKinds(models: DotAgentsHookModelsConfig): Promise<void> {
     if (!this.dataSource) return;
-    const checks: Array<{
-      slot: keyof DotAgentsHookModelsConfig;
-      expected: ModelInteractionKind;
-      label: string;
-    }> = [
-      {
-        slot: 'model',
-        expected: 'generative',
-        label: 'Modelo principal (ctx.model)',
-      },
-      {
-        slot: 'support',
-        expected: 'generative',
-        label: 'Modelo de suporte (ctx.supportModel)',
-      },
-      {
-        slot: 'decisions',
-        expected: 'choice',
-        label: 'Decisions (ctx.decisions)',
-      },
-      {
-        slot: 'embeddings',
-        expected: 'embedding',
-        label: 'Embeddings (ctx.embeddings)',
-      },
-    ];
     const repo = this.dataSource.getRepository(ModelEntity);
 
-    for (const check of checks) {
-      const ref = models[check.slot]?.trim();
+    for (const slot of DOTAGENTS_MODEL_SLOTS) {
+      const ref = models[slot]?.trim();
       if (!ref || ref === 'disabled') continue;
+      const requirement = DOTAGENTS_MODEL_SLOT_CAPABILITY[slot];
       const parsed = parseDotAgentsBackendEntry(ref);
       const modelName = parsed.kind === 'model' ? parsed.model : ref;
       const providerHint = parsed.kind === 'model' ? parsed.provider : 'default';
@@ -617,9 +596,9 @@ export default defineHookPack({
       const matched =
         candidates.find((item) => item.provider && (providerHint === 'default' || item.provider.name.toLowerCase() === providerHint.toLowerCase())) ??
         candidates[0];
-      if (matched && matched.interactionKind !== check.expected) {
+      if (matched && !modelHasCapability(matched, requirement.capability)) {
         throw new BadRequestException(
-          `${check.label} exige um modelo da categoria "${check.expected}". O modelo "${ref}" pertence à categoria "${matched.interactionKind}".`,
+          `${requirement.label} exige um modelo com a capacidade "${requirement.capability}". O modelo "${ref}" não possui essa capacidade no catálogo.`,
         );
       }
     }
@@ -1405,39 +1384,6 @@ function patchHookEnabledInSource(source: string, enabled: boolean): string | nu
     return `${source.slice(0, braceEnd)}${updatedHeader}${restSlice}`;
   }
   return `${source.slice(0, braceEnd)}\n  enabled: ${String(enabled)},${tail}`;
-}
-
-function cleanModelsConfig(models: DotAgentsHookModelsConfig): DotAgentsHookModelsConfig | null {
-  const entries = (['model', 'support', 'decisions', 'embeddings'] as const)
-    .map((key) => [key, typeof models[key] === 'string' ? models[key].trim() : ''] as const)
-    .filter(([, value]) => value.length > 0 && value !== 'inherit' && value !== 'default');
-  if (entries.length === 0) return null;
-  return Object.fromEntries(entries) as DotAgentsHookModelsConfig;
-}
-
-function formatModelsLiteral(models: DotAgentsHookModelsConfig): string {
-  const lines = Object.entries(models).map(([key, value]) => `    ${key}: ${JSON.stringify(value)},`);
-  return `models: {\n${lines.join('\n')}\n  }`;
-}
-
-function patchModelsInSource(source: string, callee: 'defineHook' | 'defineHookPack', models: DotAgentsHookModelsConfig | null): string | null {
-  const defineRegex = new RegExp(`\\b${callee}\\s*(?:<[\\s\\S]*?>)?\\s*\\(\\s*\\{`);
-  const defineMatch = defineRegex.exec(source);
-  if (!defineMatch) return null;
-  const braceEnd = defineMatch.index + defineMatch[0].length;
-  const tail = source.slice(braceEnd);
-  const stopMatch = callee === 'defineHook' ? /\b(?:async\s+)?run\s*(?:\(|:)/.exec(tail) : /\bhooks\s*:/.exec(tail);
-  const headerSlice = stopMatch ? tail.slice(0, stopMatch.index) : tail;
-  const restSlice = stopMatch ? tail.slice(stopMatch.index) : '';
-  const modelsRegex = /\n?[ \t]*models\s*:\s*\{[\s\S]*?\},?/;
-
-  if (modelsRegex.test(headerSlice)) {
-    const replacement = models ? `\n  ${formatModelsLiteral(models)},` : '';
-    const updatedHeader = headerSlice.replace(modelsRegex, replacement);
-    return `${source.slice(0, braceEnd)}${updatedHeader}${restSlice}`;
-  }
-  if (!models) return source;
-  return `${source.slice(0, braceEnd)}\n  ${formatModelsLiteral(models)},${tail}`;
 }
 
 /**

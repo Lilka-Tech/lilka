@@ -1,8 +1,22 @@
 import type { z } from 'zod';
 
+export type DotAgentsContentPart =
+  | { readonly type: 'text'; readonly text: string }
+  | { readonly type: 'image'; readonly path?: string; readonly dataUrl?: string; readonly base64?: string; readonly mimeType?: string }
+  | { readonly type: 'audio'; readonly path?: string; readonly dataUrl?: string; readonly base64?: string; readonly mimeType?: string }
+  | { readonly type: 'video'; readonly path?: string; readonly dataUrl?: string; readonly base64?: string; readonly mimeType?: string }
+  | {
+      readonly type: 'file';
+      readonly path?: string;
+      readonly dataUrl?: string;
+      readonly base64?: string;
+      readonly mimeType: string;
+      readonly fileName?: string;
+    };
+
 export interface DotAgentsModelMessage {
   readonly role: 'system' | 'user' | 'assistant';
-  readonly content: string;
+  readonly content: string | readonly DotAgentsContentPart[];
 }
 
 export interface DotAgentsGenerateTextRequest {
@@ -39,8 +53,9 @@ export interface DotAgentsGenerateObjectResult<TOutput> {
 }
 
 /**
- * Runtime-agnostic language model surface exposed on `ctx.model` (required) and
- * `ctx.supportModel` (optional, fast/lightweight helper model).
+ * Runtime-agnostic language model surface exposed on `ctx.model` (required),
+ * `ctx.supportModel` (optional helper), and multimodal input models
+ * (`ctx.vision`, `ctx.audioInput`, `ctx.videoInput`).
  */
 export interface DotAgentsModelClient {
   readonly id: string;
@@ -102,9 +117,41 @@ export interface DotAgentsScoreDecisionResult {
   readonly probabilities: Record<string, number>;
 }
 
+export type DotAgentsBatchQuestion =
+  | {
+      readonly kind: 'choice';
+      readonly id: string;
+      readonly prompt: string;
+      readonly options: readonly DotAgentsDecisionOption[];
+    }
+  | {
+      readonly kind: 'predicate';
+      readonly id: string;
+      readonly prompt: string;
+      readonly trueDescription?: string;
+      readonly falseDescription?: string;
+    }
+  | {
+      readonly kind: 'score';
+      readonly id: string;
+      readonly prompt: string;
+      readonly legend: readonly DotAgentsScoreLevel[];
+    };
+
+export type DotAgentsBatchAnswer =
+  | ({ readonly kind: 'choice' } & DotAgentsChoiceDecisionResult<string>)
+  | ({ readonly kind: 'predicate' } & DotAgentsPredicateDecisionResult)
+  | ({ readonly kind: 'score' } & DotAgentsScoreDecisionResult)
+  | { readonly kind: 'abstain' };
+
+export interface DotAgentsBatchDecisionInput {
+  readonly state: string | Record<string, unknown>;
+  readonly questions: readonly DotAgentsBatchQuestion[];
+  readonly signal?: AbortSignal;
+}
+
 /**
  * Optional typed Decisions API (System 1 / OpenAI Decisions / TypeSafe).
- * Present on `ctx.decisions` only when enabled and configured for the active project.
  */
 export interface DotAgentsDecisionsClient {
   predicate(input: DotAgentsPredicateDecisionInput): Promise<DotAgentsPredicateDecisionResult>;
@@ -112,6 +159,7 @@ export interface DotAgentsDecisionsClient {
     input: DotAgentsChoiceDecisionInput<TOptions>,
   ): Promise<DotAgentsChoiceDecisionResult<TOptions[number]['id']>>;
   score(input: DotAgentsScoreDecisionInput): Promise<DotAgentsScoreDecisionResult>;
+  askMany?(input: DotAgentsBatchDecisionInput): Promise<Record<string, DotAgentsBatchAnswer>>;
 }
 
 export interface DotAgentsEmbedResult {
@@ -122,12 +170,145 @@ export interface DotAgentsEmbedResult {
 
 /**
  * Optional vector embeddings client configured in Console › Models and
- * selectable per hook pack or individual hook.
+ * selectable per tool/hook pack or individual tool/hook.
  */
 export interface DotAgentsEmbeddingsClient {
   readonly backend: 'ollama' | 'openai-compatible';
   readonly model: string;
   embed(input: string | readonly string[], options?: { readonly signal?: AbortSignal }): Promise<DotAgentsEmbedResult>;
+}
+
+export interface DotAgentsGeneratedMediaAsset {
+  readonly path: string;
+  readonly relativePath: string;
+  readonly fileName: string;
+  readonly mimeType: string;
+  readonly bytes: number;
+  readonly width?: number;
+  readonly height?: number;
+  readonly durationSeconds?: number;
+}
+
+export interface DotAgentsGenerateImageRequest {
+  readonly prompt: string;
+  readonly n?: number;
+  readonly size?: `${number}x${number}`;
+  readonly aspectRatio?: `${number}:${number}`;
+  readonly seed?: number;
+  readonly referenceImagePaths?: readonly string[];
+  readonly maskPath?: string;
+  readonly outputPath?: string;
+  readonly signal?: AbortSignal;
+}
+
+export interface DotAgentsGenerateImageResult {
+  readonly images: readonly DotAgentsGeneratedMediaAsset[];
+  readonly revisedPrompt?: string;
+  readonly model: string;
+  readonly provider: string;
+}
+
+export interface DotAgentsImageClient {
+  readonly id: string;
+  readonly provider: string;
+  generate(request: DotAgentsGenerateImageRequest): Promise<DotAgentsGenerateImageResult>;
+}
+
+export interface DotAgentsGenerateSpeechRequest {
+  readonly text: string;
+  readonly voice?: string;
+  readonly format?: 'mp3' | 'wav' | 'opus' | 'aac' | 'flac';
+  readonly speed?: number;
+  readonly instructions?: string;
+  readonly language?: string;
+  readonly outputPath?: string;
+  readonly signal?: AbortSignal;
+}
+
+export interface DotAgentsGenerateSpeechResult {
+  readonly audio: DotAgentsGeneratedMediaAsset;
+  readonly format: string;
+  readonly model: string;
+  readonly provider: string;
+}
+
+export interface DotAgentsAudioClient {
+  readonly id: string;
+  readonly provider: string;
+  generateSpeech(request: DotAgentsGenerateSpeechRequest): Promise<DotAgentsGenerateSpeechResult>;
+}
+
+export interface DotAgentsGenerateVideoRequest {
+  readonly prompt: string;
+  readonly referenceImagePath?: string;
+  readonly aspectRatio?: `${number}:${number}`;
+  readonly resolution?: `${number}x${number}`;
+  readonly durationSeconds?: number;
+  readonly fps?: number;
+  readonly seed?: number;
+  readonly n?: number;
+  readonly outputPath?: string;
+  readonly signal?: AbortSignal;
+}
+
+export interface DotAgentsGenerateVideoResult {
+  readonly videos: readonly DotAgentsGeneratedMediaAsset[];
+  readonly model: string;
+  readonly provider: string;
+}
+
+export interface DotAgentsVideoClient {
+  readonly id: string;
+  readonly provider: string;
+  generate(request: DotAgentsGenerateVideoRequest): Promise<DotAgentsGenerateVideoResult>;
+}
+
+export interface DotAgentsTranscribeRequest {
+  readonly path: string;
+  readonly language?: string;
+  readonly prompt?: string;
+  readonly signal?: AbortSignal;
+}
+
+export interface DotAgentsTranscriptionSegment {
+  readonly start: number;
+  readonly end: number;
+  readonly text: string;
+}
+
+export interface DotAgentsTranscribeResult {
+  readonly sourcePath: string;
+  readonly transcript: string;
+  readonly language: string | null;
+  readonly durationSeconds: number | null;
+  readonly segments: readonly DotAgentsTranscriptionSegment[];
+  readonly model: string;
+  readonly provider: string;
+}
+
+export interface DotAgentsTranscriptionClient {
+  readonly id: string;
+  readonly provider: string;
+  transcribe(request: DotAgentsTranscribeRequest): Promise<DotAgentsTranscribeResult>;
+}
+
+/**
+ * Shared model override map accepted by `defineTool`, `defineToolPack`,
+ * `defineHook`, and `defineHookPack`. Each slot accepts a Console model id,
+ * `provider/model` reference, `'default'`, `'inherit'`, or `'disabled'`.
+ */
+export interface DotAgentsModelsConfig {
+  readonly model?: string | null;
+  readonly support?: string | null;
+  readonly decisions?: string | null;
+  readonly embeddings?: string | null;
+  readonly transcription?: string | null;
+  readonly image?: string | null;
+  readonly vision?: string | null;
+  readonly audio?: string | null;
+  readonly audioInput?: string | null;
+  readonly video?: string | null;
+  readonly videoInput?: string | null;
 }
 
 /**
@@ -172,12 +353,26 @@ export interface DotAgentsLogger {
 export interface DotAgentsContext<THost extends Record<string, unknown> = Record<string, unknown>> {
   /** Required: active language model bound to the executing agent or subagent. */
   readonly model: DotAgentsModelClient;
-  /** Optional: faster/cheaper helper model (e.g. Haiku / tiers.system1). */
+  /** Optional: faster/cheaper helper model (e.g. Haiku / fast generative). */
   readonly supportModel?: DotAgentsModelClient;
-  /** Optional: typed Decisions API when enabled in Console or on the active project. */
+  /** Optional: typed Decisions API when configured in Console, project, pack, or tool/hook. */
   readonly decisions?: DotAgentsDecisionsClient;
-  /** Optional: embeddings client configured in Console › Models (or overridden by the hook). */
+  /** Optional: embeddings client configured in Console › Models (or overridden per tool/hook). */
   readonly embeddings?: DotAgentsEmbeddingsClient;
+  /** Optional: speech-to-text transcription client. */
+  readonly transcription?: DotAgentsTranscriptionClient;
+  /** Optional: image generation & editing client. */
+  readonly image?: DotAgentsImageClient;
+  /** Optional: multimodal vision (image-input) language model client. */
+  readonly vision?: DotAgentsModelClient;
+  /** Optional: speech/audio generation (TTS) client. */
+  readonly audio?: DotAgentsAudioClient;
+  /** Optional: native audio-input multimodal language model client. */
+  readonly audioInput?: DotAgentsModelClient;
+  /** Optional: video generation client. */
+  readonly video?: DotAgentsVideoClient;
+  /** Optional: native video-input multimodal language model client. */
+  readonly videoInput?: DotAgentsModelClient;
   /** Identical actor identity for both agents and subagents. */
   readonly actor: DotAgentsActor;
   /** Active workspace paths and `.agents` roots. */

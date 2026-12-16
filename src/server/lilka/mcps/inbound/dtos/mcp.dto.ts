@@ -1,6 +1,7 @@
 import type { DeepPartial } from 'typeorm';
 import { z } from 'zod';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import { McpExplorationPreviewSchema, NullableMcpExplorationProfileConfigSchema } from '@/server/shared/types/decision-exploration';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
@@ -23,6 +24,7 @@ const CreateMcpBaseSchema = z.object({
   args: z.array(z.string()).optional(),
   url: z.string().url().optional(),
   envData: z.record(z.string(), z.string()).optional(),
+  explorationProfile: NullableMcpExplorationProfileConfigSchema,
 });
 
 export const CreateMcpSchema = CreateMcpBaseSchema.superRefine((value, ctx) => {
@@ -81,7 +83,9 @@ export const McpResponseSchema = McpSchemas.full.extend({
   url: z.string().nullable().optional(),
   envData: z.record(z.string(), z.string()).nullable().optional(),
   tools: z.array(McpToolResponseSchema).nullable().optional(),
+  explorationProfile: NullableMcpExplorationProfileConfigSchema,
 });
+export const McpExplorationPreviewResponseSchema = McpExplorationPreviewSchema;
 export const McpCatalogResponseSchema = McpResponseSchema.pick({
   id: true,
   name: true,

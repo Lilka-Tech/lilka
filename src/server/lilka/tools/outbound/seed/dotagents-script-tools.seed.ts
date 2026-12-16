@@ -11,13 +11,18 @@ import { agentExecutionSequenceSchema } from '../../application/services/dotagen
 import { DotAgentsToolFilesService } from '../../application/services/dotagents-tool-files.service';
 import { CloudAdminSchema, ManagedSecretAdminSchema, WebhookAdminSchema } from '../remote/remote-administration.schema';
 import { AGENCY_TOOL_SPECS, type AgencyToolSpec } from './dotagents-agency-tools.data';
+import { DECISIONS_TOOL_SPECS, type NativeDotAgentsToolSeedSpec } from './dotagents-decisions-tools.data';
 import { FILESYSTEM_SHARED, FILESYSTEM_TOOL_SPECS, type FileSystemToolSpec } from './dotagents-filesystem-tools.data';
 import { GIT_SHARED, GIT_TOOL_SPECS, type GitToolSpec } from './dotagents-git-tools.data';
 import { GIT_WORKSPACE_TOOL_SPECS, type GitWorkspaceToolSpec } from './dotagents-git-workspace-tools.data';
 import { HOOK_PACK_TOOL_SPECS, type HookPackToolSpec } from './dotagents-hook-pack-tools.data';
 import { HOOK_TOOL_SPECS, type HookToolSpec } from './dotagents-hook-tools.data';
+import { MEDIA_AUDIO_TOOL_SPECS } from './dotagents-media-audio-tools.data';
+import { MEDIA_IMAGE_TOOL_SPECS } from './dotagents-media-image-tools.data';
+import { MEDIA_VIDEO_TOOL_SPECS } from './dotagents-media-video-tools.data';
 import { MEMORY_ENGINE_TOOL_SPECS, type MemoryEngineToolSpec } from './dotagents-memory-engine-tools.data';
 import { SCHEDULE_SHARED, SCHEDULE_TOOL_SPECS, type ScheduleToolSpec } from './dotagents-schedule-tools.data';
+import { SEMANTIC_TOOL_SPECS } from './dotagents-semantic-tools.data';
 import { SHELL_SHARED, SHELL_TOOL_SPECS, type ShellToolSpec } from './dotagents-shell-tools.data';
 import { SKILL_ADMIN_TOOL_SPECS, type SkillAdminToolSpec } from './dotagents-skill-admin-tools.data';
 import { STEP_TOOL_SPECS, type StepToolSpec } from './dotagents-step-tools.data';
@@ -30,9 +35,35 @@ type ScriptToolSeed = {
   entrypoint: string;
   definition: Record<string, unknown>;
   source: string;
+  /** When true, `source` is already a complete TS-first `defineTool(...)` module. */
+  nativeDefineTool?: boolean;
   /** Shared helpers written with every tool of the pack. */
   extraFiles?: Record<string, string>;
 };
+
+const nativeDotAgentsToolSeed = (spec: NativeDotAgentsToolSeedSpec): ScriptToolSeed => ({
+  slug: spec.slug,
+  packSlug: spec.packSlug,
+  entrypoint: `${spec.slug}.ts`,
+  nativeDefineTool: true,
+  definition: {
+    schema: 1,
+    kind: 'script',
+    name: spec.slug,
+    pack: spec.packSlug,
+    description: spec.description,
+    tags: [...spec.tags],
+    ...(spec.readOnly ? { read_only: true } : {}),
+    executor: {
+      type: 'script',
+      runtime: 'typescript',
+      entrypoint: `${spec.slug}.ts`,
+      ...(spec.timeoutMs ? { timeout_ms: spec.timeoutMs } : {}),
+      seed_version: 1,
+    },
+  },
+  source: spec.source,
+});
 
 const filesystemTool = (spec: FileSystemToolSpec): ScriptToolSeed => ({
   slug: spec.slug,
@@ -262,7 +293,7 @@ const transcriptionBridgeTool = (slug: string, description: string, parameters: 
       runtime: 'typescript',
       entrypoint: `${slug}.ts`,
       capabilities: ['transcription'],
-      seed_version: 1,
+      seed_version: 4,
     },
     parameters,
   },
@@ -1765,9 +1796,22 @@ export default async function execute(_input: Record<string, unknown>, context: 
       },
       required: ['path'],
     },
-    `type Context = { lilka: { transcription: { transcribeAudio(input: unknown): Promise<unknown> } } };
+    `type Context = {
+  dotagents?: {
+    transcription?: {
+      transcribe(input: { path: string; language?: string }): Promise<unknown>;
+    };
+  };
+  lilka: { transcription: { transcribeAudio(input: unknown): Promise<unknown> } };
+};
 
 export default async function execute(input: Record<string, unknown>, context: Context) {
+  if (!input.model && context.dotagents?.transcription && typeof input.path === 'string') {
+    return context.dotagents.transcription.transcribe({
+      path: input.path,
+      ...(typeof input.language === 'string' ? { language: input.language } : {}),
+    });
+  }
   return context.lilka.transcription.transcribeAudio(input);
 }
 `,
@@ -3139,7 +3183,9 @@ export default async function execute(_input: Record<string, unknown>, context: 
       properties: {
         providerId: { type: 'string' },
         name: { type: 'string' },
-        interactionKind: { type: 'string', enum: ['generative', 'choice', 'embedding', 'transcription'] },
+        interactionKind: { type: 'string', enum: ['generative', 'choice', 'embedding', 'transcription', 'media'] },
+        inputModalities: { type: 'array', items: { type: 'string' } },
+        outputModalities: { type: 'array', items: { type: 'string' } },
         supportsTools: { type: 'boolean' },
         supportsStreaming: { type: 'boolean' },
         contextWindow: { type: 'number' },
@@ -3165,7 +3211,10 @@ export default async function execute(input: Record<string, unknown>, context: C
       properties: {
         id: { type: 'string' },
         name: { type: 'string' },
-        interactionKind: { type: 'string', enum: ['generative', 'choice', 'embedding', 'transcription'] },
+        interactionKind: { type: 'string', enum: ['generative', 'choice', 'embedding', 'transcription', 'media'] },
+        inputModalities: { type: 'array', items: { type: 'string' } },
+        outputModalities: { type: 'array', items: { type: 'string' } },
+        capabilitiesManualOverride: { type: 'boolean' },
         pricePerMTokensIn: { type: ['number', 'null'], minimum: 0 },
         pricePerMTokensOut: { type: ['number', 'null'], minimum: 0 },
         pricePerMTokensCachedIn: { type: ['number', 'null'], minimum: 0 },
@@ -4666,6 +4715,11 @@ export default async function execute(input: Record<string, unknown>, context: C
 `,
   ),
   ...SUBAGENT_TOOL_SPECS.map(subagentToolSeed),
+  ...DECISIONS_TOOL_SPECS.map(nativeDotAgentsToolSeed),
+  ...MEDIA_IMAGE_TOOL_SPECS.map(nativeDotAgentsToolSeed),
+  ...MEDIA_AUDIO_TOOL_SPECS.map(nativeDotAgentsToolSeed),
+  ...MEDIA_VIDEO_TOOL_SPECS.map(nativeDotAgentsToolSeed),
+  ...SEMANTIC_TOOL_SPECS.map(nativeDotAgentsToolSeed),
 ];
 
 /**
@@ -4711,7 +4765,9 @@ export class DotAgentsScriptToolsSeed {
       const existingPackSource = await readFile(packPath, 'utf8').catch(() => null);
       const imports = slugs.map((slug, idx) => `import tool_${idx} from './${slug}';`).join('\n');
       const refs = slugs.map((_, idx) => `tool_${idx}`).join(', ');
-      const barrel = `import { defineToolPack } from '@dotagents/sdk';\n${imports}\n\nexport default defineToolPack({\n  name: ${JSON.stringify(packSlug)},\n  description: ${JSON.stringify(`${slugs.length} DotAgents ${packSlug} tools`)},\n  tools: [${refs}],\n});\n`;
+      const existingModelsBlock = existingPackSource?.match(/\n([ \t]*models\s*:\s*\{[\s\S]*?\},?)/)?.[1] ?? null;
+      const modelsLine = existingModelsBlock ? `\n  ${existingModelsBlock.trim().replace(/,?$/, ',')}` : '';
+      const barrel = `import { defineToolPack } from '@dotagents/sdk';\n${imports}\n\nexport default defineToolPack({\n  name: ${JSON.stringify(packSlug)},\n  description: ${JSON.stringify(`${slugs.length} DotAgents ${packSlug} tools`)},${modelsLine}\n  tools: [${refs}],\n});\n`;
       if (existingPackSource === barrel) continue;
       await this.files.savePackSource({
         scope: 'user',
@@ -4842,6 +4898,9 @@ function jsonSchemaToZodExpr(
 }
 
 export function renderDefinedToolSource(tool: ScriptToolSeed): string {
+  if (tool.nativeDefineTool) {
+    return `// @lilka-seed-version: ${resolveSeedVersion(tool)}\n${tool.source.trimStart()}`;
+  }
   const def = tool.definition as {
     name?: string;
     description?: string;

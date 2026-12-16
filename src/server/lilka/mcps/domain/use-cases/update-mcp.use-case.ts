@@ -9,6 +9,12 @@ import { McpRepository } from '../repositories/mcp.repository';
 import { McpLifecycleCoordinator } from '../services/mcp-lifecycle-coordinator.service';
 import { McpSecurityPolicyService } from '../services/mcp-security-policy.service';
 
+const CONNECTION_FIELDS: ReadonlyArray<keyof McpEntity> = ['name', 'transport', 'command', 'args', 'url', 'envData'];
+
+function hasConnectionFieldChanges(data: DeepPartial<McpEntity>): boolean {
+  return CONNECTION_FIELDS.some((key) => data[key] !== undefined);
+}
+
 @Injectable()
 export class UpdateMcpUseCase {
   constructor(
@@ -27,6 +33,16 @@ export class UpdateMcpUseCase {
       this.logger.info(`Updating MCP with id ${id}`);
 
       const current = await this.mcpRepository.findById(id);
+
+      // Updating only the declarative System 1 exploration profile preserves live tools & connection.
+      if (!hasConnectionFieldChanges(data) && data.explorationProfile !== undefined) {
+        const updated = await this.mcpRepository.update(id, {
+          explorationProfile: data.explorationProfile,
+        });
+        this.logger.info(`MCP exploration profile updated for ${id}`);
+        return updated;
+      }
+
       if (current.originCapabilityId) throw new BadRequestException('Plugin-projected MCPs are read-only; update the source plugin instead');
       if (data.name !== undefined) {
         const name = data.name.trim();

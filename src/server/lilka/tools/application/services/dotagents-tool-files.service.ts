@@ -3,18 +3,25 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import {
+  cleanDotAgentsModelsConfig,
   DOTAGENTS_DIR,
   DOTAGENTS_LAYOUT,
+  DOTAGENTS_MODEL_SLOT_CAPABILITY,
+  DOTAGENTS_MODEL_SLOTS,
   DotAgentsSdkSyncService,
   importDotAgentsModule,
   isProjectDotAgentsSourceTrusted,
   isValidDotAgentsSlug,
+  parseDotAgentsBackendEntry,
   parseStaticDotAgentsToolMetadata,
+  patchDotAgentsModelsInSource,
   recordTrustedDotAgentsDigest,
 } from '@/server/shared/dotagents';
 import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
-import { type AnyDefinedTool, type DefinedToolPack, isDefinedTool, isDefinedToolPack } from '@/shared/dotagents-sdk';
+import { type AnyDefinedTool, type DefinedToolPack, type DotAgentsModelsConfig, isDefinedTool, isDefinedToolPack } from '@/shared/dotagents-sdk';
+import { modelHasCapability } from '@/shared/models/model-capabilities';
 import { ProjectEntity } from '../../../projects/domain/entities/project.entity';
 import type { ToolDefinition } from '../../domain/types/tool.types';
 import { ToolRegistryAdapter } from '../../outbound/adapters/tool-registry.adapter';
@@ -146,6 +153,7 @@ function serializeToolMetadata(tool: AnyDefinedTool, packSlug: string): Record<s
     ...(tool.maxOutputBytes !== undefined ? { maxOutputBytes: tool.maxOutputBytes } : {}),
     ...(tool.env.length > 0 ? { env: [...tool.env] } : {}),
     capabilities: [...tool.capabilities],
+    ...(tool.models ? { models: { ...tool.models } } : {}),
     parameters: tool.parametersJsonSchema,
   };
 }
@@ -158,6 +166,7 @@ function serializePackMetadata(pack: DefinedToolPack, slug: string): Record<stri
     version: pack.version,
     icon: pack.icon,
     tags: [...pack.tags],
+    ...(pack.models ? { models: { ...pack.models } } : {}),
     toolNames: pack.tools.map((tool) => tool.name),
   };
 }
@@ -305,6 +314,89 @@ export class DotAgentsToolFilesService {
       throw new BadRequestException(`INVALID_DOTAGENTS_TOOL_PACK:${input.packSlug}/index.ts must export default defineToolPack(...)`);
     }
     return inspected;
+  }
+
+  /**
+   * Patches `models: { ... }` inside a DotAgents tool (`{slug}.ts`) or tool
+   * pack (`index.ts`) after verifying every selected catalog model supports the
+   * slot's required capability.
+   */
+  async updateToolModels(input: {
+    scope: DotAgentsToolScope;
+    projectId: string | null;
+    packSlug: string;
+    toolSlug?: string | null;
+    models: DotAgentsModelsConfig;
+  }): Promise<{ updated: boolean }> {
+    this.assertGroupSlug(input.packSlug);
+    const root = await this.rootFor(input.scope, input.projectId);
+    const cleaned = cleanDotAgentsModelsConfig(input.models);
+    if (cleaned) {
+      await this.assertValidToolModels(cleaned);
+    }
+
+    if (input.toolSlug?.trim()) {
+      const slug = input.toolSlug.trim();
+      this.assertSlug(slug, 'tool');
+      const absolutePath = join(root, DOTAGENTS_LAYOUT.toolsDir, input.packSlug, `${slug}.ts`);
+      const source = await readFile(absolutePath, 'utf8').catch(() => null);
+      if (!source) throw new NotFoundException(`TOOL_NOT_FOUND:${input.packSlug}/${slug}`);
+      const nextSource = patchDotAgentsModelsInSource(source, 'defineTool', cleaned);
+      if (!nextSource) throw new BadRequestException(`TOOL_MODELS_NOT_PATCHABLE:${input.packSlug}/${slug}`);
+      await this.saveToolSource({
+        scope: input.scope,
+        projectId: input.projectId,
+        packSlug: input.packSlug,
+        slug,
+        source: nextSource,
+      });
+      return { updated: true };
+    }
+
+    const indexPath = join(root, DOTAGENTS_LAYOUT.toolsDir, input.packSlug, 'index.ts');
+    const source = await readFile(indexPath, 'utf8').catch(() => null);
+    if (!source) {
+      const generated = `import { defineToolPack } from '@dotagents/sdk';\n\nexport default defineToolPack({\n  name: ${JSON.stringify(input.packSlug)},\n  description: '',\n  tools: [],\n});\n`;
+      const patched = patchDotAgentsModelsInSource(generated, 'defineToolPack', cleaned) ?? generated;
+      await this.savePackSource({
+        scope: input.scope,
+        projectId: input.projectId,
+        slug: input.packSlug,
+        source: patched,
+      });
+      return { updated: true };
+    }
+    const nextSource = patchDotAgentsModelsInSource(source, 'defineToolPack', cleaned);
+    if (!nextSource) throw new BadRequestException(`TOOL_PACK_MODELS_NOT_PATCHABLE:${input.packSlug}`);
+    await this.savePackSource({
+      scope: input.scope,
+      projectId: input.projectId,
+      slug: input.packSlug,
+      source: nextSource,
+    });
+    return { updated: true };
+  }
+
+  private async assertValidToolModels(models: DotAgentsModelsConfig): Promise<void> {
+    if (!this.dataSource) return;
+    const repo = this.dataSource.getRepository(ModelEntity);
+    for (const slot of DOTAGENTS_MODEL_SLOTS) {
+      const ref = models[slot]?.trim();
+      if (!ref || ref === 'disabled') continue;
+      const requirement = DOTAGENTS_MODEL_SLOT_CAPABILITY[slot];
+      const parsed = parseDotAgentsBackendEntry(ref);
+      const modelName = parsed.kind === 'model' ? parsed.model : ref;
+      const providerHint = parsed.kind === 'model' ? parsed.provider : 'default';
+      const candidates = await repo.find({ where: { name: modelName }, relations: { provider: true } }).catch(() => []);
+      const matched =
+        candidates.find((item) => item.provider && (providerHint === 'default' || item.provider.name.toLowerCase() === providerHint.toLowerCase())) ??
+        candidates[0];
+      if (matched && !modelHasCapability(matched, requirement.capability)) {
+        throw new BadRequestException(
+          `${requirement.label} exige um modelo com a capacidade "${requirement.capability}". O modelo "${ref}" não possui essa capacidade no catálogo.`,
+        );
+      }
+    }
   }
 
   /**

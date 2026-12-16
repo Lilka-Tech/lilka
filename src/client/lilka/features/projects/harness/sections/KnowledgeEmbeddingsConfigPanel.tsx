@@ -11,6 +11,7 @@ import { type ModelListItem, providerDisplayName } from '@/client/lilka/features
 import { projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { modelHasCapability } from '@/shared/models/model-capabilities';
 
 /**
  * Selects which embedding model (from `Console › Models › Embeddings`) powers
@@ -40,7 +41,7 @@ export function KnowledgeEmbeddingsConfigPanel() {
   const embeddingModels = useMemo(() => {
     const raw = (modelsQuery.data ?? []) as unknown as ModelListItem[];
     return raw
-      .filter((model) => model.interactionKind === 'embedding')
+      .filter((model) => modelHasCapability(model, 'embeddings'))
       .sort((left, right) => {
         const providerCmp = providerDisplayName(left.provider?.name).localeCompare(providerDisplayName(right.provider?.name));
         return providerCmp !== 0 ? providerCmp : left.name.localeCompare(right.name);

@@ -6,8 +6,10 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Grid, Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 import { MonacoCodeEditor } from '@/client/lilka/features/code/components/molecules/MonacoCodeEditor';
+import { ResourceModelsSelectorPanel } from '@/client/lilka/features/workshop/components/ResourceModelsSelectorPanel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import type { DotAgentsModelsConfig } from '@/shared/dotagents-sdk';
 import { type DotAgentsScope, encodeDotAgentsToolId, parseDotAgentsPackId } from './dotagentsToolId';
 import styles from './ToolPackEditorShell.module.css';
 
@@ -105,6 +107,14 @@ function DotAgentsToolPackEditor({
     onSuccess: () => {
       invalidateAll();
       toast.showSuccess(`Pack "${slug}" salvo em .agents/tools/${slug}/index.ts.`);
+    },
+    onError: (error) => toast.showError(error.message),
+  });
+
+  const updatePackModels = trpc.toolRouter.updateDotAgentsToolModels.useMutation({
+    onSuccess: () => {
+      invalidateAll();
+      toast.showSuccess(uiText('tools.models.savedPack', { value0: slug }));
     },
     onError: (error) => toast.showError(error.message),
   });
@@ -209,6 +219,22 @@ function DotAgentsToolPackEditor({
       </header>
 
       <section className={styles.section}>
+        <ResourceModelsSelectorPanel
+          resourceKind="tool"
+          isItemLevel={false}
+          packSlug={slug}
+          currentModels={(defaultDef.models as DotAgentsModelsConfig | undefined) ?? null}
+          isSaving={updatePackModels.isPending}
+          onSave={(models) => {
+            updatePackModels.mutate({
+              scope,
+              projectId: scope === 'project' ? projectId : null,
+              packSlug: slug,
+              models,
+            });
+          }}
+        />
+
         <div className={styles.fieldLabel}>
           <MonacoCodeEditor
             ariaLabel={`${slug}/index.ts`}

@@ -96,6 +96,7 @@ export interface WorkspaceTaskSummary {
 }
 
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { listModelCapabilities, type ModelCapability } from '@/shared/models/model-capabilities';
 
 export interface WorkspaceModelSummary {
   id: string;
@@ -104,6 +105,9 @@ export interface WorkspaceModelSummary {
   supportsTools: boolean;
   supportsStreaming: boolean;
   interactionKind: ModelEntity['interactionKind'];
+  inputModalities: string[];
+  outputModalities: string[];
+  capabilities: ModelCapability[];
   pricePerMTokensIn: number | null;
   pricePerMTokensOut: number | null;
   pricePerMTokensCachedIn: number | null;
@@ -120,6 +124,9 @@ export class WorkspaceToolsMappers {
       supportsTools: model.supportsTools,
       supportsStreaming: model.supportsStreaming,
       interactionKind: model.interactionKind,
+      inputModalities: model.inputModalities ?? [],
+      outputModalities: model.outputModalities ?? [],
+      capabilities: listModelCapabilities(model),
       pricePerMTokensIn: model.pricePerMTokensIn ?? null,
       pricePerMTokensOut: model.pricePerMTokensOut ?? null,
       pricePerMTokensCachedIn: model.pricePerMTokensCachedIn ?? null,

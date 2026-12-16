@@ -327,6 +327,13 @@ export const DotAgentsHookModelsConfigSchema = z.object({
   support: z.string().trim().max(200).nullable().optional(),
   decisions: z.string().trim().max(200).nullable().optional(),
   embeddings: z.string().trim().max(200).nullable().optional(),
+  transcription: z.string().trim().max(200).nullable().optional(),
+  image: z.string().trim().max(200).nullable().optional(),
+  vision: z.string().trim().max(200).nullable().optional(),
+  audio: z.string().trim().max(200).nullable().optional(),
+  audioInput: z.string().trim().max(200).nullable().optional(),
+  video: z.string().trim().max(200).nullable().optional(),
+  videoInput: z.string().trim().max(200).nullable().optional(),
 });
 
 export const UpdateDotAgentsHookModelsInputSchema = z.object({

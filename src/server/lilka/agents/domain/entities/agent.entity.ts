@@ -11,6 +11,7 @@ import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { type AgentIoProfile, NullableAgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
 import { type AgentDefaultResponse, AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
+import { type AgentExplorationConfig, NullableAgentExplorationConfigSchema } from '@/server/shared/types/decision-exploration';
 import { type ExecutionBackendEntry, ExecutionSequenceSchema, type ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
@@ -185,6 +186,10 @@ export class AgentEntity {
    */
   @ZodColumn({ type: 'simple-json', nullable: true }, NullableAgentIoProfileSchema)
   ioProfile?: AgentIoProfile | null;
+
+  /** Optional System 1 decision-exploration controls for pure `choice`-model agents. */
+  @ZodColumn({ type: 'simple-json', nullable: true }, NullableAgentExplorationConfigSchema)
+  explorationConfig?: AgentExplorationConfig | null;
 
   /** Knowledge Labs bound to this agent — used as primary knowledge context during execution. */
   @ZodColumn({ type: 'simple-json', default: '[]' }, z.array(UuidSchema).default([]))

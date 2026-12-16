@@ -203,6 +203,18 @@
     "sqlite-vec",
     "sqlite3"
   ],
+  "reactDoctor": {
+    "ignore": {
+      "files": [
+        "**/dist-electron/**",
+        "**/dist-electron-dev/**",
+        "**/dist-electron-out/**",
+        "**/dist/**",
+        "**/dist-runner/**",
+        "dist-coding-agents/**"
+      ]
+    }
+  },
   "overrides": {
     "@hono/node-server": "^1.19.13",
     "body-parser": "^2.3.0",

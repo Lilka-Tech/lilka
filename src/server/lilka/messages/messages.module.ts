@@ -8,6 +8,7 @@ import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
+import { ExplorationModule } from '@/server/lilka/exploration/exploration.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { GoalCommandService } from '@/server/lilka/goals/domain/services/goal-command.service';
 import { GoalFileService } from '@/server/lilka/goals/domain/services/goal-file.service';
@@ -50,6 +51,7 @@ import { CommandContract } from './domain/contracts/command.contract';
 import { ConversationContract } from './domain/contracts/conversation.contract';
 import { ConversationContextHookContract } from './domain/contracts/conversation-context-hook.contract';
 import { ConversationProjectLookupContract } from './domain/contracts/conversation-project-lookup.contract';
+import { DecisionExplorationStreamPort } from './domain/contracts/decision-exploration-stream.port';
 import { FileContentContract } from './domain/contracts/file-content.contract';
 import { KnowledgeContextContract } from './domain/contracts/knowledge-context.contract';
 import { MemoryContextContract } from './domain/contracts/memory-context.contract';
@@ -132,6 +134,7 @@ import { CommandAdapter } from './outbound/adapters/command.adapter';
 import { ConversationAdapter } from './outbound/adapters/conversation.adapter';
 import { ConversationCompactionRepositoryAdapter } from './outbound/adapters/conversation-compaction.repository.adapter';
 import { ConversationGenerationRunRepositoryAdapter } from './outbound/adapters/conversation-generation-run.repository.adapter';
+import { DecisionExplorationStreamAdapter } from './outbound/adapters/decision-exploration-stream.adapter';
 import { DotAgentsMemoryTaskExecutorService } from './outbound/adapters/dotagents-memory-task-executor.service';
 import { FileContentAdapter } from './outbound/adapters/file-content.adapter';
 import { GitHubCopilotStreamAdapter } from './outbound/adapters/github-copilot-stream.adapter';
@@ -172,6 +175,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     ]),
     UserSettingsModule,
     ToolsModule,
+    ExplorationModule,
     forwardRef(() => AgentsModule),
     AgencyCoreModule,
     CommandsModule,
@@ -213,6 +217,8 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     WorkspaceCommandSafetyService,
     AcpStreamAdapter,
     { provide: AcpStreamPort, useExisting: AcpStreamAdapter },
+    DecisionExplorationStreamAdapter,
+    { provide: DecisionExplorationStreamPort, useExisting: DecisionExplorationStreamAdapter },
     GenerateConversationStreamUseCase,
     GenerateTaskStepMessageUseCase,
     PrepareConversationContextUseCase,

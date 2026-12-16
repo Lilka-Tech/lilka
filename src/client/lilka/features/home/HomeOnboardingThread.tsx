@@ -32,7 +32,9 @@ const CUSTOM_PROVIDER_VALUE = '__custom__';
 type OnboardingModelItem = {
   id: string;
   name: string;
-  interactionKind?: 'generative' | 'choice' | 'embedding' | 'transcription' | null;
+  interactionKind?: 'generative' | 'choice' | 'embedding' | 'transcription' | 'media' | null;
+  inputModalities?: string[] | null;
+  outputModalities?: string[] | null;
   provider?: { id?: string; name?: string | null } | null;
 };
 

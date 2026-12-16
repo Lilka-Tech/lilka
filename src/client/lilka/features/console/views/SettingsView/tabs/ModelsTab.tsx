@@ -16,6 +16,7 @@ import {
   isSubscriptionModel,
   type ModelInteractionKind,
   type ModelListItem,
+  modelCapabilityChips,
   modelMetadataBadge,
   modelMetadataStatus,
   providerDisplayName,
@@ -24,7 +25,17 @@ import { LilkaFreeWizard } from '@/client/lilka/features/console/views/AiView/Li
 import { projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { CAPABILITY_MODEL_SLOTS, type CapabilityModelSlot, SLOT_REQUIRED_CAPABILITY } from '@/shared/models/capability-defaults.schema';
+import {
+  inferInteractionKindFromModalities,
+  type MediaDirectionFilter,
+  type ModelCatalogCategory,
+  modelHasCapability,
+  modelMatchesCatalogCategory,
+  normalizeModalityList,
+} from '@/shared/models/model-capabilities';
 import { CustomModelsSettings } from './CustomModelsSettings';
+import { DefaultCapabilityModelsPanel } from './DefaultCapabilityModelsPanel';
 import styles from './ModelsTab.module.css';
 
 type ModelGroup = {
@@ -33,92 +44,123 @@ type ModelGroup = {
   models: ModelListItem[];
 };
 
-const MODEL_CATEGORIES: readonly {
-  id: ModelInteractionKind;
-  label: string;
-  icon: IconName;
-  description: string;
-  emptyTitle: string;
-  emptyDescription: string;
-  placeholder: string;
-}[] = [
-  {
-    id: 'generative',
-    label: 'Geração',
-    icon: 'Model',
-    description: 'Modelos de geração de texto e raciocínio disponíveis para agentes, chats, lines e ctx.model / ctx.supportModel em hooks.',
-    emptyTitle: 'Nenhum modelo de geração disponível',
-    emptyDescription: 'Configure um provider em Console › Providers e clique em Sincronizar, ou adicione um modelo manualmente.',
-    placeholder: 'ex.: gpt-4o-mini, claude-sonnet-4-5, qwen2.5:14b',
-  },
-  {
-    id: 'choice',
-    label: 'Decisions',
-    icon: 'Sparkles',
-    description: 'Modelos System 1 de decisão fechada (ex.: Jev / TypeSafe) usados em ctx.decisions de hooks e roteadores — nunca como supportModel.',
-    emptyTitle: 'Nenhum modelo de Decisions disponível',
-    emptyDescription: 'Configure o provider TypeSafe ou outro provider compatível em Console › Providers e adicione ou sincronize modelos de decisão.',
-    placeholder: 'ex.: jev-latest',
-  },
-  {
-    id: 'embedding',
-    label: 'Embeddings',
-    icon: 'Search',
-    description: 'Modelos vetoriais disponíveis para ctx.embeddings em hooks e para busca semântica (RAG) em Knowledge Labs.',
-    emptyTitle: 'Nenhum modelo de Embeddings disponível',
-    emptyDescription:
-      'Adicione um modelo vetorial sob um provider configurado em Console › Providers (ex.: Ollama com nomic-embed-text ou OpenAI com text-embedding-3-small).',
-    placeholder: 'ex.: nomic-embed-text, text-embedding-3-small',
-  },
-  {
-    id: 'transcription',
-    label: 'Transcrição',
-    icon: 'Mic',
-    description: 'Modelos de transcrição de áudio (Whisper Local ou provedores remotos compatíveis). Escolha qual modelo usar em Settings › Transcrição.',
-    emptyTitle: 'Nenhum modelo de Transcrição disponível',
-    emptyDescription: 'Adicione um modelo de transcrição (ex.: whisper-1 em OpenAI/Groq) ou sincronize o provider Whisper Local.',
-    placeholder: 'ex.: whisper-1, whisper-large-v3',
-  },
+type ModelsTabId = ModelCatalogCategory | 'defaults';
+
+const MEDIA_CATEGORIES = new Set<ModelCatalogCategory>(['image', 'audio', 'video']);
+
+const INPUT_MODALITY_OPTIONS: readonly { value: string; labelKey: string }[] = [
+  { value: 'text', labelKey: 'models.capabilities.modality.text' },
+  { value: 'image', labelKey: 'models.capabilities.modality.image' },
+  { value: 'audio', labelKey: 'models.capabilities.modality.audio' },
+  { value: 'video', labelKey: 'models.capabilities.modality.video' },
+  { value: 'file', labelKey: 'models.capabilities.modality.file' },
 ];
 
-function effectiveInteractionKind(model: ModelListItem): ModelInteractionKind {
-  const kind = model.interactionKind;
-  if (kind === 'choice' || kind === 'embedding' || kind === 'transcription') return kind;
-  return 'generative';
-}
+const OUTPUT_MODALITY_OPTIONS: readonly { value: string; labelKey: string }[] = [
+  { value: 'text', labelKey: 'models.capabilities.modality.text' },
+  { value: 'image', labelKey: 'models.capabilities.modality.image' },
+  { value: 'audio', labelKey: 'models.capabilities.modality.audio' },
+  { value: 'video', labelKey: 'models.capabilities.modality.video' },
+  { value: 'transcription', labelKey: 'models.capabilities.modality.transcription' },
+  { value: 'embedding', labelKey: 'models.capabilities.modality.embedding' },
+  { value: 'decision:choice', labelKey: 'models.capabilities.modality.decisions' },
+];
 
-function modelKindChip(kind: ModelInteractionKind): {
-  label: string;
-  tone: 'default' | 'info' | 'ok' | 'accent';
+const KIND_PRESETS: readonly {
+  kind: ModelInteractionKind;
+  labelKey: string;
+  defaultInputs: string[];
+  defaultOutputs: string[];
+}[] = [
+  { kind: 'generative', labelKey: 'models.catalog.kind.generative', defaultInputs: ['text'], defaultOutputs: ['text'] },
+  { kind: 'media', labelKey: 'models.catalog.kind.media', defaultInputs: ['text'], defaultOutputs: ['image'] },
+  { kind: 'choice', labelKey: 'models.catalog.kind.choice', defaultInputs: ['text'], defaultOutputs: ['decision:choice', 'decision:noul', 'decision:score'] },
+  { kind: 'embedding', labelKey: 'models.catalog.kind.embedding', defaultInputs: ['text'], defaultOutputs: ['embedding'] },
+  { kind: 'transcription', labelKey: 'models.catalog.kind.transcription', defaultInputs: ['audio'], defaultOutputs: ['text', 'transcription'] },
+];
+
+function defaultModalitiesForTab(tab: ModelCatalogCategory): {
+  kind: ModelInteractionKind;
+  inputs: string[];
+  outputs: string[];
 } {
-  switch (kind) {
-    case 'choice':
-      return { label: 'Decisions', tone: 'accent' };
-    case 'embedding':
-      return { label: 'Embeddings', tone: 'info' };
+  switch (tab) {
+    case 'decisions':
+      return { kind: 'choice', inputs: ['text'], outputs: ['decision:choice', 'decision:noul', 'decision:score'] };
+    case 'embeddings':
+      return { kind: 'embedding', inputs: ['text'], outputs: ['embedding'] };
     case 'transcription':
-      return { label: 'Transcrição', tone: 'ok' };
+      return { kind: 'transcription', inputs: ['audio'], outputs: ['text', 'transcription'] };
+    case 'image':
+      return { kind: 'media', inputs: ['text'], outputs: ['image'] };
+    case 'audio':
+      return { kind: 'media', inputs: ['text'], outputs: ['audio'] };
+    case 'video':
+      return { kind: 'media', inputs: ['text', 'image'], outputs: ['video'] };
     default:
-      return { label: 'Geração', tone: 'default' };
+      return { kind: 'generative', inputs: ['text'], outputs: ['text'] };
   }
 }
 
-function modelToGridItem(m: ModelListItem): ConsoleCatalogGridItem {
-  const kind = effectiveInteractionKind(m);
-  const metadataStatus = modelMetadataStatus(m);
+function toggleModality(list: readonly string[], value: string): string[] {
+  const normalized = normalizeModalityList(list);
+  if (value === 'decision:choice') {
+    const hasDecisions = normalized.some((item) => item.startsWith('decision:'));
+    if (hasDecisions) return normalized.filter((item) => !item.startsWith('decision:'));
+    return [...normalized, 'decision:choice', 'decision:noul', 'decision:score'];
+  }
+  return normalized.includes(value) ? normalized.filter((item) => item !== value) : [...normalized, value];
+}
+
+function hasModalitySelected(list: readonly string[], value: string): boolean {
+  const normalized = normalizeModalityList(list);
+  if (value === 'decision:choice') return normalized.some((item) => item.startsWith('decision:'));
+  return normalized.includes(value);
+}
+
+const CATEGORY_ICONS: Partial<Record<ModelCatalogCategory, IconName>> = {
+  image: 'Image',
+  audio: 'Music',
+  video: 'Video',
+  transcription: 'Mic',
+  embeddings: 'Search',
+  decisions: 'Sparkles',
+};
+
+const KIND_ICONS: Partial<Record<ModelInteractionKind, IconName>> = {
+  choice: 'Sparkles',
+  embedding: 'Search',
+  transcription: 'Mic',
+};
+
+function modelIconForCategory(model: ModelListItem, activeCategory: ModelCatalogCategory): IconName {
+  return CATEGORY_ICONS[activeCategory] ?? (model.interactionKind ? KIND_ICONS[model.interactionKind] : undefined) ?? 'Model';
+}
+
+function modelToGridItem(model: ModelListItem, activeCategory: ModelCatalogCategory): ConsoleCatalogGridItem {
+  const metadataStatus = modelMetadataStatus(model);
   const metadata = modelMetadataBadge(metadataStatus);
-  const contextLabel = kind === 'generative' ? formatContextWindow(m.contextWindow) : null;
-  const kindBadge = modelKindChip(kind);
+  const contextLabel = modelHasCapability(model, 'text_generation') ? formatContextWindow(model.contextWindow) : null;
+  const capabilityChips = modelCapabilityChips(model);
+  const visibleChips = capabilityChips.slice(0, 4);
+  const overflowCount = capabilityChips.length - visibleChips.length;
 
   return {
-    id: m.id,
-    name: m.name,
+    id: model.id,
+    name: model.name,
     meta: contextLabel ?? undefined,
-    icon: kind === 'transcription' ? 'Mic' : kind === 'embedding' ? 'Search' : kind === 'choice' ? 'Sparkles' : 'Model',
+    icon: modelIconForCategory(model, activeCategory),
     badges: (
       <>
-        {isSubscriptionModel(m) ? <Chip tone="info">{uiText('components.oauth.subscription.badge.d4e5f6')}</Chip> : null}
-        {kind === 'generative' ? <Chip tone={metadata.tone}>{metadata.label}</Chip> : <Chip tone={kindBadge.tone}>{kindBadge.label}</Chip>}
+        {isSubscriptionModel(model) ? <Chip tone="info">{uiText('components.oauth.subscription.badge.d4e5f6')}</Chip> : null}
+        {visibleChips.map((chip) => (
+          <Chip key={chip.capability} tone={chip.tone}>
+            {chip.label}
+          </Chip>
+        ))}
+        {overflowCount > 0 ? <Chip tone="default">{`+${overflowCount}`}</Chip> : null}
+        {activeCategory === 'text' && !model.capabilitiesManualOverride ? <Chip tone={metadata.tone}>{metadata.label}</Chip> : null}
+        {model.capabilitiesManualOverride ? <Chip tone="info">{uiText('models.capabilities.manualBadge')}</Chip> : null}
       </>
     ),
   };
@@ -156,6 +198,12 @@ export function ModelsTab() {
   const updateModel = trpc.modelRouter.updateModel.useMutation({
     onSuccess: () => utils.modelRouter.queryModels.invalidate(),
   });
+  const updateUserSettings = trpc.userSettingsRouter.updateUserSettings.useMutation({
+    onSuccess: () => {
+      void utils.userSettingsRouter.queryUserSettings.invalidate();
+      void utils.knowledgeLabsRouter.getEmbeddingSettings.invalidate();
+    },
+  });
   const deleteModel = trpc.modelRouter.deleteModel.useMutation({
     onSuccess: () => {
       setPendingDelete(null);
@@ -166,17 +214,23 @@ export function ModelsTab() {
     },
   });
 
-  const [activeCategory, setActiveCategory] = useState<ModelInteractionKind>('generative');
+  const [activeTab, setActiveTab] = useState<ModelsTabId>('text');
+  const [mediaDirection, setMediaDirection] = useState<MediaDirectionFilter>('all');
   const [showAddForm, setShowAddForm] = useState(false);
   const [newProviderId, setNewProviderId] = useState('');
   const [newModelName, setNewModelName] = useState('');
   const [newModelKind, setNewModelKind] = useState<ModelInteractionKind>('generative');
+  const [newInputs, setNewInputs] = useState<string[]>(['text']);
+  const [newOutputs, setNewOutputs] = useState<string[]>(['text']);
   const [newModelError, setNewModelError] = useState<string | null>(null);
 
   const [pendingDelete, setPendingDelete] = useState<ModelListItem | null>(null);
   const [editName, setEditName] = useState('');
   const [editKind, setEditKind] = useState<ModelInteractionKind>('generative');
+  const [editInputs, setEditInputs] = useState<string[]>([]);
+  const [editOutputs, setEditOutputs] = useState<string[]>([]);
   const [editError, setEditError] = useState<string | null>(null);
+  const [defaultQuickNotice, setDefaultQuickNotice] = useState<string | null>(null);
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
   const [lastSyncSynced, setLastSyncSynced] = useState<number | null>(null);
   const [lastSyncFailedCount, setLastSyncFailedCount] = useState<number | null>(null);
@@ -193,6 +247,83 @@ export function ModelsTab() {
     setLastSyncSynced(userSettings.data.lastModelsSyncedCount ?? 0);
     setLastSyncFailedCount(userSettings.data.lastModelsSyncFailedCount ?? 0);
   }, [userSettings.data?.lastModelsSyncAt, userSettings.data?.lastModelsSyncedCount, userSettings.data?.lastModelsSyncFailedCount]);
+
+  const categories = useMemo(
+    (): readonly {
+      id: ModelCatalogCategory;
+      label: string;
+      icon: IconName;
+      description: string;
+      emptyTitle: string;
+      emptyDescription: string;
+      placeholder: string;
+    }[] => [
+      {
+        id: 'text',
+        label: uiText('models.catalog.tab.text'),
+        icon: 'Model',
+        description: uiText('models.catalog.tabDesc.text'),
+        emptyTitle: uiText('models.catalog.emptyTitle.text'),
+        emptyDescription: uiText('models.catalog.emptyDesc.text'),
+        placeholder: 'ex.: gpt-4o-mini, claude-sonnet-4-5, gemini-2.5-flash',
+      },
+      {
+        id: 'image',
+        label: uiText('models.catalog.tab.image'),
+        icon: 'Image',
+        description: uiText('models.catalog.tabDesc.image'),
+        emptyTitle: uiText('models.catalog.emptyTitle.image'),
+        emptyDescription: uiText('models.catalog.emptyDesc.image'),
+        placeholder: 'ex.: gpt-image-1, imagen-3.0-generate-002, gemini-2.5-flash-image',
+      },
+      {
+        id: 'audio',
+        label: uiText('models.catalog.tab.audio'),
+        icon: 'Music',
+        description: uiText('models.catalog.tabDesc.audio'),
+        emptyTitle: uiText('models.catalog.emptyTitle.audio'),
+        emptyDescription: uiText('models.catalog.emptyDesc.audio'),
+        placeholder: 'ex.: gpt-4o-mini-tts, tts-1, gemini-2.5-flash',
+      },
+      {
+        id: 'video',
+        label: uiText('models.catalog.tab.video'),
+        icon: 'Video',
+        description: uiText('models.catalog.tabDesc.video'),
+        emptyTitle: uiText('models.catalog.emptyTitle.video'),
+        emptyDescription: uiText('models.catalog.emptyDesc.video'),
+        placeholder: 'ex.: veo-3.0-generate-preview, grok-imagine-video, gemini-2.5-pro',
+      },
+      {
+        id: 'transcription',
+        label: uiText('models.catalog.tab.transcription'),
+        icon: 'Mic',
+        description: uiText('models.catalog.tabDesc.transcription'),
+        emptyTitle: uiText('models.catalog.emptyTitle.transcription'),
+        emptyDescription: uiText('models.catalog.emptyDesc.transcription'),
+        placeholder: 'ex.: whisper-1, whisper-large-v3',
+      },
+      {
+        id: 'decisions',
+        label: uiText('models.catalog.tab.decisions'),
+        icon: 'Sparkles',
+        description: uiText('models.catalog.tabDesc.decisions'),
+        emptyTitle: uiText('models.catalog.emptyTitle.decisions'),
+        emptyDescription: uiText('models.catalog.emptyDesc.decisions'),
+        placeholder: 'ex.: jev-latest',
+      },
+      {
+        id: 'embeddings',
+        label: uiText('models.catalog.tab.embeddings'),
+        icon: 'Search',
+        description: uiText('models.catalog.tabDesc.embeddings'),
+        emptyTitle: uiText('models.catalog.emptyTitle.embeddings'),
+        emptyDescription: uiText('models.catalog.emptyDesc.embeddings'),
+        placeholder: 'ex.: nomic-embed-text, text-embedding-3-small',
+      },
+    ],
+    [],
+  );
 
   const availableProviders = providers.data ?? [];
   const selectableProviders = useMemo(
@@ -214,26 +345,55 @@ export function ModelsTab() {
   }, [models.data]);
 
   const countsByCategory = useMemo(() => {
-    const counts: Record<ModelInteractionKind, number> = {
-      generative: 0,
-      choice: 0,
-      embedding: 0,
+    const counts: Record<ModelCatalogCategory, number> = {
+      text: 0,
+      image: 0,
+      audio: 0,
+      video: 0,
       transcription: 0,
+      decisions: 0,
+      embeddings: 0,
     };
     for (const model of catalogModels) {
-      counts[effectiveInteractionKind(model)] += 1;
+      for (const category of Object.keys(counts) as ModelCatalogCategory[]) {
+        if (modelMatchesCatalogCategory(model, category, 'all')) {
+          counts[category] += 1;
+        }
+      }
     }
     return counts;
   }, [catalogModels]);
 
-  const activeCategoryMeta = MODEL_CATEGORIES.find((cat) => cat.id === activeCategory) ?? MODEL_CATEGORIES[0];
+  const activeCategory: ModelCatalogCategory = activeTab === 'defaults' ? 'text' : activeTab;
+  const activeCategoryMeta = categories.find((cat) => cat.id === activeCategory) ?? categories[0];
+  const isMediaTab = activeTab !== 'defaults' && MEDIA_CATEGORIES.has(activeCategory);
+
+  const directionCounts = useMemo(() => {
+    if (!isMediaTab) return { all: 0, input: 0, generation: 0 };
+    return {
+      all: catalogModels.filter((m) => modelMatchesCatalogCategory(m, activeCategory, 'all')).length,
+      input: catalogModels.filter((m) => modelMatchesCatalogCategory(m, activeCategory, 'input')).length,
+      generation: catalogModels.filter((m) => modelMatchesCatalogCategory(m, activeCategory, 'generation')).length,
+    };
+  }, [activeCategory, catalogModels, isMediaTab]);
+
+  const configuredDefaultsCount = useMemo(() => {
+    const defaults = userSettings.data?.defaultCapabilityModels;
+    let count = 0;
+    for (const slot of CAPABILITY_MODEL_SLOTS) {
+      if (defaults?.[slot]?.modelId) count += 1;
+    }
+    return count;
+  }, [userSettings.data?.defaultCapabilityModels]);
 
   const hasModelQueryError = models.isError || providers.isError;
   const modelGroups = useMemo<ModelGroup[]>(() => {
+    if (activeTab === 'defaults') return [];
     const providerOrder = new Map(availableProviders.map((provider, index) => [provider.id, index]));
     const fallbackProviderOrder = Number.MAX_SAFE_INTEGER;
+    const effectiveDirection = MEDIA_CATEGORIES.has(activeCategory) ? mediaDirection : 'all';
     const sortedModels = catalogModels
-      .filter((model) => effectiveInteractionKind(model) === activeCategory)
+      .filter((model) => modelMatchesCatalogCategory(model, activeCategory, effectiveDirection))
       .map((model, index) => ({ index, model }))
       .sort((left, right) => {
         const leftProviderOrder = providerOrder.get(left.model.provider?.id ?? '') ?? fallbackProviderOrder;
@@ -266,14 +426,14 @@ export function ModelsTab() {
       groups.push({ key, providerName, models: [model] });
       return groups;
     }, []);
-  }, [activeCategory, availableProviders, catalogModels]);
+  }, [activeCategory, activeTab, availableProviders, catalogModels, mediaDirection]);
 
   const modelSections = useMemo((): ConsoleCatalogGridSection[] => {
     return modelGroups.map((group) => ({
       title: `${group.providerName} (${group.models.length})`,
-      items: group.models.map(modelToGridItem),
+      items: group.models.map((item) => modelToGridItem(item, activeCategory)),
     }));
-  }, [modelGroups]);
+  }, [activeCategory, modelGroups]);
 
   const selectedModel = catalogModels.find((model) => model.id === editingModelId) ?? null;
   const selectModelForEdit = (id: string) => {
@@ -284,8 +444,11 @@ export function ModelsTab() {
     }
     setEditingModelId(id);
     setEditName(model.name);
-    setEditKind(effectiveInteractionKind(model));
+    setEditKind(model.interactionKind ?? 'generative');
+    setEditInputs(normalizeModalityList(model.inputModalities));
+    setEditOutputs(normalizeModalityList(model.outputModalities));
     setEditError(null);
+    setDefaultQuickNotice(null);
     updateModel.reset();
     setPricingDraft({
       input: model.pricePerMTokensIn?.toString() ?? '',
@@ -295,27 +458,41 @@ export function ModelsTab() {
   };
 
   const openAddForm = () => {
-    setNewModelKind(activeCategory);
+    const preset = defaultModalitiesForTab(activeCategory);
+    setNewModelKind(preset.kind);
+    setNewInputs(preset.inputs);
+    setNewOutputs(preset.outputs);
     setNewModelName('');
     setNewModelError(null);
     createModel.reset();
     if (!newProviderId && selectableProviders.length > 0) {
       const preferred =
-        activeCategory === 'choice'
+        activeCategory === 'decisions'
           ? selectableProviders.find((p) => p.name === 'typesafe')
           : activeCategory === 'transcription'
             ? selectableProviders.find((p) => p.name === 'whisper-local' || p.name === 'openai')
-            : activeCategory === 'embedding'
+            : activeCategory === 'embeddings'
               ? selectableProviders.find((p) => p.name === 'ollama' || p.name === 'openai')
-              : selectableProviders[0];
+              : activeCategory === 'video'
+                ? selectableProviders.find((p) => p.name === 'google' || p.name === 'replicate' || p.name === 'grok')
+                : selectableProviders[0];
       setNewProviderId(preferred?.id ?? selectableProviders[0]?.id ?? '');
     }
     setShowAddForm((prev) => !prev);
   };
 
+  const applyNewKindPreset = (kind: ModelInteractionKind) => {
+    setNewModelKind(kind);
+    const preset = KIND_PRESETS.find((item) => item.kind === kind);
+    if (preset) {
+      setNewInputs([...preset.defaultInputs]);
+      setNewOutputs([...preset.defaultOutputs]);
+    }
+  };
+
   const submitNewModel = async () => {
     if (!newProviderId) {
-      setNewModelError('Selecione um provider configurado em Console › Providers.');
+      setNewModelError(uiText('models.catalog.selectProviderError'));
       return;
     }
     if (!newModelName.trim()) {
@@ -323,13 +500,16 @@ export function ModelsTab() {
       return;
     }
     setNewModelError(null);
+    const derivedKind = inferInteractionKindFromModalities(newInputs, newOutputs, newModelKind);
     try {
       await createModel.mutateAsync({
         providerId: newProviderId,
         name: newModelName.trim(),
-        interactionKind: newModelKind,
+        interactionKind: derivedKind,
+        inputModalities: newInputs,
+        outputModalities: newOutputs,
+        capabilitiesManualOverride: true,
       });
-      setActiveCategory(newModelKind);
     } catch {
       // Mutation error is rendered inline.
     }
@@ -338,6 +518,7 @@ export function ModelsTab() {
   const parsePrice = (value: string) => (value.trim() === '' ? null : Number(value));
   const pricingValues = [pricingDraft.input, pricingDraft.output, pricingDraft.cachedInput].map(parsePrice);
   const pricingValid = pricingValues.every((value) => value == null || (Number.isFinite(value) && value >= 0));
+
   const saveModelEdit = async () => {
     if (!selectedModel || !pricingValid) return;
     if (!editName.trim()) {
@@ -345,11 +526,15 @@ export function ModelsTab() {
       return;
     }
     setEditError(null);
+    const derivedKind = inferInteractionKindFromModalities(editInputs, editOutputs, editKind);
     try {
       await updateModel.mutateAsync({
         id: selectedModel.id,
         name: editName.trim(),
-        interactionKind: editKind,
+        interactionKind: derivedKind,
+        inputModalities: editInputs,
+        outputModalities: editOutputs,
+        capabilitiesManualOverride: true,
         ...(selectedModel.provider?.billingMode === 'metered'
           ? {
               pricePerMTokensIn: pricingValues[0],
@@ -364,6 +549,50 @@ export function ModelsTab() {
       /* Mutation state keeps the editor open with a retryable error. */
     }
   };
+
+  const resetAutoCapabilities = async () => {
+    if (!selectedModel) return;
+    try {
+      const updated = await updateModel.mutateAsync({
+        id: selectedModel.id,
+        capabilitiesManualOverride: false,
+      });
+      if (updated) {
+        const hydrated = updated as unknown as ModelListItem;
+        setEditKind(hydrated.interactionKind ?? 'generative');
+        setEditInputs(normalizeModalityList(hydrated.inputModalities));
+        setEditOutputs(normalizeModalityList(hydrated.outputModalities));
+      }
+    } catch {
+      // Mutation error is rendered inline.
+    }
+  };
+
+  const assignQuickDefault = async (slot: CapabilityModelSlot) => {
+    if (!selectedModel || !userSettings.data) return;
+    setDefaultQuickNotice(null);
+    try {
+      await updateUserSettings.mutateAsync({
+        id: userSettings.data.id,
+        defaultCapabilityModels: {
+          [slot]: { modelId: selectedModel.id, credentialId: null },
+        },
+      });
+      setDefaultQuickNotice(uiText('models.defaults.quickAssigned', { value0: uiText(`models.defaults.slot.${slot}` as never) }));
+    } catch {
+      // Mutation error rendered inline.
+    }
+  };
+
+  const eligibleQuickSlots = useMemo(() => {
+    if (!selectedModel) return [];
+    const candidate = {
+      interactionKind: inferInteractionKindFromModalities(editInputs, editOutputs, editKind),
+      inputModalities: editInputs,
+      outputModalities: editOutputs,
+    };
+    return CAPABILITY_MODEL_SLOTS.filter((slot) => modelHasCapability(candidate, SLOT_REQUIRED_CAPABILITY[slot]));
+  }, [editInputs, editKind, editOutputs, selectedModel]);
 
   return (
     <div className={styles.root}>
@@ -412,8 +641,8 @@ export function ModelsTab() {
       </Inline>
 
       <div className={styles.categoryTabs} role="tablist" aria-label={uiText('models.catalog.categoriesAria')}>
-        {MODEL_CATEGORIES.map((category) => {
-          const active = activeCategory === category.id;
+        {categories.map((category) => {
+          const active = activeTab === category.id;
           return (
             <button
               key={category.id}
@@ -422,7 +651,8 @@ export function ModelsTab() {
               aria-selected={active}
               className={active ? `${styles.categoryTab} ${styles.categoryTabActive}` : styles.categoryTab}
               onClick={() => {
-                setActiveCategory(category.id);
+                setActiveTab(category.id);
+                setMediaDirection('all');
                 setEditingModelId(null);
               }}
             >
@@ -432,206 +662,393 @@ export function ModelsTab() {
             </button>
           );
         })}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'defaults'}
+          className={activeTab === 'defaults' ? `${styles.categoryTab} ${styles.categoryTabActive}` : styles.categoryTab}
+          onClick={() => {
+            setActiveTab('defaults');
+            setEditingModelId(null);
+          }}
+        >
+          <Icon name="Sliders" size="sm" />
+          <span>{uiText('models.catalog.tab.defaults')}</span>
+          <span className={styles.categoryCount}>{configuredDefaultsCount}</span>
+        </button>
       </div>
 
-      <div className={styles.categoryHint}>{activeCategoryMeta.description}</div>
-
-      {showAddForm ? (
-        <div className={styles.addModelGrid}>
-          <Text as="div" size={12} weight={600} className={styles.fullRow}>
-            {uiText('models.catalog.addDialogTitle')}
-          </Text>
-          <label className={styles.fieldLabel}>
-            <span className={styles.fieldLabelText}>{uiText('models.catalog.providerLabel')}</span>
-            <select
-              aria-label={uiText('models.catalog.newModelProviderAria')}
-              className={INPUT_CLASS}
-              value={newProviderId}
-              disabled={createModel.isPending}
-              onChange={(event) => setNewProviderId(event.target.value)}
-            >
-              <option value="">{uiText('models.catalog.selectProviderPlaceholder')}</option>
-              {selectableProviders.map((provider) => (
-                <option key={provider.id} value={provider.id}>
-                  {providerDisplayName(provider.name)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={styles.fieldLabel}>
-            <span className={styles.fieldLabelText}>{uiText('models.catalog.categoryLabel')}</span>
-            <select
-              aria-label={uiText('models.catalog.newModelCategoryAria')}
-              className={INPUT_CLASS}
-              value={newModelKind}
-              disabled={createModel.isPending}
-              onChange={(event) => setNewModelKind(event.target.value as ModelInteractionKind)}
-            >
-              {MODEL_CATEGORIES.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={`${styles.fieldLabel} ${styles.fullRow}`}>
-            <span className={styles.fieldLabelText}>{uiText('console.model.name.077fcb')}</span>
-            <input
-              aria-label={uiText('console.model.name.077fcb')}
-              className={INPUT_CLASS}
-              value={newModelName}
-              placeholder={MODEL_CATEGORIES.find((cat) => cat.id === newModelKind)?.placeholder ?? ''}
-              disabled={createModel.isPending}
-              onChange={(event) => setNewModelName(event.target.value)}
-            />
-          </label>
-          <Inline gap={8} className={styles.fullRow}>
-            <Button variant="primary" size="sm" disabled={createModel.isPending} onClick={() => void submitNewModel()}>
-              {createModel.isPending ? 'Adicionando…' : 'Salvar no catálogo'}
-            </Button>
-            <Button variant="ghost" size="sm" disabled={createModel.isPending} onClick={() => setShowAddForm(false)}>
-              {uiText('components.cancel.c111e0')}
-            </Button>
-          </Inline>
-          {newModelError ? (
-            <div className={styles.fullRow}>
-              <InlineStatus tone="error">{newModelError}</InlineStatus>
-            </div>
-          ) : null}
-          {createModel.isError ? (
-            <div className={styles.fullRow}>
-              <InlineStatus tone="error">{createModel.error.message}</InlineStatus>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {hasModelQueryError ? (
-        <InlineStatus tone="error" compact>
-          {uiText('console.could.not.load.models.or.providers.refresh.the.console.5d3eb7')}
-        </InlineStatus>
-      ) : null}
-      {syncAll.isError ? (
-        <InlineStatus tone="error" compact>
-          {uiText('console.could.not.sync.models.562a74')} {syncAll.error?.message ?? uiText('components.try.again.after.reviewing.the.provider.651205')}
-        </InlineStatus>
-      ) : syncAll.isSuccess ? (
-        <InlineStatus tone="success" compact>
-          {uiText('console.sync.complete.497a61')}{' '}
-          {lastSyncSynced != null ? formatSyncSummary(lastSyncSynced, lastSyncFailedCount ?? 0) : uiText('components.the.model.list.was.updated.eb4ead')}
-        </InlineStatus>
-      ) : null}
-
-      {activeCategory === 'generative' ? (
+      {activeTab === 'defaults' ? (
+        <DefaultCapabilityModelsPanel catalogModels={catalogModels} />
+      ) : (
         <>
-          <CustomModelsSettings />
-          <LilkaFreeWizard />
-        </>
-      ) : null}
+          <div className={styles.categoryHint}>{activeCategoryMeta.description}</div>
 
-      <ConsoleCatalogGrid
-        sections={modelSections}
-        isLoading={models.isLoading || providers.isLoading}
-        loadingSkeletonCount={8}
-        emptyTitle={activeCategoryMeta.emptyTitle}
-        emptyDescription={activeCategoryMeta.emptyDescription}
-        searchPlaceholder={uiText('console.search.models.6297a8')}
-        ariaLabel={`Modelos de ${activeCategoryMeta.label}`}
-        onItemClick={selectModelForEdit}
-        selectedId={editingModelId}
-      />
+          {isMediaTab ? (
+            <div className={styles.directionBar}>
+              <fieldset className={styles.directionPills} aria-label={uiText('models.catalog.mediaDirectionAria')}>
+                {(
+                  [
+                    ['all', uiText('models.catalog.direction.all'), directionCounts.all],
+                    ['input', uiText('models.catalog.direction.input'), directionCounts.input],
+                    ['generation', uiText('models.catalog.direction.generation'), directionCounts.generation],
+                  ] as const
+                ).map(([dir, label, count]) => (
+                  <button
+                    key={dir}
+                    type="button"
+                    aria-pressed={mediaDirection === dir}
+                    className={mediaDirection === dir ? `${styles.directionPill} ${styles.directionPillActive}` : styles.directionPill}
+                    onClick={() => setMediaDirection(dir)}
+                  >
+                    <span>{label}</span>
+                    <span className={styles.categoryCount}>{count}</span>
+                  </button>
+                ))}
+              </fieldset>
+              <Button variant="ghost" size="sm" onClick={() => setActiveTab('defaults')} leftIcon={<Icon name="Sliders" size="sm" />}>
+                {uiText('models.catalog.configureDefaultsAction')}
+              </Button>
+            </div>
+          ) : null}
 
-      {selectedModel ? (
-        <div className={styles.addModelGrid}>
-          <Text as="div" size={12} weight={600} className={styles.fullRow}>
-            {uiText('console.edit.model.f12ef3')} {selectedModel.name}
-          </Text>
-          <label className={styles.fieldLabel}>
-            <span className={styles.fieldLabelText}>{uiText('console.model.name.077fcb')}</span>
-            <input
-              className={INPUT_CLASS}
-              value={editName}
-              onChange={(event) => setEditName(event.target.value)}
-              aria-required="true"
-              aria-invalid={Boolean(editError)}
-            />
-            <span className={styles.fieldLabelText}>{uiText('console.name.sent.to.the.provider.on.future.runs.id.511995')}</span>
-          </label>
-          <label className={styles.fieldLabel}>
-            <span className={styles.fieldLabelText}>{uiText('models.catalog.categoryLabel')}</span>
-            <select
-              aria-label={uiText('models.catalog.modelCategoryAria')}
-              className={INPUT_CLASS}
-              value={editKind}
-              onChange={(event) => setEditKind(event.target.value as ModelInteractionKind)}
-            >
-              {MODEL_CATEGORIES.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.label}
-                </option>
-              ))}
-            </select>
-            <span className={styles.fieldLabelText}>{uiText('models.catalog.categoryHelp')}</span>
-          </label>
-          {selectedModel.provider?.billingMode === 'metered' ? <div className={styles.fullRow}>{uiText('console.price.per.million.tokens.123728')}</div> : null}
-          {selectedModel.provider?.billingMode === 'metered'
-            ? (
-                [
-                  [uiText('components.input.73f831'), 'input'],
-                  [uiText('components.output.70db5e'), 'output'],
-                  [uiText('console.cached.input.1ca218'), 'cachedInput'],
-                ] as const
-              ).map(([label, field]) => (
-                <label key={field} className={styles.fieldLabel}>
-                  <span className={styles.fieldLabelText}>{label}</span>
-                  <input
-                    className={INPUT_CLASS}
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={pricingDraft[field]}
-                    onChange={(event) =>
-                      setPricingDraft((current) => ({
-                        ...current,
-                        [field]: event.target.value,
-                      }))
+          {showAddForm ? (
+            <div className={styles.addModelGrid}>
+              <Text as="div" size={12} weight={600} className={styles.fullRow}>
+                {uiText('models.catalog.addDialogTitle')}
+              </Text>
+              <label className={styles.fieldLabel}>
+                <span className={styles.fieldLabelText}>{uiText('models.catalog.providerLabel')}</span>
+                <select
+                  aria-label={uiText('models.catalog.newModelProviderAria')}
+                  className={INPUT_CLASS}
+                  value={newProviderId}
+                  disabled={createModel.isPending}
+                  onChange={(event) => setNewProviderId(event.target.value)}
+                >
+                  <option value="">{uiText('models.catalog.selectProviderPlaceholder')}</option>
+                  {selectableProviders.map((provider) => (
+                    <option key={provider.id} value={provider.id}>
+                      {providerDisplayName(provider.name)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={styles.fieldLabel}>
+                <span className={styles.fieldLabelText}>{uiText('models.catalog.categoryLabel')}</span>
+                <select
+                  aria-label={uiText('models.catalog.newModelCategoryAria')}
+                  className={INPUT_CLASS}
+                  value={newModelKind}
+                  disabled={createModel.isPending}
+                  onChange={(event) => applyNewKindPreset(event.target.value as ModelInteractionKind)}
+                >
+                  {KIND_PRESETS.map((preset) => (
+                    <option key={preset.kind} value={preset.kind}>
+                      {uiText(preset.labelKey as never)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={`${styles.fieldLabel} ${styles.fullRow}`}>
+                <span className={styles.fieldLabelText}>{uiText('console.model.name.077fcb')}</span>
+                <input
+                  aria-label={uiText('console.model.name.077fcb')}
+                  className={INPUT_CLASS}
+                  value={newModelName}
+                  placeholder={activeCategoryMeta.placeholder}
+                  disabled={createModel.isPending}
+                  onChange={(event) => setNewModelName(event.target.value)}
+                />
+              </label>
+              <div className={`${styles.modalityGroup} ${styles.fullRow}`}>
+                <span className={styles.fieldLabelText}>{uiText('models.capabilities.inputsLabel')}</span>
+                <div className={styles.modalityChecks}>
+                  {INPUT_MODALITY_OPTIONS.map((option) => {
+                    const checked = hasModalitySelected(newInputs, option.value);
+                    return (
+                      <label key={option.value} className={checked ? `${styles.modalityToggle} ${styles.modalityToggleActive}` : styles.modalityToggle}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={createModel.isPending}
+                          onChange={() => setNewInputs((prev) => toggleModality(prev, option.value))}
+                        />
+                        <span>{uiText(option.labelKey as never)}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className={`${styles.modalityGroup} ${styles.fullRow}`}>
+                <span className={styles.fieldLabelText}>{uiText('models.capabilities.outputsLabel')}</span>
+                <div className={styles.modalityChecks}>
+                  {OUTPUT_MODALITY_OPTIONS.map((option) => {
+                    const checked = hasModalitySelected(newOutputs, option.value);
+                    return (
+                      <label key={option.value} className={checked ? `${styles.modalityToggle} ${styles.modalityToggleActive}` : styles.modalityToggle}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={createModel.isPending}
+                          onChange={() => setNewOutputs((prev) => toggleModality(prev, option.value))}
+                        />
+                        <span>{uiText(option.labelKey as never)}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+              <Inline gap={8} className={styles.fullRow}>
+                <Button variant="primary" size="sm" disabled={createModel.isPending} onClick={() => void submitNewModel()}>
+                  {createModel.isPending ? uiText('models.catalog.adding') : uiText('models.catalog.saveToCatalog')}
+                </Button>
+                <Button variant="ghost" size="sm" disabled={createModel.isPending} onClick={() => setShowAddForm(false)}>
+                  {uiText('components.cancel.c111e0')}
+                </Button>
+              </Inline>
+              {newModelError ? (
+                <div className={styles.fullRow}>
+                  <InlineStatus tone="error">{newModelError}</InlineStatus>
+                </div>
+              ) : null}
+              {createModel.isError ? (
+                <div className={styles.fullRow}>
+                  <InlineStatus tone="error">{createModel.error.message}</InlineStatus>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {hasModelQueryError ? (
+            <InlineStatus tone="error" compact>
+              {uiText('console.could.not.load.models.or.providers.refresh.the.console.5d3eb7')}
+            </InlineStatus>
+          ) : null}
+          {syncAll.isError ? (
+            <InlineStatus tone="error" compact>
+              {uiText('console.could.not.sync.models.562a74')} {syncAll.error?.message ?? uiText('components.try.again.after.reviewing.the.provider.651205')}
+            </InlineStatus>
+          ) : syncAll.isSuccess ? (
+            <InlineStatus tone="success" compact>
+              {uiText('console.sync.complete.497a61')}{' '}
+              {lastSyncSynced != null ? formatSyncSummary(lastSyncSynced, lastSyncFailedCount ?? 0) : uiText('components.the.model.list.was.updated.eb4ead')}
+            </InlineStatus>
+          ) : null}
+
+          {activeCategory === 'text' ? (
+            <>
+              <CustomModelsSettings />
+              <LilkaFreeWizard />
+            </>
+          ) : null}
+
+          <ConsoleCatalogGrid
+            sections={modelSections}
+            isLoading={models.isLoading || providers.isLoading}
+            loadingSkeletonCount={8}
+            emptyTitle={activeCategoryMeta.emptyTitle}
+            emptyDescription={activeCategoryMeta.emptyDescription}
+            searchPlaceholder={uiText('console.search.models.6297a8')}
+            ariaLabel={`${uiText('models.catalog.gridAriaPrefix')} ${activeCategoryMeta.label}`}
+            onItemClick={selectModelForEdit}
+            selectedId={editingModelId}
+          />
+
+          {selectedModel ? (
+            <div className={styles.addModelGrid}>
+              <Inline align="center" justify="between" gap={8} wrap className={styles.fullRow}>
+                <Text as="div" size={12} weight={600}>
+                  {uiText('console.edit.model.f12ef3')} {selectedModel.name}
+                </Text>
+                <Inline gap={6} align="center">
+                  {selectedModel.capabilitiesManualOverride ? (
+                    <>
+                      <Chip tone="info">{uiText('models.capabilities.manualBadge')}</Chip>
+                      <Button variant="ghost" size="sm" disabled={updateModel.isPending} onClick={() => void resetAutoCapabilities()}>
+                        {uiText('models.capabilities.restoreAuto')}
+                      </Button>
+                    </>
+                  ) : (
+                    <Chip>{uiText('models.capabilities.autoDetectedBadge')}</Chip>
+                  )}
+                </Inline>
+              </Inline>
+
+              <label className={styles.fieldLabel}>
+                <span className={styles.fieldLabelText}>{uiText('console.model.name.077fcb')}</span>
+                <input
+                  className={INPUT_CLASS}
+                  value={editName}
+                  onChange={(event) => setEditName(event.target.value)}
+                  aria-required="true"
+                  aria-invalid={Boolean(editError)}
+                />
+                <span className={styles.fieldLabelText}>{uiText('console.name.sent.to.the.provider.on.future.runs.id.511995')}</span>
+              </label>
+              <label className={styles.fieldLabel}>
+                <span className={styles.fieldLabelText}>{uiText('models.catalog.categoryLabel')}</span>
+                <select
+                  aria-label={uiText('models.catalog.modelCategoryAria')}
+                  className={INPUT_CLASS}
+                  value={editKind}
+                  onChange={(event) => {
+                    const nextKind = event.target.value as ModelInteractionKind;
+                    setEditKind(nextKind);
+                    const preset = KIND_PRESETS.find((item) => item.kind === nextKind);
+                    if (preset) {
+                      setEditInputs([...preset.defaultInputs]);
+                      setEditOutputs([...preset.defaultOutputs]);
                     }
-                    placeholder={uiText('console.unknown.11ab62')}
-                  />
-                </label>
-              ))
-            : null}
-          <Inline gap={8} className={styles.fullRow}>
-            <Button variant="primary" size="sm" disabled={!pricingValid || updateModel.isPending} onClick={() => void saveModelEdit()}>
-              {updateModel.isPending ? uiText('console.saving.model.38427c') : uiText('console.save.model.0f5f23')}
-            </Button>
-            <Button variant="ghost" size="sm" disabled={updateModel.isPending || deleteModel.isPending} onClick={() => setEditingModelId(null)}>
-              {uiText('console.cancel.editing.f62a5f')}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={updateModel.isPending || deleteModel.isPending}
-              onClick={() => {
-                deleteModel.reset();
-                setPendingDelete(selectedModel);
-              }}
-            >
-              {uiText('console.delete.model.fb0d01')}
-            </Button>
-          </Inline>
-          {editError ? (
-            <div className={styles.fullRow}>
-              <InlineStatus tone="error">{editError}</InlineStatus>
+                  }}
+                >
+                  {KIND_PRESETS.map((preset) => (
+                    <option key={preset.kind} value={preset.kind}>
+                      {uiText(preset.labelKey as never)}
+                    </option>
+                  ))}
+                </select>
+                <span className={styles.fieldLabelText}>{uiText('models.catalog.categoryHelp')}</span>
+              </label>
+
+              <div className={`${styles.modalityGroup} ${styles.fullRow}`}>
+                <span className={styles.fieldLabelText}>{uiText('models.capabilities.inputsLabel')}</span>
+                <div className={styles.modalityChecks}>
+                  {INPUT_MODALITY_OPTIONS.map((option) => {
+                    const checked = hasModalitySelected(editInputs, option.value);
+                    return (
+                      <label key={option.value} className={checked ? `${styles.modalityToggle} ${styles.modalityToggleActive}` : styles.modalityToggle}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={updateModel.isPending}
+                          onChange={() => setEditInputs((prev) => toggleModality(prev, option.value))}
+                        />
+                        <span>{uiText(option.labelKey as never)}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className={`${styles.modalityGroup} ${styles.fullRow}`}>
+                <span className={styles.fieldLabelText}>{uiText('models.capabilities.outputsLabel')}</span>
+                <div className={styles.modalityChecks}>
+                  {OUTPUT_MODALITY_OPTIONS.map((option) => {
+                    const checked = hasModalitySelected(editOutputs, option.value);
+                    return (
+                      <label key={option.value} className={checked ? `${styles.modalityToggle} ${styles.modalityToggleActive}` : styles.modalityToggle}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={updateModel.isPending}
+                          onChange={() => setEditOutputs((prev) => toggleModality(prev, option.value))}
+                        />
+                        <span>{uiText(option.labelKey as never)}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {eligibleQuickSlots.length > 0 && userSettings.data ? (
+                <div className={`${styles.modalityGroup} ${styles.fullRow}`}>
+                  <span className={styles.fieldLabelText}>{uiText('models.defaults.quickAssignLabel')}</span>
+                  <Inline gap={6} wrap>
+                    {eligibleQuickSlots.map((slot) => {
+                      const isCurrentDefault = userSettings.data?.defaultCapabilityModels?.[slot]?.modelId === selectedModel.id;
+                      return (
+                        <Button
+                          key={slot}
+                          type="button"
+                          size="sm"
+                          variant={isCurrentDefault ? 'primary' : 'ghost'}
+                          disabled={updateUserSettings.isPending || isCurrentDefault}
+                          onClick={() => void assignQuickDefault(slot)}
+                        >
+                          {isCurrentDefault ? `✓ ${uiText(`models.defaults.slot.${slot}` as never)}` : uiText(`models.defaults.slot.${slot}` as never)}
+                        </Button>
+                      );
+                    })}
+                  </Inline>
+                </div>
+              ) : null}
+
+              {selectedModel.provider?.billingMode === 'metered' ? (
+                <div className={styles.fullRow}>{uiText('console.price.per.million.tokens.123728')}</div>
+              ) : null}
+              {selectedModel.provider?.billingMode === 'metered'
+                ? (
+                    [
+                      [uiText('components.input.73f831'), 'input'],
+                      [uiText('components.output.70db5e'), 'output'],
+                      [uiText('console.cached.input.1ca218'), 'cachedInput'],
+                    ] as const
+                  ).map(([label, field]) => (
+                    <label key={field} className={styles.fieldLabel}>
+                      <span className={styles.fieldLabelText}>{label}</span>
+                      <input
+                        className={INPUT_CLASS}
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={pricingDraft[field]}
+                        onChange={(event) =>
+                          setPricingDraft((current) => ({
+                            ...current,
+                            [field]: event.target.value,
+                          }))
+                        }
+                        placeholder={uiText('console.unknown.11ab62')}
+                      />
+                    </label>
+                  ))
+                : null}
+              <Inline gap={8} className={styles.fullRow}>
+                <Button variant="primary" size="sm" disabled={!pricingValid || updateModel.isPending} onClick={() => void saveModelEdit()}>
+                  {updateModel.isPending ? uiText('console.saving.model.38427c') : uiText('console.save.model.0f5f23')}
+                </Button>
+                <Button variant="ghost" size="sm" disabled={updateModel.isPending || deleteModel.isPending} onClick={() => setEditingModelId(null)}>
+                  {uiText('console.cancel.editing.f62a5f')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={updateModel.isPending || deleteModel.isPending}
+                  onClick={() => {
+                    deleteModel.reset();
+                    setPendingDelete(selectedModel);
+                  }}
+                >
+                  {uiText('console.delete.model.fb0d01')}
+                </Button>
+              </Inline>
+              {defaultQuickNotice ? (
+                <div className={styles.fullRow}>
+                  <InlineStatus tone="success" compact>
+                    {defaultQuickNotice}
+                  </InlineStatus>
+                </div>
+              ) : null}
+              {updateUserSettings.isError ? (
+                <div className={styles.fullRow}>
+                  <InlineStatus tone="error">{updateUserSettings.error.message}</InlineStatus>
+                </div>
+              ) : null}
+              {editError ? (
+                <div className={styles.fullRow}>
+                  <InlineStatus tone="error">{editError}</InlineStatus>
+                </div>
+              ) : null}
+              {updateModel.isError ? (
+                <div className={styles.fullRow}>
+                  <InlineStatus tone="error">{updateModel.error.message}</InlineStatus>
+                </div>
+              ) : null}
             </div>
           ) : null}
-          {updateModel.isError ? (
-            <div className={styles.fullRow}>
-              <InlineStatus tone="error">{updateModel.error.message}</InlineStatus>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+        </>
+      )}
     </div>
   );
 }

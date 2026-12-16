@@ -86,6 +86,36 @@ const GROUPS = [
   },
   { name: 'AI', slug: 'ai', description: 'Ferramentas de inteligência artificial', icon: 'brain' },
   {
+    name: 'Decisions',
+    slug: 'decisions',
+    description: 'Ferramentas de decisão fechada, probabilidade (predicate), escolha (choice), score e ranking via System 1',
+    icon: 'sparkles',
+  },
+  {
+    name: 'Media · Image',
+    slug: 'media-image',
+    description: 'Ferramentas de geração, edição e análise visual (visão/OCR/diff) de imagens',
+    icon: 'image',
+  },
+  {
+    name: 'Media · Audio',
+    slug: 'media-audio',
+    description: 'Ferramentas de síntese de fala (TTS) e análise nativa de áudio',
+    icon: 'music',
+  },
+  {
+    name: 'Media · Video',
+    slug: 'media-video',
+    description: 'Ferramentas de geração de vídeo (text-to-video / image-to-video) e análise nativa de vídeo',
+    icon: 'video',
+  },
+  {
+    name: 'Semantic',
+    slug: 'semantic',
+    description: 'Ferramentas de embeddings vetoriais e ranking por similaridade semântica',
+    icon: 'search',
+  },
+  {
     name: 'Video',
     slug: 'video',
     description: 'Ferramentas de edição automatizada de vídeo: probe, transcrição, compilação VideoIR e render FFmpeg',
@@ -109,6 +139,12 @@ const GROUPS = [
     slug: 'code_mode',
     description: 'Code Mode — execute TypeScript that orchestrates multiple authorized tool calls in one step.',
     icon: 'play',
+  },
+  {
+    name: 'Exploration',
+    slug: 'exploration',
+    description: 'Ferramentas de exploração autônoma somente leitura com modelos de decisão (System 1 / JEV)',
+    icon: 'compass',
   },
 ];
 

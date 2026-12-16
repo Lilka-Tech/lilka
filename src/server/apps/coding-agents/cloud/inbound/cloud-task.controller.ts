@@ -20,10 +20,8 @@ export class CloudTaskController {
     @Query('agencyId') agencyId?: string,
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:read');
-    const tasks = agencyId ? await this.cloudTasks.listAgencyTasks(tenant.tenantId, agencyId) : await this.cloudTasks.listTenantTasks(tenant.tenantId);
-    const accessible = await this.projectAuth.listMemberProjectIds(tenant.userId, tenant.tenantId);
     return {
-      tasks: tasks.filter((task) => accessible.has(task.projectId)).map((task) => this.cloudTasks.toTaskPayload(task)),
+      tasks: await this.cloudTasks.listAccessibleTaskPayloads(tenant.tenantId, tenant.userId, agencyId),
     };
   }
 

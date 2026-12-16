@@ -1,6 +1,7 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
 import { z } from 'zod';
+import { buildMcpExplorationPreview } from '@/server/shared/exploration/mcp-facet-preview';
 import { throwDomainError } from '@/server/shared/trpc/domain-error';
 import { McpConnectionContract } from '../../domain/contracts/mcp-connection.contract';
 import type { McpEntity } from '../../domain/entities/mcp.entity';
@@ -20,6 +21,7 @@ import {
   DeleteMcpSchema,
   DisconnectMcpSchema,
   McpCatalogResponseSchema,
+  McpExplorationPreviewResponseSchema,
   McpListResponseSchema,
   McpResponseSchema,
   QueryMcpByIdSchema,
@@ -88,6 +90,27 @@ export class McpRouter {
     this.logger.info(`Querying MCP with id ${data.id}`);
 
     return this.withConnectionStatus(await this.queryMcpByIdUseCase.execute(data.id));
+  }
+
+  @Query({
+    input: QueryMcpByIdSchema,
+    output: McpExplorationPreviewResponseSchema,
+  })
+  async queryMcpExplorationPreview(@Input() data: QueryMcpByIdInput) {
+    const mcp = await this.queryMcpByIdUseCase.execute(data.id);
+    return buildMcpExplorationPreview({
+      mcpId: mcp.id,
+      mcpName: mcp.name,
+      tools: (mcp.tools ?? []).map((tool) => ({
+        mcpId: mcp.id,
+        mcpName: mcp.name,
+        name: tool.name,
+        sourceName: tool.sourceName,
+        description: tool.description,
+        parametersSchema: tool.parametersSchema as Record<string, unknown>,
+      })),
+      profile: mcp.explorationProfile ?? null,
+    });
   }
 
   @Mutation({

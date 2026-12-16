@@ -21,6 +21,7 @@ export function intersectAdvisorPolicies(child: AdvisorPolicy, ...ancestors: Adv
     },
     permissions: {
       toolNames: child.permissions.toolNames.filter((name) => ancestors.every((policy) => policy.permissions.toolNames.includes(name))),
+      readOnlyMcpNames: child.permissions.readOnlyMcpNames.filter((name) => ancestors.every((policy) => policy.permissions.readOnlyMcpNames.includes(name))),
     },
     limits: {
       maxCalls: Math.min(...all.map((policy) => policy.limits.maxCalls)),
@@ -50,31 +51,43 @@ export function intersectAdvisorCapabilitySnapshot(live: ResolvedAgentCapabiliti
   };
 }
 
+function isAdvisorPermissionAllowed(
+  permission: ToolCallPermissionEntity,
+  permitted: ReadonlyMap<string, ToolCallPermissionEntity>,
+  toolNames: ReadonlySet<string>,
+  advisorNames: ReadonlyMap<string, string>,
+  readOnlyMcpNames: ReadonlySet<string>,
+): boolean {
+  if (!permitted.has(identity(permission))) return false;
+  switch (permission.kind) {
+    case 'tool':
+      return permission.tool ? toolNames.has(permission.tool.name) : false;
+    case 'advisor': {
+      const advisorName = permission.advisorAgentId ? advisorNames.get(permission.advisorAgentId) : undefined;
+      return advisorName ? toolNames.has(advisorName) : false;
+    }
+    case 'mcp':
+      return permission.mcp ? readOnlyMcpNames.has(permission.mcp.name) : false;
+    default:
+      return false;
+  }
+}
+
 export function narrowAdvisorCapabilities(
   child: ResolvedAgentCapabilities,
   caller: ResolvedAgentCapabilities,
   policy: AdvisorPolicy,
+  options?: { readonly allowReadOnlyMcps?: boolean },
 ): ResolvedAgentCapabilities {
   const permitted = new Map(caller.toolPermissions.map((permission) => [identity(permission), permission]));
   const names = new Set(policy.permissions.toolNames);
+  const readOnlyMcpNames = new Set(options?.allowReadOnlyMcps ? policy.permissions.readOnlyMcpNames : []);
   const advisors = child.toolPermissions.flatMap((permission) =>
-    permission.kind === 'advisor' && permission.advisorAgentId
-      ? [
-          {
-            id: permission.advisorAgentId,
-            name: permission.advisorAgent?.name ?? 'advisor',
-          },
-        ]
-      : [],
+    permission.kind === 'advisor' && permission.advisorAgentId ? [{ id: permission.advisorAgentId, name: permission.advisorAgent?.name ?? 'advisor' }] : [],
   );
   const advisorNames = advisorToolNamesFor(advisors);
   const toolPermissions = child.toolPermissions
-    .filter((permission) => {
-      if (!permitted.has(identity(permission))) return false;
-      if (permission.kind === 'tool') return Boolean(permission.tool?.name && names.has(permission.tool.name));
-      if (permission.kind === 'advisor' && permission.advisorAgentId) return names.has(advisorNames.get(permission.advisorAgentId) ?? '');
-      return false;
-    })
+    .filter((permission) => isAdvisorPermissionAllowed(permission, permitted, names, advisorNames, readOnlyMcpNames))
     .map((permission) =>
       permission.kind === 'advisor'
         ? ({

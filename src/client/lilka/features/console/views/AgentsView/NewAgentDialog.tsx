@@ -36,7 +36,9 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   const models = (modelsQuery.data ?? []) as Array<{
     id: string;
     name: string;
-    interactionKind?: 'choice' | 'generative' | 'embedding' | 'transcription';
+    interactionKind?: 'choice' | 'generative' | 'embedding' | 'transcription' | 'media';
+    inputModalities?: string[] | null;
+    outputModalities?: string[] | null;
     provider?: { name?: string | null } | null;
   }>;
   const modelGroups = useMemo(() => groupModelsForPicker(models, { lilkaFreeConfigured }), [models, lilkaFreeConfigured]);

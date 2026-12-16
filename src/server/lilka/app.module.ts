@@ -27,6 +27,7 @@ import { CommandsModule } from './commands/commands.module';
 import { ConnectorsModule } from './connectors/connectors.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { DesktopHealthController } from './desktop-health.controller';
+import { ExplorationModule } from './exploration/exploration.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FreeSetupModule } from './free-setup/free-setup.module';
 import { GoalsModule } from './goals/goals.module';
@@ -112,6 +113,7 @@ const DomainModules = [
   ThemesModule,
   CommandsModule,
   ConversationsModule,
+  ExplorationModule,
   FilesystemModule,
   HarnessModule,
   HooksModule,
