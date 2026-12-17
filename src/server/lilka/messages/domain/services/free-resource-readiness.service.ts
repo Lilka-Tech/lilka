@@ -249,15 +249,16 @@ export class FreeResourceReadinessService {
     );
   }
 
-  recordFailure(kind: 'acp' | 'model', id: string, config: unknown, error: unknown): void {
+  private classifyFailureReason(error: unknown): NonNullable<ResourceReadiness['reason']> {
     const message = String(error).toLowerCase();
-    const reason = /429|402|quota|credit|rate.limit|balance|payment method|billing/.test(message)
-      ? 'quota'
-      : /401|403|auth/.test(message)
-        ? 'authentication'
-        : /404|model.*unavailable|deprecated|free.tier|free option|gratuita/.test(message)
-          ? 'model-unavailable'
-          : 'connection';
+    if (/401|403|auth|login/.test(message)) return 'authentication';
+    if (/429|402|quota|credit|rate[ ._-]?limit|usage[ ._-]?limit|limit reached|go-limit|balance|payment method|billing/.test(message)) return 'quota';
+    if (/404|model.*unavailable|deprecated|free[ ._-]?tier|free option|gratuita|modelo gratuito/.test(message)) return 'model-unavailable';
+    return 'connection';
+  }
+
+  recordFailure(kind: 'acp' | 'model', id: string, config: unknown, error: unknown): void {
+    const reason = this.classifyFailureReason(error);
     const key = `${kind}:${id}`;
     this.checks.set(key, {
       fingerprint: this.fingerprint(config),
@@ -316,15 +317,8 @@ export class FreeResourceReadinessService {
       try {
         report = { resourceId: id, kind, status: 'ready', checkedAt: Date.now(), quota: await probe() };
       } catch (error) {
-        const message = String(error).toLowerCase();
         // Retain classifications only: vendor errors can contain credentials or prompt content.
-        const reason = /401|403|auth|login/.test(message)
-          ? 'authentication'
-          : /429|402|quota|credit|rate.limit|balance|payment method|billing/.test(message)
-            ? 'quota'
-            : /404|model|free option|gratuita|free[ -]?tier.*(?:only|within|restricted)/.test(message)
-              ? 'model-unavailable'
-              : 'connection';
+        const reason = this.classifyFailureReason(error);
         report = { resourceId: id, kind, status: 'unavailable', checkedAt: Date.now(), quota: observedQuota, reason };
       }
       // A real execution or a credential change can finish while the probe is in flight.

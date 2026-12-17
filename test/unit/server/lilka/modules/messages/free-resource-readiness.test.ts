@@ -51,6 +51,28 @@ describe('free resource readiness', () => {
     );
     await expect(service.checkAcp(agent, provider)).rejects.toThrow('indisponível');
     expect(service.reports()[0]?.quota.status).toBe('unknown');
+    expect(service.reports()[0]?.reason).toBe('connection');
+  });
+
+  it('classifies OpenCode Go monthly usage limit as quota instead of model-unavailable', async () => {
+    const error = new Error(
+      'ACP session/prompt failed: Internal error: OpenCode Go monthly usage limit reached. Switch to a free model, or turn on Extra Usage on the Go page in OpenCode Console to keep going.',
+    );
+    const service = new FreeResourceReadinessService(
+      {
+        // biome-ignore lint/correctness/useYield: fixture fails before yielding.
+        generateStream: async function* () {
+          throw error;
+        },
+      } as never,
+      {} as never,
+    );
+    await expect(service.checkAcp(agent, provider)).rejects.toThrow('ACP indisponível (quota)');
+    expect(service.reports()[0]?.reason).toBe('quota');
+
+    const direct = new FreeResourceReadinessService({} as never, {} as never);
+    direct.recordFailure('acp', provider.id, [provider, true, null], error);
+    expect(direct.reports()[0]?.reason).toBe('quota');
   });
 });
 

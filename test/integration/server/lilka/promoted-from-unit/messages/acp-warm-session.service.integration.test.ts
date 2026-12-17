@@ -628,3 +628,61 @@ it('warms, reuses, and acquires a global/Home ACP session when projectId is null
     await service.onModuleDestroy();
   }
 });
+
+it('skips FreeResourceReadinessService.checkAcp for non-Lilka-Free ACP providers and preserves single-provider errors', async () => {
+  const discovery: AcpDiscoveryResult = {
+    ok: true,
+    configOptions: [
+      {
+        id: 'model',
+        name: 'Model',
+        type: 'select',
+        currentValue: 'opencode-go/deepseek-v4.1-flash',
+        options: [
+          { value: 'opencode-go/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' },
+          { value: 'opencode-go/iceman-contributor-free', name: 'Iceman Free' },
+        ],
+      },
+    ],
+    modes: null,
+    availableCommands: [],
+  };
+  const connection = createFakeConnection(discovery);
+  const openConnection = mock(async () => connection);
+  const checkAcp = mock(async () => {
+    throw new Error('ACP indisponível (quota); must not be called for explicit ACP providers');
+  });
+  const agent = {
+    id: agentId,
+    name: 'lilkagent',
+    resolvedExecutionSequence: [{ type: 'acp', id: 'prov-opencode', entity: { id: 'prov-opencode', name: 'OpenCode', command: 'opencode', args: ['acp'] } }],
+    toolCallPermissions: [],
+  } as unknown as AgentEntity;
+  const service = new AcpWarmSessionService(
+    { openConnection, closeConnection: async () => {}, toDiscoveryResult: (conn: AcpLiveConnection) => conn.discovery } as never,
+    { queryAgentById: async () => agent } as never,
+    { resolve: async () => ({ skills: [] }) } as never,
+    { getOwnerSelection: async () => null } as never,
+    createPinoLoggerMock() as never,
+    { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
+    undefined,
+    undefined,
+    { checkAcp, reports: () => [], auditModels: async () => {} } as never,
+  );
+  try {
+    const warm = await service.ensure({ projectId: null, conversationId, agentId });
+    expect(warm.ok).toBe(true);
+    expect(warm.status).toBe('ready');
+    expect(warm.configOptions[0]?.options?.map((o) => o.value)).toContain('opencode-go/iceman-contributor-free');
+    expect(checkAcp).not.toHaveBeenCalled();
+    expect(openConnection).toHaveBeenCalledTimes(1);
+
+    await service.release(warm.warmSessionId);
+    openConnection.mockImplementationOnce(async () => {
+      throw new Error('spawn opencode ENOENT');
+    });
+    await expect(service.ensure({ projectId: null, conversationId, agentId })).rejects.toThrow('spawn opencode ENOENT');
+  } finally {
+    await service.onModuleDestroy();
+  }
+});

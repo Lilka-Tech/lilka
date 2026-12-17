@@ -100,19 +100,34 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       }
   }
 
+  private maybeAuditFreeModels(agent: AgentEntity): void {
+    if (!agent.lilkaFreeRouting || !this.readiness) return;
+    const models = (agent.resolvedExecutionSequence ?? []).flatMap((entry) => (entry.type === 'model' ? [entry.entity] : []));
+    void this.readiness.auditModels(models).catch(() => {});
+  }
+
+  private async maybeProbeFreeReadiness(
+    agent: AgentEntity,
+    provider: { id?: string; command: string; args?: string[]; envData?: Record<string, string> },
+  ): Promise<void> {
+    if (!agent.lilkaFreeRouting || !this.readiness) return;
+    await this.readiness.checkAcp(agent, provider);
+  }
+
   async ensure(input: EnsureAcpWarmSessionInput): Promise<AcpWarmSessionSnapshot> {
     if (this.shuttingDown) throw new ConflictException('ACP_WARM_SHUTTING_DOWN');
     await this.targetScope.assertAgentPrewarm(input);
     const agent = await this.agentService.queryAgentById(input.agentId);
-    if (agent.lilkaFreeRouting && this.readiness) {
-      const models = (agent.resolvedExecutionSequence ?? []).flatMap((entry) => (entry.type === 'model' ? [entry.entity] : []));
-      void this.readiness.auditModels(models).catch(() => {});
-    }
+    this.maybeAuditFreeModels(agent);
     const providers = agent.resolvedExecutionSequence?.filter((entry) => entry.type === 'acp') ?? [];
     if (!providers.length) return this.ensureOne(input, agent);
+    let lastError: string | null = null;
     for (const provider of providers) {
       const result = await this.ensureOne(input, this.forProvider(agent, provider.id));
-      if (!result.ok) continue;
+      if (!result.ok) {
+        lastError = result.error ?? lastError;
+        continue;
+      }
       this.warmStandby(
         agent,
         input,
@@ -121,7 +136,9 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       );
       return result;
     }
-    throw new Error('Nenhum ACP disponível para aquecimento. Confira autenticação, cota e modelos disponíveis.');
+    throw new Error(
+      providers.length === 1 && lastError ? lastError : 'Nenhum ACP disponível para aquecimento. Confira autenticação, cota e modelos disponíveis.',
+    );
   }
 
   /** Warms the next ACP provider speculatively so failover borrows a live session. */
@@ -446,7 +463,10 @@ export class AcpWarmSessionService implements OnModuleDestroy {
           acpArgs: provider.args?.length ? JSON.stringify(provider.args) : null,
           acpEnv: provider.envData ? JSON.stringify(provider.envData) : null,
         });
-      if (this.readiness) await this.readiness.checkAcp(agent, provider);
+      // Readiness inference probes belong strictly to automatic Lilka Free routing.
+      // Explicit ACP providers must open their transport so users can inspect and switch
+      // models/modes in AcpOptionsBar even when the provider's default model has hit quota.
+      await this.maybeProbeFreeReadiness(sessionAgent, provider);
       if (this.shuttingDown || this.sessions.get(entry.warmSessionId) !== entry) throw new Error('ACP selection released during probe');
       const connection = await open();
       // A selection may have been released while initialize/session-new was in flight.
