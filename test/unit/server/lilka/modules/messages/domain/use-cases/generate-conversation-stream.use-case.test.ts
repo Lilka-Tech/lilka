@@ -125,10 +125,12 @@ describe('GenerateConversationStreamUseCase', () => {
     it(`preserves command origin and fallback policy: ${scenario}`, async () => {
       const conversationId = '00000000-0000-0000-0000-000000000040';
       const agentId = '00000000-0000-0000-0000-000000000041';
-      const model = { id: 'model-1', name: 'fallback-model', contextWindow: 8192, provider: { name: 'fallback-provider' } };
+      const primaryModel = { id: 'model-primary', name: 'primary-model', contextWindow: 8192, provider: { name: 'primary-provider' } };
+      const fallbackModel = { id: 'model-1', name: 'fallback-model', contextWindow: 8192, provider: { name: 'fallback-provider' } };
       const activeHistory = [{ id: 'history-1', role: 'user', content: [{ type: 'text', text: 'earlier context' }] }];
       const recomposedHistory = [{ id: 'bounded-1', role: 'assistant', content: [{ type: 'text', text: 'compacted context' }] }];
       let prepareCalls = 0;
+      let modelCalls = 0;
       let capturedModelInput: any;
       let capturedAcpInput: any;
       let persistedUserMetadata: any;
@@ -138,7 +140,14 @@ describe('GenerateConversationStreamUseCase', () => {
         { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
         {
           generateStream: async function* (input: any) {
+            modelCalls += 1;
             capturedModelInput = input;
+            if (modelCalls === 1 && input.agent.model?.id === primaryModel.id) {
+              yield { type: 'reasoning-delta', text: 'partial primary reasoning' } as any;
+              if (scenario === 'quota-full') throw new DiagnosticStorageQuotaError();
+              if (scenario === 'stream-capacity') throw new StreamCapacityError('fixture capacity exceeded');
+              throw new Error('503 primary provider overloaded');
+            }
             yield { type: 'text-delta', text: 'model-ok' } as any;
             return { text: 'model-ok', streamParts: [] };
           },
@@ -148,8 +157,6 @@ describe('GenerateConversationStreamUseCase', () => {
             capturedAcpInput = input;
             if (input.abortSignal?.aborted) yield { type: 'text-delta', text: '' } as any;
             yield { type: 'reasoning-delta', text: 'partial primary reasoning' } as any;
-            if (scenario === 'quota-full') throw new DiagnosticStorageQuotaError();
-            if (scenario === 'stream-capacity') throw new StreamCapacityError('fixture capacity exceeded');
             throw new Error('ACP process exited with code 1');
           },
         } as any,
@@ -170,18 +177,20 @@ describe('GenerateConversationStreamUseCase', () => {
         {
           queryAgentById: async () => ({
             id: agentId,
-            name: 'ACP then model',
-            type: AgentType.ACP,
+            name: scenario === 'acp-native' ? 'Standalone ACP' : 'Primary then fallback model',
+            type: scenario === 'acp-native' ? AgentType.ACP : AgentType.INTERNAL,
             contextStrategy: 'compact',
             systemPrompt: 'system',
-            model,
+            model: scenario === 'acp-native' ? null : primaryModel,
             resolvedExecutionSequence:
-              scenario === 'acp-native-on-model'
-                ? [{ type: 'model', entity: model }]
-                : [
-                    { type: 'acp', entity: { name: 'acp-primary', command: 'fake-acp', args: [], envData: null } },
-                    { type: 'model', entity: model },
-                  ],
+              scenario === 'acp-native'
+                ? [{ type: 'acp', entity: { name: 'acp-primary', command: 'fake-acp', args: [], envData: null } }]
+                : scenario === 'acp-native-on-model'
+                  ? [{ type: 'model', entity: fallbackModel }]
+                  : [
+                      { type: 'model', entity: primaryModel },
+                      { type: 'model', entity: fallbackModel },
+                    ],
           }),
         } as any,
         {
@@ -215,8 +224,7 @@ describe('GenerateConversationStreamUseCase', () => {
             expect(input.history).toEqual(activeHistory);
             expect(input.contextOverhead[0]).toBe('system');
             expect(input.contextOverhead[1]).toContain('remembered context');
-            if (input.backend === 'model') {
-              expect(input.model).toBe(model);
+            if (input.backend === 'model' && input.model === fallbackModel) {
               return { history: recomposedHistory, conversationContext: 'checkpoint', excluded: activeHistory };
             }
             return { history: activeHistory, excluded: [] };
@@ -243,8 +251,7 @@ describe('GenerateConversationStreamUseCase', () => {
             }
           })(),
         ).rejects.toThrow(scenario === 'quota-full' ? 'DIAGNOSTIC_STORAGE_QUOTA_EXCEEDED' : 'fixture capacity exceeded');
-        expect(capturedAcpInput).toBeDefined();
-        expect(capturedModelInput).toBeUndefined();
+        expect(modelCalls).toBe(1);
         expect(prepareCalls).toBe(1);
         return;
       }
@@ -291,14 +298,13 @@ describe('GenerateConversationStreamUseCase', () => {
       expect(chunks).toContainEqual(
         expect.objectContaining({
           type: 'provider-fallback',
-          from: 'acp-primary',
+          from: 'primary-provider / primary-model',
           to: 'fallback-provider / fallback-model',
           providerType: 'model',
-          reason: 'ACP process exited with code 1',
+          reason: '503 primary provider overloaded',
         }),
       );
       expect(capturedModelInput.history).toEqual(recomposedHistory);
-      expect(capturedAcpInput.userPrompt).toBe('TARGET=api');
       expect(capturedModelInput.parsedPrompt).toEqual([{ type: 'text', text: 'TARGET=api' }]);
       expect(persistedUserMetadata).toEqual({
         conversationMessage,
@@ -309,14 +315,14 @@ describe('GenerateConversationStreamUseCase', () => {
       expect(capturedModelInput.conversationContext).toBe('checkpoint');
       expect(capturedModelInput.memoryContext.userMemory.entries[0].content).toBe('remembered context');
       expect(capturedModelInput.agent.fallbackModels).toEqual([]);
-      expect(persistedGeneration.providerMetadata.agent).toEqual({ id: agentId, name: 'ACP then model' });
+      expect(persistedGeneration.providerMetadata.agent).toEqual({ id: agentId, name: 'Primary then fallback model' });
       expect(persistedGeneration.providerMetadata.fallbackEvents).toEqual([
         {
           type: 'provider-fallback',
-          from: 'acp-primary',
+          from: 'primary-provider / primary-model',
           to: 'fallback-provider / fallback-model',
           providerType: 'model',
-          reason: 'ACP process exited with code 1',
+          reason: '503 primary provider overloaded',
           hadToolActivity: false,
           continuationPartsCount: 0,
         },
@@ -324,29 +330,119 @@ describe('GenerateConversationStreamUseCase', () => {
     });
   }
 
-  it('hands off partial tool activity to the model backend after an ACP idle timeout', async () => {
+  it('never falls back from a failing ACP engine and never falls back from a failing model to an ACP entry', async () => {
+    const conversationId = '00000000-0000-0000-0000-000000000045';
+    const agentId = '00000000-0000-0000-0000-000000000046';
+    const model = { id: 'model-1', name: 'primary-model', contextWindow: 8192, provider: { name: 'primary-provider' } };
+
+    for (const direction of ['acp-to-model', 'model-to-acp'] as const) {
+      let acpCalls = 0;
+      let modelCalls = 0;
+      const useCase = new GenerateConversationStreamUseCase(
+        { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+        {
+          // biome-ignore lint/correctness/useYield: fixture fails before yielding.
+          generateStream: async function* () {
+            modelCalls += 1;
+            throw new Error('503 model unavailable');
+          },
+        } as any,
+        {
+          // biome-ignore lint/correctness/useYield: fixture fails before yielding.
+          generateStream: async function* () {
+            acpCalls += 1;
+            throw new Error('ACP process exited with code 1');
+          },
+        } as any,
+        { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
+        {
+          findHistoryByConversationId: async () => [],
+          findContextHistoryByConversationId: async () => [],
+          createUserConversationMessage: async () => ({ id: 'message-1' }),
+          createAssistantConversationMessage: async () => ({}),
+        } as any,
+        {
+          queryAgentById: async () => ({
+            id: agentId,
+            name: direction,
+            type: direction === 'acp-to-model' ? AgentType.ACP : AgentType.INTERNAL,
+            resolvedExecutionSequence:
+              direction === 'acp-to-model'
+                ? [
+                    { type: 'acp', id: 'acp-1', entity: { id: 'acp-1', name: 'acp-primary', command: 'fake-acp', args: [], envData: null } },
+                    { type: 'model', id: model.id, entity: model },
+                  ]
+                : [
+                    { type: 'model', id: model.id, entity: model },
+                    { type: 'acp', id: 'acp-1', entity: { id: 'acp-1', name: 'acp-fallback', command: 'fake-acp', args: [], envData: null } },
+                  ],
+          }),
+        } as any,
+        {
+          queryById: async () => ({ id: conversationId }),
+          touch: async () => ({ id: conversationId, kind: ConversationKind.AGENT, surface: ConversationSurface.CHAT, projectId: null, updatedAt: new Date() }),
+        } as any,
+        { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+        { resolve: async () => [] } as any,
+        {
+          forward: async function* (stream: AsyncIterable<any>) {
+            for await (const chunk of stream) yield chunk;
+            return { text: '', streamParts: [] };
+          },
+        } as any,
+        { execute: async () => ({ history: [], excluded: [] }) } as any,
+        { buildContext: async () => ({}) } as any,
+        createModuleRef(),
+        { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+        createAcpWarmSession(),
+        createAcpUserPromptCoordinator(),
+        createStreamIdlePauseTracker(),
+        createFallbackContinuation(),
+        createLogger(),
+      );
+
+      await expect(
+        (async () => {
+          for await (const _chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: 'test' })) {
+          }
+        })(),
+      ).rejects.toThrow(direction === 'acp-to-model' ? 'ACP process exited' : '503 model unavailable');
+
+      if (direction === 'acp-to-model') {
+        expect(acpCalls).toBe(1);
+        expect(modelCalls).toBe(0);
+      } else {
+        expect(modelCalls).toBe(1);
+        expect(acpCalls).toBe(0);
+      }
+    }
+  });
+
+  it('hands off partial tool activity to the fallback model after a primary model idle timeout', async () => {
     const conversationId = '00000000-0000-0000-0000-000000000050';
     const agentId = '00000000-0000-0000-0000-000000000051';
+    const primaryModel = { id: 'model-primary', name: 'primary-model', contextWindow: 8192, provider: { name: 'primary-provider' } };
     const model = { id: 'model-1', name: 'fallback-model', contextWindow: 8192, provider: { name: 'fallback-provider' } };
     const activeHistory = [{ id: 'history-1', role: 'user', content: [{ type: 'text', text: 'transcribe video' }] }];
     const recomposedHistory = [{ id: 'bounded-1', role: 'assistant', content: [{ type: 'text', text: 'compacted context' }] }];
     let capturedModelInput: any;
+    let modelCalls = 0;
 
     const useCase = new GenerateConversationStreamUseCase(
       { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
       {
         generateStream: async function* (input: any) {
+          modelCalls += 1;
+          if (modelCalls === 1) {
+            yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'run_shell', input: { command: 'ffprobe -i video.mp4' } } as any;
+            throw new StreamIdleTimeoutError('primary-provider / primary-model', 180_000, 'idle', new Date());
+          }
           capturedModelInput = input;
           yield { type: 'text-delta', text: 'model-ok' } as any;
           return { text: 'model-ok', streamParts: [] };
         },
       } as any,
-      {
-        generateStream: async function* () {
-          yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'run_shell', input: { command: 'ffprobe -i video.mp4' } } as any;
-          throw new StreamIdleTimeoutError('acp-primary', 180_000, 'idle', new Date());
-        },
-      } as any,
+      {} as any,
       { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000, defaultTimeout: 180_000 }) } as any,
       {
         findHistoryByConversationId: async () => activeHistory,
@@ -358,13 +454,13 @@ describe('GenerateConversationStreamUseCase', () => {
       {
         queryAgentById: async () => ({
           id: agentId,
-          name: 'ACP then model',
-          type: AgentType.ACP,
+          name: 'Primary then fallback model',
+          type: AgentType.INTERNAL,
           contextStrategy: 'compact',
           systemPrompt: 'system',
-          model,
+          model: primaryModel,
           resolvedExecutionSequence: [
-            { type: 'acp', entity: { name: 'acp-primary', command: 'fake-acp', args: [], envData: null } },
+            { type: 'model', entity: primaryModel },
             { type: 'model', entity: model },
           ],
         }),
@@ -389,7 +485,7 @@ describe('GenerateConversationStreamUseCase', () => {
       } as any,
       {
         execute: async (input: any) => {
-          if (input.backend === 'model') {
+          if (input.backend === 'model' && input.model === model) {
             return { history: recomposedHistory, conversationContext: 'checkpoint', excluded: activeHistory };
           }
           return { history: activeHistory, excluded: [] };
@@ -413,7 +509,7 @@ describe('GenerateConversationStreamUseCase', () => {
     expect(chunks).toContainEqual(
       expect.objectContaining({
         type: 'provider-fallback',
-        from: 'acp-primary',
+        from: 'primary-provider / primary-model',
         to: 'fallback-provider / fallback-model',
         hadToolActivity: true,
         continuationPartsCount: 1,
@@ -1625,9 +1721,9 @@ describe('GenerateConversationStreamUseCase goal command', () => {
       createModuleRef(),
       { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       {
-        acquireProvider: async (...args: unknown[]) => {
+        acquire: async (...args: unknown[]) => {
           acquireCalls.push(args);
-          return { warmSessionId, connection: borrowedConnection };
+          return borrowedConnection;
         },
         releaseAcquire: (id: string) => {
           releasedIds.push(id);
@@ -1652,7 +1748,6 @@ describe('GenerateConversationStreamUseCase goal command', () => {
     expect(acquireCalls).toEqual([
       [
         warmSessionId,
-        'acp-home',
         {
           projectId: null,
           conversationId,

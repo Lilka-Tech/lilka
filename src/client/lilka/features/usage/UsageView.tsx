@@ -1,305 +1,371 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Chip } from '@/client/lilka/components/atoms/Chip';
-import { Card } from '@/client/lilka/components/molecules/Card';
+import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
-import { ContextNav } from '@/client/lilka/components/shells/ContextNav';
+import { ContextNav, type ContextNavGroup } from '@/client/lilka/components/shells/ContextNav';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
-import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
-import { trpc } from '@/client/lilka/service';
+import { t as uiText } from '@/client/lilka/i18n';
+import { ModelAliasesDialog } from './components/ModelAliasesDialog';
+import { SubscriptionEditorDialog } from './components/SubscriptionEditorDialog';
+import { SubscriptionsManagerView } from './components/SubscriptionsManagerView';
+import { UsageFiltersBar } from './components/UsageFiltersBar';
+import { UsageKpiCards } from './components/UsageKpiCards';
+import { UsageModelsTable } from './components/UsageModelsTable';
+import { UsageProjectsTable } from './components/UsageProjectsTable';
+import { UsageProvidersTable } from './components/UsageProvidersTable';
+import { UsageQuotasStrip } from './components/UsageQuotasStrip';
+import { UsageTrendChart } from './components/UsageTrendChart';
+import { ALL_PROJECTS_ID, SUBSCRIPTIONS_NAV_ID, UNASSIGNED_ID, useUsageDashboardState } from './hooks/useUsageDashboardState';
 import styles from './UsageView.module.css';
+import { formatRelativeAge, type UsageDashboardData, type UsageProjectItem, type UsageRangePreset } from './usageFormatters';
 
-type RangeOption = 7 | 30 | 90 | null;
+type UsageDashboardState = ReturnType<typeof useUsageDashboardState>;
 
-const RANGE_OPTIONS: readonly { value: RangeOption; label: string }[] = [
-  { value: 7, label: '7 dias' },
-  { value: 30, label: '30 dias' },
-  { value: 90, label: '90 dias' },
-  { value: null, label: 'Todo o período' },
+const RANGE_OPTIONS: readonly { value: UsageRangePreset; key: string }[] = [
+  { value: 'today', key: 'usage.range.today' },
+  { value: '7d', key: 'usage.range.7d' },
+  { value: '30d', key: 'usage.range.30d' },
+  { value: '90d', key: 'usage.range.90d' },
+  { value: 'month', key: 'usage.range.month' },
+  { value: 'all', key: 'usage.range.all' },
 ];
 
-const ALL_PROJECTS_ID = '__all__';
-const UNASSIGNED_ID = '__unassigned__';
+function projectNavIcon(project: UsageProjectItem): IconName {
+  if (project.isHome || !project.projectId) return 'Chat';
+  return project.projectKind === 'external' ? 'Web' : 'FolderOpen';
+}
 
-/**
- * Top-level Usage & Costs surface (at the same level as Console & Projects),
- * tracking calls, hook invocations, tokens and recorded USD costs separated per project.
- */
-export function UsageView({ selectedProject, onSelectProject }: { selectedProject?: string; onSelectProject?: (next: string | undefined) => void }) {
-  const [internalNavId, setInternalNavId] = useState<string>(selectedProject || ALL_PROJECTS_ID);
-  const [rangeDays, setRangeDays] = useState<RangeOption>(30);
-
-  const activeNavId = selectedProject ?? internalNavId;
-  const selectNav = (nextId: string) => {
-    setInternalNavId(nextId);
-    onSelectProject?.(nextId === ALL_PROJECTS_ID ? undefined : nextId);
+function buildNavGroups(projects: readonly UsageProjectItem[], activeSubscriptionsCount: number): ContextNavGroup[] {
+  const overviewGroup: ContextNavGroup = {
+    id: 'overview',
+    label: uiText('usage.nav.overview'),
+    items: [
+      {
+        id: ALL_PROJECTS_ID,
+        label: uiText('usage.nav.allProjects'),
+        icon: 'Activity',
+        count: projects.length > 0 ? projects.length : undefined,
+      },
+      {
+        id: SUBSCRIPTIONS_NAV_ID,
+        label: uiText('usage.nav.subscriptions'),
+        icon: 'Dollar',
+        count: activeSubscriptionsCount > 0 ? activeSubscriptionsCount : undefined,
+      },
+    ],
   };
 
-  const queryInput = useMemo(() => {
-    if (activeNavId === ALL_PROJECTS_ID) return { scope: 'all' as const, rangeDays };
-    if (activeNavId === UNASSIGNED_ID) return { scope: 'unassigned' as const, rangeDays };
-    return { scope: 'project' as const, projectId: activeNavId, rangeDays };
-  }, [activeNavId, rangeDays]);
+  if (projects.length === 0) return [overviewGroup];
 
-  const usage = trpc.modelRouter.queryAiUsage.useQuery(queryInput, {
-    refetchInterval: 30_000,
-  });
-  const projects = usage.data?.projects ?? [];
+  return [
+    overviewGroup,
+    {
+      id: 'projects',
+      label: uiText('usage.nav.byProject'),
+      items: projects.map((project) => ({
+        id: project.projectId ?? UNASSIGNED_ID,
+        label: project.projectName,
+        icon: projectNavIcon(project),
+        count: project.requests > 0 ? project.requests : undefined,
+      })),
+    },
+  ];
+}
 
-  const navGroups = useMemo(() => {
-    const projectItems = projects.map((project) => ({
-      id: project.projectId ?? UNASSIGNED_ID,
-      label: project.projectName,
-      icon: (project.isHome || !project.projectId ? 'Chat' : 'FolderOpen') as 'Chat' | 'FolderOpen',
-      badge: project.pricedCalls > 0 && project.costUsd != null ? formatUsd(project.costUsd) : `${project.calls}`,
-    }));
-    return [
-      {
-        id: 'overview',
-        label: 'Visão Geral',
-        items: [
-          {
-            id: ALL_PROJECTS_ID,
-            label: 'Todos os projetos',
-            icon: 'Activity' as const,
-            badge: projects.length > 0 ? `${projects.length}` : undefined,
-          },
-        ],
-      },
-      ...(projectItems.length > 0
-        ? [
-            {
-              id: 'projects',
-              label: 'Por projeto',
-              items: projectItems,
-            },
-          ]
-        : []),
-    ];
-  }, [projects]);
+function resolveViewHeader(isSubscriptionsView: boolean, activeProjectSummary: UsageProjectItem | null) {
+  const rootLabel = uiText('components.usage.and.costs.5fc88f');
+  if (isSubscriptionsView) {
+    return {
+      breadcrumbs: [rootLabel, uiText('usage.nav.subscriptions')],
+      title: uiText('usage.nav.subscriptions'),
+      description: uiText('usage.description.subscriptions'),
+      icon: 'Dollar' as const,
+    };
+  }
+  if (activeProjectSummary) {
+    return {
+      breadcrumbs: [rootLabel, activeProjectSummary.projectName],
+      title: activeProjectSummary.projectName,
+      description: uiText('usage.description.project'),
+      icon: 'Activity' as const,
+    };
+  }
+  return {
+    breadcrumbs: [rootLabel],
+    title: rootLabel,
+    description: uiText('usage.description.overview'),
+    icon: 'Activity' as const,
+  };
+}
 
-  const activeProjectSummary = useMemo(() => {
-    if (activeNavId === ALL_PROJECTS_ID) return null;
-    if (activeNavId === UNASSIGNED_ID) return projects.find((project) => !project.projectId) ?? null;
-    return projects.find((project) => project.projectId === activeNavId) ?? null;
-  }, [activeNavId, projects]);
+function isDashboardCompletelyEmpty(data: UsageDashboardData | undefined, hasActiveFilters: boolean): boolean {
+  if (!data) return true;
+  if (hasActiveFilters || data.totals.requests > 0 || data.projects.length > 0) return false;
+  return data.quotas.liveQuotas.length === 0 && data.quotas.configuredQuotas.length === 0;
+}
 
-  const title = activeProjectSummary ? activeProjectSummary.projectName : uiText('components.usage.and.costs.5fc88f');
-  const description = activeProjectSummary
-    ? 'Consumo de modelos, chamadas de hooks, tokens e custos atribuídos exclusivamente a este projeto.'
-    : 'Acompanhamento de chamadas, tokens e custos separados por projeto, provider e modelo.';
+function UsageFreshnessBar({ meta }: { meta: UsageDashboardData['meta'] }) {
+  const latestSyncMs = meta.syncRuns.reduce<number | null>((latest, run) => {
+    if (latest == null || run.lastSyncAtMs > latest) return run.lastSyncAtMs;
+    return latest;
+  }, null);
+  const failedRuns = meta.syncRuns.filter((run) => run.status === 'error');
+  const errorTooltip = failedRuns.map((run) => `${run.source}: ${run.errorDetail ?? run.errorCode ?? 'error'}`).join('\n');
+
+  return (
+    <div className={styles.metaBar}>
+      <span className={styles.metaText}>
+        <Icon name="Clock" size="sm" />
+        <span>
+          {uiText('usage.meta.summary', {
+            from: meta.fromDay ?? '…',
+            to: meta.toDay,
+            models: meta.openRouterCatalog.modelCount,
+            synced: formatRelativeAge(latestSyncMs),
+          })}
+        </span>
+      </span>
+      {failedRuns.length > 0 ? (
+        <span className={styles.metaError} title={errorTooltip}>
+          <Icon name="TriangleAlert" size="sm" />
+          <span>{uiText('usage.meta.syncErrors', { count: failedRuns.length })}</span>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function BackToAllProjectsButton({ activeNavId, onSelectNav }: { activeNavId: string; onSelectNav: (nextId: string) => void }) {
+  if (activeNavId === ALL_PROJECTS_ID) return null;
+  return (
+    <div>
+      <Button size="sm" variant="ghost" onClick={() => onSelectNav(ALL_PROJECTS_ID)}>
+        {uiText('usage.backToAllProjects')}
+      </Button>
+    </div>
+  );
+}
+
+function UsageHeaderActions({
+  range,
+  isSubscriptionsView,
+  isSyncPending,
+  onSelectRange,
+  onOpenAliases,
+  onOpenSubscriptions,
+  onSyncNow,
+}: {
+  range: UsageRangePreset;
+  isSubscriptionsView: boolean;
+  isSyncPending: boolean;
+  onSelectRange: (next: UsageRangePreset) => void;
+  onOpenAliases: () => void;
+  onOpenSubscriptions: () => void;
+  onSyncNow: () => void;
+}) {
+  return (
+    <div className={styles.headerActions}>
+      <fieldset className={styles.rangeGroup} aria-label={uiText('usage.periodAria')}>
+        {RANGE_OPTIONS.map((option) => {
+          const active = range === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={active}
+              className={active ? `${styles.rangeBtn} ${styles.rangeBtnActive}` : styles.rangeBtn}
+              onClick={() => onSelectRange(option.value)}
+            >
+              {uiText(option.key)}
+            </button>
+          );
+        })}
+      </fieldset>
+      <div className={styles.actionButtons}>
+        <Button size="sm" variant="ghost" leftIcon={<Icon name="Sliders" size="sm" />} onClick={onOpenAliases}>
+          {uiText('usage.actions.aliases')}
+        </Button>
+        <Button size="sm" variant={isSubscriptionsView ? 'accent' : 'ghost'} leftIcon={<Icon name="Dollar" size="sm" />} onClick={onOpenSubscriptions}>
+          {uiText('usage.actions.subscriptions')}
+        </Button>
+        <Button
+          size="sm"
+          variant="default"
+          disabled={isSyncPending}
+          leftIcon={<Icon name="Refresh" size="sm" className={isSyncPending ? styles.spinIcon : undefined} />}
+          onClick={onSyncNow}
+        >
+          {isSyncPending ? uiText('usage.actions.syncing') : uiText('usage.actions.sync')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function UsageEmptyDashboard({ data, state }: { data: UsageDashboardData | undefined; state: UsageDashboardState }) {
+  const syncLabel = state.syncMutation.isPending ? uiText('usage.actions.syncing') : uiText('usage.actions.sync');
+  return (
+    <Stack gap={16}>
+      {data ? <UsageFreshnessBar meta={data.meta} /> : null}
+      <BackToAllProjectsButton activeNavId={state.activeNavId} onSelectNav={state.selectNav} />
+      <EmptyState
+        icon="Activity"
+        title={uiText('console.no.recorded.usage.1d1560')}
+        description={uiText('usage.emptyDescription')}
+        density="inline"
+        actions={[{ label: syncLabel, variant: 'primary', onClick: state.syncNow }]}
+      />
+      <UsageQuotasStrip
+        liveQuotas={[]}
+        configuredQuotas={[]}
+        savingsBySubscription={[]}
+        hasAnySubscriptions={state.subscriptions.length > 0}
+        onConfigureSubscriptions={() => state.selectNav(SUBSCRIPTIONS_NAV_ID)}
+      />
+    </Stack>
+  );
+}
+
+function UsagePopulatedDashboard({ data, state }: { data: UsageDashboardData; state: UsageDashboardState }) {
+  return (
+    <Stack gap={16}>
+      <UsageFreshnessBar meta={data.meta} />
+
+      <UsageQuotasStrip
+        liveQuotas={data.quotas.liveQuotas}
+        configuredQuotas={data.quotas.configuredQuotas}
+        savingsBySubscription={data.savings.bySubscription}
+        hasAnySubscriptions={state.subscriptions.length > 0}
+        onConfigureSubscriptions={() => state.selectNav(SUBSCRIPTIONS_NAV_ID)}
+        onEditSubscription={state.openEditSubscriptionById}
+      />
+
+      <UsageFiltersBar
+        granularity={state.granularity}
+        onGranularityChange={state.setGranularity}
+        billingCategory={state.billingCategory}
+        onBillingCategoryChange={state.setBillingCategory}
+        origin={state.origin}
+        onOriginChange={state.setOrigin}
+        providerFilter={state.providerFilter}
+        onProviderFilterChange={state.setProviderFilter}
+        availableProviders={data.availableProviders}
+      />
+
+      <UsageKpiCards totals={data.totals} savings={data.savings} comparison={data.comparison} />
+
+      <BackToAllProjectsButton activeNavId={state.activeNavId} onSelectNav={state.selectNav} />
+
+      {data.totals.requests === 0 ? (
+        <EmptyState
+          icon="Activity"
+          title={uiText('usage.noRecordsForFilterTitle')}
+          description={uiText('usage.noRecordsForFilterDescription')}
+          density="inline"
+        />
+      ) : (
+        <>
+          <UsageTrendChart series={data.series} metric={state.chartMetric} onMetricChange={state.setChartMetric} />
+
+          {state.activeNavId === ALL_PROJECTS_ID && data.projects.length > 0 ? (
+            <UsageProjectsTable projects={data.projects} onSelectProject={state.selectNav} />
+          ) : null}
+
+          <UsageProvidersTable providers={data.providers} />
+
+          <UsageModelsTable models={data.models} onMapAlias={state.openAliasesDialog} />
+        </>
+      )}
+    </Stack>
+  );
+}
+
+function UsageMainContent({ isSubscriptionsView, state }: { isSubscriptionsView: boolean; state: UsageDashboardState }) {
+  if (isSubscriptionsView) {
+    return <SubscriptionsManagerView onCreateNew={state.openCreateSubscription} onEdit={state.openEditSubscription} onChanged={state.invalidateUsage} />;
+  }
+
+  const { dashboardQuery } = state;
+  if (dashboardQuery.isLoading) {
+    return <InlineStatus compact>{uiText('console.loading.recorded.usage.cb8e33')}</InlineStatus>;
+  }
+
+  if (dashboardQuery.isError) {
+    return (
+      <InlineStatus tone="error">
+        {uiText('console.could.not.load.usage.652e8c')}{' '}
+        <button type="button" onClick={() => void dashboardQuery.refetch()}>
+          {uiText('harness.implementation.ui.01')}
+        </button>
+        <details>
+          <summary>{uiText('harness.implementation.ui.23')}</summary>
+          <pre className={styles.errorDetail}>{dashboardQuery.error?.message}</pre>
+        </details>
+      </InlineStatus>
+    );
+  }
+
+  const data = dashboardQuery.data;
+  if (!data || isDashboardCompletelyEmpty(data, state.hasActiveFilters)) {
+    return <UsageEmptyDashboard data={data} state={state} />;
+  }
+
+  return <UsagePopulatedDashboard data={data} state={state} />;
+}
+
+/**
+ * Top-level Usage & Costs surface tracking metered API spend, API-equivalent value,
+ * subscription/enterprise savings, live & configured quotas, and per-project / provider / model breakdowns.
+ */
+export function UsageView({ selectedProject, onSelectProject }: { selectedProject?: string; onSelectProject?: (next: string | undefined) => void }) {
+  const state = useUsageDashboardState({ selectedProject, onSelectProject });
+  const { activeNavId, activeProjectSummary, activeSubscriptionsCount, dashboardQuery } = state;
+
+  const projects = useMemo(() => dashboardQuery.data?.projects ?? [], [dashboardQuery.data?.projects]);
+  const isSubscriptionsView = activeNavId === SUBSCRIPTIONS_NAV_ID;
+  const navGroups = useMemo(() => buildNavGroups(projects, activeSubscriptionsCount), [projects, activeSubscriptionsCount]);
+  const header = resolveViewHeader(isSubscriptionsView, activeProjectSummary);
 
   return (
     <div className={styles.rootRow}>
-      <ContextNav groups={navGroups} activeId={activeNavId} onSelect={selectNav} ariaLabel="Projetos em Uso e Custos" variant="explorer" />
+      <ContextNav groups={navGroups} activeId={activeNavId} onSelect={state.selectNav} ariaLabel={uiText('usage.nav.aria')} variant="explorer" />
       <ContentShell
-        breadcrumbs={
-          activeProjectSummary ? [uiText('components.usage.and.costs.5fc88f'), activeProjectSummary.projectName] : [uiText('components.usage.and.costs.5fc88f')]
-        }
-        title={title}
-        description={description}
-        icon="Activity"
+        breadcrumbs={header.breadcrumbs}
+        title={header.title}
+        description={header.description}
+        icon={header.icon}
         headerActions={
-          <fieldset className={styles.rangeGroup} aria-label={uiText('usage.periodAria')}>
-            {RANGE_OPTIONS.map((option) => {
-              const active = rangeDays === option.value;
-              return (
-                <button
-                  key={option.label}
-                  type="button"
-                  className={active ? `${styles.rangeBtn} ${styles.rangeBtnActive}` : styles.rangeBtn}
-                  onClick={() => setRangeDays(option.value)}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </fieldset>
+          <UsageHeaderActions
+            range={state.range}
+            isSubscriptionsView={isSubscriptionsView}
+            isSyncPending={state.syncMutation.isPending}
+            onSelectRange={state.setRange}
+            onOpenAliases={() => state.openAliasesDialog(null)}
+            onOpenSubscriptions={() => state.selectNav(SUBSCRIPTIONS_NAV_ID)}
+            onSyncNow={state.syncNow}
+          />
         }
       >
-        {usage.isLoading ? (
-          <InlineStatus compact>{uiText('console.loading.recorded.usage.cb8e33')}</InlineStatus>
-        ) : usage.isError ? (
-          <InlineStatus tone="error">
-            {uiText('console.could.not.load.usage.652e8c')}{' '}
-            <button type="button" onClick={() => void usage.refetch()}>
-              {uiText('harness.implementation.ui.01')}
-            </button>
-            <details>
-              <summary>{uiText('harness.implementation.ui.23')}</summary>
-              <pre className={styles.errorDetail}>{usage.error?.message}</pre>
-            </details>
-          </InlineStatus>
-        ) : !usage.data || (usage.data.calls === 0 && projects.length === 0) ? (
-          <EmptyState icon="Activity" title={uiText('console.no.recorded.usage.1d1560')} description={uiText('usage.emptyDescription')} density="inline" />
-        ) : (
-          <Stack gap={16}>
-            <InlineStatus>{uiText('qa.usage.coverage')}</InlineStatus>
-
-            <section className={styles.summary} aria-label={uiText('console.ai.usage.summary.33f38c')}>
-              <Metric label={uiText('components.calls.c85faf')} value={formatNumber(usage.data.calls)} />
-              <Metric label={uiText('console.hook.calls')} value={formatNumber(usage.data.hookCalls)} />
-              <Metric label={uiText('console.input.tokens.c4cc97')} value={formatCompactNumber(usage.data.inputTokens)} />
-              <Metric label={uiText('console.output.tokens.ba01b3')} value={formatCompactNumber(usage.data.outputTokens)} />
-              <Metric label={uiText('components.total.tokens.466f2e')} value={formatCompactNumber(usage.data.totalTokens)} />
-              <Metric label={uiText('components.recorded.cost.8cad95')} value={formatCost(usage.data)} />
-              <Metric label={uiText('components.local.calls.7005a2')} value={formatNumber(usage.data.localCalls)} />
-              <Metric label={uiText('console.no.price.6a7668')} value={formatNumber(usage.data.unpricedCalls)} />
-            </section>
-
-            {activeNavId === ALL_PROJECTS_ID && projects.length > 0 ? (
-              <Card
-                title={uiText('usage.byProjectTitle')}
-                subtitle={`${projects.length} ${projects.length === 1 ? 'projeto com registros' : 'projetos com registros'} — clique em um projeto para filtrar providers e modelos`}
-                pad={false}
-              >
-                <div className={styles.tableScroll}>
-                  <table className={styles.table}>
-                    <thead>
-                      <tr className={styles.headRow}>
-                        <th className={`${styles.cell} ${styles.headCellLeft}`}>{uiText('agents.cognitive.project')}</th>
-                        <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.calls.c85faf')}</th>
-                        <th className={`${styles.cell} ${styles.headCell}`}>{uiText('console.hook.calls')}</th>
-                        <th className={`${styles.cell} ${styles.headCell}`}>{uiText('usage.modelsColumn')}</th>
-                        <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.input.73f831')}</th>
-                        <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.output.70db5e')}</th>
-                        <th className={`${styles.cell} ${styles.headCell}`}>{uiText('usage.totalColumn')}</th>
-                        <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.cost.3f2c8b')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {projects.map((project) => {
-                        const targetId = project.projectId ?? UNASSIGNED_ID;
-                        return (
-                          <tr key={targetId} className={styles.projectRow} onClick={() => selectNav(targetId)}>
-                            <td className={`${styles.cell} ${styles.cellModel}`}>
-                              <button type="button" className={styles.projectBtn} onClick={() => selectNav(targetId)}>
-                                <span>{project.projectName}</span>
-                                {project.isHome || !project.projectId ? <Chip tone="default">{uiText('home.title')}</Chip> : null}
-                              </button>
-                            </td>
-                            <td className={styles.cell}>{formatNumber(project.calls)}</td>
-                            <td className={styles.cell}>{formatNumber(project.hookCalls)}</td>
-                            <td className={styles.cell}>{formatNumber(project.modelCount)}</td>
-                            <td className={styles.cell}>{formatCompactNumber(project.inputTokens)}</td>
-                            <td className={styles.cell}>{formatCompactNumber(project.outputTokens)}</td>
-                            <td className={`${styles.cell} ${styles.cellStrong}`}>{formatCompactNumber(project.totalTokens)}</td>
-                            <td className={`${styles.cell} ${styles.cellStrong}`}>{formatCost(project)}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </Card>
-            ) : activeNavId !== ALL_PROJECTS_ID ? (
-              <div>
-                <Button size="sm" variant="ghost" onClick={() => selectNav(ALL_PROJECTS_ID)}>
-                  {uiText('usage.backToAllProjects')}
-                </Button>
-              </div>
-            ) : null}
-
-            {usage.data.calls === 0 ? (
-              <EmptyState
-                icon="Activity"
-                title={uiText('usage.noRecordsForFilterTitle')}
-                description={uiText('usage.noRecordsForFilterDescription')}
-                density="inline"
-              />
-            ) : (
-              usage.data.providers.map((provider) => (
-                <Card
-                  key={provider.providerId ?? provider.providerName}
-                  title={provider.providerName}
-                  subtitle={uiText('console.calls.tokens.13abaf', {
-                    value0: formatNumber(provider.calls),
-                    value1: formatCompactNumber(provider.totalTokens),
-                  })}
-                  pad={false}
-                >
-                  <div className={styles.tableScroll}>
-                    <table className={styles.table}>
-                      <thead>
-                        <tr className={styles.headRow}>
-                          <th className={`${styles.cell} ${styles.headCellLeft}`}>{uiText('console.model.b3a01b')}</th>
-                          <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.calls.c85faf')}</th>
-                          <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.input.73f831')}</th>
-                          <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.output.70db5e')}</th>
-                          <th className={`${styles.cell} ${styles.headCell}`}>{uiText('usage.cacheColumn')}</th>
-                          <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.reasoning.b25905')}</th>
-                          <th className={`${styles.cell} ${styles.headCell}`}>{uiText('usage.totalColumn')}</th>
-                          <th className={`${styles.cell} ${styles.headCell}`}>{uiText('components.cost.3f2c8b')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {provider.models.map((model) => (
-                          <tr key={model.modelId ?? model.modelName}>
-                            <td className={`${styles.cell} ${styles.cellModel}`}>
-                              <span className={`lk-mono ${styles.modelName}`}>{model.modelName}</span>
-                            </td>
-                            <td className={styles.cell}>{formatNumber(model.calls)}</td>
-                            <td className={styles.cell}>{formatCompactNumber(model.inputTokens)}</td>
-                            <td className={styles.cell}>{formatCompactNumber(model.outputTokens)}</td>
-                            <td className={styles.cell}>{formatCompactNumber(model.cachedInputTokens)}</td>
-                            <td className={styles.cell}>{formatCompactNumber(model.reasoningTokens)}</td>
-                            <td className={`${styles.cell} ${styles.cellStrong}`}>{formatCompactNumber(model.totalTokens)}</td>
-                            <td className={styles.cell}>{formatCost(model)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </Card>
-              ))
-            )}
-          </Stack>
-        )}
+        <UsageMainContent isSubscriptionsView={isSubscriptionsView} state={state} />
       </ContentShell>
+
+      <SubscriptionEditorDialog
+        open={state.subEditorOpen}
+        onClose={state.closeSubEditor}
+        editing={state.editingSubscription}
+        initialPresetId={state.initialPresetId}
+        initialSuggestion={state.initialSuggestion}
+        onSaved={state.invalidateUsage}
+      />
+
+      <ModelAliasesDialog
+        open={state.aliasesDialogOpen}
+        onClose={state.closeAliasesDialog}
+        prefillPattern={state.aliasPrefillPattern}
+        onSaved={state.invalidateUsage}
+      />
     </div>
   );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className={styles.metric}>
-      <Text as="span" tone="muted" className={styles.metricLabel}>
-        {label}
-      </Text>
-      <Text as="strong" size={15} className={styles.metricValue}>
-        {value}
-      </Text>
-    </div>
-  );
-}
-
-function formatNumber(value: number): string {
-  return new Intl.NumberFormat(UI_LOCALE).format(value);
-}
-
-function formatCompactNumber(value: number | null): string {
-  if (value == null) return uiText('console.unavailable.3599af');
-  return new Intl.NumberFormat(UI_LOCALE, {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(value);
-}
-
-function formatUsd(value: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: value < 0.01 ? 4 : 2,
-    maximumFractionDigits: 4,
-  }).format(value);
-}
-
-function formatCost(value: { costUsd: number | null; localCalls: number; pricedCalls: number; unpricedCalls: number }): string {
-  if (value.unpricedCalls > 0 || value.costUsd == null) return uiText('console.unavailable.3599af');
-  if (value.pricedCalls > 0) return formatUsd(value.costUsd);
-  if (value.localCalls > 0) return 'Local';
-  return '—';
 }

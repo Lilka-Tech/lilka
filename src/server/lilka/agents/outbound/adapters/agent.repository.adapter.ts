@@ -62,7 +62,6 @@ export class AgentRepositoryAdapter implements AgentRepository {
       relations: [...this.agentRelations],
     });
     await this.hydrateFallbackModels(agents);
-    await this.hydrateFallbackAcpProviders(agents);
     await this.hydrateExecutionSequence(agents);
 
     this.logger.info(`Found ${agents.length} agents`);
@@ -79,7 +78,6 @@ export class AgentRepositoryAdapter implements AgentRepository {
     });
 
     await this.hydrateFallbackModels(agents);
-    await this.hydrateFallbackAcpProviders(agents);
     await this.hydrateExecutionSequence(agents);
 
     this.logger.info(`Found ${agents.length} agents for project ${projectId}`);
@@ -101,7 +99,6 @@ export class AgentRepositoryAdapter implements AgentRepository {
     }
 
     await this.hydrateFallbackModels([agent]);
-    await this.hydrateFallbackAcpProviders([agent]);
     await this.hydrateExecutionSequence([agent]);
 
     this.logger.info(`Agent with id ${id} found`);
@@ -120,7 +117,6 @@ export class AgentRepositoryAdapter implements AgentRepository {
     });
 
     await this.hydrateFallbackModels(agents);
-    await this.hydrateFallbackAcpProviders(agents);
     await this.hydrateExecutionSequence(agents);
 
     this.logger.info(`Found ${agents.length} agents by ids`);
@@ -230,31 +226,18 @@ export class AgentRepositoryAdapter implements AgentRepository {
     }
   }
 
-  private async hydrateFallbackAcpProviders(agents: AgentEntity[]): Promise<void> {
-    const fallbackIds = [...new Set(agents.flatMap((agent) => agent.fallbackAcpProviderIds ?? []))];
-    if (fallbackIds.length === 0) {
-      for (const agent of agents) agent.fallbackAcpProviders = [];
-      return;
-    }
-
-    const providers = await this.acpProviderRepository.find({
-      where: { id: In(fallbackIds as UUID[]) },
-    });
-    const providerById = new Map(providers.map((p) => [p.id, p]));
-
-    for (const agent of agents) {
-      agent.fallbackAcpProviders = (agent.fallbackAcpProviderIds ?? []).map((id) => providerById.get(id)).filter((p): p is AcpProviderEntity => Boolean(p));
-    }
-  }
-
   private async hydrateExecutionSequence(agents: AgentEntity[]): Promise<void> {
     const modelIds = new Set<string>();
     const acpIds = new Set<string>();
 
     for (const agent of agents) {
-      for (const entry of agent.executionSequence ?? []) {
+      const sequence = agent.executionSequence ?? [];
+      if (sequence[0]?.type === 'acp') {
+        acpIds.add(sequence[0].id);
+        continue;
+      }
+      for (const entry of sequence) {
         if (entry.type === 'model') modelIds.add(entry.id);
-        else if (entry.type === 'acp') acpIds.add(entry.id);
       }
     }
 
@@ -272,21 +255,17 @@ export class AgentRepositoryAdapter implements AgentRepository {
         : Promise.resolve([] as AcpProviderEntity[]),
     ]);
 
-    // Custom models are deliberately a single level so no recursive resolution can change order.
+    // Custom models are deliberately a single level of concrete HTTP models; ACPs never participate.
     const customEntries = models.flatMap((model) => [...(model.executionSequence ?? []), ...routerModelEntries(model.routerConfig)]);
     const nestedModelIds = customEntries.filter((entry) => entry.type === 'model').map((entry) => entry.id);
-    const nestedAcpIds = customEntries.filter((entry) => entry.type === 'acp').map((entry) => entry.id);
-    const [nestedModels, nestedAcps] = await Promise.all([
-      nestedModelIds.length
-        ? this.modelRepository.find({
-            where: { id: In(nestedModelIds) },
-            relations: ['provider'],
-          })
-        : [],
-      nestedAcpIds.length ? this.acpProviderRepository.find({ where: { id: In(nestedAcpIds) } }) : [],
-    ]);
+    const nestedModels = nestedModelIds.length
+      ? await this.modelRepository.find({
+          where: { id: In(nestedModelIds) },
+          relations: ['provider'],
+        })
+      : [];
     const modelById = new Map([...models, ...nestedModels].map((m) => [m.id, m]));
-    const acpById = new Map([...acpProviders, ...nestedAcps].map((p) => [p.id, p]));
+    const acpById = new Map(acpProviders.map((p) => [p.id, p]));
     for (const model of models) {
       if (model.routerConfig)
         model.routerParticipants = [...new Set(routerModelEntries(model.routerConfig).map((entry) => entry.id))].flatMap((id) => {
@@ -297,31 +276,36 @@ export class AgentRepositoryAdapter implements AgentRepository {
 
     for (const agent of agents) {
       const resolved: ResolvedExecutionEntry[] = [];
-      for (const selected of agent.executionSequence ?? []) {
-        const custom = selected.type === 'model' ? modelById.get(selected.id) : undefined;
+      const sequence = agent.executionSequence ?? [];
+      if (sequence[0]?.type === 'acp') {
+        const acpEntry = sequence[0];
+        const entity = acpById.get(acpEntry.id);
+        if (entity) resolved.push({ type: 'acp', id: acpEntry.id, entity });
+        else this.logger.warn(`Agent ${agent.id}: ACP provider ${acpEntry.id} referenced in executionSequence no longer exists, skipping`);
+        agent.resolvedExecutionSequence = resolved;
+        continue;
+      }
+
+      for (const selected of sequence) {
+        if (selected.type !== 'model') continue;
+        const custom = modelById.get(selected.id);
         const entries = custom?.routerConfig ? [selected] : (custom?.executionSequence ?? [selected]);
         if ((custom?.executionSequence || custom?.routerConfig) && selected.credentialId)
           throw new NotFoundException('Selecione a chave em cada etapa do modelo personalizado.');
         for (const entry of entries) {
-          if (entry.type === 'model') {
-            const entity = modelById.get(entry.id);
-            if (entity) {
-              if (custom?.executionSequence) assertCustomModelTarget(entity);
-              resolved.push({
-                type: 'model',
-                id: entry.id,
-                entity: modelWithCredential(entity, entry.credentialId),
-              });
-            } else if (custom?.executionSequence || entry.credentialId) {
-              throw new NotFoundException('Uma etapa do modelo personalizado referencia um modelo removido.');
-            } else {
-              this.logger.warn(`Agent ${agent.id}: model ${entry.id} referenced in executionSequence no longer exists, skipping`);
-            }
+          if (entry.type !== 'model') continue;
+          const entity = modelById.get(entry.id);
+          if (entity) {
+            if (custom?.executionSequence) assertCustomModelTarget(entity);
+            resolved.push({
+              type: 'model',
+              id: entry.id,
+              entity: modelWithCredential(entity, entry.credentialId),
+            });
+          } else if (custom?.executionSequence || entry.credentialId) {
+            throw new NotFoundException('Uma etapa do modelo personalizado referencia um modelo removido.');
           } else {
-            const entity = acpById.get(entry.id);
-            if (entity) resolved.push({ type: 'acp', id: entry.id, entity });
-            else if (custom?.executionSequence) throw new NotFoundException('Uma etapa do modelo personalizado referencia um ACP removido.');
-            else this.logger.warn(`Agent ${agent.id}: ACP provider ${entry.id} referenced in executionSequence no longer exists, skipping`);
+            this.logger.warn(`Agent ${agent.id}: model ${entry.id} referenced in executionSequence no longer exists, skipping`);
           }
         }
       }

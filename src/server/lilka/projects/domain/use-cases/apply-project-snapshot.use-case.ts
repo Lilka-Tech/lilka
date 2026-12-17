@@ -58,7 +58,12 @@ import {
 } from '@/server/shared/schemas/project-snapshot.schema';
 import { ConversationProcessingPolicySchema } from '@/server/shared/types/conversation-processing';
 import { type DecisionGraphV1, DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
-import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
+import {
+  ACP_CUSTOM_MODEL_UNSUPPORTED_ERROR,
+  ACP_FALLBACK_UNSUPPORTED_ERROR,
+  type ExecutionBackendEntry,
+  isValidAgentExecutionSequence,
+} from '@/server/shared/types/execution-sequence';
 import type { MessageContentPart } from '@/server/shared/types/message-generation.type';
 import { hasNativeAgentName, isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -1431,9 +1436,7 @@ export class ApplyProjectSnapshotUseCase {
   private async resolveAcpBindings(projectId: string, snapshot: ProjectSnapshot, selected: Record<string, string>) {
     const refs = new Set([
       ...(snapshot.harness.acpProviders ?? []).map((item) => item.ref),
-      ...[...snapshot.harness.agents, ...snapshot.harness.models].flatMap((owner) =>
-        (owner.executionSequence ?? []).filter((entry) => entry.type === 'acp').map(snapshotExecutionBackendRef),
-      ),
+      ...snapshot.harness.agents.flatMap((owner) => (owner.executionSequence ?? []).filter((entry) => entry.type === 'acp').map(snapshotExecutionBackendRef)),
     ]);
     for (const ref of Object.keys(selected)) if (!refs.has(ref)) throw new BadRequestException(`ACP local binding is not referenced by this import: ${ref}`);
     const bindings = new Map<string, string>();
@@ -1521,6 +1524,9 @@ export class ApplyProjectSnapshotUseCase {
           throw new BadRequestException(`Snapshot advisor reference is missing or self-referencing: ${binding.agentRef}`);
       }
       if (agent.modelRef && !models.has(agent.modelRef)) throw new NotFoundException(`Snapshot agent model ref is missing: ${agent.modelRef}`);
+      if (!isValidAgentExecutionSequence(agent.executionSequence ?? [])) {
+        throw new BadRequestException(ACP_FALLBACK_UNSUPPORTED_ERROR);
+      }
       for (const entry of agent.executionSequence ?? []) {
         if (entry.type === 'acp' && acpProviders && !acpProviders.has(snapshotExecutionBackendRef(entry))) {
           throw new NotFoundException(`Snapshot execution ACP ref is missing: ${snapshotExecutionBackendRef(entry)}`);
@@ -1573,6 +1579,7 @@ export class ApplyProjectSnapshotUseCase {
       ]) {
         const ref = snapshotExecutionBackendRef(entry);
         if (entry.type === 'acp') {
+          if ('providerRef' in owner) throw new BadRequestException(ACP_CUSTOM_MODEL_UNSUPPORTED_ERROR);
           if (entry.credentialId) throw new BadRequestException('Uma etapa ACP não pode selecionar uma chave de provedor.');
           if (acpProviders && !acpProviders.has(ref)) throw new NotFoundException(`Snapshot execution ACP ref is missing: ${ref}`);
           continue;

@@ -100,8 +100,10 @@ const createAuthFieldDraft = (field?: Partial<AuthFieldDraft>): AuthFieldDraft =
 const isSystemProvider = (name: string) => SYSTEM_PROVIDER_NAMES.has(name.toLowerCase());
 
 const LOCAL_PROVIDER_NAMES = new Set(['ollama', 'lmstudio', 'llamacpp', 'vllm', 'whisper-local', 'laya-local']);
+const KEYLESS_FREE_PROVIDER_NAMES = new Set<string>([ProviderName.KILO_GATEWAY, ProviderName.OVHCLOUD]);
 
 const isLocalProvider = (name: string) => LOCAL_PROVIDER_NAMES.has(name.toLowerCase());
+const isKeylessFreeProvider = (name: string) => KEYLESS_FREE_PROVIDER_NAMES.has(name.toLowerCase());
 
 const providerHasAuth = (provider: {
   hasApiKey?: boolean;
@@ -115,7 +117,7 @@ const canTestProvider = (provider: {
   hasApiKey?: boolean;
   credentials?: Array<{ configured?: boolean }>;
   authFields?: Array<{ configured?: boolean }> | null;
-}) => providerHasAuth(provider) || isLocalProvider(provider.name);
+}) => providerHasAuth(provider) || isLocalProvider(provider.name) || isKeylessFreeProvider(provider.name);
 
 type ProviderListItem = {
   id: string;
@@ -175,7 +177,11 @@ function providerGridItem(
 /** One status chip at most, and none when the card action already says what is missing. */
 function ProviderBadge({ provider, hasAuth }: { provider: ProviderListItem; hasAuth: boolean }) {
   if (hasAuth) return <Chip tone="ok">{uiText('components.authentication.configured.48df4a')}</Chip>;
-  if (provider.billingMode === 'local') return <Chip tone="ok">{uiText('console.local.no.billing.7739d4')}</Chip>;
+  if (provider.billingMode === ProviderBillingMode.LOCAL) return <Chip tone="ok">{uiText('console.local.no.billing.7739d4')}</Chip>;
+  if (isKeylessFreeProvider(provider.name)) return <Chip tone="ok">{uiText('lilkaFree.keylessReady')}</Chip>;
+  if (provider.billingMode === ProviderBillingMode.ENTERPRISE) return <Chip tone="accent">{uiText('usage.billing.enterprise')}</Chip>;
+  if (provider.billingMode === ProviderBillingMode.SUBSCRIPTION) return <Chip tone="info">{uiText('usage.billing.subscription')}</Chip>;
+  if (provider.billingMode === ProviderBillingMode.FREE) return <Chip tone="ok">{uiText('usage.billing.free')}</Chip>;
   return null;
 }
 
@@ -203,7 +209,8 @@ function ProviderCardActions({
   };
 }) {
   const [credentialId, setCredentialId] = useState('');
-  const hasPrimary = Boolean(provider.hasApiKey || provider.authFields?.some((field) => field.configured) || isLocalProvider(provider.name));
+  const keylessFree = isKeylessFreeProvider(provider.name);
+  const hasPrimary = Boolean(provider.hasApiKey || provider.authFields?.some((field) => field.configured) || isLocalProvider(provider.name) || keylessFree);
   const selectedAvailable = !credentialId
     ? hasPrimary
     : Boolean(provider.credentials?.some((credential) => credential.id === credentialId && credential.configured));
@@ -233,8 +240,8 @@ function ProviderCardActions({
           {state.isTesting ? uiText('components.testing.982c61') : credentialId ? 'Testar e sincronizar' : uiText('components.test.25b9d5')}
         </Button>
       ) : null}
-      <Button variant={hasAuth ? 'ghost' : 'default'} size="sm" onClick={actions.edit}>
-        {hasAuth ? uiText('chat.edit.2b5f23') : uiText('console.add.api.key.5f9528')}
+      <Button variant={hasAuth || keylessFree ? 'ghost' : 'default'} size="sm" onClick={actions.edit}>
+        {hasAuth || keylessFree ? uiText('chat.edit.2b5f23') : uiText('console.add.api.key.5f9528')}
       </Button>
       <ProviderDeleteButton providerName={provider.name} hidden={systemProvider} pending={state.removePending} onRemove={actions.remove} />
     </Inline>
@@ -274,11 +281,22 @@ function ProviderDeleteButton({ providerName, hidden, pending, onRemove }: { pro
 export function ProvidersTab() {
   const utils = trpc.useUtils();
   const providers = trpc.providerRouter.queryProviders.useQuery();
+  const invalidateUsageQueries = () => {
+    void utils.usageRouter.getDashboard.invalidate();
+    void utils.usageRouter.listSubscriptions.invalidate();
+    void utils.usageRouter.getQuotas.invalidate();
+  };
   const create = trpc.providerRouter.createProvider.useMutation({
-    onSuccess: () => utils.providerRouter.queryProviders.invalidate(),
+    onSuccess: () => {
+      void utils.providerRouter.queryProviders.invalidate();
+      invalidateUsageQueries();
+    },
   });
   const update = trpc.providerRouter.updateProvider.useMutation({
-    onSuccess: () => utils.providerRouter.queryProviders.invalidate(),
+    onSuccess: () => {
+      void utils.providerRouter.queryProviders.invalidate();
+      invalidateUsageQueries();
+    },
   });
   const remove = trpc.providerRouter.deleteProvider.useMutation({
     onSuccess: () => {
@@ -286,6 +304,7 @@ export function ProvidersTab() {
       void utils.modelRouter.queryModels.invalidate();
       void utils.agentRouter.queryAgents.invalidate();
       void utils.userSettingsRouter.queryUserSettings.invalidate();
+      invalidateUsageQueries();
     },
   });
   const testProvider = trpc.providerRouter.testProvider.useMutation();
@@ -613,6 +632,9 @@ function ProviderForm({
           >
             <option value="unknown">{uiText('components.unknown.385c6f')}</option>
             <option value="local">{uiText('console.local.no.billing.7739d4')}</option>
+            <option value="free">{uiText('usage.billing.free')}</option>
+            <option value="subscription">{uiText('usage.billing.subscription')}</option>
+            <option value="enterprise">{uiText('usage.billing.enterprise')}</option>
             <option value="metered">{uiText('components.metered.3e51ea')}</option>
           </select>
         </Field>

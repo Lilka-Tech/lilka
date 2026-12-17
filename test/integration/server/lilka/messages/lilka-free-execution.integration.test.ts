@@ -28,7 +28,7 @@ afterAll(async () => {
   if (dataDirectory) await rm(dataDirectory, { recursive: true, force: true });
 });
 
-it('boots the production message module and resolves a persisted Lilka Free agent without changing its catalog configuration', async () => {
+it('boots the production message module and resolves a persisted Lilka Free agent strictly to remote HTTP models without ACPs', async () => {
   const free = await db.getRepository(ProviderEntity).findOneByOrFail({ name: 'custom-models' });
   const facade = await db.getRepository(ModelEntity).findOneByOrFail({ name: 'Lilka Free', provider: { id: free.id } });
   const api = await db.getRepository(ProviderEntity).save({
@@ -51,95 +51,19 @@ it('boots the production message module and resolves a persisted Lilka Free agen
   });
   const runtime = await app.get(AgentContract).queryAgentById(stored.id);
   expect(runtime.lilkaFreeRouting).toBe(true);
-  expect(runtime.resolvedExecutionSequence.map((entry: any) => entry.id)).toEqual([realModel.id, acp.id]);
+  expect(runtime.resolvedExecutionSequence.every((entry: any) => entry.type === 'model')).toBe(true);
+  expect(runtime.resolvedExecutionSequence.map((entry: any) => entry.id)).toContain(realModel.id);
+  expect(runtime.resolvedExecutionSequence.map((entry: any) => entry.id)).not.toContain(acp.id);
   expect(runtime.acpOptions).toBeNull();
   const reread = await db.getRepository(AgentEntity).findOneByOrFail({ id: stored.id });
   expect(reread.executionSequence).toEqual([{ type: 'model', id: facade.id }]);
   expect(reread.acpOptions).toEqual({ model: 'paid', mode: 'plan' });
 });
 
-it('probes disposable ACP sessions and streams through the prewarmed standby without a cold spawn', async () => {
+it('opens an explicit standalone ACP session without readiness probes even when its default model hits quota, allowing model switching', async () => {
   const { spyOn } = await import('bun:test');
   const { AcpStreamPort } = await import('@/server/lilka/messages/domain/contracts/acp-stream.port');
   const { AcpWarmSessionService } = await import('@/server/lilka/messages/domain/services/acp-warm-session.service');
-  const { FreeResourceReadinessService } = await import('@/server/lilka/messages/domain/services/free-resource-readiness.service');
-  const { resolve } = await import('node:path');
-  const { mkdtemp, rm } = await import('node:fs/promises');
-  const { tmpdir } = await import('node:os');
-  const stream = app.get(AcpStreamPort);
-  const open = spyOn(stream, 'openConnection');
-  const cwd = await mkdtemp(`${tmpdir()}/lilka-warm-smoke-`);
-  const scope = {
-    projectId: crypto.randomUUID(),
-    conversationId: crypto.randomUUID(),
-    agentId: crypto.randomUUID(),
-  } as any;
-  const agent = {
-    id: scope.agentId,
-    name: 'Warm smoke',
-    lilkaFreeRouting: true,
-    systemPrompt: '',
-    toolCallPermissions: [],
-    resolvedExecutionSequence: ['primary', 'standby'].map((id) => ({
-      type: 'acp',
-      id,
-      entity: {
-        id,
-        name: id,
-        command: process.execPath,
-        args: [resolve('test/fixtures/acp/acp-opencode-quota-stub.mjs')],
-      },
-    })),
-  } as any;
-  await db.getRepository(AgentEntity).save({ id: scope.agentId, name: 'Warm smoke' });
-  const warm = new AcpWarmSessionService(
-    stream,
-    { queryAgentById: async () => agent } as never,
-    { resolve: async () => ({ skills: [] }) } as never,
-    { getOwnerSelection: async () => null } as never,
-    { info() {}, warn() {} } as never,
-    {
-      assertAgentPrewarm: async () => {},
-      assertAgentExecution: async () => {},
-    } as never,
-    undefined,
-    undefined,
-    app.get(FreeResourceReadinessService),
-  );
-  try {
-    const prepared = await warm.ensure({ ...scope, workspaceCwd: cwd });
-    const borrowed = await warm.acquireProvider(prepared.warmSessionId, 'standby', { ...scope, workspaceCwd: cwd });
-    expect(borrowed).toBeDefined();
-    const calls = open.mock.calls.length;
-    let text = '';
-    for await (const chunk of stream.generateStream({
-      agent,
-      history: [],
-      userPrompt: 'Reply OK',
-      workspaceCwd: cwd,
-      connection: borrowed!.connection,
-      keepAlive: true,
-    })) {
-      if (chunk.type === 'text-delta') text += chunk.text;
-    }
-    expect(text).toContain('ACP E2E response (opencode-go/iceman-contributor-free)');
-    expect(open.mock.calls.length).toBe(calls);
-    expect(calls).toBe(4);
-    warm.releaseAcquire(borrowed!.warmSessionId);
-    await warm.release(prepared.warmSessionId);
-    expect(warm.heartbeat(borrowed!.warmSessionId)).toBe(false);
-  } finally {
-    warm.onModuleDestroy();
-    open.mockRestore();
-    await rm(cwd, { recursive: true, force: true });
-  }
-}, 30_000);
-
-it('opens an explicit OpenCode ACP session without readiness probes even when its default model hits quota, allowing model switching', async () => {
-  const { spyOn } = await import('bun:test');
-  const { AcpStreamPort } = await import('@/server/lilka/messages/domain/contracts/acp-stream.port');
-  const { AcpWarmSessionService } = await import('@/server/lilka/messages/domain/services/acp-warm-session.service');
-  const { FreeResourceReadinessService } = await import('@/server/lilka/messages/domain/services/free-resource-readiness.service');
   const { resolve } = await import('node:path');
   const { mkdtemp, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
@@ -183,15 +107,12 @@ it('opens an explicit OpenCode ACP session without readiness probes even when it
       assertAgentPrewarm: async () => {},
       assertAgentExecution: async () => {},
     } as never,
-    undefined,
-    undefined,
-    app.get(FreeResourceReadinessService),
   );
   try {
     const prepared = await warm.ensure({ ...scope, workspaceCwd: cwd });
     expect(prepared.ok).toBe(true);
     expect(prepared.status).toBe('ready');
-    // Must not run a disposable readiness probe for non-Lilka-Free ACP agents.
+    // Opens exactly one warm connection for the agent's standalone ACP engine.
     expect(open).toHaveBeenCalledTimes(1);
     const modelOption = prepared.configOptions.find((opt) => opt.id === 'model');
     expect(modelOption?.currentValue).toBe('opencode-go/deepseek-v4.1-flash');
@@ -217,6 +138,7 @@ it('opens an explicit OpenCode ACP session without readiness probes even when it
       if (chunk.type === 'text-delta') text += chunk.text;
     }
     expect(text).toContain('ACP E2E response (qwen4/qwen4-35b-a3b)');
+    expect(open).toHaveBeenCalledTimes(1);
     warm.releaseAcquire(prepared.warmSessionId);
     await warm.release(prepared.warmSessionId);
   } finally {

@@ -16,8 +16,8 @@ const groq = {
 };
 
 describe('AgentLilkaFreeDefaultService', () => {
-  it('returns Lilka Free when the pool has resources and the draft has no backend', async () => {
-    const service = new AgentLilkaFreeDefaultService({ findAll: mock(async () => [facade, groq]) } as any, { find: mock(async () => []) } as any);
+  it('returns Lilka Free when the remote HTTP pool has resources and the draft has no backend', async () => {
+    const service = new AgentLilkaFreeDefaultService({ findAll: mock(async () => [facade, groq]) } as any);
     const sequence = await service.defaultExecutionSequenceIfEligible({
       type: AgentType.INTERNAL,
       executionSequence: [],
@@ -25,8 +25,25 @@ describe('AgentLilkaFreeDefaultService', () => {
     expect(sequence).toEqual([{ type: 'model', id: 'facade-id' }]);
   });
 
+  it('skips when only local or non-curated providers exist', async () => {
+    const localOllama = {
+      id: 'ollama-id',
+      name: 'llama3.3',
+      interactionKind: 'generative' as const,
+      pricePerMTokensIn: 0,
+      pricePerMTokensOut: 0,
+      provider: { name: 'ollama', baseUrl: 'http://localhost:11434/v1' },
+    };
+    const service = new AgentLilkaFreeDefaultService({ findAll: mock(async () => [facade, localOllama]) } as any);
+    const sequence = await service.defaultExecutionSequenceIfEligible({
+      type: AgentType.INTERNAL,
+      executionSequence: [],
+    });
+    expect(sequence).toBeUndefined();
+  });
+
   it('skips when the agent already has an execution sequence', async () => {
-    const service = new AgentLilkaFreeDefaultService({ findAll: mock(async () => [facade, groq]) } as any, { find: mock(async () => []) } as any);
+    const service = new AgentLilkaFreeDefaultService({ findAll: mock(async () => [facade, groq]) } as any);
     const sequence = await service.defaultExecutionSequenceIfEligible({
       executionSequence: [{ type: 'model', id: 'other' }],
     });

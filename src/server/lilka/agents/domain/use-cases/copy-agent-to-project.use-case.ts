@@ -254,7 +254,6 @@ export class CopyAgentToProjectUseCase {
         // Portable definition only: logical requirements, no credentials or local bindings.
         ...(source.ioProfile ? { ioProfile: structuredClone(source.ioProfile) } : {}),
         fallbackModelIds: source.fallbackModelIds,
-        fallbackAcpProviderIds: source.fallbackAcpProviderIds,
         executionSequence: source.executionSequence,
         temperature: source.temperature,
         topP: source.topP,

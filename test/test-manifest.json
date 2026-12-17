@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-17T02:11:27.719Z",
-  "totalFiles": 1168,
-  "totalBatches": 705,
+  "generatedAt": "2026-12-17T17:55:22.257Z",
+  "totalFiles": 1176,
+  "totalBatches": 711,
   "batches": [
     {
       "id": "native-history:file:test/integration/server/lilka/history/history-capture-spool-diagnostics.integration.test.ts",
@@ -2104,6 +2104,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/usage/subscriptions-and-aliases.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/usage/subscriptions-and-aliases.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/usage/subscriptions-and-aliases.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/workshop/acp-native-options.dom.test.tsx",
       "tier": "pure",
       "mode": "file",
@@ -3820,6 +3832,18 @@
       ]
     },
     {
+      "id": "pure:test/unit/client/lilka/features/usage",
+      "tier": "pure",
+      "mode": "directory",
+      "paths": [
+        "test/unit/client/lilka/features/usage/usage-dashboard.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/usage/usage-dashboard.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:test/unit/client/lilka/features/workshop",
       "tier": "pure",
       "mode": "directory",
@@ -4808,21 +4832,21 @@
       "tier": "pure",
       "mode": "directory",
       "paths": [
+        "test/unit/server/lilka/modules/messages/acp-stream-usage.test.ts",
         "test/unit/server/lilka/modules/messages/conversation-context-snapshot-link.test.ts",
         "test/unit/server/lilka/modules/messages/conversation-history-window.service.test.ts",
         "test/unit/server/lilka/modules/messages/decision-graph.contract.test.ts",
         "test/unit/server/lilka/modules/messages/generation-metrics.test.ts",
-        "test/unit/server/lilka/modules/messages/lilka-free-acp-options.test.ts",
         "test/unit/server/lilka/modules/messages/lilka-free-execution.test.ts",
         "test/unit/server/lilka/modules/messages/observed-generation-metrics.test.ts"
       ],
       "concurrency": 8,
       "files": [
+        "test/unit/server/lilka/modules/messages/acp-stream-usage.test.ts",
         "test/unit/server/lilka/modules/messages/conversation-context-snapshot-link.test.ts",
         "test/unit/server/lilka/modules/messages/conversation-history-window.service.test.ts",
         "test/unit/server/lilka/modules/messages/decision-graph.contract.test.ts",
         "test/unit/server/lilka/modules/messages/generation-metrics.test.ts",
-        "test/unit/server/lilka/modules/messages/lilka-free-acp-options.test.ts",
         "test/unit/server/lilka/modules/messages/lilka-free-execution.test.ts",
         "test/unit/server/lilka/modules/messages/observed-generation-metrics.test.ts"
       ]
@@ -6133,6 +6157,22 @@
       "files": [
         "test/unit/server/lilka/modules/triggers/outbound/adapters/task-execution.adapter.test.ts",
         "test/unit/server/lilka/modules/triggers/outbound/adapters/trigger-runtime-registration.adapter.test.ts"
+      ]
+    },
+    {
+      "id": "pure:test/unit/server/lilka/modules/usage",
+      "tier": "pure",
+      "mode": "directory",
+      "paths": [
+        "test/unit/server/lilka/modules/usage/usage-pricing-engine.service.test.ts",
+        "test/unit/server/lilka/modules/usage/usage-project-matcher.service.test.ts",
+        "test/unit/server/lilka/modules/usage/usage-savings-calculator.service.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/server/lilka/modules/usage/usage-pricing-engine.service.test.ts",
+        "test/unit/server/lilka/modules/usage/usage-project-matcher.service.test.ts",
+        "test/unit/server/lilka/modules/usage/usage-savings-calculator.service.test.ts"
       ]
     },
     {
@@ -8934,6 +8974,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/usage/query-usage-dashboard.use-case.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/usage/query-usage-dashboard.use-case.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/usage/query-usage-dashboard.use-case.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/user-settings/offline-local-principal.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -9315,6 +9367,30 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/messages/domain/services/journal-transcript-source.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/usage/external-collectors.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/usage/external-collectors.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/usage/external-collectors.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/usage/quota-probes.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/usage/quota-probes.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/usage/quota-probes.test.ts"
       ]
     },
     {

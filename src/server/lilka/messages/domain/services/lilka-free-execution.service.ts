@@ -1,7 +1,4 @@
 import { Injectable, Optional } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
-import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
 import { assertCustomModelTarget, modelWithCredential } from '@/server/lilka/models/domain/services/custom-model.service';
@@ -11,12 +8,11 @@ import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
 
 import { FreeResourceReadinessService } from './free-resource-readiness.service';
 
-/** Resolves the virtual provider at the execution boundary, never in catalog/UI reads. */
+/** Resolves the virtual Lilka Free provider to remote HTTP free models at the execution boundary. */
 @Injectable()
 export class LilkaFreeExecutionService {
   constructor(
     private readonly models: ModelsRepository,
-    @InjectRepository(AcpProviderEntity) private readonly acps: Repository<AcpProviderEntity>,
     @Optional() private readonly readiness?: FreeResourceReadinessService,
   ) {}
 
@@ -26,37 +22,25 @@ export class LilkaFreeExecutionService {
 
     if (!entries.some((entry) => entry.type === 'model' && isLilkaFreeModel(entry.entity))) {
       if (this.isUnconfiguredForLilkaFreeDefault(working)) {
-        const [models, acps] = await Promise.all([this.models.findAll(), this.acps.find()]);
+        const models = await this.models.findAll();
         const facade = findLilkaFreeFacadeModel(models);
-        if (facade?.executionSequence?.length) {
-          const resolved = facade.executionSequence.map((entry) => {
-            if (entry.type === 'model') {
-              const model = models.find((item) => item.id === entry.id);
-              if (!model) throw new Error('Uma etapa do Lilka Free referencia um modelo removido.');
-              assertCustomModelTarget(model);
-              return {
-                type: 'model' as const,
-                id: entry.id,
-                entity: modelWithCredential(model, entry.credentialId),
-              };
-            }
-            const acp = acps.find((item) => item.id === entry.id);
-            if (!acp) throw new Error('Uma etapa do Lilka Free referencia um ACP removido.');
-            return { type: 'acp' as const, id: entry.id, entity: acp };
+        const manualModelEntries = (facade?.executionSequence ?? []).filter((entry) => entry.type === 'model');
+        if (manualModelEntries.length) {
+          const resolved = manualModelEntries.map((entry) => {
+            const model = models.find((item) => item.id === entry.id);
+            if (!model) throw new Error('Uma etapa do Lilka Free referencia um modelo removido.');
+            assertCustomModelTarget(model);
+            return {
+              type: 'model' as const,
+              id: entry.id,
+              entity: modelWithCredential(model, entry.credentialId),
+            };
           });
           return { ...working, resolvedExecutionSequence: resolved };
         }
 
-        const pool = buildFreeResourcePool(
-          models,
-          acps.map((acp) => ({ ...acp, lastTestStatus: 'ok' as const })),
-        ).filter(
-          (entry) =>
-            this.readiness?.available(
-              entry.type,
-              entry.id,
-              entry.type === 'model' ? [entry.entity.name, entry.entity.provider] : [entry.entity, true, null],
-            ) !== false,
+        const pool = buildFreeResourcePool(models).filter(
+          (entry) => this.readiness?.available('model', entry.id, [entry.entity.name, entry.entity.provider]) !== false,
         );
         if (facade && pool.length > 0) {
           working = {
@@ -73,22 +57,17 @@ export class LilkaFreeExecutionService {
 
     if (!entries.some((entry) => entry.type === 'model' && isLilkaFreeModel(entry.entity))) return source;
 
-    const [models, acps] = await Promise.all([this.models.findAll(), this.acps.find()]);
-    const pool = buildFreeResourcePool(
-      models,
-      acps.map((acp) => ({ ...acp, lastTestStatus: 'ok' as const })),
-    ).filter(
-      (entry) =>
-        this.readiness?.available(entry.type, entry.id, entry.type === 'model' ? [entry.entity.name, entry.entity.provider] : [entry.entity, true, null]) !==
-        false,
+    const models = await this.models.findAll();
+    const pool = buildFreeResourcePool(models).filter(
+      (entry) => this.readiness?.available('model', entry.id, [entry.entity.name, entry.entity.provider]) !== false,
     );
-    if (pool.length === 0)
-      throw new Error('Nenhum recurso gratuito conectado. Abra Configurar Lilka Free para conectar agentes ou adicionar uma chave de API.');
+    if (pool.length === 0) {
+      throw new Error('Nenhum recurso gratuito HTTP conectado. Abra Configurar Lilka Free para adicionar uma chave de API gratuita.');
+    }
 
     const readiness = this.readiness;
     if (readiness) {
-      const priority = (entry: (typeof pool)[number]) =>
-        readiness.priority(entry.type, entry.id, entry.type === 'model' ? [entry.entity.name, entry.entity.provider] : [entry.entity, true, null]);
+      const priority = (entry: (typeof pool)[number]) => readiness.priority('model', entry.id, [entry.entity.name, entry.entity.provider]);
       pool.sort((a, b) => priority(a) - priority(b));
     }
 

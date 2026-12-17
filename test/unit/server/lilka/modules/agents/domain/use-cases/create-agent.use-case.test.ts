@@ -62,8 +62,6 @@ describe('CreateAgentUseCase', () => {
       type: AgentType.ACP,
       acpCommand: 'codex-acp',
       systemPrompt: 'This is injected as a preamble',
-      modelId: 'model-1',
-      fallbackModelIds: ['model-2'],
     } as any);
 
     expect(agent.type).toBe(AgentType.ACP);
@@ -99,11 +97,46 @@ describe('CreateAgentUseCase', () => {
       name: 'Implicit ACP',
       description: 'desc',
       acpCommand: 'some-cli',
-      modelId: 'model-1',
     } as any);
 
     expect(agent.type).toBe(AgentType.ACP);
     expect(agent.model).toBeNull();
+  });
+
+  it('allows standalone single ACP executionSequence and rejects any fallback involving ACP', async () => {
+    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(), capabilityPermissionsMock);
+
+    const standalone = await useCase.execute({
+      name: 'Standalone ACP',
+      executionSequence: [{ type: 'acp', id: '00000000-0000-4000-8000-000000000010' }],
+    } as any);
+    expect(standalone.type).toBe(AgentType.ACP);
+    expect(standalone.executionSequence).toEqual([{ type: 'acp', id: '00000000-0000-4000-8000-000000000010' }]);
+
+    for (const badSequence of [
+      [
+        { type: 'acp', id: '00000000-0000-4000-8000-000000000010' },
+        { type: 'model', id: '00000000-0000-4000-8000-000000000011' },
+      ],
+      [
+        { type: 'acp', id: '00000000-0000-4000-8000-000000000010' },
+        { type: 'acp', id: '00000000-0000-4000-8000-000000000012' },
+      ],
+      [
+        { type: 'model', id: '00000000-0000-4000-8000-000000000011' },
+        { type: 'acp', id: '00000000-0000-4000-8000-000000000010' },
+      ],
+    ]) {
+      await expect(useCase.execute({ name: 'Bad ACP fallback', executionSequence: badSequence } as any)).rejects.toThrow(/não suportam fallback/i);
+    }
+
+    await expect(
+      useCase.execute({
+        name: 'Mixed legacy ACP',
+        acpCommand: 'codex-acp',
+        modelId: '00000000-0000-4000-8000-000000000011',
+      } as any),
+    ).rejects.toThrow(/não suportam fallback/i);
   });
 
   it('persists acpOptions (the ACP-own dynamic option choices) untouched', async () => {

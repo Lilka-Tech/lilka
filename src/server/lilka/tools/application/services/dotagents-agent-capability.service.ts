@@ -65,7 +65,6 @@ export class DotAgentsAgentCapabilityService {
       modelId: agent.model?.id ?? null,
       fallbackModelIds: agent.fallbackModelIds ?? [],
       acpProviderId: agent.acpProvider?.id ?? null,
-      fallbackAcpProviderIds: agent.fallbackAcpProviderIds ?? [],
       scopeType: agent.scopeType,
       scopeProjectId: agent.scopeProjectId ?? null,
       toolUseMode: agent.toolUseMode,

@@ -86,17 +86,22 @@ describe('agentPresentation', () => {
   });
 });
 
-it('prewarms model-to-ACP fallbacks and the free facade without exposing native options', () => {
-  const fallback = {
+it('warms ACP only for standalone ACP agents and never for Lilka Free or model-primary agents', () => {
+  const standaloneAcp = {
+    executionSequence: [{ type: 'acp', id: 'a', name: 'ACP', command: 'acp' }],
+  };
+  const modelWithTrailingAcp = {
     executionSequence: [
       { type: 'model', id: 'm', name: 'Model' },
       { type: 'acp', id: 'a', name: 'ACP', command: 'acp' },
     ],
   };
   const free = { executionSequence: [{ type: 'model', id: 'f', name: 'Lilka Free', provider: { name: 'lilka-free' } }] };
-  expect(shouldWarmAcpInChat(fallback)).toBe(true);
-  expect(shouldWarmAcpInChat(free)).toBe(true);
-  expect(shouldExposeAcpOptionsInChat(fallback)).toBe(false);
+  expect(shouldWarmAcpInChat(standaloneAcp)).toBe(true);
+  expect(shouldExposeAcpOptionsInChat(standaloneAcp)).toBe(true);
+  expect(shouldWarmAcpInChat(modelWithTrailingAcp)).toBe(false);
+  expect(shouldExposeAcpOptionsInChat(modelWithTrailingAcp)).toBe(false);
+  expect(shouldWarmAcpInChat(free)).toBe(false);
   expect(shouldExposeAcpOptionsInChat(free)).toBe(false);
   expect(shouldWarmAcpInChat({ executionSequence: [{ type: 'model', id: 'm', name: 'Model' }] })).toBe(false);
 });

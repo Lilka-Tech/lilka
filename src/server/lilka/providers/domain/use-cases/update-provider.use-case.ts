@@ -75,9 +75,14 @@ export class UpdateProviderUseCase {
     const apiKeyChanged = data.apiKey && data.apiKey !== existingProvider.apiKey;
     const authFieldsChanged = data.authFields && JSON.stringify(data.authFields) !== JSON.stringify(existingProvider.authFields ?? []);
     const baseUrlChanged = data.baseUrl && data.baseUrl !== existingProvider.baseUrl;
+    const resolvedTemplateUrl = Boolean(
+      baseUrlChanged &&
+        ProviderClassifier.hasUnconfiguredBaseUrlTemplate(existingProvider.baseUrl) &&
+        !ProviderClassifier.hasUnconfiguredBaseUrlTemplate(data.baseUrl),
+    );
     const isLocal = ProviderClassifier.isLocal(existingProvider.name);
     const isKnown = ProviderClassifier.isKnown(existingProvider.name);
-    const shouldSeedModels = isKnown && (apiKeyChanged || authFieldsChanged || (isLocal && baseUrlChanged));
+    const shouldSeedModels = isKnown && (apiKeyChanged || authFieldsChanged || (isLocal && baseUrlChanged) || resolvedTemplateUrl);
 
     const { id, ...payload } = data;
     const configuredLocally = Boolean(
