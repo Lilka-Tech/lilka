@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-02T02:17:15.541Z",
-  "version": 105,
-  "commit": "c1ae812c896c092221e28b637b43c0cfbc65454e",
+  "generatedAt": "2026-12-17T02:47:53.046Z",
+  "version": 106,
+  "commit": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
   "entries": [
     {
       "id": "content-pipeline",
@@ -23,7 +23,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/lines/content-pipeline",
         "format": "auto"
       }
@@ -47,7 +47,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/lines/task-development",
         "format": "auto"
       }
