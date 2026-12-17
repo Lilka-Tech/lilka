@@ -1,12 +1,16 @@
 import type { ChipTone } from '@/client/lilka/components/atoms/Chip';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
+import { listModelCapabilities, type ModelCapability, type ModelInteractionKind } from '@/shared/models/model-capabilities';
 
-export type ModelInteractionKind = 'generative' | 'choice' | 'embedding' | 'transcription';
+export type { ModelInteractionKind };
 
 export type ModelListItem = {
   id: string;
   name: string;
   interactionKind?: ModelInteractionKind | null;
+  inputModalities?: string[] | null;
+  outputModalities?: string[] | null;
+  capabilitiesManualOverride?: boolean | null;
   contextWindow?: number | null;
   openRouterId?: string | null;
   pricePerMTokensIn?: number | null;
@@ -18,6 +22,32 @@ export type ModelListItem = {
     billingMode: 'local' | 'metered' | 'subscription' | 'unknown';
   } | null;
 };
+
+export type ModelCapabilityChip = {
+  capability: ModelCapability;
+  label: string;
+  tone: ChipTone;
+};
+
+const CAPABILITY_CHIP_SPEC = new Map<ModelCapability, { labelKey: Parameters<typeof uiText>[0]; tone: ChipTone }>([
+  ['text_generation', { labelKey: 'models.capabilities.chip.textGeneration', tone: 'default' }],
+  ['decisions', { labelKey: 'models.capabilities.chip.decisions', tone: 'accent' }],
+  ['embeddings', { labelKey: 'models.capabilities.chip.embeddings', tone: 'info' }],
+  ['transcription', { labelKey: 'models.capabilities.chip.transcription', tone: 'ok' }],
+  ['image_input', { labelKey: 'models.capabilities.chip.imageInput', tone: 'info' }],
+  ['image_generation', { labelKey: 'models.capabilities.chip.imageGeneration', tone: 'accent' }],
+  ['audio_input', { labelKey: 'models.capabilities.chip.audioInput', tone: 'info' }],
+  ['audio_generation', { labelKey: 'models.capabilities.chip.audioGeneration', tone: 'accent' }],
+  ['video_input', { labelKey: 'models.capabilities.chip.videoInput', tone: 'info' }],
+  ['video_generation', { labelKey: 'models.capabilities.chip.videoGeneration', tone: 'accent' }],
+]);
+
+export function modelCapabilityChips(model: ModelListItem): ModelCapabilityChip[] {
+  return listModelCapabilities(model).flatMap((capability) => {
+    const spec = CAPABILITY_CHIP_SPEC.get(capability);
+    return spec ? [{ capability, label: uiText(spec.labelKey), tone: spec.tone }] : [];
+  });
+}
 
 export type ModelMetadataStatus = 'enriched' | 'partial' | 'pending';
 

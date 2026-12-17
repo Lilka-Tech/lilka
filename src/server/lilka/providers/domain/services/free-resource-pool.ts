@@ -2,6 +2,7 @@ import type { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
 import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
+import { modelSupportsTextChat } from '@/shared/models/model-capabilities';
 import { FREE_ACP_REGISTRY_IDS, isFreeModel } from './free-provider-allowlist.config';
 import { ProviderClassifier } from './provider-classifier.service';
 
@@ -16,7 +17,7 @@ export function buildFreeResourcePool(models: readonly ModelEntity[], acps: read
     ...models
       .filter(
         (model) =>
-          model.interactionKind === 'generative' &&
+          modelSupportsTextChat(model) &&
           !model.executionSequence?.length &&
           !['custom-models', 'lilka-free'].includes(model.provider?.name) &&
           isFreeModel(model),

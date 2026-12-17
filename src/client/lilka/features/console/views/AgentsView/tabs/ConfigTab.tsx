@@ -18,6 +18,7 @@ import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { AgentIoProfileSection } from './AgentIoProfileSection';
 import styles from './ConfigTab.module.css';
+import { ExplorationControlsSection } from './ExplorationControlsSection';
 import { KnowledgeLabBindings } from './KnowledgeLabBindings';
 import { SaveStatusLabel } from './SaveStatusLabel';
 
@@ -53,6 +54,48 @@ const contextStrategyOptions = [
   },
 ];
 
+function AgentModelParametersSection({
+  agent,
+  temperature,
+  topP,
+  frequencyPenalty,
+  onTemperatureChange,
+  onTopPChange,
+  onFrequencyPenaltyChange,
+  onExplorationChange,
+}: {
+  agent: AgentResponse;
+  temperature: number;
+  topP: number;
+  frequencyPenalty: number;
+  onTemperatureChange: (value: number) => void;
+  onTopPChange: (value: number) => void;
+  onFrequencyPenaltyChange: (value: number) => void;
+  onExplorationChange: (next: unknown) => void;
+}) {
+  if (isAcpAgent(agent)) return null;
+  if (agent.model?.interactionKind === 'choice') {
+    return <ExplorationControlsSection agentId={agent.id} config={agent.explorationConfig} onChange={onExplorationChange} />;
+  }
+  return (
+    <CollapsibleCard defaultExpanded={false} title={uiText('console.parameters.405e9a')} subtitle={uiText('console.generation.controls.d7dd53')}>
+      <Text as="div" size={11} tone="muted" leading={1.4} className={styles.paramsHint}>
+        {uiText('console.applies.only.when.the.active.backend.is.an.llm.f97fbf')}
+      </Text>
+      <Slider
+        label={uiText('components.temperature.df1278')}
+        value={temperature}
+        max={1}
+        step={0.05}
+        help={uiText('components.higher.more.creative.fc68cd')}
+        onChange={onTemperatureChange}
+      />
+      <Slider label="Top P" value={topP} max={1} step={0.01} help="Nucleus sampling." onChange={onTopPChange} />
+      <Slider label={uiText('console.repetition.penalty.fc2ba2')} value={frequencyPenalty} min={-2} max={2} step={0.05} onChange={onFrequencyPenaltyChange} />
+    </CollapsibleCard>
+  );
+}
+
 /**
  * ConfigTab — identity, execution backends, and parameters for an agent.
  * Fields are controlled and persist through `agentRouter.updateAgent` via
@@ -60,7 +103,6 @@ const contextStrategyOptions = [
  */
 export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const { updateField, status, error, lastSavedAt } = useDebouncedAgentUpdate(agent.id);
-  const showGenerationParameters = !isAcpAgent(agent);
   const knowledgeLabsQuery = trpc.knowledgeLabsRouter.queryLabs.useQuery(
     { projectId: agent.scopeProjectId as never },
     { enabled: Boolean(agent.scopeProjectId) },
@@ -248,46 +290,25 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         </CollapsibleCard>
       )}
 
-      {showGenerationParameters ? (
-        <CollapsibleCard defaultExpanded={false} title={uiText('console.parameters.405e9a')} subtitle={uiText('console.generation.controls.d7dd53')}>
-          <Text as="div" size={11} tone="muted" leading={1.4} className={styles.paramsHint}>
-            {uiText('console.applies.only.when.the.active.backend.is.an.llm.f97fbf')}
-          </Text>
-          <Slider
-            label={uiText('components.temperature.df1278')}
-            value={temperature}
-            max={1}
-            step={0.05}
-            help={uiText('components.higher.more.creative.fc68cd')}
-            onChange={(v) => {
-              setTemperature(v);
-              updateField('temperature', v);
-            }}
-          />
-          <Slider
-            label="Top P"
-            value={topP}
-            max={1}
-            step={0.01}
-            help="Nucleus sampling."
-            onChange={(v) => {
-              setTopP(v);
-              updateField('topP', v);
-            }}
-          />
-          <Slider
-            label={uiText('console.repetition.penalty.fc2ba2')}
-            value={frequencyPenalty}
-            min={-2}
-            max={2}
-            step={0.05}
-            onChange={(v) => {
-              setFrequencyPenalty(v);
-              updateField('frequencyPenalty', v);
-            }}
-          />
-        </CollapsibleCard>
-      ) : null}
+      <AgentModelParametersSection
+        agent={agent}
+        temperature={temperature}
+        topP={topP}
+        frequencyPenalty={frequencyPenalty}
+        onTemperatureChange={(v) => {
+          setTemperature(v);
+          updateField('temperature', v);
+        }}
+        onTopPChange={(v) => {
+          setTopP(v);
+          updateField('topP', v);
+        }}
+        onFrequencyPenaltyChange={(v) => {
+          setFrequencyPenalty(v);
+          updateField('frequencyPenalty', v);
+        }}
+        onExplorationChange={(next) => updateField('explorationConfig', next as never)}
+      />
     </div>
   );
 }

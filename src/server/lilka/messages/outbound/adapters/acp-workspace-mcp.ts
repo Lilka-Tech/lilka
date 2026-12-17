@@ -1,7 +1,39 @@
 import { createInterface } from 'node:readline';
-import { toMcpToolContentBlocks } from '@/server/shared/helpers/multimodal-tool-output.helper';
 
 type RpcMessage = { id?: number | string; method?: string; params?: Record<string, unknown> };
+type McpContentBlock = { type: 'image'; data: string; mimeType: string } | { type: 'text'; text: string };
+
+const DATA_URL_IMAGE_RE = /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/;
+
+function parseImageDataUrl(value: unknown): { data: string; mimeType: string } | null {
+  if (typeof value !== 'string') return null;
+  const match = DATA_URL_IMAGE_RE.exec(value);
+  if (!match) return null;
+  return { mimeType: match[1].replace('image/jpg', 'image/jpeg'), data: match[2].replace(/\s+/g, '') };
+}
+
+function serializeFallbackText(value: unknown): string {
+  return typeof value === 'string' ? value : JSON.stringify(value ?? null, null, 2);
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+}
+
+/**
+ * Self-contained fallback when a bridge returns `{ result }` without prebuilt MCP `content` blocks.
+ * This script is copied verbatim into isolated sandbox directories and MUST NOT import repo-local modules.
+ */
+function buildFallbackMcpContent(output: unknown): McpContentBlock[] {
+  const record = asRecord(output);
+  const image = parseImageDataUrl(record?.dataUrl);
+  if (!image || !record) return [{ type: 'text', text: serializeFallbackText(output) }];
+  const { dataUrl: _omitted, ...rest } = record;
+  return [
+    { type: 'image', data: image.data, mimeType: image.mimeType },
+    { type: 'text', text: serializeFallbackText({ ...rest, imageIndex: 0 }) },
+  ];
+}
 
 async function main(): Promise<void> {
   const endpoint = process.env.LILKA_WORKSPACE_URL;
@@ -86,11 +118,11 @@ async function main(): Promise<void> {
           rpcError(message.id, -32000, (errorBody as { error?: string }).error ?? `HTTP ${response.status}`);
           continue;
         }
-        const data = (await response.json()) as { result: unknown };
+        const data = (await response.json()) as { result: unknown; content?: McpContentBlock[] };
         write({
           jsonrpc: '2.0',
           id: message.id,
-          result: { content: toMcpToolContentBlocks(data.result) },
+          result: { content: Array.isArray(data.content) ? data.content : buildFallbackMcpContent(data.result) },
         });
         write({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
       } catch (error) {

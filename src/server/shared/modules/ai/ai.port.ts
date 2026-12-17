@@ -1,5 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import type { LanguageModel } from 'ai';
+import type { experimental_generateVideo, ImageModel, LanguageModel, SpeechModel, TranscriptionModel } from 'ai';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
@@ -7,6 +7,8 @@ import type { OAuthProviderPort } from '@/server/shared/types/oauth-provider.por
 import { assertModelInvocationAllowed } from './closed-model-selection';
 import { CustomOpenAiCompatibleProviderFactory } from './custom-openai.port';
 import { providerFetch } from './provider-fetch';
+
+export type AiVideoModel = Parameters<typeof experimental_generateVideo>[0]['model'];
 
 export const OAUTH_PROVIDER_ADAPTER = Symbol('OAUTH_PROVIDER_ADAPTER');
 export const ROUTER_MODEL_RESOLVER = Symbol('ROUTER_MODEL_RESOLVER');
@@ -42,6 +44,135 @@ export class AiPort {
       throw new Error(`OAuth connection not available for ${model.provider.name}. Please reconnect your account.`);
     }
     return this.protectModel(await this.createModelInstance(model));
+  }
+
+  /**
+   * Resolves an AI SDK v6 `ImageModel` when the provider exposes a dedicated
+   * image endpoint. Returns `null` for chat-multimodal image models (such as
+   * `gemini-*-image*`) so the caller can invoke `generateText` with image output.
+   */
+  async getImageModelInstanceAsync(model: AiModelConfig): Promise<ImageModel | null> {
+    assertModelInvocationAllowed('provider_resolution');
+    this.assertProviderConfigured(model);
+
+    const providerName = this.normalizeProviderName(model.provider.name);
+    const { apiKey, baseUrl } = model.provider;
+    const lowerName = model.name.toLowerCase();
+
+    // Chat-multimodal image generators return image files via `generateText` instead of `/images/generations`.
+    if (lowerName.includes('gemini') && lowerName.includes('image')) {
+      return null;
+    }
+
+    switch (providerName) {
+      case ProviderName.OPENAI: {
+        const { createOpenAI } = await import('@ai-sdk/openai');
+        return createOpenAI({ apiKey, baseURL: baseUrl, fetch: providerFetch }).image(model.name);
+      }
+      case ProviderName.GOOGLE: {
+        const { createGoogleGenerativeAI } = await import('@ai-sdk/google');
+        return createGoogleGenerativeAI({ apiKey, fetch: providerFetch }).image(model.name);
+      }
+      case ProviderName.GROK: {
+        const { createXai } = await import('@ai-sdk/xai');
+        return createXai({ apiKey, fetch: providerFetch }).image(model.name);
+      }
+      case ProviderName.REPLICATE: {
+        const { createReplicate } = await import('@ai-sdk/replicate');
+        return createReplicate({ apiToken: apiKey, fetch: providerFetch }).image(model.name);
+      }
+      case ProviderName.TOGETHER: {
+        const { createTogetherAI } = await import('@ai-sdk/togetherai');
+        return createTogetherAI({ apiKey, fetch: providerFetch }).image(model.name);
+      }
+      case ProviderName.FIREWORKS: {
+        const { createFireworks } = await import('@ai-sdk/fireworks');
+        return createFireworks({ apiKey, fetch: providerFetch }).image(model.name);
+      }
+      case ProviderName.HUGGINGFACE: {
+        const { createHuggingFace } = await import('@ai-sdk/huggingface');
+        return createHuggingFace({ apiKey, fetch: providerFetch }).imageModel(model.name);
+      }
+      case ProviderName.OPENROUTER: {
+        // OpenRouter routes image-capable chat models through chat completions with `modalities: ['image', 'text']`.
+        return null;
+      }
+      default: {
+        if (!baseUrl) return null;
+        const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible');
+        return createOpenAICompatible({
+          name: providerName,
+          apiKey: apiKey || undefined,
+          baseURL: baseUrl,
+          fetch: providerFetch,
+        }).imageModel(model.name);
+      }
+    }
+  }
+
+  /**
+   * Resolves an AI SDK v6 `SpeechModel` when natively supported by the provider SDK.
+   * Returns `null` when the caller should fall back to OpenAI-compatible `/audio/speech` or Gemini TTS.
+   */
+  async getSpeechModelInstanceAsync(model: AiModelConfig): Promise<SpeechModel | null> {
+    assertModelInvocationAllowed('provider_resolution');
+    this.assertProviderConfigured(model);
+
+    const providerName = this.normalizeProviderName(model.provider.name);
+    const { apiKey, baseUrl } = model.provider;
+    if (providerName === ProviderName.OPENAI) {
+      const { createOpenAI } = await import('@ai-sdk/openai');
+      return createOpenAI({ apiKey, baseURL: baseUrl, fetch: providerFetch }).speech(model.name);
+    }
+    return null;
+  }
+
+  /**
+   * Resolves an AI SDK v6 `VideoModel` (Google Veo, xAI, Replicate).
+   * Returns `null` when the provider needs a direct HTTP fallback.
+   */
+  async getVideoModelInstanceAsync(model: AiModelConfig): Promise<AiVideoModel | null> {
+    assertModelInvocationAllowed('provider_resolution');
+    this.assertProviderConfigured(model);
+
+    const providerName = this.normalizeProviderName(model.provider.name);
+    const { apiKey } = model.provider;
+    switch (providerName) {
+      case ProviderName.GOOGLE: {
+        const { createGoogleGenerativeAI } = await import('@ai-sdk/google');
+        return createGoogleGenerativeAI({ apiKey, fetch: providerFetch }).video(model.name);
+      }
+      case ProviderName.GROK: {
+        const { createXai } = await import('@ai-sdk/xai');
+        return createXai({ apiKey, fetch: providerFetch }).video(model.name);
+      }
+      case ProviderName.REPLICATE: {
+        const { createReplicate } = await import('@ai-sdk/replicate');
+        return createReplicate({ apiToken: apiKey, fetch: providerFetch }).video(model.name);
+      }
+      default:
+        return null;
+    }
+  }
+
+  /**
+   * Resolves an AI SDK v6 `TranscriptionModel` (OpenAI, Groq).
+   */
+  async getTranscriptionModelInstanceAsync(model: AiModelConfig): Promise<TranscriptionModel | null> {
+    assertModelInvocationAllowed('provider_resolution');
+    this.assertProviderConfigured(model);
+
+    const providerName = this.normalizeProviderName(model.provider.name);
+    const { apiKey, baseUrl } = model.provider;
+    if (providerName === ProviderName.OPENAI) {
+      const { createOpenAI } = await import('@ai-sdk/openai');
+      return createOpenAI({ apiKey, baseURL: baseUrl, fetch: providerFetch }).transcription(model.name);
+    }
+    if (providerName === ProviderName.GROQ) {
+      const { createGroq } = await import('@ai-sdk/groq');
+      return createGroq({ apiKey, fetch: providerFetch }).transcription(model.name);
+    }
+    return null;
   }
 
   /** Protect cached instances too: the caller may enter a closed run after resolution. */

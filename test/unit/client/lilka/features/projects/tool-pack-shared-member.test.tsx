@@ -62,8 +62,15 @@ mock.module('@/client/lilka/service', () => ({
         }),
       },
       saveToolPackSource: inertMutation,
+      updateDotAgentsToolModels: inertMutation,
       linkGlobalPack: inertMutation,
       deleteToolPack: inertMutation,
+    },
+    modelRouter: {
+      queryModels: { useQuery: () => ({ data: [], isLoading: false }) },
+    },
+    userSettingsRouter: {
+      queryUserSettings: { useQuery: () => ({ data: null, isLoading: false }) },
     },
   },
 }));

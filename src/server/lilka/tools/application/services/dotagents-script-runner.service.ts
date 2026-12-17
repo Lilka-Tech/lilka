@@ -15,7 +15,7 @@ export type DotAgentsScriptInvocation = {
   files?: Record<string, string>;
   entrypoint?: string;
   args: unknown;
-  /** Full host DotAgentsContext; model/supportModel/decisions are bridged over authenticated local RPC. */
+  /** Full host DotAgentsContext; model/multimodal clients are bridged over authenticated local RPC. */
   dotAgentsContext?: DotAgentsContext<Record<string, unknown>>;
   /** Plain JSON fallback metadata when no full DotAgentsContext is supplied (isolated tests). */
   context?: Record<string, unknown>;
@@ -27,24 +27,32 @@ export type DotAgentsScriptInvocation = {
 };
 
 const DEFAULT_TIMEOUT_MS = 60_000;
-const MAX_TIMEOUT_MS = 300_000;
+const MAX_TIMEOUT_MS = 600_000;
 const DEFAULT_MAX_OUTPUT_BYTES = 1_048_576;
 const RUNNER_FILE = '__lilka_runner__.ts';
 const PRELOAD_FILE = '__lilka_preload__.ts';
 
+type ModelRpcTarget = 'model' | 'supportModel' | 'vision' | 'audioInput' | 'videoInput';
+
 type RpcRequestBody =
-  | { target: 'model' | 'supportModel'; method: 'generateText'; params: Record<string, unknown> }
-  | { target: 'model' | 'supportModel'; method: 'generateObject'; params: Record<string, unknown> }
-  | { target: 'decisions'; method: 'predicate' | 'choice' | 'score'; params: Record<string, unknown> };
+  | { target: ModelRpcTarget; method: 'generateText' | 'generateObject'; params: Record<string, unknown> }
+  | { target: 'decisions'; method: 'predicate' | 'choice' | 'score'; params: Record<string, unknown> }
+  | { target: 'embeddings'; method: 'embed'; params: { input: string | string[] } }
+  | { target: 'transcription'; method: 'transcribe'; params: Record<string, unknown> }
+  | { target: 'image'; method: 'generate'; params: Record<string, unknown> }
+  | { target: 'audio'; method: 'generateSpeech'; params: Record<string, unknown> }
+  | { target: 'video'; method: 'generate'; params: Record<string, unknown> };
 
 /**
  * Executes a DotAgents TypeScript tool (`defineTool(...)`) in an ephemeral Bun
  * subprocess with `@dotagents/sdk` and `@agents/*` resolution via `--preload`.
  *
- * Host capabilities (`ctx.model`, `ctx.supportModel`, `ctx.decisions`) are
- * bridged over a per-invocation authenticated 127.0.0.1 RPC server so secrets
- * never enter the subprocess environment while keeping the exact same typed
- * `DotAgentsContext` contract as in-process tools.
+ * Host model capabilities (`ctx.model`, `ctx.supportModel`, `ctx.decisions`,
+ * `ctx.embeddings`, `ctx.transcription`, `ctx.image`, `ctx.vision`, `ctx.audio`,
+ * `ctx.audioInput`, `ctx.video`, `ctx.videoInput`) are bridged over a
+ * per-invocation authenticated 127.0.0.1 RPC server so secrets never enter the
+ * subprocess environment while keeping the exact same typed `DotAgentsContext`
+ * contract as in-process tools.
  */
 @Injectable()
 export class DotAgentsScriptRunnerService {
@@ -78,19 +86,34 @@ export class DotAgentsScriptRunnerService {
       const runnerPath = join(tempRoot, RUNNER_FILE);
       await writeFile(runnerPath, runnerSource(targetModulePath, sdkEntrypoint), { encoding: 'utf8', mode: 0o600 });
 
+      const ctx = invocation.dotAgentsContext;
       const stdinPayload = {
         input: invocation.args ?? {},
-        context: invocation.dotAgentsContext
+        context: ctx
           ? {
-              actor: invocation.dotAgentsContext.actor,
-              workspace: invocation.dotAgentsContext.workspace,
-              session: invocation.dotAgentsContext.session,
-              hasSupportModel: Boolean(invocation.dotAgentsContext.supportModel),
-              hasDecisions: Boolean(invocation.dotAgentsContext.decisions),
-              modelMeta: { id: invocation.dotAgentsContext.model.id, provider: invocation.dotAgentsContext.model.provider },
-              supportModelMeta: invocation.dotAgentsContext.supportModel
-                ? { id: invocation.dotAgentsContext.supportModel.id, provider: invocation.dotAgentsContext.supportModel.provider }
-                : null,
+              actor: ctx.actor,
+              workspace: ctx.workspace,
+              session: ctx.session,
+              hasSupportModel: Boolean(ctx.supportModel),
+              hasDecisions: Boolean(ctx.decisions),
+              hasEmbeddings: Boolean(ctx.embeddings),
+              hasTranscription: Boolean(ctx.transcription),
+              hasImage: Boolean(ctx.image),
+              hasVision: Boolean(ctx.vision),
+              hasAudio: Boolean(ctx.audio),
+              hasAudioInput: Boolean(ctx.audioInput),
+              hasVideo: Boolean(ctx.video),
+              hasVideoInput: Boolean(ctx.videoInput),
+              modelMeta: { id: ctx.model.id, provider: ctx.model.provider },
+              supportModelMeta: ctx.supportModel ? { id: ctx.supportModel.id, provider: ctx.supportModel.provider } : null,
+              embeddingsMeta: ctx.embeddings ? { backend: ctx.embeddings.backend, model: ctx.embeddings.model } : null,
+              transcriptionMeta: ctx.transcription ? { id: ctx.transcription.id, provider: ctx.transcription.provider } : null,
+              imageMeta: ctx.image ? { id: ctx.image.id, provider: ctx.image.provider } : null,
+              visionMeta: ctx.vision ? { id: ctx.vision.id, provider: ctx.vision.provider } : null,
+              audioMeta: ctx.audio ? { id: ctx.audio.id, provider: ctx.audio.provider } : null,
+              audioInputMeta: ctx.audioInput ? { id: ctx.audioInput.id, provider: ctx.audioInput.provider } : null,
+              videoMeta: ctx.video ? { id: ctx.video.id, provider: ctx.video.provider } : null,
+              videoInputMeta: ctx.videoInput ? { id: ctx.videoInput.id, provider: ctx.videoInput.provider } : null,
             }
           : (invocation.context ?? {}),
         rpc: rpc ? { url: rpc.url, token: rpc.token } : null,
@@ -136,48 +159,89 @@ export class DotAgentsScriptRunnerService {
   }
 
   private async handleRpc(ctx: DotAgentsContext<Record<string, unknown>>, body: RpcRequestBody, abortSignal?: AbortSignal): Promise<unknown> {
-    if (body.target === 'model' || body.target === 'supportModel') {
-      const client = body.target === 'model' ? ctx.model : ctx.supportModel;
-      if (!client) throw new Error(`DOTAGENTS_RPC_${body.target.toUpperCase()}_UNAVAILABLE`);
-      if (body.method === 'generateText') {
-        return client.generateText({ ...body.params, signal: abortSignal } as Parameters<typeof client.generateText>[0]);
-      }
-      if (body.method === 'generateObject') {
-        // Subprocess validates the returned JSON with its local Zod schema; host asks for JSON text.
-        const schemaHint = typeof body.params.jsonSchema === 'object' ? JSON.stringify(body.params.jsonSchema) : '{}';
-        const system = [
-          typeof body.params.system === 'string' ? body.params.system : '',
-          `Return ONLY valid JSON matching this JSON Schema (no markdown fences): ${schemaHint}`,
-        ]
-          .filter(Boolean)
-          .join('\n\n');
-        const textResult = await client.generateText({
-          ...body.params,
-          system,
-          signal: abortSignal,
-        } as Parameters<typeof client.generateText>[0]);
-        const cleaned = textResult.text
-          .trim()
-          .replace(/^```(?:json)?\s*/i, '')
-          .replace(/\s*```$/, '');
-        return {
-          object: JSON.parse(cleaned),
-          finishReason: textResult.finishReason,
-          usage: textResult.usage,
-        };
-      }
+    if (body.target === 'model' || body.target === 'supportModel' || body.target === 'vision' || body.target === 'audioInput' || body.target === 'videoInput') {
+      return await this.handleLanguageModelRpc(ctx, body, abortSignal);
     }
     if (body.target === 'decisions') {
-      if (!ctx.decisions) throw new Error('DOTAGENTS_RPC_DECISIONS_UNAVAILABLE');
-      if (body.method === 'predicate') {
-        return ctx.decisions.predicate({ ...body.params, signal: abortSignal } as Parameters<typeof ctx.decisions.predicate>[0]);
-      }
-      if (body.method === 'choice') {
-        return ctx.decisions.choice({ ...body.params, signal: abortSignal } as Parameters<typeof ctx.decisions.choice>[0]);
-      }
-      if (body.method === 'score') {
-        return ctx.decisions.score({ ...body.params, signal: abortSignal } as Parameters<typeof ctx.decisions.score>[0]);
-      }
+      return await this.handleDecisionsRpc(ctx, body, abortSignal);
+    }
+    return await this.handleCapabilityRpc(ctx, body, abortSignal);
+  }
+
+  private async handleLanguageModelRpc(
+    ctx: DotAgentsContext<Record<string, unknown>>,
+    body: Extract<RpcRequestBody, { target: 'model' | 'supportModel' | 'vision' | 'audioInput' | 'videoInput' }>,
+    abortSignal?: AbortSignal,
+  ): Promise<unknown> {
+    const client = ctx[body.target];
+    if (!client) throw new Error(`DOTAGENTS_RPC_${body.target.toUpperCase()}_UNAVAILABLE`);
+    if (body.method === 'generateText') {
+      return await client.generateText({ ...body.params, signal: abortSignal } as Parameters<typeof client.generateText>[0]);
+    }
+    if (body.method === 'generateObject') {
+      const schemaHint = typeof body.params.jsonSchema === 'object' ? JSON.stringify(body.params.jsonSchema) : '{}';
+      const system = [
+        typeof body.params.system === 'string' ? body.params.system : '',
+        `Return ONLY valid JSON matching this JSON Schema (no markdown fences): ${schemaHint}`,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+      const textResult = await client.generateText({
+        ...body.params,
+        system,
+        signal: abortSignal,
+      } as Parameters<typeof client.generateText>[0]);
+      const cleaned = textResult.text
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, '');
+      return {
+        object: JSON.parse(cleaned),
+        finishReason: textResult.finishReason,
+        usage: textResult.usage,
+      };
+    }
+    throw new Error('DOTAGENTS_RPC_METHOD_UNSUPPORTED');
+  }
+
+  private async handleDecisionsRpc(
+    ctx: DotAgentsContext<Record<string, unknown>>,
+    body: Extract<RpcRequestBody, { target: 'decisions' }>,
+    abortSignal?: AbortSignal,
+  ): Promise<unknown> {
+    if (!ctx.decisions) throw new Error('DOTAGENTS_RPC_DECISIONS_UNAVAILABLE');
+    if (body.method === 'predicate') {
+      return await ctx.decisions.predicate({ ...body.params, signal: abortSignal } as Parameters<typeof ctx.decisions.predicate>[0]);
+    }
+    if (body.method === 'choice') {
+      return await ctx.decisions.choice({ ...body.params, signal: abortSignal } as Parameters<typeof ctx.decisions.choice>[0]);
+    }
+    if (body.method === 'score') {
+      return await ctx.decisions.score({ ...body.params, signal: abortSignal } as Parameters<typeof ctx.decisions.score>[0]);
+    }
+    throw new Error('DOTAGENTS_RPC_METHOD_UNSUPPORTED');
+  }
+
+  private async handleCapabilityRpc(ctx: DotAgentsContext<Record<string, unknown>>, body: RpcRequestBody, abortSignal?: AbortSignal): Promise<unknown> {
+    if (body.target === 'embeddings' && body.method === 'embed') {
+      if (!ctx.embeddings) throw new Error('DOTAGENTS_RPC_EMBEDDINGS_UNAVAILABLE');
+      return await ctx.embeddings.embed(body.params.input, { signal: abortSignal });
+    }
+    if (body.target === 'transcription' && body.method === 'transcribe') {
+      if (!ctx.transcription) throw new Error('DOTAGENTS_RPC_TRANSCRIPTION_UNAVAILABLE');
+      return await ctx.transcription.transcribe({ ...body.params, signal: abortSignal } as Parameters<typeof ctx.transcription.transcribe>[0]);
+    }
+    if (body.target === 'image' && body.method === 'generate') {
+      if (!ctx.image) throw new Error('DOTAGENTS_RPC_IMAGE_UNAVAILABLE');
+      return await ctx.image.generate({ ...body.params, signal: abortSignal } as Parameters<typeof ctx.image.generate>[0]);
+    }
+    if (body.target === 'audio' && body.method === 'generateSpeech') {
+      if (!ctx.audio) throw new Error('DOTAGENTS_RPC_AUDIO_UNAVAILABLE');
+      return await ctx.audio.generateSpeech({ ...body.params, signal: abortSignal } as Parameters<typeof ctx.audio.generateSpeech>[0]);
+    }
+    if (body.target === 'video' && body.method === 'generate') {
+      if (!ctx.video) throw new Error('DOTAGENTS_RPC_VIDEO_UNAVAILABLE');
+      return await ctx.video.generate({ ...body.params, signal: abortSignal } as Parameters<typeof ctx.video.generate>[0]);
     }
     throw new Error('DOTAGENTS_RPC_METHOD_UNSUPPORTED');
   }
@@ -313,7 +377,7 @@ async function callRpc(target: string, method: string, params: Record<string, un
   return data.result;
 }
 
-function makeModelProxy(target: 'model' | 'supportModel', meta: { id: string; provider: string }) {
+function makeModelProxy(target: 'model' | 'supportModel' | 'vision' | 'audioInput' | 'videoInput', meta: { id: string; provider: string }) {
   return {
     id: meta.id,
     provider: meta.provider,
@@ -335,6 +399,46 @@ function makeDecisionsProxy() {
   };
 }
 
+function makeEmbeddingsProxy(meta: { backend: 'ollama' | 'openai-compatible'; model: string }) {
+  return {
+    backend: meta.backend,
+    model: meta.model,
+    embed: (input: string | readonly string[]) => callRpc('embeddings', 'embed', { input }),
+  };
+}
+
+function makeTranscriptionProxy(meta: { id: string; provider: string }) {
+  return {
+    id: meta.id,
+    provider: meta.provider,
+    transcribe: (req: Record<string, unknown>) => callRpc('transcription', 'transcribe', req),
+  };
+}
+
+function makeImageProxy(meta: { id: string; provider: string }) {
+  return {
+    id: meta.id,
+    provider: meta.provider,
+    generate: (req: Record<string, unknown>) => callRpc('image', 'generate', req),
+  };
+}
+
+function makeAudioProxy(meta: { id: string; provider: string }) {
+  return {
+    id: meta.id,
+    provider: meta.provider,
+    generateSpeech: (req: Record<string, unknown>) => callRpc('audio', 'generateSpeech', req),
+  };
+}
+
+function makeVideoProxy(meta: { id: string; provider: string }) {
+  return {
+    id: meta.id,
+    provider: meta.provider,
+    generate: (req: Record<string, unknown>) => callRpc('video', 'generate', req),
+  };
+}
+
 const rawCtx = payload.context ?? {};
 const logger = {
   debug: (m: string) => console.error('[debug]', m),
@@ -348,6 +452,14 @@ const ctx = payload.rpc && rawCtx.modelMeta
       model: makeModelProxy('model', rawCtx.modelMeta),
       ...(rawCtx.hasSupportModel && rawCtx.supportModelMeta ? { supportModel: makeModelProxy('supportModel', rawCtx.supportModelMeta) } : {}),
       ...(rawCtx.hasDecisions ? { decisions: makeDecisionsProxy() } : {}),
+      ...(rawCtx.hasEmbeddings && rawCtx.embeddingsMeta ? { embeddings: makeEmbeddingsProxy(rawCtx.embeddingsMeta) } : {}),
+      ...(rawCtx.hasTranscription && rawCtx.transcriptionMeta ? { transcription: makeTranscriptionProxy(rawCtx.transcriptionMeta) } : {}),
+      ...(rawCtx.hasImage && rawCtx.imageMeta ? { image: makeImageProxy(rawCtx.imageMeta) } : {}),
+      ...(rawCtx.hasVision && rawCtx.visionMeta ? { vision: makeModelProxy('vision', rawCtx.visionMeta) } : {}),
+      ...(rawCtx.hasAudio && rawCtx.audioMeta ? { audio: makeAudioProxy(rawCtx.audioMeta) } : {}),
+      ...(rawCtx.hasAudioInput && rawCtx.audioInputMeta ? { audioInput: makeModelProxy('audioInput', rawCtx.audioInputMeta) } : {}),
+      ...(rawCtx.hasVideo && rawCtx.videoMeta ? { video: makeVideoProxy(rawCtx.videoMeta) } : {}),
+      ...(rawCtx.hasVideoInput && rawCtx.videoInputMeta ? { videoInput: makeModelProxy('videoInput', rawCtx.videoInputMeta) } : {}),
       actor: rawCtx.actor,
       workspace: rawCtx.workspace,
       session: rawCtx.session,

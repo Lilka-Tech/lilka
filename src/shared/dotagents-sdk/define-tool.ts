@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { DotAgentsContext } from './context.types';
+import type { DotAgentsContext, DotAgentsModelsConfig } from './context.types';
 import type { DotAgentsHostCapabilityName, PickHostCapabilities } from './host-capabilities.types';
 
 export const DOTAGENTS_TOOL_BRAND = 'dotagents.tool.v1' as const;
@@ -27,6 +27,7 @@ export interface DotAgentsToolSpec<
   readonly maxOutputBytes?: number;
   readonly env?: readonly string[];
   readonly capabilities?: TCaps;
+  readonly models?: DotAgentsModelsConfig;
   readonly input: TInputSchema;
   readonly output?: z.ZodType<TOutput>;
   execute(input: z.infer<TInputSchema>, ctx: DotAgentsContext<PickHostCapabilities<TCaps>>): DotAgentsToolExecuteResult<TOutput>;
@@ -52,6 +53,7 @@ export interface DotAgentsToolExtendOverrides<
   readonly maxOutputBytes?: number;
   readonly env?: readonly string[];
   readonly capabilities?: TCaps;
+  readonly models?: DotAgentsModelsConfig;
   execute?: (
     input: z.infer<TInputSchema>,
     ctx: DotAgentsContext<PickHostCapabilities<TCaps>>,
@@ -79,6 +81,7 @@ export interface DefinedTool<
   readonly maxOutputBytes?: number;
   readonly env: readonly string[];
   readonly capabilities: TCaps;
+  readonly models?: DotAgentsModelsConfig;
   readonly input: TInputSchema;
   readonly output?: z.ZodType<TOutput>;
   readonly execute: (input: z.infer<TInputSchema>, ctx: DotAgentsContext<PickHostCapabilities<TCaps>>) => DotAgentsToolExecuteResult<TOutput>;
@@ -98,6 +101,7 @@ export interface DotAgentsToolPackSpec {
   readonly version?: string;
   readonly icon?: string;
   readonly tags?: readonly string[];
+  readonly models?: DotAgentsModelsConfig;
   readonly tools: readonly AnyDefinedTool[];
 }
 
@@ -108,6 +112,7 @@ export interface DefinedToolPack {
   readonly version: string;
   readonly icon: string;
   readonly tags: readonly string[];
+  readonly models?: DotAgentsModelsConfig;
   readonly tools: readonly AnyDefinedTool[];
 }
 
@@ -147,6 +152,7 @@ function buildDefinedTool<TInputSchema extends z.ZodType, TOutput, TCaps extends
     maxOutputBytes: spec.maxOutputBytes,
     env: [...(spec.env ?? [])],
     capabilities,
+    ...(spec.models ? { models: { ...spec.models } } : {}),
     input: spec.input,
     output: spec.output,
     execute: spec.execute,
@@ -173,6 +179,7 @@ function buildDefinedTool<TInputSchema extends z.ZodType, TOutput, TCaps extends
         maxOutputBytes: overrides.maxOutputBytes ?? tool.maxOutputBytes,
         env: overrides.env ?? tool.env,
         capabilities: nextCaps,
+        models: overrides.models ?? tool.models,
         input: tool.input,
         output: tool.output as unknown as z.ZodType<TNextOutput> | undefined,
         toModelOutput: (overrides.toModelOutput ?? tool.toModelOutput) as
@@ -213,6 +220,7 @@ export function defineToolPack(spec: DotAgentsToolPackSpec): DefinedToolPack {
     version: spec.version ?? '1.0.0',
     icon: spec.icon ?? 'wrench',
     tags: [...(spec.tags ?? [])],
+    ...(spec.models ? { models: { ...spec.models } } : {}),
     tools: [...spec.tools],
   });
 }

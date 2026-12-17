@@ -202,6 +202,9 @@ const __lilkaRuntimeDirectory = __lilkaDirname(__lilkaRuntimeFilename);
     chmodSync(path.join(outputRoot, 'native/memory-sandbox'), 0o755);
   }
   copyCopilotRuntime();
+  // Bundle the official read-only marketplace catalog & free packages (~284 KB)
+  // so installed apps keep working offline or during GitHub API rate-limits.
+  copy('src/assets/marketplace', 'marketplace');
   // PDF.js resolves its fake worker relative to the bundled server entrypoint.
   copy('node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', 'server/pdf.worker.mjs');
 

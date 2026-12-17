@@ -115,6 +115,28 @@ export const CloneAllGlobalToolsResponseSchema = z.object({
   files: z.number().int().nonnegative(),
 });
 
+export const DotAgentsToolModelsConfigSchema = z.object({
+  model: z.string().trim().max(200).nullable().optional(),
+  support: z.string().trim().max(200).nullable().optional(),
+  decisions: z.string().trim().max(200).nullable().optional(),
+  embeddings: z.string().trim().max(200).nullable().optional(),
+  transcription: z.string().trim().max(200).nullable().optional(),
+  image: z.string().trim().max(200).nullable().optional(),
+  vision: z.string().trim().max(200).nullable().optional(),
+  audio: z.string().trim().max(200).nullable().optional(),
+  audioInput: z.string().trim().max(200).nullable().optional(),
+  video: z.string().trim().max(200).nullable().optional(),
+  videoInput: z.string().trim().max(200).nullable().optional(),
+});
+
+export const UpdateDotAgentsToolModelsInputSchema = z.object({
+  scope: DotAgentsToolScopeSchema,
+  projectId: DotAgentsProjectRefSchema,
+  packSlug: z.string().min(1).max(96),
+  toolSlug: z.string().min(1).max(96).nullable().optional(),
+  models: DotAgentsToolModelsConfigSchema,
+});
+
 export const DotAgentsSdkTypesResponseSchema = z.object({
   files: z.array(z.object({ path: z.string(), content: z.string() })),
   globalTools: z.array(z.object({ alias: z.string(), packSlug: z.string(), slug: z.string() })),
@@ -130,4 +152,5 @@ export type DeleteScopedToolInput = z.infer<typeof DeleteScopedToolInputSchema>;
 export type DeleteToolPackInput = z.infer<typeof DeleteToolPackInputSchema>;
 export type InstallOfficialPackInput = z.infer<typeof InstallOfficialPackInputSchema>;
 export type UninstallToolPackInput = z.infer<typeof UninstallToolPackInputSchema>;
+export type UpdateDotAgentsToolModelsInput = z.infer<typeof UpdateDotAgentsToolModelsInputSchema>;
 export type CloneAllGlobalToolsInput = z.infer<typeof CloneAllGlobalToolsInputSchema>;

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import {
   createAdvisorRunBudget,
+  intersectAdvisorPolicies,
   narrowAdvisorCapabilities,
   narrowAdvisorContext,
   reserveAdvisorCall,
@@ -121,5 +122,27 @@ describe('COMP-05/06/16 explicit auxiliary boundaries', () => {
       expect(hasSuccessfulAdvisorTransfer({ steps: [{ toolCalls: [call], toolResults: [{ ...result, output }] }] })).toBe(false);
     }
     expect(hasSuccessfulAdvisorTransfer({ steps: [{ toolCalls: [call], toolResults: [{ ...result, toolCallId: 'wrong' }] }] })).toBe(false);
+  });
+
+  test('pure System 1 choice advisors may receive strictly intersected readOnlyMcpNames while generative advisors never do', () => {
+    const datadog = { kind: 'mcp', mcpId: 'mcp-dd', mcp: { name: 'datadog' } };
+    const github = { kind: 'mcp', mcpId: 'mcp-gh', mcp: { name: 'github' } };
+    const policy = resolveAdvisorPolicy({ permissions: { toolNames: [], readOnlyMcpNames: ['datadog', 'github'] } });
+
+    // Caller only has datadog; child has datadog + github -> intersection grants ONLY datadog for choice advisors.
+    const child = { toolPermissions: [datadog, github] as never, skills: [] };
+    const caller = { toolPermissions: [datadog] as never, skills: [] };
+
+    // Generative advisor (allowReadOnlyMcps omitted/false) MUST NOT receive MCPs.
+    expect(narrowAdvisorCapabilities(child, caller, policy).toolPermissions).toEqual([]);
+
+    // Choice advisor (allowReadOnlyMcps: true) receives ONLY intersected allowlisted read-only MCPs.
+    const choiceNarrowed = narrowAdvisorCapabilities(child, caller, policy, { allowReadOnlyMcps: true });
+    expect(choiceNarrowed.toolPermissions).toEqual([datadog] as never);
+
+    // Ancestor policy intersection cannot widen readOnlyMcpNames.
+    const parentPolicy = resolveAdvisorPolicy({ permissions: { toolNames: [], readOnlyMcpNames: ['datadog'] } });
+    const intersected = intersectAdvisorPolicies(policy, parentPolicy);
+    expect(intersected.permissions.readOnlyMcpNames).toEqual(['datadog']);
   });
 });

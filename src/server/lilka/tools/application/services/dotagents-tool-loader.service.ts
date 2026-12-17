@@ -10,12 +10,13 @@ import {
 } from '@/server/shared/dotagents';
 import { isAsyncGeneratorFunction } from '@/server/shared/helpers/async-iterable.helper';
 import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
-import { type AnyDefinedTool, type DotAgentsContext, isDefinedTool, isDefinedToolPack } from '@/shared/dotagents-sdk';
+import { type AnyDefinedTool, type DotAgentsContext, type DotAgentsModelsConfig, isDefinedTool, isDefinedToolPack } from '@/shared/dotagents-sdk';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
 import type { ToolDefinition, ToolExecutionScope } from '../../domain/types/tool.types';
 import { DotAgentsCapabilityService } from './dotagents-capability.service';
 import { DotAgentsScriptRunnerService } from './dotagents-script-runner.service';
-import { DotAgentsToolFilesService, type ScopedDotAgentsTool } from './dotagents-tool-files.service';
+import { DotAgentsToolFilesService, type ScopedDotAgentsTool, type ScopedDotAgentsToolPack } from './dotagents-tool-files.service';
+import { TranscriptionService, type WhisperModel } from './transcription.service';
 
 /**
  * Registers TS-first DotAgents tools (`defineTool(...)` / `defineToolPack(...)`)
@@ -37,6 +38,7 @@ export class DotAgentsToolLoaderService {
     @Optional() private readonly contextFactory?: DotAgentsRuntimeContextFactory,
     @Optional() private readonly sdkSync?: DotAgentsSdkSyncService,
     @Optional() private readonly remoteGitBranches?: RemoteGitBranchService,
+    @Optional() private readonly transcriptionService?: TranscriptionService,
   ) {}
 
   async loadUserScriptTools(): Promise<{ loaded: string[]; skipped: string[] }> {
@@ -50,8 +52,9 @@ export class DotAgentsToolLoaderService {
       return { tools: [], packs: [] };
     });
 
+    const packModelsBySlug = indexPackModels(catalog.packs);
     for (const item of catalog.tools) {
-      const definition = await this.toToolDefinition(item);
+      const definition = await this.toToolDefinition(item, packModelsBySlug.get(item.packSlug));
       if (!definition || this.registry.get(definition.name)) {
         skipped.push(definition?.name ?? item.slug);
         continue;
@@ -75,14 +78,15 @@ export class DotAgentsToolLoaderService {
       return { tools: [], packs: [] };
     });
 
+    const packModelsBySlug = indexPackModels(project.packs);
     for (const item of project.tools) {
-      const definition = await this.toToolDefinition(item);
+      const definition = await this.toToolDefinition(item, packModelsBySlug.get(item.packSlug));
       if (definition) map.set(definition.name, definition);
     }
     return map;
   }
 
-  private async toToolDefinition(item: ScopedDotAgentsTool): Promise<ToolDefinition | null> {
+  private async toToolDefinition(item: ScopedDotAgentsTool, packModels?: DotAgentsModelsConfig | null): Promise<ToolDefinition | null> {
     if (item.definition?.trusted === false) {
       this.logger.warn(`Skipping untrusted project DotAgents tool ${item.relativePath} until project harness is trusted`);
       return null;
@@ -113,13 +117,19 @@ export class DotAgentsToolLoaderService {
       ...(tool.toModelOutput ? { toModelOutput: tool.toModelOutput as NonNullable<ToolDefinition['toModelOutput']> } : {}),
     };
 
+    const mergedModels = mergeDotAgentsModels(packModels, tool.models);
     if (tool.runtime === 'in-process') {
-      return this.wrapInProcess(base, tool, item);
+      return this.wrapInProcess(base, tool, item, mergedModels);
     }
-    return this.wrapSandbox(base, tool, item);
+    return this.wrapSandbox(base, tool, item, mergedModels);
   }
 
-  private wrapInProcess(base: Omit<ToolDefinition, 'execute'>, tool: AnyDefinedTool, item: ScopedDotAgentsTool): ToolDefinition {
+  private wrapInProcess(
+    base: Omit<ToolDefinition, 'execute'>,
+    tool: AnyDefinedTool,
+    item: ScopedDotAgentsTool,
+    mergedModels: DotAgentsModelsConfig | null,
+  ): ToolDefinition {
     const capabilities =
       item.scope === 'project' && item.linkKind !== 'reexport'
         ? tool.capabilities.filter((cap) => !PRIVILEGED_PROJECT_TOOL_CAPABILITIES.has(cap))
@@ -128,7 +138,7 @@ export class DotAgentsToolLoaderService {
     const execute = (args: unknown, optionsOrSignal?: unknown, scope?: ToolExecutionScope) => {
       const { abortSignal, toolCallId } = normalizeCallOptions(optionsOrSignal);
       const parsedArgs = tool.input.parse(args ?? {});
-      const ctxPromise = this.buildContext(item, capabilities, scope, abortSignal, toolCallId);
+      const ctxPromise = this.buildContext(item, capabilities, scope, mergedModels, abortSignal, toolCallId);
       if (streaming) {
         const generator = tool.execute as unknown as (input: unknown, ctx: unknown) => AsyncGenerator<unknown>;
         return (async function* () {
@@ -144,13 +154,18 @@ export class DotAgentsToolLoaderService {
     };
   }
 
-  private wrapSandbox(base: Omit<ToolDefinition, 'execute'>, tool: AnyDefinedTool, item: ScopedDotAgentsTool): ToolDefinition {
+  private wrapSandbox(
+    base: Omit<ToolDefinition, 'execute'>,
+    tool: AnyDefinedTool,
+    item: ScopedDotAgentsTool,
+    mergedModels: DotAgentsModelsConfig | null,
+  ): ToolDefinition {
     return {
       ...base,
       execute: async (args, optionsOrSignal, scope) => {
         const { abortSignal, toolCallId } = normalizeCallOptions(optionsOrSignal);
         const parsedArgs = tool.input.parse(args ?? {});
-        const dotAgentsContext = await this.buildContext(item, [], scope, abortSignal, toolCallId);
+        const dotAgentsContext = await this.buildContext(item, [], scope, mergedModels, abortSignal, toolCallId);
         return this.runner.execute({
           modulePath: item.absolutePath,
           args: parsedArgs,
@@ -168,6 +183,7 @@ export class DotAgentsToolLoaderService {
     item: ScopedDotAgentsTool,
     capabilities: string[],
     scope: ToolExecutionScope | undefined,
+    mergedModels: DotAgentsModelsConfig | null,
     abortSignal?: AbortSignal,
     toolCallId?: string,
   ): Promise<DotAgentsContext<Record<string, unknown>>> {
@@ -235,6 +251,20 @@ export class DotAgentsToolLoaderService {
       signal: abortSignal,
       activeModel: scope?.activeModel ?? null,
       supportModel: scope?.supportModel ?? null,
+      models: mergedModels,
+      ...(() => {
+        const localTranscription = this.transcriptionService;
+        if (!localTranscription) return {};
+        return {
+          runLocalWhisper: async (req: { path: string; model: string; language?: string }) =>
+            await localTranscription.transcribeAudio({
+              path: req.path,
+              model: req.model as WhisperModel,
+              language: req.language,
+              projectRoot: projectRoot ?? undefined,
+            }),
+        };
+      })(),
       actor,
       host,
     });
@@ -248,6 +278,25 @@ export class DotAgentsToolLoaderService {
     if (scope?.workspacePath?.trim()) return scope.workspacePath.trim();
     return this.files.projectWorkspaceRoot(scope?.projectId ?? null);
   }
+}
+
+function indexPackModels(packs: readonly ScopedDotAgentsToolPack[]): Map<string, DotAgentsModelsConfig> {
+  const map = new Map<string, DotAgentsModelsConfig>();
+  for (const pack of packs) {
+    const models = pack.definition?.models;
+    if (models && typeof models === 'object' && !Array.isArray(models)) {
+      map.set(pack.slug, models as DotAgentsModelsConfig);
+    }
+  }
+  return map;
+}
+
+function mergeDotAgentsModels(packModels?: DotAgentsModelsConfig | null, toolModels?: DotAgentsModelsConfig | null): DotAgentsModelsConfig | null {
+  if (!packModels && !toolModels) return null;
+  return {
+    ...(packModels ?? {}),
+    ...(toolModels ?? {}),
+  };
 }
 
 function normalizeCallOptions(value: unknown): { abortSignal?: AbortSignal; toolCallId?: string } {

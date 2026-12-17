@@ -66,6 +66,50 @@
   color: var(--lk-fg-1);
 }
 
+.directionBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.directionPills {
+  display: inline-flex;
+  gap: 4px;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 3px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-bg-2);
+}
+
+.directionPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--lk-r-xs);
+  background: transparent;
+  color: var(--lk-fg-2);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.directionPill:hover {
+  color: var(--lk-fg-1);
+}
+
+.directionPillActive {
+  background: var(--lk-bg-1);
+  border-color: var(--lk-border);
+  color: var(--lk-fg-1);
+  font-weight: 600;
+}
+
 .categoryHint {
   padding: 10px 12px;
   border: 1px solid var(--lk-border);
@@ -80,7 +124,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   align-items: end;
-  gap: 8px;
+  gap: 10px;
   padding: 12px;
   border: 1px solid var(--lk-border);
   border-radius: var(--lk-r-sm);
@@ -98,6 +142,38 @@
 .fieldLabelText {
   font-size: 11px;
   color: var(--lk-fg-3);
+  font-weight: 600;
+}
+
+.modalityGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.modalityChecks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.modalityToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-bg-1);
+  font-size: 12px;
+  color: var(--lk-fg-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+.modalityToggleActive {
+  border-color: var(--lk-accent);
+  color: var(--lk-fg-1);
   font-weight: 600;
 }
 

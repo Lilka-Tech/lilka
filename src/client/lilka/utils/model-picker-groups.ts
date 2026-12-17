@@ -1,11 +1,14 @@
 import { providerDisplayName } from '@/client/lilka/features/console/modelPresentation';
 import { UI_LOCALE } from '@/client/lilka/i18n';
 import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
+import { modelHasCapability } from '@/shared/models/model-capabilities';
 
 export type ModelPickerItem = {
   id: string;
   name: string;
-  interactionKind?: 'generative' | 'choice' | 'embedding' | 'transcription' | string | null;
+  interactionKind?: 'generative' | 'choice' | 'embedding' | 'transcription' | 'media' | string | null;
+  inputModalities?: string[] | null;
+  outputModalities?: string[] | null;
   provider?: { name?: string | null } | null;
 };
 
@@ -31,7 +34,7 @@ export function groupModelsForPicker(
   const exclude = options.excludeIds ?? new Set<string>();
   const filtered = models.filter((model) => {
     if (exclude.has(model.id)) return false;
-    if (model.interactionKind === 'embedding' || model.interactionKind === 'transcription') return false;
+    if (!modelHasCapability(model, 'text_generation') && !modelHasCapability(model, 'decisions')) return false;
     if (isLilkaFreeModel(model) && !options.lilkaFreeConfigured) return false;
     if (options.filter && !options.filter(model)) return false;
     if (!query) return true;

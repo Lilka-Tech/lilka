@@ -1,4 +1,4 @@
-import type { DotAgentsContext } from './context.types';
+import type { DotAgentsContext, DotAgentsModelsConfig } from './context.types';
 import type { DotAgentsHostCapabilityName, PickHostCapabilities } from './host-capabilities.types';
 
 // biome-ignore-start lint/style/useNamingConvention: Hook event names use the canonical DotAgents snake_case catalog.
@@ -180,16 +180,7 @@ export interface DotAgentsHookMatch<TEvent extends DotAgentsHookEventName> {
   readonly toolName?: TEvent extends 'tool_calling_before' | 'tool_calling_after' | 'tool_calling_error' ? string | readonly string[] : never;
 }
 
-export interface DotAgentsHookModelsConfig {
-  /** Override for `ctx.model` (Console model id or `provider/model`). Omit or `'inherit'` to use the executing agent's model. */
-  readonly model?: string | null;
-  /** Override for `ctx.supportModel` (Console model id, `provider/model`, `'default'`, or `'disabled'`). */
-  readonly support?: string | null;
-  /** Override for `ctx.decisions` (`'default'`, `'disabled'`, or custom Decisions model name). */
-  readonly decisions?: string | null;
-  /** Override for `ctx.embeddings` (`'default'`, `'disabled'`, or custom embedding model name). */
-  readonly embeddings?: string | null;
-}
+export type DotAgentsHookModelsConfig = DotAgentsModelsConfig;
 
 export interface DotAgentsHookSpec<TEvent extends DotAgentsHookEventName, TCaps extends readonly DotAgentsHostCapabilityName[] = readonly []> {
   readonly name: string;

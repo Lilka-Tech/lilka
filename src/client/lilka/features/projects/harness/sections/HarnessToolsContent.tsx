@@ -11,6 +11,7 @@ import { Stack } from '@/client/lilka/components/ui/layout';
 import { encodeDotAgentsPackId, encodeDotAgentsToolId } from '@/client/lilka/features/workshop/editors/tools/dotagentsToolId';
 import { ToolEditorShell } from '@/client/lilka/features/workshop/editors/tools/ToolEditorShell';
 import { ToolPackEditorShell } from '@/client/lilka/features/workshop/editors/tools/ToolPackEditorShell';
+import { DOTAGENTS_TOOL_TEMPLATES, type DotAgentsToolTemplateId } from '@/client/lilka/features/workshop/editors/tools/tool-templates';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
@@ -32,6 +33,9 @@ export function HarnessToolsContent({
   const [localSection, setLocalSection] = useState<string>('overview');
   const [scopeFilter, setScopeFilter] = useState<'all' | 'user' | 'project'>('all');
   const [search, setSearch] = useState('');
+  const [showTemplateBar, setShowTemplateBar] = useState(false);
+  const [templateId, setTemplateId] = useState<DotAgentsToolTemplateId>('decisions');
+  const [templateSlug, setTemplateSlug] = useState('');
 
   // Support both route param (`/resources/tools/:id/:section`) and legacy `?tool=` query param
   const selectedId = resourceId ?? params.get('tool');
@@ -107,6 +111,37 @@ export function HarnessToolsContent({
     },
     onError: (error) => toast.showError(error.message),
   });
+
+  const saveDotAgentsTool = trpc.toolRouter.saveToolSource.useMutation({
+    onSuccess: (saved) => {
+      void utils.toolRouter.listScopedTools.invalidate();
+      void utils.toolRouter.listProjectTools.invalidate();
+      void utils.toolRouter.queryTools.invalidate();
+      void utils.toolRouter.queryCapabilityCatalog.invalidate();
+      setShowTemplateBar(false);
+      setTemplateSlug('');
+      selectResource(encodeDotAgentsToolId(saved.scope, saved.packSlug, saved.slug), 'overview');
+      toast.showSuccess(uiText('tools.templates.createdToast', { value0: `${saved.packSlug}/${saved.slug}` }));
+    },
+    onError: (error) => toast.showError(error.message),
+  });
+
+  const handleCreateFromTemplate = () => {
+    const spec = DOTAGENTS_TOOL_TEMPLATES.find((item) => item.id === templateId) ?? DOTAGENTS_TOOL_TEMPLATES[0];
+    const cleanSlug = (templateSlug.trim() || `${spec.defaultSlug}_${crypto.randomUUID().slice(0, 4)}`)
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    if (!cleanSlug) return;
+    const scope = projectId ? ('project' as const) : ('user' as const);
+    saveDotAgentsTool.mutate({
+      scope,
+      projectId: scope === 'project' ? projectId : null,
+      packSlug: spec.defaultPack,
+      slug: cleanSlug,
+      source: spec.buildSource(cleanSlug, spec.defaultPack),
+    });
+  };
 
   const handleCreateTool = () => {
     if (!projectId || saveTool.isPending) return;
@@ -304,51 +339,49 @@ export function HarnessToolsContent({
       ]}
     />
   ) : (
-    <>
-      {groupedByPack.map((bucket) => {
-        const packId = encodeDotAgentsPackId(bucket.scope, bucket.slug);
-        return (
-          <Stack key={bucket.key} gap={2} style={{ marginBottom: 6 }}>
-            <EditorialListItem
-              active={selectedId === packId}
-              title={bucket.title}
-              meta={`${bucket.tools.length} tools · .agents/tools/${bucket.slug}/`}
-              right={<Chip tone={bucket.scope === 'project' ? 'ok' : 'accent'}>{bucket.scope === 'project' ? './.agents' : '~/.agents (Ref)'}</Chip>}
-              onClick={() => selectResource(packId, 'overview')}
-            />
-            <div style={{ paddingLeft: 10, display: 'flex', flexDirection: 'column', gap: 2 }}>
-              {bucket.tools.map((tool) => {
-                const def = tool.definition as Record<string, unknown>;
-                const id = encodeDotAgentsToolId(tool.scope, tool.packSlug, tool.slug);
-                const enabled = def.enabled !== false;
-                const metaParts = [
-                  String(def.kind ?? def.runtime ?? 'builtin'),
-                  tool.overridesGlobal ? 'override' : null,
-                  tool.overriddenByProject ? 'sobrescrita' : null,
-                  !enabled ? 'desabilitada' : null,
-                ].filter(Boolean);
-                return (
-                  <EditorialListItem
-                    key={id}
-                    active={selectedId === id}
-                    title={String(def.display_name ?? def.name ?? tool.slug)}
-                    meta={metaParts.join(' · ')}
-                    right={
-                      !enabled ? (
-                        <Chip tone="run">{uiText('common.off')}</Chip>
-                      ) : tool.overridesGlobal ? (
-                        <Chip tone="accent">{uiText('common.override')}</Chip>
-                      ) : undefined
-                    }
-                    onClick={() => selectResource(id, 'overview')}
-                  />
-                );
-              })}
-            </div>
-          </Stack>
-        );
-      })}
-    </>
+    groupedByPack.map((bucket) => {
+      const packId = encodeDotAgentsPackId(bucket.scope, bucket.slug);
+      return (
+        <Stack key={bucket.key} gap={2} style={{ marginBottom: 6 }}>
+          <EditorialListItem
+            active={selectedId === packId}
+            title={bucket.title}
+            meta={`${bucket.tools.length} tools · .agents/tools/${bucket.slug}/`}
+            right={<Chip tone={bucket.scope === 'project' ? 'ok' : 'accent'}>{bucket.scope === 'project' ? './.agents' : '~/.agents (Ref)'}</Chip>}
+            onClick={() => selectResource(packId, 'overview')}
+          />
+          <div style={{ paddingLeft: 10, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {bucket.tools.map((tool) => {
+              const def = tool.definition as Record<string, unknown>;
+              const id = encodeDotAgentsToolId(tool.scope, tool.packSlug, tool.slug);
+              const enabled = def.enabled !== false;
+              const metaParts = [
+                String(def.kind ?? def.runtime ?? 'builtin'),
+                tool.overridesGlobal ? 'override' : null,
+                tool.overriddenByProject ? 'sobrescrita' : null,
+                !enabled ? 'desabilitada' : null,
+              ].filter(Boolean);
+              return (
+                <EditorialListItem
+                  key={id}
+                  active={selectedId === id}
+                  title={String(def.display_name ?? def.name ?? tool.slug)}
+                  meta={metaParts.join(' · ')}
+                  right={
+                    !enabled ? (
+                      <Chip tone="run">{uiText('common.off')}</Chip>
+                    ) : tool.overridesGlobal ? (
+                      <Chip tone="accent">{uiText('common.override')}</Chip>
+                    ) : undefined
+                  }
+                  onClick={() => selectResource(id, 'overview')}
+                />
+              );
+            })}
+          </div>
+        </Stack>
+      );
+    })
   );
 
   const detailContent = selectedId ? (
@@ -428,6 +461,16 @@ export function HarnessToolsContent({
           </Button>
           <Button
             size="sm"
+            variant={showTemplateBar ? 'primary' : 'ghost'}
+            iconOnly
+            onClick={() => setShowTemplateBar((prev) => !prev)}
+            aria-label={uiText('tools.templates.newTsToolAria')}
+            title={uiText('tools.templates.newTsToolAria')}
+          >
+            <Icon name="Sparkles" size="sm" />
+          </Button>
+          <Button
+            size="sm"
             variant="ghost"
             iconOnly
             onClick={handleCreatePack}
@@ -455,15 +498,42 @@ export function HarnessToolsContent({
       searchPlaceholder={uiText('harness.tools.searchPlaceholder')}
       searchAriaLabel={uiText('harness.tools.searchLabel')}
       filterSlot={
-        <FormSelect
-          aria-label={uiText('harness.tools.scopeFilterLabel')}
-          value={scopeFilter}
-          onChange={(e) => setScopeFilter(e.target.value as 'all' | 'user' | 'project')}
-        >
-          <option value="all">{uiText('harness.common.allScopes', { count: allTools.length })}</option>
-          <option value="user">{uiText('harness.tools.scopeGlobal')}</option>
-          <option value="project">{uiText('harness.tools.scopeProject')}</option>
-        </FormSelect>
+        <Stack gap={6}>
+          <FormSelect
+            aria-label={uiText('harness.tools.scopeFilterLabel')}
+            value={scopeFilter}
+            onChange={(e) => setScopeFilter(e.target.value as 'all' | 'user' | 'project')}
+          >
+            <option value="all">{uiText('harness.common.allScopes', { count: allTools.length })}</option>
+            <option value="user">{uiText('harness.tools.scopeGlobal')}</option>
+            <option value="project">{uiText('harness.tools.scopeProject')}</option>
+          </FormSelect>
+          {showTemplateBar ? (
+            <Stack gap={6} style={{ padding: 8, borderRadius: 'var(--lk-r-sm)', border: '1px solid var(--lk-border)', background: 'var(--lk-bg-2)' }}>
+              <FormSelect
+                aria-label={uiText('tools.templates.selectLabel')}
+                value={templateId}
+                onChange={(e) => setTemplateId(e.target.value as DotAgentsToolTemplateId)}
+              >
+                {DOTAGENTS_TOOL_TEMPLATES.map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    {uiText(tpl.labelKey as never)}
+                  </option>
+                ))}
+              </FormSelect>
+              <input
+                className="lk-input lk-control-compact"
+                aria-label={uiText('tools.templates.slugPlaceholder')}
+                placeholder={uiText('tools.templates.slugPlaceholder')}
+                value={templateSlug}
+                onChange={(e) => setTemplateSlug(e.target.value)}
+              />
+              <Button size="sm" variant="primary" disabled={saveDotAgentsTool.isPending} onClick={handleCreateFromTemplate}>
+                {saveDotAgentsTool.isPending ? uiText('tools.templates.creating') : uiText('tools.templates.createAction')}
+              </Button>
+            </Stack>
+          ) : null}
+        </Stack>
       }
       listAriaLabel={uiText('harness.tools.paneLabel')}
       listContent={listContent}

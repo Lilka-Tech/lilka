@@ -1,5 +1,6 @@
 import type { AppUpdater } from 'electron-updater';
 import * as electronUpdater from 'electron-updater';
+import { hasSignedMacDeveloperId, installUnsignedMacUpdate, resolveMacAppBundlePath } from '@/shared/desktop/mac-unsigned-updater';
 import type { AutoUpdatePreferences, AutoUpdateState } from '../types/electron';
 
 const UPDATE_INTERVAL_MS = 60 * 60 * 1000;
@@ -24,6 +25,45 @@ export interface AutoUpdateController {
   stop: () => void;
 }
 
+export interface UnsignedMacUpdateOptions {
+  readonly platform?: NodeJS.Platform;
+  readonly execPath?: string;
+  readonly isSigned?: (appBundlePath: string) => boolean;
+  readonly installZip?: typeof installUnsignedMacUpdate;
+  readonly quitApp?: () => void;
+}
+
+function resolveUnsignedMacTarget(downloadedFilePath: string | null, options: UnsignedMacUpdateOptions = {}): string | null {
+  const { platform = process.platform, execPath = process.execPath, isSigned = hasSignedMacDeveloperId } = options;
+  if (platform !== 'darwin' || !downloadedFilePath) return null;
+  const appBundlePath = resolveMacAppBundlePath(execPath);
+  return appBundlePath && !isSigned(appBundlePath) ? appBundlePath : null;
+}
+
+function tryInstallUnsignedMac(
+  downloadedFilePath: string | null,
+  options: UnsignedMacUpdateOptions | undefined,
+  log: (message: string, details?: Record<string, unknown>) => void,
+): { readonly handled: boolean; readonly error?: string } {
+  const appBundlePath = resolveUnsignedMacTarget(downloadedFilePath, options);
+  if (!appBundlePath || !downloadedFilePath) return { handled: false };
+  try {
+    const installer = options?.installZip ?? installUnsignedMacUpdate;
+    installer({
+      zipPath: downloadedFilePath,
+      appBundlePath,
+      pid: process.pid,
+      onQuit: options?.quitApp ?? (() => process.exit(0)),
+      log,
+    });
+    return { handled: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    log('auto-update-unsigned-mac-failed', { error: message });
+    return { handled: true, error: message };
+  }
+}
+
 export function startAutoUpdates(
   isPackaged: boolean,
   onState: (state: AutoUpdateState) => void = () => undefined,
@@ -35,9 +75,11 @@ export function startAutoUpdates(
     installOnlyOnExplicitRestart: true,
   }),
   updateMetadataAvailable = true,
+  unsignedMacOptions?: UnsignedMacUpdateOptions,
 ): AutoUpdateController {
   let state: AutoUpdateState = { status: 'unavailable' };
   let preferences = initialPreferences;
+  let downloadedFilePath: string | null = null;
   const publish = (next: AutoUpdateState) => {
     state = next;
     onState(next);
@@ -77,6 +119,8 @@ export function startAutoUpdates(
   });
   autoUpdater.on('download-progress', (progress) => publish({ status: 'downloading', percent: Math.max(0, Math.min(100, Math.round(progress.percent))) }));
   autoUpdater.on('update-downloaded', (info) => {
+    const candidatePath = (info as { downloadedFile?: unknown }).downloadedFile;
+    downloadedFilePath = typeof candidatePath === 'string' && candidatePath.length > 0 ? candidatePath : null;
     log('auto-update-ready', { version: info.version });
     publish({ status: 'ready', version: info.version, percent: 100 });
   });
@@ -111,6 +155,14 @@ export function startAutoUpdates(
     restartToUpdate: () => {
       if (state.status !== 'ready') return false;
       publish({ ...state, status: 'installing' });
+      const unsignedResult = tryInstallUnsignedMac(downloadedFilePath, unsignedMacOptions, log);
+      if (unsignedResult.handled) {
+        if (unsignedResult.error) {
+          publish({ status: 'error', version: state.version, message: unsignedResult.error });
+          return false;
+        }
+        return true;
+      }
       autoUpdater.quitAndInstall(false, true);
       return true;
     },

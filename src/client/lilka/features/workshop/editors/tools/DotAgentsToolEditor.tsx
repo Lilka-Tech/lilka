@@ -8,8 +8,10 @@ import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 import { MonacoCodeEditor } from '@/client/lilka/features/code/components/molecules/MonacoCodeEditor';
 import { registerMonacoDotAgentsTypings } from '@/client/lilka/features/code/utils/monacoDotAgentsTypes';
+import { ResourceModelsSelectorPanel } from '@/client/lilka/features/workshop/components/ResourceModelsSelectorPanel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import type { DotAgentsModelsConfig } from '@/shared/dotagents-sdk';
 import styles from './DotAgentsToolEditor.module.css';
 import { type DotAgentsScope, encodeDotAgentsToolId } from './dotagentsToolId';
 
@@ -42,7 +44,7 @@ interface DotAgentsToolEditorProps {
   embedded?: boolean;
 }
 
-type EditorTab = 'source' | 'meta' | 'helpers';
+type EditorTab = 'source' | 'models' | 'meta' | 'helpers';
 
 export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDeleted, embedded = false }: DotAgentsToolEditorProps) {
   const utils = trpc.useUtils();
@@ -86,6 +88,14 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
     onSuccess: (saved) => {
       invalidateAll();
       toast.showSuccess(`Tool salva em ${saved.relativePath || '.agents/tools'}.`);
+    },
+    onError: (error) => toast.showError(error.message),
+  });
+
+  const updateModelsMutation = trpc.toolRouter.updateDotAgentsToolModels.useMutation({
+    onSuccess: () => {
+      invalidateAll();
+      toast.showSuccess(uiText('tools.models.savedTool', { value0: tool.slug }));
     },
     onError: (error) => toast.showError(error.message),
   });
@@ -219,6 +229,9 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
           {tool.slug}
           {'.ts)'}
         </Button>
+        <Button size="sm" variant={tab === 'models' ? 'primary' : 'ghost'} onClick={() => setTab('models')}>
+          {uiText('tools.models.tabLabel')}
+        </Button>
         <Button size="sm" variant={tab === 'meta' ? 'primary' : 'ghost'} onClick={() => setTab('meta')}>
           {uiText('tools.dotagents.contractAndSchemaTab')}
         </Button>
@@ -244,6 +257,28 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
             onChange={setSource}
             onSave={() => {
               if (isDirty && !saveMutation.isPending) handleSave();
+            }}
+          />
+        </section>
+      ) : null}
+
+      {tab === 'models' ? (
+        <section className={styles.section}>
+          <ResourceModelsSelectorPanel
+            resourceKind="tool"
+            isItemLevel
+            packSlug={tool.packSlug}
+            itemSlug={tool.slug}
+            currentModels={(def.models as DotAgentsModelsConfig | undefined) ?? null}
+            isSaving={updateModelsMutation.isPending}
+            onSave={(models) => {
+              updateModelsMutation.mutate({
+                scope: tool.scope,
+                projectId: tool.scope === 'project' ? projectId : null,
+                packSlug: tool.packSlug,
+                toolSlug: tool.slug,
+                models,
+              });
             }}
           />
         </section>

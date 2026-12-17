@@ -1,7 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { inferInteractionKindFromModalities, modelSupportsTextChat, normalizeModalityList } from '@/shared/models/model-capabilities';
 import { ModelEntity } from '../entities/model.entity';
 import { ModelsRepository, type ModelUpdatePayload } from '../repositories/models.repository';
+import { classifyModelProfile } from '../services/model-kind-classifier';
 
 @Injectable()
 export class UpdateModelUseCase {
@@ -12,11 +14,46 @@ export class UpdateModelUseCase {
   ) {}
 
   async execute(id: string, initialData: ModelUpdatePayload): Promise<ModelEntity | null> {
-    let data: ModelUpdatePayload = initialData;
+    let data: ModelUpdatePayload = { ...initialData };
 
     if (data.name !== undefined) {
       if (!data.name.trim()) throw new BadRequestException('O nome do modelo não pode ficar vazio.');
       data = { ...data, name: data.name.trim() };
+    }
+
+    const resettingAutoDetection = data.capabilitiesManualOverride === false && data.inputModalities === undefined && data.outputModalities === undefined;
+    if (resettingAutoDetection) {
+      const existing = await this.modelsRepository.findById(id);
+      if (existing) {
+        const inferred = classifyModelProfile(data.name ?? existing.name, existing.provider?.name, existing.openRouterId);
+        data = {
+          ...data,
+          interactionKind: inferred.interactionKind,
+          inputModalities: inferred.inputModalities,
+          outputModalities: inferred.outputModalities,
+          supportsTools: inferred.supportsTools,
+          supportsStreaming: inferred.supportsStreaming,
+          capabilitiesManualOverride: false,
+        };
+      }
+    } else if (data.inputModalities !== undefined || data.outputModalities !== undefined || data.interactionKind !== undefined) {
+      const existing = await this.modelsRepository.findById(id);
+      const inputModalities =
+        data.inputModalities !== undefined ? normalizeModalityList(data.inputModalities) : normalizeModalityList(existing?.inputModalities);
+      const outputModalities =
+        data.outputModalities !== undefined ? normalizeModalityList(data.outputModalities) : normalizeModalityList(existing?.outputModalities);
+      const interactionKind =
+        data.interactionKind ?? inferInteractionKindFromModalities(inputModalities, outputModalities, existing?.interactionKind ?? 'generative');
+      const supportsText = modelSupportsTextChat({ interactionKind, inputModalities, outputModalities });
+      data = {
+        ...data,
+        ...(data.inputModalities !== undefined ? { inputModalities } : {}),
+        ...(data.outputModalities !== undefined ? { outputModalities } : {}),
+        interactionKind,
+        capabilitiesManualOverride: data.capabilitiesManualOverride ?? true,
+        supportsTools: data.supportsTools ?? (supportsText ? (existing?.supportsTools ?? true) : false),
+        supportsStreaming: data.supportsStreaming ?? (supportsText ? (existing?.supportsStreaming ?? true) : false),
+      };
     }
 
     this.logger.info(`Updating model with id ${id}`);

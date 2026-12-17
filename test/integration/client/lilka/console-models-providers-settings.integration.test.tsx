@@ -7,6 +7,7 @@ import { ModelsTab } from '@/client/lilka/features/console/views/SettingsView/ta
 import { ProvidersTab } from '@/client/lilka/features/console/views/SettingsView/tabs/ProvidersTab';
 import { SettingsContent, SettingsPage } from '@/client/lilka/features/settings/SettingsPage';
 import { UsageView } from '@/client/lilka/features/usage/UsageView';
+import { t as uiText } from '@/client/lilka/i18n';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { renderWithProviders, type TrpcHandlerMap, useClientDom } from '../../../harnesses/client-dom.harness';
 
@@ -199,29 +200,42 @@ describe('Console providers, 4-category models catalog, usage & settings integra
       trpcHandlers: handlers,
     });
 
-    // Verify all 4 category tabs render with accurate counts.
+    // Verify all 8 category tabs render with accurate counts.
     await view.waitFor(() => {
       expect(view.container.textContent).toContain('gpt-4o-mini');
     });
     const tabs = [...view.container.querySelectorAll<HTMLButtonElement>('[role="tablist"] [role="tab"]')];
-    expect(tabs).toHaveLength(4);
-    expect(tabs.map((tab) => tab.textContent?.replace(/\d+$/, '').trim())).toEqual(['Geração', 'Decisions', 'Embeddings', 'Transcrição']);
+    expect(tabs).toHaveLength(8);
+    expect(tabs.map((tab) => tab.textContent?.replace(/\d+$/, '').trim())).toEqual([
+      uiText('models.catalog.tab.text'),
+      uiText('models.catalog.tab.image'),
+      uiText('models.catalog.tab.audio'),
+      uiText('models.catalog.tab.video'),
+      uiText('models.catalog.tab.transcription'),
+      uiText('models.catalog.tab.decisions'),
+      uiText('models.catalog.tab.embeddings'),
+      uiText('models.catalog.tab.defaults'),
+    ]);
     expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
 
     // Switch across Decisions, Embeddings, and Transcrição categories.
-    await view.click(tabs[1]!);
-    expect(tabs[1]?.getAttribute('aria-selected')).toBe('true');
+    const decisionsTab = tabs[5]!;
+    const embeddingsTab = tabs[6]!;
+    const transcriptionTab = tabs[4]!;
+
+    await view.click(decisionsTab);
+    expect(decisionsTab.getAttribute('aria-selected')).toBe('true');
     expect(view.container.textContent).toContain('jev-latest');
     expect(view.container.textContent).not.toContain('gpt-4o-mini');
 
-    await view.click(tabs[2]!);
+    await view.click(embeddingsTab);
     expect(view.container.textContent).toContain('nomic-embed-text');
 
-    await view.click(tabs[3]!);
+    await view.click(transcriptionTab);
     expect(view.container.textContent).toContain('whisper-large-v3');
 
     // Switch back to Embeddings and add a new embedding model via the Add Model form.
-    await view.click(tabs[2]!);
+    await view.click(embeddingsTab);
     const addModelBtn = [...view.container.querySelectorAll<HTMLButtonElement>('button')].find((btn) => /add model/i.test(btn.textContent ?? ''));
     expect(addModelBtn).toBeDefined();
     await view.click(addModelBtn!);
@@ -230,7 +244,9 @@ describe('Console providers, 4-category models catalog, usage & settings integra
     expect(modelNameInput).not.toBeNull();
     await view.type(modelNameInput!, 'text-embedding-3-small');
 
-    const saveCatalogBtn = [...view.container.querySelectorAll<HTMLButtonElement>('button')].find((btn) => btn.textContent?.includes('Salvar no catálogo'));
+    const saveCatalogBtn = [...view.container.querySelectorAll<HTMLButtonElement>('button')].find((btn) =>
+      btn.textContent?.includes(uiText('models.catalog.saveToCatalog')),
+    );
     expect(saveCatalogBtn).toBeDefined();
     await view.click(saveCatalogBtn!);
 

@@ -2,8 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { OPENROUTER_CONFIG } from '@/server/lilka/providers/outbound/seed/providers.config';
 import { HttpPort } from '@/server/shared/modules/http/http.port';
+import { normalizeModalityList } from '@/shared/models/model-capabilities';
 import { isJevFamily, JEV_OUTPUT_MODALITIES } from '../../domain/services/jev-family';
-import { classifyModelInteractionKind } from '../../domain/services/model-kind-classifier';
+import { classifyModelProfile, isDedicatedMediaOutput } from '../../domain/services/model-kind-classifier';
 import { BulkUpdateCapabilitiesUseCase, type ModelCapabilityUpdate } from '../../domain/use-cases/bulk-update-capabilities.use-case';
 import { QueryModelsUseCase } from '../../domain/use-cases/query-models.use-case';
 import { OpenRouterProviderMap } from './openrouter-provider-map.config';
@@ -57,17 +58,48 @@ export class ModelCapabilitySeed {
         if (!providerName) continue;
 
         const match = this.findMatch(providerName, local.name, openRouterLookup);
-        const inferredKind = classifyModelInteractionKind(local.name, providerName, match?.id ?? local.openRouterId);
-        const jev = inferredKind === 'choice' || isJevFamily(local.name, local.openRouterId, match?.id);
-        const nonGenerativeKind = inferredKind !== 'generative' && local.interactionKind !== inferredKind ? inferredKind : undefined;
+        const pricing = providerName === OPENROUTER_CONFIG.name && match?.id === local.name ? match?.pricing : undefined;
+
+        if (local.capabilitiesManualOverride) {
+          if (!match && !pricing) continue;
+          updates.push({
+            id: local.id,
+            openRouterId: match?.id ?? local.openRouterId ?? local.name,
+            pricePerMTokensIn: this.parsePricePerMTokens(pricing?.prompt),
+            pricePerMTokensOut: this.parsePricePerMTokens(pricing?.completion),
+            pricePerMTokensCachedIn: this.parsePricePerMTokens(pricing?.input_cache_read),
+          });
+          continue;
+        }
+
+        const profile = classifyModelProfile(local.name, providerName, match?.id ?? local.openRouterId);
+        const jev = profile.interactionKind === 'choice' || isJevFamily(local.name, local.openRouterId, match?.id);
+        const matchedInputs = normalizeModalityList(match?.architecture?.input_modalities);
+        const matchedOutputs = normalizeModalityList(match?.architecture?.output_modalities);
+        const nextInputs = matchedInputs.length > 0 ? matchedInputs : local.inputModalities?.length ? local.inputModalities : profile.inputModalities;
+        const nextOutputs = jev
+          ? [...JEV_OUTPUT_MODALITIES]
+          : matchedOutputs.length > 0
+            ? matchedOutputs
+            : local.outputModalities?.length
+              ? local.outputModalities
+              : profile.outputModalities;
+        const resolvedKind = jev
+          ? ('choice' as const)
+          : profile.interactionKind !== 'generative'
+            ? profile.interactionKind
+            : isDedicatedMediaOutput(nextOutputs)
+              ? ('media' as const)
+              : ('generative' as const);
+
+        const nonGenerativeKind = resolvedKind !== 'generative' && local.interactionKind !== resolvedKind ? resolvedKind : undefined;
         if (!match && !jev && !nonGenerativeKind) continue;
 
-        const pricing = providerName === OPENROUTER_CONFIG.name && match?.id === local.name ? match?.pricing : undefined;
         updates.push({
           id: local.id,
           openRouterId: match?.id ?? local.openRouterId ?? local.name,
-          inputModalities: match?.architecture?.input_modalities ?? local.inputModalities ?? [],
-          outputModalities: jev ? [...JEV_OUTPUT_MODALITIES] : (match?.architecture?.output_modalities ?? local.outputModalities ?? []),
+          inputModalities: nextInputs,
+          outputModalities: nextOutputs,
           pricePerMTokensIn: this.parsePricePerMTokens(pricing?.prompt),
           pricePerMTokensOut: this.parsePricePerMTokens(pricing?.completion),
           pricePerMTokensCachedIn: this.parsePricePerMTokens(pricing?.input_cache_read),

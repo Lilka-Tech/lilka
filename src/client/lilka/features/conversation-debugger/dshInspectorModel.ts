@@ -128,6 +128,93 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function parseTraceOutputRecord(rawOutput: unknown): Record<string, unknown> | null {
+  if (isRecord(rawOutput)) return rawOutput;
+  if (typeof rawOutput !== 'string' || !rawOutput.trim().startsWith('{')) return null;
+  try {
+    const candidate = JSON.parse(rawOutput) as unknown;
+    return isRecord(candidate) ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
+function formatTraceBadges(rawEntry: Record<string, unknown>): string | undefined {
+  const badges: string[] = [];
+  if (typeof rawEntry.confidence === 'number') badges.push(`conf ${Math.round(rawEntry.confidence * 100)}%`);
+  if (typeof rawEntry.stopProbability === 'number') badges.push(`stop ${Math.round(rawEntry.stopProbability * 100)}%`);
+  if (typeof rawEntry.beamSize === 'number') badges.push(`beam ${rawEntry.beamSize}`);
+  if (typeof rawEntry.shardCount === 'number') badges.push(`shards ${rawEntry.shardCount}`);
+  if (typeof rawEntry.relevanceScore === 'number') badges.push(`score ${rawEntry.relevanceScore.toFixed(1)}/4`);
+  return badges.join(' · ') || undefined;
+}
+
+function readTraceString(raw: Record<string, unknown>, key: string, fallback = ''): string {
+  return typeof raw[key] === 'string' ? raw[key] : fallback;
+}
+
+function readTraceNumber(raw: Record<string, unknown>, key: string, fallback = 0): number {
+  const val = raw[key];
+  return typeof val === 'number' && Number.isFinite(val) ? val : fallback;
+}
+
+function buildTraceChildNode(
+  toolNode: DshTimelineNode,
+  rawEntry: Record<string, unknown>,
+  idx: number,
+  startMs: number,
+  secrets: readonly string[],
+): DshTimelineNode {
+  const kind = readTraceString(rawEntry, 'kind', 'probe');
+  const step = readTraceNumber(rawEntry, 'step', 0);
+  const seq = readTraceNumber(rawEntry, 'sequence', idx + 1);
+  const durationMs = Math.max(0, readTraceNumber(rawEntry, 'durationMs', 0));
+  const toolId = readTraceString(rawEntry, 'toolId');
+  const outcome = redactPresentationText(readTraceString(rawEntry, 'outcome'), secrets);
+  const title = toolId ? `S1 #${step} · ${kind} · ${toolId}` : `S1 #${step} · ${kind}`;
+  const redactedEntry = redactPresentationValue(rawEntry, secrets);
+
+  return {
+    id: `${toolNode.id}:s1:${seq}`,
+    kind: kind === 'probe' ? 'tool' : 'event',
+    title: redactPresentationText(title, secrets),
+    subtitle: outcome || undefined,
+    badgeText: formatTraceBadges(rawEntry),
+    status: outcome.startsWith('error:') ? 'error' : 'success',
+    startMs,
+    endMs: startMs + durationMs,
+    durationMs,
+    sequence: seq,
+    stepId: toolNode.stepId ?? null,
+    messageId: toolNode.messageId ?? null,
+    inputPreview: redactedEntry,
+    outputPreview: outcome || undefined,
+    rawEvents: [redactedEntry],
+  };
+}
+
+function isDecisionExploreTool(toolName?: string): boolean {
+  const name = (toolName ?? '').trim().toLowerCase();
+  return name === 'decision_explore' || name.endsWith(':decision_explore');
+}
+
+/**
+ * Expands a `decision_explore` tool result's structured `trace` array into nested
+ * DSH timeline child nodes with redaction applied to all previews.
+ */
+function buildExplorationTraceChildren(toolNode: DshTimelineNode, secrets: readonly string[]): DshTimelineNode[] {
+  if (!isDecisionExploreTool(toolNode.tool?.toolName)) return [];
+  const parsedOutput = parseTraceOutputRecord(toolNode.tool?.output);
+  const rawTrace = Array.isArray(parsedOutput?.trace) ? parsedOutput.trace.filter(isRecord) : [];
+
+  let cursorMs = toolNode.startMs;
+  return rawTrace.map((rawEntry, idx) => {
+    const child = buildTraceChildNode(toolNode, rawEntry, idx, cursorMs, secrets);
+    cursorMs = child.endMs;
+    return child;
+  });
+}
+
 function parseUsage(payload?: Record<string, unknown> | null): DshLlmData['usage'] {
   if (!payload) return null;
   const raw = (isRecord(payload.usage) ? payload.usage : payload) as Record<string, unknown>;
@@ -398,7 +485,7 @@ function synthesizeTimelineFromMessages(messages: TaskExecutionMessageLike[], se
       const tStart = tool.startMs >= startMs && tool.startMs <= endMs ? tool.startMs : fallbackStart;
       const tEnd = tool.endMs > tStart ? tool.endMs : Math.min(endMs, tStart + Math.max(100, toolSliceMs - 20));
       seq += 1;
-      return {
+      const toolNode: DshTimelineNode = {
         id: `imported:tool:${msg.id ?? index}:${tool.toolCallId}`,
         kind: 'tool',
         title: tool.toolName,
@@ -420,6 +507,12 @@ function synthesizeTimelineFromMessages(messages: TaskExecutionMessageLike[], se
         },
         rawEvents: tool.raw,
       };
+      const explorationChildren = buildExplorationTraceChildren(toolNode, secrets);
+      if (explorationChildren.length > 0) {
+        toolNode.children = explorationChildren;
+        toolNode.badgeText = `S1 · ${explorationChildren.length} trace`;
+      }
+      return toolNode;
     });
 
     const usage =
@@ -892,8 +985,17 @@ export function buildDshInspectorTimeline({
     if (toolNode.status === 'pending' && parentDone) toolNode.status = 'success';
     if (toolNode.tool) {
       toolNode.tool.relatedHookIds = hookIdsByToolCall.get(toolNode.tool.toolCallId) ?? [];
+      const badges: string[] = [];
       if (toolNode.tool.relatedHookIds.length > 0) {
-        toolNode.badgeText = `${toolNode.tool.relatedHookIds.length} hook(s)`;
+        badges.push(`${toolNode.tool.relatedHookIds.length} hook(s)`);
+      }
+      const explorationChildren = buildExplorationTraceChildren(toolNode, secrets);
+      if (explorationChildren.length > 0) {
+        toolNode.children = [...(toolNode.children ?? []), ...explorationChildren];
+        badges.push(`S1 · ${explorationChildren.length} trace`);
+      }
+      if (badges.length > 0) {
+        toolNode.badgeText = badges.join(' · ');
       }
     }
   };

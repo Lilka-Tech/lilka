@@ -141,11 +141,22 @@ jobs:
           fi
           bunx electron-builder --config src/infrastructure/repo/configs/electron-builder.yml ${{ matrix.args }} "${extra_args[@]}" --publish never
           case "$RUNNER_OS" in
-            macOS) runtime_root="dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime" ;;
-            Windows) runtime_root="dist-electron-out/win-unpacked/resources/runtime" ;;
-            Linux) runtime_root="dist-electron-out/linux-unpacked/resources/runtime" ;;
+            macOS)
+              runtime_root="dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime"
+              update_config="dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/app-update.yml"
+              ;;
+            Windows)
+              runtime_root="dist-electron-out/win-unpacked/resources/runtime"
+              update_config="dist-electron-out/win-unpacked/resources/app-update.yml"
+              ;;
+            Linux)
+              runtime_root="dist-electron-out/linux-unpacked/resources/runtime"
+              update_config="dist-electron-out/linux-unpacked/resources/app-update.yml"
+              ;;
           esac
           test -f "$runtime_root/runtime-manifest.json"
+          test -f "$runtime_root/marketplace/catalog/index.json"
+          test -f "$update_config"
           LILKA_RUNTIME_ROOT="$runtime_root" bun run test:desktop-runtime
           LILKA_BUNDLE_MEASURE_ONLY=true bun run report:desktop-bundle
       - name: Verify distributable filenames

@@ -64,9 +64,12 @@ import {
   ToolPresentationSecretsContext,
   useExecutionDisclosure,
 } from './ExecutionPresentation';
+import { ExplorationDossierCard } from './ExplorationDossierCard';
+import { extractExplorationDossierPresentation } from './exploration-dossier.helpers';
 import { FileEditDiffCard } from './FileEditDiffCard';
 import { extractFileEditDiffPresentation } from './file-edit-diff.helpers';
 import { GenerationMetricsView } from './GenerationMetricsView';
+import { MediaResultPreview, parseMediaRenderMarker } from './MediaResultPreview';
 import { OperationalResultView, parseOperationalResult } from './OperationalResultView';
 import { SecretRequestCard } from './SecretRequestCard';
 import { parseSecretRequestRenderMarker } from './secret-request.helpers';
@@ -935,7 +938,9 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey, embedded }: { toolCal
   const configRender = useMemo(() => parseConfigRenderMarker(toolCall.out), [toolCall.out]);
   const secretRequestRender = useMemo(() => parseSecretRequestRenderMarker(toolCall.out), [toolCall.out]);
   const delegationRender = useMemo(() => parseDelegationRenderMarker(toolCall.out), [toolCall.out]);
+  const mediaRender = useMemo(() => parseMediaRenderMarker(toolCall.out), [toolCall.out]);
   const fileEditDiff = useMemo(() => extractFileEditDiffPresentation(toolCall), [toolCall]);
+  const explorationDossier = useMemo(() => extractExplorationDossierPresentation(toolCall), [toolCall]);
   const hasInput = hasMeaningfulToolPayload(toolCall.input);
   const headerPointerStart = useRef<{ x: number; y: number } | null>(null);
   const suppressHeaderToggleRef = useRef(false);
@@ -981,6 +986,13 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey, embedded }: { toolCal
       </div>
     );
   }
+  if (explorationDossier && !failure && !htmlRender && !configRender && !delegationRender && !toolCall.children?.length) {
+    return (
+      <div className={`${styles.toolCallRoot}${embedded ? ` ${styles.toolCallEmbedded}` : ''}`} data-tool-call-id={toolCall.id} data-tool-error="false">
+        <ExplorationDossierCard presentation={explorationDossier} defaultOpen />
+      </div>
+    );
+  }
   if (fileEditDiff && !failure && !htmlRender && !configRender && !delegationRender && !toolCall.children?.length) {
     return (
       <div className={`${styles.toolCallRoot}${embedded ? ` ${styles.toolCallEmbedded}` : ''}`} data-tool-call-id={toolCall.id} data-tool-error="false">
@@ -1019,6 +1031,7 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey, embedded }: { toolCal
         </div>
       ) : null}
       {fileEditDiff ? <FileEditDiffCard presentation={fileEditDiff} defaultOpen hasError={Boolean(failure)} /> : null}
+      {mediaRender ? <MediaResultPreview marker={mediaRender} /> : null}
       <ToolContent>
         {htmlRender && (
           <details open={htmlOpen} onToggle={(event) => setHtmlOpen(event.currentTarget.open)} className={styles.htmlPreview}>

@@ -40,6 +40,7 @@ import { readSubagentControl, type SubagentControl, subagentVerbOf } from '@/ser
 import type { UUID } from '@/server/shared/types/uuid';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { AiContract } from '../../domain/contracts/ai.contract';
+import { DecisionExplorationStreamPort } from '../../domain/contracts/decision-exploration-stream.port';
 import { type SubagentExecutionContext, SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { SubagentMessageDispatcherContract } from '../../domain/contracts/subagent-message-dispatcher.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
@@ -107,6 +108,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     @Optional()
     private readonly dialogueCoordinator?: SubagentDialogueCoordinator,
     @Optional() private readonly moduleRef?: ModuleRef,
+    @Optional() private readonly decisionExplorationStream?: DecisionExplorationStreamPort,
   ) {}
 
   async *executeSubagentStream(inputParams: {
@@ -576,10 +578,32 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
               },
             )
           : undefined;
+      const resolvedModel = childRuntimeModel(child, model);
+      if (resolvedModel.interactionKind === 'choice') {
+        const explorationStream = this.decisionExplorationStream;
+        if (!explorationStream) throw new EngineOperationUnsupportedError('loop', 'child_runtime_unavailable');
+        const permittedMcpNames = resolvedCapabilities.toolPermissions.flatMap((p) =>
+          (p.kind === 'mcp' || (!p.kind && Boolean(p.mcp))) && p.mcp?.name ? [p.mcp.name] : [],
+        );
+        const rawExploration = explorationStream.generateStream({
+          agent: child,
+          model: resolvedModel,
+          objective: latest.content,
+          workspaceRoot: executionContext?.workspaceRoot ?? null,
+          projectId: executionContext?.projectId ?? null,
+          permittedMcpNames,
+          abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
+          onProviderRequest: childJournal?.beforeDispatch,
+        });
+        return {
+          fullStream: childRuntimeTextStream(childJournal ? childJournal.track(rawExploration) : rawExploration),
+          completeAttempt: childJournal?.markNormalStop,
+        };
+      }
       const rawStream = runtime.generateStream({
         transcriptRetention: childJournal ? (executionContext as ChargedChildContext | undefined)?.[CHILD_TRANSCRIPT]?.owner : undefined,
         agent: child,
-        model: childRuntimeModel(child, model),
+        model: resolvedModel,
         userSettings,
         context: executionContext?.workspaceRoot ? { currentPath: executionContext.workspaceRoot } : undefined,
         parsedPrompt: [{ type: 'text', text: latest.content }],

@@ -103,14 +103,35 @@ export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceC
     return entry;
   }
 
-  private async loadIndex(): Promise<Array<EntryV1 & { downloads?: number }>> {
-    const { url: indexUrl, localRoot } = await resolveMarketplaceCatalogSource(MARKETPLACE_SKILLS_INDEX_URL, 'skills');
-    // Development reads the catalog from this repository instead of the branch.
-    if (localRoot) {
-      const body = await fs.promises.readFile(path.join(localRoot, 'catalog', 'skills.json'), 'utf8');
-      const index = IndexSchema.parse(JSON.parse(body));
-      return index.entries.map((entry) => this.normalizeEntry(entry));
+  private async readLocalSkillsIndex(root: string): Promise<Array<EntryV1 & { downloads?: number }>> {
+    const body = await fs.promises.readFile(path.join(root, 'catalog', 'skills.json'), 'utf8');
+    const index = IndexSchema.parse(JSON.parse(body));
+    return index.entries.map((entry) => this.normalizeEntry(entry));
+  }
+
+  private recoverIndexFailure(
+    error: unknown,
+    cached: { entries: Array<EntryV1 & { downloads?: number }> } | null,
+    bundledRoot: string | null,
+  ): Promise<Array<EntryV1 & { downloads?: number }>> {
+    const reason = error instanceof Error ? error.message : String(error);
+    if (cached) {
+      this.logger.warn(`Marketplace index refresh failed; using last valid index: ${reason}`);
+      return Promise.resolve(cached.entries);
     }
+    if (bundledRoot) {
+      this.logger.warn(`Marketplace index refresh failed; using bundled official skills catalog: ${reason}`);
+      return this.readLocalSkillsIndex(bundledRoot).catch(() => []);
+    }
+    this.logger.warn(`Marketplace index unavailable: ${reason}`);
+    return Promise.resolve([]);
+  }
+
+  private async loadIndex(): Promise<Array<EntryV1 & { downloads?: number }>> {
+    const { url: indexUrl, localRoot, bundledRoot } = await resolveMarketplaceCatalogSource(MARKETPLACE_SKILLS_INDEX_URL, 'skills');
+    // Development reads the catalog from this repository instead of the branch.
+    if (localRoot) return this.readLocalSkillsIndex(localRoot);
+
     await fs.promises.mkdir(path.dirname(this.cachePath), { recursive: true });
     const cached = await this.readCache();
     try {
@@ -138,12 +159,7 @@ export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceC
       await fs.promises.rename(temporary, this.cachePath);
       return envelope.entries;
     } catch (error) {
-      if (cached) {
-        this.logger.warn(`Marketplace index refresh failed; using last valid index: ${error instanceof Error ? error.message : String(error)}`);
-        return cached.entries;
-      }
-      this.logger.warn(`Marketplace index unavailable: ${error instanceof Error ? error.message : String(error)}`);
-      return [];
+      return this.recoverIndexFailure(error, cached, bundledRoot);
     }
   }
 

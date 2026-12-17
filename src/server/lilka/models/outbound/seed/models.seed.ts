@@ -72,17 +72,22 @@ export class ModelsSeed {
               name: modelName,
               interactionKind: 'transcription',
               inputModalities: ['audio'],
-              outputModalities: ['text'],
+              outputModalities: ['text', 'transcription'],
               supportsTools: false,
               supportsStreaming: false,
             });
             continue;
           }
-          if (found.interactionKind !== 'transcription' || found.supportsTools || found.supportsStreaming) {
+          if (
+            found.interactionKind !== 'transcription' ||
+            found.supportsTools ||
+            found.supportsStreaming ||
+            !found.outputModalities?.includes('transcription')
+          ) {
             await this.modelsRepository.update(found.id, {
               interactionKind: 'transcription',
               inputModalities: ['audio'],
-              outputModalities: ['text'],
+              outputModalities: ['text', 'transcription'],
               supportsTools: false,
               supportsStreaming: false,
             });
@@ -507,13 +512,27 @@ export class ModelsSeed {
             : undefined;
 
       const supportsTools = Array.isArray(lmModel.capabilities) && lmModel.capabilities.includes('tool_use');
+      const supportsVision = (Array.isArray(lmModel.capabilities) && lmModel.capabilities.includes('vision')) || lmModel.type === 'vlm';
+      const isEmbedding = lmModel.type === 'embeddings';
+      const nextInputs =
+        !existingModel.capabilitiesManualOverride && supportsVision ? [...new Set([...(existingModel.inputModalities ?? ['text']), 'image'])] : undefined;
+      const nextInteractionKind = !existingModel.capabilitiesManualOverride && isEmbedding ? ('embedding' as const) : undefined;
+      const nextOutputs = !existingModel.capabilitiesManualOverride && isEmbedding ? ['embedding'] : undefined;
 
-      const needsUpdate = (contextWindow !== undefined && existingModel.contextWindow !== contextWindow) || supportsTools !== existingModel.supportsTools;
+      const needsUpdate =
+        (contextWindow !== undefined && existingModel.contextWindow !== contextWindow) ||
+        supportsTools !== existingModel.supportsTools ||
+        (nextInputs !== undefined && JSON.stringify(nextInputs) !== JSON.stringify(existingModel.inputModalities ?? [])) ||
+        (nextInteractionKind !== undefined && existingModel.interactionKind !== nextInteractionKind);
 
       if (needsUpdate) {
         await this.modelsRepository.update(existingModel.id, {
           ...(contextWindow !== undefined ? { contextWindow } : {}),
-          supportsTools,
+          supportsTools: isEmbedding ? false : supportsTools,
+          ...(isEmbedding ? { supportsStreaming: false } : {}),
+          ...(nextInputs !== undefined ? { inputModalities: nextInputs } : {}),
+          ...(nextOutputs !== undefined ? { outputModalities: nextOutputs } : {}),
+          ...(nextInteractionKind !== undefined ? { interactionKind: nextInteractionKind } : {}),
         });
         enriched += 1;
       }

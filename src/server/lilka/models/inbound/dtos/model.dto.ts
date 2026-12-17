@@ -3,18 +3,24 @@ import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity'
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { MODEL_INTERACTION_KINDS } from '@/shared/models/model-capabilities';
 
 export const ModelSchemas = createEntitySchemas(ModelEntity, {
   omitFromCreate: ['id'],
   omitFromUpdate: ['id'],
 });
 
-export const ModelInteractionKindSchema = z.enum(['generative', 'choice', 'embedding', 'transcription']);
+export const ModelInteractionKindSchema = z.enum(MODEL_INTERACTION_KINDS);
+
+const ModalityListSchema = z.array(z.string().trim().min(1).max(64)).max(32);
 
 export const CreateModelSchema = z.object({
   providerId: UuidSchema,
   name: z.string().trim().min(1),
   interactionKind: ModelInteractionKindSchema.optional(),
+  inputModalities: ModalityListSchema.optional(),
+  outputModalities: ModalityListSchema.optional(),
+  capabilitiesManualOverride: z.boolean().optional(),
   supportsTools: z.boolean().optional(),
   supportsStreaming: z.boolean().optional(),
   contextWindow: z.number().optional(),
@@ -27,6 +33,9 @@ export const UpdateModelSchema = z.object({
   id: UuidSchema,
   name: z.string().trim().min(1).optional(),
   interactionKind: ModelInteractionKindSchema.optional(),
+  inputModalities: ModalityListSchema.optional(),
+  outputModalities: ModalityListSchema.optional(),
+  capabilitiesManualOverride: z.boolean().optional(),
   pricePerMTokensIn: z.number().nonnegative().nullable().optional(),
   pricePerMTokensOut: z.number().nonnegative().nullable().optional(),
   pricePerMTokensCachedIn: z.number().nonnegative().nullable().optional(),

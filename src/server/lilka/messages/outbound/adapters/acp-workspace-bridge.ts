@@ -5,6 +5,7 @@ import type { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runti
 import type { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import type { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import { type ToolDefinition, WORKSPACE_TOOL_GROUP } from '@/server/lilka/tools/domain/types/tool.types';
+import { toMcpToolContentBlocks } from '@/server/shared/helpers/multimodal-tool-output.helper';
 import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helper';
 import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
@@ -209,7 +210,7 @@ export class AcpWorkspaceBridge {
         result = await this.executeLiveToolWithHooks(toolName, tool.execute, parsed.arguments ?? {}, executionContext);
       } else result = await this.executePermittedTool(toolName, this.scopedArguments(parsed.arguments ?? {}, executionContext));
       this.onToolResult?.(toolName, parsed.arguments ?? {}, result);
-      this.respond(response, 200, { result });
+      this.respond(response, 200, { result, content: toMcpToolContentBlocks(result) });
     } catch (error) {
       this.respond(response, 400, {
         error: error instanceof Error ? error.message : String(error),

@@ -412,12 +412,12 @@ export class WorkBrowserExecuteRunnerService {
 
   private async validateReadPath(files: WorkBrowserExecuteFileBridge | undefined, filePath: string): Promise<string> {
     if (!files) throw new Error('Workspace file validation is required for file access.');
-    return files.validateRead(filePath);
+    return await files.validateRead(filePath);
   }
 
   private async validateWritePath(files: WorkBrowserExecuteFileBridge | undefined, filePath: string): Promise<string> {
     if (!files) throw new Error('Workspace file validation is required for file writes.');
-    return files.validateWrite(filePath);
+    return await files.validateWrite(filePath);
   }
 }
 

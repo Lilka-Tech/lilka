@@ -35,6 +35,7 @@ import { AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { ConversationContextHookContract } from '../contracts/conversation-context-hook.contract';
+import { DecisionExplorationStreamPort } from '../contracts/decision-exploration-stream.port';
 import { KnowledgeContextContract, prepareKnowledgeContext } from '../contracts/knowledge-context.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { StepContextContract } from '../contracts/step-context.contract';
@@ -129,6 +130,7 @@ export class GenerateTaskStepMessageUseCase {
     @Optional() private readonly removedTelemetrySlot?: never,
     @Optional() private readonly memoryEngineSnapshot?: MemoryEngineExecutionSnapshotService,
     @Optional() private readonly transcriptSources?: JournalTranscriptSourceService,
+    @Optional() private readonly decisionExplorationStream?: DecisionExplorationStreamPort,
   ) {}
 
   /**
@@ -544,60 +546,82 @@ export class GenerateTaskStepMessageUseCase {
           } else {
             // Model entry
             usedModelEntity = entry.entity;
-            const handoffHistory = this.fallbackContinuation.prependHandoffHistory([], continuationHandoff);
-            resultStream = this.aiContract.generateStream({
-              transcriptRetention: taskTrace ? transcriptRetention : undefined,
-              resolveJournalTranscript,
-              userProfileId: privateMemoryPrincipal ?? undefined,
-              projectId: input.projectId ?? undefined,
-              traceId: taskTrace?.id,
-              agent: { ...agent, systemPrompt, fallbackModels: [] },
-              userSettings,
-              parsedPrompt,
-              history: handoffHistory,
-              model: entry.entity,
-              context: input.context,
-              agencyContext: runtimeAgencyContext,
-              memoryContext,
-              sessionContext: capturedContext?.instructions ?? undefined,
-              conversationContext: capturedContext?.turnContext ?? undefined,
-              knowledgeContext: linkedKnowledgeContext,
-              taskMissionContext,
-              taskId: input.taskId,
-              generationRunId,
-              taskContext: {
+            if (entry.entity.interactionKind === 'choice' && this.decisionExplorationStream) {
+              const objective = parsedPrompt
+                .map((part) => (part.type === 'text' ? part.text : part.type === 'file' ? `[file: ${part.path ?? part.name ?? 'attachment'}]` : ''))
+                .filter(Boolean)
+                .join('\n')
+                .trim();
+              const resolvedCaps = await this.capabilityResolver.resolve(agent.id, input.projectId as UUID | undefined);
+              const permittedMcpNames = resolvedCaps.toolPermissions.flatMap((p) =>
+                (p.kind === ToolCallPermissionKind.MCP || (!p.kind && Boolean(p.mcp))) && p.mcp?.name ? [p.mcp.name] : [],
+              );
+              resultStream = this.decisionExplorationStream.generateStream({
+                agent,
+                model: entry.entity,
+                objective: objective || input.userPrompt || '',
+                workspaceRoot: input.context?.currentPath ?? null,
+                projectId: input.projectId ?? null,
+                permittedMcpNames,
+                abortSignal: attemptSignal,
+                onProviderRequest: markJournalCallSent,
+              });
+            } else {
+              const handoffHistory = this.fallbackContinuation.prependHandoffHistory([], continuationHandoff);
+              resultStream = this.aiContract.generateStream({
+                transcriptRetention: taskTrace ? transcriptRetention : undefined,
+                resolveJournalTranscript,
+                userProfileId: privateMemoryPrincipal ?? undefined,
+                projectId: input.projectId ?? undefined,
+                traceId: taskTrace?.id,
+                agent: { ...agent, systemPrompt, fallbackModels: [] },
+                userSettings,
+                parsedPrompt,
+                history: handoffHistory,
+                model: entry.entity,
+                context: input.context,
+                agencyContext: runtimeAgencyContext,
+                memoryContext,
+                sessionContext: capturedContext?.instructions ?? undefined,
+                conversationContext: capturedContext?.turnContext ?? undefined,
+                knowledgeContext: linkedKnowledgeContext,
+                taskMissionContext,
                 taskId: input.taskId,
-                stepId: step.id ?? null,
-                agencyId: step.agencyId ?? null,
-                canExitSubagency: completionMode === 'subagency_terminal',
-                completionMode,
-                stepVisitId: input.stepVisitId,
-                finalStepId: step.finalStepId ?? null,
-                failStepId: step.failStepId ?? null,
-                allowedNextStepIds: step.allowedNextStepIds,
-                stepCatalog,
-                terminalStep: completionMode === 'task_terminal',
-                resolveStepExecutions: input.resolveStepExecutions,
-              },
-              abortSignal: attemptSignal,
-              modelCallId: journalState.call?.id,
-              onProviderRequest: markJournalCallSent,
-              streamControls:
-                input.forceSendTaskHandoff || input.forceCompletionMode
-                  ? {
-                      toolChoice: 'required',
-                      activeTools: ['send_task'],
-                    }
-                  : undefined,
-              onContextReady: persistPreparedContext,
-              onProviderRequestBody: async (payload) => {
-                if (!taskTrace?.id || !this.executionTraces) return;
-                await this.executionTraces.attachProviderTransportRequest(taskTrace.id, {
-                  modelCallId: journalState.call?.id ?? null,
-                  ...payload,
-                });
-              },
-            });
+                generationRunId,
+                taskContext: {
+                  taskId: input.taskId,
+                  stepId: step.id ?? null,
+                  agencyId: step.agencyId ?? null,
+                  canExitSubagency: completionMode === 'subagency_terminal',
+                  completionMode,
+                  stepVisitId: input.stepVisitId,
+                  finalStepId: step.finalStepId ?? null,
+                  failStepId: step.failStepId ?? null,
+                  allowedNextStepIds: step.allowedNextStepIds,
+                  stepCatalog,
+                  terminalStep: completionMode === 'task_terminal',
+                  resolveStepExecutions: input.resolveStepExecutions,
+                },
+                abortSignal: attemptSignal,
+                modelCallId: journalState.call?.id,
+                onProviderRequest: markJournalCallSent,
+                streamControls:
+                  input.forceSendTaskHandoff || input.forceCompletionMode
+                    ? {
+                        toolChoice: 'required',
+                        activeTools: ['send_task'],
+                      }
+                    : undefined,
+                onContextReady: persistPreparedContext,
+                onProviderRequestBody: async (payload) => {
+                  if (!taskTrace?.id || !this.executionTraces) return;
+                  await this.executionTraces.attachProviderTransportRequest(taskTrace.id, {
+                    modelCallId: journalState.call?.id ?? null,
+                    ...payload,
+                  });
+                },
+              });
+            }
           }
 
           completedGeneration = await this.streamCollector.collect(

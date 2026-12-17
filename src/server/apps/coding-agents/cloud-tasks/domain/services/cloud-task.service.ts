@@ -143,12 +143,18 @@ export class CloudTaskService {
     return { tasks, comments };
   }
 
-  async listTenantTasks(tenantId: string): Promise<CloudTaskEntity[]> {
+  listTenantTasks(tenantId: string): Promise<CloudTaskEntity[]> {
     return this.tasks.find({ where: { tenantId }, order: { createdAt: 'DESC' }, take: 100 });
   }
 
-  async listAgencyTasks(tenantId: string, agencyId: string): Promise<CloudTaskEntity[]> {
+  listAgencyTasks(tenantId: string, agencyId: string): Promise<CloudTaskEntity[]> {
     return this.tasks.find({ where: { tenantId, agencyId }, order: { createdAt: 'DESC' }, take: 100 });
+  }
+
+  async listAccessibleTaskPayloads(tenantId: string, userId: string, agencyId?: string): Promise<Record<string, unknown>[]> {
+    const tasks = agencyId ? await this.listAgencyTasks(tenantId, agencyId) : await this.listTenantTasks(tenantId);
+    const accessible = await this.projectAuth.listMemberProjectIds(userId, tenantId);
+    return tasks.filter((task) => accessible.has(task.projectId)).map((task) => this.toTaskPayload(task));
   }
 
   async listTaskComments(tenantId: string, taskId: string): Promise<CloudTaskCommentEntity[]> {

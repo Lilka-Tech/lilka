@@ -189,6 +189,7 @@ describe('Electron Preload Script', () => {
         'getDesktopSources',
         'getHistoryCaptureStatus',
         'getScreenAccess',
+        'getWorkBrowserCollabStatus',
         'getWorkBrowserGuestProtection',
         'getWorkBrowserWebMcpStatus',
         'injectCookies',
@@ -200,6 +201,7 @@ describe('Electron Preload Script', () => {
         'onWorkBrowserAgentEnsurePanel',
         'onWorkBrowserAgentFocusTab',
         'onWorkBrowserAgentOpenTab',
+        'onWorkBrowserCollabState',
         'onWorkBrowserGuestProtection',
         'onWorkBrowserOpenUrl',
         'openExternal',
@@ -208,6 +210,7 @@ describe('Electron Preload Script', () => {
         'platform',
         'platformApiOrigin',
         'registerWorkBrowserTab',
+        'resolveWorkBrowserCollab',
         'restartToUpdate',
         'selectFiles',
         'selectFolder',
@@ -235,6 +238,31 @@ describe('Electron Preload Script', () => {
       await (api.injectCookies as (payload: typeof input) => Promise<unknown>)(input);
 
       expect(mockIpcRenderer.invoke).toHaveBeenCalledWith('inject-cookies', input);
+    });
+
+    it('routes Work Browser collaboration status, resolution, and listener cleanup through IPC', async () => {
+      const api = await loadPreload();
+      mockIpcRenderer.invoke.mockClear();
+      mockIpcRenderer.on.mockClear();
+      mockIpcRenderer.removeListener.mockClear();
+
+      await (api.getWorkBrowserCollabStatus as (projectId: string) => Promise<unknown>)('project-1');
+      expect(mockIpcRenderer.invoke).toHaveBeenCalledWith('work-browser-collab-status', 'project-1');
+
+      const resolution = { projectId: 'project-1', collabId: 'collab-1', resolution: 'resumed' as const };
+      await (api.resolveWorkBrowserCollab as (payload: typeof resolution) => Promise<unknown>)(resolution);
+      expect(mockIpcRenderer.invoke).toHaveBeenCalledWith('work-browser-collab-resolve', resolution);
+
+      const received: unknown[] = [];
+      const unsubscribe = (api.onWorkBrowserCollabState as (listener: (payload: unknown) => void) => () => void)((payload) => received.push(payload));
+      expect(mockIpcRenderer.on).toHaveBeenCalledTimes(1);
+      const [channel, handler] = mockIpcRenderer.on.mock.calls[0] as [string, (event: unknown, payload: unknown) => void];
+      expect(channel).toBe('work-browser-collab-state');
+      handler({}, { projectId: 'project-1', collab: null });
+      expect(received).toEqual([{ projectId: 'project-1', collab: null }]);
+
+      unsubscribe();
+      expect(mockIpcRenderer.removeListener).toHaveBeenCalledWith('work-browser-collab-state', handler);
     });
   });
 

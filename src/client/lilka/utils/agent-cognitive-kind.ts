@@ -5,7 +5,7 @@ export type System2Backend = 'model' | 'acp';
 
 export type AgentModelSummary = {
   id: string;
-  interactionKind?: 'generative' | 'choice' | 'embedding' | 'transcription' | null;
+  interactionKind?: 'generative' | 'choice' | 'embedding' | 'transcription' | 'media' | null;
 };
 
 export function currentModelSequence(agent: AgentResponse): string[] {

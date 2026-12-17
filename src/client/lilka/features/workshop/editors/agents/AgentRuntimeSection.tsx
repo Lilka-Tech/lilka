@@ -12,7 +12,9 @@ import type { UUID } from '@/server/shared/types/uuid';
 type RuntimeModel = {
   id: string;
   name: string;
-  interactionKind?: 'generative' | 'choice' | 'embedding' | 'transcription' | null;
+  interactionKind?: 'generative' | 'choice' | 'embedding' | 'transcription' | 'media' | null;
+  inputModalities?: string[] | null;
+  outputModalities?: string[] | null;
   provider?: { id?: string; name?: string | null } | null;
 };
 type Provider = {

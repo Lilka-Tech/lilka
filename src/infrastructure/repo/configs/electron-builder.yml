@@ -33,6 +33,8 @@ extraResources:
     to: runtime/dotagents-sdk
   - from: dist-lilka-runtime/copilot
     to: runtime/copilot
+  - from: dist-lilka-runtime/marketplace
+    to: runtime/marketplace
   - from: dist-lilka-runtime/runtime-manifest.json
     to: runtime/runtime-manifest.json
   - from: dist-lilka-runtime/package.json

@@ -17,6 +17,7 @@ import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-setti
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import type { UUID } from '@/server/shared/types/uuid';
+import { modelHasCapability } from '@/shared/models/model-capabilities';
 import { RemoteTranscriptionService } from './remote-transcription.service';
 import { WhisperModelStore } from './whisper-model-store';
 
@@ -105,11 +106,12 @@ export class TranscriptionService {
     await this.assertMediaFile(sourcePath);
 
     const remote = await this.resolveRemote(options.model, options.language);
-    if (remote)
+    const remoteTranscription = this.remoteTranscription;
+    if (remote && remoteTranscription)
       return {
         sourcePath,
         model: remote.model,
-        ...(await this.remoteTranscription!.transcribe({
+        ...(await remoteTranscription.transcribe({
           path: sourcePath,
           ...remote,
         })),
@@ -227,7 +229,7 @@ export class TranscriptionService {
         relations: { provider: true },
       })
       .catch(() => null);
-    if (!model?.provider || model.interactionKind !== 'transcription') return null;
+    if (!model?.provider || !modelHasCapability(model, 'transcription')) return null;
     return model;
   }
 

@@ -23,6 +23,7 @@ import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/adviso
 import { CONVERSATION_WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/workspace-tool-names';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import { EngineOperationUnsupportedError } from '@/server/shared/modules/ai/engine-operation-error';
 import { withAuthorizedAgentGeneration } from '@/server/shared/modules/ai/generation-execution-policy';
@@ -37,6 +38,7 @@ import type {
 import type { UUID } from '@/server/shared/types/uuid';
 import { AdvisorExecutorContract, type AdvisorReference, type ConsultAdvisorParams } from '../../domain/contracts/advisor-executor.contract';
 import { AiContract, type ChildExecutionOptions } from '../../domain/contracts/ai.contract';
+import { DecisionExplorationStreamPort } from '../../domain/contracts/decision-exploration-stream.port';
 import type { SubagentExecutionContext } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import {
@@ -65,6 +67,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
     private readonly agentRepository: AgentRepository,
     @Optional() private readonly moduleRef?: ModuleRef,
+    @Optional() private readonly decisionExplorationStream?: DecisionExplorationStreamPort,
   ) {}
 
   private readonly callLedgers = new WeakMap<AgentEntity, Map<string, Map<string, number>>>();
@@ -436,7 +439,9 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
       );
       if (!caller.toolPermissions.some((permission) => permission.kind === 'advisor' && permission.advisorAgentId === advisor.id))
         throw new Error('advisor_permission_revoked');
-      return narrowAdvisorCapabilities(child, caller, boundary.policy);
+      return narrowAdvisorCapabilities(child, caller, boundary.policy, {
+        allowReadOnlyMcps: model.interactionKind === 'choice',
+      });
     };
     const resolvedCapabilities = await resolveCapabilities();
     if (boundary)
@@ -448,6 +453,26 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     {
       const moduleRef = this.moduleRef;
       if (!moduleRef) throw new EngineOperationUnsupportedError('loop', 'child_runtime_unavailable');
+      if (model.interactionKind === 'choice') {
+        const explorationStream = this.decisionExplorationStream;
+        if (!explorationStream) throw new EngineOperationUnsupportedError('loop', 'child_runtime_unavailable');
+        const permittedMcpNames = resolvedCapabilities.toolPermissions.flatMap((p) =>
+          (p.kind === ToolCallPermissionKind.MCP || (!p.kind && Boolean(p.mcp))) && p.mcp?.name ? [p.mcp.name] : [],
+        );
+        return {
+          fullStream: childRuntimeTextStream(
+            explorationStream.generateStream({
+              agent: advisor,
+              model,
+              objective: prompt,
+              workspaceRoot: executionContext?.workspaceRoot ?? null,
+              projectId: projectId ?? null,
+              permittedMcpNames,
+              abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
+            }),
+          ),
+        };
+      }
       const runtime = moduleRef.get(AiContract, { strict: false });
       if (!runtime) throw new EngineOperationUnsupportedError('loop', 'child_runtime_unavailable');
       const context = await prepareChildContext(moduleRef, advisor, prompt, executionContext, abortSignal);

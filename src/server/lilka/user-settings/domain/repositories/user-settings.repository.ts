@@ -4,6 +4,7 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
 import type { ModelPurpose } from '@/server/shared/enums/ai/model-purpose.enum';
 import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import type { DefaultCapabilityModelsMap } from '@/shared/models/capability-defaults.schema';
 import { ModelPreferenceEntity } from '../entities/model-preference.entity';
 import { UserSettingsEntity } from '../entities/user-settings.entity';
 
@@ -44,6 +45,7 @@ export type UserSettingsUpdatePayload = {
   transcriptionLanguage?: string | null;
   embeddingModelId?: string | null;
   embeddingCredentialId?: string | null;
+  defaultCapabilityModels?: DefaultCapabilityModelsMap | null;
 };
 
 export type UserSettingsUpdateData = UserSettingsUpdatePayload & { id: string };

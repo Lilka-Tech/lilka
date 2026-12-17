@@ -87,6 +87,7 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
       pricePerMTokensCachedIn: data.pricePerMTokensCachedIn,
       inputModalities: data.inputModalities,
       outputModalities: data.outputModalities,
+      capabilitiesManualOverride: data.capabilitiesManualOverride ?? false,
       openRouterId: data.openRouterId,
     });
 
@@ -142,8 +143,8 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
 
     await this.repo.update(id as UUID, {
       openRouterId: data.openRouterId,
-      inputModalities: data.inputModalities,
-      outputModalities: data.outputModalities,
+      ...(data.inputModalities !== undefined ? { inputModalities: data.inputModalities } : {}),
+      ...(data.outputModalities !== undefined ? { outputModalities: data.outputModalities } : {}),
       ...(data.interactionKind !== undefined ? { interactionKind: data.interactionKind } : {}),
       ...(data.supportsTools !== undefined ? { supportsTools: data.supportsTools } : {}),
       ...(data.supportsStreaming !== undefined ? { supportsStreaming: data.supportsStreaming } : {}),
@@ -170,6 +171,9 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
               provider: { id: data.providerId } as ModelEntity['provider'],
               name: data.name,
               interactionKind: data.interactionKind ?? 'generative',
+              inputModalities: data.inputModalities,
+              outputModalities: data.outputModalities,
+              capabilitiesManualOverride: data.capabilitiesManualOverride ?? false,
               supportsTools: data.supportsTools ?? true,
               supportsStreaming: data.supportsStreaming ?? true,
               contextWindow: data.contextWindow,

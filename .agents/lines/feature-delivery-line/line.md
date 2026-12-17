@@ -23,12 +23,12 @@ stations:
     next:
       - step:44444444-4444-4444-8444-444444444417
       - step:44444444-4444-4444-8444-444444444418
-  - description: "Line terminal station. The last work station completes the task with send_task targeting this station and the required label: cancelado, concluído, or falha."
+  - description: "Line terminal step. The last work step completes the task with send_task targeting this step and the required label: cancelado, concluído, or falha."
     id: step:44444444-4444-4444-8444-444444444417
     kind: final
     max_retries: 1
     name: Completed
-  - description: Line automatic failure station. The task is routed here when an agent does not use send_task to indicate the next station.
+  - description: Line automatic failure step. The task is routed here when an agent does not use send_task to indicate the next step.
     id: step:44444444-4444-4444-8444-444444444418
     kind: fail
     max_retries: 1

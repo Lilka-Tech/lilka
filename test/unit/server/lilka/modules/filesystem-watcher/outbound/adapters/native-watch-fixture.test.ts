@@ -44,6 +44,8 @@ describe('N01/SC29 real native private filesystem', () => {
       await pause(20);
       expect(adapter.resourceSnapshot().nativeStreams).toBe(1);
       expect((await nested.next()).value).toEqual([]);
+      // Allow macOS FSEvents to finish attaching the narrowed replacement stream before mutating.
+      await pause(250);
       const renameEvent = nextRelevant(nested, (paths) => paths.some((file) => file.endsWith('renamed.txt')));
       await rename(path.join(child, 'one.txt'), path.join(child, 'renamed.txt'));
       await renameEvent;
@@ -83,11 +85,12 @@ describe('N01/SC29 real native private filesystem', () => {
         await Promise.all(Array.from({ length: Math.min(256, 5000 - start) }, (_, offset) => writeFile(path.join(dependency, `${start + offset}.js`), '')));
       iterator = adapter.subscribe(base, abort.signal, { recursive: true });
       const next = iterator.next();
-      await pause(40);
+      // Allow macOS FSEvents to finish attaching after the 5k fixture creation burst.
+      await pause(500);
       expect(adapter.resourceSnapshot().nativeStreams).toBe(1);
       await writeFile(path.join(dependency, 'noise.js'), 'ignored');
       await writeFile(path.join(base, 'visible.txt'), 'visible');
-      timer = setTimeout(() => abort.abort(), 6000);
+      timer = setTimeout(() => abort.abort(), 12000);
       const event = await next;
       expect(event.done).toBe(false);
       expect(event.value).toEqual([path.join(await realpath(base), 'visible.txt')]);

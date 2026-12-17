@@ -19,6 +19,8 @@ export const AdvisorPolicySchema = z
     permissions: z
       .object({
         toolNames: z.array(z.string().min(1).max(200)).max(100).default([]),
+        /** Explicit read-only MCP server names permitted for pure System 1 (`choice`) advisors. */
+        readOnlyMcpNames: z.array(z.string().min(1).max(200)).max(50).default([]),
       })
       .strict()
       .prefault({}),

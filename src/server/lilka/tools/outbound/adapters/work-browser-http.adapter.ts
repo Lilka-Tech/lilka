@@ -510,11 +510,11 @@ export class WorkBrowserHttpAdapter extends WorkBrowserPort {
     return this.post<Record<string, unknown>>({ command: 'page_events', projectId, tabId });
   }
 
-  async handoff(projectId: string, options: { tabId?: string; message: string; timeoutMs?: number; abortSignal?: AbortSignal }) {
+  handoff(projectId: string, options: { tabId?: string; message: string; timeoutMs?: number; abortSignal?: AbortSignal }) {
     return this.runCollab(projectId, 'handoff', options);
   }
 
-  async demonstrate(projectId: string, options: { tabId?: string; message: string; timeoutMs?: number; abortSignal?: AbortSignal }) {
+  demonstrate(projectId: string, options: { tabId?: string; message: string; timeoutMs?: number; abortSignal?: AbortSignal }) {
     return this.runCollab(projectId, 'demonstrate', options);
   }
 

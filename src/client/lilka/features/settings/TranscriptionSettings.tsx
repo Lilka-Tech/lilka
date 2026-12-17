@@ -16,6 +16,7 @@ import { queryTranscriptionHealth } from '@/client/lilka/features/console/views/
 import { projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { modelHasCapability } from '@/shared/models/model-capabilities';
 
 type LocalWhisperCatalogEntry = {
   model: string;
@@ -60,7 +61,7 @@ export function TranscriptionSettingsBody() {
   const transcriptionModels = useMemo(() => {
     const raw = (modelsQuery.data ?? []) as unknown as ModelListItem[];
     return raw
-      .filter((model) => model.interactionKind === 'transcription')
+      .filter((model) => modelHasCapability(model, 'transcription'))
       .sort((left, right) => {
         const providerCmp = providerDisplayName(left.provider?.name).localeCompare(providerDisplayName(right.provider?.name));
         return providerCmp !== 0 ? providerCmp : left.name.localeCompare(right.name);

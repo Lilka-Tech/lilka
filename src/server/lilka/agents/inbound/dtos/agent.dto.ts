@@ -9,6 +9,7 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import { NullableAgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
+import { NullableAgentExplorationConfigSchema } from '@/server/shared/types/decision-exploration';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
@@ -57,6 +58,7 @@ export const CreateAgentSchema = AgentSchemas.create.extend({
   injectKnowledgeContext: z.boolean().optional(),
   injectProjectMemory: z.boolean().optional(),
   injectUserMemory: z.boolean().optional(),
+  explorationConfig: NullableAgentExplorationConfigSchema,
   cognitivePolicy: RemovedTopologyFieldSchema,
   runtimeProfile: RemovedTopologyFieldSchema,
   runtimeBehaviorOverrides: RemovedTopologyFieldSchema,
@@ -97,6 +99,7 @@ export const UpdateAgentSchema = z
         injectKnowledgeContext: z.boolean().optional(),
         injectProjectMemory: z.boolean().optional(),
         injectUserMemory: z.boolean().optional(),
+        explorationConfig: NullableAgentExplorationConfigSchema,
         cognitivePolicy: RemovedTopologyFieldSchema,
         runtimeProfile: RemovedTopologyFieldSchema,
         runtimeBehaviorOverrides: RemovedTopologyFieldSchema,
@@ -203,6 +206,7 @@ export const AgentResponseSchema = z.object({
   injectProjectMemory: z.boolean(),
   injectUserMemory: z.boolean(),
   ioProfile: NullableAgentIoProfileSchema,
+  explorationConfig: NullableAgentExplorationConfigSchema,
   cognitivePolicy: RemovedTopologyFieldSchema,
   runtimeProfile: RemovedTopologyFieldSchema,
   runtimeBehaviorOverrides: RemovedTopologyFieldSchema,
@@ -316,6 +320,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     injectProjectMemory: entity.injectProjectMemory ?? true,
     injectUserMemory: entity.injectUserMemory ?? true,
     ioProfile: entity.ioProfile ?? null,
+    explorationConfig: entity.explorationConfig ?? null,
     knowledgeLabIds: entity.knowledgeLabBindings?.map((binding) => binding.labId) ?? entity.knowledgeLabIds ?? [],
     knowledgeLabs:
       entity.knowledgeLabBindings

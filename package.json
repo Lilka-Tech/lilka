@@ -1,6 +1,6 @@
 {
   "name": "lilka",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "packageManager": "bun@1.4.2",
   "description": "Lilka — AI-powered development environment",
@@ -203,6 +203,18 @@
     "sqlite-vec",
     "sqlite3"
   ],
+  "reactDoctor": {
+    "ignore": {
+      "files": [
+        "**/dist-electron/**",
+        "**/dist-electron-dev/**",
+        "**/dist-electron-out/**",
+        "**/dist/**",
+        "**/dist-runner/**",
+        "dist-coding-agents/**"
+      ]
+    }
+  },
   "overrides": {
     "@hono/node-server": "^1.19.13",
     "body-parser": "^2.3.0",

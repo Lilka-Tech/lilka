@@ -17,6 +17,7 @@ export type ModelCreatePayload = {
   pricePerMTokensCachedIn?: number;
   inputModalities?: string[];
   outputModalities?: string[];
+  capabilitiesManualOverride?: boolean;
   openRouterId?: string;
 };
 
@@ -33,17 +34,18 @@ export type ModelUpdatePayload = {
   supportsStreaming?: boolean;
   inputModalities?: string[];
   outputModalities?: string[];
+  capabilitiesManualOverride?: boolean;
   openRouterId?: string;
 };
 
 export type ModelCapabilityData = {
   openRouterId: string;
-  inputModalities: string[];
-  outputModalities: string[];
+  inputModalities?: string[];
+  outputModalities?: string[];
   pricePerMTokensIn?: number;
   pricePerMTokensOut?: number;
   pricePerMTokensCachedIn?: number;
-  // Seed/capability enrichment may force the interaction kind (e.g. Jev -> choice, Whisper -> transcription, embeddings -> embedding).
+  // Seed/capability enrichment may force the interaction kind (e.g. Jev -> choice, Whisper -> transcription, embeddings -> embedding, media -> media).
   interactionKind?: ModelInteractionKind;
   supportsTools?: boolean;
   supportsStreaming?: boolean;

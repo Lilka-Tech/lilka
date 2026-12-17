@@ -9,6 +9,7 @@ import { ConversationProcessingSeedService } from '../agencies/outbound/seed/con
 import { AgentsModule } from '../agents/agents.module';
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
+import { ExplorationModule } from '../exploration/exploration.module';
 import { FilesystemModule } from '../filesystem/filesystem.module';
 import { GoalsModule } from '../goals/goals.module';
 import { HarnessModule } from '../harness/harness.module';
@@ -47,6 +48,7 @@ import { WorkspaceToolsPermissionsSeed } from './outbound/bootstrap/workspace-to
 import { RemoteAdminRouter } from './outbound/remote/remote-admin.router';
 import { RemoteAdministrationService } from './outbound/remote/remote-administration.service';
 import { LilkaToolsOrchestrator } from './outbound/tools/lilka-orchestrator';
+import { DecisionExplorationToolsProvider } from './outbound/tools/system/exploration/decision-exploration.tools';
 import { WorkspaceToolsMappers } from './outbound/tools/workspace-mappers';
 import { ToolsModule } from './tools.module';
 
@@ -56,6 +58,7 @@ import { ToolsModule } from './tools.module';
     AcpsModule,
     HarnessModule,
     ToolsModule,
+    ExplorationModule,
     HooksModule,
     FilesystemModule,
     LspModule,
@@ -87,6 +90,7 @@ import { ToolsModule } from './tools.module';
     ConversationProcessingRouter,
     ConversationProcessingSeedService,
     LilkaToolsOrchestrator,
+    DecisionExplorationToolsProvider,
     WorkspaceToolsMappers,
     ToolGroupsSeed,
     ToolMetadataSyncSeed,

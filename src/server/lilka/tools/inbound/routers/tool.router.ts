@@ -36,6 +36,8 @@ import {
   ScopedDotAgentsToolsSchema,
   type UninstallToolPackInput,
   UninstallToolPackInputSchema,
+  type UpdateDotAgentsToolModelsInput,
+  UpdateDotAgentsToolModelsInputSchema,
 } from '@/server/lilka/tools/inbound/dtos/dotagents-tool.dto';
 import { QueryToolByIdInput, ToolListResponseSchema, ToolResponseSchema } from '@/server/lilka/tools/inbound/dtos/tool.dto';
 import { toToolListResponse, toToolResponse } from '@/server/lilka/tools/inbound/formatters/tool-response.formatter';
@@ -156,6 +158,17 @@ export class ToolRouter {
       projectId: input.projectId ?? null,
       slug: input.slug,
       source: input.source,
+    });
+  }
+
+  @Mutation({ input: UpdateDotAgentsToolModelsInputSchema, output: z.object({ updated: z.boolean() }) })
+  async updateDotAgentsToolModels(@Input() input: UpdateDotAgentsToolModelsInput) {
+    return this.dotAgentsTools.updateToolModels({
+      scope: input.scope,
+      projectId: input.projectId ?? null,
+      packSlug: input.packSlug,
+      toolSlug: input.toolSlug ?? null,
+      models: input.models,
     });
   }
 

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { ModelPreferenceEntity } from '@/server/lilka/user-settings/domain/entities/model-preference.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { ModelPurpose } from '@/server/shared/enums/ai/model-purpose.enum';
+import { type DefaultCapabilityModelsMap, DefaultCapabilityModelsSchema } from '@/shared/models/capability-defaults.schema';
 
 export const UpdateUserSettingsSchema = z.object({
   id: z.uuid(),
@@ -23,6 +24,7 @@ export const UpdateUserSettingsSchema = z.object({
   transcriptionLanguage: z.string().trim().min(2).max(35).nullable().optional(),
   embeddingModelId: z.uuid().nullable().optional(),
   embeddingCredentialId: z.string().trim().min(1).max(200).nullable().optional(),
+  defaultCapabilityModels: DefaultCapabilityModelsSchema.nullable().optional(),
   localDisplayName: z.string().trim().min(1).max(80).nullable().optional(),
   interfaceLanguage: z.enum(['en', 'pt', 'es']).optional(),
   fileViewPreset: z.enum(['ide', 'finder', 'doc']).optional(),
@@ -80,6 +82,7 @@ export const UserSettingsResponseSchema = z.object({
   transcriptionLanguage: z.string().nullable(),
   embeddingModelId: z.uuid().nullable(),
   embeddingCredentialId: z.string().nullable(),
+  defaultCapabilityModels: DefaultCapabilityModelsSchema.nullable(),
   fileViewPreset: z.enum(['ide', 'finder', 'doc']),
   fileViewTypes: z.array(z.enum(['markdown', 'image', 'video', 'office', 'code', 'other'])).nullable(),
   onboardingCompleted: z.boolean(),
@@ -145,10 +148,28 @@ export function toUserSettingsResponse(entity: UserSettingsEntity): UserSettings
     transcriptionLanguage: entity.transcriptionLanguage?.trim() || null,
     embeddingModelId: entity.embeddingModelId ?? null,
     embeddingCredentialId: entity.embeddingCredentialId ?? null,
+    defaultCapabilityModels: hydrateDefaultCapabilityModels(entity),
     fileViewPreset: (entity.fileViewPreset || 'finder') as UserSettingsResponse['fileViewPreset'],
     fileViewTypes: entity.fileViewTypes ?? null,
     onboardingCompleted: entity.onboardingCompleted ?? false,
   };
+}
+
+function hydrateDefaultCapabilityModels(entity: UserSettingsEntity): DefaultCapabilityModelsMap {
+  const base: DefaultCapabilityModelsMap = { ...(entity.defaultCapabilityModels ?? {}) };
+  if (base.transcription === undefined && entity.transcriptionModelId) {
+    base.transcription = {
+      modelId: entity.transcriptionModelId,
+      credentialId: entity.transcriptionCredentialId ?? null,
+    };
+  }
+  if (base.embeddings === undefined && entity.embeddingModelId) {
+    base.embeddings = {
+      modelId: entity.embeddingModelId,
+      credentialId: entity.embeddingCredentialId ?? null,
+    };
+  }
+  return base;
 }
 
 export function toModelPreferenceResponse(entity: ModelPreferenceEntity, settingsId: string): ModelPreferenceResponse {

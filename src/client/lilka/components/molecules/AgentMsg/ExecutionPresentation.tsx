@@ -4,7 +4,7 @@ import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationP
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentMsgPart } from './AgentMsg.helpers';
 import styles from './ExecutionPresentation.module.css';
-import { isPromotedFileEditPart, isPromotedSecretRequestPart } from './tool-action-summary.helpers';
+import { isPromotedExplorationDossierPart, isPromotedFileEditPart, isPromotedSecretRequestPart } from './tool-action-summary.helpers';
 
 export { ToolPresentationSecretsContext } from './tool-presentation-secrets-context';
 export const ExecutionDisclosureKeysContext = createContext<ReadonlyMap<AgentMsgPart, string> | undefined>(undefined);
@@ -80,7 +80,14 @@ export function segmentExecutionParts(parts: AgentMsgPart[]): ExecutionRenderSeg
 
   for (let index = 0; index < parts.length; index += 1) {
     const part = parts[index]!;
-    if (part.type === 'text' || requiresAttention(part) || isPromotedFileEditPart(part) || isPromotedSecretRequestPart(part) || !isActivityEligible(part)) {
+    if (
+      part.type === 'text' ||
+      requiresAttention(part) ||
+      isPromotedFileEditPart(part) ||
+      isPromotedSecretRequestPart(part) ||
+      isPromotedExplorationDossierPart(part) ||
+      !isActivityEligible(part)
+    ) {
       flushActivity();
       segments.push({ kind: 'foreground', part, index });
       continue;

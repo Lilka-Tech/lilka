@@ -1,6 +1,7 @@
 import { CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { z } from 'zod';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import { type McpExplorationProfileConfig, NullableMcpExplorationProfileConfigSchema } from '@/server/shared/types/decision-exploration';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
@@ -43,6 +44,10 @@ export class McpEntity {
 
   @ZodColumn({ type: 'simple-json', nullable: true }, z.array(McpToolSchema).optional())
   tools?: McpTool[];
+
+  /** Optional declarative System 1 read-only exploration facet profile for this MCP server. */
+  @ZodColumn({ type: 'simple-json', nullable: true }, NullableMcpExplorationProfileConfigSchema)
+  explorationProfile?: McpExplorationProfileConfig | null;
 
   @ZodColumn({ nullable: true }, z.string().nullable().optional())
   originCapabilityId?: string | null;

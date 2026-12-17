@@ -1,3 +1,4 @@
+import { modelHasCapability } from '@/shared/models/model-capabilities';
 import type { CustomModelStepCandidate } from './custom-model-options';
 
 export type RouterEntry = { type: 'model'; id: string; credentialId?: string };
@@ -13,16 +14,15 @@ export type RouterConfig = {
   criteria: string;
 };
 export function isRouterModelEligible(model: CustomModelStepCandidate, role: 'candidate' | 'decision' | 'synthesis'): boolean {
-  const kind = model.interactionKind ?? 'generative';
+  const canGenerateText = modelHasCapability(model, 'text_generation');
+  const canDecide = modelHasCapability(model, 'decisions');
   return (
     !model.executionSequence?.length &&
     !model.routerConfig &&
     model.provider?.name !== 'custom-models' &&
     model.provider?.name !== 'lilka-free' &&
     model.provider?.name !== 'github-copilot-account' &&
-    kind !== 'embedding' &&
-    kind !== 'transcription' &&
-    (role === 'decision' || kind !== 'choice')
+    (role === 'decision' ? canGenerateText || canDecide : canGenerateText)
   );
 }
 export function createRouterConfig(): RouterConfig {

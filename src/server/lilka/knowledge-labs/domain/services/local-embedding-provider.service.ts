@@ -6,6 +6,7 @@ import { ProvidersRepository } from '@/server/lilka/providers/domain/repositorie
 import { UserSettingsRepository } from '@/server/lilka/user-settings/domain/repositories/user-settings.repository';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import type { UUID } from '@/server/shared/types/uuid';
+import { modelHasCapability } from '@/shared/models/model-capabilities';
 
 export type EmbeddingBackend = 'ollama' | 'openai-compatible';
 
@@ -52,8 +53,10 @@ export class LocalEmbeddingProviderService {
 
   async getEffectiveConfig(override?: EmbeddingConfigOverride): Promise<EffectiveEmbeddingConfig> {
     const saved = await this.userSettings?.findFirstWithPreferences().catch(() => null);
-    const modelId = (override?.modelId !== undefined ? override.modelId : saved?.embeddingModelId)?.trim() || null;
-    const credentialId = (override?.credentialId !== undefined ? override.credentialId : saved?.embeddingCredentialId)?.trim() || null;
+    const savedEmbedding = saved?.defaultCapabilityModels?.embeddings;
+    const modelId = (override?.modelId !== undefined ? override.modelId : (saved?.embeddingModelId ?? savedEmbedding?.modelId))?.trim() || null;
+    const credentialId =
+      (override?.credentialId !== undefined ? override.credentialId : (saved?.embeddingCredentialId ?? savedEmbedding?.credentialId))?.trim() || null;
 
     if (!modelId || !this.dataSource) {
       return {
@@ -75,7 +78,7 @@ export class LocalEmbeddingProviderService {
       })
       .catch(() => null);
 
-    if (!entity?.provider || entity.interactionKind !== 'embedding') {
+    if (!entity?.provider || !modelHasCapability(entity, 'embeddings')) {
       return {
         modelId,
         model: null,

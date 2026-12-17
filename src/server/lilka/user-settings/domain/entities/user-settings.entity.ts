@@ -1,5 +1,6 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 import type { FileTypeCategory, FileViewPreset } from '@/shared/helpers/file-type-classifier.helper';
+import type { DefaultCapabilityModelsMap } from '@/shared/models/capability-defaults.schema';
 
 @Entity()
 export class UserSettingsEntity {
@@ -88,6 +89,10 @@ export class UserSettingsEntity {
 
   @Column({ type: 'varchar', nullable: true })
   embeddingCredentialId?: string | null;
+
+  /** Global default catalog models per capability (Console › Models › Padrões). */
+  @Column({ type: 'simple-json', nullable: true })
+  defaultCapabilityModels?: DefaultCapabilityModelsMap | null;
 
   /** Active file-tree view preset. Drives the type filter applied client-side (AD-009/AD-010). */
   @Column({ type: 'varchar', default: 'finder' })
