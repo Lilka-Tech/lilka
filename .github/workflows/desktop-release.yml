@@ -51,7 +51,7 @@ jobs:
           - os: windows-latest
             args: --win --x64
             artifact: Lilka-Windows-x64
-          - os: macos-latest
+          - os: macos-15
             args: --mac --arm64
             artifact: Lilka-macOS-arm64
           - os: ubuntu-latest
@@ -121,6 +121,11 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID || '' }}
         shell: bash
         run: |
+          if test "$RUNNER_OS" = "Windows"; then
+            msvc_bin="$(dirname "$(command -v cl.exe)")"
+            export PATH="${msvc_bin}:${PATH}"
+            export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER="$(cygpath -w "${msvc_bin}/link.exe")"
+          fi
           bun run build:desktop-runtime
           bunx vite build --config src/client/lilka/vite.config.ts
           bun run test:desktop-runtime
