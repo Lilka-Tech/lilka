@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { useAutoUpdate } from '@/client/lilka/hooks/useAutoUpdate';
 import { t as uiText } from '@/client/lilka/i18n';
-import { getElectronAPI } from '@/client/lilka/lib/electron';
 import type { AutoUpdateState } from '@/client/lilka/types/electron';
 
 const HIDDEN_STATES = new Set<AutoUpdateState['status']>(['unavailable', 'idle']);
@@ -18,43 +18,24 @@ export function updateCopy(state: AutoUpdateState): string {
 }
 
 export function AutoUpdateNotice() {
-  const [state, setState] = useState<AutoUpdateState>({ status: 'unavailable' });
-  const [restarting, setRestarting] = useState(false);
+  const location = useLocation();
+  const { state, restarting, restart, download } = useAutoUpdate();
 
-  useEffect(() => {
-    const api = getElectronAPI();
-    if (!api?.getAutoUpdateState || !api.onAutoUpdateState) return;
-    let active = true;
-    void api.getAutoUpdateState().then((current) => active && setState(current));
-    const unsubscribe = api.onAutoUpdateState((next) => active && setState(next));
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, []);
-
-  if (HIDDEN_STATES.has(state.status)) return null;
+  // The Home/Projects hub sidebar displays the dedicated Codex-style HomeUpdateButton.
+  if (location.pathname === '/projects' || HIDDEN_STATES.has(state.status)) return null;
   const ready = state.status === 'ready';
-
-  const restart = async () => {
-    const api = getElectronAPI();
-    if (!api?.restartToUpdate) return;
-    setRestarting(true);
-    const accepted = await api.restartToUpdate();
-    if (!accepted) setRestarting(false);
-  };
 
   return (
     <aside className="lk-auto-update-notice" aria-live="polite" aria-busy={!ready} data-status={state.status}>
       <Icon name={ready ? 'Check' : 'Download'} size="sm" aria-hidden="true" />
       <span>{updateCopy(state)}</span>
       {ready ? (
-        <button type="button" onClick={restart} disabled={restarting}>
+        <button type="button" onClick={() => void restart()} disabled={restarting}>
           {restarting ? uiText('components.restarting.3062e5') : uiText('console.restart.to.update.9d8427')}
         </button>
       ) : null}
       {state.status === 'available' ? (
-        <button type="button" onClick={() => void getElectronAPI()?.downloadUpdate?.()}>
+        <button type="button" onClick={() => void download()}>
           {uiText('components.download.aaf7c7')}
         </button>
       ) : null}

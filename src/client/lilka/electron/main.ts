@@ -544,6 +544,7 @@ app.whenReady().then(async () => {
     autoUpdatePreferences.read(),
     (patch) => autoUpdatePreferences.write(patch),
     !app.isPackaged || existsSync(path.join(process.resourcesPath, 'app-update.yml')),
+    { quitApp: () => app.quit() },
   );
 
   void setupWorkBrowserBridge();

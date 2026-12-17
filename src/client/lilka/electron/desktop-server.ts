@@ -60,12 +60,14 @@ export async function startDesktopServer(input: {
   mkdirSync(input.logsPath, { recursive: true });
   const logPath = path.join(input.logsPath, 'lilka-server.log');
   const logFd = openSync(logPath, 'a');
+  const bundledMarketplaceDir = path.join(runtimeRoot, 'marketplace');
   const childEnv: Record<string, string> = {
     NODE_ENV: 'DEV',
     PORT: String(LOCAL_SERVER_PORT),
     LILKA_COMPACT_LOGS: 'true',
     LILKA_LOG_LEVEL: 'warn',
     LILKA_DESKTOP_WORKING_DIRECTORY: input.userDataPath,
+    ...(existsSync(bundledMarketplaceDir) ? { LILKA_MARKETPLACE_BUNDLED_ROOT: bundledMarketplaceDir } : {}),
   };
   const child = spawn(bunExecutable, [serverEntry], {
     // Bun resolves the few external runtime modules from cwd. The server moves

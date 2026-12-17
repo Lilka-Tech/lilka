@@ -84,3 +84,47 @@ it('keeps local directory builds without release metadata from checking a missin
   expect(controller.getState()).toEqual({ status: 'unavailable', disabledReason: 'environment' });
   await expect(controller.checkForUpdates()).resolves.toBe(false);
 });
+
+it('uses atomic unsigned macOS zip installation on ad-hoc darwin builds instead of Squirrel.Mac', () => {
+  updater.quitAndInstall.mockClear();
+  const installs: Array<{ zipPath: string; appBundlePath: string }> = [];
+  let quitCalled = false;
+  const controller = startAutoUpdates(true, undefined, undefined, undefined, undefined, true, {
+    platform: 'darwin',
+    execPath: '/Applications/Lilka.app/Contents/MacOS/Lilka',
+    isSigned: () => false,
+    installZip: (input) => {
+      installs.push({ zipPath: input.zipPath, appBundlePath: input.appBundlePath });
+      input.onQuit();
+      return true;
+    },
+    quitApp: () => {
+      quitCalled = true;
+    },
+  });
+  try {
+    handlers.get('update-downloaded')?.({ version: '0.2.0', downloadedFile: '/tmp/Lilka-mac-arm64.zip' });
+    expect(controller.restartToUpdate()).toBe(true);
+    expect(installs).toEqual([{ zipPath: '/tmp/Lilka-mac-arm64.zip', appBundlePath: '/Applications/Lilka.app' }]);
+    expect(quitCalled).toBe(true);
+    expect(updater.quitAndInstall).not.toHaveBeenCalled();
+  } finally {
+    controller.stop();
+  }
+});
+
+it('delegates signed macOS builds to native Squirrel.Mac quitAndInstall', () => {
+  updater.quitAndInstall.mockClear();
+  const controller = startAutoUpdates(true, undefined, undefined, undefined, undefined, true, {
+    platform: 'darwin',
+    execPath: '/Applications/Lilka.app/Contents/MacOS/Lilka',
+    isSigned: () => true,
+  });
+  try {
+    handlers.get('update-downloaded')?.({ version: '0.2.0', downloadedFile: '/tmp/Lilka-mac-arm64.zip' });
+    expect(controller.restartToUpdate()).toBe(true);
+    expect(updater.quitAndInstall).toHaveBeenCalledWith(false, true);
+  } finally {
+    controller.stop();
+  }
+});

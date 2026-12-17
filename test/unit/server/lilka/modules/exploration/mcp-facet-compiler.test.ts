@@ -2,18 +2,18 @@ import { describe, expect, test } from 'bun:test';
 import type { ExplorationRuntimeContext } from '@/server/lilka/exploration/domain/contracts/exploration-pack.contract';
 import type { McpFacetSourceContract, McpFacetToolDescriptor } from '@/server/lilka/exploration/domain/contracts/mcp-facet-source.contract';
 import { EntityPool } from '@/server/lilka/exploration/domain/services/entity-pool.service';
-import { isReadOnlyMcpTool, McpFacetCompilerService } from '@/server/lilka/exploration/domain/services/mcp-facet-compiler.service';
+import { McpFacetCompilerService } from '@/server/lilka/exploration/domain/services/mcp-facet-compiler.service';
 import { DEFAULT_EXPLORATION_BUDGET } from '@/server/shared/types/decision-exploration';
 
 describe('McpFacetCompilerService & DatadogFacetProfile', () => {
   test('strictly blocks mutating MCP tools and admits read-only descriptors', () => {
-    expect(isReadOnlyMcpTool({ name: 'datadog_search_logs', description: '', parametersSchema: {} })).toBe(true);
-    expect(isReadOnlyMcpTool({ name: 'datadog_get_trace', description: '', parametersSchema: {} })).toBe(true);
-    expect(isReadOnlyMcpTool({ name: 'datadog_delete_monitor', description: '', parametersSchema: {} })).toBe(false);
-    expect(isReadOnlyMcpTool({ name: 'datadog_mute_monitor', description: '', parametersSchema: {} })).toBe(false);
-    expect(isReadOnlyMcpTool({ name: 'datadog_create_incident', description: '', parametersSchema: {} })).toBe(false);
-    expect(isReadOnlyMcpTool({ name: 'github_merge_pr', description: '', parametersSchema: {} })).toBe(false);
-    expect(isReadOnlyMcpTool({ name: 'custom_exec_sql', description: '', parametersSchema: {} })).toBe(false);
+    expect(McpFacetCompilerService.isReadOnlyMcpTool({ name: 'datadog_search_logs', description: '', parametersSchema: {} })).toBe(true);
+    expect(McpFacetCompilerService.isReadOnlyMcpTool({ name: 'datadog_get_trace', description: '', parametersSchema: {} })).toBe(true);
+    expect(McpFacetCompilerService.isReadOnlyMcpTool({ name: 'datadog_delete_monitor', description: '', parametersSchema: {} })).toBe(false);
+    expect(McpFacetCompilerService.isReadOnlyMcpTool({ name: 'datadog_mute_monitor', description: '', parametersSchema: {} })).toBe(false);
+    expect(McpFacetCompilerService.isReadOnlyMcpTool({ name: 'datadog_create_incident', description: '', parametersSchema: {} })).toBe(false);
+    expect(McpFacetCompilerService.isReadOnlyMcpTool({ name: 'github_merge_pr', description: '', parametersSchema: {} })).toBe(false);
+    expect(McpFacetCompilerService.isReadOnlyMcpTool({ name: 'custom_exec_sql', description: '', parametersSchema: {} })).toBe(false);
   });
 
   test('compiles Datadog MCP tools with bootstrap catalogs, composed queries, and entity extraction', async () => {

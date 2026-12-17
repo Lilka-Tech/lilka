@@ -29,6 +29,7 @@ import {
 import { UsageView } from '@/client/lilka/features/usage/UsageView';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
+import { HomeUpdateButton } from '@/client/lilka/layouts/AutoUpdateNotice/HomeUpdateButton';
 import { openExternalUrl } from '@/client/lilka/lib/electron';
 import { projectWorkspacePath, writeLastActiveProjectId } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { prefetchRouteChunk } from '@/client/lilka/lib/routePrefetch';
@@ -102,6 +103,7 @@ function ProjectsSidebar({ view, onSelectView }: { view: ProjectsView; onSelectV
         <SidebarItem icon="Box" label="Console" onClick={() => onSelectView('console')} active={view === 'console'} />
 
         <div className={styles.sidebarBottom}>
+          <HomeUpdateButton />
           <div className={styles.sidebarDivider} />
           <SidebarItem icon="Web" label={uiText('home.website')} onClick={() => void openExternalUrl(resolveLilkaWebsiteUrl())} />
           <SidebarItem icon="Settings" label={uiText('chat.settings.cfe85a')} onClick={() => onSelectView('settings')} active={view === 'settings'} />

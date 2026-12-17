@@ -174,23 +174,61 @@ export class MarketplaceCatalogService {
     return z.record(z.string(), z.unknown()).parse(JSON.parse(await this.fetchRawText(entry, 'package.json')));
   }
 
-  /** Bounded raw read of one package file at the resolved commit (or local checkout in dev). */
-  private async fetchRawText(entry: ResolvedMarketplaceCatalogEntry, relativePath: string): Promise<string> {
-    const { localRoot } = await resolveMarketplaceCatalogSource(MARKETPLACE_CATALOG_INDEX_URL, 'catalog');
-    if (localRoot && (entry.commit === LOCAL_IN_REPO_REF || entry.repository === 'Lilka-Tech/lilka')) {
-      const target = this.resolveLocalPackagePath(localRoot, this.packageRelativePath(entry, relativePath));
-      if (target && fs.existsSync(target)) {
-        const body = await fs.promises.readFile(target, 'utf8');
-        if (body.length > 2 * 1024 * 1024) throw new Error('Marketplace package exceeds 2 MiB');
-        return body;
-      }
-    }
-    const url = `https://raw.githubusercontent.com/${entry.repository}/${entry.commit}/${this.packageRelativePath(entry, relativePath)}`;
+  private lastRemoteCommit: string | null = null;
+
+  private async readLocalText(root: string, relativePath: string): Promise<string | null> {
+    const target = this.resolveLocalPackagePath(root, relativePath);
+    if (!target || !fs.existsSync(target)) return null;
+    const body = await fs.promises.readFile(target, 'utf8');
+    if (body.length > 2 * 1024 * 1024) throw new Error('Marketplace package exceeds 2 MiB');
+    return body;
+  }
+
+  private async fetchRemoteRawText(repository: string, commit: string, pkgPath: string): Promise<string> {
+    const url = `https://raw.githubusercontent.com/${repository}/${commit}/${pkgPath}`;
     const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!response.ok) throw new Error(`Marketplace package download failed: HTTP ${response.status}`);
     const body = await response.text();
     if (body.length > 2 * 1024 * 1024) throw new Error('Marketplace package exceeds 2 MiB');
     return body;
+  }
+
+  private readBundledFallback(bundledRoot: string | null, isOfficial: boolean, pkgPath: string): Promise<string | null> {
+    if (!bundledRoot || !isOfficial) return Promise.resolve(null);
+    return this.readLocalText(bundledRoot, pkgPath);
+  }
+
+  private async fetchRemoteOrBundled(
+    entry: ResolvedMarketplaceCatalogEntry,
+    pkgPath: string,
+    isOfficial: boolean,
+    bundledRoot: string | null,
+  ): Promise<string> {
+    const remoteCommit = entry.commit === LOCAL_IN_REPO_REF ? this.lastRemoteCommit : entry.commit;
+    if (remoteCommit && remoteCommit !== LOCAL_IN_REPO_REF) {
+      try {
+        return await this.fetchRemoteRawText(entry.repository, remoteCommit, pkgPath);
+      } catch (error) {
+        const bundledBody = await this.readBundledFallback(bundledRoot, isOfficial, pkgPath);
+        if (bundledBody !== null) return bundledBody;
+        throw error;
+      }
+    }
+    const bundledBody = await this.readBundledFallback(bundledRoot, isOfficial, pkgPath);
+    if (bundledBody !== null) return bundledBody;
+    throw new Error(`Marketplace package download failed: unresolved ref for ${entry.id}`);
+  }
+
+  /** Bounded raw read of one package file at the resolved commit (or local/bundled fallback). */
+  private async fetchRawText(entry: ResolvedMarketplaceCatalogEntry, relativePath: string): Promise<string> {
+    const { localRoot, bundledRoot } = await resolveMarketplaceCatalogSource(MARKETPLACE_CATALOG_INDEX_URL, 'catalog');
+    const pkgPath = this.packageRelativePath(entry, relativePath);
+    const isOfficial = entry.commit === LOCAL_IN_REPO_REF || entry.repository === 'Lilka-Tech/lilka';
+    if (localRoot && isOfficial) {
+      const localBody = await this.readLocalText(localRoot, pkgPath);
+      if (localBody !== null) return localBody;
+    }
+    return this.fetchRemoteOrBundled(entry, pkgPath, isOfficial, bundledRoot);
   }
 
   private resolveLocalPackagePath(localRoot: string, relativePath: string): string | null {
@@ -251,13 +289,36 @@ export class MarketplaceCatalogService {
     return pending;
   }
 
+  private recoverRefreshFailure(error: unknown, cached: z.infer<typeof CacheSchema> | null, bundledRoot: string | null): Promise<MarketplaceCatalogEntry[]> {
+    const reason = error instanceof Error ? error.message : String(error);
+    if (cached) {
+      this.lastRemoteCommit = cached.commit;
+      this.logger.warn(`Marketplace refresh failed; using last valid catalog: ${reason}`);
+      return Promise.resolve(cached.entries);
+    }
+    if (bundledRoot) {
+      this.logger.warn(`Marketplace refresh failed; using bundled official catalog: ${reason}`);
+      return this.readLocalCatalog(bundledRoot);
+    }
+    return Promise.reject(error);
+  }
+
+  private async persistCatalogCache(envelope: z.infer<typeof CacheSchema>): Promise<void> {
+    const temporary = `${this.cachePath}.${process.pid}.${randomUUID()}.tmp`;
+    try {
+      await fs.promises.writeFile(temporary, JSON.stringify(envelope), { mode: 0o600, flag: 'wx' });
+      await fs.promises.rename(temporary, this.cachePath);
+    } finally {
+      await fs.promises.rm(temporary, { force: true });
+    }
+  }
+
   private async refreshCatalog(): Promise<MarketplaceCatalogEntry[]> {
-    const { url: indexUrl, localRoot } = await resolveMarketplaceCatalogSource(MARKETPLACE_CATALOG_INDEX_URL, 'catalog');
+    const { url: indexUrl, localRoot, bundledRoot } = await resolveMarketplaceCatalogSource(MARKETPLACE_CATALOG_INDEX_URL, 'catalog');
     // Development reads the catalog from this repository: the checkout is the
     // source of truth and its metadata is not re-signed on every local edit.
-    if (localRoot) {
-      return this.readLocalCatalog(localRoot);
-    }
+    if (localRoot) return this.readLocalCatalog(localRoot);
+
     await fs.promises.mkdir(path.dirname(this.cachePath), { recursive: true });
     const cached = await this.readCache();
     try {
@@ -266,7 +327,10 @@ export class MarketplaceCatalogService {
         signal: AbortSignal.timeout(15_000),
         headers: resolvedUrl === indexUrl && cached?.etag ? { 'if-none-match': cached.etag } : undefined,
       });
-      if (response.status === 304 && cached) return cached.entries;
+      if (response.status === 304 && cached) {
+        this.lastRemoteCommit = cached.commit;
+        return cached.entries;
+      }
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const body = await response.text();
       if (body.length > 2 * 1024 * 1024) throw new Error('Marketplace catalog exceeds 2 MiB');
@@ -280,20 +344,11 @@ export class MarketplaceCatalogService {
         entries: catalog.entries,
       };
       if (cached && cached.commit === catalog.commit && cached.sha256 !== envelope.sha256) throw new Error('Marketplace catalog changed without a new commit');
-      const temporary = `${this.cachePath}.${process.pid}.${randomUUID()}.tmp`;
-      try {
-        await fs.promises.writeFile(temporary, JSON.stringify(envelope), { mode: 0o600, flag: 'wx' });
-        await fs.promises.rename(temporary, this.cachePath);
-      } finally {
-        await fs.promises.rm(temporary, { force: true });
-      }
+      await this.persistCatalogCache(envelope);
+      this.lastRemoteCommit = catalog.commit;
       return catalog.entries;
     } catch (error) {
-      if (cached) {
-        this.logger.warn(`Marketplace refresh failed; using last valid catalog: ${error instanceof Error ? error.message : String(error)}`);
-        return cached.entries;
-      }
-      throw error;
+      return this.recoverRefreshFailure(error, cached, bundledRoot);
     }
   }
 

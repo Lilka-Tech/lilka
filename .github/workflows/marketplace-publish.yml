@@ -1,0 +1,46 @@
+name: marketplace-publish
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '17 3 * * *'
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/assets/marketplace/packages/**'
+      - 'src/assets/marketplace/catalog/entries/**'
+permissions:
+  contents: read
+concurrency:
+  group: lilka-marketplace-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    environment: marketplace-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.2'
+      - name: Validate marketplace references and payload digests
+        run: bun run marketplace:validate
+      - name: Compile catalogs and sign Ed25519 metadata
+        env:
+          CATALOG_HEAD_SHA: ${{ github.sha }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          LILKA_MARKETPLACE_ED25519_PRIVATE_KEY: ${{ secrets.LILKA_MARKETPLACE_ED25519_PRIVATE_KEY }}
+        run: bun run marketplace:publish-metadata
+      - name: Commit signed marketplace metadata atomically to main
+        env:
+          CATALOG_HEAD_SHA: ${{ github.sha }}
+          CATALOG_BRANCH: main
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: bun run marketplace:publish-commit

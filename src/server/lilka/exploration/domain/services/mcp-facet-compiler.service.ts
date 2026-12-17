@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { classifyMcpToolReadOnly, matchToolPattern } from '@/server/shared/exploration/mcp-facet-preview';
 import type {
   ExplorationEntityKind,
@@ -17,7 +17,7 @@ import type { McpFacetSourceContract, McpFacetToolDescriptor } from '../contract
 import { DATADOG_FACET_PROFILE, type McpFacetProfile } from '../profiles/datadog-facet.profile';
 import { canonicalizeExplorationArgs, normalizeFacetQueryString } from './canonical-args';
 
-export function isReadOnlyMcpTool(descriptor: McpFacetToolDescriptor): boolean {
+function isReadOnlyMcpTool(descriptor: McpFacetToolDescriptor): boolean {
   if (descriptor.explorationProfile?.enabled === false) return false;
   return classifyMcpToolReadOnly(descriptor, descriptor.explorationProfile).allowed;
 }
@@ -378,8 +378,12 @@ function compileAutoSchemaDescriptor(descriptor: McpFacetToolDescriptor, source:
 export class McpFacetCompilerService {
   private readonly profiles: readonly McpFacetProfile[];
 
-  constructor(profiles?: readonly McpFacetProfile[]) {
+  constructor(@Optional() profiles?: readonly McpFacetProfile[]) {
     this.profiles = profiles ?? [DATADOG_FACET_PROFILE];
+  }
+
+  static isReadOnlyMcpTool(descriptor: McpFacetToolDescriptor): boolean {
+    return isReadOnlyMcpTool(descriptor);
   }
 
   buildPack(source: McpFacetSourceContract, descriptors: readonly McpFacetToolDescriptor[]): ExplorationPack {

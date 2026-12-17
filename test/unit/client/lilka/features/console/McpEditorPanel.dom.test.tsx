@@ -14,10 +14,16 @@ const mutation = {
 mock.module('@/client/lilka/service', () => ({
   trpc: {
     useUtils: () => ({
-      mcpRouter: { queryMcps: { invalidate: async () => {} }, queryMcpCatalog: { invalidate: async () => {} }, queryMcpById: { invalidate: async () => {} } },
+      mcpRouter: {
+        queryMcps: { invalidate: async () => {} },
+        queryMcpCatalog: { invalidate: async () => {} },
+        queryMcpById: { invalidate: async () => {} },
+        queryMcpExplorationPreview: { invalidate: async () => {} },
+      },
     }),
     mcpRouter: {
       securityPolicyInfo: { useQuery: () => ({ data: { allowedStdioCommands: ['node'] } }) },
+      queryMcpExplorationPreview: { useQuery: () => ({ data: undefined }) },
       createMcp: { useMutation: () => mutation },
       updateMcp: { useMutation: () => mutation },
       connectMcp: { useMutation: () => mutation },
