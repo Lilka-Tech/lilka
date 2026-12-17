@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-02T02:17:15.541Z",
-  "version": 105,
-  "commit": "c1ae812c896c092221e28b637b43c0cfbc65454e",
+  "generatedAt": "2026-12-17T02:47:53.045Z",
+  "version": 106,
+  "commit": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
   "entries": [
     {
       "id": "conversation-titler",
@@ -23,7 +23,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/agents/conversation-titler",
         "format": "auto"
       }
@@ -46,7 +46,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/agents/general-assistant",
         "format": "auto"
       }
@@ -71,7 +71,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/agents/migration-assistant",
         "format": "auto"
       }
@@ -93,7 +93,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/appearances/lilka-default-icons",
         "format": "auto"
       }
@@ -116,7 +116,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/appearances/material-icon-theme",
         "format": "auto"
       }
@@ -139,7 +139,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/appearances/vscode-icons",
         "format": "auto"
       }
@@ -163,7 +163,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/lines/content-pipeline",
         "format": "auto"
       }
@@ -187,7 +187,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/lines/task-development",
         "format": "auto"
       }
@@ -210,7 +210,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/skills/find-skills",
         "format": "auto"
       }
@@ -233,7 +233,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/skills/grill-me",
         "format": "auto"
       }
@@ -256,7 +256,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/skills/improve-codebase-architecture",
         "format": "auto"
       }
@@ -279,7 +279,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/skills/tdd",
         "format": "auto"
       }
@@ -302,7 +302,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/appearances/catppuccin-mocha",
         "format": "auto"
       }
@@ -325,7 +325,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/appearances/dracula",
         "format": "auto"
       }
@@ -348,7 +348,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/appearances/lilka-dark-theme",
         "format": "auto"
       }
@@ -370,7 +370,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/appearances/lilka-default-theme",
         "format": "auto"
       }
@@ -393,7 +393,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/appearances/lilka-light-theme",
         "format": "auto"
       }
@@ -416,7 +416,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/appearances/lilka-medium-light-theme",
         "format": "auto"
       }
@@ -439,7 +439,7 @@
         "kind": "github",
         "owner": "Lilka-Tech",
         "repo": "lilka",
-        "ref": "0000000000000000000000000000000000000000",
+        "ref": "52945a9c534ab0b7acfa430c47abce4fb809e9d7",
         "path": "src/assets/marketplace/packages/free/appearances/one-dark-pro",
         "format": "auto"
       }
