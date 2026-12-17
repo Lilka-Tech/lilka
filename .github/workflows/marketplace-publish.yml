@@ -8,7 +8,6 @@ on:
       - main
     paths:
       - 'src/assets/marketplace/packages/**'
-      - 'src/assets/marketplace/catalog/entries/**'
 permissions:
   contents: read
 concurrency:
@@ -22,6 +21,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -37,10 +37,25 @@ jobs:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
           LILKA_MARKETPLACE_ED25519_PRIVATE_KEY: ${{ secrets.LILKA_MARKETPLACE_ED25519_PRIVATE_KEY }}
         run: bun run marketplace:publish-metadata
-      - name: Commit signed marketplace metadata atomically to main
+      - name: Commit signed marketplace metadata atomically to dev
         env:
-          CATALOG_HEAD_SHA: ${{ github.sha }}
-          CATALOG_BRANCH: main
+          CATALOG_BRANCH: dev
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: bun run marketplace:publish-commit
+        run: |
+          DEV_HEAD_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/dev" --jq '.object.sha')"
+          CATALOG_HEAD_SHA="${DEV_HEAD_SHA}" bun run marketplace:publish-commit
+      - name: Ensure PR from dev to main exists for signed metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          OPEN_PR="$(gh pr list --repo "${GITHUB_REPOSITORY}" --base main --head dev --state open --json number --jq '.[0].number // empty')"
+          if [ -z "${OPEN_PR}" ]; then
+            gh pr create \
+              --repo "${GITHUB_REPOSITORY}" \
+              --base main \
+              --head dev \
+              --title "chore(catalog): publish signed marketplace metadata" \
+              --body "Automated Ed25519-signed marketplace catalog metadata compiled from \`main\` commit \`${GITHUB_SHA}\`." || true
+          fi
