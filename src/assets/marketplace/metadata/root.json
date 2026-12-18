@@ -2,7 +2,7 @@
   "signed": {
     "schemaVersion": 1,
     "version": 2,
-    "expiresAt": "2027-12-18T09:55:03.638Z",
+    "expiresAt": "2027-12-19T09:39:39.245Z",
     "keys": {
       "root-1": {
         "crv": "Ed25519",
@@ -16,7 +16,7 @@
     {
       "keyid": "root-1",
       "algorithm": "EdDSA",
-      "signature": "GpSDUrS_x-7NgjTH79DV97fAHzgCSUqpyFx6jMYNV1HJUUiEmkpjYUrfz096CWocFMXOC55cMj0hq96RAkltCw"
+      "signature": "APxSUsBKRKhFgqvT3D01PPb1gNAH5Rp3qINk2r8BceWd6YSO6ShSow8Pt9xhnC-2m_gL63meD-7wnZ_ztX7lAQ"
     }
   ]
 }
