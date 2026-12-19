@@ -132,10 +132,16 @@ describe('UpdateAgentUseCase', () => {
     expect(agent.systemPrompt).toBe('be nice');
   });
 
-  it('keeps systemPrompt when an agent becomes ACP instead of zeroing it out', async () => {
+  it('keeps systemPrompt when an agent becomes ACP instead of zeroing it out and clears prior model fallback state', async () => {
     const useCase = new UpdateAgentUseCase(
       createPinoLoggerMock() as any,
-      createAgentRepositoryMock({ id: 'agent-1', type: AgentType.INTERNAL, acpCommand: null }),
+      createAgentRepositoryMock({
+        id: 'agent-1',
+        type: AgentType.INTERNAL,
+        acpCommand: null,
+        model: { id: '10000000-0000-4000-8000-000000000011' },
+        fallbackModelIds: ['10000000-0000-4000-8000-000000000012'],
+      }),
     );
 
     const agent = await useCase.execute(
@@ -144,14 +150,54 @@ describe('UpdateAgentUseCase', () => {
         type: AgentType.ACP,
         acpCommand: 'external-agent',
         systemPrompt: 'ACP preamble prompt',
-        modelId: '10000000-0000-4000-8000-000000000011',
-        fallbackModelIds: ['10000000-0000-4000-8000-000000000012'],
       } as any,
     );
 
     expect(agent.type).toBe(AgentType.ACP);
     expect(agent.systemPrompt).toBe('ACP preamble prompt');
-    expect(agent.model).toEqual({ id: '10000000-0000-4000-8000-000000000011' });
+    expect(agent.model).toBeNull();
+    expect(agent.fallbackModelIds).toEqual([]);
+  });
+
+  it('allows standalone single ACP update and rejects any fallback involving ACP', async () => {
+    const repository = createAgentRepositoryMock({ id: 'agent-1', type: AgentType.INTERNAL, acpCommand: null });
+    const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository);
+
+    const standalone = await useCase.execute(
+      'agent-1' as any,
+      {
+        executionSequence: [{ type: 'acp', id: '10000000-0000-4000-8000-000000000020' }],
+      } as any,
+    );
+    expect(standalone.type).toBe(AgentType.ACP);
+    expect(standalone.executionSequence).toEqual([{ type: 'acp', id: '10000000-0000-4000-8000-000000000020' }]);
+
+    for (const badSequence of [
+      [
+        { type: 'acp', id: '10000000-0000-4000-8000-000000000020' },
+        { type: 'model', id: '10000000-0000-4000-8000-000000000011' },
+      ],
+      [
+        { type: 'acp', id: '10000000-0000-4000-8000-000000000020' },
+        { type: 'acp', id: '10000000-0000-4000-8000-000000000021' },
+      ],
+      [
+        { type: 'model', id: '10000000-0000-4000-8000-000000000011' },
+        { type: 'acp', id: '10000000-0000-4000-8000-000000000020' },
+      ],
+    ]) {
+      await expect(useCase.execute('agent-1' as any, { executionSequence: badSequence } as any)).rejects.toThrow(/não suportam fallback/i);
+    }
+
+    await expect(
+      useCase.execute(
+        'agent-1' as any,
+        {
+          acpProviderId: '10000000-0000-4000-8000-000000000020',
+          modelId: '10000000-0000-4000-8000-000000000011',
+        } as any,
+      ),
+    ).rejects.toThrow(/não suportam fallback/i);
   });
 
   it('treats an already-ACP agent as ACP even when the update payload omits type/acpCommand', async () => {

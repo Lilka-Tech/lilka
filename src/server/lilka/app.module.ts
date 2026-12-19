@@ -59,6 +59,7 @@ import { ThemesModule } from './themes/themes.module';
 import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
+import { UsageModule } from './usage/usage.module';
 import { DesktopTrpcContext } from './user-settings/inbound/middlewares/desktop-trpc.context';
 import { UserSettingsModule } from './user-settings/user-settings.module';
 
@@ -141,6 +142,7 @@ const DomainModules = [
   ToolsModule,
   WorkspaceToolsModule,
   TriggersModule,
+  UsageModule,
   UserSettingsModule,
   ConnectorsModule,
   FreeSetupModule,

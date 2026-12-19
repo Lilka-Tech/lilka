@@ -56,16 +56,17 @@ describe('CustomModelsSettings and ModelsTab', () => {
 
     const trpcHandlers: TrpcHandlerMap = {
       'freeSetupRouter.describeFreeSetup': () => ({
-        apiKeys: [{ id: 'groq', label: 'Groq', configured: freeConfigured }],
-        oauth: [],
-        acps: [],
+        apiKeys: [
+          { provider: 'kilo-gateway', displayName: 'Kilo Gateway', keyCreationUrl: 'https://kilo.ai', configured: freeConfigured, keyless: true },
+          { provider: 'groq', displayName: 'Groq', keyCreationUrl: 'https://console.groq.com/keys', configured: false },
+        ],
       }),
       'modelRouter.queryModels': () => catalog,
       'modelRouter.queryCustomModelSequence': ({ id }: { id: string }) => {
         loads.push(id);
         return [
           { type: 'model', id: 'model-x', credentialId: 'key-y' },
-          { type: 'acp', id: 'acp-z' },
+          { type: 'model', id: 'model-x', credentialId: 'key-z' },
         ];
       },
       'modelRouter.saveCustomModel': (input: Record<string, unknown>) => {
@@ -78,7 +79,6 @@ describe('CustomModelsSettings and ModelsTab', () => {
       'modelRouter.syncAccountModels': () => ({}),
       'providerRouter.queryProviders': () => createBaseProviders(),
       'providerRouter.syncAllModels': () => ({}),
-      'acpRouter.queryAcpProviders': () => [{ id: 'acp-z', name: 'ACP Z' }],
       'userSettingsRouter.queryUserSettings': () => ({}),
       'agentRouter.queryAgents': () => [],
     };
@@ -116,13 +116,14 @@ describe('CustomModelsSettings and ModelsTab', () => {
     let configured = false;
     const { CustomModelsSettings } = await import('@/client/lilka/features/console/views/SettingsView/tabs/CustomModelsSettings');
     const trpcHandlers: TrpcHandlerMap = {
-      'freeSetupRouter.describeFreeSetup': () => ({ apiKeys: [{ configured }], oauth: [], acps: [] }),
+      'freeSetupRouter.describeFreeSetup': () => ({
+        apiKeys: [{ provider: 'kilo-gateway', displayName: 'Kilo Gateway', keyCreationUrl: 'https://kilo.ai', configured, keyless: true }],
+      }),
       'modelRouter.queryModels': () => [
         { id: 'free', name: 'Lilka Free', provider: { name: 'custom-models' } },
         { id: 'other', name: 'My sequence', executionSequence: [], provider: { name: 'custom-models' } },
       ],
       'providerRouter.queryProviders': () => [],
-      'acpRouter.queryAcpProviders': () => [],
     };
 
     const view = await renderWithProviders(<CustomModelsSettings />, { trpcHandlers, strictTrpc: false });
@@ -139,12 +140,14 @@ describe('CustomModelsSettings and ModelsTab', () => {
     expect(view.container.textContent).not.toContain('Manage connections');
   });
 
-  it('creates and reorders a chain with the same model under distinct keys and an ACP', async () => {
+  it('creates and reorders an HTTP-only chain with distinct keys and exposes no ACP step option', async () => {
     const { view, writes } = await mountSettings();
     const root = view.container;
 
     await clickButton(root, 'Criar modelo', view);
     await view.type(root.querySelector<HTMLInputElement>('input')!, 'My route');
+    expect(root.querySelector('[aria-label="Tipo da etapa 1"]')).toBeNull();
+    expect(root.textContent).not.toContain('Conexão ACP');
     await selectOption(root, 'Destino da etapa 1', 'model-x', view);
     await selectOption(root, 'Chave da etapa 1', 'key-y', view);
 
@@ -156,13 +159,10 @@ describe('CustomModelsSettings and ModelsTab', () => {
     await clickButton(root, 'Adicionar etapa', view);
     await selectOption(root, 'Destino da etapa 2', 'model-x', view);
     await selectOption(root, 'Chave da etapa 2', 'key-z', view);
-    await clickButton(root, 'Adicionar etapa', view);
-    await selectOption(root, 'Tipo da etapa 3', 'acp', view);
-    await selectOption(root, 'Destino da etapa 3', 'acp-z', view);
-    await clickButton(root, 'Subir', view, 2);
+    await clickButton(root, 'Subir', view, 1);
 
-    expect(root.querySelector<HTMLSelectElement>('[aria-label="Tipo da etapa 2"]')?.value).toBe('acp');
-    expect(root.querySelector<HTMLSelectElement>('[aria-label="Chave da etapa 3"]')?.value).toBe('key-z');
+    expect(root.querySelector<HTMLSelectElement>('[aria-label="Chave da etapa 1"]')?.value).toBe('key-z');
+    expect(root.querySelector<HTMLSelectElement>('[aria-label="Chave da etapa 2"]')?.value).toBe('key-y');
 
     await clickButton(root, 'Salvar modelo', view);
     await view.waitFor(() => {
@@ -170,16 +170,15 @@ describe('CustomModelsSettings and ModelsTab', () => {
         {
           name: 'My route',
           executionSequence: [
-            { type: 'model', id: 'model-x', credentialId: 'key-y' },
-            { type: 'acp', id: 'acp-z' },
             { type: 'model', id: 'model-x', credentialId: 'key-z' },
+            { type: 'model', id: 'model-x', credentialId: 'key-y' },
           ],
         },
       ]);
     });
   });
 
-  it('loads and edits the effective Lilka Free sequence while preserving its setup wizard in ModelsTab', async () => {
+  it('always exposes the Lilka Free HTTP provider help/setup button on the row and inside its editor', async () => {
     const { view, writes, loads } = await mountSettings({ fullTab: true });
     const root = view.container;
 
@@ -190,7 +189,19 @@ describe('CustomModelsSettings and ModelsTab', () => {
 
     const freeCard = [...root.querySelectorAll('strong')].find((item) => item.textContent === 'Lilka Free')!.parentElement!.parentElement!;
     expect(freeCard.textContent).toContain('Seleção automática');
+    expect(freeCard.textContent).toContain('1/2 ativos');
     expect([...freeCard.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Remover')).toBe(false);
+
+    await clickButton(freeCard, 'Configurar provedores', view);
+    await view.waitFor(() => {
+      const dialog = document.body.querySelector('dialog[open]');
+      expect(dialog).not.toBeNull();
+      expect(dialog?.textContent).toContain('Kilo Gateway');
+      expect(dialog?.textContent).toContain('Groq');
+      expect(dialog?.textContent).not.toContain('Agentes ACP');
+    });
+    const closeDialogBtn = document.body.querySelector<HTMLButtonElement>('dialog[open] button[aria-label]');
+    if (closeDialogBtn) await view.click(closeDialogBtn);
 
     await clickButton(freeCard, 'Editar', view);
     await view.waitFor(() => {
@@ -201,6 +212,7 @@ describe('CustomModelsSettings and ModelsTab', () => {
     const input = root.querySelector<HTMLInputElement>('input')!;
     expect(input.value).toBe('Lilka Free');
     expect(input.disabled).toBe(true);
+    expect([...root.querySelectorAll('button')].filter((button) => button.textContent?.trim() === 'Configurar provedores').length).toBeGreaterThanOrEqual(2);
 
     await selectOption(root, 'Chave da etapa 1', 'key-z', view);
     await clickButton(root, 'Salvar modelo', view);
@@ -211,7 +223,7 @@ describe('CustomModelsSettings and ModelsTab', () => {
           name: 'Lilka Free',
           executionSequence: [
             { type: 'model', id: 'model-x', credentialId: 'key-z' },
-            { type: 'acp', id: 'acp-z' },
+            { type: 'model', id: 'model-x', credentialId: 'key-z' },
           ],
         },
       ]);

@@ -102,10 +102,7 @@ export class AcpProviderRepositoryAdapter implements AcpProviderRepository {
         if (runner.connection.hasMetadata(AgentEntity)) {
           const agents = await runner.manager.getRepository(AgentEntity).find({ relations: ['acpProvider'] });
           const blocked = agents.filter(
-            (agent) =>
-              agent.acpProvider?.id === id ||
-              agent.fallbackAcpProviderIds?.includes(id) ||
-              agent.executionSequence?.some((entry) => entry.type === 'acp' && entry.id === id),
+            (agent) => agent.acpProvider?.id === id || agent.executionSequence?.some((entry) => entry.type === 'acp' && entry.id === id),
           );
           if (blocked.length)
             throw new ConflictException(

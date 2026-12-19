@@ -79,10 +79,9 @@ export class AgentEntity {
   acpOptions?: Record<string, unknown> | null;
 
   /**
-   * Unified ordered queue of execution backends. Each entry is either an ACP provider
-   * or an LLM model. The system tries them in order; on retryable failure it falls
-   * through to the next entry. Replaces the old `model`/`fallbackModelIds`/`acpProvider`/
-   * `fallbackAcpProviderIds` fields which are kept temporarily for retrocompatibility.
+   * Ordered queue of execution backends. LLM models may define fallback entries;
+   * an ACP connection is always a standalone single engine (length === 1) with no
+   * fallback to or from other backends.
    */
   @ZodColumn({ type: 'simple-json', default: '[]' }, ExecutionSequenceSchema)
   executionSequence!: ExecutionBackendEntry[];
@@ -141,11 +140,6 @@ export class AgentEntity {
 
   @ManyToOne(() => AcpProviderEntity, { nullable: true, onDelete: 'SET NULL' })
   acpProvider?: Relation<AcpProviderEntity> | null;
-
-  @ZodColumn({ type: 'simple-json', default: '[]' }, z.array(UuidSchema).default([]))
-  fallbackAcpProviderIds!: UUID[];
-
-  fallbackAcpProviders?: Relation<AcpProviderEntity>[];
 
   /** Hydrated at query time by the repository — not persisted. */
   resolvedExecutionSequence?: ResolvedExecutionEntry[];

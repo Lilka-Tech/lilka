@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial } from 'typeorm';
@@ -10,7 +10,7 @@ import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
-import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
+import { ACP_FALLBACK_UNSUPPORTED_ERROR, type ExecutionBackendEntry, isValidAgentExecutionSequence } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { AgentEntity } from '../entities/agent.entity';
 import { assertAgentIdentityUpdate, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
@@ -21,7 +21,6 @@ import { normalizeAgentIoProfile } from '../services/agent-io-profile.policy';
 type AgentMutationData = DeepPartial<AgentEntity> & {
   modelId?: string | null;
   acpProviderId?: string | null;
-  fallbackAcpProviderIds?: UUID[] | DeepPartial<UUID[]>;
   executionSequence?: ExecutionBackendEntry[] | DeepPartial<ExecutionBackendEntry[]>;
 };
 
@@ -57,17 +56,9 @@ export class UpdateAgentUseCase {
     const ioProfile = normalizeAgentIoProfile(data.ioProfile);
     if (ioProfile !== undefined) data = { ...data, ioProfile };
 
-    const changesIdentity = [
-      'name',
-      'type',
-      'scopeType',
-      'scopeProjectId',
-      'executionSequence',
-      'modelId',
-      'fallbackModelIds',
-      'acpProviderId',
-      'fallbackAcpProviderIds',
-    ].some((key) => data[key as keyof AgentMutationData] !== undefined);
+    const changesIdentity = ['name', 'type', 'scopeType', 'scopeProjectId', 'executionSequence', 'modelId', 'fallbackModelIds', 'acpProviderId'].some(
+      (key) => data[key as keyof AgentMutationData] !== undefined,
+    );
     const identity = changesIdentity ? await this.agentRepository.findAgentById(id) : null;
     if (identity && !options.nativeIdentityMigration) assertAgentIdentityUpdate(identity, data);
 
@@ -121,7 +112,7 @@ export class UpdateAgentUseCase {
     );
     // Backend selection must not turn a system-owned agent into an ordinary one.
     if (identity?.type === AgentType.SYSTEM && !options.nativeIdentityMigration) normalizedData.type = AgentType.SYSTEM;
-    const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
+    const { modelId, acpProviderId, ...agentData } = normalizedData;
     const { knowledgeLabIds, scopeProjectId, scopeType, ...persistedAgentData } = agentData;
     const reconciledLabIds = knowledgeLabIds !== undefined ? (knowledgeLabIds as UUID[]) : scopeChanged ? [] : undefined;
     if ((scopeChanged || reconciledLabIds !== undefined) && !this.knowledgeBindings) {
@@ -135,7 +126,6 @@ export class UpdateAgentUseCase {
       ...persistedAgentData,
       ...(modelId !== undefined ? { model: modelId ? { id: modelId } : null } : {}),
       ...(acpProviderId !== undefined ? { acpProvider: acpProviderId ? { id: acpProviderId } : null } : {}),
-      ...(fallbackAcpProviderIds !== undefined ? { fallbackAcpProviderIds } : {}),
     });
 
     if (scopeChanged) {
@@ -189,44 +179,45 @@ export class UpdateAgentUseCase {
    */
   private normalizeExecutionData(input: AgentMutationData, current?: AgentEntity | null): AgentMutationData {
     let data = input;
-    // Normalize partial legacy backend edits against the latest persisted sequence.
-    // An unrelated patch must never replace backends; an explicit sequence always wins.
     const legacyCommandAcp = data.executionSequence === undefined && data.type === AgentType.ACP && Boolean(data.acpCommand);
     const changesModel = data.modelId !== undefined || data.fallbackModelIds !== undefined;
-    const changesAcp = data.acpProviderId !== undefined || data.fallbackAcpProviderIds !== undefined;
+    const changesAcp = data.acpProviderId !== undefined || legacyCommandAcp;
     if (data.executionSequence === undefined && (changesModel || changesAcp)) {
-      let sequence: ExecutionBackendEntry[] = [...(current?.executionSequence ?? [])];
-      if (!sequence.length) {
-        if (current?.acpProvider?.id) sequence.push({ type: 'acp', id: current.acpProvider.id });
-        for (const id of current?.fallbackAcpProviderIds ?? []) sequence.push({ type: 'acp', id });
-        if (current?.model?.id) sequence.push({ type: 'model', id: current.model.id });
-        for (const id of current?.fallbackModelIds ?? []) sequence.push({ type: 'model', id });
+      const requestedModel = Boolean(data.modelId) || Boolean((data.fallbackModelIds as UUID[] | undefined)?.filter(Boolean).length);
+      const requestedAcp = Boolean(data.acpProviderId) || legacyCommandAcp;
+      if (requestedAcp && requestedModel) {
+        throw new BadRequestException(ACP_FALLBACK_UNSUPPORTED_ERROR);
       }
-      for (const kind of ['acp', 'model'] as const) {
-        if (!(kind === 'model' ? changesModel : changesAcp)) continue;
-        const existing = sequence.filter((entry) => entry.type === kind);
-        const requestedId = kind === 'model' ? data.modelId : data.acpProviderId;
-        const requestedFallbacks = kind === 'model' ? data.fallbackModelIds : data.fallbackAcpProviderIds;
-        const primary = requestedId === undefined ? existing[0]?.id : requestedId;
-        const fallbacks = requestedFallbacks === undefined ? existing.slice(1).map((entry) => entry.id) : (requestedFallbacks as UUID[]);
-        const replacement: ExecutionBackendEntry[] = primary
-          ? [...new Set([primary, ...fallbacks])].map((id) => existing.find((entry) => entry.id === id) ?? { type: kind, id: id as UUID })
+
+      if (changesAcp && !changesModel) {
+        const sequence: ExecutionBackendEntry[] = data.acpProviderId ? [{ type: 'acp', id: data.acpProviderId as UUID }] : [];
+        data = { ...data, executionSequence: sequence };
+      } else if (changesModel) {
+        const existingModelEntries = (current?.executionSequence ?? []).filter((entry) => entry.type === 'model');
+        if (!existingModelEntries.length && current?.model?.id) {
+          existingModelEntries.push({ type: 'model', id: current.model.id });
+          for (const fallbackId of current.fallbackModelIds ?? []) existingModelEntries.push({ type: 'model', id: fallbackId });
+        }
+        const primary = data.modelId === undefined ? existingModelEntries[0]?.id : data.modelId;
+        const requestedFallbacks =
+          data.fallbackModelIds === undefined ? existingModelEntries.slice(1).map((entry) => entry.id) : (data.fallbackModelIds as UUID[]);
+        const currentIsAcp = (current?.executionSequence?.[0]?.type === 'acp' || Boolean(current?.acpProvider?.id)) && !existingModelEntries.length;
+        if (currentIsAcp && data.modelId === undefined && requestedFallbacks.length > 0) {
+          throw new BadRequestException(ACP_FALLBACK_UNSUPPORTED_ERROR);
+        }
+        const sequence: ExecutionBackendEntry[] = primary
+          ? [...new Set([primary, ...requestedFallbacks.filter(Boolean)])].map(
+              (entryId) => existingModelEntries.find((entry) => entry.id === entryId) ?? { type: 'model' as const, id: entryId as UUID },
+            )
           : [];
-        const lastPosition = sequence.map((entry) => entry.type).lastIndexOf(kind);
-        let replacementIndex = 0;
-        sequence = sequence.flatMap((entry, index) => {
-          if (entry.type !== kind) return [entry];
-          const next = replacement[replacementIndex++];
-          const entries = next ? [next] : [];
-          if (index === lastPosition) entries.push(...replacement.slice(replacementIndex));
-          return entries;
-        });
-        if (lastPosition < 0) sequence.push(...replacement);
+        data = { ...data, executionSequence: sequence };
       }
-      data = { ...data, executionSequence: sequence };
     }
     if (data.executionSequence !== undefined) {
       const sequence = data.executionSequence as ExecutionBackendEntry[];
+      if (!isValidAgentExecutionSequence(sequence)) {
+        throw new BadRequestException(ACP_FALLBACK_UNSUPPORTED_ERROR);
+      }
       const hasAcp = sequence.some((e) => e.type === 'acp');
 
       // When sequence is empty, respect explicitly-provided type rather than forcing INTERNAL.
@@ -239,8 +230,7 @@ export class UpdateAgentUseCase {
             ? AgentType.ACP
             : AgentType.INTERNAL;
 
-      // Populate legacy fields from the sequence for backward compat
-      const acpEntries = sequence.filter((e) => e.type === 'acp');
+      const acpEntry = sequence.find((e) => e.type === 'acp');
       const modelEntries = sequence.filter((e) => e.type === 'model');
 
       return {
@@ -248,8 +238,7 @@ export class UpdateAgentUseCase {
         type: data.type === AgentType.SYSTEM ? AgentType.SYSTEM : legacyCommandAcp ? AgentType.ACP : derivedType,
         modelId: modelEntries[0]?.id ?? null,
         fallbackModelIds: modelEntries.slice(1).map((e) => e.id),
-        acpProviderId: acpEntries[0]?.id ?? null,
-        fallbackAcpProviderIds: acpEntries.slice(1).map((e) => e.id),
+        acpProviderId: acpEntry?.id ?? null,
       };
     }
 

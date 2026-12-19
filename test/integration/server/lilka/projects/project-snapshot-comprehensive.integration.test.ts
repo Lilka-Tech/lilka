@@ -1336,7 +1336,6 @@ describe.serial('project snapshot comprehensive integration', () => {
         executionSequence: [
           { type: 'model', id: concrete.id, credentialId: provider.credentials![0].id as any },
           { type: 'model', id: concrete.id, credentialId: provider.credentials![1].id as any },
-          { type: 'acp', id: sourceAcp.id },
         ],
       }),
     );
@@ -1351,7 +1350,16 @@ describe.serial('project snapshot comprehensive integration', () => {
         executionSequence: [{ type: 'model', id: concrete.id, credentialId: provider.credentials![1].id as any }],
       }),
     );
-    await projectRepo.update(source.id, { linkedAgentIds: [routeAgent.id, directAgent.id] });
+    const standaloneAcpAgent = await agentRepo.save(
+      agentRepo.create({
+        name: 'Standalone ACP agent',
+        scopeProjectId: source.id,
+        type: AgentType.ACP,
+        acpProvider: sourceAcp,
+        executionSequence: [{ type: 'acp', id: sourceAcp.id }],
+      }),
+    );
+    await projectRepo.update(source.id, { linkedAgentIds: [routeAgent.id, directAgent.id, standaloneAcpAgent.id] });
     const exported = await buildSnapshot.execute(source.id);
     expect(exported.harness.models.some((model) => model.name === concrete.name)).toBe(true);
     const wire = JSON.stringify(exported);
@@ -1370,16 +1378,20 @@ describe.serial('project snapshot comprehensive integration', () => {
     const importedAgents = await agentRepo.find({ where: { scopeProjectId: destination.id }, relations: ['model', 'model.provider'] });
     const importedRoute = importedAgents.find((agent) => agent.name === routeAgent.name)!.model!;
     const importedDirect = importedAgents.find((agent) => agent.name === directAgent.name)!;
-    expect(importedRoute.executionSequence?.map((entry) => entry.type)).toEqual(['model', 'model', 'acp']);
-    expect(importedRoute.executionSequence![2].id).toBe(destinationAcp.id);
+    const importedAcpAgent = importedAgents.find((agent) => agent.name === standaloneAcpAgent.name)!;
+    expect(importedRoute.executionSequence?.map((entry) => entry.type)).toEqual(['model', 'model']);
+    expect(importedAcpAgent.executionSequence).toEqual([{ type: 'acp', id: destinationAcp.id, registryId: 'cursor' }]);
     const importedConcrete = await modelRepo.findOneOrFail({ where: { id: importedRoute.executionSequence![0].id }, relations: ['provider'] });
     const importedProvider = importedConcrete.provider;
     expect(importedProvider.id).not.toBe(provider.id);
     expect(importedProvider.id).not.toBe(unrelated.id);
     expect(importedProvider.apiKey ?? '').toBe('');
     const hydrated = await moduleRef.get(AgentRepository).findAgentById(importedAgents.find((agent) => agent.name === routeAgent.name)!.id);
-    expect(hydrated.resolvedExecutionSequence).toHaveLength(3);
-    expect(hydrated.resolvedExecutionSequence![2].id).toBe(destinationAcp.id);
+    expect(hydrated.resolvedExecutionSequence).toHaveLength(2);
+    expect(hydrated.resolvedExecutionSequence!.every((entry) => entry.type === 'model')).toBe(true);
+    const hydratedAcp = await moduleRef.get(AgentRepository).findAgentById(importedAcpAgent.id);
+    expect(hydratedAcp.resolvedExecutionSequence).toHaveLength(1);
+    expect(hydratedAcp.resolvedExecutionSequence![0].id).toBe(destinationAcp.id);
     const blankStage = hydrated.resolvedExecutionSequence![0].entity;
     expect(blankStage.provider.configurationRequired).toBe(true);
     const transport = new AiPort(

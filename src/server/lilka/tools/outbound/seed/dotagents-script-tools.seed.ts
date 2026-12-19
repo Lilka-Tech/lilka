@@ -3932,7 +3932,8 @@ export default async function execute(_input: Record<string, unknown>, context: 
         systemPrompt: { type: 'string', description: 'Core behavioral instructions: persona, expertise, tool usage guidelines and response structures.' },
         executionSequence: {
           ...agentExecutionSequenceSchema,
-          description: 'Canonical ordered model/ACP backends; takes precedence over legacy model fields.',
+          description:
+            'Canonical ordered model backends or a single standalone ACP backend (ACP does not support fallback); takes precedence over legacy model fields.',
         },
         modelId: { type: 'string', description: 'The unique identifier (UUID) of the LLM model to use for this agent. Find it using list_models.' },
         fallbackModelIds: { type: 'array', items: { type: 'string' }, description: 'Ordered fallback model UUIDs if the primary hits a rate limit.' },
@@ -3963,7 +3964,7 @@ export default async function execute(_input: Record<string, unknown>, context: 
         systemPrompt: { type: 'string', description: 'Updated behavioral instructions.' },
         executionSequence: {
           ...agentExecutionSequenceSchema,
-          description: 'Canonical ordered backends; empty selects automatic routing.',
+          description: 'Canonical ordered model backends or a single standalone ACP backend (ACP does not support fallback); empty selects automatic routing.',
         },
         modelId: { type: ['string', 'null'], description: 'Updated LLM model ID (UUID).' },
         fallbackModelIds: { type: 'array', items: { type: 'string' }, description: 'Ordered fallback model UUIDs.' },

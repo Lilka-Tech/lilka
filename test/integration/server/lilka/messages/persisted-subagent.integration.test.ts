@@ -177,7 +177,6 @@ describe('PersistedSubagentService SQLite integration', () => {
       scopeProjectId: f.project.id,
       executionSequence: [{ type: 'model', id: f.model.id }],
       fallbackModelIds: [],
-      fallbackAcpProviderIds: [],
       acpCommand: null,
       acpEnv: null,
     });

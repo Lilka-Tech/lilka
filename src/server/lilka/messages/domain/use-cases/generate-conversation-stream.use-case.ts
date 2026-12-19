@@ -229,7 +229,6 @@ export class GenerateConversationStreamUseCase {
         resolvedExecutionSequence: source.resolvedExecutionSequence,
         lilkaFreeRouting: source.lilkaFreeRouting,
         acpOptions: source.lilkaFreeRouting ? null : { ...(source.acpOptions ?? {}), ...(parent?.acpOptions ?? {}) },
-        fallbackAcpProviders: source.fallbackAcpProviders,
       };
     }
     const scopedInput: StartConversationGenerationInput & {
@@ -799,14 +798,13 @@ export class GenerateConversationStreamUseCase {
             if (entry.type === 'acp') {
               if (input.warmSessionId) {
                 try {
-                  const borrowed = await this.acpWarmSession.acquireProvider(input.warmSessionId, entry.id, {
+                  warmConnection = await this.acpWarmSession.acquire(input.warmSessionId, {
                     projectId: projectId ?? null,
                     conversationId,
                     agentId: agent.id,
                     workspaceCwd: effectiveContext?.currentPath,
                   });
-                  warmConnection = borrowed?.connection;
-                  borrowedWarmSessionId = borrowed?.warmSessionId;
+                  borrowedWarmSessionId = input.warmSessionId;
                 } catch (error) {
                   this.logger.warn(`ACP warm session unavailable: ${this.errorMessage(error)}`);
                 }
@@ -846,7 +844,7 @@ export class GenerateConversationStreamUseCase {
                 transcriptRetention: conversationTrace ? transcriptRetention : undefined,
                 resolveJournalTranscript,
                 memoryPrincipal: privateMemoryPrincipal,
-                agent,
+                agent: { ...agent, acpProvider: entry.entity },
                 engine: { kind: 'acp', id: entry.entity.id },
                 ...(input.compressionSourceAgentId ? { nativePermissionPolicy: 'deny' as const } : {}),
                 traceId: conversationTrace?.id,
@@ -1028,12 +1026,8 @@ export class GenerateConversationStreamUseCase {
                 partialText += text;
               }),
             );
-            if (agent.lilkaFreeRouting) {
-              this.freeReadiness?.recordSuccess(
-                entry.type,
-                entry.id,
-                entry.type === 'model' ? [entry.entity.name, entry.entity.provider] : [entry.entity, true, null],
-              );
+            if (agent.lilkaFreeRouting && entry.type === 'model') {
+              this.freeReadiness?.recordSuccess('model', entry.id, [entry.entity.name, entry.entity.provider]);
             }
             usedModelEntity = entry.type === 'model' ? entry.entity : null;
             break;
@@ -1041,13 +1035,8 @@ export class GenerateConversationStreamUseCase {
             // Stop provider/tool continuation before awaiting diagnostic recovery.
             attemptController.abort(error);
             lastError = error;
-            if (agent.lilkaFreeRouting && !input.abortSignal?.aborted) {
-              this.freeReadiness?.recordFailure(
-                entry.type,
-                entry.id,
-                entry.type === 'model' ? [entry.entity.name, entry.entity.provider] : [entry.entity, true, null],
-                error,
-              );
+            if (agent.lilkaFreeRouting && entry.type === 'model' && !input.abortSignal?.aborted) {
+              this.freeReadiness?.recordFailure('model', entry.id, [entry.entity.name, entry.entity.provider], error);
             }
             await journalState.buffer?.flush();
             if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error, backendAttempt: index + 1 });
@@ -1080,6 +1069,7 @@ export class GenerateConversationStreamUseCase {
               !input.abortSignal?.aborted &&
               !this.isAbortError(error) &&
               nextEntry !== undefined &&
+              nextEntry.type === 'model' &&
               this.isRetryableError(error, entry.type);
             if (canRetry && nextEntry) {
               continuationState = this.fallbackContinuation.mergeAttempt(
@@ -1191,8 +1181,9 @@ export class GenerateConversationStreamUseCase {
         if (journalTranscriptReferenceFromParts(snapshot.streamParts) && snapshot.anchor) generation.journalTranscriptAnchor = snapshot.anchor;
       }
 
-      // Use the model that actually ran for cost calculation, falling back to agent.model for legacy path
-      const costModel = resolveGenerationCostModel(usedModelEntity ?? agent.model, null, generation.providerMetadata);
+      // Use the model that actually ran for cost calculation, falling back to agent.model for legacy path.
+      // Explicit null means an ACP backend ran, whose usage/cost metadata must not be overwritten by agent.model.
+      const costModel = usedModelEntity === null ? null : resolveGenerationCostModel(usedModelEntity ?? agent.model, null, generation.providerMetadata);
       if (generation.usage && costModel) {
         const cost = LanguageModelUsageHelper.calculateCost({
           billingMode: costModel.provider?.billingMode,
@@ -1631,6 +1622,7 @@ export class GenerateConversationStreamUseCase {
   }
 
   private isRetryableError(error: unknown, backendType: 'acp' | 'model'): boolean {
+    if (backendType === 'acp') return false;
     if (this.errorMessage(error).includes('CONTEXT_SOURCE_CAPACITY')) return false;
     if (findLocalResourceError(error)) return false;
     if (error instanceof StreamIdleTimeoutError) return true;
@@ -1638,8 +1630,7 @@ export class GenerateConversationStreamUseCase {
     const message = this.errorMessage(error).toLowerCase();
     if (error instanceof StreamCapacityError || isInternalPersistenceError(message) || (message.includes('closed_execution_') && message.includes('budget')))
       return false;
-    // The configured execution sequence is the explicit recovery policy for both backends.
-    return backendType === 'model' || backendType === 'acp';
+    return backendType === 'model';
   }
 
   private isAbortError(error: unknown): boolean {

@@ -42,6 +42,7 @@ import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema'
 import { PROJECT_SNAPSHOT_VERSION, type ProjectSnapshot, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { type AgentIoProfile, AgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
 import { routerModelEntries } from '@/server/shared/types/custom-model-router';
+import { ACP_CUSTOM_MODEL_UNSUPPORTED_ERROR, ACP_FALLBACK_UNSUPPORTED_ERROR, isValidAgentExecutionSequence } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectRepository } from '../repositories/project.repository';
 import { ProjectWorkspaceSnapshotRepository } from '../repositories/project-workspace-snapshot.repository';
@@ -155,9 +156,14 @@ export class BuildProjectSnapshotUseCase {
         if (!dependencies.some((model) => model.id === id)) throw new NotFoundException(`Custom model stage is unavailable for export: ${id}`);
       models.push(...dependencies);
     }
+    for (const agent of agents) {
+      if (!isValidAgentExecutionSequence(agent.executionSequence ?? [])) {
+        throw new BadRequestException(ACP_FALLBACK_UNSUPPORTED_ERROR);
+      }
+    }
     for (const model of models) {
       for (const entry of modelDependencies(model)) {
-        if (entry.type !== 'model') continue;
+        if (entry.type !== 'model') throw new BadRequestException(ACP_CUSTOM_MODEL_UNSUPPORTED_ERROR);
         const target = models.find((candidate) => candidate.id === entry.id);
         if (model.routerConfig && target?.provider.name === 'github-copilot-account')
           throw new BadRequestException('GitHub Copilot não oferece suporte a chamadas paralelas de router.');
@@ -177,8 +183,8 @@ export class BuildProjectSnapshotUseCase {
     }
     const acpRefs = new Map<string, string>();
     const acpProviders: Array<{ ref: string; name: string; registryId?: string }> = [];
-    const allEntries = [...agents.flatMap((agent) => agent.executionSequence ?? []), ...models.flatMap((model) => modelDependencies(model))];
-    for (const entry of allEntries) {
+    const allAgentEntries = agents.flatMap((agent) => agent.executionSequence ?? []);
+    for (const entry of allAgentEntries) {
       if (entry.type !== 'acp' || acpRefs.has(entry.id)) continue;
       const provider =
         agents.flatMap((agent) => agent.resolvedExecutionSequence ?? []).find((item) => item.type === 'acp' && item.id === entry.id)?.entity ??

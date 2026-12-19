@@ -11,7 +11,7 @@ import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
-import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
+import { ACP_FALLBACK_UNSUPPORTED_ERROR, type ExecutionBackendEntry, isValidAgentExecutionSequence } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import type { AgentEntity } from '../entities/agent.entity';
@@ -24,7 +24,6 @@ import { AgentLilkaFreeDefaultService } from '../services/agent-lilka-free-defau
 type AgentMutationData = DeepPartial<AgentEntity> & {
   modelId?: string | null;
   acpProviderId?: string | null;
-  fallbackAcpProviderIds?: UUID[];
   executionSequence?: ExecutionBackendEntry[];
 };
 
@@ -106,12 +105,11 @@ export class CreateAgentUseCase {
         executionSequence: lilkaFreeSequence,
       });
     }
-    const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
+    const { modelId, acpProviderId, ...agentData } = normalizedData;
     const agent = await this.agentRepository.createAgent({
       ...agentData,
       ...(modelId ? { model: { id: modelId } } : agentData.type === AgentType.ACP ? { model: null } : {}),
       ...(acpProviderId ? { acpProvider: { id: acpProviderId } } : {}),
-      ...(fallbackAcpProviderIds !== undefined ? { fallbackAcpProviderIds } : {}),
     });
 
     if (data.knowledgeLabIds !== undefined) {
@@ -176,12 +174,12 @@ export class CreateAgentUseCase {
    */
   private normalizeExecutionData(data: AgentMutationData): AgentMutationData {
     if (data.executionSequence !== undefined) {
-      // Derive AgentType from the sequence contents
+      if (!isValidAgentExecutionSequence(data.executionSequence)) {
+        throw new BadRequestException(ACP_FALLBACK_UNSUPPORTED_ERROR);
+      }
       const hasAcp = data.executionSequence.some((e) => e.type === 'acp');
       const derivedType = hasAcp ? AgentType.ACP : AgentType.INTERNAL;
-
-      // Populate legacy fields from the sequence for backward compat
-      const acpEntries = data.executionSequence.filter((e) => e.type === 'acp');
+      const acpEntry = data.executionSequence.find((e) => e.type === 'acp');
       const modelEntries = data.executionSequence.filter((e) => e.type === 'model');
 
       return {
@@ -189,22 +187,28 @@ export class CreateAgentUseCase {
         type: data.type === AgentType.SYSTEM ? AgentType.SYSTEM : derivedType,
         modelId: (modelEntries[0]?.id as UUID | undefined) ?? null,
         fallbackModelIds: modelEntries.slice(1).map((entry) => entry.id as UUID),
-        acpProviderId: (acpEntries[0]?.id as UUID | undefined) ?? null,
-        fallbackAcpProviderIds: acpEntries.slice(1).map((entry) => entry.id as UUID),
+        acpProviderId: (acpEntry?.id as UUID | undefined) ?? null,
       };
     }
 
     // Legacy path: build executionSequence from old fields
-    const sequence: ExecutionBackendEntry[] = [];
     const isAcpIntent = data.type === AgentType.ACP || Boolean(data.acpProviderId) || Boolean(data.acpCommand);
-
-    if (isAcpIntent) {
-      if (data.acpProviderId) sequence.push({ type: 'acp', id: data.acpProviderId as UUID });
-      for (const id of data.fallbackAcpProviderIds ?? []) {
-        if (id) sequence.push({ type: 'acp', id });
-      }
+    const hasModelIntent = Boolean(data.modelId) || Boolean((data.fallbackModelIds ?? []).filter(Boolean).length);
+    if (isAcpIntent && hasModelIntent) {
+      throw new BadRequestException(ACP_FALLBACK_UNSUPPORTED_ERROR);
     }
 
+    if (isAcpIntent) {
+      return {
+        ...data,
+        type: AgentType.ACP,
+        modelId: null,
+        fallbackModelIds: [],
+        executionSequence: data.acpProviderId ? [{ type: 'acp', id: data.acpProviderId as UUID }] : [],
+      };
+    }
+
+    const sequence: ExecutionBackendEntry[] = [];
     if (data.modelId) {
       sequence.push({ type: 'model', id: data.modelId as UUID });
       for (const id of (data.fallbackModelIds ?? []).filter(Boolean) as UUID[]) {
@@ -214,13 +218,6 @@ export class CreateAgentUseCase {
 
     return {
       ...data,
-      ...(isAcpIntent
-        ? {
-            type: AgentType.ACP,
-            modelId: null,
-            fallbackModelIds: [],
-          }
-        : {}),
       executionSequence: sequence,
     };
   }

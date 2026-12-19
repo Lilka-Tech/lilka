@@ -10,7 +10,7 @@ import { NullableAgentIoProfileSchema } from '@/server/shared/specialized-agents
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 import { NullableAgentExplorationConfigSchema } from '@/server/shared/types/decision-exploration';
-import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
+import { ACP_FALLBACK_UNSUPPORTED_ERROR, ExecutionBackendEntrySchema, isValidAgentExecutionSequence } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
@@ -36,6 +36,8 @@ const RemovedTopologyFieldSchema = z
   .refine(() => false, 'Agent cognitive topology fields were removed')
   .optional();
 
+const AgentExecutionSequenceInputSchema = z.array(ExecutionBackendEntrySchema).refine(isValidAgentExecutionSequence, ACP_FALLBACK_UNSUPPORTED_ERROR);
+
 export const CreateAgentSchema = AgentSchemas.create.extend({
   name: z.string().trim().min(1),
   type: z.enum(AgentType).default(AgentType.INTERNAL),
@@ -44,10 +46,9 @@ export const CreateAgentSchema = AgentSchemas.create.extend({
   acpEnv: z.string().nullable().optional(),
   acpOptions: NullableJsonObjectSchema,
   acpProviderId: UuidSchema.nullable().optional(),
-  fallbackAcpProviderIds: z.array(UuidSchema).optional(),
   modelId: UuidSchema.optional(),
   fallbackModelIds: FallbackModelIdsSchema.optional(),
-  executionSequence: z.array(ExecutionBackendEntrySchema).optional(),
+  executionSequence: AgentExecutionSequenceInputSchema.optional(),
   contextStrategy: z.enum(AgentContextStrategy).optional(),
   scopeType: z.enum(AgentScopeType).optional(),
   scopeProjectId: UuidSchema.nullable().optional(),
@@ -85,10 +86,9 @@ export const UpdateAgentSchema = z
         acpEnv: z.string().nullable().optional(),
         acpOptions: NullableJsonObjectSchema,
         acpProviderId: UuidSchema.nullable().optional(),
-        fallbackAcpProviderIds: z.array(UuidSchema).optional(),
         modelId: UuidSchema.nullable().optional(),
         fallbackModelIds: FallbackModelIdsSchema.optional(),
-        executionSequence: z.array(ExecutionBackendEntrySchema).optional(),
+        executionSequence: AgentExecutionSequenceInputSchema.optional(),
         contextStrategy: z.enum(AgentContextStrategy).optional(),
         scopeType: z.enum(AgentScopeType).optional(),
         scopeProjectId: UuidSchema.nullable().optional(),
@@ -169,8 +169,6 @@ export const AgentResponseSchema = z.object({
   acpEnv: z.string().nullable().optional(),
   acpOptions: NullableJsonObjectSchema,
   acpProvider: AcpProviderRefSchema,
-  fallbackAcpProviderIds: z.array(UuidSchema).optional(),
-  fallbackAcpProviders: z.array(z.object({ id: UuidSchema, name: z.string(), command: z.string() })).optional(),
   toolUseMode: AgentSchemas.full.shape.toolUseMode,
   skillUseMode: AgentSchemas.full.shape.skillUseMode,
   mcpUseMode: AgentSchemas.full.shape.mcpUseMode,
@@ -296,8 +294,6 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
           envKeys: Object.keys(entity.acpProvider.envData ?? {}).sort(),
         }
       : null,
-    fallbackAcpProviderIds: entity.fallbackAcpProviderIds ?? [],
-    fallbackAcpProviders: entity.fallbackAcpProviders?.map((p) => ({ id: p.id, name: p.name, command: p.command })) ?? [],
     toolUseMode: entity.toolUseMode,
     skillUseMode: entity.skillUseMode,
     mcpUseMode: entity.mcpUseMode,

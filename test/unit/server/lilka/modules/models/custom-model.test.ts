@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { assertCustomModelTarget, modelWithCredential } from '@/server/lilka/models/domain/services/custom-model.service';
+import { assertCustomModelTarget, CustomModelService, modelWithCredential } from '@/server/lilka/models/domain/services/custom-model.service';
+import { ModelExecutionSequenceSchema } from '@/server/shared/types/execution-sequence';
 
 function model(): ModelEntity {
   return {
@@ -58,4 +59,16 @@ test('a missing primary key cannot borrow a configured named key', () => {
   expect(selected.provider.configurationRequired).toBe(true);
   expect(selected.provider.apiKey).toBe('');
   expect(modelWithCredential(source, 'work').provider.configurationRequired).toBe(false);
+});
+
+test('custom models reject ACP steps and accept HTTP model sequences up to 250 steps', async () => {
+  const modelId = '00000000-0000-4000-8000-000000000011';
+  const acpId = '00000000-0000-4000-8000-000000000012';
+  expect(ModelExecutionSequenceSchema.safeParse([{ type: 'acp', id: acpId }]).success).toBe(false);
+  expect(ModelExecutionSequenceSchema.safeParse(Array.from({ length: 60 }, () => ({ type: 'model', id: modelId }))).success).toBe(true);
+
+  const service = new CustomModelService({ transaction: async (fn: (m: any) => Promise<unknown>) => fn({}) } as never);
+  await expect(service.save({ name: 'ACP Custom', executionSequence: [{ type: 'acp', id: acpId }] as never })).rejects.toThrow(
+    /não podem participar de modelos personalizados/i,
+  );
 });

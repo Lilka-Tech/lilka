@@ -464,12 +464,13 @@ export class GenerateTaskStepMessageUseCase {
         try {
           await startJournalAttempt(index + 1, entry.type, entry.type === 'model' ? entry.entity.id : entry.entity.name);
           if (entry.type === 'acp') {
+            usedModelEntity = null;
             await markJournalCallSent();
             resultStream = this.acpStream.generateStream({
               transcriptRetention: taskTrace ? transcriptRetention : undefined,
               resolveJournalTranscript,
               memoryPrincipal: privateMemoryPrincipal,
-              agent: { ...agent, systemPrompt },
+              agent: { ...agent, systemPrompt, acpProvider: entry.entity },
               engine: { kind: 'acp', id: entry.entity.id },
               traceId: taskTrace?.id,
               modelCallId: journalState.call?.id,
@@ -670,7 +671,12 @@ export class GenerateTaskStepMessageUseCase {
               },
             });
           }
-          const canRetry = !input.abortSignal?.aborted && !this.isAbortError(error) && nextEntry !== undefined && this.isRetryableError(error, entry.type);
+          const canRetry =
+            !input.abortSignal?.aborted &&
+            !this.isAbortError(error) &&
+            nextEntry !== undefined &&
+            nextEntry.type === 'model' &&
+            this.isRetryableError(error, entry.type);
           if (canRetry) {
             continuationState = this.fallbackContinuation.mergeAttempt(
               continuationState,
@@ -689,13 +695,8 @@ export class GenerateTaskStepMessageUseCase {
             const fallbackEvent = {
               type: 'provider-fallback' as const,
               from: entryName,
-              to:
-                nextEntry?.type === 'acp'
-                  ? nextEntry.entity.name
-                  : nextEntry?.entity.provider?.name
-                    ? `${nextEntry.entity.provider.name} / ${nextEntry.entity.name}`
-                    : (nextEntry?.entity.name ?? 'fallback'),
-              providerType: nextEntry?.type ?? 'model',
+              to: nextEntry.entity.provider?.name ? `${nextEntry.entity.provider.name} / ${nextEntry.entity.name}` : nextEntry.entity.name,
+              providerType: 'model' as const,
               reason: this.errorMessage(error),
               hadToolActivity,
               continuationPartsCount: mergedParts.length,
@@ -785,8 +786,8 @@ export class GenerateTaskStepMessageUseCase {
         throw new Error(`Task step "${step.name}" failed: ${message}`);
       }
 
-      // Use the model that actually ran for cost calculation
-      const costModel = resolveGenerationCostModel(usedModelEntity ?? agent.model, null, generation.providerMetadata);
+      // Use the model that actually ran for cost calculation; ACP runs preserve their own usage/cost metadata.
+      const costModel = usedModelEntity === null ? null : resolveGenerationCostModel(usedModelEntity ?? agent.model, null, generation.providerMetadata);
       if (generation.usage && costModel) {
         const cost = LanguageModelUsageHelper.calculateCost({
           billingMode: costModel.provider?.billingMode,
@@ -1023,10 +1024,10 @@ export class GenerateTaskStepMessageUseCase {
   }
 
   private isRetryableError(error: unknown, backendType: 'acp' | 'model'): boolean {
+    if (backendType === 'acp') return false;
     if (error instanceof StreamIdleTimeoutError) return true;
     if (this.isAbortError(error)) return false;
-    // The configured execution sequence is the explicit recovery policy for both backends.
-    return backendType === 'model' || backendType === 'acp';
+    return backendType === 'model';
   }
 
   private isAbortError(error: unknown): boolean {

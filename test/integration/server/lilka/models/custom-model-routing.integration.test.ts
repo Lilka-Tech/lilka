@@ -116,7 +116,7 @@ describe('Custom model router config and routing persistence', () => {
     }
   });
 
-  test('custom routes persist and expand model key identities and ACP order', async () => {
+  test('custom routes persist HTTP model key identities and reject ACP entries', async () => {
     const db = await createLilkaSqliteDataSource().initialize();
     try {
       const providers = db.getRepository(ProviderEntity);
@@ -139,6 +139,15 @@ describe('Custom model router config and routing persistence', () => {
       const acps = db.getRepository(AcpProviderEntity);
       const acp = await acps.save(acps.create({ name: 'Synthetic ACP', command: 'synthetic' }));
       const service = new CustomModelService(db);
+      await expect(
+        service.save({
+          name: 'ACP not allowed',
+          executionSequence: [
+            { type: 'model', id: concrete.id },
+            { type: 'acp', id: acp.id },
+          ] as never,
+        }),
+      ).rejects.toThrow(/não podem participar de modelos personalizados/i);
       const sequence = [
         {
           type: 'model' as const,
@@ -146,7 +155,6 @@ describe('Custom model router config and routing persistence', () => {
           credentialId: provider.credentials![0].id as typeof concrete.id,
         },
         { type: 'model' as const, id: concrete.id },
-        { type: 'acp' as const, id: acp.id },
       ];
       const custom = await service.save({
         name: 'My route',
@@ -163,8 +171,8 @@ describe('Custom model router config and routing persistence', () => {
       const repository = new AgentRepositoryAdapter(agentRepo, db.getRepository(ToolCallPermissionEntity), models, acps, logger);
       const hydrated = await repository.findAgentById(agent.id);
       expect(hydrated.model).toBeNull();
-      expect(hydrated.resolvedExecutionSequence?.map((entry) => entry.type)).toEqual(['model', 'model', 'acp']);
-      expect(hydrated.resolvedExecutionSequence?.slice(0, 2).map((entry) => entry.entity.provider.apiKey)).toEqual(['work', 'default']);
+      expect(hydrated.resolvedExecutionSequence?.map((entry) => entry.type)).toEqual(['model', 'model']);
+      expect(hydrated.resolvedExecutionSequence?.map((entry) => entry.entity.provider.apiKey)).toEqual(['work', 'default']);
       expect(
         (
           await models.findOneOrFail({

@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { LilkaFreeSetupDialog } from '@/client/lilka/features/console/views/AiView/LilkaFreeWizard';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { isLilkaFreeConfigured } from '@/client/lilka/utils/lilka-free-setup.client';
@@ -14,7 +16,7 @@ import { isCustomModelStepEligible } from './custom-model-options';
 import { isRouterDraftValid, RouterModelEditor } from './RouterModelEditor';
 import { createRouterConfig, type RouterConfig } from './router-model-options';
 
-type Step = { type: 'model' | 'acp'; id: string; credentialId?: string };
+type Step = { type: 'model'; id: string; credentialId?: string };
 type CustomModel = {
   provider?: { name: string } | null;
   id: string;
@@ -41,7 +43,6 @@ export function CustomModelsSettings() {
   const freeSetup = trpc.freeSetupRouter.describeFreeSetup.useQuery();
   const models = trpc.modelRouter.queryModels.useQuery();
   const providers = trpc.providerRouter.queryProviders.useQuery();
-  const acps = trpc.acpRouter.queryAcpProviders.useQuery();
   const [draft, setDraft] = useState<{
     id?: string;
     name: string;
@@ -50,6 +51,7 @@ export function CustomModelsSettings() {
     routerConfig?: RouterConfig;
   } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<CustomModel | null>(null);
+  const [freeHelpOpen, setFreeHelpOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadingEditor, setLoadingEditor] = useState(false);
   const refresh = async () => {
@@ -63,16 +65,16 @@ export function CustomModelsSettings() {
     },
   });
   const busy = saveModel.isPending || loadingEditor;
+  const freeApiKeys = freeSetup.data?.apiKeys ?? [];
+  const freeReadyCount = freeApiKeys.filter((step) => step.configured).length;
+  const freeTotalCount = freeApiKeys.length;
   const customList = ((models.data ?? []) as unknown as CatalogModel[]).filter(
     (model) => (model.provider?.name === 'custom-models' || isLilkaFreeModel(model)) && (!isLilkaFreeModel(model) || isLilkaFreeConfigured(freeSetup.data)),
   ) as CustomModel[];
   const customIds = new Set(customList.map((model) => model.id));
   const catalog = ((models.data ?? []) as unknown as CatalogModel[]).filter((model) => isCustomModelStepEligible(model) && !customIds.has(model.id));
   const providerList = (providers.data ?? []) as unknown as Provider[];
-  const acpList = (acps.data ?? []) as unknown as {
-    id: string;
-    name: string;
-  }[];
+  const isEditingLilkaFree = Boolean(draft?.id && customList.some((model) => model.id === draft.id && isLilkaFreeModel(model)));
   const changeStep = (index: number, step: Step) =>
     setDraft(
       (current) =>
@@ -97,7 +99,6 @@ export function CustomModelsSettings() {
             draft.executionSequence.length &&
             draft.executionSequence.every((step) => {
               if (!step.id) return false;
-              if (step.type === 'acp') return acpList.some((acp) => acp.id === step.id);
               const model = catalog.find((entry) => entry.id === step.id);
               if (!model) return false;
               return (
@@ -164,7 +165,9 @@ export function CustomModelsSettings() {
               <strong>{model.name}</strong>
               <Text as="div" size={12} tone="muted">
                 {isLilkaFreeModel(model) && !model.executionSequence?.length
-                  ? 'Seleção automática de recursos gratuitos. Edite para definir sua própria sequência.'
+                  ? freeTotalCount > 0
+                    ? uiText('lilkaFree.rowSummaryAuto', { ready: freeReadyCount, total: freeTotalCount })
+                    : uiText('lilkaFree.rowSummaryAutoFallback')
                   : null}
                 {model.routerConfig
                   ? `Router · ${model.routerConfig.candidates.length} participantes · ${model.routerConfig.mode === 'select' ? 'seleção' : model.routerConfig.mode === 'synthesize' ? 'síntese' : 'seleção ou síntese'}`
@@ -172,7 +175,6 @@ export function CustomModelsSettings() {
                 {!model.routerConfig &&
                   model.executionSequence
                     ?.map((step) => {
-                      if (step.type === 'acp') return acpList.find((acp) => acp.id === step.id)?.name ?? 'ACP indisponível';
                       const target = catalog.find((entry) => entry.id === step.id);
                       const credential = providerList
                         .find((provider) => provider.id === target?.provider?.id)
@@ -182,6 +184,11 @@ export function CustomModelsSettings() {
                     .join(' → ')}
               </Text>
             </div>
+            {isLilkaFreeModel(model) ? (
+              <Button size="sm" variant="ghost" disabled={busy} leftIcon={<Icon name="Info" size="sm" />} onClick={() => setFreeHelpOpen(true)}>
+                {uiText('lilkaFree.helpConfigure')}
+              </Button>
+            ) : null}
             <Button
               size="sm"
               variant="ghost"
@@ -200,7 +207,9 @@ export function CustomModelsSettings() {
                   setDraft({
                     id: model.id,
                     name: model.name,
-                    executionSequence: (sequence as unknown as Step[]).map((step) => ({ ...step })),
+                    executionSequence: (sequence as unknown as Array<{ type: string; id: string; credentialId?: string }>)
+                      .filter((step) => step.type === 'model')
+                      .map((step) => ({ type: 'model' as const, id: step.id, ...(step.credentialId ? { credentialId: step.credentialId } : {}) })),
                   });
                 } catch (failure) {
                   setError(failure instanceof Error ? failure.message : 'Não foi possível carregar a sequência.');
@@ -230,12 +239,24 @@ export function CustomModelsSettings() {
       {error && !draft ? <InlineStatus tone="error">{error}</InlineStatus> : null}
       {draft ? (
         <div className={styles.editor}>
+          {isEditingLilkaFree ? (
+            <Inline align="center" justify="between" gap={8} wrap>
+              <Text as="span" size={12} tone="muted">
+                {freeTotalCount > 0
+                  ? uiText('lilkaFree.providersProgress', { ready: freeReadyCount, total: freeTotalCount })
+                  : uiText('lilkaFree.automaticDefaults')}
+              </Text>
+              <Button size="sm" variant="ghost" disabled={busy} leftIcon={<Icon name="Info" size="sm" />} onClick={() => setFreeHelpOpen(true)}>
+                {uiText('lilkaFree.helpConfigure')}
+              </Button>
+            </Inline>
+          ) : null}
           <label>
             {uiText('settings.customModels.nameLabel')}
             <input
               className={INPUT_CLASS}
               value={draft.name}
-              disabled={busy || customList.some((model) => model.id === draft.id && isLilkaFreeModel(model))}
+              disabled={busy || isEditingLilkaFree}
               onChange={(event) => setDraft({ ...draft, name: event.target.value })}
             />
           </label>
@@ -245,7 +266,7 @@ export function CustomModelsSettings() {
               className={INPUT_CLASS}
               aria-label={uiText('settings.customModels.typeLabel')}
               value={draft.strategy ?? 'sequence'}
-              disabled={busy || customList.some((model) => model.id === draft.id && isLilkaFreeModel(model))}
+              disabled={busy || isEditingLilkaFree}
               onChange={(event) =>
                 setDraft({ ...draft, strategy: event.target.value as 'sequence' | 'router', routerConfig: draft.routerConfig ?? createRouterConfig() })
               }
@@ -280,73 +301,50 @@ export function CustomModelsSettings() {
                     {index === 0 ? '1. Principal' : `${index + 1}. Alternativa`}
                   </Text>
                   <select
-                    className={`${INPUT_CLASS} ${styles.autoWidth}`}
-                    aria-label={`Tipo da etapa ${index + 1}`}
-                    value={step.type}
-                    disabled={busy}
-                    onChange={(event) =>
-                      changeStep(index, {
-                        type: event.target.value as Step['type'],
-                        id: '',
-                      })
-                    }
-                  >
-                    <option value="model">{uiText('settings.customModels.step.model')}</option>
-                    <option value="acp">{uiText('settings.customModels.step.acp')}</option>
-                  </select>
-                  <select
                     className={`${INPUT_CLASS} ${styles.growField}`}
                     aria-label={`Destino da etapa ${index + 1}`}
                     value={step.id}
                     disabled={busy}
                     onChange={(event) =>
                       changeStep(index, {
-                        type: step.type,
+                        type: 'model',
                         id: event.target.value,
                       })
                     }
                   >
                     <option value="">{uiText('settings.customModels.step.select')}</option>
-                    {step.id && !(step.type === 'model' ? catalog : acpList).some((entry) => entry.id === step.id) ? (
+                    {step.id && !catalog.some((entry) => entry.id === step.id) ? (
                       <option value={step.id}>{uiText('settings.customModels.step.destinationUnavailable')}</option>
                     ) : null}
-                    {step.type === 'model'
-                      ? catalog.map((model) => (
-                          <option key={model.id} value={model.id}>
-                            {model.provider?.name} · {model.name}
-                          </option>
-                        ))
-                      : acpList.map((acp) => (
-                          <option key={acp.id} value={acp.id}>
-                            {acp.name}
-                          </option>
-                        ))}
+                    {catalog.map((model) => (
+                      <option key={model.id} value={model.id}>
+                        {model.provider?.name} · {model.name}
+                      </option>
+                    ))}
                   </select>
-                  {step.type === 'model' ? (
-                    <select
-                      className={`${INPUT_CLASS} ${styles.autoWidth}`}
-                      aria-label={`Chave da etapa ${index + 1}`}
-                      value={step.credentialId ?? ''}
-                      disabled={busy || !step.id}
-                      onChange={(event) =>
-                        changeStep(index, {
-                          ...step,
-                          credentialId: event.target.value || undefined,
-                        })
-                      }
-                    >
-                      <option value="">{uiText('settings.router.primaryKey')}</option>
-                      {step.credentialId && !credentials.some((credential) => credential.id === step.credentialId) ? (
-                        <option value={step.credentialId}>{uiText('settings.customModels.step.keyUnavailable')}</option>
-                      ) : null}
-                      {credentials.map((credential) => (
-                        <option key={credential.id} value={credential.id}>
-                          {credential.name}
-                          {credential.configured ? '' : ' (não configurada)'}
-                        </option>
-                      ))}
-                    </select>
-                  ) : null}
+                  <select
+                    className={`${INPUT_CLASS} ${styles.autoWidth}`}
+                    aria-label={`Chave da etapa ${index + 1}`}
+                    value={step.credentialId ?? ''}
+                    disabled={busy || !step.id}
+                    onChange={(event) =>
+                      changeStep(index, {
+                        ...step,
+                        credentialId: event.target.value || undefined,
+                      })
+                    }
+                  >
+                    <option value="">{uiText('settings.router.primaryKey')}</option>
+                    {step.credentialId && !credentials.some((credential) => credential.id === step.credentialId) ? (
+                      <option value={step.credentialId}>{uiText('settings.customModels.step.keyUnavailable')}</option>
+                    ) : null}
+                    {credentials.map((credential) => (
+                      <option key={credential.id} value={credential.id}>
+                        {credential.name}
+                        {credential.configured ? '' : ' (não configurada)'}
+                      </option>
+                    ))}
+                  </select>
                   <Button size="sm" variant="ghost" disabled={busy || index === 0} onClick={() => moveStep(index, -1)}>
                     {uiText('common.moveUp')}
                   </Button>
@@ -369,9 +367,7 @@ export function CustomModelsSettings() {
                 </Inline>
               );
             })}
-          {models.isError || providers.isError || (draft.strategy !== 'router' && acps.isError) ? (
-            <InlineStatus tone="error">{uiText('settings.customModels.loadError')}</InlineStatus>
-          ) : null}
+          {models.isError || providers.isError ? <InlineStatus tone="error">{uiText('settings.customModels.loadError')}</InlineStatus> : null}
           <Inline gap={8} align="stretch">
             {draft.strategy !== 'router' ? (
               <Button
@@ -382,12 +378,7 @@ export function CustomModelsSettings() {
                 {uiText('settings.customModels.step.add')}
               </Button>
             ) : null}
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={busy || !valid || models.isError || providers.isError || (draft.strategy !== 'router' && acps.isError)}
-              onClick={() => void save()}
-            >
+            <Button size="sm" variant="primary" disabled={busy || !valid || models.isError || providers.isError} onClick={() => void save()}>
               {busy ? 'Salvando…' : 'Salvar modelo'}
             </Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDraft(null)}>
@@ -409,6 +400,17 @@ export function CustomModelsSettings() {
         onConfirm={() => pendingDelete && remove.mutate({ id: pendingDelete.id })}
         onCancel={() => {
           if (!remove.isPending) setPendingDelete(null);
+        }}
+      />
+      <LilkaFreeSetupDialog
+        open={freeHelpOpen}
+        onClose={() => {
+          setFreeHelpOpen(false);
+          void Promise.all([
+            utils.freeSetupRouter.describeFreeSetup.invalidate(),
+            utils.modelRouter.queryModels.invalidate(),
+            utils.providerRouter.queryProviders.invalidate(),
+          ]);
         }}
       />
     </Stack>

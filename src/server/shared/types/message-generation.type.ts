@@ -359,10 +359,17 @@ export type DomainLanguageModelUsage = {
   completionTokens?: number;
   reasoningTokens?: number;
   cachedInputTokens?: number;
+  cacheWriteTokens?: number;
   costUsd?: number;
   costStatus?: 'local' | 'calculated' | 'unavailable';
   contextWindow?: number;
   effectiveContextWindow?: number;
+  tokenAccuracy?: 'exact' | 'estimated';
+  acpProviderId?: string;
+  acpProviderName?: string;
+  acpRegistryId?: string;
+  acpModel?: string;
+  acpSessionId?: string;
 };
 
 /** Frozen conversation identities captured when an agent sends a message. */
