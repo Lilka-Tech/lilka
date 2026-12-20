@@ -2,26 +2,26 @@
   "signed": {
     "schemaVersion": 1,
     "version": 107,
-    "expiresAt": "2027-01-18T09:16:48.146Z",
+    "expiresAt": "2027-01-19T09:26:20.971Z",
     "catalogs": {
       "index": {
-        "sha256": "d3a5cf097dbd962125233ea64832aa79358b4a5ef46db5e0329426245a4c97de",
+        "sha256": "494826d7f7e1cf1203e1824302fa9c139724dcf0966a181e30d6a4e81548f60c",
         "version": 107
       },
       "agents": {
-        "sha256": "865c31032e882b1aafd371efb563b2bd7dd0cf88df07cea04148d78ad2d9ce5c",
+        "sha256": "aa721b466fb9fecdc02cedb32e09c46cbd017e4571162ef11e8a89a90f0d953a",
         "version": 107
       },
       "lines": {
-        "sha256": "7f612fb77f5822a48a9f930660960c50a4a3918f90af7848734e6c8d8fe87034",
+        "sha256": "5af7d567c7d795e20ebba3aa3cf8a539d2eb0de65cacfe4f340cc751832c96cb",
         "version": 107
       },
       "skills": {
-        "sha256": "99a43bea9b024db1af0b11bd9293363aada4cffc16c77e17b924b01a88d6704b",
+        "sha256": "8d033dc1acd7b907e7a4d5deda1e520f2ab84d4d4d166f5da58e8e212681ff30",
         "version": 107
       },
       "appearances": {
-        "sha256": "1348e24f118db5fe2f74a19e2257e185e02a2accd0b53edc74dd7c725e0dfb63",
+        "sha256": "ddc67bcfb2476c88df8c7d40bc05f5467df4d3a489ccc54d1a6f4a53f8c57a6a",
         "version": 107
       }
     }
@@ -30,7 +30,7 @@
     {
       "keyid": "root-1",
       "algorithm": "EdDSA",
-      "signature": "WZXPtJ3Ew-8wxPmeN2-s9VWtvypN_emi74hkM7ZwblbxSq9SmsR8BtIRqwu6jPdHxV4UaqffY9HBX2ozxt7VDg"
+      "signature": "NPAl2foZc-ncjhmpJNnte1WLOObQnK6lLIRKkkyvpS9dmjbvJKqf1qZnsAq1jMb78jzHT6VuPe6kGnQCjNZCDg"
     }
   ]
 }
