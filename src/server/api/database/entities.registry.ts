@@ -39,6 +39,8 @@ import { BillingSubscriptionEntity } from '../billing/domain/entities/billing-su
 import { QuotaReservationEntity } from '../billing/domain/entities/quota-reservation.entity';
 import { UsageEventEntity } from '../billing/domain/entities/usage-event.entity';
 import { UsageMeterExportEntity } from '../billing/domain/entities/usage-meter-export.entity';
+// nestjs-doctor-ignore-next-line architecture/require-module-boundaries
+import { PaperEntity } from '../papers/domain/entities/paper.entity';
 import { ProjectEntity } from '../projects/domain/entities/project.entity';
 import { ProjectInviteEntity } from '../projects/domain/entities/project-invite.entity';
 import { ProjectMemberEntity } from '../projects/domain/entities/project-member.entity';
@@ -66,6 +68,7 @@ export const API_ENTITIES = [
   QuotaReservationEntity,
   UsageEventEntity,
   UsageMeterExportEntity,
+  PaperEntity,
   CatalogEntitlementEntity,
   PublishedCatalogArtifactEntity,
   CloudArtifactEntity,

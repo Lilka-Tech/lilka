@@ -3,6 +3,7 @@ const github = 'https://github.com/Lilka-Tech';
 
 export type SiteFooterLabels = {
   product: string;
+  papers: string;
   documentation: string;
   github: string;
   security: string;
@@ -16,6 +17,7 @@ export type SiteFooterLabels = {
 
 const defaultLabels: SiteFooterLabels = {
   product: 'Lilka',
+  papers: 'Papers',
   documentation: 'Documentation',
   github: 'GitHub',
   security: 'Security',
@@ -36,6 +38,7 @@ export function SiteFooter({ labels = defaultLabels }: { labels?: SiteFooterLabe
   return (
     <footer className="measure landing-footer">
       <a href="/lilka">{labels.product}</a>
+      <a href="/papers">{labels.papers}</a>
       <a href={docs}>{labels.documentation}</a>
       <a href={github}>{labels.github}</a>
       <a href="/security">{labels.security}</a>

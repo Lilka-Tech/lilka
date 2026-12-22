@@ -3,26 +3,28 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 
 const DEFAULT_DEV_LILKA_APP_URL = 'http://localhost:5173';
+const DEFAULT_DEV_LILKA_API_URL = 'http://127.0.0.1:3001';
 
-function assertHttpUrl(value: string) {
+function assertHttpUrl(value: string, envName: string) {
   try {
     const url = new URL(value);
     if (url.protocol === 'http:' || url.protocol === 'https:') return value;
   } catch {}
 
-  throw new Error('VITE_LILKA_APP_URL must be an absolute HTTP(S) URL.');
+  throw new Error(`${envName} must be an absolute HTTP(S) URL.`);
 }
 
-function resolveLilkaAppUrl(mode: string) {
+function resolveOptionalHttpUrl(mode: string, envName: string, fallback: string) {
   const viteEnv = loadEnv(mode, process.cwd(), 'VITE_');
-  const configuredAppUrl = process.env.VITE_LILKA_APP_URL || viteEnv.VITE_LILKA_APP_URL;
+  const configured = process.env[envName] || viteEnv[envName];
 
-  if (configuredAppUrl) return assertHttpUrl(configuredAppUrl);
-  return DEFAULT_DEV_LILKA_APP_URL;
+  if (configured) return assertHttpUrl(configured, envName);
+  return fallback;
 }
 
 export default defineConfig(({ mode }) => {
-  process.env.VITE_LILKA_APP_URL = resolveLilkaAppUrl(mode);
+  process.env.VITE_LILKA_APP_URL = resolveOptionalHttpUrl(mode, 'VITE_LILKA_APP_URL', DEFAULT_DEV_LILKA_APP_URL);
+  process.env.VITE_LILKA_API_URL = resolveOptionalHttpUrl(mode, 'VITE_LILKA_API_URL', DEFAULT_DEV_LILKA_API_URL);
 
   return {
     root: 'src/client/website',

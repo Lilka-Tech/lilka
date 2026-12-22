@@ -74,6 +74,7 @@ const navItems = [
   { href: `#${copy.tools.id}`, label: copy.nav.tools },
   { href: `#${copy.useCases.id}`, label: copy.nav.useCases },
   { href: `#${copy.dotagents.id}`, label: copy.nav.dotagents },
+  { href: '/papers', label: copy.nav.papers },
 ] as const;
 
 export function LandingPage() {
@@ -418,6 +419,7 @@ export function LandingPage() {
 
           <nav className="lk-footer-legal" aria-label="Links institucionais e legais">
             <a href="/company">{copy.footer.legal.company}</a>
+            <a href="/papers">{copy.footer.legal.papers}</a>
             <a href="/security">{copy.footer.legal.security}</a>
             <a href="/privacy">{copy.footer.legal.privacy}</a>
             <a href="/retention">{copy.footer.legal.retention}</a>
