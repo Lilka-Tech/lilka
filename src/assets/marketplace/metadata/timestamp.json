@@ -2,14 +2,14 @@
   "signed": {
     "schemaVersion": 1,
     "version": 107,
-    "expiresAt": "2026-12-29T10:18:09.537Z",
+    "expiresAt": "2026-12-30T10:06:56.298Z",
     "snapshotVersion": 107
   },
   "signatures": [
     {
       "keyid": "root-1",
       "algorithm": "EdDSA",
-      "signature": "kd233pjcmyeV7Hq3DfVRPnCrWxGXtMvKJDsuYVJrkPpZOuAYKM0ydXnjBL5v9SKfpr52vtr2RN0dH4kgS8ZmDA"
+      "signature": "rL_3F6v8GpsuuhOzZV2778VMGo6hdcsgAij2l4V4qoiQA4Uw_eyiVfpfg1O5FdurY0bEJYoU0gXOoTdL4eE-Cw"
     }
   ]
 }
