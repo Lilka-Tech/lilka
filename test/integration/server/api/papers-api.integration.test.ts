@@ -85,6 +85,8 @@ describe('Platform API /v1/papers integration (SQLite persistence, seed & local 
     const paper2 = ((await paper2Res.json()) as { paper: { title: string; bodyMarkdown: string; benchmarks: null } }).paper;
     expect(paper2.title).toContain('3 Ps');
     expect(paper2.bodyMarkdown).toContain('coragem');
+    expect(paper2.bodyMarkdown).toContain('Separar velocidade de falta de conhecimento');
+    expect(paper2.bodyMarkdown).toContain('Remover atrito não é preguiça');
     expect(paper2.benchmarks).toBeNull();
   });
 
