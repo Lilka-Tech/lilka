@@ -198,7 +198,7 @@ function parseBounds(value: unknown): DesktopBounds | undefined {
 
 function extractElementLabels(obj: Record<string, unknown>): Partial<DesktopAxElement> {
   const title = optionalString(obj, 'title', 'name');
-  const label = optionalString(obj, 'label') ?? title;
+  const label = optionalString(obj, 'label') ?? title ?? optionalString(obj, 'value', 'description', 'identifier');
   return { ...(title ? { title } : {}), ...(label ? { label } : {}) };
 }
 
@@ -217,7 +217,7 @@ function extractOptionalElementMeta(obj: Record<string, unknown>): Partial<Deskt
 function normalizeElement(raw: unknown, fallbackIndex: number): DesktopAxElement | null {
   const obj = asRecord(raw);
   if (!obj) return null;
-  const id = String(optionalStringOrNumber(obj, 'id', 'element_id', 'elementId', 'ref') ?? `el_${fallbackIndex}`);
+  const id = String(optionalStringOrNumber(obj, 'index', 'id', 'element_id', 'elementId', 'ref') ?? `el_${fallbackIndex}`);
   const role = optionalString(obj, 'role', 'type') ?? 'AXUnknown';
   return {
     id,
@@ -234,19 +234,41 @@ function parseBoundsFromRegexGroups(groups: Record<string, string | undefined>):
   return { x: Number(x), y: Number(y), width: Number(w), height: Number(h) };
 }
 
+const OCU_TREE_LINE_PATTERN = /^(?<index>\d+)\s+(?<body>.+)$/;
+const OCU_APP_HEADER_PATTERN = /^App=(?<bundleId>[^\s(]+)/m;
+const OCU_WINDOW_HEADER_PATTERN = /^Window:\s+"(?<title>[^"]*)",\s+App:\s+(?<app>[^.\n]+)/m;
+
+function parseOcuTreeLine(trimmed: string): DesktopAxElement | null {
+  const match = OCU_TREE_LINE_PATTERN.exec(trimmed);
+  if (!match?.groups) return null;
+  const cleaned = match.groups.body.replace(/,?\s*Secondary Actions:.*$/i, '').trim();
+  const [role, ...labelParts] = cleaned.split(/\s+/);
+  const label = labelParts.join(' ').trim();
+  return {
+    id: match.groups.index,
+    role: role || 'AXUnknown',
+    ...(label ? { title: label, label } : {}),
+  };
+}
+
 function parseElementsFromTextLines(rawText: string): DesktopAxElement[] {
   const elements: DesktopAxElement[] = [];
   for (const line of rawText.split(/\r?\n/)) {
-    const match = AX_LINE_PATTERN.exec(line.trim());
-    if (!match?.groups) continue;
-    const bounds = parseBoundsFromRegexGroups(match.groups);
-    elements.push({
-      id: match.groups.id?.trim() || `el_${elements.length}`,
-      role: match.groups.role,
-      title: match.groups.label,
-      label: match.groups.label,
-      ...(bounds ? { bounds } : {}),
-    });
+    const trimmed = line.trim();
+    const match = AX_LINE_PATTERN.exec(trimmed);
+    if (match?.groups) {
+      const bounds = parseBoundsFromRegexGroups(match.groups);
+      elements.push({
+        id: match.groups.id?.trim() || `el_${elements.length}`,
+        role: match.groups.role,
+        title: match.groups.label,
+        label: match.groups.label,
+        ...(bounds ? { bounds } : {}),
+      });
+      continue;
+    }
+    const treeElement = parseOcuTreeLine(trimmed);
+    if (treeElement) elements.push(treeElement);
   }
   return elements;
 }
@@ -331,7 +353,7 @@ function parseWindowsResponse(raw: unknown): DesktopWindowInfo[] {
 
 function parseElementsResponse(raw: unknown): DesktopAxElement[] {
   const text = extractTextFromMcpPayload(raw);
-  const list = extractArrayField(raw, text, 'elements', 'nodes');
+  const list = extractArrayField(raw, text, 'matches', 'elements', 'nodes');
   if (list.length > 0) {
     return list.map((item, idx) => normalizeElement(item, idx)).filter((item): item is DesktopAxElement => item !== null);
   }
@@ -360,11 +382,13 @@ function extractStateScreenshot(raw: unknown, parsedObj: Record<string, unknown>
 function buildAppStateFromRaw(raw: unknown, requestedApp?: string): DesktopAppState {
   const rawText = extractTextFromMcpPayload(raw);
   const parsedObj = asRecord(tryParseJson(rawText)) ?? {};
+  const appHeader = OCU_APP_HEADER_PATTERN.exec(rawText);
+  const winHeader = OCU_WINDOW_HEADER_PATTERN.exec(rawText);
 
   return {
-    app: optionalString(parsedObj, 'app') ?? requestedApp,
-    bundleId: optionalString(parsedObj, 'bundleId', 'bundle_id') ?? null,
-    windowTitle: optionalString(parsedObj, 'windowTitle', 'window_title') ?? null,
+    app: optionalString(parsedObj, 'app') ?? winHeader?.groups?.app?.trim() ?? requestedApp,
+    bundleId: optionalString(parsedObj, 'bundleId', 'bundle_id') ?? appHeader?.groups?.bundleId?.trim() ?? null,
+    windowTitle: optionalString(parsedObj, 'windowTitle', 'window_title') ?? winHeader?.groups?.title ?? null,
     elements: parseElementsResponse(raw),
     rawText,
     ...extractStateScreenshot(raw, parsedObj),

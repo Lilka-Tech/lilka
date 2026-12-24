@@ -325,4 +325,52 @@ describe('OpenComputerUseMcpAdapter', () => {
     expect(probe.error).toContain('Accessibility permission is required');
     await adapter.dispose();
   });
+
+  it('parses real open-computer-use query matches JSON and indented get_app_state AX trees', async () => {
+    const adapter = new OpenComputerUseMcpAdapter(undefined, undefined, {
+      detectOcuCommand: async () => ({ command: 'bunx', args: ['open-computer-use', 'mcp'] }),
+      managedClientFactory: async () => ({
+        pid: 999,
+        listTools: async () => ({ tools: ALL_12_TOOLS.map((name) => ({ name })) }),
+        callTool: async ({ name }) => {
+          if (name === 'query') {
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify({
+                    limit: 5,
+                    matches: [{ bounds: { h: 18, w: 108, x: 45, y: 142 }, index: 1000004, role: 'AXStaticText', value: 'Downloads' }],
+                  }),
+                },
+              ],
+            };
+          }
+          return {
+            content: [
+              {
+                type: 'text',
+                text: 'App=com.apple.finder (pid 725)\nWindow: "Downloads", App: Finder.\n0 janela padrão Downloads ID: FinderWindow, Secondary Actions: Raise\n\t4 row Favoritos',
+              },
+              { type: 'image', data: 'PNG_DATA', mimeType: 'image/png' },
+            ],
+          };
+        },
+        close: async () => {},
+      }),
+    });
+
+    const matches = await adapter.query({ app: 'Finder', text: 'Downloads' });
+    expect(matches).toHaveLength(1);
+    expect(matches[0]).toMatchObject({ id: '1000004', role: 'AXStaticText', label: 'Downloads', bounds: { x: 45, y: 142, width: 108, height: 18 } });
+
+    const state = await adapter.getAppState({ app: 'Finder', includeScreenshot: true });
+    expect(state.bundleId).toBe('com.apple.finder');
+    expect(state.windowTitle).toBe('Downloads');
+    expect(state.elements).toHaveLength(2);
+    expect(state.elements[1]).toMatchObject({ id: '4', role: 'row', label: 'Favoritos' });
+    expect(state.screenshotBase64).toBe('PNG_DATA');
+
+    await adapter.dispose();
+  });
 });
