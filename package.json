@@ -10,6 +10,7 @@
   "scripts": {
     "build": "bunx vite build --config src/client/lilka/vite.config.ts && bunx vite build --config src/client/website/vite.config.ts && bun run build:coding-agents:ui",
     "build:coding-agents:ui": "bun run --cwd src/server/apps/coding-agents/ui build",
+    "build:computer-use-helper": "bun run src/infrastructure/tooling/build-computer-use-helper.ts",
     "build:desktop-runtime": "bun run src/infrastructure/tooling/build-desktop-runtime.ts",
     "build:electron": "bun run build:desktop-runtime && ELECTRON=true bunx vite build --config src/client/lilka/vite.config.ts && electron-builder --config src/infrastructure/repo/configs/electron-builder.yml",
     "build:harness-fs": "bun run src/infrastructure/tooling/build-harness-fs.ts",
@@ -190,6 +191,7 @@
     "happy-dom": "^20.11.6",
     "knip": "^6.6.1",
     "nestjs-doctor": "0.9.2",
+    "open-computer-use": "1.1.7",
     "playwright": "1.60.0",
     "postcss": "^8.5.9",
     "react-doctor": "0.9.12",

@@ -50,7 +50,8 @@
     "@stryker-mutator/command-runner",
     "concurrently",
     "app-builder-lib",
-    "builder-util"
+    "builder-util",
+    "open-computer-use"
   ],
   "ignoreExportsUsedInFile": true,
   "rules": {

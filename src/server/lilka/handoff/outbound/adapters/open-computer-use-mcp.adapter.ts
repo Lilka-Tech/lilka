@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { promisify } from 'node:util';
 import { Inject, Injectable, type OnApplicationShutdown, Optional } from '@nestjs/common';
 import { McpConnectionContract } from '@/server/lilka/mcps/domain/contracts/mcp-connection.contract';
@@ -34,6 +36,7 @@ const loadMcpSdk = lazyModule(async () => {
   return {
     clientCtor: clientMod.Client,
     stdioTransportCtor: stdioMod.StdioClientTransport,
+    getDefaultEnvironment: stdioMod.getDefaultEnvironment,
   };
 });
 
@@ -104,11 +107,48 @@ const OCU_SUBCOMMANDS = new Set([
   'version',
 ]);
 
+function embeddedComputerUseFilename(): string {
+  return process.platform === 'win32' ? 'lilka-computer-use.exe' : 'lilka-computer-use';
+}
+
+function resolveEmbeddedComputerUsePath(): string | null {
+  const configured = process.env.LILKA_COMPUTER_USE_PATH?.trim();
+  if (configured && existsSync(configured)) return configured;
+
+  const filename = embeddedComputerUseFilename();
+  const candidates = [path.resolve(__dirname, '../native', filename), path.resolve(process.cwd(), 'output/native/computer-use', filename)];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function isEmbeddedComputerUseBinary(command: string): boolean {
+  const base = command.split(/[\\/]/).pop()?.toLowerCase() ?? '';
+  return base === 'lilka-computer-use' || base === 'lilka-computer-use.exe';
+}
+
+export function buildManagedStdioEnv(command: string, baseEnv: Record<string, string>): Record<string, string> {
+  if (!isEmbeddedComputerUseBinary(command)) return baseEnv;
+  // Run in-process under Lilka's own TCC attribution instead of looking up or
+  // proxying through an external "Open Computer Use.app" daemon.
+  return {
+    ...baseEnv,
+    OPEN_COMPUTER_USE_DISABLE_APP_AGENT_PROXY: process.env.OPEN_COMPUTER_USE_DISABLE_APP_AGENT_PROXY ?? '1',
+  };
+}
+
 function ensureMcpSubcommand(command: string, args: string[]): { command: string; args: string[] } {
   const base = command.split(/[\\/]/).pop()?.toLowerCase() ?? '';
   const hasSubcommand = args.some((arg) => OCU_SUBCOMMANDS.has(arg));
   if (hasSubcommand) return { command, args };
-  const invokesOcu = base === 'ocu' || base === 'open-computer-use' || args.some((arg) => arg === 'open-computer-use' || arg.startsWith('open-computer-use@'));
+  const invokesOcu =
+    isEmbeddedComputerUseBinary(command) ||
+    base === 'ocu' ||
+    base === 'open-computer-use' ||
+    base === 'open-computer-use.exe' ||
+    base === 'opencomputeruse' ||
+    args.some((arg) => arg === 'open-computer-use' || arg.startsWith('open-computer-use@'));
   return invokesOcu ? { command, args: [...args, 'mcp'] } : { command, args };
 }
 
@@ -135,6 +175,8 @@ async function defaultDetectOcuCommand(): Promise<{
   command: string;
   args: string[];
 }> {
+  const embedded = resolveEmbeddedComputerUsePath();
+  if (embedded) return { command: embedded, args: ['mcp'] };
   const ocuPath = (await resolveBinaryInPath('ocu')) ?? (await resolveBinaryInPath('open-computer-use'));
   if (ocuPath) return { command: ocuPath, args: ['mcp'] };
   const bunxPath = await resolveBinaryInPath('bunx');
@@ -815,10 +857,11 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
   }
 
   private async spawnRealStdioClient(command: string, args: string[]): Promise<ManagedMcpClientHandle> {
-    const { clientCtor: Client, stdioTransportCtor: StdioClientTransport } = await loadMcpSdk();
+    const { clientCtor: Client, stdioTransportCtor: StdioClientTransport, getDefaultEnvironment } = await loadMcpSdk();
     const transport = new StdioClientTransport({
       command,
       args,
+      env: buildManagedStdioEnv(command, getDefaultEnvironment()),
       stderr: 'pipe',
     });
     const stderrChunks: string[] = [];

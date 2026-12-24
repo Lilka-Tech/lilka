@@ -10,6 +10,7 @@ const runtime = process.env.LILKA_RUNTIME_ROOT ? path.resolve(process.env.LILKA_
 const manifest = JSON.parse(readFileSync(path.join(runtime, 'runtime-manifest.json'), 'utf8'));
 const bun = path.join(runtime, 'bin', process.platform === 'win32' ? 'bun.exe' : 'bun');
 const copilot = path.join(runtime, 'copilot', process.platform === 'win32' ? 'copilot.exe' : 'copilot');
+const computerUseHelper = path.join(runtime, 'native', process.platform === 'win32' ? 'lilka-computer-use.exe' : 'lilka-computer-use');
 const ptyName =
   process.platform === 'win32'
     ? 'rust_pty.dll'
@@ -157,6 +158,7 @@ async function boot(label) {
       BUN_PTY_LIB: path.join(runtime, 'native', ptyName),
       NODE_PATH: path.join(runtime, 'node_modules'),
       LILKA_COPILOT_CLI_PATH: copilot,
+      LILKA_COMPUTER_USE_PATH: computerUseHelper,
     },
   });
   ownedChildren.add(child);
@@ -205,6 +207,7 @@ async function bootDynamic(label) {
       BUN_PTY_LIB: path.join(runtime, 'native', ptyName),
       NODE_PATH: path.join(runtime, 'node_modules'),
       LILKA_COPILOT_CLI_PATH: copilot,
+      LILKA_COMPUTER_USE_PATH: computerUseHelper,
     },
   });
   ownedChildren.add(child);
@@ -240,6 +243,8 @@ try {
   if (manifest.copilotBytes >= 300 * 1024 * 1024) throw new Error('Copilot runtime exceeds the 300 MiB budget');
   const copilotVersion = Bun.spawnSync([copilot, '--version']);
   if (copilotVersion.exitCode !== 0) throw new Error(`Bundled Copilot runtime failed: ${copilotVersion.stderr.toString()}`);
+  const helperVersion = Bun.spawnSync([computerUseHelper, 'version']);
+  if (helperVersion.exitCode !== 0) throw new Error(`Bundled computer-use helper failed: ${helperVersion.stderr.toString()}`);
   const fresh = await boot('fresh database');
   await validateApplicationBoundary();
   await stop(fresh);

@@ -115,6 +115,9 @@ async function main(): Promise<void> {
   const nativeBuild = spawnSync(process.execPath, ['run', 'build:harness-fs'], { cwd: projectRoot, stdio: 'inherit' });
   if (nativeBuild.error) throw nativeBuild.error;
   if (nativeBuild.status !== 0) throw new Error('Harness native filesystem build failed');
+  const helperBuild = spawnSync(process.execPath, ['run', 'build:computer-use-helper'], { cwd: projectRoot, stdio: 'inherit' });
+  if (helperBuild.error) throw helperBuild.error;
+  if (helperBuild.status !== 0) throw new Error('Embedded computer-use helper staging failed');
   rmSync(outputRoot, { recursive: true, force: true });
   mkdirSync(path.join(outputRoot, 'bin'), { recursive: true });
   mkdirSync(path.join(outputRoot, 'server'), { recursive: true });
@@ -197,6 +200,9 @@ const __lilkaRuntimeDirectory = __lilkaDirname(__lilkaRuntimeFilename);
     copy('output/native/windows-job/windows-job-launcher.exe.json', 'native/windows-job-launcher.exe.json');
   }
   copy('output/native/harness-fs/harness-fs.node', 'native/harness-fs.node');
+  const computerUseHelper = process.platform === 'win32' ? 'lilka-computer-use.exe' : 'lilka-computer-use';
+  copy(`output/native/computer-use/${computerUseHelper}`, `native/${computerUseHelper}`);
+  if (process.platform !== 'win32') chmodSync(path.join(outputRoot, 'native', computerUseHelper), 0o755);
   if (process.platform === 'linux') {
     copy('output/native/harness-fs/memory-sandbox', 'native/memory-sandbox');
     chmodSync(path.join(outputRoot, 'native/memory-sandbox'), 0o755);

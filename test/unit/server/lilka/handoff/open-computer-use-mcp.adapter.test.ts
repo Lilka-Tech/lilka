@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { type ManagedMcpClientHandle, OpenComputerUseMcpAdapter } from '@/server/lilka/handoff/outbound/adapters/open-computer-use-mcp.adapter';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import {
+  buildManagedStdioEnv,
+  type ManagedMcpClientHandle,
+  OpenComputerUseMcpAdapter,
+} from '@/server/lilka/handoff/outbound/adapters/open-computer-use-mcp.adapter';
 
 const ALL_12_TOOLS = [
   'list_apps',
@@ -372,5 +379,48 @@ describe('OpenComputerUseMcpAdapter', () => {
     expect(state.screenshotBase64).toBe('PNG_DATA');
 
     await adapter.dispose();
+  });
+
+  it('prefers embedded LILKA_COMPUTER_USE_PATH helper first and appends mcp for lilka-computer-use overrides', async () => {
+    const tempDir = mkdtempSync(path.join(tmpdir(), 'lilka-ocu-helper-'));
+    const fakeHelper = path.join(tempDir, process.platform === 'win32' ? 'lilka-computer-use.exe' : 'lilka-computer-use');
+    writeFileSync(fakeHelper, '#!/bin/sh\n');
+    const previous = process.env.LILKA_COMPUTER_USE_PATH;
+    process.env.LILKA_COMPUTER_USE_PATH = fakeHelper;
+
+    const launches: Array<{ command: string; args: string[] }> = [];
+    const adapter = new OpenComputerUseMcpAdapter(undefined, undefined, {
+      managedClientFactory: async (command, args) => {
+        launches.push({ command, args });
+        return {
+          pid: 1234,
+          listTools: async () => ({ tools: ALL_12_TOOLS.map((name) => ({ name })) }),
+          callTool: async () => ({ content: [{ type: 'text', text: 'Finder — com.apple.finder [running]' }] }),
+          close: async () => {},
+        };
+      },
+    });
+
+    try {
+      await adapter.listApps();
+      expect(launches[0]).toEqual({ command: fakeHelper, args: ['mcp'] });
+
+      adapter.configure({ mcpServerId: null, mcpCommandOverride: '/custom/dir/lilka-computer-use' });
+      await adapter.listApps();
+      expect(launches[1]).toEqual({ command: '/custom/dir/lilka-computer-use', args: ['mcp'] });
+
+      expect(buildManagedStdioEnv(fakeHelper, { PATH: '/usr/bin' })).toEqual({
+        PATH: '/usr/bin',
+        OPEN_COMPUTER_USE_DISABLE_APP_AGENT_PROXY: '1',
+      });
+      expect(buildManagedStdioEnv('/usr/local/bin/ocu', { PATH: '/usr/bin' })).toEqual({
+        PATH: '/usr/bin',
+      });
+    } finally {
+      await adapter.dispose();
+      if (previous === undefined) delete process.env.LILKA_COMPUTER_USE_PATH;
+      else process.env.LILKA_COMPUTER_USE_PATH = previous;
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });

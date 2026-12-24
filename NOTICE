@@ -3,3 +3,10 @@ Copyright 2026 LILKA TECH LTDA - ME (Lilka Tech). All rights reserved.
 
 Lilka is made available under the Elastic License 2.0. The Lilka name, logo,
 and related brand assets are not licensed except as required by applicable law.
+
+Third-Party Attributions:
+- Embedded desktop control helper (`lilka-computer-use`) redistributes the standalone binary from
+  open-computer-use (https://github.com/ifuryst/open-computer-use) under the MIT License:
+  Copyright (c) 2026 Leo. It also incorporates macOS event and image components derived from
+  Cua Driver (MIT License, Copyright (c) 2025 Cua AI, Inc.), yabai (MIT License, Copyright (c)
+  2019 Åsmund Vikane), and libwebp (BSD-3-Clause License, Copyright (c) 2010 Google Inc.).
