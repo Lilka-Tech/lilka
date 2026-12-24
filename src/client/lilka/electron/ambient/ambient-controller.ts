@@ -74,6 +74,7 @@ interface ActiveAnnotateState {
   drawing: boolean;
   strokes: AnnotateStroke[];
   clicks: AnnotateClick[];
+  flags: Array<{ tMs: number }>;
   candidateFrames: AnnotateCandidateFrame[];
 }
 
@@ -639,6 +640,7 @@ export class AmbientDesktopController {
       drawing: false,
       strokes: [],
       clicks: [],
+      flags: [],
       candidateFrames: [],
     };
     this.addon.setHotkeyAnnotateRecording(true);
@@ -745,7 +747,7 @@ export class AmbientDesktopController {
           audioPath: media.audioPath,
           strokes: session.strokes,
           clicks: session.clicks,
-          flags: [],
+          flags: session.flags,
           candidateFrames: session.candidateFrames,
           backgroundAnalyses: true,
         }),
@@ -999,6 +1001,24 @@ export class AmbientDesktopController {
           if (!this.activeAnnotate) return { ok: false };
           this.setAnnotateDrawing(!this.activeAnnotate.drawing);
           return { ok: true, drawing: this.activeAnnotate.drawing };
+        },
+      ],
+      [
+        'annotate_capture_frame',
+        async () => {
+          if (!this.activeAnnotate) return { ok: false };
+          const tMs = Math.max(0, Date.now() - this.activeAnnotate.startedAtMs);
+          this.activeAnnotate.flags.push({ tMs });
+          await this.captureInstantCandidateFrame('flag');
+          const flagCount = this.activeAnnotate?.flags.length ?? 0;
+          if (this.activeAnnotate) {
+            this.setFloatingState('annotating', {
+              ...this.currentState.detail,
+              flagCount,
+              lastFlagAtMs: Date.now(),
+            });
+          }
+          return { ok: true, flagCount };
         },
       ],
       [

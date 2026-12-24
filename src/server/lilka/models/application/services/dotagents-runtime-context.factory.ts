@@ -488,6 +488,35 @@ export class DotAgentsRuntimeContextFactory {
     return resolved ? this.buildGlobalTextClientResult(resolved, globalAgentsRoot, options) : null;
   }
 
+  async resolveGlobalFallbackTextClients(
+    requiredCapability: 'text_generation' | 'image_input',
+    options?: { excludeModelIds?: readonly string[]; signal?: AbortSignal; mediaRoot?: string | null; limit?: number },
+  ): Promise<Array<{ client: DotAgentsModelClient; modelId: string; modelName: string; providerName: string }>> {
+    if (!this.dataSource) return [];
+    const excluded = new Set(options?.excludeModelIds ?? []);
+    const limit = Math.max(1, Math.min(6, options?.limit ?? 3));
+    const globalAgentsRoot = resolveDotAgentsUserRoot();
+
+    const allGenerative = await this.dataSource.getRepository(ModelEntity).find({
+      where: { interactionKind: 'generative' },
+      relations: { provider: true },
+    });
+
+    const eligible = allGenerative.filter((candidate) => {
+      if (!candidate.provider || excluded.has(candidate.id)) return false;
+      const providerName = candidate.provider.name.toLowerCase();
+      if (providerName === 'custom-models' || providerName === ProviderName.WHISPER_LOCAL || providerName === ProviderName.TYPESAFE) return false;
+      if (!modelHasCapability(candidate, requiredCapability)) return false;
+      const hasKey = Boolean(extractProviderApiKey(candidate.provider));
+      if (candidate.provider.configurationRequired && !hasKey) return false;
+      return Boolean(candidate.provider.baseUrl?.trim());
+    });
+
+    eligible.sort((a, b) => scoreFallbackModelCandidate(b) - scoreFallbackModelCandidate(a));
+
+    return eligible.slice(0, limit).map((entity) => this.buildGlobalTextClientResult({ config: toAiModelConfig(entity), entity }, globalAgentsRoot, options));
+  }
+
   private async resolveExplicitTextModelByRef(
     trimmed: string,
     requiredCapability: ModelCapability,
@@ -1107,6 +1136,20 @@ function inferLiveRealtimeProtocol(providerName: string, modelName: string, base
     return 'omni_ws';
   }
   return 'omni_http';
+}
+
+function scoreFallbackModelCandidate(model: ModelEntity): number {
+  const name = model.name.toLowerCase();
+  const provider = model.provider?.name.toLowerCase() ?? '';
+  let score = 0;
+  if (name === 'kilo-auto/free' || name === 'openrouter/free') score += 90;
+  if (name.includes('nemotron-3.5-super-vl') || name.includes('nemotron-3.5-lightning')) score += 75;
+  if (name.includes('flint-latest') || name.includes('laguna-xs')) score += 65;
+  if (name.includes('solar-mini') || name.includes('particle-1')) score -= 30;
+  if (extractProviderApiKey(model.provider)) score += 50;
+  if (provider === 'kilo-gateway' || provider === 'ovhcloud' || provider === 'opencode-zen') score += 20;
+  if (model.supportsTools) score += 10;
+  return score;
 }
 
 function extractProviderApiKey(provider: ModelEntity['provider'], credentialId?: string | null): string {

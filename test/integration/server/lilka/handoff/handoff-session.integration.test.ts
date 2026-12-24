@@ -16,6 +16,7 @@ import { HandoffRepository } from '@/server/lilka/handoff/domain/repositories/ha
 import { CanonicalComposableBrainAdapter } from '@/server/lilka/handoff/outbound/adapters/canonical-composable-brain.adapter';
 import { HandoffTtsAdapter } from '@/server/lilka/handoff/outbound/adapters/handoff-tts.adapter';
 import { LiveStreamBrainAdapter, type LiveWebSocketLike } from '@/server/lilka/handoff/outbound/adapters/live-stream-brain.adapter';
+import { DEFAULT_PROJECT_SYSTEM_ONE_SETTINGS, resolveSystemOneEndpoint } from '@/server/shared/hooks/project-system-one-settings.schema';
 import type { DotAgentsDecisionsClient, DotAgentsModelClient } from '@/shared/dotagents-sdk';
 
 class IntegrationMockSocket extends EventEmitter implements LiveWebSocketLike {
@@ -519,6 +520,99 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
     // Human interrupt pauses cleanly
     sessionService.handleHumanInterrupt('mouse');
     expect(sessionService.getActiveSessionSnapshot()?.status).toBe('paused');
+
+    await sessionService.stop();
+  });
+
+  it('normalizes typesafe System One endpoint with /v1, fails over immediately on HTTP 422 to fallback LLM, and coalesces barge-in continuations', async () => {
+    expect(
+      resolveSystemOneEndpoint({
+        ...DEFAULT_PROJECT_SYSTEM_ONE_SETTINGS,
+        provider: 'typesafe-systemone',
+        baseUrl: 'https://api.typesafe.ai',
+      }),
+    ).toBe('https://api.typesafe.ai/v1/systemone');
+
+    const executed: string[] = [];
+    const seenPrompts: string[] = [];
+
+    const brokenLlm = {
+      id: 'kilo-gateway/upstage/solar-mini-4-5-free',
+      generateObject: async () => {
+        throw new Error('422 Unprocessable Entity: Key limit exceeded');
+      },
+      generateText: async () => {
+        throw new Error('should not retry text fallback on HTTP 422');
+      },
+    };
+
+    const healthyFallbackLlm = {
+      id: 'kilo-gateway/kilo-auto/free',
+      generateObject: async ({ messages, signal }: any) => {
+        const prompt = String(messages?.[0]?.content?.[0]?.text ?? '');
+        seenPrompts.push(prompt);
+        if (seenPrompts.length === 1) {
+          await new Promise<void>((resolve, reject) => {
+            const timer = setTimeout(resolve, 250);
+            signal?.addEventListener('abort', () => {
+              clearTimeout(timer);
+              const err = new Error('Aborted');
+              err.name = 'AbortError';
+              reject(err);
+            });
+          });
+        }
+        return {
+          object: {
+            actions: [{ kind: 'press_key', key: 'm', modifiers: ['command'], app: 'Lilka' }],
+            replyText: 'Minimizando o Lilka.',
+            done: true,
+          },
+          text: '',
+        };
+      },
+      generateText: async () => ({ text: '{}' }),
+    };
+
+    const resolver: HandoffModelResolverPort = {
+      resolveGlobalTextClient: async () => null,
+      resolveGlobalTextClientByRef: async (_ref, fallbackSlot) =>
+        fallbackSlot === 'transcriptCleanup'
+          ? { client: brokenLlm as any, modelId: 'm-broken', modelName: 'upstage/solar-mini-4-5-free', providerName: 'kilo-gateway' }
+          : null,
+      resolveGlobalFallbackTextClients: async (cap) =>
+        cap === 'text_generation'
+          ? [{ client: healthyFallbackLlm as any, modelId: 'm-healthy', modelName: 'kilo-auto/free', providerName: 'kilo-gateway' }]
+          : [],
+      resolveGlobalDecisionsClient: async () => null,
+      resolveGlobalLiveClient: async () => null,
+      resolveGlobalAudioClient: async () => null,
+      resolveGlobalEmbeddingsClient: async () => null,
+    };
+
+    const { sessionService } = buildHarness({
+      resolver,
+      desktop: createMockDesktop(executed),
+    });
+
+    await sessionService.start({
+      outputMode: 'text',
+      activeApp: { bundleId: 'com.lilka.app', appName: 'Lilka', pid: 42 },
+    });
+
+    // Simulate user pausing mid-sentence -> barge_in interrupts Turn 1 before actions execute -> Turn 2 coalesces!
+    const turn1Promise = sessionService.handleTextInput({ text: 'Bora lá, eu quero que você minimize.' });
+    await new Promise((r) => setTimeout(r, 40));
+    sessionService.handleHumanInterrupt('barge_in');
+    const turn1 = await turn1Promise;
+    expect(turn1.aborted).toBe(true);
+
+    const turn2 = await sessionService.handleTextInput({ text: 'Este aplicativo que é o Lilka.' });
+    expect(turn2.aborted).toBe(false);
+    expect(turn2.executedActions).toBe(1);
+    expect(turn2.replyText).toContain('Minimizando');
+    expect(executed).toEqual(['key:command+m']);
+    expect(seenPrompts.at(-1)).toContain('Bora lá, eu quero que você minimize. Este aplicativo que é o Lilka.');
 
     await sessionService.stop();
   });

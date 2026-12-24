@@ -144,7 +144,7 @@ export const COHERE_CONFIG = {
 
 export const HUGGINGFACE_CONFIG = {
   name: ProviderName.HUGGINGFACE,
-  baseUrl: 'https://api-inference.huggingface.co',
+  baseUrl: 'https://router.huggingface.co/v1',
 } as const;
 
 export const LMSTUDIO_CONFIG = {
@@ -232,7 +232,7 @@ export const GOOGLE_VERTEX_CONFIG = {
 
 export const TYPESAFE_CONFIG = {
   name: ProviderName.TYPESAFE,
-  baseUrl: 'https://api.typesafe.ai',
+  baseUrl: 'https://api.typesafe.ai/v1',
 } as const;
 
 export const WHISPER_LOCAL_CONFIG = {

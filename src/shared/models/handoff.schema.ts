@@ -83,7 +83,7 @@ export const HandoffConfigSchema = z.object({
   }),
   maxBatchActions: z.number().int().min(1).max(6).default(4),
   maxStepsPerTurn: z.number().int().min(1).max(30).default(12),
-  vadSilenceMs: z.number().int().min(200).max(2000).default(450),
+  vadSilenceMs: z.number().int().min(200).max(3000).default(1100),
   sessionRetentionDays: z.number().int().min(1).max(90).default(14),
 });
 export type HandoffConfig = z.infer<typeof HandoffConfigSchema>;
@@ -100,7 +100,7 @@ export const HandoffConfigPatchSchema = z.object({
   slots: HandoffSlotsPatchSchema.optional(),
   maxBatchActions: z.number().int().min(1).max(6).optional(),
   maxStepsPerTurn: z.number().int().min(1).max(30).optional(),
-  vadSilenceMs: z.number().int().min(200).max(2000).optional(),
+  vadSilenceMs: z.number().int().min(200).max(3000).optional(),
   sessionRetentionDays: z.number().int().min(1).max(90).optional(),
 });
 export type HandoffConfigPatch = z.infer<typeof HandoffConfigPatchSchema>;

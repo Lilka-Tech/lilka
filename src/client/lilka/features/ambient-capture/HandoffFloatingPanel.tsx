@@ -129,7 +129,6 @@ function OutputModeSwitcher({ outputMode }: { outputMode: HandoffOutputMode }) {
     <fieldset className={styles.segmented} aria-label="Modo de saída">
       <button
         type="button"
-        title="Silencioso"
         aria-label="Modo silencioso"
         aria-pressed={outputMode === 'silent'}
         className={segClass('silent')}
@@ -137,24 +136,10 @@ function OutputModeSwitcher({ outputMode }: { outputMode: HandoffOutputMode }) {
       >
         <VolumeX size={11} />
       </button>
-      <button
-        type="button"
-        title="Texto"
-        aria-label="Modo texto"
-        aria-pressed={outputMode === 'text'}
-        className={segClass('text')}
-        onClick={() => setMode('text')}
-      >
+      <button type="button" aria-label="Modo texto" aria-pressed={outputMode === 'text'} className={segClass('text')} onClick={() => setMode('text')}>
         <MessageSquareText size={11} />
       </button>
-      <button
-        type="button"
-        title="Voz"
-        aria-label="Modo voz"
-        aria-pressed={outputMode === 'voice'}
-        className={segClass('voice')}
-        onClick={() => setMode('voice')}
-      >
+      <button type="button" aria-label="Modo voz" aria-pressed={outputMode === 'voice'} className={segClass('voice')} onClick={() => setMode('voice')}>
         <Volume2 size={11} />
       </button>
     </fieldset>
@@ -162,25 +147,25 @@ function OutputModeSwitcher({ outputMode }: { outputMode: HandoffOutputMode }) {
 }
 
 const PAUSE_BUTTON_META = {
-  paused: { title: 'Retomar', ariaLabel: 'Retomar Handoff' },
-  active: { title: 'Pausar', ariaLabel: 'Pausar Handoff' },
+  paused: { ariaLabel: 'Retomar Handoff' },
+  active: { ariaLabel: 'Pausar Handoff' },
 } as const;
 
 function PauseToggleButton({ isPaused }: { isPaused: boolean }) {
   const handoff = getElectronAPI()?.handoff;
   const copy = isPaused ? PAUSE_BUTTON_META.paused : PAUSE_BUTTON_META.active;
   return (
-    <button type="button" title={copy.title} aria-label={copy.ariaLabel} className={styles.iconBtn} onClick={() => void handoff?.togglePause()}>
+    <button type="button" aria-label={copy.ariaLabel} className={styles.iconBtn} onClick={() => void handoff?.togglePause()}>
       {isPaused ? <Play size={11} /> : <Pause size={11} />}
     </button>
   );
 }
 
-function StopHandoffButton({ title = 'Finalizar Handoff (Esc ×2)' }: { title?: string }) {
+function StopHandoffButton() {
   const handoff = getElectronAPI()?.handoff;
   return (
-    <button type="button" title={title} aria-label="Parar Handoff" className={styles.finishBtn} onClick={() => void handoff?.stop()}>
-      <Square size={9} fill="currentColor" />
+    <button type="button" aria-label="Parar Handoff" className={styles.finishBtn} onClick={() => void handoff?.stop()}>
+      <Square size={8} fill="currentColor" />
       <span>Finalizar</span>
     </button>
   );
@@ -196,13 +181,7 @@ function SilentHandoffPill({ mode }: { mode: HandoffFloatingMode }) {
         <span className={`${styles.statusDot} ${meta.dotClass}`} />
         <span className={styles.statusText}>{meta.shortLabel}</span>
         <div className={styles.controls}>
-          <button
-            type="button"
-            title="Expandir para texto"
-            aria-label="Expandir para modo texto"
-            className={styles.iconBtn}
-            onClick={() => void handoff?.setOutputMode('text')}
-          >
+          <button type="button" aria-label="Expandir para modo texto" className={styles.iconBtn} onClick={() => void handoff?.setOutputMode('text')}>
             <MessageSquareText size={12} />
           </button>
           <PauseToggleButton isPaused={mode === 'handoff_paused'} />
@@ -258,24 +237,18 @@ function HandoffConfirmCard({ parsed }: { parsed: ParsedHandoffDetail }) {
           <div className={styles.statusGroup}>
             <ShieldAlert size={14} color="#ff9f0a" style={{ flexShrink: 0 }} />
             <span className={styles.statusText}>Confirmar ação</span>
-            <span className={styles.topologyBadge} title={parsed.topologyLabel}>
-              {parsed.topologyLabel}
-            </span>
+            <span className={styles.topologyBadge}>{parsed.topologyLabel}</span>
           </div>
           <div className={styles.controls}>
-            <StopHandoffButton title="Encerrar Handoff" />
+            <StopHandoffButton />
           </div>
         </div>
         <div className={styles.confirmBody}>
           <div className={styles.confirmActionLine}>
             <span className={styles.actionKindChip}>{view.actionKind}</span>
-            <span className={styles.confirmTarget} title={view.actionSummary}>
-              {view.actionSummary}
-            </span>
+            <span className={styles.confirmTarget}>{view.actionSummary}</span>
           </div>
-          <div className={styles.confirmReason} title={view.reason}>
-            {view.reason}
-          </div>
+          <div className={styles.confirmReason}>{view.reason}</div>
         </div>
         <div className={styles.confirmActions}>
           <button type="button" className={styles.actionBtn} onClick={() => dispatchConfirmAction(view.confirmationId, false)}>
@@ -315,9 +288,7 @@ function HandoffFeedLine({ mode, parsed, micRms }: { mode: HandoffFloatingMode; 
     return (
       <div className={styles.feedRow}>
         <DotScopeCanvas rms={micRms} mode="live" width={62} height={16} />
-        <span className={styles.feedText} title={label}>
-          {label}
-        </span>
+        <span className={styles.feedText}>{label}</span>
       </div>
     );
   }
@@ -325,16 +296,14 @@ function HandoffFeedLine({ mode, parsed, micRms }: { mode: HandoffFloatingMode; 
   return (
     <div className={styles.feedRow}>
       {parsed.vadRunning && mode === 'handoff_ready' ? <DotScopeCanvas rms={micRms} mode="live" width={46} height={14} /> : null}
-      <span className={`${styles.feedText} ${feed.toneClass}`} title={feed.text}>
-        {feed.text}
-      </span>
+      <span className={`${styles.feedText} ${feed.toneClass}`}>{feed.text}</span>
     </div>
   );
 }
 
 const MIC_BUTTON_COPY = {
-  hold: { title: 'Segure para falar (PTT)', ariaLabel: 'Segure para falar' },
-  toggle: { title: 'Microfone', ariaLabel: 'Alternar microfone' },
+  hold: { ariaLabel: 'Segure para falar' },
+  toggle: { ariaLabel: 'Alternar microfone' },
 } as const;
 
 function buildMicEventHandlers(isHoldPtt: boolean) {
@@ -352,7 +321,7 @@ function MicActionButton({ micActive, isHoldPtt }: { micActive: boolean; isHoldP
   const copy = isHoldPtt ? MIC_BUTTON_COPY.hold : MIC_BUTTON_COPY.toggle;
   const className = micActive ? `${styles.iconBtn} ${styles.iconBtnMicLive}` : styles.iconBtn;
   return (
-    <button type="button" title={copy.title} aria-label={copy.ariaLabel} aria-pressed={micActive} className={className} {...buildMicEventHandlers(isHoldPtt)}>
+    <button type="button" aria-label={copy.ariaLabel} aria-pressed={micActive} className={className} {...buildMicEventHandlers(isHoldPtt)}>
       <Mic size={13} />
     </button>
   );
@@ -364,17 +333,9 @@ function InkCountBadge({ count }: { count: number }) {
 
 function InkActionButton({ inkMode, inkMarkCount }: { inkMode: boolean; inkMarkCount: number }) {
   const handoff = getElectronAPI()?.handoff;
-  const title = inkMode ? 'Sair do lápis (Esc)' : 'Apontar / circular na tela';
   const className = inkMode ? `${styles.iconBtn} ${styles.iconBtnActive}` : styles.iconBtn;
   return (
-    <button
-      type="button"
-      title={title}
-      aria-label="Apontar na tela com lápis"
-      aria-pressed={inkMode}
-      className={className}
-      onClick={() => void handoff?.toggleInk()}
-    >
+    <button type="button" aria-label="Apontar na tela com lápis" aria-pressed={inkMode} className={className} onClick={() => void handoff?.toggleInk()}>
       <Pencil size={12} />
       <InkCountBadge count={inkMarkCount} />
     </button>
@@ -413,7 +374,7 @@ function HandoffQuickInputBar({ mode, parsed }: { mode: HandoffFloatingMode; par
           onBlur={() => void handoff?.setFocusableTemporarily(false)}
           onChange={(e) => setDraft(e.target.value)}
         />
-        <button type="submit" title="Enviar comando" aria-label="Enviar comando" className={styles.submitBtn} disabled={!draft.trim()}>
+        <button type="submit" aria-label="Enviar comando" className={styles.submitBtn} disabled={!draft.trim()}>
           <CornerDownLeft size={11} />
         </button>
       </form>
@@ -435,9 +396,7 @@ export function HandoffFloatingPanel({ mode, detail, micRms }: HandoffFloatingPa
           <div className={styles.statusGroup}>
             <span className={`${styles.statusDot} ${meta.dotClass}`} />
             <span className={styles.statusText}>{meta.label}</span>
-            <span className={styles.topologyBadge} title={parsed.topologyLabel}>
-              {parsed.topologyLabel}
-            </span>
+            <span className={styles.topologyBadge}>{parsed.topologyLabel}</span>
           </div>
           <div className={styles.controls}>
             <OutputModeSwitcher outputMode={parsed.outputMode} />

@@ -26,6 +26,7 @@ import {
   type HandoffResolvedClients,
   type HandoffTurnHistoryEntry,
   type HandoffTurnPlan,
+  type ResolvedGlobalTextClient,
 } from '../../domain/contracts/handoff-cognition.port';
 import { composeHandoffTopology, recomposeAfterFailure } from '../../domain/engine/handoff-engine-composer';
 import { HandoffRepository } from '../../domain/repositories/handoff.repository';
@@ -133,6 +134,10 @@ interface LiveSessionState {
   capabilityVector: HandoffCapabilityVector;
   topology: HandoffTopologySummary;
   clients: HandoffResolvedClients;
+  fallbackClients: {
+    llm: ResolvedGlobalTextClient[];
+    image: ResolvedGlobalTextClient[];
+  };
   activeApp: HandoffActiveApp | null;
   latestFrameJpegBase64: string | null;
   latestFrameWidth?: number;
@@ -140,6 +145,9 @@ interface LiveSessionState {
   latestSceneDiff: number;
   turnCount: number;
   actionCount: number;
+  currentTurnPrompt: string | null;
+  currentTurnExecuted: number;
+  pendingInterruptedUtterance: { text: string; timestampMs: number } | null;
   history: HandoffTurnHistoryEntry[];
   transcriptLines: string[];
 }
@@ -152,11 +160,13 @@ interface LoopProgress {
 
 type HandoffServerEventListener = (event: HandoffServerEvent) => void;
 
-const MAX_DEGRADATION_ATTEMPTS = 3;
+const MAX_DEGRADATION_ATTEMPTS = 6;
+const BARGE_IN_COALESCE_WINDOW_MS = 6_000;
 
 const EMPTY_CAPABILITY_BUNDLE: {
   vector: HandoffCapabilityVector;
   clients: HandoffResolvedClients;
+  fallbackClients: { llm: ResolvedGlobalTextClient[]; image: ResolvedGlobalTextClient[] };
 } = {
   vector: {
     llm: false,
@@ -168,6 +178,7 @@ const EMPTY_CAPABILITY_BUNDLE: {
     liveProtocol: null,
   },
   clients: {},
+  fallbackClients: { llm: [], image: [] },
 };
 
 function isSlotDisabled(value: string | undefined): boolean {
@@ -252,7 +263,7 @@ export class HandoffSessionService {
       mcpCommandOverride: config.mcpCommandOverride,
     });
 
-    const { vector, clients } = await this.resolveCapabilities(config);
+    const { vector, clients, fallbackClients } = await this.resolveCapabilities(config);
     const topology = composeHandoffTopology(vector);
     const outputMode = options?.outputMode ?? config.outputMode;
     const status: HandoffSessionStatus = topology.ready ? 'ready' : 'error';
@@ -277,11 +288,15 @@ export class HandoffSessionService {
       capabilityVector: vector,
       topology,
       clients,
+      fallbackClients,
       activeApp: options?.activeApp ?? null,
       latestFrameJpegBase64: null,
       latestSceneDiff: 0,
       turnCount: 0,
       actionCount: 0,
+      currentTurnPrompt: null,
+      currentTurnExecuted: 0,
+      pendingInterruptedUtterance: null,
       history: [],
       transcriptLines: [],
     };
@@ -400,6 +415,11 @@ export class HandoffSessionService {
   handleHumanInterrupt(source: 'mouse' | 'escape' | 'hotkey' | 'barge_in' | 'ui_stop', timestampMs = Date.now()): void {
     const state = this.activeSession;
     if (!state) return;
+    if (source === 'barge_in' && state.currentTurnPrompt && state.currentTurnExecuted === 0) {
+      state.pendingInterruptedUtterance = { text: state.currentTurnPrompt, timestampMs };
+    } else if (source !== 'barge_in') {
+      state.pendingInterruptedUtterance = null;
+    }
     this.bus.triggerHumanInterrupt(state.sessionId, source, timestampMs);
     this.safety.cancelSessionConfirmations(state.sessionId);
     this.liveBrain.cancelActiveTurn(state.sessionId);
@@ -572,18 +592,25 @@ export class HandoffSessionService {
 
     const controller = this.bus.beginTurn(state.sessionId);
     const signal = controller.signal;
+    const pending = state.pendingInterruptedUtterance;
+    state.pendingInterruptedUtterance = null;
+    const mergedText =
+      pending && Date.now() - pending.timestampMs <= BARGE_IN_COALESCE_WINDOW_MS ? `${pending.text.trim()} ${input.text.trim()}`.trim() : input.text;
+    const effectiveInput: HandoffTextInputPayload = mergedText === input.text ? input : { ...input, text: mergedText };
+    state.currentTurnPrompt = effectiveInput.text;
+    state.currentTurnExecuted = 0;
     state.turnCount += 1;
-    state.transcriptLines.push(`User: ${input.text}`);
+    state.transcriptLines.push(`User: ${effectiveInput.text}`);
     this.bus.publish(state.sessionId, 'user_text', {
-      text: input.text,
+      text: effectiveInput.text,
       turn: state.turnCount,
     });
-    if (input.inkMarks?.length)
+    if (effectiveInput.inkMarks?.length)
       this.bus.publish(state.sessionId, 'user_ink_mark', {
-        count: input.inkMarks.length,
+        count: effectiveInput.inkMarks.length,
       });
 
-    return this.executeTurnLifecycle(state, input, signal);
+    return this.executeTurnLifecycle(state, effectiveInput, signal);
   }
 
   private absorbTurnInputContext(state: LiveSessionState, input: HandoffTextInputPayload): void {
@@ -597,10 +624,11 @@ export class HandoffSessionService {
 
   private async cleanSpokenTranscript(rawText: string, language: string | null): Promise<string> {
     if (!rawText || !this.transcriptCleanup) return rawText;
+    const ambientConfig = await this.configService.getAmbientConfig().catch(() => DEFAULT_AMBIENT_CAPTURE_CONFIG);
     const cleaned = await this.transcriptCleanup
       .clean({
         text: rawText,
-        config: DEFAULT_AMBIENT_CAPTURE_CONFIG,
+        config: ambientConfig,
         language,
         budget: 'dictation',
       })
@@ -622,6 +650,7 @@ export class HandoffSessionService {
         await this.deliverAssistantReply(state, progress.replyText, signal);
       }
       if (!progress.aborted && this.activeSession === state) {
+        state.currentTurnPrompt = null;
         state.status = 'ready';
         this.emitSessionState(state);
       }
@@ -687,6 +716,7 @@ export class HandoffSessionService {
 
     const batchOutcome = await this.executePlannedBatch(state, input.text, plan, signal);
     progress.totalExecuted += batchOutcome.executedCount;
+    state.currentTurnExecuted += batchOutcome.executedCount;
     state.actionCount += batchOutcome.executedCount;
     this.recordStepHistory(state, step === 0 ? input.text : undefined, batchOutcome);
     if (batchOutcome.askUserMessage) progress.replyText = batchOutcome.askUserMessage;
@@ -862,13 +892,27 @@ export class HandoffSessionService {
   private tryDegradeAfterError(state: LiveSessionState, error: unknown, attempt: number): boolean {
     const failedPiece = this.extractFailedPiece(error);
     if (!failedPiece || attempt === MAX_DEGRADATION_ATTEMPTS) return false;
+    const reason = error instanceof Error ? error.message : String(error);
+
+    if (failedPiece === 'llm' || failedPiece === 'image') {
+      const nextFallback = state.fallbackClients[failedPiece].shift();
+      if (nextFallback) {
+        state.clients = { ...state.clients, [failedPiece]: nextFallback.client };
+        this.bus.publish(state.sessionId, 'topology_degraded', {
+          failedPiece,
+          nextTopologyId: state.topology.topologyId,
+          fallbackModel: `${nextFallback.providerName}/${nextFallback.modelName}`,
+          reason,
+        });
+        return true;
+      }
+    }
 
     const next = recomposeAfterFailure(state.capabilityVector, failedPiece);
     state.capabilityVector = next.vector;
     state.topology = next.summary;
     state.clients = this.dropClientForPiece(state.clients, failedPiece);
 
-    const reason = error instanceof Error ? error.message : String(error);
     this.bus.publish(state.sessionId, 'topology_degraded', {
       failedPiece,
       nextTopologyId: next.summary.topologyId,
@@ -913,11 +957,12 @@ export class HandoffSessionService {
   ): Promise<{
     vector: HandoffCapabilityVector;
     clients: HandoffResolvedClients;
+    fallbackClients: { llm: ResolvedGlobalTextClient[]; image: ResolvedGlobalTextClient[] };
   }> {
     const resolver = this.customResolver ?? (this.contextFactory as unknown as HandoffModelResolverPort | undefined);
     if (!resolver) return EMPTY_CAPABILITY_BUNDLE;
 
-    const [clients, voiceStt] = await Promise.all([
+    const [{ clients, fallbackClients }, voiceStt] = await Promise.all([
       this.resolveClientsBundle(resolver, config.slots, signal),
       this.resolveVoiceSttEnabled(config.slots.voiceStt),
     ]);
@@ -933,19 +978,55 @@ export class HandoffSessionService {
         liveProtocol: clients.live?.realtimeProtocol ?? null,
       },
       clients,
+      fallbackClients,
     };
   }
 
-  private async resolveClientsBundle(resolver: HandoffModelResolverPort, slots: HandoffConfig['slots'], signal?: AbortSignal): Promise<HandoffResolvedClients> {
-    const [decisions, live, llm, image, audio, embeddings] = await Promise.all([
+  private async resolveClientsBundle(
+    resolver: HandoffModelResolverPort,
+    slots: HandoffConfig['slots'],
+    signal?: AbortSignal,
+  ): Promise<{
+    clients: HandoffResolvedClients;
+    fallbackClients: { llm: ResolvedGlobalTextClient[]; image: ResolvedGlobalTextClient[] };
+  }> {
+    const [decisions, live, llmResolved, imageResolved, audio, embeddings] = await Promise.all([
       this.resolveOptionalDecisions(resolver, slots.decisions, signal),
       this.resolveOptionalLive(resolver, slots.live, signal),
-      this.resolveOptionalText(resolver, slots.llm, 'transcriptCleanup', 'text_generation', signal),
-      this.resolveOptionalText(resolver, slots.image, 'imageInput', 'image_input', signal),
+      this.resolveOptionalTextEntry(resolver, slots.llm, 'transcriptCleanup', 'text_generation', signal),
+      this.resolveOptionalTextEntry(resolver, slots.image, 'imageInput', 'image_input', signal),
       this.resolveOptionalAudio(resolver, slots.voiceTts, signal),
       resolver.resolveGlobalEmbeddingsClient?.(signal).catch(() => null) ?? Promise.resolve(null),
     ]);
-    return { llm, image, decisions, live, audio, embeddings };
+
+    const [llmFallbacks, imageFallbacks] = await Promise.all([
+      isSlotDisabled(slots.llm)
+        ? Promise.resolve([])
+        : (resolver
+            .resolveGlobalFallbackTextClients?.('text_generation', {
+              excludeModelIds: llmResolved ? [llmResolved.modelId] : [],
+              signal,
+              limit: 3,
+            })
+            .catch(() => []) ?? Promise.resolve([])),
+      isSlotDisabled(slots.image)
+        ? Promise.resolve([])
+        : (resolver
+            .resolveGlobalFallbackTextClients?.('image_input', {
+              excludeModelIds: imageResolved ? [imageResolved.modelId] : [],
+              signal,
+              limit: 2,
+            })
+            .catch(() => []) ?? Promise.resolve([])),
+    ]);
+
+    const primaryLlm = llmResolved?.client ?? llmFallbacks.shift()?.client ?? null;
+    const primaryImage = imageResolved?.client ?? imageFallbacks.shift()?.client ?? null;
+
+    return {
+      clients: { llm: primaryLlm, image: primaryImage, decisions, live, audio, embeddings },
+      fallbackClients: { llm: llmFallbacks, image: imageFallbacks },
+    };
   }
 
   private resolveOptionalDecisions(resolver: HandoffModelResolverPort, slotValue: string, signal?: AbortSignal) {
@@ -973,13 +1054,13 @@ export class HandoffSessionService {
       .catch(() => null);
   }
 
-  private resolveOptionalText(
+  private resolveOptionalTextEntry(
     resolver: HandoffModelResolverPort,
     slotValue: string,
     fallbackSlot: 'transcriptCleanup' | 'imageInput',
     capability: 'text_generation' | 'image_input',
     signal?: AbortSignal,
-  ) {
+  ): Promise<ResolvedGlobalTextClient | null> {
     if (isSlotDisabled(slotValue)) return Promise.resolve(null);
     const ref = normalizeSlotOverride(slotValue);
     const promise = resolver.resolveGlobalTextClientByRef
@@ -987,7 +1068,7 @@ export class HandoffSessionService {
           signal,
         })
       : resolver.resolveGlobalTextClient(fallbackSlot, capability, { signal });
-    return promise.then((res) => res?.client ?? null).catch(() => null);
+    return promise.catch(() => null);
   }
 
   private async resolveVoiceSttEnabled(slotValue: string): Promise<boolean> {

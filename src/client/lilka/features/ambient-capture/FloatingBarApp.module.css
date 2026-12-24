@@ -13,50 +13,49 @@
 }
 
 .hexPill {
-  height: 42px;
+  height: 40px;
   max-width: 100%;
-  padding: 0 10px 0 13px;
+  padding: 0 8px 0 13px;
   border-radius: 999px;
-  background: rgba(24, 26, 32, 0.96);
-  color: #f4f1ea;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(20, 20, 22, 0.94);
+  color: #f4f4f6;
+  border: 1px solid rgba(255, 255, 255, 0.11);
   box-shadow:
-    0 12px 30px rgba(0, 0, 0, 0.58),
+    0 12px 30px rgba(0, 0, 0, 0.56),
     0 2px 8px rgba(0, 0, 0, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(26px) saturate(160%);
-  -webkit-backdrop-filter: blur(26px) saturate(160%);
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   box-sizing: border-box;
   -webkit-app-region: drag;
 }
 
 .dictatingPill {
-  border-color: rgba(255, 69, 58, 0.48);
-  padding: 0 6px 0 12px;
+  padding: 0 7px 0 13px;
+  gap: 7px;
 }
 
 .processingPill {
-  border-color: rgba(100, 210, 255, 0.38);
-  padding: 0 6px 0 12px;
+  padding: 0 7px 0 12px;
+  gap: 8px;
 }
 
 .annotatePill {
-  padding: 0 6px 0 12px;
-  gap: 7px;
-  border-color: rgba(255, 159, 10, 0.42);
+  padding: 0 8px 0 14px;
+  gap: 6px;
 }
 
 .liveDot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
-  background: #ff453a;
-  box-shadow: 0 0 8px rgba(255, 69, 58, 0.72);
+  background: #ff5a52;
+  box-shadow: 0 0 8px rgba(255, 90, 82, 0.52);
   flex-shrink: 0;
-  animation: pulseLiveDot 1.2s ease-in-out infinite;
+  animation: pulseLiveDot 1.3s ease-in-out infinite;
 }
 
 .pillTitle {
@@ -135,13 +134,13 @@
 }
 
 .timer {
-  font-family: "IBM Plex Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: "SF Pro Text", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: rgba(244, 241, 234, 0.84);
+  color: rgba(248, 248, 250, 0.94);
   letter-spacing: -0.01em;
-  min-width: 38px;
+  min-width: 36px;
   text-align: right;
   flex-shrink: 0;
 }
@@ -149,6 +148,7 @@
 .timerLeft {
   text-align: left;
   min-width: 34px;
+  margin-right: 4px;
 }
 
 .label {
@@ -176,13 +176,14 @@
 }
 
 .toolBtn {
+  position: relative;
   width: 28px;
   height: 28px;
   padding: 0;
   border-radius: 999px;
   border: 1px solid transparent;
   background: transparent;
-  color: rgba(244, 241, 234, 0.78);
+  color: rgba(235, 235, 240, 0.76);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -196,27 +197,56 @@
 }
 
 .toolBtn:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.11);
   color: #ffffff;
 }
 
 .toolBtn:active {
-  transform: scale(0.94);
+  transform: scale(0.93);
 }
 
 .toolBtnActive {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.toolBtnCaptured {
   color: #ffffff;
 }
 
 .stopIconBtn {
-  color: #f4f1ea;
+  color: #ffffff;
 }
 
 .stopIconBtn:hover {
-  background: rgba(255, 69, 58, 0.24);
-  color: #ff6961;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.stopGlyph {
+  width: 10px;
+  height: 10px;
+  border-radius: 2.5px;
+  background: #f5f5f7;
+  display: block;
+}
+
+.countDot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #30d158;
+  color: #0f1114;
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .hoverStopBtn {

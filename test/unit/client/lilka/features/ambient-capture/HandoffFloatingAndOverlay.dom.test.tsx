@@ -240,4 +240,67 @@ describe('HandoffFloatingPanel & HandoffOverlayLayer', () => {
       await browser.happyDOM.close();
     }
   });
+
+  it('renders Hex-style AnnotatingPill with draw, manual frame capture, stop, and cancel controls without native title tooltips', async () => {
+    const browser = setupDom();
+    const triggered: string[] = [];
+    let stateListener: ((state: { mode: string; detail?: Record<string, unknown> }) => void) | null = null;
+    (browser as unknown as { electronAPI?: unknown }).electronAPI = {
+      isElectron: true,
+      ambient: {
+        getState: async () => ({ mode: 'annotating', detail: { drawing: false, flagCount: 2 } }),
+        onFloatingState: (cb: (state: { mode: string; detail?: Record<string, unknown> }) => void) => {
+          stateListener = cb;
+          return () => {
+            stateListener = null;
+          };
+        },
+        onFloatingMeter: () => () => undefined,
+        onFloatingCommand: () => () => undefined,
+        triggerAction: async (action: string) => {
+          triggered.push(action);
+          return { ok: true };
+        },
+      },
+    };
+    mock.module('@/client/lilka/service', () => ({
+      trpc: {
+        ambientCaptureRouter: {
+          stopMeeting: { useMutation: () => ({ mutateAsync: async () => undefined, isPending: false }) },
+          assignCaptureProject: { useMutation: () => ({ mutateAsync: async () => undefined, isPending: false }) },
+          assignMeetingProject: { useMutation: () => ({ mutateAsync: async () => undefined, isPending: false }) },
+        },
+        projectRouter: { queryProjects: { useQuery: () => ({ data: [] }) } },
+      },
+    }));
+
+    const [{ createRoot }, { FloatingBarApp }] = await Promise.all([
+      import('react-dom/client'),
+      import('@/client/lilka/features/ambient-capture/FloatingBarApp'),
+    ]);
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+
+    try {
+      await act(async () => {
+        root.render(<FloatingBarApp />);
+      });
+      await act(async () => {
+        stateListener?.({ mode: 'annotating', detail: { drawing: false, flagCount: 2 } });
+      });
+
+      expect(container.querySelectorAll('[title]').length).toBe(0);
+
+      for (const label of ['Desenhar na tela', 'Capturar frame da tela', 'Finalizar e salvar captura', 'Cancelar captura']) {
+        const btn = container.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement | null;
+        expect(btn).not.toBeNull();
+        await act(async () => btn!.click());
+      }
+      expect(triggered).toEqual(['annotate_toggle_pencil', 'annotate_capture_frame', 'annotate_stop', 'annotate_cancel']);
+    } finally {
+      await act(async () => root.unmount());
+      await browser.happyDOM.close();
+    }
+  });
 });

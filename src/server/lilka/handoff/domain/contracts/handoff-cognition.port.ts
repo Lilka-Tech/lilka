@@ -45,6 +45,10 @@ export abstract class HandoffModelResolverPort {
     requiredCapability: ModelCapability,
     options?: { signal?: AbortSignal; mediaRoot?: string | null },
   ): Promise<ResolvedGlobalTextClient | null>;
+  resolveGlobalFallbackTextClients?(
+    requiredCapability: 'text_generation' | 'image_input',
+    options?: { excludeModelIds?: readonly string[]; signal?: AbortSignal; mediaRoot?: string | null; limit?: number },
+  ): Promise<ResolvedGlobalTextClient[]>;
 }
 
 export interface HandoffCapabilityVector {

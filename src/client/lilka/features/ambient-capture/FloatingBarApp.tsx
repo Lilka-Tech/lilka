@@ -1,4 +1,4 @@
-import { AlertCircle, Check, FolderOpen, Pencil, Square, X } from 'lucide-react';
+import { AlertCircle, Check, Focus, FolderOpen, Pencil, Square, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getElectronAPI } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
@@ -47,26 +47,18 @@ function DictatingPill({ meter }: { meter: MeterState }) {
     <div className={styles.root} role="status" aria-live="polite" aria-label="Ditado em andamento">
       <div className={`${styles.hexPill} ${styles.dictatingPill}`}>
         <span className={styles.liveDot} aria-hidden="true" />
-        <span className={styles.pillTitle}>Ditado</span>
-        <DotScopeCanvas rms={meter.micRms} mode="live" width={72} height={20} />
+        <DotScopeCanvas rms={meter.micRms} mode="live" width={74} height={18} />
         <span className={styles.timer}>{formatMs(meter.elapsedMs)}</span>
         <button
           type="button"
-          title="Finalizar e transcrever"
           aria-label="Finalizar ditado"
-          className={styles.finishPillBtn}
+          className={`${styles.toolBtn} ${styles.stopIconBtn}`}
           onClick={() => triggerAmbient('dictation_stop')}
         >
-          <Check size={11} /> Finalizar
+          <span className={styles.stopGlyph} aria-hidden="true" />
         </button>
-        <button
-          type="button"
-          title="Cancelar ditado (Esc)"
-          aria-label="Cancelar ditado"
-          className={styles.toolBtn}
-          onClick={() => triggerAmbient('dictation_cancel')}
-        >
-          <X size={12} />
+        <button type="button" aria-label="Cancelar ditado" className={styles.toolBtn} onClick={() => triggerAmbient('dictation_cancel')}>
+          <X size={14} strokeWidth={1.85} />
         </button>
       </div>
     </div>
@@ -85,10 +77,10 @@ function ProcessingPill({ detail }: { detail?: Record<string, unknown> }) {
   return (
     <div className={styles.root} role="status" aria-live="polite">
       <div className={`${styles.hexPill} ${styles.processingPill}`}>
-        <DotScopeCanvas rms={0} mode="processing" width={68} height={20} />
+        <DotScopeCanvas rms={0} mode="processing" width={62} height={18} />
         <span className={styles.label}>{statusLabel}</span>
-        <button type="button" title="Fechar" aria-label="Fechar indicador" className={styles.toolBtn} onClick={() => triggerAmbient('hide_floating_bar')}>
-          <X size={12} />
+        <button type="button" aria-label="Fechar indicador" className={styles.toolBtn} onClick={() => triggerAmbient('hide_floating_bar')}>
+          <X size={13} strokeWidth={1.85} />
         </button>
       </div>
     </div>
@@ -97,23 +89,38 @@ function ProcessingPill({ detail }: { detail?: Record<string, unknown> }) {
 
 function AnnotatingPill({ detail, meter }: { detail?: Record<string, unknown>; meter: MeterState }) {
   const drawing = detail?.drawing === true;
+  const flagCount = typeof detail?.flagCount === 'number' ? detail.flagCount : 0;
   const pencilClass = drawing ? `${styles.toolBtn} ${styles.toolBtnActive}` : styles.toolBtn;
+  const captureClass = flagCount > 0 ? `${styles.toolBtn} ${styles.toolBtnCaptured}` : styles.toolBtn;
+
   return (
     <div className={styles.root} role="toolbar" aria-label="Captura anotada">
       <div className={`${styles.hexPill} ${styles.annotatePill}`}>
         <span className={styles.liveDot} aria-hidden="true" />
         <span className={`${styles.timer} ${styles.timerLeft}`}>{formatMs(meter.elapsedMs)}</span>
-        <span className={styles.divider} />
         <button
           type="button"
-          title={drawing ? 'Sair do lápis (Esc)' : 'Lápis'}
+          aria-label={drawing ? 'Sair do lápis' : 'Desenhar na tela'}
+          aria-pressed={drawing}
           className={pencilClass}
           onClick={() => triggerAmbient('annotate_toggle_pencil')}
         >
-          <Pencil size={14} />
+          <Pencil size={14} strokeWidth={1.75} />
         </button>
-        <button type="button" title="Finalizar e salvar captura" className={styles.finishPillBtn} onClick={() => triggerAmbient('annotate_stop')}>
-          <Square size={9} fill="currentColor" /> Finalizar
+        <button type="button" aria-label="Capturar frame da tela" className={captureClass} onClick={() => triggerAmbient('annotate_capture_frame')}>
+          <Focus size={14} strokeWidth={1.75} />
+          {flagCount > 0 ? <span className={styles.countDot}>{flagCount}</span> : null}
+        </button>
+        <button
+          type="button"
+          aria-label="Finalizar e salvar captura"
+          className={`${styles.toolBtn} ${styles.stopIconBtn}`}
+          onClick={() => triggerAmbient('annotate_stop')}
+        >
+          <span className={styles.stopGlyph} aria-hidden="true" />
+        </button>
+        <button type="button" aria-label="Cancelar captura" className={styles.toolBtn} onClick={() => triggerAmbient('annotate_cancel')}>
+          <X size={14} strokeWidth={1.85} />
         </button>
       </div>
     </div>
@@ -209,7 +216,7 @@ function SaveDestinationHeader({ kind, copied }: { kind: 'meeting' | 'capture'; 
           {badge}
         </span>
       </div>
-      <button type="button" title="Fechar" className={styles.toolBtn} onClick={() => triggerAmbient('hide_floating_bar')}>
+      <button type="button" aria-label="Fechar" className={styles.toolBtn} onClick={() => triggerAmbient('hide_floating_bar')}>
         <X size={13} />
       </button>
     </div>
@@ -252,11 +259,7 @@ function useDestinationAutoDismiss(paused: boolean, pending: boolean) {
 
 function SavedPathBadge({ bundlePath }: { bundlePath: string }) {
   if (!bundlePath) return null;
-  return (
-    <div className={styles.pathBadge} title={bundlePath}>
-      Salvo em {shortenHomePath(bundlePath)}
-    </div>
-  );
+  return <div className={styles.pathBadge}>Salvo em {shortenHomePath(bundlePath)}</div>;
 }
 
 function OpenFolderButton({ bundlePath }: { bundlePath: string }) {
@@ -304,7 +307,7 @@ function ResultToastPill({ detail }: { detail?: Record<string, unknown> }) {
       <div className={`${styles.hexPill} ${styles.pillSuccess}`}>
         <Check size={13} color="#30d158" style={{ flexShrink: 0 }} />
         <span className={styles.label}>{heading}</span>
-        <button type="button" title="Abrir Handoff" className={styles.toolBtn} onClick={() => triggerAmbient('open_captures_library')}>
+        <button type="button" aria-label="Abrir capturas" className={styles.toolBtn} onClick={() => triggerAmbient('open_captures_library')}>
           <FolderOpen size={13} />
         </button>
       </div>
@@ -318,10 +321,8 @@ function ErrorToastPill({ detail }: { detail?: Record<string, unknown> }) {
     <div className={styles.root} role="alert" aria-live="assertive">
       <div className={`${styles.hexPill} ${styles.pillError}`}>
         <AlertCircle size={14} color="#ff6961" style={{ flexShrink: 0 }} />
-        <span className={styles.label} title={message}>
-          {message}
-        </span>
-        <button type="button" className={styles.toolBtn} onClick={() => triggerAmbient('hide_floating_bar')}>
+        <span className={styles.label}>{message}</span>
+        <button type="button" aria-label="Fechar" className={styles.toolBtn} onClick={() => triggerAmbient('hide_floating_bar')}>
           <X size={13} />
         </button>
       </div>

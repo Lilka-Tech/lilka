@@ -2,7 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { UpdateUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/update-user-settings.use-case';
-import type { AmbientCaptureConfig } from '@/shared/models/ambient-capture.schema';
+import { type AmbientCaptureConfig, DEFAULT_AMBIENT_CAPTURE_CONFIG, normalizeAmbientCaptureConfig } from '@/shared/models/ambient-capture.schema';
 import {
   DEFAULT_HANDOFF_CONFIG,
   type HandoffConfig,
@@ -67,6 +67,11 @@ export class HandoffConfigService {
     });
     this.fallbackConfig = merged;
     return merged;
+  }
+
+  async getAmbientConfig(): Promise<AmbientCaptureConfig> {
+    const settings = await this.getUserSettings();
+    return settings ? normalizeAmbientCaptureConfig(settings.ambientCaptureConfig) : DEFAULT_AMBIENT_CAPTURE_CONFIG;
   }
 
   async getTranscriptionLanguage(): Promise<string | null> {
