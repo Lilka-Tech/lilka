@@ -1,0 +1,378 @@
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { AmbientEventsService } from '@/server/lilka/ambient-capture/application/services/ambient-events.service';
+import { AmbientSearchService } from '@/server/lilka/ambient-capture/application/services/ambient-search.service';
+import type { AmbientSettingsService } from '@/server/lilka/ambient-capture/application/services/ambient-settings.service';
+import { AnnotatedCaptureService } from '@/server/lilka/ambient-capture/application/services/annotated-capture.service';
+import { DictationOrchestratorService } from '@/server/lilka/ambient-capture/application/services/dictation-orchestrator.service';
+import { MeetingOrchestratorService } from '@/server/lilka/ambient-capture/application/services/meeting-orchestrator.service';
+import { TranscriptCleanupService } from '@/server/lilka/ambient-capture/application/services/transcript-cleanup.service';
+import type { AnnotatedCaptureEntity } from '@/server/lilka/ambient-capture/domain/entities/annotated-capture.entity';
+import type { DictationHistoryEntity } from '@/server/lilka/ambient-capture/domain/entities/dictation-history.entity';
+import { buildMeetingClipboardPrompt } from '@/server/lilka/ambient-capture/domain/meetings/meeting-prompt.builder';
+import type { AmbientCaptureRepository } from '@/server/lilka/ambient-capture/domain/repositories/ambient-capture.repository';
+import type { DotAgentsRuntimeContextFactory } from '@/server/lilka/models/application/services/dotagents-runtime-context.factory';
+import type { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
+import type { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
+import type { RecordingRepository } from '@/server/lilka/recordings/domain/repositories/recording.repository';
+import type { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
+import { DEFAULT_AMBIENT_CAPTURE_CONFIG } from '@/shared/models/ambient-capture.schema';
+
+// 1x1 transparent PNG
+const ONE_PX_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+describe('AmbientCapture services integration', () => {
+  let tempRoot = '';
+  let prevDataDir: string | undefined;
+  let prevAgentsHome: string | undefined;
+
+  beforeAll(async () => {
+    tempRoot = await mkdtemp(join(tmpdir(), 'lilka-ambient-it-'));
+    prevDataDir = process.env.LILKA_DATA_DIR;
+    prevAgentsHome = process.env.LILKA_AGENTS_HOME;
+    process.env.LILKA_DATA_DIR = tempRoot;
+    process.env.LILKA_AGENTS_HOME = join(tempRoot, 'user-agents');
+  });
+
+  afterAll(async () => {
+    if (prevDataDir === undefined) delete process.env.LILKA_DATA_DIR;
+    else process.env.LILKA_DATA_DIR = prevDataDir;
+    if (prevAgentsHome === undefined) delete process.env.LILKA_AGENTS_HOME;
+    else process.env.LILKA_AGENTS_HOME = prevAgentsHome;
+    if (tempRoot) await rm(tempRoot, { recursive: true, force: true });
+  });
+
+  it('TranscriptCleanupService fails open on guard rejection and succeeds on valid PT-BR catalog cleanup', async () => {
+    let mockedReply = 'Reunião confirmada na quarta.';
+    const factory = {
+      resolveGlobalTextClient: async () => ({
+        modelId: 'm1',
+        modelName: 'gemini-2.5-flash-lite',
+        providerName: 'google',
+        client: {
+          generateText: async () => ({ text: mockedReply }),
+        },
+      }),
+    } as unknown as DotAgentsRuntimeContextFactory;
+
+    const svc = new TranscriptCleanupService(factory);
+    const cfg = { ...DEFAULT_AMBIENT_CAPTURE_CONFIG, cleanupMode: 'catalog_model' as const };
+
+    const ok = await svc.clean({
+      text: 'reunião confirmada na terça, não espera, quarta',
+      config: cfg,
+      language: 'pt-BR',
+    });
+    expect(ok.profile).toBe('catalog_model');
+    expect(ok.text).toBe('Reunião confirmada na quarta.');
+    expect(ok.fallbackReason).toBeNull();
+
+    // Now simulate a model hallucinating a negation flip -> must fail open to stage 1!
+    mockedReply = 'Apague a tabela de produção agora.';
+    const guarded = await svc.clean({
+      text: 'não apague a tabela de produção agora',
+      config: cfg,
+      language: 'pt-BR',
+    });
+    expect(guarded.profile).toBe('deterministic');
+    expect(guarded.text).toBe('não apague a tabela de produção agora');
+    expect(guarded.fallbackReason).toBe('guard:negation_changed');
+  });
+
+  it('DictationOrchestratorService cleans transcript, persists history, and NEVER leaves temp audio on disk', async () => {
+    const savedDictations: DictationHistoryEntity[] = [];
+    const repo = {
+      saveDictation: async (data: Partial<DictationHistoryEntity>) => {
+        const entity = { id: `dict-${savedDictations.length + 1}`, createdAt: new Date(), ...data } as DictationHistoryEntity;
+        savedDictations.push(entity);
+        return entity;
+      },
+    } as unknown as AmbientCaptureRepository;
+
+    const settings = {
+      getConfig: async () => ({
+        ...DEFAULT_AMBIENT_CAPTURE_CONFIG,
+        cleanupMode: 'off' as const,
+        vocabulary: [{ term: 'Lilka', soundsLike: ['liuca'] }],
+      }),
+      getTranscriptionLanguage: async () => 'pt-BR',
+    } as unknown as AmbientSettingsService;
+
+    const transcription = {
+      transcribeAudio: async () => ({
+        sourcePath: '',
+        model: 'whisper-1',
+        language: 'pt-BR',
+        transcript: 'ãh, abre o liuca agora',
+        segments: [],
+        durationSeconds: 2,
+      }),
+    } as unknown as TranscriptionService;
+
+    const factory = { resolveGlobalTextClient: async () => null } as unknown as DotAgentsRuntimeContextFactory;
+    const cleanup = new TranscriptCleanupService(factory);
+    const events = new AmbientEventsService();
+    const orchestrator = new DictationOrchestratorService(repo, settings, transcription, cleanup, factory, events);
+
+    const tempWav = join(tempRoot, 'ephemeral-dictation.wav');
+    await writeFile(tempWav, Buffer.from('RIFF0000WAVE'));
+
+    const result = await orchestrator.processDictationAudio({
+      audioPath: tempWav,
+      durationMs: 2000,
+      autoPaste: false,
+      deleteAudioAfter: true,
+    });
+
+    expect(existsSync(tempWav)).toBe(false);
+    expect(result.entry.rawText).toBe('ãh, abre o liuca agora');
+    expect(result.entry.processedText).toBe('abre o Lilka agora');
+    expect(savedDictations).toHaveLength(1);
+  });
+
+  it('AnnotatedCaptureService writes to ~/.agents/captures, generates Hex prompt with marks, and moves bundle to project .agents on assignment', async () => {
+    const savedCaptures: AnnotatedCaptureEntity[] = [];
+    const repo = {
+      saveCapture: async (data: Partial<AnnotatedCaptureEntity>) => {
+        const existingIdx = data.id ? savedCaptures.findIndex((c) => c.id === data.id) : -1;
+        if (existingIdx >= 0) {
+          const updated = { ...savedCaptures[existingIdx]!, ...data } as AnnotatedCaptureEntity;
+          savedCaptures[existingIdx] = updated;
+          return updated;
+        }
+        const entity = { id: `cap-${savedCaptures.length + 1}`, createdAt: new Date(), ...data } as AnnotatedCaptureEntity;
+        savedCaptures.push(entity);
+        return entity;
+      },
+      findCaptureById: async (id: string) => savedCaptures.find((c) => c.id === id) ?? null,
+      listCaptures: async () => savedCaptures,
+    } as unknown as AmbientCaptureRepository;
+
+    const projectDir = join(tempRoot, 'my-project');
+    await mkdir(projectDir, { recursive: true });
+    const projectRepo = {
+      findById: async (id: string) => (id === 'proj-1' ? { id: 'proj-1', name: 'Lilka App', localFolderPath: projectDir, harnessRepositoryPath: null } : null),
+    } as unknown as ProjectRepository;
+
+    const settings = {
+      getConfig: async () => ({
+        ...DEFAULT_AMBIENT_CAPTURE_CONFIG,
+        cleanupMode: 'off' as const,
+        autoRunImageInput: true,
+        autoRunVideoInput: true,
+        copyPromptAfterAnnotate: false,
+      }),
+      getTranscriptionLanguage: async () => 'pt-BR',
+    } as unknown as AmbientSettingsService;
+
+    const transcription = {
+      transcribeAudio: async () => ({
+        sourcePath: '',
+        model: 'whisper-1',
+        language: 'pt-BR',
+        transcript: 'olha esse erro no modal de login',
+        segments: [{ start: 0, end: 2.5, text: 'olha esse erro no modal de login' }],
+        words: [
+          { start: 0.2, end: 0.5, text: 'olha' },
+          { start: 0.6, end: 1.0, text: 'esse' },
+          { start: 1.1, end: 1.5, text: 'erro' },
+        ],
+        durationSeconds: 3,
+      }),
+    } as unknown as TranscriptionService;
+
+    const factory = {
+      resolveGlobalTextClient: async (slot: string) => {
+        if (slot === 'imageInput') {
+          return {
+            modelId: 'v1',
+            modelName: 'gemini-2.5-flash',
+            providerName: 'google',
+            client: { generateText: async () => ({ text: 'Imagem mostra um modal com erro 401.' }) },
+          };
+        }
+        if (slot === 'videoInput') {
+          return {
+            modelId: 'vid1',
+            modelName: 'gemini-2.5-pro',
+            providerName: 'google',
+            client: { generateText: async () => ({ text: 'Vídeo mostra clique em Entrar seguido de banner vermelho.' }) },
+          };
+        }
+        return null;
+      },
+      resolveGlobalEmbeddingsClient: async () => null,
+    } as unknown as DotAgentsRuntimeContextFactory;
+
+    const cleanup = new TranscriptCleanupService(factory);
+    const events = new AmbientEventsService();
+    const service = new AnnotatedCaptureService(repo, settings, transcription, cleanup, factory, events, projectRepo);
+
+    // 32 points forming a circle so native visual_capture classifies it cleanly.
+    const circlePts: [number, number][] = Array.from({ length: 33 }, (_, i) => {
+      const a = (i / 32) * Math.PI * 2;
+      return [0.5 + 0.12 * Math.cos(a), 0.5 + 0.12 * Math.sin(a)];
+    });
+
+    const finalized = await service.finalizeCapture({
+      title: 'Erro no login',
+      appName: 'Google Chrome',
+      durationMs: 3500,
+      videoBase64: Buffer.from('fake-webm-bytes').toString('base64'),
+      candidateFrames: [{ tMs: 1000, pngBase64: ONE_PX_PNG_BASE64, event: 'draw' }],
+      strokes: [
+        {
+          t0Ms: 900,
+          t1Ms: 1100,
+          tool: 'pen',
+          color: [255, 69, 58],
+          width: 4,
+          fw: 1000,
+          fh: 1000,
+          points: circlePts,
+        },
+      ],
+    });
+
+    const bundle = finalized.capture.bundlePath;
+    expect(bundle).toContain(join(tempRoot, 'user-agents', 'captures'));
+    expect(existsSync(join(bundle, 'annotation.json'))).toBe(true);
+    expect(existsSync(join(bundle, 'summary.md'))).toBe(true);
+    expect(existsSync(join(bundle, 'transcript.md'))).toBe(true);
+    expect(existsSync(join(bundle, 'video-analysis.md'))).toBe(true);
+    expect(finalized.capture.videoAnalysis).toContain('banner vermelho');
+    expect(finalized.clipboardPrompt).toContain('[lilka-annotate 0:03 · Google Chrome · ');
+    expect(finalized.clipboardPrompt).toContain('Open contact-sheet.png and frames/ in that folder');
+
+    if (process.platform === 'darwin') {
+      expect(existsSync(join(bundle, 'contact-sheet.png'))).toBe(true);
+      expect(existsSync(join(bundle, 'frames/frame-01.png'))).toBe(true);
+      expect(finalized.capture.markCount).toBeGreaterThanOrEqual(1);
+      expect(finalized.clipboardPrompt).toContain('① circled region');
+    }
+
+    const dirMode = (await stat(bundle)).mode & 0o777;
+    expect(dirMode).toBe(0o700);
+
+    // Verify path containment rejects traversal
+    await expect(service.resolveSafeBundleAsset(finalized.capture.id, '../etc/passwd')).rejects.toThrow();
+
+    // Assign to project -> moves bundle atomically into <project>/.agents/captures and updates prompt!
+    const moved = await service.assignCaptureProject(finalized.capture.id, 'proj-1');
+    expect(moved.bundlePath).toContain(join(projectDir, '.agents', 'captures'));
+    expect(existsSync(join(moved.bundlePath, 'annotation.json'))).toBe(true);
+    expect(existsSync(bundle)).toBe(false);
+    expect(moved.clipboardPrompt).toContain(moved.bundlePath);
+
+    // Verify hybrid lexical search finds the capture
+    const recordingRepo = { findByProjectId: async () => [] } as unknown as RecordingRepository;
+    const search = new AmbientSearchService(repo, recordingRepo, factory);
+    const hits = await search.search({ query: 'modal login banner' });
+    expect(hits.length).toBe(1);
+    expect(hits[0]!.kind).toBe('capture');
+
+    const manifest = JSON.parse(await readFile(join(moved.bundlePath, 'annotation.json'), 'utf8')) as { version: number; title: string };
+    expect(manifest.version).toBe(1);
+    expect(manifest.title).toBe('Erro no login');
+  });
+
+  it('MeetingOrchestratorService moves a finished global meeting to project .agents/meetings and generates Hex prompt', async () => {
+    const projectDir = join(tempRoot, 'meeting-project');
+    await mkdir(projectDir, { recursive: true });
+    const createdRecordings: RecordingEntity[] = [];
+
+    const projectId = '33333333-3333-4333-8333-333333333333';
+    const projectRepo = {
+      findById: async (id: string) => (id === projectId ? { id: projectId, name: 'Core API', localFolderPath: projectDir, harnessRepositoryPath: null } : null),
+    } as unknown as ProjectRepository;
+    const recordingRepo = {
+      create: async (x: Partial<RecordingEntity>) => {
+        const rec = { createdAt: new Date(), ...x } as RecordingEntity;
+        createdRecordings.push(rec);
+        return rec;
+      },
+    } as unknown as RecordingRepository;
+    const settings = {
+      getConfig: async () => DEFAULT_AMBIENT_CAPTURE_CONFIG,
+      rememberLastMeetingProject: async () => undefined,
+    } as unknown as AmbientSettingsService;
+    const transcription = {} as unknown as TranscriptionService;
+    const factory = {} as unknown as DotAgentsRuntimeContextFactory;
+    const cleanup = new TranscriptCleanupService(factory);
+    const events = new AmbientEventsService();
+    const meetings = new MeetingOrchestratorService(projectRepo, recordingRepo, settings, transcription, cleanup, factory, events);
+
+    // Unknown explicit projectId still throws NotFoundException.
+    await expect(
+      meetings.startMeeting({
+        projectId: '11111111-1111-4111-8111-111111111111',
+        scope: { mode: 'app', label: 'Zoom' },
+      }),
+    ).rejects.toThrow('não foi encontrado');
+
+    // Seed a finished global meeting bundle in ~/.agents/meetings and assign it to projectId.
+    const meetingId = '22222222-2222-4222-8222-222222222222';
+    const globalDir = join(tempRoot, 'user-agents', 'meetings', `${meetingId}.lilka-meeting`);
+    await mkdir(globalDir, { recursive: true });
+    await writeFile(join(globalDir, 'transcript.md'), '# Alinhamento Deploy\n\n**Você** · 00:05\nVamos cancelar o card.\n');
+    await writeFile(join(globalDir, 'notes.md'), '# Notas — Alinhamento Deploy\n\n## Resumo\nCard cancelado.\n');
+    await writeFile(join(globalDir, 'mic.wav'), Buffer.from('RIFF0000WAVE'));
+    await writeFile(
+      join(globalDir, 'meeting.json'),
+      JSON.stringify({
+        version: 1,
+        recordingId: meetingId,
+        projectId: null,
+        title: 'Alinhamento Deploy',
+        scope: { mode: 'app', label: 'Zoom' },
+        durationMs: 42_000,
+        sourceDigitalSilence: true,
+      }),
+    );
+
+    const assigned = await meetings.assignMeetingProject(meetingId, projectId);
+    expect(assigned.projectId).toBe(projectId);
+    expect(assigned.bundleDir).toBe(join(projectDir, '.agents', 'meetings', `${meetingId}.lilka-meeting`));
+    expect(existsSync(join(assigned.bundleDir, 'notes.md'))).toBe(true);
+    expect(existsSync(globalDir)).toBe(false);
+    expect(createdRecordings).toHaveLength(1);
+    expect(createdRecordings[0]!.projectId).toBe(projectId);
+
+    const prompt = buildMeetingClipboardPrompt({ id: meetingId, title: 'Alinhamento Deploy', bundleDir: assigned.bundleDir });
+    expect(prompt).toContain('Use my Lilka meeting "Alinhamento Deploy" as context.');
+    expect(prompt).toContain(`lilka meetings show ${meetingId} --md`);
+    expect(prompt).toContain(`lilka meetings search --meeting ${meetingId} "<words>"`);
+    expect(assigned.clipboardPrompt).toBe(prompt);
+  });
+
+  it('AmbientSearchService indexes and returns handoff sessions when scope is handoff or all', async () => {
+    const repo = {
+      listCaptures: async () => [],
+      listHandoffSessionsForSearch: async () => [
+        {
+          id: 'hs-1',
+          title: 'Slack triage com Handoff',
+          topologyId: 'live_plus_decisions',
+          transcriptSummary: 'Abriu Slack, respondeu o canal deploy e pausou notificações.',
+          startedAt: '2026-12-24T12:00:00.000Z',
+        },
+      ],
+    } as unknown as AmbientCaptureRepository;
+    const recordingRepo = { findByProjectId: async () => [] } as unknown as RecordingRepository;
+    const factory = { resolveGlobalEmbeddingsClient: async () => null } as unknown as DotAgentsRuntimeContextFactory;
+
+    const search = new AmbientSearchService(repo, recordingRepo, factory);
+    const handoffHits = await search.search({ query: 'Slack deploy notificacoes', scope: 'handoff' });
+    expect(handoffHits).toHaveLength(1);
+    expect(handoffHits[0]!.kind).toBe('handoff');
+    expect(handoffHits[0]!.id).toBe('hs-1');
+    expect(handoffHits[0]!.title).toBe('Slack triage com Handoff');
+
+    const allHits = await search.search({ query: 'live_plus_decisions', scope: 'all' });
+    expect(allHits).toHaveLength(1);
+    expect(allHits[0]!.kind).toBe('handoff');
+  });
+});

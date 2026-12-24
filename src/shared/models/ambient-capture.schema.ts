@@ -1,0 +1,112 @@
+import { z } from 'zod';
+import { DEFAULT_HANDOFF_CONFIG, HandoffConfigSchema } from './handoff.schema';
+
+export const HotkeyBindingSchema = z.object({
+  keyCode: z.number().int().min(0).max(255),
+  command: z.boolean().default(false),
+  option: z.boolean().default(false),
+  control: z.boolean().default(false),
+  shift: z.boolean().default(false),
+  displayLabel: z.string().trim().min(1).max(40).optional(),
+});
+
+export type HotkeyBinding = z.infer<typeof HotkeyBindingSchema>;
+
+export const VocabularyEntrySchema = z.object({
+  term: z.string().trim().min(1).max(120),
+  soundsLike: z.array(z.string().trim().min(1).max(120)).max(12).optional(),
+});
+
+export type VocabularyEntry = z.infer<typeof VocabularyEntrySchema>;
+
+export const TextReplacementSchema = z.object({
+  from: z.string().min(1).max(120),
+  to: z.string().max(400),
+  caseSensitive: z.boolean().default(false),
+});
+
+export type TextReplacement = z.infer<typeof TextReplacementSchema>;
+
+export const CleanupModeSchema = z.enum(['auto', 'apple_intelligence', 'catalog_model', 'off']);
+export type CleanupMode = z.infer<typeof CleanupModeSchema>;
+
+export const DictationModeSchema = z.enum(['hold', 'toggle']);
+export type DictationMode = z.infer<typeof DictationModeSchema>;
+
+export const MeetingPolicySchema = z.enum(['ask', 'never']);
+export type MeetingPolicy = z.infer<typeof MeetingPolicySchema>;
+
+export const AmbientCaptureConfigSchema = z.object({
+  enabled: z.boolean().default(true),
+  dictationHotkey: HotkeyBindingSchema.nullable().default({
+    keyCode: 0x31,
+    command: false,
+    option: true,
+    control: false,
+    shift: false,
+    displayLabel: '⌥ Space',
+  }),
+  dictationMode: DictationModeSchema.default('hold'),
+  rawDictationHotkey: HotkeyBindingSchema.nullable().default(null),
+  annotateHotkey: HotkeyBindingSchema.nullable().default({
+    keyCode: 0x00,
+    command: false,
+    option: true,
+    control: false,
+    shift: true,
+    displayLabel: '⌥⇧ A',
+  }),
+  meetingToggleHotkey: HotkeyBindingSchema.nullable().default({
+    keyCode: 0x2e,
+    command: false,
+    option: true,
+    control: false,
+    shift: true,
+    displayLabel: '⌥⇧ M',
+  }),
+  pasteLastHotkey: HotkeyBindingSchema.nullable().default({
+    keyCode: 0x09,
+    command: false,
+    option: true,
+    control: false,
+    shift: true,
+    displayLabel: '⌥⇧ V',
+  }),
+  preferredMicDevice: z.string().trim().min(1).max(200).nullable().default(null),
+  preserveClipboard: z.boolean().default(true),
+  cleanupMode: CleanupModeSchema.default('auto'),
+  cleanupSkipUnderWords: z.number().int().min(0).max(50).default(0),
+  removeFillerWords: z.boolean().default(true),
+  vocabulary: z.array(VocabularyEntrySchema).max(500).default([]),
+  replacements: z.array(TextReplacementSchema).max(500).default([]),
+  dictationRetentionDays: z.number().int().min(1).max(90).default(7),
+  autoRunImageInput: z.boolean().default(true),
+  autoRunVideoInput: z.boolean().default(true),
+  copyPromptAfterAnnotate: z.boolean().default(true),
+  clipboardPromptTemplate: z.string().max(4000).nullable().default(null),
+  captureVideoRetentionDays: z.number().int().min(1).max(365).default(30),
+  meetingDetectionEnabled: z.boolean().default(true),
+  meetingAppPolicies: z.record(z.string(), MeetingPolicySchema).default({}),
+  lastMeetingProjectId: z.uuid().nullable().default(null),
+  handoff: HandoffConfigSchema.default(DEFAULT_HANDOFF_CONFIG),
+});
+
+export type AmbientCaptureConfig = z.infer<typeof AmbientCaptureConfigSchema>;
+export type AmbientCaptureConfigPatch = z.input<typeof AmbientCaptureConfigSchema>;
+
+export const DEFAULT_AMBIENT_CAPTURE_CONFIG: AmbientCaptureConfig = AmbientCaptureConfigSchema.parse({});
+
+export function normalizeAmbientCaptureConfig(input: unknown): AmbientCaptureConfig {
+  const parsed = AmbientCaptureConfigSchema.safeParse(input ?? {});
+  return parsed.success ? parsed.data : DEFAULT_AMBIENT_CAPTURE_CONFIG;
+}
+
+export const MeetingAudioScopeSchema = z.object({
+  mode: z.enum(['app', 'window', 'system']),
+  label: z.string().trim().min(1).max(160),
+  bundleId: z.string().trim().max(200).optional(),
+  pid: z.number().int().positive().optional(),
+  windowTitle: z.string().trim().max(240).optional(),
+});
+
+export type MeetingAudioScope = z.infer<typeof MeetingAudioScopeSchema>;

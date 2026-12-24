@@ -1,8 +1,9 @@
 import type { ChipTone } from '@/client/lilka/components/atoms/Chip';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { listModelCapabilities, type ModelCapability, type ModelInteractionKind } from '@/shared/models/model-capabilities';
+import { listDisplayPipelineTasks, type ModelPipelineSubject, type ModelPipelineTask, resolveModelPipelineTasks } from '@/shared/models/model-pipeline-tasks';
 
-export type { ModelInteractionKind };
+export type { ModelInteractionKind, ModelPipelineTask };
 
 export type ModelListItem = {
   id: string;
@@ -10,6 +11,7 @@ export type ModelListItem = {
   interactionKind?: ModelInteractionKind | null;
   inputModalities?: string[] | null;
   outputModalities?: string[] | null;
+  pipelineTag?: string | null;
   capabilitiesManualOverride?: boolean | null;
   contextWindow?: number | null;
   openRouterId?: string | null;
@@ -29,6 +31,63 @@ export type ModelCapabilityChip = {
   tone: ChipTone;
 };
 
+export type ModelPipelineTaskChip = {
+  task: ModelPipelineTask;
+  label: string;
+  description: string;
+  tone: ChipTone;
+};
+
+const PIPELINE_TASK_TONES: Record<ModelPipelineTask, ChipTone> = {
+  'text-generation': 'default',
+  'image-text-to-text': 'info',
+  'image-to-text': 'info',
+  'audio-text-to-text': 'info',
+  'video-text-to-text': 'info',
+  'any-to-any': 'accent',
+  'text-to-image': 'accent',
+  'image-to-image': 'accent',
+  'text-to-speech': 'accent',
+  'text-to-audio': 'accent',
+  'automatic-speech-recognition': 'ok',
+  'text-to-video': 'accent',
+  'image-to-video': 'accent',
+  'feature-extraction': 'info',
+  'closed-decision': 'accent',
+};
+
+export function pipelineTaskTone(task: ModelPipelineTask): ChipTone {
+  return PIPELINE_TASK_TONES[task];
+}
+
+export function pipelineTaskDescription(task: ModelPipelineTask): string {
+  return uiText(`models.tasks.desc.${task}` as Parameters<typeof uiText>[0]);
+}
+
+export function modelPipelineTaskChips(model: ModelPipelineSubject): ModelPipelineTaskChip[] {
+  return listDisplayPipelineTasks(model).map((task) => ({
+    task,
+    label: task,
+    description: pipelineTaskDescription(task),
+    tone: pipelineTaskTone(task),
+  }));
+}
+
+export function formatModelPipelineSummary(model: ModelPipelineSubject, maxTasks = 2): string {
+  const tasks = listDisplayPipelineTasks(model);
+  if (tasks.length === 0 || (tasks.length === 1 && tasks[0] === 'text-generation')) return '';
+  const shown = tasks.slice(0, maxTasks);
+  const suffix = tasks.length > maxTasks ? ` +${tasks.length - maxTasks}` : '';
+  return `[${shown.join(', ')}${suffix}]`;
+}
+
+export function modelSearchableCapabilitiesText(model: ModelListItem): string {
+  const tasks = resolveModelPipelineTasks(model);
+  const spacedTasks = tasks.map((task) => task.replaceAll('-', ' '));
+  const capLabels = modelCapabilityChips(model).map((chip) => chip.label);
+  return [...tasks, ...spacedTasks, ...capLabels].join(' ');
+}
+
 const CAPABILITY_CHIP_SPEC = new Map<ModelCapability, { labelKey: Parameters<typeof uiText>[0]; tone: ChipTone }>([
   ['text_generation', { labelKey: 'models.capabilities.chip.textGeneration', tone: 'default' }],
   ['decisions', { labelKey: 'models.capabilities.chip.decisions', tone: 'accent' }],
@@ -40,6 +99,7 @@ const CAPABILITY_CHIP_SPEC = new Map<ModelCapability, { labelKey: Parameters<typ
   ['audio_generation', { labelKey: 'models.capabilities.chip.audioGeneration', tone: 'accent' }],
   ['video_input', { labelKey: 'models.capabilities.chip.videoInput', tone: 'info' }],
   ['video_generation', { labelKey: 'models.capabilities.chip.videoGeneration', tone: 'accent' }],
+  ['live', { labelKey: 'models.capabilities.chip.live', tone: 'accent' }],
 ]);
 
 export function modelCapabilityChips(model: ModelListItem): ModelCapabilityChip[] {

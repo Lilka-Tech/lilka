@@ -141,7 +141,6 @@
   "src/client/lilka/features/console/views/PluginsView/PluginsView.tsx|text|Claude",
   "src/client/lilka/features/console/views/PluginsView/PluginsView.tsx|text|Codex",
   "src/client/lilka/features/console/views/PluginsView/PluginsView.tsx|title|Plugins",
-  "src/client/lilka/features/console/views/SettingsView/tabs/ComputerUseTab.tsx|placeholder|Safari, Calculator, Notepad...",
   "src/client/lilka/features/console/views/SettingsView/tabs/ExecutionRecoveryTab.tsx|text|tokens",
   "src/client/lilka/features/console/views/SettingsView/tabs/ModelsTab.tsx|text|Provider",
   "src/client/lilka/features/console/views/SettingsView/tabs/ProvidersTab.tsx|label|Base URL",

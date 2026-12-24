@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
@@ -16,9 +16,12 @@ import {
   isSubscriptionModel,
   type ModelInteractionKind,
   type ModelListItem,
-  modelCapabilityChips,
   modelMetadataBadge,
   modelMetadataStatus,
+  modelPipelineTaskChips,
+  modelSearchableCapabilitiesText,
+  pipelineTaskDescription,
+  pipelineTaskTone,
   providerDisplayName,
 } from '@/client/lilka/features/console/modelPresentation';
 import { LilkaFreeWizard } from '@/client/lilka/features/console/views/AiView/LilkaFreeWizard';
@@ -34,6 +37,13 @@ import {
   modelMatchesCatalogCategory,
   normalizeModalityList,
 } from '@/shared/models/model-capabilities';
+import {
+  listDisplayPipelineTasks,
+  MODEL_PIPELINE_TASK_PRESETS,
+  type ModelPipelineTask,
+  modelMatchesPipelineTask,
+  resolveModelPipelineTasks,
+} from '@/shared/models/model-pipeline-tasks';
 import { CustomModelsSettings } from './CustomModelsSettings';
 import { DefaultCapabilityModelsPanel } from './DefaultCapabilityModelsPanel';
 import styles from './ModelsTab.module.css';
@@ -141,20 +151,21 @@ function modelToGridItem(model: ModelListItem, activeCategory: ModelCatalogCateg
   const metadataStatus = modelMetadataStatus(model);
   const metadata = modelMetadataBadge(metadataStatus);
   const contextLabel = modelHasCapability(model, 'text_generation') ? formatContextWindow(model.contextWindow) : null;
-  const capabilityChips = modelCapabilityChips(model);
-  const visibleChips = capabilityChips.slice(0, 4);
-  const overflowCount = capabilityChips.length - visibleChips.length;
+  const taskChips = modelPipelineTaskChips(model);
+  const visibleChips = taskChips.slice(0, 3);
+  const overflowCount = taskChips.length - visibleChips.length;
 
   return {
     id: model.id,
     name: model.name,
     meta: contextLabel ?? undefined,
+    searchableText: modelSearchableCapabilitiesText(model),
     icon: modelIconForCategory(model, activeCategory),
     badges: (
       <>
         {isSubscriptionModel(model) ? <Chip tone="info">{uiText('components.oauth.subscription.badge.d4e5f6')}</Chip> : null}
         {visibleChips.map((chip) => (
-          <Chip key={chip.capability} tone={chip.tone}>
+          <Chip key={chip.task} tone={chip.tone} className="lk-mono" title={chip.description}>
             {chip.label}
           </Chip>
         ))}
@@ -166,8 +177,15 @@ function modelToGridItem(model: ModelListItem, activeCategory: ModelCatalogCateg
   };
 }
 
+const VALID_TABS = new Set<ModelsTabId>(['text', 'image', 'audio', 'video', 'transcription', 'decisions', 'embeddings', 'defaults']);
+
+function parseTabParam(raw: string | null): ModelsTabId {
+  return raw && VALID_TABS.has(raw as ModelsTabId) ? (raw as ModelsTabId) : 'text';
+}
+
 export function ModelsTab() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const utils = trpc.useUtils();
   const models = trpc.modelRouter.queryModels.useQuery();
   const providers = trpc.providerRouter.queryProviders.useQuery();
@@ -214,14 +232,16 @@ export function ModelsTab() {
     },
   });
 
-  const [activeTab, setActiveTab] = useState<ModelsTabId>('text');
+  const [activeTab, setActiveTab] = useState<ModelsTabId>(() => parseTabParam(searchParams.get('tab')));
   const [mediaDirection, setMediaDirection] = useState<MediaDirectionFilter>('all');
+  const [activePipelineTask, setActivePipelineTask] = useState<ModelPipelineTask | 'all'>('all');
   const [showAddForm, setShowAddForm] = useState(false);
   const [newProviderId, setNewProviderId] = useState('');
   const [newModelName, setNewModelName] = useState('');
   const [newModelKind, setNewModelKind] = useState<ModelInteractionKind>('generative');
   const [newInputs, setNewInputs] = useState<string[]>(['text']);
   const [newOutputs, setNewOutputs] = useState<string[]>(['text']);
+  const [newPipelineTag, setNewPipelineTag] = useState<string>('');
   const [newModelError, setNewModelError] = useState<string | null>(null);
 
   const [pendingDelete, setPendingDelete] = useState<ModelListItem | null>(null);
@@ -229,6 +249,7 @@ export function ModelsTab() {
   const [editKind, setEditKind] = useState<ModelInteractionKind>('generative');
   const [editInputs, setEditInputs] = useState<string[]>([]);
   const [editOutputs, setEditOutputs] = useState<string[]>([]);
+  const [editPipelineTag, setEditPipelineTag] = useState<string>('');
   const [editError, setEditError] = useState<string | null>(null);
   const [defaultQuickNotice, setDefaultQuickNotice] = useState<string | null>(null);
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
@@ -240,6 +261,14 @@ export function ModelsTab() {
     output: '',
     cachedInput: '',
   });
+
+  const tabParam = searchParams.get('tab');
+  useEffect(() => {
+    if (!tabParam) return;
+    const parsed = parseTabParam(tabParam);
+    setActiveTab(parsed);
+    setActivePipelineTask('all');
+  }, [tabParam]);
 
   useEffect(() => {
     if (!userSettings.data?.lastModelsSyncAt) return;
@@ -386,14 +415,29 @@ export function ModelsTab() {
     return count;
   }, [userSettings.data?.defaultCapabilityModels]);
 
+  const categoryModels = useMemo(() => {
+    if (activeTab === 'defaults') return [];
+    const effectiveDirection = MEDIA_CATEGORIES.has(activeCategory) ? mediaDirection : 'all';
+    return catalogModels.filter((model) => modelMatchesCatalogCategory(model, activeCategory, effectiveDirection));
+  }, [activeCategory, activeTab, catalogModels, mediaDirection]);
+
+  const pipelineTaskFacets = useMemo(() => {
+    const counts = new Map<ModelPipelineTask, number>();
+    for (const model of categoryModels) {
+      for (const task of resolveModelPipelineTasks(model)) {
+        counts.set(task, (counts.get(task) ?? 0) + 1);
+      }
+    }
+    return [...counts.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]));
+  }, [categoryModels]);
+
   const hasModelQueryError = models.isError || providers.isError;
   const modelGroups = useMemo<ModelGroup[]>(() => {
     if (activeTab === 'defaults') return [];
     const providerOrder = new Map(availableProviders.map((provider, index) => [provider.id, index]));
     const fallbackProviderOrder = Number.MAX_SAFE_INTEGER;
-    const effectiveDirection = MEDIA_CATEGORIES.has(activeCategory) ? mediaDirection : 'all';
-    const sortedModels = catalogModels
-      .filter((model) => modelMatchesCatalogCategory(model, activeCategory, effectiveDirection))
+    const sortedModels = categoryModels
+      .filter((model) => activePipelineTask === 'all' || modelMatchesPipelineTask(model, activePipelineTask))
       .map((model, index) => ({ index, model }))
       .sort((left, right) => {
         const leftProviderOrder = providerOrder.get(left.model.provider?.id ?? '') ?? fallbackProviderOrder;
@@ -426,7 +470,7 @@ export function ModelsTab() {
       groups.push({ key, providerName, models: [model] });
       return groups;
     }, []);
-  }, [activeCategory, activeTab, availableProviders, catalogModels, mediaDirection]);
+  }, [activePipelineTask, activeTab, availableProviders, categoryModels]);
 
   const modelSections = useMemo((): ConsoleCatalogGridSection[] => {
     return modelGroups.map((group) => ({
@@ -447,6 +491,7 @@ export function ModelsTab() {
     setEditKind(model.interactionKind ?? 'generative');
     setEditInputs(normalizeModalityList(model.inputModalities));
     setEditOutputs(normalizeModalityList(model.outputModalities));
+    setEditPipelineTag(model.pipelineTag ?? '');
     setEditError(null);
     setDefaultQuickNotice(null);
     updateModel.reset();
@@ -462,6 +507,7 @@ export function ModelsTab() {
     setNewModelKind(preset.kind);
     setNewInputs(preset.inputs);
     setNewOutputs(preset.outputs);
+    setNewPipelineTag('');
     setNewModelName('');
     setNewModelError(null);
     createModel.reset();
@@ -483,10 +529,31 @@ export function ModelsTab() {
 
   const applyNewKindPreset = (kind: ModelInteractionKind) => {
     setNewModelKind(kind);
+    setNewPipelineTag('');
     const preset = KIND_PRESETS.find((item) => item.kind === kind);
     if (preset) {
       setNewInputs([...preset.defaultInputs]);
       setNewOutputs([...preset.defaultOutputs]);
+    }
+  };
+
+  const applyNewTaskPreset = (taskValue: string) => {
+    setNewPipelineTag(taskValue);
+    const preset = MODEL_PIPELINE_TASK_PRESETS.find((item) => item.task === taskValue);
+    if (preset) {
+      setNewModelKind(preset.interactionKind);
+      setNewInputs([...preset.inputModalities]);
+      setNewOutputs([...preset.outputModalities]);
+    }
+  };
+
+  const applyEditTaskPreset = (taskValue: string) => {
+    setEditPipelineTag(taskValue);
+    const preset = MODEL_PIPELINE_TASK_PRESETS.find((item) => item.task === taskValue);
+    if (preset) {
+      setEditKind(preset.interactionKind);
+      setEditInputs([...preset.inputModalities]);
+      setEditOutputs([...preset.outputModalities]);
     }
   };
 
@@ -508,6 +575,7 @@ export function ModelsTab() {
         interactionKind: derivedKind,
         inputModalities: newInputs,
         outputModalities: newOutputs,
+        pipelineTag: newPipelineTag || null,
         capabilitiesManualOverride: true,
       });
     } catch {
@@ -534,6 +602,7 @@ export function ModelsTab() {
         interactionKind: derivedKind,
         inputModalities: editInputs,
         outputModalities: editOutputs,
+        pipelineTag: editPipelineTag || null,
         capabilitiesManualOverride: true,
         ...(selectedModel.provider?.billingMode === 'metered'
           ? {
@@ -562,6 +631,7 @@ export function ModelsTab() {
         setEditKind(hydrated.interactionKind ?? 'generative');
         setEditInputs(normalizeModalityList(hydrated.inputModalities));
         setEditOutputs(normalizeModalityList(hydrated.outputModalities));
+        setEditPipelineTag(hydrated.pipelineTag ?? '');
       }
     } catch {
       // Mutation error is rendered inline.
@@ -587,12 +657,14 @@ export function ModelsTab() {
   const eligibleQuickSlots = useMemo(() => {
     if (!selectedModel) return [];
     const candidate = {
+      name: editName,
       interactionKind: inferInteractionKindFromModalities(editInputs, editOutputs, editKind),
       inputModalities: editInputs,
       outputModalities: editOutputs,
+      pipelineTag: editPipelineTag || null,
     };
     return CAPABILITY_MODEL_SLOTS.filter((slot) => modelHasCapability(candidate, SLOT_REQUIRED_CAPABILITY[slot]));
-  }, [editInputs, editKind, editOutputs, selectedModel]);
+  }, [editInputs, editKind, editName, editOutputs, editPipelineTag, selectedModel]);
 
   return (
     <div className={styles.root}>
@@ -653,6 +725,7 @@ export function ModelsTab() {
               onClick={() => {
                 setActiveTab(category.id);
                 setMediaDirection('all');
+                setActivePipelineTask('all');
                 setEditingModelId(null);
               }}
             >
@@ -699,7 +772,10 @@ export function ModelsTab() {
                     type="button"
                     aria-pressed={mediaDirection === dir}
                     className={mediaDirection === dir ? `${styles.directionPill} ${styles.directionPillActive}` : styles.directionPill}
-                    onClick={() => setMediaDirection(dir)}
+                    onClick={() => {
+                      setMediaDirection(dir);
+                      setActivePipelineTask('all');
+                    }}
                   >
                     <span>{label}</span>
                     <span className={styles.categoryCount}>{count}</span>
@@ -709,6 +785,35 @@ export function ModelsTab() {
               <Button variant="ghost" size="sm" onClick={() => setActiveTab('defaults')} leftIcon={<Icon name="Sliders" size="sm" />}>
                 {uiText('models.catalog.configureDefaultsAction')}
               </Button>
+            </div>
+          ) : null}
+
+          {pipelineTaskFacets.length > 1 ? (
+            <div className={styles.taskFilterBar} role="group" aria-label={uiText('models.tasks.filterAria')}>
+              <button
+                type="button"
+                aria-pressed={activePipelineTask === 'all'}
+                className={activePipelineTask === 'all' ? `${styles.taskFilterPill} ${styles.taskFilterPillActive}` : styles.taskFilterPill}
+                onClick={() => setActivePipelineTask('all')}
+              >
+                <span>{uiText('models.tasks.filterAll')}</span>
+                <span className={styles.categoryCount}>{categoryModels.length}</span>
+              </button>
+              {pipelineTaskFacets.map(([task, count]) => (
+                <button
+                  key={task}
+                  type="button"
+                  aria-pressed={activePipelineTask === task}
+                  title={pipelineTaskDescription(task)}
+                  className={
+                    activePipelineTask === task ? `${styles.taskFilterPill} ${styles.taskFilterPillActive} lk-mono` : `${styles.taskFilterPill} lk-mono`
+                  }
+                  onClick={() => setActivePipelineTask(task)}
+                >
+                  <span>{task}</span>
+                  <span className={styles.categoryCount}>{count}</span>
+                </button>
+              ))}
             </div>
           ) : null}
 
@@ -750,6 +855,23 @@ export function ModelsTab() {
                   ))}
                 </select>
               </label>
+              <label className={styles.fieldLabel}>
+                <span className={styles.fieldLabelText}>{uiText('models.tasks.presetLabel')}</span>
+                <select
+                  aria-label={uiText('models.tasks.presetLabel')}
+                  className={INPUT_CLASS}
+                  value={newPipelineTag}
+                  disabled={createModel.isPending}
+                  onChange={(event) => applyNewTaskPreset(event.target.value)}
+                >
+                  <option value="">{uiText('models.tasks.presetPlaceholder')}</option>
+                  {MODEL_PIPELINE_TASK_PRESETS.map((preset) => (
+                    <option key={preset.task} value={preset.task}>
+                      {preset.task}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <label className={`${styles.fieldLabel} ${styles.fullRow}`}>
                 <span className={styles.fieldLabelText}>{uiText('console.model.name.077fcb')}</span>
                 <input
@@ -761,6 +883,24 @@ export function ModelsTab() {
                   onChange={(event) => setNewModelName(event.target.value)}
                 />
               </label>
+              <label className={styles.fieldLabel}>
+                <span className={styles.fieldLabelText}>{uiText('models.tasks.presetLabel')}</span>
+                <select
+                  aria-label={uiText('models.tasks.presetLabel')}
+                  className={INPUT_CLASS}
+                  value={editPipelineTag}
+                  disabled={updateModel.isPending}
+                  onChange={(event) => applyEditTaskPreset(event.target.value)}
+                >
+                  <option value="">{uiText('models.tasks.presetPlaceholder')}</option>
+                  {MODEL_PIPELINE_TASK_PRESETS.map((preset) => (
+                    <option key={preset.task} value={preset.task}>
+                      {preset.task}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
               <div className={`${styles.modalityGroup} ${styles.fullRow}`}>
                 <span className={styles.fieldLabelText}>{uiText('models.capabilities.inputsLabel')}</span>
                 <div className={styles.modalityChecks}>
@@ -798,6 +938,22 @@ export function ModelsTab() {
                     );
                   })}
                 </div>
+              </div>
+              <div className={`${styles.modalityGroup} ${styles.fullRow}`}>
+                <span className={styles.fieldLabelText}>{uiText('models.tasks.derivedPreview')}</span>
+                <Inline gap={6} wrap>
+                  {listDisplayPipelineTasks({
+                    name: newModelName,
+                    interactionKind: inferInteractionKindFromModalities(newInputs, newOutputs, newModelKind),
+                    inputModalities: newInputs,
+                    outputModalities: newOutputs,
+                    pipelineTag: newPipelineTag || null,
+                  }).map((task) => (
+                    <Chip key={task} tone={pipelineTaskTone(task)} className="lk-mono" title={pipelineTaskDescription(task)}>
+                      {task}
+                    </Chip>
+                  ))}
+                </Inline>
               </div>
               <Inline gap={8} className={styles.fullRow}>
                 <Button variant="primary" size="sm" disabled={createModel.isPending} onClick={() => void submitNewModel()}>
@@ -911,6 +1067,24 @@ export function ModelsTab() {
                 <span className={styles.fieldLabelText}>{uiText('models.catalog.categoryHelp')}</span>
               </label>
 
+              <label className={styles.fieldLabel}>
+                <span className={styles.fieldLabelText}>{uiText('models.tasks.presetLabel')}</span>
+                <select
+                  aria-label={uiText('models.tasks.presetLabel')}
+                  className={INPUT_CLASS}
+                  value={editPipelineTag}
+                  disabled={updateModel.isPending}
+                  onChange={(event) => applyEditTaskPreset(event.target.value)}
+                >
+                  <option value="">{uiText('models.tasks.presetPlaceholder')}</option>
+                  {MODEL_PIPELINE_TASK_PRESETS.map((preset) => (
+                    <option key={preset.task} value={preset.task}>
+                      {preset.task}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
               <div className={`${styles.modalityGroup} ${styles.fullRow}`}>
                 <span className={styles.fieldLabelText}>{uiText('models.capabilities.inputsLabel')}</span>
                 <div className={styles.modalityChecks}>
@@ -949,6 +1123,23 @@ export function ModelsTab() {
                     );
                   })}
                 </div>
+              </div>
+
+              <div className={`${styles.modalityGroup} ${styles.fullRow}`}>
+                <span className={styles.fieldLabelText}>{uiText('models.tasks.derivedPreview')}</span>
+                <Inline gap={6} wrap>
+                  {listDisplayPipelineTasks({
+                    name: editName,
+                    interactionKind: inferInteractionKindFromModalities(editInputs, editOutputs, editKind),
+                    inputModalities: editInputs,
+                    outputModalities: editOutputs,
+                    pipelineTag: editPipelineTag || null,
+                  }).map((task) => (
+                    <Chip key={task} tone={pipelineTaskTone(task)} className="lk-mono" title={pipelineTaskDescription(task)}>
+                      {task}
+                    </Chip>
+                  ))}
+                </Inline>
               </div>
 
               {eligibleQuickSlots.length > 0 && userSettings.data ? (

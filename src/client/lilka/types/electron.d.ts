@@ -170,6 +170,37 @@ export interface ElectronAPI {
   updateAutoUpdatePreferences?: (preferences: Partial<AutoUpdatePreferences>) => Promise<AutoUpdatePreferences>;
   checkForUpdates?: () => Promise<boolean>;
   downloadUpdate?: () => Promise<boolean>;
+  ambient?: {
+    getState: () => Promise<{ mode: string; detail?: Record<string, unknown> }>;
+    syncConfig: () => Promise<{ ok: boolean }>;
+    triggerAction: (action: string, data?: Record<string, unknown>) => Promise<unknown>;
+    trashPath: (targetPath: string) => Promise<{ trashed: boolean }>;
+    sendOverlayStroke: (stroke: Record<string, unknown>) => void;
+    sendOverlayClick: (click: { x: number; y: number; button: number }) => void;
+    onFloatingState: (listener: (state: { mode: string; detail?: Record<string, unknown> }) => void) => () => void;
+    onFloatingMeter: (listener: (meter: { micRms: number; sourceRms?: number; elapsedMs?: number }) => void) => () => void;
+    onFloatingCommand: (listener: (payload: { command: string; [key: string]: unknown }) => void) => () => void;
+    onOverlayConfig: (listener: (cfg: { interactive: boolean; tool?: string }) => void) => () => void;
+    onOverlayClear: (listener: () => void) => () => void;
+    onNavigate: (listener: (routePath: string) => void) => () => void;
+  };
+  handoff?: {
+    start: () => Promise<{ ok: boolean }>;
+    stop: () => Promise<{ ok: boolean }>;
+    toggle: () => Promise<{ ok: boolean }>;
+    sendPrompt: (text: string) => Promise<{ ok: boolean }>;
+    approveAction: (confirmationId: string) => Promise<{ ok: boolean }>;
+    rejectAction: (confirmationId: string) => Promise<{ ok: boolean }>;
+    setOutputMode: (mode: 'text' | 'silent' | 'voice') => Promise<{ ok: boolean }>;
+    togglePause: () => Promise<{ ok: boolean }>;
+    toggleInk: () => Promise<{ active: boolean }>;
+    startPtt: () => Promise<{ ok: boolean }>;
+    stopPtt: () => Promise<{ ok: boolean }>;
+    togglePtt: () => Promise<{ ok: boolean }>;
+    setFocusableTemporarily: (focusable: boolean) => Promise<{ ok: boolean }>;
+    notifyTtsEnded: () => Promise<{ ok: boolean }>;
+    onOverlayTelemetry: (listener: (telemetry: import('@/shared/models/handoff.schema').HandoffOverlayTelemetry) => void) => () => void;
+  };
 }
 
 declare global {

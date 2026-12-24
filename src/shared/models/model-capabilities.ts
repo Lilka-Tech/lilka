@@ -28,6 +28,7 @@ export const MODEL_CAPABILITIES = [
   'audio_generation',
   'video_input',
   'video_generation',
+  'live',
 ] as const;
 export type ModelCapability = (typeof MODEL_CAPABILITIES)[number];
 
@@ -38,6 +39,8 @@ export interface ModelCapabilitySubject {
   readonly interactionKind?: string | null;
   readonly inputModalities?: readonly string[] | null;
   readonly outputModalities?: readonly string[] | null;
+  readonly pipelineTag?: string | null;
+  readonly name?: string | null;
 }
 
 const KNOWN_INPUT_SET = new Set<string>(MODEL_INPUT_MODALITIES);
@@ -79,6 +82,14 @@ const OUTPUT_CAPABILITY_PAIRS: readonly (readonly [string, ModelCapability])[] =
 
 const NON_TEXT_OUTPUT_MODALITIES = ['image', 'audio', 'video', 'embedding'] as const;
 
+const LIVE_MODEL_NAME_PATTERN =
+  /(?:^|[/_-])(?:gemini[-_]?[\d.]*[-_]?live|gemini.*[-_]live(?:$|[/_.-])|gpt(?:[-_]?4o[-_]?(?:mini[-_]?)?)?[-_]?realtime|qwen[\d.]*[-_]?omni|gemini.*native[-_]?audio)/i;
+
+function normalizeSimplePipelineTag(raw?: string | null): string {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().toLowerCase().replaceAll('_', '-').replace(/\s+/g, '-');
+}
+
 function addModalityCapabilities(caps: Set<ModelCapability>, modalities: ReadonlySet<string>, pairs: readonly (readonly [string, ModelCapability])[]): void {
   for (const [modality, capability] of pairs) {
     if (modalities.has(modality)) caps.add(capability);
@@ -88,6 +99,21 @@ function addModalityCapabilities(caps: Set<ModelCapability>, modalities: Readonl
 function hasDedicatedNonTextOutputs(outputs: ReadonlySet<string>, hasDecisionOutput: boolean): boolean {
   if (outputs.size === 0 || outputs.has('text')) return false;
   return hasDecisionOutput || NON_TEXT_OUTPUT_MODALITIES.some((modality) => outputs.has(modality));
+}
+
+function supportsLiveCapability(model: ModelCapabilitySubject, caps: ReadonlySet<ModelCapability>): boolean {
+  if (normalizeSimplePipelineTag(model.pipelineTag) === 'any-to-any') return true;
+  if (caps.has('audio_input') && (caps.has('image_input') || caps.has('video_input'))) return true;
+  return typeof model.name === 'string' && LIVE_MODEL_NAME_PATTERN.test(model.name);
+}
+
+function addInteractionCapabilities(caps: Set<ModelCapability>, kind: string, outputs: ReadonlySet<string>, hasDecisionOutput: boolean): void {
+  if (kind === 'choice' || hasDecisionOutput) caps.add('decisions');
+  if (kind === 'embedding' || outputs.has('embedding')) caps.add('embeddings');
+  if (kind === 'transcription' || outputs.has('transcription')) {
+    caps.add('transcription');
+    caps.add('audio_input');
+  }
 }
 
 /**
@@ -100,21 +126,15 @@ export function resolveModelCapabilities(model: ModelCapabilitySubject): Readonl
   const kind = model.interactionKind ?? 'generative';
   const inputs = new Set(normalizeModalityList(model.inputModalities));
   const outputs = new Set(normalizeModalityList(model.outputModalities));
-
   const hasDecisionOutput = [...outputs].some((value) => value.startsWith('decision:'));
-  if (kind === 'choice' || hasDecisionOutput) caps.add('decisions');
-  if (kind === 'embedding' || outputs.has('embedding')) caps.add('embeddings');
-  if (kind === 'transcription' || outputs.has('transcription')) {
-    caps.add('transcription');
-    caps.add('audio_input');
-  }
 
+  addInteractionCapabilities(caps, kind, outputs, hasDecisionOutput);
   addModalityCapabilities(caps, inputs, INPUT_CAPABILITY_PAIRS);
   addModalityCapabilities(caps, outputs, OUTPUT_CAPABILITY_PAIRS);
 
-  if ((kind === 'generative' && !hasDedicatedNonTextOutputs(outputs, hasDecisionOutput)) || (kind === 'media' && outputs.has('text'))) {
-    caps.add('text_generation');
-  }
+  const supportsText = (kind === 'generative' && !hasDedicatedNonTextOutputs(outputs, hasDecisionOutput)) || (kind === 'media' && outputs.has('text'));
+  if (supportsText) caps.add('text_generation');
+  if (supportsLiveCapability(model, caps)) caps.add('live');
 
   return caps;
 }

@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createApiDataSourceOptions } from '@/server/api/database/data-source';
 import { createApiDatabaseOptions } from '@/server/api/shared/api-database.config';
-import { overlayBridgeConfigPath } from '@/server/lilka/tools/domain/contracts/overlay-bridge-config';
 import { workBrowserBridgeConfigPath } from '@/server/lilka/tools/domain/contracts/work-browser-bridge-config';
 import { resolveLilkaDataDirectory, resolveWorkspaceTempDirectory } from '@/server/shared/helpers/lilka-data-directory';
 
@@ -64,7 +63,6 @@ describe('Lilka runtime data isolation', () => {
       const databasePath = (options as { database: string }).database;
       expect(databasePath).toBe(path.join(directory, 'lilka-api.db'));
       expect((createApiDataSourceOptions('dev') as { database: string }).database).toBe(databasePath);
-      expect(overlayBridgeConfigPath()).toBe(path.join(directory, 'cursor-overlay-bridge.json'));
       expect(workBrowserBridgeConfigPath()).toBe(path.join(directory, 'work-browser-bridge.json'));
       paths.push(databasePath);
       const db = new Database(databasePath);
@@ -96,6 +94,5 @@ describe('Lilka runtime data isolation', () => {
     const postgres = createApiDatabaseOptions('dev');
     expect(postgres.type).toBe('postgres');
     expect((postgres as { url: string }).url).toBe('postgresql://localhost/lilka_fixture');
-    expect(overlayBridgeConfigPath('/tmp/explicit-bridge')).toBe('/tmp/explicit-bridge/cursor-overlay-bridge.json');
   });
 });

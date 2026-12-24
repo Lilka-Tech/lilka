@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'bun:test';
+import { type ManagedMcpClientHandle, OpenComputerUseMcpAdapter } from '@/server/lilka/handoff/outbound/adapters/open-computer-use-mcp.adapter';
+
+const ALL_12_TOOLS = [
+  'list_apps',
+  'list_windows',
+  'query',
+  'get_app_state',
+  'click',
+  'perform_secondary_action',
+  'scroll',
+  'drag',
+  'type_text',
+  'press_key',
+  'set_value',
+  'select_text',
+];
+
+describe('OpenComputerUseMcpAdapter', () => {
+  it('maps all 12 open-computer-use tools, parses structured responses + images, and reports PID/health', async () => {
+    const recordedCalls: Array<{ name: string; args?: Record<string, unknown> }> = [];
+    let closed = false;
+
+    const fakeHandle: ManagedMcpClientHandle = {
+      pid: 42420,
+      listTools: async () => ({ tools: ALL_12_TOOLS.map((name) => ({ name })) }),
+      callTool: async ({ name, arguments: args }) => {
+        recordedCalls.push({ name, args });
+        if (name === 'list_apps') {
+          return { content: [{ type: 'text', text: JSON.stringify([{ name: 'Slack', bundleId: 'com.tinyspeck.slackmacgap', pid: 100 }]) }] };
+        }
+        if (name === 'list_windows') {
+          return { content: [{ type: 'text', text: JSON.stringify([{ id: 7, title: 'Engineering', app: 'Slack', focused: true }]) }] };
+        }
+        if (name === 'query') {
+          return {
+            content: [
+              {
+                type: 'text',
+                text: '[el_1] AXButton "Send" (x=500, y=620, w=80, h=32)',
+              },
+            ],
+          };
+        }
+        if (name === 'get_app_state') {
+          return {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify({
+                  app: 'Slack',
+                  windowTitle: 'Engineering',
+                  elements: [{ id: 'el_1', role: 'AXButton', label: 'Send', bounds: { x: 500, y: 620, width: 80, height: 32 } }],
+                }),
+              },
+              { type: 'image', data: 'FAKE_PNG_B64', mimeType: 'image/png' },
+            ],
+          };
+        }
+        return { content: [{ type: 'text', text: `ok:${name}` }] };
+      },
+      close: async () => {
+        closed = true;
+      },
+    };
+
+    const adapter = new OpenComputerUseMcpAdapter(undefined, undefined, {
+      detectOcuCommand: async () => ({ command: 'ocu', args: [] }),
+      managedClientFactory: async () => fakeHandle,
+    });
+
+    const probe = await adapter.probeHealth();
+    expect(probe.ok).toBe(true);
+    expect(probe.mode).toBe('managed_stdio');
+    expect(probe.pid).toBe(42420);
+    expect(probe.appCount).toBe(1);
+    expect(probe.tools).toEqual(ALL_12_TOOLS);
+    expect(adapter.getManagedServerPid()).toBe(42420);
+
+    const windows = await adapter.listWindows({ app: 'Slack' });
+    expect(windows[0].title).toBe('Engineering');
+
+    const queried = await adapter.query({ app: 'Slack', text: 'Send' });
+    expect(queried).toHaveLength(1);
+    expect(queried[0].id).toBe('el_1');
+    expect(queried[0].bounds?.x).toBe(500);
+
+    const state = await adapter.getAppState({ app: 'Slack', includeScreenshot: true });
+    expect(state.elements[0].label).toBe('Send');
+    expect(state.screenshotBase64).toBe('FAKE_PNG_B64');
+
+    expect((await adapter.click({ elementId: 'el_1', app: 'Slack' })).ok).toBe(true);
+    expect((await adapter.performSecondaryAction({ elementId: 'el_1' })).ok).toBe(true);
+    expect((await adapter.scroll({ deltaY: -200 })).ok).toBe(true);
+    expect((await adapter.drag({ startX: 10, startY: 20, endX: 110, endY: 120 })).ok).toBe(true);
+    expect((await adapter.typeText({ text: 'hello' })).ok).toBe(true);
+    expect((await adapter.pressKey({ key: 'k', modifiers: ['command'] })).ok).toBe(true);
+    expect((await adapter.setValue({ elementId: 'el_2', text: 'world' })).ok).toBe(true);
+    expect((await adapter.selectText({ elementId: 'el_2', cursorMode: 'select' })).ok).toBe(true);
+
+    const calledNames = new Set(recordedCalls.map((c) => c.name));
+    for (const toolName of ALL_12_TOOLS) {
+      expect(calledNames.has(toolName)).toBe(true);
+    }
+
+    await adapter.dispose();
+    expect(closed).toBe(true);
+  });
+
+  it('enforces short timeout and honors AbortSignal immediately', async () => {
+    const slowHandle: ManagedMcpClientHandle = {
+      pid: 99,
+      listTools: async () => ({ tools: [] }),
+      callTool: async (_params, opts) =>
+        new Promise((resolve, reject) => {
+          const timer = setTimeout(() => resolve({ content: [{ type: 'text', text: 'too late' }] }), 5_000);
+          opts?.signal?.addEventListener('abort', () => {
+            clearTimeout(timer);
+            const err = new Error('aborted');
+            err.name = 'AbortError';
+            reject(err);
+          });
+        }),
+      close: async () => {},
+    };
+
+    const adapter = new OpenComputerUseMcpAdapter(undefined, undefined, {
+      defaultActionTimeoutMs: 60,
+      detectOcuCommand: async () => ({ command: 'ocu', args: [] }),
+      managedClientFactory: async () => slowHandle,
+    });
+
+    const timedOut = await adapter.click({ x: 10, y: 10 });
+    expect(timedOut.ok).toBe(false);
+    expect(timedOut.error).toContain('timed out');
+
+    const controller = new AbortController();
+    const clickPromise = adapter.click({ x: 10, y: 10 }, { timeoutMs: 2_000, signal: controller.signal });
+    setTimeout(() => controller.abort(new Error('user moved mouse')), 20);
+    await expect(clickPromise).rejects.toThrow();
+
+    await adapter.dispose();
+  });
+});

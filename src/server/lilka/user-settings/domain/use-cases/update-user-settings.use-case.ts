@@ -21,12 +21,14 @@ const SLOT_LABELS: Record<CapabilityModelSlot, string> = {
   decisions: 'Decisions',
   embeddings: 'Embeddings',
   transcription: 'Transcrição',
+  transcriptCleanup: 'Limpeza de Transcrição',
   imageGeneration: 'Geração de Imagem',
   imageInput: 'Entrada de Imagem (Visão)',
   audioGeneration: 'Geração de Áudio (TTS)',
   audioInput: 'Entrada de Áudio',
   videoGeneration: 'Geração de Vídeo',
   videoInput: 'Entrada de Vídeo',
+  live: 'Live (any-to-any)',
 };
 
 const CAPABILITY_SYNC_KEYS = [
