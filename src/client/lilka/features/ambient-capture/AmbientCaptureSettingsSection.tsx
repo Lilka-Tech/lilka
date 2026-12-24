@@ -462,8 +462,38 @@ function AnnotateAndMeetingPanels({ cfg, onPatch }: { cfg: AmbientCaptureConfig;
   );
 }
 
+type SettingsGroupTab = 'handoff' | 'voice' | 'captures' | 'system';
+
+const SETTINGS_GROUP_TABS: readonly { readonly id: SettingsGroupTab; readonly label: string }[] = [
+  { id: 'handoff', label: 'Handoff (Motor & MCP)' },
+  { id: 'voice', label: 'Ditado & Transcrição' },
+  { id: 'captures', label: 'Capturas & Reuniões' },
+  { id: 'system', label: 'Permissões, Modelos & Atalhos' },
+];
+
+function SettingsGroupBody({ activeTab, cfg, onPatch }: { activeTab: SettingsGroupTab; cfg: AmbientCaptureConfig; onPatch: PatchFn }) {
+  if (activeTab === 'handoff') return <HandoffSettingsPanel />;
+  if (activeTab === 'voice') {
+    return (
+      <Stack gap={16}>
+        <HotkeysAndDictationPanel cfg={cfg} onPatch={onPatch} />
+        <CleanupSettingsPanel cfg={cfg} onPatch={onPatch} />
+      </Stack>
+    );
+  }
+  if (activeTab === 'captures') return <AnnotateAndMeetingPanels cfg={cfg} onPatch={onPatch} />;
+  return (
+    <Stack gap={16}>
+      <PermissionsPanel />
+      <GlobalModelsPanel />
+      <HotkeysAndDictationPanel cfg={cfg} onPatch={onPatch} />
+    </Stack>
+  );
+}
+
 export function AmbientCaptureSettingsSection() {
   const utils = trpc.useUtils();
+  const [activeTab, setActiveTab] = useState<SettingsGroupTab>('handoff');
   const configQuery = trpc.ambientCaptureRouter.getConfig.useQuery();
   const updateConfig = trpc.ambientCaptureRouter.updateConfig.useMutation({
     onSuccess: async () => {
@@ -473,19 +503,27 @@ export function AmbientCaptureSettingsSection() {
   });
 
   if (configQuery.isLoading || !configQuery.data) {
-    return <InlineStatus compact>Carregando configurações de captura e voz…</InlineStatus>;
+    return <InlineStatus compact>Carregando configurações do Handoff…</InlineStatus>;
   }
 
   const onPatch: PatchFn = (patch) => updateConfig.mutate(patch);
 
   return (
     <div className={styles.stack}>
-      <PermissionsPanel />
-      <GlobalModelsPanel />
-      <HandoffSettingsPanel />
-      <CleanupSettingsPanel cfg={configQuery.data} onPatch={onPatch} />
-      <HotkeysAndDictationPanel cfg={configQuery.data} onPatch={onPatch} />
-      <AnnotateAndMeetingPanels cfg={configQuery.data} onPatch={onPatch} />
+      <nav className={styles.sectionNav} aria-label="Categorias de configuração do Handoff">
+        {SETTINGS_GROUP_TABS.map((item) => (
+          <Button
+            key={item.id}
+            size="sm"
+            variant={activeTab === item.id ? 'primary' : 'ghost'}
+            aria-pressed={activeTab === item.id}
+            onClick={() => setActiveTab(item.id)}
+          >
+            {item.label}
+          </Button>
+        ))}
+      </nav>
+      <SettingsGroupBody activeTab={activeTab} cfg={configQuery.data} onPatch={onPatch} />
     </div>
   );
 }

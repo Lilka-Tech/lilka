@@ -81,20 +81,52 @@ function optionalStringOrNumber(obj: Record<string, unknown>, ...keys: string[])
   return undefined;
 }
 
+const OCU_SUBCOMMANDS = new Set([
+  'mcp',
+  'js',
+  'repl',
+  'config',
+  'capabilities',
+  'doctor',
+  'locked-use',
+  'list-apps',
+  'snapshot',
+  'call',
+  'turn-ended',
+  'help',
+  'version',
+]);
+
+function ensureMcpSubcommand(command: string, args: string[]): { command: string; args: string[] } {
+  const base = command.split(/[\\/]/).pop()?.toLowerCase() ?? '';
+  const hasSubcommand = args.some((arg) => OCU_SUBCOMMANDS.has(arg));
+  if (hasSubcommand) return { command, args };
+  const invokesOcu = base === 'ocu' || base === 'open-computer-use' || args.some((arg) => arg === 'open-computer-use' || arg.startsWith('open-computer-use@'));
+  return invokesOcu ? { command, args: [...args, 'mcp'] } : { command, args };
+}
+
 function parseCommandOverride(override: string): { command: string; args: string[] } {
-  const parts = override.trim().split(/\s+/).filter(Boolean);
-  return parts.length === 0 ? { command: 'npx', args: ['-y', 'open-computer-use'] } : { command: parts[0], args: parts.slice(1) };
+  const [command, ...args] = override.trim().split(/\s+/).filter(Boolean);
+  if (!command) return { command: 'bunx', args: ['open-computer-use', 'mcp'] };
+  return ensureMcpSubcommand(command, args);
+}
+
+async function resolveBinaryInPath(name: string): Promise<string | null> {
+  try {
+    const { stdout } = await execFileAsync('which', [name], { timeout: 2_000 });
+    const resolved = stdout.trim().split(/\r?\n/)[0]?.trim();
+    return resolved || null;
+  } catch {
+    return null;
+  }
 }
 
 async function defaultDetectOcuCommand(): Promise<{ command: string; args: string[] }> {
-  try {
-    const { stdout } = await execFileAsync('which', ['ocu'], { timeout: 2_000 });
-    const resolved = stdout.trim();
-    if (resolved) return { command: resolved, args: [] };
-  } catch {
-    // Fallback to npx open-computer-use
-  }
-  return { command: 'npx', args: ['-y', 'open-computer-use'] };
+  const ocuPath = (await resolveBinaryInPath('ocu')) ?? (await resolveBinaryInPath('open-computer-use'));
+  if (ocuPath) return { command: ocuPath, args: ['mcp'] };
+  const bunxPath = await resolveBinaryInPath('bunx');
+  if (bunxPath) return { command: bunxPath, args: ['open-computer-use', 'mcp'] };
+  return { command: 'npx', args: ['-y', 'open-computer-use', 'mcp'] };
 }
 
 function extractTextFromMcpPayload(payload: unknown): string {
@@ -231,6 +263,21 @@ function normalizeAppEntry(entry: unknown): DesktopAppInfo | null {
   };
 }
 
+const OCU_APP_LINE_PATTERN = /^(?<name>.+?)\s+[—-]\s+(?<bundleId>[A-Za-z0-9._-]+)(?:\s+\[(?<flags>[^\]]+)\])?$/;
+
+function parseAppTextLine(rawLine: string): DesktopAppInfo | null {
+  const cleaned = rawLine.replace(/^[-*•]\s*/, '').trim();
+  if (!cleaned) return null;
+  const match = OCU_APP_LINE_PATTERN.exec(cleaned);
+  if (!match?.groups) return { name: cleaned };
+  const flags = (match.groups.flags ?? '').toLowerCase();
+  return {
+    name: match.groups.name.trim(),
+    bundleId: match.groups.bundleId.trim(),
+    active: flags.includes('frontmost') || undefined,
+  };
+}
+
 function parseAppsResponse(raw: unknown): DesktopAppInfo[] {
   const text = extractTextFromMcpPayload(raw);
   const list = extractArrayField(raw, text, 'apps');
@@ -239,9 +286,8 @@ function parseAppsResponse(raw: unknown): DesktopAppInfo[] {
   }
   return text
     .split(/\r?\n/)
-    .map((line) => line.replace(/^[-*•]\s*/, '').trim())
-    .filter(Boolean)
-    .map((name) => ({ name }));
+    .map(parseAppTextLine)
+    .filter((item): item is DesktopAppInfo => item !== null);
 }
 
 function normalizeWindowEntry(entry: unknown): DesktopWindowInfo | null {
@@ -305,6 +351,29 @@ function buildAppStateFromRaw(raw: unknown, requestedApp?: string): DesktopAppSt
     ...extractStateScreenshot(raw, parsedObj),
     ...optionalDimensions(parsedObj),
   };
+}
+
+function mapScrollDirectionAndPages(deltaX?: number, deltaY?: number): { direction: 'up' | 'down' | 'left' | 'right'; pages: number } {
+  const dx = deltaX ?? 0;
+  const dy = deltaY ?? 0;
+  if (Math.abs(dx) > Math.abs(dy)) {
+    const pages = Math.max(0.25, Math.min(10, Math.round((Math.abs(dx) / 240) * 100) / 100 || 1));
+    return { direction: dx < 0 ? 'left' : 'right', pages };
+  }
+  const pages = Math.max(0.25, Math.min(10, Math.round((Math.abs(dy) / 240) * 100) / 100 || 1));
+  return { direction: dy < 0 ? 'up' : 'down', pages };
+}
+
+function mapSelectTextMode(cursorMode?: 'select' | 'before' | 'after'): 'text' | 'cursor_before' | 'cursor_after' | undefined {
+  if (cursorMode === 'before') return 'cursor_before';
+  if (cursorMode === 'after') return 'cursor_after';
+  return cursorMode === 'select' ? 'text' : undefined;
+}
+
+function formatKeyWithModifiers(key: string, modifiers?: string[]): string {
+  if (!modifiers?.length) return key;
+  const prefix = modifiers.map((mod) => mod.trim()).filter(Boolean);
+  return prefix.length > 0 ? `${prefix.join('+')}+${key}` : key;
 }
 
 function assignDefined(target: Record<string, unknown>, pairs: ReadonlyArray<readonly [string, unknown]>): Record<string, unknown> {
@@ -398,27 +467,24 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
     options?: DesktopControlCallOptions,
   ): Promise<DesktopActionResult> {
     const args = assignDefined({}, [
-      ['element_id', params.elementId],
+      ['element_index', params.elementId],
       ['x', params.x],
       ['y', params.y],
       ['app', params.app],
-      ['window_id', params.windowId],
-      ['clicks', params.clicks],
-      ['button', params.button],
+      ['click_count', params.clicks],
+      ['mouse_button', params.button],
     ]);
     return this.invokeActionTool('click', args, options);
   }
 
   performSecondaryAction(
-    params: { elementId?: string; x?: number; y?: number; app?: string; windowId?: string | number },
+    params: { elementId?: string; x?: number; y?: number; app?: string; windowId?: string | number; action?: string },
     options?: DesktopControlCallOptions,
   ): Promise<DesktopActionResult> {
     const args = assignDefined({}, [
-      ['element_id', params.elementId],
-      ['x', params.x],
-      ['y', params.y],
+      ['element_index', params.elementId],
       ['app', params.app],
-      ['window_id', params.windowId],
+      ['action', params.action ?? 'AXShowMenu'],
     ]);
     return this.invokeActionTool('perform_secondary_action', args, options);
   }
@@ -427,12 +493,13 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
     params: { elementId?: string; x?: number; y?: number; deltaX?: number; deltaY?: number; app?: string },
     options?: DesktopControlCallOptions,
   ): Promise<DesktopActionResult> {
+    const { direction, pages } = mapScrollDirectionAndPages(params.deltaX, params.deltaY);
     const args = assignDefined({}, [
-      ['element_id', params.elementId],
+      ['element_index', params.elementId],
       ['x', params.x],
       ['y', params.y],
-      ['delta_x', params.deltaX],
-      ['delta_y', params.deltaY],
+      ['direction', direction],
+      ['pages', pages],
       ['app', params.app],
     ]);
     return this.invokeActionTool('scroll', args, options);
@@ -443,10 +510,10 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
     options?: DesktopControlCallOptions,
   ): Promise<DesktopActionResult> {
     const args = assignDefined({}, [
-      ['start_x', params.startX],
-      ['start_y', params.startY],
-      ['end_x', params.endX],
-      ['end_y', params.endY],
+      ['from_x', params.startX],
+      ['from_y', params.startY],
+      ['to_x', params.endX],
+      ['to_y', params.endY],
       ['app', params.app],
     ]);
     return this.invokeActionTool('drag', args, options);
@@ -456,15 +523,13 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
     const args = assignDefined({}, [
       ['text', params.text],
       ['app', params.app],
-      ['element_id', params.elementId],
     ]);
     return this.invokeActionTool('type_text', args, options);
   }
 
   pressKey(params: { key: string; modifiers?: string[]; app?: string }, options?: DesktopControlCallOptions): Promise<DesktopActionResult> {
     const args = assignDefined({}, [
-      ['key', params.key],
-      ['modifiers', params.modifiers?.length ? params.modifiers : undefined],
+      ['key', formatKeyWithModifiers(params.key, params.modifiers)],
       ['app', params.app],
     ]);
     return this.invokeActionTool('press_key', args, options);
@@ -473,7 +538,7 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
   setValue(params: { elementId?: string; text: string; app?: string }, options?: DesktopControlCallOptions): Promise<DesktopActionResult> {
     const args = assignDefined({}, [
       ['value', params.text],
-      ['element_id', params.elementId],
+      ['element_index', params.elementId],
       ['app', params.app],
     ]);
     return this.invokeActionTool('set_value', args, options);
@@ -484,9 +549,9 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
     options?: DesktopControlCallOptions,
   ): Promise<DesktopActionResult> {
     const args = assignDefined({}, [
-      ['element_id', params.elementId],
+      ['element_index', params.elementId],
       ['text', params.text],
-      ['cursor_mode', params.cursorMode],
+      ['selection', mapSelectTextMode(params.cursorMode)],
       ['app', params.app],
     ]);
     return this.invokeActionTool('select_text', args, options);
@@ -636,6 +701,10 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
   private async spawnRealStdioClient(command: string, args: string[]): Promise<ManagedMcpClientHandle> {
     const { clientCtor: Client, stdioTransportCtor: StdioClientTransport } = await loadMcpSdk();
     const transport = new StdioClientTransport({ command, args, stderr: 'pipe' });
+    const stderrChunks: string[] = [];
+    transport.stderr?.on('data', (chunk: Buffer | string) => {
+      if (stderrChunks.length < 16) stderrChunks.push(String(chunk));
+    });
     const client = new Client({ name: 'lilka-handoff', version: '1.0.0' });
 
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -643,12 +712,14 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
       await Promise.race([
         client.connect(transport),
         new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error(`Timed out connecting to open-computer-use (${command})`)), CONNECT_TIMEOUT_MS);
+          timer = setTimeout(() => reject(new Error(`Timed out connecting to open-computer-use (${command} ${args.join(' ')})`)), CONNECT_TIMEOUT_MS);
         }),
       ]);
     } catch (error) {
       await client.close().catch(() => {});
-      throw error;
+      const stderrSummary = stderrChunks.join('').trim().split(/\r?\n/).slice(-3).join(' | ');
+      const baseMsg = error instanceof Error ? error.message : String(error);
+      throw new Error(stderrSummary ? `${baseMsg} (${command} ${args.join(' ')}: ${stderrSummary})` : `${baseMsg} (${command} ${args.join(' ')})`);
     } finally {
       if (timer) clearTimeout(timer);
     }

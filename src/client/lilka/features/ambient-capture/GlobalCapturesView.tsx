@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
@@ -13,6 +13,7 @@ import { personalSettingsPath } from '@/client/lilka/features/settings/settings-
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { getElectronAPI } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
+import type { HandoffTopologySummary } from '@/shared/models/handoff.schema';
 import styles from './GlobalCapturesView.module.css';
 import { HandoffSessionsTab } from './HandoffSessionsTab';
 
@@ -41,6 +42,284 @@ interface DictationItem {
   appName?: string | null;
   durationMs: number;
   createdAt: Date | string;
+}
+
+interface LiveAmbientState {
+  mode: string;
+  detail?: Record<string, unknown>;
+}
+
+interface RecentSavedNotice {
+  kind: 'capture' | 'dictation';
+  title: string;
+  path?: string;
+}
+
+const HANDOFF_PHASE_LABELS = new Map<string, string>([
+  ['handoff_ready', 'Pronto para comandos'],
+  ['handoff_listening', 'Ouvindo voz…'],
+  ['handoff_thinking', 'Planejando ação…'],
+  ['handoff_acting', 'Executando no computador…'],
+  ['handoff_confirm', 'Aguardando confirmação'],
+  ['handoff_paused', 'Pausado'],
+]);
+
+function shortenHomePath(rawPath: string): string {
+  return rawPath.replace(/^\/Users\/[^/]+/, '~');
+}
+
+function readDetailStr(detail: Record<string, unknown> | undefined, key: string): string {
+  const val = detail?.[key];
+  return typeof val === 'string' ? val : '';
+}
+
+function readDetailNum(detail: Record<string, unknown> | undefined, key: string): number {
+  const val = detail?.[key];
+  return typeof val === 'number' ? val : 0;
+}
+
+function matchesSearch(fields: ReadonlyArray<string | null | undefined>, needle: string): boolean {
+  if (!needle) return true;
+  return fields.filter(Boolean).join(' ').toLowerCase().includes(needle);
+}
+
+function triggerAmbientAction(action: string): void {
+  void getElectronAPI()?.ambient?.triggerAction(action);
+}
+
+function useLiveAmbientSync(onRefreshCaptures: () => void, onRefreshDictations: () => void, onRefreshHandoff: () => void) {
+  const [liveState, setLiveState] = useState<LiveAmbientState>({ mode: 'idle' });
+  const [recentNotice, setRecentNotice] = useState<RecentSavedNotice | null>(null);
+
+  useEffect(() => {
+    const ambientApi = getElectronAPI()?.ambient;
+    void ambientApi?.getState().then((initial) => {
+      if (initial?.mode) setLiveState(initial as LiveAmbientState);
+    });
+    const offState = ambientApi?.onFloatingState((next) => {
+      setLiveState((prev) => {
+        if (prev.mode.startsWith('handoff_') && next.mode === 'idle') onRefreshHandoff();
+        return next as LiveAmbientState;
+      });
+    });
+
+    if (typeof EventSource === 'undefined') {
+      return () => offState?.();
+    }
+
+    const source = new EventSource(resolveLocalApiUrl('/api/ambient/events'));
+    source.addEventListener('capture.completed', (evt) => {
+      onRefreshCaptures();
+      try {
+        const data = JSON.parse((evt as MessageEvent).data) as { title?: string; bundlePath?: string };
+        setRecentNotice({ kind: 'capture', title: data.title || 'Captura salva', path: data.bundlePath });
+      } catch {
+        setRecentNotice({ kind: 'capture', title: 'Captura salva com sucesso' });
+      }
+    });
+    source.addEventListener('capture.updated', () => onRefreshCaptures());
+    source.addEventListener('dictation.completed', (evt) => {
+      onRefreshDictations();
+      try {
+        const data = JSON.parse((evt as MessageEvent).data) as { text?: string };
+        const preview = data.text ? data.text.slice(0, 72) : 'Ditado concluído';
+        setRecentNotice({ kind: 'dictation', title: preview });
+      } catch {
+        setRecentNotice({ kind: 'dictation', title: 'Ditado salvo com sucesso' });
+      }
+    });
+
+    return () => {
+      offState?.();
+      source.close();
+    };
+  }, [onRefreshCaptures, onRefreshDictations, onRefreshHandoff]);
+
+  return { liveState, recentNotice, clearNotice: () => setRecentNotice(null) };
+}
+
+function resolveRunningSummary(liveState: LiveAmbientState, topology?: HandoffTopologySummary) {
+  const phaseLabel = HANDOFF_PHASE_LABELS.get(liveState.mode) ?? 'Em andamento';
+  const topoLabel = readDetailStr(liveState.detail, 'topologyLabel') || topology?.label || 'Handoff';
+  const preview = readDetailStr(liveState.detail, 'replyText') || readDetailStr(liveState.detail, 'transcript');
+  const turns = readDetailNum(liveState.detail, 'turnCount');
+  const actions = readDetailNum(liveState.detail, 'actionCount');
+  return {
+    phaseLabel,
+    topoLabel,
+    subtitle: preview || 'Controle ativo no modal flutuante. Fale, digite ou mexa o mouse físico para pausar.',
+    turns,
+    actions,
+    pauseLabel: liveState.mode === 'handoff_paused' ? 'Retomar' : 'Pausar',
+  };
+}
+
+function RunningMetricsChip({ turns, actions }: { turns: number; actions: number }) {
+  if (turns === 0 && actions === 0) return null;
+  return (
+    <Chip tone="default">
+      {turns} turnos · {actions} ações
+    </Chip>
+  );
+}
+
+function HandoffRunningHero({ liveState, topology }: { liveState: LiveAmbientState; topology?: HandoffTopologySummary }) {
+  const summary = resolveRunningSummary(liveState, topology);
+
+  return (
+    <section className={`${styles.heroBar} ${styles.heroBarActive}`} aria-live="polite" aria-label="Status do Handoff ao vivo">
+      <div className={styles.heroLeft}>
+        <div className={`${styles.heroIndicator} ${styles.heroIndicatorActive}`}>
+          <span className={styles.livePulseDot} aria-hidden="true" />
+        </div>
+        <div className={styles.heroMeta}>
+          <div className={styles.heroTitleRow}>
+            <Text size={14} weight={600}>
+              Handoff em andamento
+            </Text>
+            <Chip tone="ok">{summary.phaseLabel}</Chip>
+            <Chip tone="accent">{summary.topoLabel}</Chip>
+            <RunningMetricsChip turns={summary.turns} actions={summary.actions} />
+          </div>
+          <Text size={12} tone="secondary">
+            {summary.subtitle}
+          </Text>
+        </div>
+      </div>
+
+      <div className={styles.heroActions}>
+        <Button size="sm" variant="default" onClick={() => void getElectronAPI()?.handoff?.togglePause()}>
+          {summary.pauseLabel}
+        </Button>
+        <Button size="sm" variant="primary" className={styles.stopHeroBtn} onClick={() => triggerAmbientAction('handoff_stop')}>
+          <Icon name="Square" size="sm" /> Finalizar Handoff
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function HandoffIdleHero({ topology, hasDesktopBridge }: { topology?: HandoffTopologySummary; hasDesktopBridge: boolean }) {
+  return (
+    <section className={styles.heroBar} aria-label="Iniciar Handoff">
+      <div className={styles.heroLeft}>
+        <div className={styles.heroIndicator}>
+          <Icon name="Zap" size="sm" />
+        </div>
+        <div className={styles.heroMeta}>
+          <div className={styles.heroTitleRow}>
+            <Text size={14} weight={600}>
+              Controle ao vivo do computador
+            </Text>
+            {topology ? <Chip tone={topology.ready ? 'ok' : 'run'}>{topology.label}</Chip> : null}
+            <span className={styles.kbd}>⌃ Space</span>
+          </div>
+          <Text size={12} tone="secondary">
+            Clique em Play para iniciar a sessão e abrir o painel flutuante sem roubar o foco dos aplicativos.
+          </Text>
+        </div>
+      </div>
+
+      <div className={styles.heroActions}>
+        <Button size="md" variant="primary" disabled={!hasDesktopBridge} onClick={() => triggerAmbientAction('handoff_start')}>
+          <Icon name="Play" size="sm" /> Iniciar Handoff
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function ActiveNonHandoffBanner({ mode }: { mode: string }) {
+  if (mode === 'dictating') {
+    return (
+      <div className={styles.activityBanner} role="status" aria-live="polite">
+        <Inline gap={8} align="center">
+          <Chip tone="run">Ditado em andamento</Chip>
+          <Text size={12} tone="secondary">
+            Fale agora e clique em Finalizar para transcrever e colar no cursor.
+          </Text>
+        </Inline>
+        <Inline gap={8}>
+          <Button size="sm" variant="primary" onClick={() => triggerAmbientAction('dictation_stop')}>
+            Finalizar ditado
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => triggerAmbientAction('dictation_cancel')}>
+            Cancelar
+          </Button>
+        </Inline>
+      </div>
+    );
+  }
+  if (mode === 'annotating') {
+    return (
+      <div className={styles.activityBanner} role="status" aria-live="polite">
+        <Inline gap={8} align="center">
+          <Chip tone="run">Captura anotada gravando</Chip>
+          <Text size={12} tone="secondary">
+            Use o lápis ou fale na tela e clique em Finalizar quando terminar.
+          </Text>
+        </Inline>
+        <Inline gap={8}>
+          <Button size="sm" variant="primary" onClick={() => triggerAmbientAction('annotate_stop')}>
+            Finalizar e salvar
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => triggerAmbientAction('annotate_cancel')}>
+            Cancelar
+          </Button>
+        </Inline>
+      </div>
+    );
+  }
+  if (mode === 'processing') {
+    return (
+      <div className={styles.activityBanner} role="status" aria-live="polite">
+        <Inline gap={8} align="center">
+          <Chip tone="info">Processando…</Chip>
+          <Text size={12} tone="secondary">
+            Salvando transcrição e arquivos da captura.
+          </Text>
+        </Inline>
+        <Button size="sm" variant="ghost" onClick={() => triggerAmbientAction('hide_floating_bar')}>
+          Fechar indicador
+        </Button>
+      </div>
+    );
+  }
+  return null;
+}
+
+function RecentSavedBanner({ notice, onDismiss }: { notice: RecentSavedNotice | null; onDismiss: () => void }) {
+  if (!notice) return null;
+  const openPath = getElectronAPI()?.openPath;
+  const savedPath = notice.path;
+  const heading = notice.kind === 'capture' ? 'Captura salva com sucesso' : 'Ditado salvo com sucesso';
+  return (
+    <div className={styles.noticeBanner} role="status" aria-live="polite">
+      <Stack gap={2}>
+        <Inline gap={8} align="center">
+          <Chip tone="ok">{heading}</Chip>
+          <Text size={12} weight={500}>
+            {notice.title}
+          </Text>
+        </Inline>
+        {savedPath ? (
+          <Text size={11} tone="secondary">
+            Salvo em {shortenHomePath(savedPath)} · Prompt copiado para a área de transferência
+          </Text>
+        ) : null}
+      </Stack>
+      <Inline gap={6}>
+        {savedPath && openPath ? (
+          <Button size="sm" variant="default" onClick={() => void openPath(savedPath)}>
+            <Icon name="FolderOpen" size="sm" /> Abrir pasta
+          </Button>
+        ) : null}
+        <Button size="sm" variant="ghost" onClick={onDismiss}>
+          Dispensar
+        </Button>
+      </Inline>
+    </div>
+  );
 }
 
 function AnalysisSection({ title, text }: { title: string; text?: string | null }) {
@@ -112,6 +391,10 @@ function CaptureCard({
         </div>
         <CaptureBadges cap={cap} />
       </Inline>
+
+      <div className={styles.pathLine} title={cap.bundlePath}>
+        {shortenHomePath(cap.bundlePath)}
+      </div>
 
       <CapturePreview id={cap.id} title={cap.title} keyframeCount={cap.keyframeCount} />
       {cap.transcriptText ? <div className={styles.excerpt}>{cap.transcriptText}</div> : null}
@@ -232,7 +515,7 @@ function DictationsTabBody({ loading, dictations, onDelete }: { loading: boolean
       <EmptyState
         icon="Mic"
         title="Nenhum ditado registrado"
-        description="Segure ⌥ Space em qualquer aplicativo do macOS para ditar diretamente no cursor."
+        description="Clique em Ditado ou segure ⌥ Space em qualquer aplicativo do macOS para ditar diretamente no cursor."
         density="panel"
       />
     );
@@ -249,20 +532,17 @@ function DictationsTabBody({ loading, dictations, onDelete }: { loading: boolean
 function HeaderQuickActions({ onOpenSettings }: { onOpenSettings: () => void }) {
   const ambient = getElectronAPI()?.ambient;
   return (
-    <Inline gap={8}>
+    <Inline gap={8} wrap>
       {ambient ? (
         <>
-          <Button size="sm" variant="default" onClick={() => void ambient.triggerAction('dictation_start')}>
+          <Button size="sm" variant="default" onClick={() => triggerAmbientAction('dictation_start')}>
             <Icon name="Mic" size="sm" /> Ditado
           </Button>
-          <Button size="sm" variant="primary" onClick={() => void ambient.triggerAction('annotate_start')}>
+          <Button size="sm" variant="default" onClick={() => triggerAmbientAction('annotate_start')}>
             <Icon name="PlayO" size="sm" /> Captura Anotada
           </Button>
-          <Button size="sm" variant="default" onClick={() => void ambient.triggerAction('meeting_prompt')}>
+          <Button size="sm" variant="default" onClick={() => triggerAmbientAction('meeting_prompt')}>
             Reunião
-          </Button>
-          <Button size="sm" variant="primary" onClick={() => void ambient.triggerAction('handoff_toggle')}>
-            <Icon name="Zap" size="sm" /> {uiText('handoff.action.launch')}
           </Button>
         </>
       ) : null}
@@ -273,21 +553,104 @@ function HeaderQuickActions({ onOpenSettings }: { onOpenSettings: () => void }) 
   );
 }
 
-function matchesSearch(fields: ReadonlyArray<string | null | undefined>, needle: string): boolean {
-  if (!needle) return true;
-  return fields.filter(Boolean).join(' ').toLowerCase().includes(needle);
+type HandoffHubTab = 'handoff' | 'captures' | 'dictations';
+
+function HandoffHeroSection({ liveState, topology }: { liveState: LiveAmbientState; topology?: HandoffTopologySummary }) {
+  if (liveState.mode.startsWith('handoff_')) {
+    return <HandoffRunningHero liveState={liveState} topology={topology} />;
+  }
+  return <HandoffIdleHero topology={topology} hasDesktopBridge={Boolean(getElectronAPI()?.ambient)} />;
+}
+
+function HubTabBar({
+  tab,
+  onSelectTab,
+  counts,
+  query,
+  onQueryChange,
+}: {
+  tab: HandoffHubTab;
+  onSelectTab: (tab: HandoffHubTab) => void;
+  counts: { handoff: number; captures: number; dictations: number };
+  query: string;
+  onQueryChange: (value: string) => void;
+}) {
+  return (
+    <div className={styles.toolbar}>
+      <div className={styles.tabGroup} role="tablist" aria-label="Seções do Handoff">
+        <Button size="sm" variant={tab === 'handoff' ? 'primary' : 'ghost'} aria-pressed={tab === 'handoff'} onClick={() => onSelectTab('handoff')}>
+          {uiText('handoff.tab.label', { count: counts.handoff })}
+        </Button>
+        <Button size="sm" variant={tab === 'captures' ? 'primary' : 'ghost'} aria-pressed={tab === 'captures'} onClick={() => onSelectTab('captures')}>
+          Capturas Anotadas ({counts.captures})
+        </Button>
+        <Button size="sm" variant={tab === 'dictations' ? 'primary' : 'ghost'} aria-pressed={tab === 'dictations'} onClick={() => onSelectTab('dictations')}>
+          Ditados ({counts.dictations})
+        </Button>
+      </div>
+
+      <search className={styles.searchWrap}>
+        <input
+          type="search"
+          className={styles.searchInput}
+          placeholder="Buscar por transcrição, app ou análise…"
+          aria-label="Buscar histórico do Handoff"
+          value={query}
+          onChange={(e) => onQueryChange(e.target.value)}
+        />
+      </search>
+    </div>
+  );
+}
+
+function ActiveHubTabBody(props: {
+  tab: HandoffHubTab;
+  query: string;
+  capturesLoading: boolean;
+  dictationsLoading: boolean;
+  captures: CaptureItem[];
+  dictations: DictationItem[];
+  copiedId: string | null;
+  expandedId: string | null;
+  onCopy: (id: string) => void;
+  onToggleExpand: (id: string) => void;
+  onDeleteCapture: (id: string) => void;
+  onDeleteDictation: (id: string) => void;
+}) {
+  if (props.tab === 'handoff') return <HandoffSessionsTab query={props.query} />;
+  if (props.tab === 'captures') {
+    return (
+      <CapturesTabBody
+        loading={props.capturesLoading}
+        captures={props.captures}
+        copiedId={props.copiedId}
+        expandedId={props.expandedId}
+        onCopy={props.onCopy}
+        onToggleExpand={props.onToggleExpand}
+        onDelete={props.onDeleteCapture}
+      />
+    );
+  }
+  return <DictationsTabBody loading={props.dictationsLoading} dictations={props.dictations} onDelete={props.onDeleteDictation} />;
 }
 
 export function GlobalCapturesView() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<'captures' | 'dictations' | 'handoff'>('captures');
+  const [tab, setTab] = useState<HandoffHubTab>('handoff');
   const [query, setQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
+  const topologyQuery = trpc.handoffRouter.previewTopology.useQuery();
   const capturesQuery = trpc.ambientCaptureRouter.listCaptures.useQuery({ limit: 80 });
   const dictationsQuery = trpc.ambientCaptureRouter.listDictations.useQuery({ limit: 80 });
   const handoffSessionsQuery = trpc.handoffRouter.listSessions.useQuery({ limit: 80 });
+
+  const { liveState, recentNotice, clearNotice } = useLiveAmbientSync(
+    () => void capturesQuery.refetch(),
+    () => void dictationsQuery.refetch(),
+    () => void handoffSessionsQuery.refetch(),
+  );
 
   const copyPromptMutation = trpc.ambientCaptureRouter.copyCapturePrompt.useMutation({
     onSuccess: (res, vars) => {
@@ -312,37 +675,33 @@ export function GlobalCapturesView() {
       breadcrumbs={[uiText('ambient.nav.captures')]}
       title={uiText('ambient.captures.title')}
       description={uiText('ambient.captures.description')}
-      icon="Mic"
+      icon="Zap"
       headerActions={<HeaderQuickActions onOpenSettings={() => navigate(personalSettingsPath('capture'))} />}
     >
-      <div className={styles.tabs}>
-        <Button size="sm" variant={tab === 'captures' ? 'primary' : 'default'} aria-pressed={tab === 'captures'} onClick={() => setTab('captures')}>
-          Capturas Anotadas ({captures.length})
-        </Button>
-        <Button size="sm" variant={tab === 'dictations' ? 'primary' : 'default'} aria-pressed={tab === 'dictations'} onClick={() => setTab('dictations')}>
-          Histórico de Ditados ({dictations.length})
-        </Button>
-        <Button size="sm" variant={tab === 'handoff' ? 'primary' : 'default'} aria-pressed={tab === 'handoff'} onClick={() => setTab('handoff')}>
-          {uiText('handoff.tab.label', { count: handoffSessions.length })}
-        </Button>
-        <input className={styles.searchInput} placeholder="Buscar por transcrição, app ou análise…" value={query} onChange={(e) => setQuery(e.target.value)} />
-      </div>
-
-      {tab === 'captures' ? (
-        <CapturesTabBody
-          loading={capturesQuery.isLoading}
-          captures={captures}
-          copiedId={copiedId}
-          expandedId={expandedId}
-          onCopy={(id) => copyPromptMutation.mutate({ id })}
-          onToggleExpand={(id) => setExpandedId(expandedId === id ? null : id)}
-          onDelete={(id) => deleteCaptureMutation.mutate({ id })}
-        />
-      ) : null}
-      {tab === 'dictations' ? (
-        <DictationsTabBody loading={dictationsQuery.isLoading} dictations={dictations} onDelete={(id) => deleteDictationMutation.mutate({ id })} />
-      ) : null}
-      {tab === 'handoff' ? <HandoffSessionsTab query={query} /> : null}
+      <HandoffHeroSection liveState={liveState} topology={topologyQuery.data} />
+      <ActiveNonHandoffBanner mode={liveState.mode} />
+      <RecentSavedBanner notice={recentNotice} onDismiss={clearNotice} />
+      <HubTabBar
+        tab={tab}
+        onSelectTab={setTab}
+        counts={{ handoff: handoffSessions.length, captures: captures.length, dictations: dictations.length }}
+        query={query}
+        onQueryChange={setQuery}
+      />
+      <ActiveHubTabBody
+        tab={tab}
+        query={query}
+        capturesLoading={capturesQuery.isLoading}
+        dictationsLoading={dictationsQuery.isLoading}
+        captures={captures}
+        dictations={dictations}
+        copiedId={copiedId}
+        expandedId={expandedId}
+        onCopy={(id) => copyPromptMutation.mutate({ id })}
+        onToggleExpand={(id) => setExpandedId(expandedId === id ? null : id)}
+        onDeleteCapture={(id) => deleteCaptureMutation.mutate({ id })}
+        onDeleteDictation={(id) => deleteDictationMutation.mutate({ id })}
+      />
     </ContentShell>
   );
 }

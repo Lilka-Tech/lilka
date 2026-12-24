@@ -49,8 +49,8 @@ export class AmbientMenuTray {
       { label: 'Handoff — Controle ao Vivo (⌃ Space)', click: () => this.callbacks.onToggleHandoff() },
       { label: 'Colar Último Ditado (⌥⇧ V)', click: () => this.callbacks.onPasteLast() },
       { type: 'separator' },
-      { label: 'Biblioteca Global de Capturas', click: () => this.callbacks.onOpenCapturesLibrary() },
-      { label: 'Configurações de Captura & Voz', click: () => this.callbacks.onOpenCaptureSettings() },
+      { label: 'Abrir Handoff', click: () => this.callbacks.onOpenCapturesLibrary() },
+      { label: 'Configurações do Handoff', click: () => this.callbacks.onOpenCaptureSettings() },
       { label: 'Abrir Lilka', click: () => this.callbacks.onShowMainWindow() },
     ]);
     this.tray.setContextMenu(menu);

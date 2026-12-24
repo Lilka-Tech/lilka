@@ -29,25 +29,25 @@ interface ModeLayout {
   anchor: 'top-right' | 'top-center';
 }
 
-const COMPACT_SILENT_HANDOFF_LAYOUT: ModeLayout = { width: 236, height: 52, anchor: 'top-center' };
+const COMPACT_SILENT_HANDOFF_LAYOUT: ModeLayout = { width: 296, height: 54, anchor: 'top-center' };
 
 const NON_FOCUSABLE_HANDOFF_MODES = new Set<FloatingBarMode>(['handoff_acting', 'handoff_thinking', 'handoff_listening']);
 
 const MODE_LAYOUT = new Map<Exclude<FloatingBarMode, 'idle'>, ModeLayout>([
-  ['dictating', { width: 192, height: 52, anchor: 'top-right' }],
-  ['processing', { width: 158, height: 52, anchor: 'top-right' }],
-  ['annotating', { width: 164, height: 52, anchor: 'top-center' }],
-  ['meeting_offer', { width: 376, height: 176, anchor: 'top-right' }],
-  ['meeting_recording', { width: 204, height: 52, anchor: 'top-right' }],
-  ['save_destination', { width: 376, height: 176, anchor: 'top-right' }],
-  ['result_toast', { width: 320, height: 52, anchor: 'top-right' }],
-  ['error_toast', { width: 420, height: 56, anchor: 'top-right' }],
-  ['handoff_ready', { width: 380, height: 112, anchor: 'top-center' }],
-  ['handoff_listening', { width: 380, height: 112, anchor: 'top-center' }],
-  ['handoff_thinking', { width: 380, height: 118, anchor: 'top-center' }],
-  ['handoff_acting', { width: 380, height: 118, anchor: 'top-center' }],
-  ['handoff_confirm', { width: 410, height: 164, anchor: 'top-center' }],
-  ['handoff_paused', { width: 380, height: 118, anchor: 'top-center' }],
+  ['dictating', { width: 326, height: 54, anchor: 'top-right' }],
+  ['processing', { width: 256, height: 54, anchor: 'top-right' }],
+  ['annotating', { width: 230, height: 54, anchor: 'top-center' }],
+  ['meeting_offer', { width: 384, height: 184, anchor: 'top-right' }],
+  ['meeting_recording', { width: 224, height: 54, anchor: 'top-right' }],
+  ['save_destination', { width: 404, height: 222, anchor: 'top-right' }],
+  ['result_toast', { width: 380, height: 54, anchor: 'top-right' }],
+  ['error_toast', { width: 432, height: 56, anchor: 'top-right' }],
+  ['handoff_ready', { width: 424, height: 118, anchor: 'top-center' }],
+  ['handoff_listening', { width: 424, height: 118, anchor: 'top-center' }],
+  ['handoff_thinking', { width: 424, height: 120, anchor: 'top-center' }],
+  ['handoff_acting', { width: 424, height: 120, anchor: 'top-center' }],
+  ['handoff_confirm', { width: 436, height: 170, anchor: 'top-center' }],
+  ['handoff_paused', { width: 424, height: 120, anchor: 'top-center' }],
 ]);
 
 function isCompactSilentHandoff(payload: FloatingBarPayload): boolean {

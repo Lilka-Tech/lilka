@@ -90,13 +90,22 @@ describe('OpenComputerUseMcpAdapter', () => {
     expect(state.screenshotBase64).toBe('FAKE_PNG_B64');
 
     expect((await adapter.click({ elementId: 'el_1', app: 'Slack' })).ok).toBe(true);
-    expect((await adapter.performSecondaryAction({ elementId: 'el_1' })).ok).toBe(true);
-    expect((await adapter.scroll({ deltaY: -200 })).ok).toBe(true);
-    expect((await adapter.drag({ startX: 10, startY: 20, endX: 110, endY: 120 })).ok).toBe(true);
-    expect((await adapter.typeText({ text: 'hello' })).ok).toBe(true);
-    expect((await adapter.pressKey({ key: 'k', modifiers: ['command'] })).ok).toBe(true);
-    expect((await adapter.setValue({ elementId: 'el_2', text: 'world' })).ok).toBe(true);
-    expect((await adapter.selectText({ elementId: 'el_2', cursorMode: 'select' })).ok).toBe(true);
+    expect((await adapter.performSecondaryAction({ elementId: 'el_1', app: 'Slack' })).ok).toBe(true);
+    expect((await adapter.scroll({ deltaY: -200, app: 'Slack' })).ok).toBe(true);
+    expect((await adapter.drag({ startX: 10, startY: 20, endX: 110, endY: 120, app: 'Slack' })).ok).toBe(true);
+    expect((await adapter.typeText({ text: 'hello', app: 'Slack' })).ok).toBe(true);
+    expect((await adapter.pressKey({ key: 'k', modifiers: ['command'], app: 'Slack' })).ok).toBe(true);
+    expect((await adapter.setValue({ elementId: 'el_2', text: 'world', app: 'Slack' })).ok).toBe(true);
+    expect((await adapter.selectText({ elementId: 'el_2', cursorMode: 'select', app: 'Slack' })).ok).toBe(true);
+
+    const byName = new Map(recordedCalls.map((c) => [c.name, c.args]));
+    expect(byName.get('click')).toEqual({ element_index: 'el_1', app: 'Slack' });
+    expect(byName.get('perform_secondary_action')).toEqual({ element_index: 'el_1', app: 'Slack', action: 'AXShowMenu' });
+    expect(byName.get('scroll')?.direction).toBe('up');
+    expect(byName.get('drag')).toEqual({ from_x: 10, from_y: 20, to_x: 110, to_y: 120, app: 'Slack' });
+    expect(byName.get('press_key')).toEqual({ key: 'command+k', app: 'Slack' });
+    expect(byName.get('set_value')).toEqual({ value: 'world', element_index: 'el_2', app: 'Slack' });
+    expect(byName.get('select_text')).toEqual({ element_index: 'el_2', selection: 'text', app: 'Slack' });
 
     const calledNames = new Set(recordedCalls.map((c) => c.name));
     for (const toolName of ALL_12_TOOLS) {
@@ -105,6 +114,42 @@ describe('OpenComputerUseMcpAdapter', () => {
 
     await adapter.dispose();
     expect(closed).toBe(true);
+  });
+
+  it('auto-appends mcp subcommand on override and parses open-computer-use text list_apps lines', async () => {
+    let spawnedCommand = '';
+    let spawnedArgs: string[] = [];
+
+    const adapter = new OpenComputerUseMcpAdapter(undefined, undefined, {
+      managedClientFactory: async (command, args) => {
+        spawnedCommand = command;
+        spawnedArgs = args;
+        return {
+          pid: 777,
+          listTools: async () => ({ tools: ALL_12_TOOLS.map((name) => ({ name })) }),
+          callTool: async () => ({
+            content: [
+              {
+                type: 'text',
+                text: 'Dia — company.thebrowser.dia [frontmost, running, uses=27]\nFinder — com.apple.finder [running]',
+              },
+            ],
+          }),
+          close: async () => {},
+        };
+      },
+    });
+    adapter.configure({ mcpServerId: null, mcpCommandOverride: 'bunx open-computer-use' });
+
+    const apps = await adapter.listApps();
+    expect(spawnedCommand).toBe('bunx');
+    expect(spawnedArgs).toEqual(['open-computer-use', 'mcp']);
+    expect(apps).toEqual([
+      { name: 'Dia', bundleId: 'company.thebrowser.dia', active: true },
+      { name: 'Finder', bundleId: 'com.apple.finder', active: undefined },
+    ]);
+
+    await adapter.dispose();
   });
 
   it('enforces short timeout and honors AbortSignal immediately', async () => {

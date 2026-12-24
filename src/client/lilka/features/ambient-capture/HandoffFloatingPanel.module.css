@@ -234,6 +234,44 @@
   color: #ff6961;
 }
 
+.finishBtn {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 69, 58, 0.42);
+  background: rgba(255, 69, 58, 0.18);
+  color: #ffd0cd;
+  font-size: 10.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    transform 80ms ease;
+}
+
+.finishBtn:hover {
+  background: rgba(255, 69, 58, 0.86);
+  border-color: rgba(255, 69, 58, 0.95);
+  color: #ffffff;
+}
+
+.finishBtn:active {
+  transform: scale(0.96);
+}
+
+.finishBtn:focus-visible {
+  outline: 2px solid rgba(255, 105, 97, 0.8);
+  outline-offset: 1px;
+}
+
 .inkBadge {
   position: absolute;
   top: -2px;

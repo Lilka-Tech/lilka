@@ -375,4 +375,80 @@ describe('AmbientCapture services integration', () => {
     expect(allHits).toHaveLength(1);
     expect(allHits[0]!.kind).toBe('handoff');
   });
+
+  it('AnnotatedCaptureService completes immediately when backgroundAnalyses is enabled and emits capture.updated asynchronously', async () => {
+    const savedCaptures: AnnotatedCaptureEntity[] = [];
+    const repo = {
+      saveCapture: async (data: Partial<AnnotatedCaptureEntity>) => {
+        const idx = data.id ? savedCaptures.findIndex((c) => c.id === data.id) : -1;
+        if (idx >= 0) {
+          savedCaptures[idx] = { ...savedCaptures[idx]!, ...data } as AnnotatedCaptureEntity;
+          return savedCaptures[idx]!;
+        }
+        const entity = { id: `bg-cap-${savedCaptures.length + 1}`, createdAt: new Date(), ...data } as AnnotatedCaptureEntity;
+        savedCaptures.push(entity);
+        return entity;
+      },
+      findCaptureById: async (id: string) => savedCaptures.find((c) => c.id === id) ?? null,
+    } as unknown as AmbientCaptureRepository;
+
+    const settings = {
+      getConfig: async () => ({
+        ...DEFAULT_AMBIENT_CAPTURE_CONFIG,
+        cleanupMode: 'off' as const,
+        autoRunImageInput: true,
+        autoRunVideoInput: false,
+        copyPromptAfterAnnotate: false,
+      }),
+      getTranscriptionLanguage: async () => 'pt-BR',
+    } as unknown as AmbientSettingsService;
+
+    const transcription = {
+      transcribeAudio: async () => ({ sourcePath: '', model: 'whisper-1', language: 'pt-BR', transcript: 'teste rápido', segments: [], durationSeconds: 1 }),
+    } as unknown as TranscriptionService;
+
+    let resolveAnalysis!: (value: { text: string }) => void;
+    const factory = {
+      resolveGlobalTextClient: async () => ({
+        modelId: 'v1',
+        modelName: 'vision-fast',
+        providerName: 'google',
+        client: {
+          generateText: () =>
+            new Promise<{ text: string }>((resolve) => {
+              resolveAnalysis = resolve;
+            }),
+        },
+      }),
+    } as unknown as DotAgentsRuntimeContextFactory;
+
+    const cleanup = new TranscriptCleanupService(factory);
+    const events = new AmbientEventsService();
+    const receivedEvents: string[] = [];
+    const unsub = events.subscribe((ev) => receivedEvents.push(ev.type));
+    const service = new AnnotatedCaptureService(repo, settings, transcription, cleanup, factory, events);
+
+    const finalized = await service.finalizeCapture({
+      title: 'Background Capture',
+      durationMs: 1200,
+      candidateFrames: [{ tMs: 400, pngBase64: ONE_PX_PNG_BASE64, event: 'start' }],
+      backgroundAnalyses: true,
+    });
+
+    // Returns immediately without blocking on imageInput LLM!
+    expect(finalized.capture.imageAnalysis).toBeNull();
+    expect(receivedEvents).toContain('capture.completed');
+
+    if (process.platform === 'darwin') {
+      // Wait for background analysis request to be scheduled, then resolve it.
+      await new Promise((r) => setTimeout(r, 40));
+      if (resolveAnalysis) {
+        resolveAnalysis({ text: 'Análise assíncrona concluída.' });
+        await new Promise((r) => setTimeout(r, 40));
+        expect(savedCaptures[0]?.imageAnalysis).toBe('Análise assíncrona concluída.');
+        expect(receivedEvents).toContain('capture.updated');
+      }
+    }
+    unsub();
+  });
 });

@@ -267,6 +267,17 @@ export class AmbientDesktopController {
     }, ttl);
   }
 
+  private broadcastStateToAppWindows(payload: FloatingBarPayload): void {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (win.isDestroyed() || !win.isResizable()) continue;
+      try {
+        win.webContents.send('ambient-floating-state', payload);
+      } catch {
+        // Ignore transient window teardown errors.
+      }
+    }
+  }
+
   private setFloatingState(mode: FloatingBarMode, detail?: Record<string, unknown>): void {
     if (this.toastHideTimer) {
       clearTimeout(this.toastHideTimer);
@@ -275,6 +286,7 @@ export class AmbientDesktopController {
     this.currentState = { mode, ...(detail ? { detail } : {}) };
     this.maybeCopySavePrompt(mode, detail);
     this.floatingBar.showState(this.currentState);
+    this.broadcastStateToAppWindows(this.currentState);
     this.tray.setStatus(TRAY_LABELS.get(mode) ?? 'Pronto');
     this.scheduleToastDismiss(mode);
   }
@@ -498,8 +510,11 @@ export class AmbientDesktopController {
         return;
       }
       const pasted = this.pasteTextInMain(text);
-      if (pasted) this.setFloatingState('idle');
-      else this.showErrorToast('Texto copiado — ative Acessibilidade para colar automático.');
+      if (pasted) {
+        this.setFloatingState('result_toast', { kind: 'dictation', message: 'Ditado transcrito e colado ✓' });
+      } else {
+        this.showErrorToast('Texto copiado — ative Acessibilidade para colar automático.');
+      }
     } catch (err) {
       await unlink(session.tempAudioPath).catch(() => undefined);
       this.showErrorToast(err instanceof Error ? err.message : 'Erro ao enviar áudio para transcrição.');
@@ -629,6 +644,7 @@ export class AmbientDesktopController {
       const response = await fetch(`${this.baseUrl}/api/ambient/captures/finalize`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(90_000),
         body: JSON.stringify({
           appName: session.appName,
           durationMs: Math.max(1000, Date.now() - session.startedAtMs),
@@ -638,6 +654,7 @@ export class AmbientDesktopController {
           clicks: session.clicks,
           flags: [],
           candidateFrames: session.candidateFrames,
+          backgroundAnalyses: true,
         }),
       });
       if (response.ok) {
@@ -665,6 +682,10 @@ export class AmbientDesktopController {
     } catch (err) {
       this.showErrorToast(err instanceof Error ? err.message : 'Erro ao processar captura anotada.');
       return { ok: false };
+    } finally {
+      if (this.currentState.mode === 'processing') {
+        this.setFloatingState('idle');
+      }
     }
   }
 
@@ -860,6 +881,14 @@ export class AmbientDesktopController {
         'copy_text',
         () => {
           if (typeof data?.text === 'string') this.copyTextInMain(data.text);
+          return { ok: true };
+        },
+      ],
+      [
+        'keep_global_capture',
+        () => {
+          const message = typeof data?.message === 'string' && data.message ? data.message : 'Salvo em ~/.agents · Prompt copiado';
+          this.setFloatingState('result_toast', { message });
           return { ok: true };
         },
       ],

@@ -156,11 +156,12 @@ function PauseToggleButton({ isPaused }: { isPaused: boolean }) {
   );
 }
 
-function StopHandoffButton({ title = 'Parar Handoff (Esc ×2)' }: { title?: string }) {
+function StopHandoffButton({ title = 'Finalizar Handoff (Esc ×2)' }: { title?: string }) {
   const handoff = getElectronAPI()?.handoff;
   return (
-    <button type="button" title={title} aria-label="Parar Handoff" className={`${styles.iconBtn} ${styles.stopBtn}`} onClick={() => void handoff?.stop()}>
-      <Square size={10} fill="currentColor" />
+    <button type="button" title={title} aria-label="Parar Handoff" className={styles.finishBtn} onClick={() => void handoff?.stop()}>
+      <Square size={9} fill="currentColor" />
+      <span>Finalizar</span>
     </button>
   );
 }

@@ -44,20 +44,52 @@ function triggerAmbient(action: string, data?: Record<string, unknown>): void {
 
 function DictatingPill({ meter }: { meter: MeterState }) {
   return (
-    <div className={styles.root} role="status" aria-live="polite">
-      <div className={styles.hexPill}>
-        <DotScopeCanvas rms={meter.micRms} mode="live" />
+    <div className={styles.root} role="status" aria-live="polite" aria-label="Ditado em andamento">
+      <div className={`${styles.hexPill} ${styles.dictatingPill}`}>
+        <span className={styles.liveDot} aria-hidden="true" />
+        <span className={styles.pillTitle}>Ditado</span>
+        <DotScopeCanvas rms={meter.micRms} mode="live" width={72} height={20} />
         <span className={styles.timer}>{formatMs(meter.elapsedMs)}</span>
+        <button
+          type="button"
+          title="Finalizar e transcrever"
+          aria-label="Finalizar ditado"
+          className={styles.finishPillBtn}
+          onClick={() => triggerAmbient('dictation_stop')}
+        >
+          <Check size={11} /> Finalizar
+        </button>
+        <button
+          type="button"
+          title="Cancelar ditado (Esc)"
+          aria-label="Cancelar ditado"
+          className={styles.toolBtn}
+          onClick={() => triggerAmbient('dictation_cancel')}
+        >
+          <X size={12} />
+        </button>
       </div>
     </div>
   );
 }
 
-function ProcessingPill() {
+const PROCESSING_LABELS = new Map<string, string>([
+  ['dictation', 'Transcrevendo…'],
+  ['annotate', 'Salvando captura…'],
+  ['meeting', 'Finalizando reunião…'],
+]);
+
+function ProcessingPill({ detail }: { detail?: Record<string, unknown> }) {
+  const kind = readStr(detail, 'kind');
+  const statusLabel = PROCESSING_LABELS.get(kind) ?? 'Processando…';
   return (
     <div className={styles.root} role="status" aria-live="polite">
-      <div className={styles.hexPill}>
-        <DotScopeCanvas rms={0} mode="processing" width={108} />
+      <div className={`${styles.hexPill} ${styles.processingPill}`}>
+        <DotScopeCanvas rms={0} mode="processing" width={68} height={20} />
+        <span className={styles.label}>{statusLabel}</span>
+        <button type="button" title="Fechar" aria-label="Fechar indicador" className={styles.toolBtn} onClick={() => triggerAmbient('hide_floating_bar')}>
+          <X size={12} />
+        </button>
       </div>
     </div>
   );
@@ -69,6 +101,7 @@ function AnnotatingPill({ detail, meter }: { detail?: Record<string, unknown>; m
   return (
     <div className={styles.root} role="toolbar" aria-label="Captura anotada">
       <div className={`${styles.hexPill} ${styles.annotatePill}`}>
+        <span className={styles.liveDot} aria-hidden="true" />
         <span className={`${styles.timer} ${styles.timerLeft}`}>{formatMs(meter.elapsedMs)}</span>
         <span className={styles.divider} />
         <button
@@ -79,8 +112,8 @@ function AnnotatingPill({ detail, meter }: { detail?: Record<string, unknown>; m
         >
           <Pencil size={14} />
         </button>
-        <button type="button" title="Parar e salvar" className={`${styles.toolBtn} ${styles.stopIconBtn}`} onClick={() => triggerAmbient('annotate_stop')}>
-          <Square size={12} fill="currentColor" />
+        <button type="button" title="Finalizar e salvar captura" className={styles.finishPillBtn} onClick={() => triggerAmbient('annotate_stop')}>
+          <Square size={9} fill="currentColor" /> Finalizar
         </button>
       </div>
     </div>
@@ -115,9 +148,19 @@ function parseDestinationMeta(detail?: Record<string, unknown>) {
     kind,
     itemId: readStr(detail, 'id'),
     title: readStr(detail, 'title', fallbackTitle),
+    bundlePath: readStr(detail, 'bundlePath'),
     copied: detail?.copiedToClipboard === true,
     initialProjectId: readStr(detail, 'projectId'),
   };
+}
+
+function shortenHomePath(rawPath: string): string {
+  return rawPath.replace(/^\/Users\/[^/]+/, '~');
+}
+
+function notifyKeepGlobalDestination(kind: 'meeting' | 'capture'): void {
+  const folderHint = kind === 'meeting' ? '~/.agents/meetings' : '~/.agents/captures';
+  triggerAmbient('keep_global_capture', { message: `Salvo em ${folderHint} · Prompt copiado` });
 }
 
 function useSaveDestinationForm(detail?: Record<string, unknown>) {
@@ -141,7 +184,7 @@ function useSaveDestinationForm(detail?: Record<string, unknown>) {
     setError(null);
     const projectId = selectedProjectId.trim();
     if (!projectId) {
-      triggerAmbient('hide_floating_bar');
+      notifyKeepGlobalDestination(meta.kind);
       return;
     }
     try {
@@ -207,23 +250,44 @@ function useDestinationAutoDismiss(paused: boolean, pending: boolean) {
   }, [paused, pending]);
 }
 
+function SavedPathBadge({ bundlePath }: { bundlePath: string }) {
+  if (!bundlePath) return null;
+  return (
+    <div className={styles.pathBadge} title={bundlePath}>
+      Salvo em {shortenHomePath(bundlePath)}
+    </div>
+  );
+}
+
+function OpenFolderButton({ bundlePath }: { bundlePath: string }) {
+  const openPath = getElectronAPI()?.openPath;
+  if (!openPath || !bundlePath) return null;
+  return (
+    <button type="button" className={styles.actionBtn} onClick={() => void openPath(bundlePath)}>
+      <FolderOpen size={12} /> Abrir pasta
+    </button>
+  );
+}
+
 function SaveDestinationCard({ detail }: { detail?: Record<string, unknown> }) {
   const form = useSaveDestinationForm(detail);
   const [paused, setPaused] = useState(false);
   useDestinationAutoDismiss(paused, form.isPending);
 
-  const confirmLabel = form.selectedProjectId ? 'Salvar no projeto' : 'Manter em ~/.agents';
+  const confirmLabel = form.isPending ? 'Salvando…' : form.selectedProjectId ? 'Mover para o projeto' : 'Manter em ~/.agents';
 
   return (
     <div className={styles.root} role="dialog" aria-label="Destino do salvamento" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       <div className={styles.card}>
         <SaveDestinationHeader kind={form.kind} copied={form.copied} />
         <div className={styles.sub}>{form.title}</div>
+        <SavedPathBadge bundlePath={form.bundlePath} />
         <SaveDestinationSelect projects={form.projects} value={form.selectedProjectId} onFocus={() => setPaused(true)} onChange={form.setSelectedProjectId} />
-        {form.error ? <div className={styles.errorText}>{form.error}</div> : null}
+        {form.error && <div className={styles.errorText}>{form.error}</div>}
         <div className={styles.cardActions}>
+          <OpenFolderButton bundlePath={form.bundlePath} />
           <button type="button" className={`${styles.actionBtn} ${styles.actionBtnPrimary}`} disabled={form.isPending} onClick={() => void form.confirm()}>
-            {form.isPending ? 'Salvando…' : confirmLabel}
+            {confirmLabel}
           </button>
         </div>
       </div>
@@ -232,14 +296,15 @@ function SaveDestinationCard({ detail }: { detail?: Record<string, unknown> }) {
 }
 
 function ResultToastPill({ detail }: { detail?: Record<string, unknown> }) {
+  const customMessage = readStr(detail, 'message');
   const projectName = readStr(detail, 'projectName');
-  const heading = projectName ? `Salvo em ${projectName} · Prompt copiado` : 'Prompt copiado (Cmd+V)';
+  const heading = customMessage || (projectName ? `Salvo em ${projectName} · Prompt copiado` : 'Prompt copiado (Cmd+V)');
   return (
     <div className={styles.root} role="status" aria-live="polite">
       <div className={`${styles.hexPill} ${styles.pillSuccess}`}>
         <Check size={13} color="#30d158" style={{ flexShrink: 0 }} />
         <span className={styles.label}>{heading}</span>
-        <button type="button" title="Abrir biblioteca" className={styles.toolBtn} onClick={() => triggerAmbient('open_captures_library')}>
+        <button type="button" title="Abrir Handoff" className={styles.toolBtn} onClick={() => triggerAmbient('open_captures_library')}>
           <FolderOpen size={13} />
         </button>
       </div>
@@ -361,7 +426,7 @@ function renderActiveFloatingView(state: FloatingState, meter: MeterState) {
   const views = new Map<FloatingMode, () => React.ReactNode>([
     ['idle', () => null],
     ['dictating', () => <DictatingPill meter={meter} />],
-    ['processing', () => <ProcessingPill />],
+    ['processing', () => <ProcessingPill detail={state.detail} />],
     ['annotating', () => <AnnotatingPill detail={state.detail} meter={meter} />],
     ['meeting_recording', () => <MeetingRecordingPill meter={meter} />],
     ['save_destination', () => <SaveDestinationCard detail={state.detail} />],

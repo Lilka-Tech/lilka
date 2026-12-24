@@ -518,24 +518,29 @@ export function HandoffSettingsPanel() {
   const probeError = probeMutation.error instanceof Error ? probeMutation.error.message : null;
 
   return (
-    <Panel radius={12} elevated padding={16}>
-      <Stack gap={16}>
-        <Inline justify="between" align="start" gap={12} wrap>
-          <div>
-            <Text as="h3" size={14} weight={600}>
-              {uiText('handoff.settings.title')}
-            </Text>
-            <Text size={12} tone="secondary">
-              {uiText('handoff.settings.description')}
-            </Text>
-          </div>
-          <Toggle on={cfg.enabled} onChange={(checked) => onPatch({ enabled: checked })} label={uiText('handoff.settings.enabled')} />
-        </Inline>
+    <Stack gap={16}>
+      <Panel radius={12} elevated padding={16}>
+        <Stack gap={12}>
+          <Inline justify="between" align="start" gap={12} wrap>
+            <div>
+              <Text as="h3" size={14} weight={600}>
+                {uiText('handoff.settings.title')}
+              </Text>
+              <Text size={12} tone="secondary">
+                {uiText('handoff.settings.description')}
+              </Text>
+            </div>
+            <Toggle on={cfg.enabled} onChange={(checked) => onPatch({ enabled: checked })} label={uiText('handoff.settings.enabled')} />
+          </Inline>
+          <TopologyPreviewCard topology={topologyQuery.data} onOpenModels={() => navigate(projectsHubPath('console', 'models'))} />
+        </Stack>
+      </Panel>
 
-        <TopologyPreviewCard topology={topologyQuery.data} onOpenModels={() => navigate(projectsHubPath('console', 'models'))} />
-
+      <Panel radius={12} elevated padding={16}>
         <ComposableSlotsSection slots={cfg.slots} models={models} onSlotChange={onSlotChange} />
+      </Panel>
 
+      <Panel radius={12} elevated padding={16}>
         <McpControlSection
           cfg={cfg}
           mcps={mcps}
@@ -545,9 +550,11 @@ export function HandoffSettingsPanel() {
           probeResult={(probeMutation.data as DesktopProbeResult | undefined) ?? null}
           probeError={probeError}
         />
+      </Panel>
 
+      <Panel radius={12} elevated padding={16}>
         <BehaviorAndSafetySection cfg={cfg} onPatch={onPatch} />
-      </Stack>
-    </Panel>
+      </Panel>
+    </Stack>
   );
 }

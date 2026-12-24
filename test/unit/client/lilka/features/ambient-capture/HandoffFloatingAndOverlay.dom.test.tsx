@@ -89,6 +89,7 @@ describe('HandoffFloatingPanel & HandoffOverlayLayer', () => {
 
       expect(container.textContent).toContain('Jev + LLM');
       expect(container.textContent).toContain('Pronto no Slack.');
+      expect(container.textContent).toContain('Finalizar');
       expect(container.textContent).toContain('2');
 
       const input = container.querySelector('input[aria-label="Comando para o Handoff"]') as HTMLInputElement;

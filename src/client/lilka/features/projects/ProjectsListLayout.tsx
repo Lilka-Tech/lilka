@@ -11,6 +11,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { resolveLilkaWebsiteUrl } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { GlobalCapturesView } from '@/client/lilka/features/ambient-capture/GlobalCapturesView';
 import { ConsoleContent } from '@/client/lilka/features/console/ConsolePage';
 import { type ConsoleSectionId, isConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
 import { MarketView } from '@/client/lilka/features/console/views/MarketView/MarketView';
@@ -47,7 +48,7 @@ function SidebarItem({
   active,
   badge,
 }: {
-  icon: 'FolderOpen' | 'Search' | 'Bell' | 'Market' | 'Box' | 'User' | 'Chat' | 'Settings' | 'Activity' | 'Web';
+  icon: 'FolderOpen' | 'Search' | 'Bell' | 'Market' | 'Box' | 'User' | 'Chat' | 'Settings' | 'Activity' | 'Web' | 'Mic' | 'Zap';
   label: string;
   onClick: () => void;
   active?: boolean;
@@ -91,6 +92,7 @@ function ProjectsSidebar({ view, onSelectView }: { view: ProjectsView; onSelectV
       <nav className={styles.sidebarNav} aria-label={uiText('components.projects.2ae76d')}>
         <SidebarItem icon="Chat" label={uiText('home.title')} onClick={() => onSelectView('home')} active={view === 'home'} />
         <SidebarItem icon="FolderOpen" label={uiText('components.projects.2ae76d')} onClick={() => onSelectView('projects')} active={view === 'projects'} />
+        <SidebarItem icon="Zap" label={uiText('ambient.nav.captures')} onClick={() => onSelectView('captures')} active={view === 'captures'} />
         <SidebarItem
           icon="Bell"
           label={uiText('inbox.notifications.e9c967')}
@@ -283,6 +285,8 @@ export function ProjectsListLayout() {
           <div className={styles.contentArea}>
             {view === 'home' ? (
               <HomePage />
+            ) : view === 'captures' ? (
+              <GlobalCapturesView />
             ) : view === 'notifications' ? (
               <Stack className={styles.navFill}>
                 <InboxPanel layout="page" />
