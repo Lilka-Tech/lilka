@@ -21,13 +21,16 @@ export class DrawingOverlayWindow {
         y: bounds.y,
         width: bounds.width,
         height: bounds.height,
+        title: '',
         frame: false,
         transparent: true,
         hasShadow: false,
         resizable: false,
         movable: false,
+        closable: false,
         skipTaskbar: true,
         focusable: false,
+        hiddenInMissionControl: true,
         show: false,
         ...(process.platform === 'darwin' ? { type: 'panel' as const } : {}),
         webPreferences: {
@@ -39,6 +42,9 @@ export class DrawingOverlayWindow {
       });
 
       win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      if (typeof win.setHiddenInMissionControl === 'function') {
+        win.setHiddenInMissionControl(true);
+      }
       // Keep strictly BELOW FloatingBarWindow ('screen-saver', 1), macOS Menu Bar, and Force Quit.
       win.setAlwaysOnTop(true, 'pop-up-menu', 0);
       win.setContentProtection(true);
@@ -106,6 +112,7 @@ export class DrawingOverlayWindow {
     this.pendingTelemetry = null;
     if (!this.win || this.win.isDestroyed()) return;
     this.win.setIgnoreMouseEvents(true, { forward: true });
+    this.win.setAlwaysOnTop(false);
     if (this.ready) {
       this.win.webContents.send('ambient-overlay-config', { interactive: false });
       this.win.webContents.send('handoff-overlay-telemetry', { kind: 'clear', tone: 'paused' });
@@ -117,6 +124,8 @@ export class DrawingOverlayWindow {
     this.pendingTelemetry = null;
     if (this.win && !this.win.isDestroyed()) {
       this.win.setIgnoreMouseEvents(true, { forward: true });
+      this.win.setAlwaysOnTop(false);
+      this.win.hide();
       this.win.destroy();
     }
     this.win = null;

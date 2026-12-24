@@ -213,12 +213,22 @@ export class AmbientDesktopController {
     void this.connectSseLoop();
   }
 
+  hideTransientWindows(): void {
+    this.drawingOverlay.hide();
+    this.floatingBar.hide();
+  }
+
   stop(): void {
+    if (this.stopped) return;
     this.stopped = true;
     if (this.hotkeyTimer) clearInterval(this.hotkeyTimer);
     if (this.passiveTimer) clearInterval(this.passiveTimer);
     if (this.meterTimer) clearInterval(this.meterTimer);
     if (this.toastHideTimer) clearTimeout(this.toastHideTimer);
+    this.hotkeyTimer = null;
+    this.passiveTimer = null;
+    this.meterTimer = null;
+    this.toastHideTimer = null;
     this.sseAbort?.abort();
     this.handoff.dispose();
     this.cleanupActiveNativeSessions();

@@ -73,6 +73,7 @@ export class FloatingBarWindow {
     const win = new BrowserWindow({
       width: 192,
       height: 52,
+      title: '',
       frame: false,
       transparent: true,
       hasShadow: false,
@@ -81,8 +82,10 @@ export class FloatingBarWindow {
       minimizable: false,
       maximizable: false,
       fullscreenable: false,
+      closable: false,
       skipTaskbar: true,
       focusable: false,
+      hiddenInMissionControl: true,
       show: false,
       ...(process.platform === 'darwin' ? { type: 'panel' as const } : {}),
       webPreferences: {
@@ -94,6 +97,9 @@ export class FloatingBarWindow {
     });
 
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    if (typeof win.setHiddenInMissionControl === 'function') {
+      win.setHiddenInMissionControl(true);
+    }
     // Always above DrawingOverlayWindow ('pop-up-menu', 0) so controls stay clickable while drawing.
     win.setAlwaysOnTop(true, 'screen-saver', 1);
     win.setContentProtection(true);
@@ -207,12 +213,17 @@ export class FloatingBarWindow {
     if (this.ready) {
       this.win.webContents.send('ambient-floating-state', { mode: 'idle' });
     }
+    this.win.setAlwaysOnTop(false);
     this.win.setFocusable(false);
     this.win.hide();
   }
 
   destroy(): void {
+    this.temporaryFocus = false;
+    this.pendingPayload = null;
     if (this.win && !this.win.isDestroyed()) {
+      this.win.setAlwaysOnTop(false);
+      this.win.hide();
       this.win.destroy();
     }
     this.win = null;

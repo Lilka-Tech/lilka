@@ -3,9 +3,10 @@ import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import type { Event as ElectronEvent, WebContents } from 'electron';
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, screen, session, shell, systemPreferences, webContents } from 'electron';
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, session, shell, systemPreferences, webContents } from 'electron';
 import { extractWorkBrowserProjectId, isWorkBrowserPartition } from '../features/projects/views/browser/workBrowserPartition';
 import type { AutoUpdateState, BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
+import { AmbientDesktopController, focusMainWindowRoute } from './ambient/ambient-controller';
 import { type AutoUpdateController, startAutoUpdates } from './auto-update';
 import { AutoUpdatePreferencesStore } from './auto-update-preferences';
 import { resolveDesktopDataDirectory } from './desktop-data-directory';
@@ -39,11 +40,9 @@ app.setName('Lilka');
 const desktopDataDirectory = resolveDesktopDataDirectory();
 if (app.isPackaged) process.env.LILKA_HISTORY_BRIDGE_TOKEN ??= randomBytes(32).toString('hex');
 process.env.LILKA_DATA_DIR = desktopDataDirectory;
-{
-  mkdirSync(desktopDataDirectory, { recursive: true });
-  app.setPath('userData', path.join(desktopDataDirectory, 'electron'));
-  app.setPath('logs', path.join(desktopDataDirectory, 'logs'));
-}
+mkdirSync(desktopDataDirectory, { recursive: true });
+app.setPath('userData', path.join(desktopDataDirectory, 'electron'));
+app.setPath('logs', path.join(desktopDataDirectory, 'logs'));
 
 process.on('uncaughtExceptionMonitor', (error) => {
   appendMainLog('desktop-uncaught-exception', { message: error.message, stack: error.stack });
@@ -253,9 +252,75 @@ async function setupWorkBrowserBridge(): Promise<void> {
 }
 
 let desktopRuntime: DesktopRuntimeController | null = null;
+let activeAmbientController: AmbientDesktopController | null = null;
 let shuttingDown = false;
 let _shutdownPromise: Promise<void> | null = null;
 let readyToQuit = false;
+let devOrphanTimer: ReturnType<typeof setInterval> | null = null;
+
+function handleLastMainWindowClosed(): void {
+  activeAmbientController?.hideTransientWindows();
+  if (!app.isPackaged && process.env.VITE_DEV_SERVER_URL) {
+    app.quit();
+  }
+}
+
+function findMainAppWindow(): BrowserWindow | undefined {
+  return BrowserWindow.getAllWindows().find((win) => {
+    const destroyed = typeof win.isDestroyed === 'function' ? win.isDestroyed() : false;
+    if (destroyed) return false;
+    return typeof win.isResizable === 'function' ? win.isResizable() : true;
+  });
+}
+
+function openMainAppWindow(onLastMainWindowClosed?: () => void): BrowserWindow {
+  const win = createWindow();
+  win.once('closed', () => {
+    if (!findMainAppWindow()) onLastMainWindowClosed?.();
+  });
+  return win;
+}
+
+function clearDevOrphanGuard(): void {
+  if (!devOrphanTimer) return;
+  clearInterval(devOrphanTimer);
+  devOrphanTimer = null;
+}
+
+function startDevOrphanGuard(onOrphaned: () => void): void {
+  if (app.isPackaged || process.platform === 'win32') return;
+  const initialPpid = process.ppid;
+  if (!initialPpid || initialPpid <= 1) return;
+  devOrphanTimer = setInterval(() => {
+    if (process.ppid <= 1) {
+      clearDevOrphanGuard();
+      onOrphaned();
+    }
+  }, 1_500);
+  devOrphanTimer.unref?.();
+}
+
+function registerProcessTerminationGuards(onTerminate: () => void): () => void {
+  let forceExitTimer: ReturnType<typeof setTimeout> | null = null;
+  const triggerQuit = () => {
+    clearDevOrphanGuard();
+    onTerminate();
+    app.quit();
+    forceExitTimer ??= setTimeout(() => app.exit(0), 2_500);
+    forceExitTimer.unref?.();
+  };
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+    process.on(signal, triggerQuit);
+  }
+  startDevOrphanGuard(triggerQuit);
+  return () => {
+    clearDevOrphanGuard();
+    if (forceExitTimer) {
+      clearTimeout(forceExitTimer);
+      forceExitTimer = null;
+    }
+  };
+}
 
 function appendMainLog(message: string, details: Record<string, unknown> = {}): void {
   if (!app.isPackaged || typeof app.getPath !== 'function') return;
@@ -268,9 +333,13 @@ const singleInstance = typeof app.requestSingleInstanceLock !== 'function' || ap
 if (!singleInstance) app.quit();
 
 app.on('second-instance', () => {
-  const win = BrowserWindow.getAllWindows()[0];
-  if (!win) return;
+  const win = findMainAppWindow();
+  if (!win) {
+    openMainAppWindow(handleLastMainWindowClosed);
+    return;
+  }
   if (win.isMinimized()) win.restore();
+  win.show();
   win.focus();
 });
 
@@ -334,6 +403,13 @@ app.whenReady().then(async () => {
     desktopDataDirectory,
   );
   historyObserver.start();
+  const ambientController = new AmbientDesktopController(
+    desktopRuntime?.baseUrl ?? `http://127.0.0.1:${process.env.LILKA_SERVER_PORT ?? '3000'}`,
+    MAIN_PRELOAD_PATH,
+    focusMainWindowRoute,
+  );
+  activeAmbientController = ambientController;
+  ambientController.start();
   ipcMain.handle('history-select-surface', async (event, id: string | null) => {
     if (event.sender.getType() !== 'window' || event.senderFrame !== event.sender.mainFrame || !BrowserWindow.fromWebContents(event.sender))
       throw new Error('History selection requires the application window');
@@ -536,7 +612,7 @@ app.whenReady().then(async () => {
     { useSystemPicker: false },
   );
 
-  createWindow();
+  openMainAppWindow(handleLastMainWindowClosed);
   autoUpdates = startAutoUpdates(
     app.isPackaged,
     broadcastAutoUpdateState,
@@ -548,9 +624,12 @@ app.whenReady().then(async () => {
   );
 
   void setupWorkBrowserBridge();
+  const clearTerminationGuards = registerProcessTerminationGuards(() => ambientController.stop());
 
   app.on('before-quit', (event: ElectronEvent) => {
+    clearDevOrphanGuard();
     closeAllHeadlessWorkBrowsers();
+    ambientController.stop();
     historyObserver.stop();
     autoUpdates?.stop();
     if (!readyToQuit) {
@@ -588,10 +667,13 @@ app.whenReady().then(async () => {
     unregisterWorkBrowserIpcHandlers();
   });
 
+  app.on('will-quit', () => {
+    clearTerminationGuards();
+    ambientController.stop();
+  });
+
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
-    }
+    if (!findMainAppWindow()) openMainAppWindow(handleLastMainWindowClosed);
   });
 });
 
