@@ -333,7 +333,9 @@ function HotkeysAndDictationPanel({ cfg, onPatch }: { cfg: AmbientCaptureConfig;
             <option value="">Padrão do sistema</option>
             {audioInputs.map((dev) => (
               <option key={dev.id} value={dev.name}>
-                {dev.isDefault ? `${dev.name} (padrão)` : dev.name}
+                {dev.name}
+                {dev.isDefault ? ' (padrão)' : ''}
+                {'clamshellMuted' in dev && dev.clamshellMuted ? ' · tampa fechada' : ''}
               </option>
             ))}
           </FormSelect>

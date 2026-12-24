@@ -500,7 +500,7 @@ export class AnnotatedCaptureService {
   private async createPrivateBundleDir(): Promise<{ slug: string; bundlePath: string }> {
     const rootDir = resolveAmbientCapturesRoot();
     await mkdir(rootDir, { recursive: true, mode: 0o700 });
-    const slug = `${Date.now()}-${randomBytes(4).toString('hex')}.lilka-capture`;
+    const slug = `${Date.now()}-${randomBytes(4).toString('hex')}`;
     const bundlePath = join(rootDir, slug);
     await mkdir(bundlePath, { recursive: true, mode: 0o700 });
     return { slug, bundlePath };
@@ -901,7 +901,12 @@ async function generateTextWithRetry(
 }
 
 async function collectExistingImagePaths(bundlePath: string, keyframes: readonly AnnotatedKeyframeSummary[]): Promise<string[]> {
-  const candidates = [...keyframes.slice(0, 5).map((kf) => join(bundlePath, kf.file)), join(bundlePath, 'contact-sheet.png')];
+  const candidates: string[] = [];
+  for (const kf of keyframes.slice(0, 5)) {
+    if (kf.cropFile) candidates.push(join(bundlePath, kf.cropFile));
+    candidates.push(join(bundlePath, kf.file));
+  }
+  candidates.push(join(bundlePath, 'contact-sheet.png'));
   const existing = await Promise.all(candidates.map(async (p) => ((await pathExists(p)) ? p : null)));
   return existing.filter((p): p is string => p !== null);
 }

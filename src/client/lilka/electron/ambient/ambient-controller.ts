@@ -455,9 +455,10 @@ export class AmbientDesktopController {
 
     const tempAudioPath = allocateStagingPathSync('lilka-dictation', `${Date.now()}-${randomUUID()}.wav`);
     const appContext = readActiveAppContext(this.addon);
-    if (!this.tryStartNativeMic(tempAudioPath)) {
+    const micErr = this.tryStartNativeMic(tempAudioPath);
+    if (micErr) {
       this.addon.setHotkeyDictationActive(false);
-      this.showErrorToast('Não foi possível abrir o microfone.');
+      this.showErrorToast(`Não foi possível abrir o microfone: ${micErr}`);
       return;
     }
 
@@ -590,7 +591,7 @@ export class AmbientDesktopController {
     const audioPath = allocateStagingPathSync('lilka-annotate', `${id}.wav`);
 
     const hasNativeVideo = this.tryStartNativeScreenRecording(videoPath, displayId);
-    const hasNativeAudio = micGranted ? this.tryStartNativeMic(audioPath) : false;
+    const hasNativeAudio = micGranted ? this.tryStartNativeMic(audioPath) === null : false;
 
     this.activeAnnotate = {
       startedAtMs: Date.now(),
@@ -625,13 +626,13 @@ export class AmbientDesktopController {
     }
   }
 
-  private tryStartNativeMic(audioPath: string): boolean {
-    if (!this.addon) return false;
+  private tryStartNativeMic(audioPath: string): string | null {
+    if (!this.addon) return 'Módulo nativo de áudio indisponível.';
     try {
       this.addon.startMicCapture(audioPath, this.cachedConfig?.preferredMicDevice ?? null);
-      return true;
-    } catch {
-      return false;
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
     }
   }
 
@@ -768,11 +769,15 @@ export class AmbientDesktopController {
     if (!this.activeAnnotate || this.activeAnnotate.candidateFrames.length >= 36) return;
     try {
       const display = screen.getAllDisplays().find((d) => d.id === this.activeAnnotate?.displayId) ?? screen.getPrimaryDisplay();
+      const scale = Math.min(2, Math.max(1, display.scaleFactor || 1));
+      const rawW = Math.round(display.bounds.width * scale);
+      const rawH = Math.round(display.bounds.height * scale);
+      const capRatio = Math.min(1, 3840 / Math.max(1, rawW), 2160 / Math.max(1, rawH));
       const sources = await desktopCapturer.getSources({
         types: ['screen'],
         thumbnailSize: {
-          width: Math.min(1920, Math.round(display.bounds.width)),
-          height: Math.min(1080, Math.round(display.bounds.height)),
+          width: Math.max(640, Math.round(rawW * capRatio)),
+          height: Math.max(360, Math.round(rawH * capRatio)),
         },
       });
       const source = sources.find((s) => s.display_id === String(display.id)) ?? sources[0];

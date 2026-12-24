@@ -244,8 +244,10 @@ describe('AmbientCapture services integration', () => {
     expect(existsSync(join(bundle, 'transcript.md'))).toBe(true);
     expect(existsSync(join(bundle, 'video-analysis.md'))).toBe(true);
     expect(finalized.capture.videoAnalysis).toContain('banner vermelho');
-    expect(finalized.clipboardPrompt).toContain('[lilka-annotate 0:03 · Google Chrome · ');
-    expect(finalized.clipboardPrompt).toContain('Open contact-sheet.png and frames/ in that folder');
+    expect(finalized.clipboardPrompt).toContain(`Capture folder: ${bundle}`);
+    expect(finalized.clipboardPrompt).toContain('- Prints:');
+    expect(finalized.clipboardPrompt).toContain('contact-sheet.png');
+    expect(finalized.clipboardPrompt).toContain('frames/frame-01.png');
 
     if (process.platform === 'darwin') {
       expect(existsSync(join(bundle, 'contact-sheet.png'))).toBe(true);

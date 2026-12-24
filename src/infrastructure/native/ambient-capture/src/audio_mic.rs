@@ -12,11 +12,95 @@ use std::sync::Arc;
 pub const TARGET_SAMPLE_RATE: u32 = 16_000;
 pub const VAD_FRAME_SAMPLES: usize = 512; // 32 ms at 16 kHz
 pub const DEFAULT_VAD_SILENCE_MS: u64 = 450;
-pub const DEFAULT_VAD_THRESHOLD_RMS: f32 = 0.015;
+pub const DEFAULT_VAD_THRESHOLD_RMS: f32 = 0.008;
 const VAD_PRE_ROLL_FRAMES: usize = 6; // ~192 ms pre-roll so onset syllables are preserved
 const VAD_ONSET_FRAMES: usize = 2; // 64 ms consecutive speech onset
 const VAD_MAX_UTTERANCE_SAMPLES: usize = TARGET_SAMPLE_RATE as usize * 120; // 120s safety cap
 const VAD_EVENT_QUEUE_CAP: usize = 512;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InputTransportKind {
+    BuiltIn,
+    ExternalPhysical,
+    Virtual,
+    Unknown,
+}
+
+#[derive(Clone, Debug)]
+pub struct CandidateInputDevice {
+    pub name: String,
+    pub is_default: bool,
+    pub transport: InputTransportKind,
+}
+
+/// Pure, unit-testable input device selection.
+/// When the user left the mic on "System Default" (`preferred == None`), the MacBook lid is closed
+/// (`clamshell_closed == true`), and macOS still points default input to the built-in MacBook mic
+/// (which Apple Silicon physically disconnects into pure digital zeros), prefer the first external
+/// physical microphone (e.g. USB webcam / headset / Bluetooth / Continuity) over virtual devices.
+pub fn choose_best_input_device_index(
+    devices: &[CandidateInputDevice],
+    preferred: Option<&str>,
+    clamshell_closed: bool,
+) -> Option<usize> {
+    if devices.is_empty() {
+        return None;
+    }
+    if let Some(target) = preferred.map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(idx) = devices.iter().position(|d| d.name == target) {
+            return Some(idx);
+        }
+    }
+    let default_idx = devices.iter().position(|d| d.is_default);
+    if let Some(idx) = default_idx {
+        let is_clamshell_muted_builtin =
+            clamshell_closed && devices[idx].transport == InputTransportKind::BuiltIn;
+        if !is_clamshell_muted_builtin {
+            return Some(idx);
+        }
+    }
+    if let Some(idx) = devices
+        .iter()
+        .position(|d| d.transport == InputTransportKind::ExternalPhysical)
+    {
+        return Some(idx);
+    }
+    if !clamshell_closed {
+        if let Some(idx) = devices
+            .iter()
+            .position(|d| d.transport == InputTransportKind::BuiltIn)
+        {
+            return Some(idx);
+        }
+    }
+    default_idx.or(Some(0))
+}
+
+/// Selects the next physical fallback microphone when an auto-selected device emits pure digital
+/// silence (`0.0` across every sample) while not muted.
+pub fn choose_failover_input_device_index(
+    devices: &[CandidateInputDevice],
+    excluded_names: &[String],
+    clamshell_closed: bool,
+) -> Option<usize> {
+    let is_excluded = |name: &str| excluded_names.iter().any(|ex| ex == name);
+    if let Some(idx) = devices.iter().position(|d| {
+        !is_excluded(&d.name) && d.transport == InputTransportKind::ExternalPhysical
+    }) {
+        return Some(idx);
+    }
+    if !clamshell_closed {
+        if let Some(idx) = devices
+            .iter()
+            .position(|d| !is_excluded(&d.name) && d.transport == InputTransportKind::BuiltIn)
+        {
+            return Some(idx);
+        }
+    }
+    devices
+        .iter()
+        .position(|d| !is_excluded(&d.name) && d.transport == InputTransportKind::Unknown)
+}
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,6 +108,8 @@ pub struct AudioInputDeviceInfo {
     pub id: String,
     pub name: String,
     pub is_default: bool,
+    pub transport: String,
+    pub clamshell_muted: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -34,6 +120,7 @@ pub struct MicCaptureSummary {
     pub sample_count: usize,
     pub digital_silence: bool,
     pub peak_rms: f32,
+    pub device_name: String,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -366,14 +453,293 @@ pub fn write_pcm16_wav(path: &Path, samples: &[f32], sample_rate: u32) -> Result
 }
 
 #[cfg(target_os = "macos")]
-mod macos_mic {
+pub(crate) mod macos_mic {
     use super::*;
     use crate::audio_ring::{sample_ring, SampleConsumer};
+    use core_foundation::base::{CFRelease, CFTypeRef, TCFType};
+    use core_foundation::boolean::CFBoolean;
+    use core_foundation::string::{CFString, CFStringRef};
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+    use objc2_core_audio::{
+        kAudioObjectPropertyElementMain, kAudioObjectPropertyScopeGlobal, kAudioObjectSystemObject,
+        AudioObjectGetPropertyData, AudioObjectGetPropertyDataSize, AudioObjectID,
+        AudioObjectPropertyAddress,
+    };
+    use std::collections::HashMap;
+    use std::ffi::{c_char, c_void};
+    use std::mem::size_of;
     use std::path::PathBuf;
+    use std::ptr::NonNull;
     use std::sync::{Mutex, OnceLock};
     use std::thread::{self, JoinHandle};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
+
+    const PROP_DEVICES: u32 = u32::from_be_bytes(*b"dev#");
+    const PROP_DEVICE_NAME_CFSTR: u32 = u32::from_be_bytes(*b"lnam");
+    const PROP_TRANSPORT_TYPE: u32 = u32::from_be_bytes(*b"tran");
+    const TRANSPORT_BUILT_IN: u32 = u32::from_be_bytes(*b"bltn");
+    const TRANSPORT_VIRTUAL: u32 = u32::from_be_bytes(*b"virt");
+    const TRANSPORT_AGGREGATE: u32 = u32::from_be_bytes(*b"grup");
+    const TRANSPORT_USB: u32 = u32::from_be_bytes(*b"usb ");
+    const TRANSPORT_BLUETOOTH: u32 = u32::from_be_bytes(*b"blue");
+    const TRANSPORT_BLUETOOTH_LE: u32 = u32::from_be_bytes(*b"blea");
+    const TRANSPORT_CONTINUITY_WIRED: u32 = u32::from_be_bytes(*b"ccwd");
+    const TRANSPORT_CONTINUITY_WIRELESS: u32 = u32::from_be_bytes(*b"ccwl");
+    const TRANSPORT_THUNDERBOLT: u32 = u32::from_be_bytes(*b"thun");
+    const TRANSPORT_DISPLAYPORT: u32 = u32::from_be_bytes(*b"dprt");
+    const TRANSPORT_HDMI: u32 = u32::from_be_bytes(*b"hdmi");
+    const TRANSPORT_PCI: u32 = u32::from_be_bytes(*b"pci ");
+    const TRANSPORT_FIREWIRE: u32 = u32::from_be_bytes(*b"1394");
+    const TRANSPORT_AIRPLAY: u32 = u32::from_be_bytes(*b"airp");
+
+    const SILENCE_FAILOVER_MS: u64 = 400;
+
+    #[link(name = "IOKit", kind = "framework")]
+    extern "C" {
+        fn IORegistryEntryFromPath(main_port: u32, path: *const c_char) -> u32;
+        fn IORegistryEntryCreateCFProperty(
+            entry: u32,
+            key: CFStringRef,
+            allocator: CFTypeRef,
+            options: u32,
+        ) -> CFTypeRef;
+        fn IOObjectRelease(object: u32) -> i32;
+    }
+
+    pub fn is_clamshell_closed() -> bool {
+        const ROOT_DOMAIN_PATH: &[u8] = b"IOPower:/IOPowerConnection/IOPMrootDomain\0";
+        unsafe {
+            let entry = IORegistryEntryFromPath(0, ROOT_DOMAIN_PATH.as_ptr().cast::<c_char>());
+            if entry == 0 {
+                return false;
+            }
+            let key = CFString::new("AppleClamshellState");
+            let prop =
+                IORegistryEntryCreateCFProperty(entry, key.as_concrete_TypeRef(), std::ptr::null(), 0);
+            IOObjectRelease(entry);
+            if prop.is_null() {
+                return false;
+            }
+            let closed = CFBoolean::wrap_under_get_rule(prop.cast()) == CFBoolean::true_value();
+            CFRelease(prop);
+            closed
+        }
+    }
+
+    fn classify_transport(raw: u32) -> (InputTransportKind, &'static str) {
+        match raw {
+            TRANSPORT_BUILT_IN => (InputTransportKind::BuiltIn, "built_in"),
+            TRANSPORT_VIRTUAL | TRANSPORT_AGGREGATE => (InputTransportKind::Virtual, "virtual"),
+            TRANSPORT_USB => (InputTransportKind::ExternalPhysical, "usb"),
+            TRANSPORT_BLUETOOTH | TRANSPORT_BLUETOOTH_LE => {
+                (InputTransportKind::ExternalPhysical, "bluetooth")
+            }
+            TRANSPORT_CONTINUITY_WIRED | TRANSPORT_CONTINUITY_WIRELESS => {
+                (InputTransportKind::ExternalPhysical, "continuity")
+            }
+            TRANSPORT_THUNDERBOLT
+            | TRANSPORT_DISPLAYPORT
+            | TRANSPORT_HDMI
+            | TRANSPORT_PCI
+            | TRANSPORT_FIREWIRE
+            | TRANSPORT_AIRPLAY => (InputTransportKind::ExternalPhysical, "external"),
+            _ => (InputTransportKind::Unknown, "unknown"),
+        }
+    }
+
+    fn query_coreaudio_transports() -> HashMap<String, (InputTransportKind, &'static str)> {
+        let mut map = HashMap::new();
+        let list_addr = AudioObjectPropertyAddress {
+            mSelector: PROP_DEVICES,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain,
+        };
+        let mut data_size: u32 = 0;
+        let status = unsafe {
+            AudioObjectGetPropertyDataSize(
+                kAudioObjectSystemObject as AudioObjectID,
+                NonNull::from(&list_addr),
+                0,
+                std::ptr::null(),
+                NonNull::from(&mut data_size),
+            )
+        };
+        if status != 0 || data_size == 0 {
+            return map;
+        }
+        let count = (data_size as usize) / size_of::<AudioObjectID>();
+        let mut ids = vec![0 as AudioObjectID; count];
+        let status = unsafe {
+            AudioObjectGetPropertyData(
+                kAudioObjectSystemObject as AudioObjectID,
+                NonNull::from(&list_addr),
+                0,
+                std::ptr::null(),
+                NonNull::from(&mut data_size),
+                NonNull::new(ids.as_mut_ptr().cast::<c_void>()).unwrap(),
+            )
+        };
+        if status != 0 {
+            return map;
+        }
+        for dev_id in ids {
+            let name_addr = AudioObjectPropertyAddress {
+                mSelector: PROP_DEVICE_NAME_CFSTR,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain,
+            };
+            let mut cf_name: CFStringRef = std::ptr::null();
+            let mut name_size = size_of::<CFStringRef>() as u32;
+            let name_ok = unsafe {
+                AudioObjectGetPropertyData(
+                    dev_id,
+                    NonNull::from(&name_addr),
+                    0,
+                    std::ptr::null(),
+                    NonNull::from(&mut name_size),
+                    NonNull::from(&mut cf_name).cast::<c_void>(),
+                )
+            };
+            if name_ok != 0 || cf_name.is_null() {
+                continue;
+            }
+            let name = unsafe { CFString::wrap_under_create_rule(cf_name) }.to_string();
+
+            let tran_addr = AudioObjectPropertyAddress {
+                mSelector: PROP_TRANSPORT_TYPE,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain,
+            };
+            let mut transport_raw: u32 = 0;
+            let mut tran_size = size_of::<u32>() as u32;
+            let tran_ok = unsafe {
+                AudioObjectGetPropertyData(
+                    dev_id,
+                    NonNull::from(&tran_addr),
+                    0,
+                    std::ptr::null(),
+                    NonNull::from(&mut tran_size),
+                    NonNull::from(&mut transport_raw).cast::<c_void>(),
+                )
+            };
+            let entry = if tran_ok == 0 {
+                classify_transport(transport_raw)
+            } else {
+                (InputTransportKind::Unknown, "unknown")
+            };
+            map.insert(name, entry);
+        }
+        map
+    }
+
+    fn enumerate_cpal_inputs() -> (Vec<(cpal::Device, CandidateInputDevice, &'static str)>, bool) {
+        let host = cpal::default_host();
+        let default_name = host
+            .default_input_device()
+            .and_then(|d| d.name().ok())
+            .unwrap_or_default();
+        let transports = query_coreaudio_transports();
+        let clamshell_closed = is_clamshell_closed();
+        let Ok(devices) = host.input_devices() else {
+            return (Vec::new(), clamshell_closed);
+        };
+        let list = devices
+            .filter_map(|dev| {
+                let name = dev.name().ok()?;
+                let (kind, label) = transports
+                    .get(&name)
+                    .copied()
+                    .unwrap_or((InputTransportKind::Unknown, "unknown"));
+                let candidate = CandidateInputDevice {
+                    is_default: name == default_name,
+                    name,
+                    transport: kind,
+                };
+                Some((dev, candidate, label))
+            })
+            .collect();
+        (list, clamshell_closed)
+    }
+
+    pub fn resolve_input_device(preferred: Option<&str>) -> Result<(cpal::Device, String), String> {
+        let (mut entries, clamshell_closed) = enumerate_cpal_inputs();
+        if entries.is_empty() {
+            let host = cpal::default_host();
+            let dev = host
+                .default_input_device()
+                .ok_or_else(|| "No audio input device available.".to_string())?;
+            let name = dev.name().unwrap_or_else(|_| "Default".to_string());
+            return Ok((dev, name));
+        }
+        let candidates: Vec<CandidateInputDevice> = entries.iter().map(|(_, c, _)| c.clone()).collect();
+        let idx = choose_best_input_device_index(&candidates, preferred, clamshell_closed)
+            .ok_or_else(|| "No audio input device available.".to_string())?;
+        let (dev, cand, _) = entries.swap_remove(idx);
+        Ok((dev, cand.name))
+    }
+
+    fn open_cpal_stream(
+        device: &cpal::Device,
+        err_prefix: &'static str,
+    ) -> Result<(cpal::Stream, u32, SampleConsumer), String> {
+        let supported = device
+            .default_input_config()
+            .map_err(|e| format!("Failed reading default mic config: {e}"))?;
+        let src_rate = supported.sample_rate().0;
+        let channels = supported.channels() as usize;
+        let sample_format = supported.sample_format();
+        let stream_config: cpal::StreamConfig = supported.into();
+        let (producer, consumer) = sample_ring(src_rate);
+
+        let err_fn = move |err| {
+            eprintln!("[{err_prefix}] stream error: {err}");
+        };
+        let stream = match sample_format {
+            cpal::SampleFormat::F32 => device.build_input_stream(
+                &stream_config,
+                move |data: &[f32], _| producer.push_interleaved_mono(data, channels),
+                err_fn,
+                None,
+            ),
+            cpal::SampleFormat::I16 => device.build_input_stream(
+                &stream_config,
+                move |data: &[i16], _| {
+                    let converted: Vec<f32> =
+                        data.iter().map(|&s| f32::from(s) / 32768.0).collect();
+                    producer.push_interleaved_mono(&converted, channels);
+                },
+                err_fn,
+                None,
+            ),
+            cpal::SampleFormat::U16 => device.build_input_stream(
+                &stream_config,
+                move |data: &[u16], _| {
+                    let converted: Vec<f32> = data
+                        .iter()
+                        .map(|&s| (f32::from(s) - 32768.0) / 32768.0)
+                        .collect();
+                    producer.push_interleaved_mono(&converted, channels);
+                },
+                err_fn,
+                None,
+            ),
+            _ => return Err("Unsupported microphone sample format".to_string()),
+        }
+        .map_err(|e| format!("Failed opening microphone stream: {e}"))?;
+
+        stream
+            .play()
+            .map_err(|e| format!("Failed starting microphone stream: {e}"))?;
+        Ok((stream, src_rate, consumer))
+    }
+
+    fn resolve_failover_device(excluded: &[String]) -> Option<(cpal::Device, String)> {
+        let (mut entries, clamshell_closed) = enumerate_cpal_inputs();
+        let candidates: Vec<CandidateInputDevice> = entries.iter().map(|(_, c, _)| c.clone()).collect();
+        let idx = choose_failover_input_device_index(&candidates, excluded, clamshell_closed)?;
+        let (dev, cand, _) = entries.swap_remove(idx);
+        Some((dev, cand.name))
+    }
 
     struct ActiveMicSession {
         stop: Arc<AtomicBool>,
@@ -391,22 +757,15 @@ mod macos_mic {
     }
 
     pub fn list_devices() -> Vec<AudioInputDeviceInfo> {
-        let host = cpal::default_host();
-        let default_name = host
-            .default_input_device()
-            .and_then(|d| d.name().ok())
-            .unwrap_or_default();
-        let Ok(devices) = host.input_devices() else {
-            return Vec::new();
-        };
-        devices
-            .filter_map(|dev| {
-                let name = dev.name().ok()?;
-                Some(AudioInputDeviceInfo {
-                    is_default: name == default_name,
-                    id: name.clone(),
-                    name,
-                })
+        let (entries, clamshell_closed) = enumerate_cpal_inputs();
+        entries
+            .into_iter()
+            .map(|(_, cand, label)| AudioInputDeviceInfo {
+                id: cand.name.clone(),
+                name: cand.name,
+                is_default: cand.is_default,
+                transport: label.to_string(),
+                clamshell_muted: clamshell_closed && cand.transport == InputTransportKind::BuiltIn,
             })
             .collect()
     }
@@ -417,26 +776,9 @@ mod macos_mic {
                 return Err("A microphone recording is already active.".to_string());
             }
         }
-        let host = cpal::default_host();
-        let device = if let Some(ref target) = device_name {
-            host.input_devices()
-                .map_err(|e| format!("Failed listing audio devices: {e}"))?
-                .find(|d| d.name().ok().as_deref() == Some(target.as_str()))
-                .or_else(|| host.default_input_device())
-        } else {
-            host.default_input_device()
-        }
-        .ok_or_else(|| "No audio input device available.".to_string())?;
+        let allow_failover = device_name.as_deref().map(str::trim).filter(|s| !s.is_empty()).is_none();
+        let (initial_device, initial_name) = resolve_input_device(device_name.as_deref())?;
 
-        let supported = device
-            .default_input_config()
-            .map_err(|e| format!("Failed reading default mic config: {e}"))?;
-        let src_rate = supported.sample_rate().0;
-        let channels = supported.channels() as usize;
-        let sample_format = supported.sample_format();
-        let stream_config: cpal::StreamConfig = supported.into();
-
-        let (producer, consumer) = sample_ring(src_rate);
         let stop = Arc::new(AtomicBool::new(false));
         let muted = Arc::new(AtomicBool::new(false));
         let rms_bits = Arc::new(AtomicU32::new(0));
@@ -454,52 +796,25 @@ mod macos_mic {
         let worker = thread::Builder::new()
             .name("lilka-mic-capture".into())
             .spawn(move || -> Result<MicCaptureSummary, String> {
-                let err_fn = |err| {
-                    eprintln!("[lilka-mic] stream error: {err}");
-                };
-                let stream = match sample_format {
-                    cpal::SampleFormat::F32 => device.build_input_stream(
-                        &stream_config,
-                        move |data: &[f32], _| producer.push_interleaved_mono(data, channels),
-                        err_fn,
-                        None,
-                    ),
-                    cpal::SampleFormat::I16 => device.build_input_stream(
-                        &stream_config,
-                        move |data: &[i16], _| {
-                            let converted: Vec<f32> =
-                                data.iter().map(|&s| f32::from(s) / 32768.0).collect();
-                            producer.push_interleaved_mono(&converted, channels);
-                        },
-                        err_fn,
-                        None,
-                    ),
-                    cpal::SampleFormat::U16 => device.build_input_stream(
-                        &stream_config,
-                        move |data: &[u16], _| {
-                            let converted: Vec<f32> = data
-                                .iter()
-                                .map(|&s| (f32::from(s) - 32768.0) / 32768.0)
-                                .collect();
-                            producer.push_interleaved_mono(&converted, channels);
-                        },
-                        err_fn,
-                        None,
-                    ),
-                    _ => return Err("Unsupported microphone sample format".to_string()),
-                }
-                .map_err(|e| format!("Failed opening microphone stream: {e}"))?;
-
-                if let Err(e) = stream.play() {
-                    let msg = format!("Failed starting microphone stream: {e}");
-                    let _ = ready_tx.send(Err(msg.clone()));
-                    return Err(msg);
-                }
+                let (initial_stream, mut src_rate, mut consumer) =
+                    match open_cpal_stream(&initial_device, "lilka-mic") {
+                        Ok(opened) => opened,
+                        Err(msg) => {
+                            let _ = ready_tx.send(Err(msg.clone()));
+                            return Err(msg);
+                        }
+                    };
+                let mut stream = Some(initial_stream);
                 let _ = ready_tx.send(Ok(()));
 
+                let mut active_name = initial_name;
+                let mut tried_names = vec![active_name.clone()];
+                let mut opened_at = Instant::now();
+                let mut failover_exhausted = false;
                 let mut collected_16k: Vec<f32> = Vec::with_capacity(TARGET_SAMPLE_RATE as usize * 15);
                 let mut raw_buf: Vec<f32> = Vec::with_capacity(4096);
                 let drain = |consumer: &SampleConsumer,
+                             src_rate: u32,
                              raw_buf: &mut Vec<f32>,
                              collected: &mut Vec<f32>| {
                     raw_buf.clear();
@@ -523,11 +838,48 @@ mod macos_mic {
                 };
 
                 while !stop_w.load(Ordering::Acquire) {
-                    drain(&consumer, &mut raw_buf, &mut collected_16k);
+                    drain(&consumer, src_rate, &mut raw_buf, &mut collected_16k);
+                    if allow_failover
+                        && !failover_exhausted
+                        && !muted_w.load(Ordering::Relaxed)
+                        && !nz_w.load(Ordering::Relaxed)
+                        && opened_at.elapsed() >= Duration::from_millis(SILENCE_FAILOVER_MS)
+                    {
+                        if let Some((next_dev, next_name)) = resolve_failover_device(&tried_names) {
+                            stream = None;
+                            match open_cpal_stream(&next_dev, "lilka-mic") {
+                                Ok((next_stream, next_rate, next_cons)) => {
+                                    eprintln!(
+                                        "[lilka-mic] digital silence on '{active_name}', switching to '{next_name}'"
+                                    );
+                                    stream = Some(next_stream);
+                                    src_rate = next_rate;
+                                    consumer = next_cons;
+                                    active_name = next_name.clone();
+                                    tried_names.push(next_name);
+                                    collected_16k.clear();
+                                    opened_at = Instant::now();
+                                }
+                                Err(_) => {
+                                    tried_names.push(next_name);
+                                    opened_at = Instant::now();
+                                    if let Ok(reopened) = open_cpal_stream(&initial_device, "lilka-mic") {
+                                        stream = Some(reopened.0);
+                                        src_rate = reopened.1;
+                                        consumer = reopened.2;
+                                    } else {
+                                        break;
+                                    }
+                                }
+                            }
+                        } else {
+                            failover_exhausted = true;
+                        }
+                    }
                     thread::sleep(Duration::from_millis(20));
                 }
                 drop(stream);
-                drain(&consumer, &mut raw_buf, &mut collected_16k);
+                drain(&consumer, src_rate, &mut raw_buf, &mut collected_16k);
 
                 write_pcm16_wav(&output_path, &collected_16k, TARGET_SAMPLE_RATE)?;
                 let duration_ms =
@@ -538,6 +890,7 @@ mod macos_mic {
                     sample_count: collected_16k.len(),
                     digital_silence: !nz_w.load(Ordering::Relaxed),
                     peak_rms: f32::from_bits(peak_w.load(Ordering::Relaxed)),
+                    device_name: active_name,
                 })
             })
             .map_err(|e| format!("Failed spawning mic capture thread: {e}"))?;
@@ -647,26 +1000,9 @@ mod macos_mic {
         std::fs::create_dir_all(&output_dir)
             .map_err(|e| format!("Failed creating VAD output dir: {e}"))?;
 
-        let host = cpal::default_host();
-        let device = if let Some(ref target) = device_name {
-            host.input_devices()
-                .map_err(|e| format!("Failed listing audio devices: {e}"))?
-                .find(|d| d.name().ok().as_deref() == Some(target.as_str()))
-                .or_else(|| host.default_input_device())
-        } else {
-            host.default_input_device()
-        }
-        .ok_or_else(|| "No audio input device available.".to_string())?;
+        let allow_failover = device_name.as_deref().map(str::trim).filter(|s| !s.is_empty()).is_none();
+        let (initial_device, initial_name) = resolve_input_device(device_name.as_deref())?;
 
-        let supported = device
-            .default_input_config()
-            .map_err(|e| format!("Failed reading default mic config: {e}"))?;
-        let src_rate = supported.sample_rate().0;
-        let channels = supported.channels() as usize;
-        let sample_format = supported.sample_format();
-        let stream_config: cpal::StreamConfig = supported.into();
-
-        let (producer, consumer) = sample_ring(src_rate);
         let stop = Arc::new(AtomicBool::new(false));
         let ducked = Arc::new(AtomicBool::new(false));
         let rms_bits = Arc::new(AtomicU32::new(0));
@@ -683,60 +1019,22 @@ mod macos_mic {
         let worker = thread::Builder::new()
             .name("lilka-mic-vad".into())
             .spawn(move || {
-                let err_fn = |err| {
-                    eprintln!("[lilka-mic-vad] stream error: {err}");
-                };
-                let stream_res = match sample_format {
-                    cpal::SampleFormat::F32 => device.build_input_stream(
-                        &stream_config,
-                        move |data: &[f32], _| producer.push_interleaved_mono(data, channels),
-                        err_fn,
-                        None,
-                    ),
-                    cpal::SampleFormat::I16 => device.build_input_stream(
-                        &stream_config,
-                        move |data: &[i16], _| {
-                            let converted: Vec<f32> =
-                                data.iter().map(|&s| f32::from(s) / 32768.0).collect();
-                            producer.push_interleaved_mono(&converted, channels);
-                        },
-                        err_fn,
-                        None,
-                    ),
-                    cpal::SampleFormat::U16 => device.build_input_stream(
-                        &stream_config,
-                        move |data: &[u16], _| {
-                            let converted: Vec<f32> = data
-                                .iter()
-                                .map(|&s| (f32::from(s) - 32768.0) / 32768.0)
-                                .collect();
-                            producer.push_interleaved_mono(&converted, channels);
-                        },
-                        err_fn,
-                        None,
-                    ),
-                    _ => {
-                        let _ =
-                            ready_tx.send(Err("Unsupported microphone sample format".to_string()));
-                        return;
-                    }
-                };
-
-                let stream = match stream_res {
-                    Ok(s) => s,
-                    Err(e) => {
-                        let _ = ready_tx
-                            .send(Err(format!("Failed opening VAD microphone stream: {e}")));
-                        return;
-                    }
-                };
-                if let Err(e) = stream.play() {
-                    let _ = ready_tx
-                        .send(Err(format!("Failed starting VAD microphone stream: {e}")));
-                    return;
-                }
+                let (initial_stream, mut src_rate, mut consumer) =
+                    match open_cpal_stream(&initial_device, "lilka-mic-vad") {
+                        Ok(opened) => opened,
+                        Err(msg) => {
+                            let _ = ready_tx.send(Err(msg));
+                            return;
+                        }
+                    };
+                let mut stream = Some(initial_stream);
                 let _ = ready_tx.send(Ok(()));
 
+                let mut active_name = initial_name;
+                let mut tried_names = vec![active_name.clone()];
+                let mut opened_at = Instant::now();
+                let mut failover_exhausted = false;
+                let mut non_zero_seen = false;
                 let mut vad = AdaptiveVadStateMachine::new(silence_ms, threshold_rms);
                 let mut raw_buf: Vec<f32> = Vec::with_capacity(4096);
                 let mut pending_16k: Vec<f32> = Vec::with_capacity(VAD_FRAME_SAMPLES * 4);
@@ -823,6 +1121,9 @@ mod macos_mic {
                     raw_buf.clear();
                     if consumer.drain_into(&mut raw_buf) > 0 {
                         let rms = compute_rms(&raw_buf);
+                        if rms > 1e-6 {
+                            non_zero_seen = true;
+                        }
                         rms_w.store(rms.to_bits(), Ordering::Relaxed);
                         let resampled = resample_mono(&raw_buf, src_rate, TARGET_SAMPLE_RATE);
                         pending_16k.extend_from_slice(&resampled);
@@ -838,6 +1139,44 @@ mod macos_mic {
                         }
                         if offset > 0 {
                             pending_16k.drain(0..offset);
+                        }
+                    }
+                    if allow_failover
+                        && !failover_exhausted
+                        && !non_zero_seen
+                        && opened_at.elapsed() >= Duration::from_millis(SILENCE_FAILOVER_MS)
+                    {
+                        if let Some((next_dev, next_name)) = resolve_failover_device(&tried_names) {
+                            stream = None;
+                            match open_cpal_stream(&next_dev, "lilka-mic-vad") {
+                                Ok((next_stream, next_rate, next_cons)) => {
+                                    eprintln!(
+                                        "[lilka-mic-vad] digital silence on '{active_name}', switching to '{next_name}'"
+                                    );
+                                    stream = Some(next_stream);
+                                    src_rate = next_rate;
+                                    consumer = next_cons;
+                                    active_name = next_name.clone();
+                                    tried_names.push(next_name);
+                                    pending_16k.clear();
+                                    opened_at = Instant::now();
+                                }
+                                Err(_) => {
+                                    tried_names.push(next_name);
+                                    opened_at = Instant::now();
+                                    if let Ok(reopened) =
+                                        open_cpal_stream(&initial_device, "lilka-mic-vad")
+                                    {
+                                        stream = Some(reopened.0);
+                                        src_rate = reopened.1;
+                                        consumer = reopened.2;
+                                    } else {
+                                        break;
+                                    }
+                                }
+                            }
+                        } else {
+                            failover_exhausted = true;
                         }
                     }
                     thread::sleep(Duration::from_millis(16));
@@ -1088,5 +1427,45 @@ mod tests {
         assert_eq!(encode_base64(b"fo"), "Zm8=");
         assert_eq!(encode_base64(b"foo"), "Zm9v");
         assert_eq!(encode_base64(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn clamshell_closed_skips_builtin_and_virtual_mics_for_usb_mic() {
+        let devices = vec![
+            CandidateInputDevice {
+                name: "Background Music".to_string(),
+                is_default: false,
+                transport: InputTransportKind::Virtual,
+            },
+            CandidateInputDevice {
+                name: "Microfone (MacBook Pro)".to_string(),
+                is_default: true,
+                transport: InputTransportKind::BuiltIn,
+            },
+            CandidateInputDevice {
+                name: "Logitech BRIO".to_string(),
+                is_default: false,
+                transport: InputTransportKind::ExternalPhysical,
+            },
+        ];
+
+        // Lid open -> respects macOS default (Built-in).
+        assert_eq!(choose_best_input_device_index(&devices, None, false), Some(1));
+        // Lid closed -> automatically skips hardware-disconnected built-in and virtual loopback, picks USB mic.
+        assert_eq!(choose_best_input_device_index(&devices, None, true), Some(2));
+        // Explicit preference is always respected.
+        assert_eq!(
+            choose_best_input_device_index(&devices, Some("Microfone (MacBook Pro)"), true),
+            Some(1)
+        );
+        // Runtime digital-silence failover skips silent virtual default and jumps straight to external physical mic.
+        assert_eq!(
+            choose_failover_input_device_index(
+                &devices,
+                &["Background Music".to_string()],
+                true
+            ),
+            Some(2)
+        );
     }
 }

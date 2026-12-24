@@ -37,6 +37,8 @@ export interface NativeAudioInputDevice {
   id: string;
   name: string;
   isDefault: boolean;
+  transport?: string;
+  clamshellMuted?: boolean;
 }
 
 export interface NativeMicCaptureSummary {
@@ -45,6 +47,7 @@ export interface NativeMicCaptureSummary {
   sampleCount: number;
   digitalSilence: boolean;
   peakRms: number;
+  deviceName?: string;
 }
 
 export interface NativeAudioProcessActivity {
@@ -104,6 +107,7 @@ export interface NativeProcessVisualsResponse {
     reason: string;
     file: string;
     cleanFile: string;
+    cropFile?: string | null;
     markIds: string[];
     event: string;
   }>;
