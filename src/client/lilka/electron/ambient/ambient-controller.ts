@@ -1013,6 +1013,24 @@ export class AmbientDesktopController {
       ['handoff_start', () => this.handoff.startSession().then(() => ({ ok: true }))],
       ['handoff_stop', () => this.handoff.stopSession().then(() => ({ ok: true }))],
       [
+        'hotkey_capture_start',
+        () => {
+          try {
+            this.addon?.stopHotkeyTap();
+          } catch {
+            // Ignore tap pause errors.
+          }
+          return { ok: true };
+        },
+      ],
+      [
+        'hotkey_capture_end',
+        async () => {
+          await this.syncHotkeyConfigFromServer();
+          return { ok: true };
+        },
+      ],
+      [
         'copy_text',
         () => {
           if (typeof data?.text === 'string') this.copyTextInMain(data.text);

@@ -44,11 +44,30 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding: 9px 12px;
   border-radius: 8px;
   background: var(--lk-bg-2);
   border: 1px solid var(--lk-border);
   font-size: 12.5px;
+}
+
+.hotkeyRowRecording {
+  border-color: var(--lk-accent);
+  background: color-mix(in oklab, var(--lk-accent) 8%, var(--lk-bg-2));
+}
+
+.hotkeyActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.hotkeyHint {
+  font-size: 11px;
+  color: var(--lk-err, #ff6961);
+  margin-top: 2px;
 }
 
 .kbd {
@@ -59,6 +78,11 @@
   background: var(--lk-bg-3);
   border: 1px solid var(--lk-border);
   color: var(--lk-fg);
+}
+
+.kbdRecording {
+  border-color: var(--lk-accent);
+  color: var(--lk-accent);
 }
 
 .listRow {

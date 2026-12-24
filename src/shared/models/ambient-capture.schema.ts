@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DEFAULT_HANDOFF_CONFIG, HandoffConfigSchema } from './handoff.schema';
+import { DEFAULT_HANDOFF_CONFIG, HandoffConfigPatchSchema, HandoffConfigSchema } from './handoff.schema';
 
 export const HotkeyBindingSchema = z.object({
   keyCode: z.number().int().min(0).max(255),
@@ -92,7 +92,34 @@ export const AmbientCaptureConfigSchema = z.object({
 });
 
 export type AmbientCaptureConfig = z.infer<typeof AmbientCaptureConfigSchema>;
-export type AmbientCaptureConfigPatch = z.input<typeof AmbientCaptureConfigSchema>;
+
+export const AmbientCaptureConfigPatchSchema = z.object({
+  enabled: z.boolean().optional(),
+  dictationHotkey: HotkeyBindingSchema.nullable().optional(),
+  dictationMode: DictationModeSchema.optional(),
+  rawDictationHotkey: HotkeyBindingSchema.nullable().optional(),
+  annotateHotkey: HotkeyBindingSchema.nullable().optional(),
+  meetingToggleHotkey: HotkeyBindingSchema.nullable().optional(),
+  pasteLastHotkey: HotkeyBindingSchema.nullable().optional(),
+  preferredMicDevice: z.string().trim().min(1).max(200).nullable().optional(),
+  preserveClipboard: z.boolean().optional(),
+  cleanupMode: CleanupModeSchema.optional(),
+  cleanupSkipUnderWords: z.number().int().min(0).max(50).optional(),
+  removeFillerWords: z.boolean().optional(),
+  vocabulary: z.array(VocabularyEntrySchema).max(500).optional(),
+  replacements: z.array(TextReplacementSchema).max(500).optional(),
+  dictationRetentionDays: z.number().int().min(1).max(90).optional(),
+  autoRunImageInput: z.boolean().optional(),
+  autoRunVideoInput: z.boolean().optional(),
+  copyPromptAfterAnnotate: z.boolean().optional(),
+  clipboardPromptTemplate: z.string().max(4000).nullable().optional(),
+  captureVideoRetentionDays: z.number().int().min(1).max(365).optional(),
+  meetingDetectionEnabled: z.boolean().optional(),
+  meetingAppPolicies: z.record(z.string(), MeetingPolicySchema).optional(),
+  lastMeetingProjectId: z.uuid().nullable().optional(),
+  handoff: HandoffConfigPatchSchema.optional(),
+});
+export type AmbientCaptureConfigPatch = z.infer<typeof AmbientCaptureConfigPatchSchema>;
 
 export const DEFAULT_AMBIENT_CAPTURE_CONFIG: AmbientCaptureConfig = AmbientCaptureConfigSchema.parse({});
 

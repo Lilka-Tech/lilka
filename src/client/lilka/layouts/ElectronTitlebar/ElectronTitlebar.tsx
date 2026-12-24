@@ -4,7 +4,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { RecordingsDropdown } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
+import { HandoffTitlebarMenu } from '@/client/lilka/features/ambient-capture/HandoffTitlebarMenu';
 import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
 import { harnessHasLeftSidebar, projectWorkspaceContextFromPath } from '@/client/lilka/features/projects/workspacePathContext';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -98,7 +98,7 @@ export function ElectronTitlebar({ projectTitle, projectId, leftPanel = 'none', 
       </nav>
 
       <nav className="lk-electron-titlebar__actions" aria-label={uiText('components.projects.2ae76d')}>
-        <RecordingsDropdown />
+        <HandoffTitlebarMenu />
         <Tooltip label={uiText('components.projects.2ae76d')}>
           <NavLink
             to="/projects"

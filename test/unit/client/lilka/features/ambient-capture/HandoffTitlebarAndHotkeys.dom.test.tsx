@@ -1,0 +1,254 @@
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { Window } from 'happy-dom';
+import { act, createElement } from 'react';
+import type { Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
+import { captureHotkeyFromKeyboardEvent } from '@/client/lilka/features/ambient-capture/macos-hotkey-capture';
+import { DEFAULT_AMBIENT_CAPTURE_CONFIG } from '@/shared/models/ambient-capture.schema';
+
+const triggeredActions: string[] = [];
+const savedConfigPatches: Array<Record<string, unknown>> = [];
+let mockLiveState: { mode: string; detail?: Record<string, unknown> } = { mode: 'idle' };
+
+const mockTrpc = {
+  useUtils: () => ({
+    ambientCaptureRouter: {
+      getConfig: { invalidate: async () => undefined },
+    },
+    handoffRouter: {
+      getConfig: { invalidate: async () => undefined },
+      previewTopology: { invalidate: async () => undefined },
+    },
+  }),
+  ambientCaptureRouter: {
+    getConfig: {
+      useQuery: () => ({ data: DEFAULT_AMBIENT_CAPTURE_CONFIG, isLoading: false, isError: false }),
+    },
+    updateConfig: {
+      useMutation: (opts?: { onSuccess?: () => void }) => ({
+        mutate: (patch: Record<string, unknown>) => {
+          savedConfigPatches.push(patch);
+          opts?.onSuccess?.();
+        },
+        isPending: false,
+      }),
+    },
+    listAudioInputs: {
+      useQuery: () => ({ data: [] }),
+    },
+    getCleanupCapabilities: {
+      useQuery: () => ({ data: { appleIntelligence: { available: false, code: 'unavailable' } } }),
+    },
+    getPermissions: {
+      useQuery: () => ({ data: { accessibility: true, screenRecording: true, systemAudioSupported: true }, refetch: async () => undefined }),
+    },
+    getGlobalModelSlots: {
+      useQuery: () => ({ data: {} }),
+    },
+    openSystemSettingsPane: {
+      useMutation: () => ({ mutate: () => undefined }),
+    },
+    setMeetingPolicy: {
+      useMutation: () => ({ mutate: () => undefined }),
+    },
+  },
+  handoffRouter: {
+    getConfig: { useQuery: () => ({ data: DEFAULT_AMBIENT_CAPTURE_CONFIG.handoff, isLoading: false }) },
+    previewTopology: { useQuery: () => ({ data: undefined }) },
+    updateConfig: { useMutation: () => ({ mutate: () => undefined }) },
+    probeDesktopControl: { useMutation: () => ({ mutate: () => undefined, isPending: false }) },
+  },
+  modelRouter: { queryModels: { useQuery: () => ({ data: [] }) } },
+  mcpRouter: { queryMcps: { useQuery: () => ({ data: [] }) } },
+};
+
+mock.module('@/client/lilka/service', () => ({ trpc: mockTrpc }));
+
+const mountedRoots: Array<{ root: Root; host: HTMLElement }> = [];
+let happyWindow: Window | null = null;
+
+beforeEach(() => {
+  triggeredActions.length = 0;
+  savedConfigPatches.length = 0;
+  mockLiveState = { mode: 'idle' };
+  happyWindow = new Window();
+  (happyWindow as unknown as { electronAPI?: unknown }).electronAPI = {
+    isElectron: true,
+    ambient: {
+      getState: async () => mockLiveState,
+      onFloatingState: () => () => undefined,
+      triggerAction: async (action: string) => {
+        triggeredActions.push(action);
+        return { ok: true };
+      },
+      syncConfig: async () => ({ ok: true }),
+    },
+  };
+  Object.assign(globalThis, {
+    window: happyWindow,
+    document: happyWindow.document,
+    navigator: happyWindow.navigator,
+    HTMLElement: happyWindow.HTMLElement,
+    Node: happyWindow.Node,
+    SVGElement: happyWindow.SVGElement,
+    KeyboardEvent: happyWindow.KeyboardEvent,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+});
+
+afterEach(async () => {
+  for (const { root, host } of mountedRoots.splice(0)) {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+  happyWindow?.happyDOM.abort();
+  happyWindow = null;
+});
+
+describe('captureHotkeyFromKeyboardEvent', () => {
+  it('captures macOS CGKeyCodes with modifiers, supports function keys, cancels on Escape, and rejects bare letter keys', () => {
+    expect(captureHotkeyFromKeyboardEvent({ code: 'Escape', key: 'Escape', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false })).toEqual({
+      status: 'cancel',
+    });
+
+    expect(captureHotkeyFromKeyboardEvent({ code: 'AltLeft', key: 'Alt', ctrlKey: false, altKey: true, shiftKey: false, metaKey: false })).toEqual({
+      status: 'pending',
+      preview: '⌥ …',
+    });
+
+    expect(captureHotkeyFromKeyboardEvent({ code: 'KeyK', key: 'k', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false })).toEqual({
+      status: 'invalid',
+      reason: 'require_modifier',
+    });
+
+    expect(captureHotkeyFromKeyboardEvent({ code: 'KeyK', key: 'k', ctrlKey: false, altKey: false, shiftKey: true, metaKey: true })).toEqual({
+      status: 'captured',
+      binding: {
+        keyCode: 0x28,
+        command: true,
+        option: false,
+        control: false,
+        shift: true,
+        displayLabel: '⇧⌘ K',
+      },
+    });
+
+    expect(captureHotkeyFromKeyboardEvent({ code: 'F8', key: 'F8', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false })).toEqual({
+      status: 'captured',
+      binding: {
+        keyCode: 0x64,
+        command: false,
+        option: false,
+        control: false,
+        shift: false,
+        displayLabel: 'F8',
+      },
+    });
+  });
+});
+
+describe('HandoffTitlebarMenu', () => {
+  it('opens a dropdown with Transcrição, Handoff, and Anotate and dispatches start/stop actions', async () => {
+    const [{ createRoot }, { HandoffTitlebarMenu }] = await Promise.all([
+      import('react-dom/client'),
+      import('@/client/lilka/features/ambient-capture/HandoffTitlebarMenu'),
+    ]);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    mountedRoots.push({ root, host });
+
+    await act(async () => root.render(createElement(MemoryRouter, null, createElement(HandoffTitlebarMenu))));
+
+    const trigger = host.querySelector<HTMLButtonElement>('[data-testid="titlebar-handoff-trigger"]');
+    expect(trigger).not.toBeNull();
+
+    await act(async () => trigger!.click());
+    const menu = document.body.querySelector('[data-testid="titlebar-handoff-menu"]');
+    expect(menu).not.toBeNull();
+
+    const transcribeItem = menu?.querySelector<HTMLButtonElement>('[data-testid="handoff-titlebar-item-transcribe"]');
+    const handoffItem = menu?.querySelector<HTMLButtonElement>('[data-testid="handoff-titlebar-item-handoff"]');
+    const annotateItem = menu?.querySelector<HTMLButtonElement>('[data-testid="handoff-titlebar-item-annotate"]');
+    expect(transcribeItem).not.toBeNull();
+    expect(handoffItem).not.toBeNull();
+    expect(annotateItem).not.toBeNull();
+
+    await act(async () => transcribeItem!.click());
+    expect(triggeredActions).toContain('dictation_start');
+
+    await act(async () => trigger!.click());
+    await act(async () => document.body.querySelector<HTMLButtonElement>('[data-testid="handoff-titlebar-item-handoff"]')!.click());
+    expect(triggeredActions).toContain('handoff_start');
+
+    await act(async () => trigger!.click());
+    await act(async () => document.body.querySelector<HTMLButtonElement>('[data-testid="handoff-titlebar-item-annotate"]')!.click());
+    expect(triggeredActions).toContain('annotate_start');
+  });
+});
+
+describe('AmbientCaptureSettingsSection custom shortcut recorder', () => {
+  it('enters capture mode when clicking Configurar, pauses native tap, saves pressed key combo, and resumes tap', async () => {
+    const [{ createRoot }, { AmbientCaptureSettingsSection }] = await Promise.all([
+      import('react-dom/client'),
+      import('@/client/lilka/features/ambient-capture/AmbientCaptureSettingsSection'),
+    ]);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    mountedRoots.push({ root, host });
+
+    await act(async () => root.render(createElement(MemoryRouter, null, createElement(AmbientCaptureSettingsSection))));
+
+    const voiceTab = [...host.querySelectorAll('button')].find((btn) => btn.textContent?.includes('Atalhos'));
+    expect(voiceTab).toBeDefined();
+    await act(async () => voiceTab!.click());
+
+    const configureBtn = host.querySelector<HTMLButtonElement>('[data-testid="hotkey-configure-handoff"]');
+    expect(configureBtn).not.toBeNull();
+    await act(async () => configureBtn!.click());
+
+    expect(triggeredActions).toContain('hotkey_capture_start');
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', key: 'k', metaKey: true, shiftKey: true, bubbles: true }));
+    });
+
+    expect(savedConfigPatches).toHaveLength(1);
+    expect(savedConfigPatches[0]).toMatchObject({
+      handoff: {
+        hotkey: {
+          keyCode: 0x28,
+          command: true,
+          option: false,
+          control: false,
+          shift: true,
+          displayLabel: '⇧⌘ K',
+        },
+      },
+    });
+    expect(triggeredActions).toContain('hotkey_capture_end');
+
+    // Rejecting bare key shows validation hint and stays in capture mode until Escape cancels cleanly
+    const dictationConfigureBtn = host.querySelector<HTMLButtonElement>('[data-testid="hotkey-configure-dictation"]');
+    expect(dictationConfigureBtn).not.toBeNull();
+    await act(async () => dictationConfigureBtn!.click());
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', key: 'k', bubbles: true }));
+    });
+    expect(savedConfigPatches).toHaveLength(1);
+    expect(host.querySelector('[data-testid="hotkey-cancel-dictation"]')).not.toBeNull();
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
+    });
+    expect(host.querySelector('[data-testid="hotkey-cancel-dictation"]')).toBeNull();
+
+    // Clearing a shortcut persists null cleanly
+    const clearAnnotateBtn = host.querySelector<HTMLButtonElement>('[data-testid="hotkey-clear-annotate"]');
+    expect(clearAnnotateBtn).not.toBeNull();
+    await act(async () => clearAnnotateBtn!.click());
+    expect(savedConfigPatches[1]).toEqual({ annotateHotkey: null });
+  });
+});

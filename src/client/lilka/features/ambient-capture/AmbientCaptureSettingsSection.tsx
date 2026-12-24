@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
@@ -14,9 +14,10 @@ import { projectsHubPath } from '@/client/lilka/features/settings/settings-navig
 import { t as uiText } from '@/client/lilka/i18n';
 import { getElectronAPI } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
-import type { AmbientCaptureConfig, AmbientCaptureConfigPatch, CleanupMode, DictationMode } from '@/shared/models/ambient-capture.schema';
+import type { AmbientCaptureConfig, AmbientCaptureConfigPatch, CleanupMode, DictationMode, HotkeyBinding } from '@/shared/models/ambient-capture.schema';
 import styles from './AmbientCaptureSettingsSection.module.css';
 import { HandoffSettingsPanel } from './HandoffSettingsPanel';
+import { captureHotkeyFromKeyboardEvent } from './macos-hotkey-capture';
 
 type PatchFn = (patch: Partial<AmbientCaptureConfigPatch>) => void;
 
@@ -300,23 +301,188 @@ function CleanupSettingsPanel({ cfg, onPatch }: { cfg: AmbientCaptureConfig; onP
   );
 }
 
-function hotkeyLabel(binding: { displayLabel?: string } | null | undefined, fallback: string): string {
-  return binding?.displayLabel ?? fallback;
+type HotkeyRowId = 'dictation' | 'handoff' | 'annotate' | 'meeting' | 'pasteLast';
+
+interface HotkeyRowSpec {
+  readonly id: HotkeyRowId;
+  readonly label: string;
+  readonly binding: HotkeyBinding | null;
+  readonly toPatch: (binding: HotkeyBinding | null) => Partial<AmbientCaptureConfigPatch>;
 }
 
-function formatHotkeyRows(cfg: AmbientCaptureConfig): Array<[string, string]> {
+function buildHotkeyRows(cfg: AmbientCaptureConfig): readonly HotkeyRowSpec[] {
   return [
-    ['Ditado', hotkeyLabel(cfg.dictationHotkey, '⌥ Space')],
-    ['Captura anotada', hotkeyLabel(cfg.annotateHotkey, '⌥⇧ A')],
-    ['Reunião', hotkeyLabel(cfg.meetingToggleHotkey, '⌥⇧ M')],
-    ['Colar último ditado', hotkeyLabel(cfg.pasteLastHotkey, '⌥⇧ V')],
-    [uiText('handoff.hotkey.label'), hotkeyLabel(cfg.handoff?.hotkey, '⌃ Space')],
+    {
+      id: 'dictation',
+      label: uiText('handoff.titlebar.transcribe'),
+      binding: cfg.dictationHotkey ?? null,
+      toPatch: (binding) => ({ dictationHotkey: binding }),
+    },
+    {
+      id: 'handoff',
+      label: uiText('handoff.hotkey.label'),
+      binding: cfg.handoff?.hotkey ?? null,
+      toPatch: (binding) => ({ handoff: { hotkey: binding } }),
+    },
+    {
+      id: 'annotate',
+      label: uiText('handoff.titlebar.annotate'),
+      binding: cfg.annotateHotkey ?? null,
+      toPatch: (binding) => ({ annotateHotkey: binding }),
+    },
+    {
+      id: 'meeting',
+      label: 'Reunião',
+      binding: cfg.meetingToggleHotkey ?? null,
+      toPatch: (binding) => ({ meetingToggleHotkey: binding }),
+    },
+    {
+      id: 'pasteLast',
+      label: 'Colar último ditado',
+      binding: cfg.pasteLastHotkey ?? null,
+      toPatch: (binding) => ({ pasteLastHotkey: binding }),
+    },
   ];
+}
+
+function useHotkeyRecorder(onCommit: (id: HotkeyRowId, binding: HotkeyBinding) => void) {
+  const [recordingId, setRecordingId] = useState<HotkeyRowId | null>(null);
+  const [preview, setPreview] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const onCommitRef = useRef(onCommit);
+  onCommitRef.current = onCommit;
+
+  useEffect(() => {
+    if (!recordingId) return;
+
+    const activeId = recordingId;
+    void getElectronAPI()?.ambient?.triggerAction('hotkey_capture_start');
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+
+      const outcome = captureHotkeyFromKeyboardEvent(event);
+      if (outcome.status === 'cancel') {
+        setRecordingId(null);
+        setPreview('');
+        setError(null);
+        return;
+      }
+      if (outcome.status === 'pending') {
+        setPreview(outcome.preview);
+        setError(null);
+        return;
+      }
+      if (outcome.status === 'invalid') {
+        setPreview('');
+        setError(uiText('handoff.hotkey.requireModifier'));
+        return;
+      }
+
+      setRecordingId(null);
+      setPreview('');
+      setError(null);
+      onCommitRef.current(activeId, outcome.binding);
+    };
+
+    const handleKeyUp = (event: KeyboardEvent) => {
+      if (!event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+        setPreview('');
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('keyup', handleKeyUp, true);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, true);
+      window.removeEventListener('keyup', handleKeyUp, true);
+      void getElectronAPI()?.ambient?.triggerAction('hotkey_capture_end');
+    };
+  }, [recordingId]);
+
+  const startRecording = (id: HotkeyRowId) => {
+    setRecordingId(id);
+    setPreview('');
+    setError(null);
+  };
+
+  const cancelRecording = () => {
+    setRecordingId(null);
+    setPreview('');
+    setError(null);
+  };
+
+  return { recordingId, preview, error, startRecording, cancelRecording };
+}
+
+function HotkeyRecorderRow({
+  row,
+  isRecording,
+  preview,
+  error,
+  onStart,
+  onCancel,
+  onClear,
+}: {
+  row: HotkeyRowSpec;
+  isRecording: boolean;
+  preview: string;
+  error: string | null;
+  onStart: (id: HotkeyRowId) => void;
+  onCancel: () => void;
+  onClear: (row: HotkeyRowSpec) => void;
+}) {
+  const badgeLabel = isRecording ? preview || uiText('handoff.hotkey.recording') : (row.binding?.displayLabel ?? uiText('handoff.hotkey.unset'));
+
+  return (
+    <div data-testid={`hotkey-row-${row.id}`} className={isRecording ? `${styles.hotkeyRow} ${styles.hotkeyRowRecording}` : styles.hotkeyRow}>
+      <div>
+        <span>{row.label}</span>
+        {isRecording && error ? <div className={styles.hotkeyHint}>{error}</div> : null}
+      </div>
+      <div className={styles.hotkeyActions}>
+        <span data-testid={`hotkey-badge-${row.id}`} className={isRecording ? `${styles.kbd} ${styles.kbdRecording}` : styles.kbd}>
+          {badgeLabel}
+        </span>
+        {isRecording ? (
+          <Button size="sm" variant="ghost" data-testid={`hotkey-cancel-${row.id}`} onClick={onCancel}>
+            {uiText('handoff.hotkey.cancel')}
+          </Button>
+        ) : (
+          <>
+            <Button
+              size="sm"
+              variant="default"
+              data-testid={`hotkey-configure-${row.id}`}
+              onClick={(event) => {
+                event.currentTarget.blur();
+                onStart(row.id);
+              }}
+            >
+              {uiText('handoff.hotkey.configure')}
+            </Button>
+            {row.binding ? (
+              <Button size="sm" variant="ghost" data-testid={`hotkey-clear-${row.id}`} onClick={() => onClear(row)}>
+                {uiText('handoff.hotkey.clear')}
+              </Button>
+            ) : null}
+          </>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function HotkeysAndDictationPanel({ cfg, onPatch }: { cfg: AmbientCaptureConfig; onPatch: PatchFn }) {
   const audioInputs = trpc.ambientCaptureRouter.listAudioInputs.useQuery().data ?? [];
-  const hotkeys = formatHotkeyRows(cfg);
+  const rows = buildHotkeyRows(cfg);
+  const recorder = useHotkeyRecorder((id, binding) => {
+    const match = rows.find((item) => item.id === id);
+    if (match) onPatch(match.toPatch(binding));
+  });
+
   return (
     <Panel radius={12} elevated padding={16}>
       <Stack gap={12}>
@@ -342,11 +508,17 @@ function HotkeysAndDictationPanel({ cfg, onPatch }: { cfg: AmbientCaptureConfig;
         </Grid>
         <Toggle on={cfg.preserveClipboard} onChange={(checked) => onPatch({ preserveClipboard: checked })} label="Preservar área de transferência ao colar" />
         <Stack gap={6}>
-          {hotkeys.map(([label, shortcut]) => (
-            <div key={label} className={styles.hotkeyRow}>
-              <span>{label}</span>
-              <span className={styles.kbd}>{shortcut}</span>
-            </div>
+          {rows.map((row) => (
+            <HotkeyRecorderRow
+              key={row.id}
+              row={row}
+              isRecording={recorder.recordingId === row.id}
+              preview={recorder.preview}
+              error={recorder.error}
+              onStart={recorder.startRecording}
+              onCancel={recorder.cancelRecording}
+              onClear={(target) => onPatch(target.toPatch(null))}
+            />
           ))}
         </Stack>
       </Stack>
@@ -459,7 +631,7 @@ const SETTINGS_GROUP_TABS: readonly {
   readonly label: string;
 }[] = [
   { id: 'handoff', label: 'Handoff' },
-  { id: 'voice', label: 'Ditado & Voz' },
+  { id: 'voice', label: 'Atalhos & Voz' },
   { id: 'captures', label: 'Capturas & Reuniões' },
   { id: 'system', label: 'Sistema' },
 ];
@@ -479,7 +651,6 @@ function SettingsGroupBody({ activeTab, cfg, onPatch }: { activeTab: SettingsGro
     <Stack gap={16}>
       <PermissionsPanel />
       <GlobalModelsPanel />
-      <HotkeysAndDictationPanel cfg={cfg} onPatch={onPatch} />
     </Stack>
   );
 }
@@ -490,7 +661,7 @@ export function AmbientCaptureSettingsSection() {
   const configQuery = trpc.ambientCaptureRouter.getConfig.useQuery();
   const updateConfig = trpc.ambientCaptureRouter.updateConfig.useMutation({
     onSuccess: async () => {
-      await utils.ambientCaptureRouter.getConfig.invalidate();
+      await Promise.all([utils.ambientCaptureRouter.getConfig.invalidate(), utils.handoffRouter.getConfig.invalidate()]);
       void getElectronAPI()?.ambient?.syncConfig?.();
     },
   });

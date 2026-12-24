@@ -4,6 +4,7 @@ import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import {
+  HandoffConfigPatchSchema,
   HandoffConfigSchema,
   HandoffOutputModeSchema,
   HandoffPlaybookInputSchema,
@@ -17,7 +18,7 @@ import { HandoffSessionService } from '../../application/services/handoff-sessio
 import type { HandoffSessionEntity } from '../../domain/entities/handoff-session.entity';
 import { HandoffRepository } from '../../domain/repositories/handoff.repository';
 
-const UpdateHandoffConfigInputSchema = HandoffConfigSchema.partial();
+const UpdateHandoffConfigInputSchema = HandoffConfigPatchSchema;
 
 const DesktopHealthProbeOutputSchema = z.object({
   ok: z.boolean(),

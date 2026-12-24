@@ -2024,7 +2024,6 @@ function ActiveChatPaneWithChanges({
           acpConversationId={conversation.id}
           onAcpRefresh={acpWarm.refresh}
           onAcpDiscoveryUpdate={acpWarm.patchDiscovery}
-          nativeAudioInput={!acpProvider && Boolean(selectedAssistant?.model?.inputModalities?.includes('audio'))}
           contextWindow={{
             conversationId: conversation.id,
             usage: resolveChatContextUsage({ messages, streaming, checkpoints: contextCheckpoints }),
@@ -2149,7 +2148,6 @@ export function EmptyState({
       onAcpOptionsPersist={(options) => setDraftAcpState({ agentId: selectedAgent, options })}
       onAcpRefresh={acpWarm.refresh}
       onAcpDiscoveryUpdate={acpWarm.patchDiscovery}
-      nativeAudioInput={!acpProvider && Boolean(resolvedAgent?.model?.inputModalities?.includes('audio'))}
       projectId={projectScope?.projectId ?? null}
       workspaceControl={workspaceControl}
       contextWindow={{

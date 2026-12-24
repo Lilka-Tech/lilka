@@ -3,7 +3,12 @@ import { TRPCError } from '@trpc/server';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
-import { AmbientCaptureConfigSchema, MeetingAudioScopeSchema, MeetingPolicySchema } from '@/shared/models/ambient-capture.schema';
+import {
+  AmbientCaptureConfigPatchSchema,
+  AmbientCaptureConfigSchema,
+  MeetingAudioScopeSchema,
+  MeetingPolicySchema,
+} from '@/shared/models/ambient-capture.schema';
 import { AmbientSearchService } from '../../application/services/ambient-search.service';
 import { AmbientSettingsService } from '../../application/services/ambient-settings.service';
 import { AnnotatedCaptureService } from '../../application/services/annotated-capture.service';
@@ -105,7 +110,7 @@ const MeetingStatusSchema = z.object({
   activeOffer: MeetingOfferSchema.nullable(),
 });
 
-const UpdateConfigInput = AmbientCaptureConfigSchema.partial();
+const UpdateConfigInput = AmbientCaptureConfigPatchSchema;
 
 const OpenSettingsPaneInput = z.object({
   kind: z.enum(['accessibility', 'screen_recording', 'microphone', 'system_audio']),

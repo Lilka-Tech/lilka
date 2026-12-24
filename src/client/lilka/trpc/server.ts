@@ -20,14 +20,14 @@ import { ConversationProcessingRunSchema } from "@/server/shared/types/conversat
 import { CreateAgencySchema } from "../../../server/lilka/agencies/inbound/routers/../../domain/dtos/agency.dto";
 import { AgentListResponseSchema, AgentResponseSchema, CopyAgentToProjectSchema, CreateAgentSchema, DeleteAgentSchema, QueryAgentByIdSchema, QueryAgentsByIdsSchema, QueryAgentsByProjectSchema, SpecializedAgentPreflightInputSchema, SpecializedAgentPreflightResultSchema, UpdateAgentSchema } from "../../../server/lilka/agents/inbound/routers/../dtos/agent.dto";
 import { RuntimeInspectionSchema } from "../../../server/lilka/agents/inbound/routers/../../application/services/agent-runtime-inspection.service";
-import { AmbientCaptureConfigSchema, MeetingAudioScopeSchema, MeetingPolicySchema } from "@/shared/models/ambient-capture.schema";
+import { AmbientCaptureConfigPatchSchema, AmbientCaptureConfigSchema, MeetingAudioScopeSchema, MeetingPolicySchema } from "@/shared/models/ambient-capture.schema";
 import { AppearanceBackgroundIdInputSchema, AppearanceBackgroundListResponseSchema, AppearanceBackgroundResponseSchema } from "../../../server/lilka/backgrounds/inbound/routers/../dtos/appearance-background.dto";
 import { CommandListResponseSchema, CommandResponseSchema, CopyCommandToProjectSchema, CreateCommandSchema, DeleteCommandSchema, QueryCommandByIdSchema, QueryCommandsSchema, UpdateCommandSchema } from "../../../server/lilka/commands/inbound/routers/../dtos/command.dto";
 import { ConversationCheckpointPageSchema, ConversationCheckpointRangeSchema, ConversationListResponseSchema, ConversationResponseSchema, CreateConversationSchema, CreateSideChatSchema, DeleteConversationResponseSchema, DeleteConversationSchema, ImportConversationMarkdownSchema, QueryConversationByIdSchema, QueryConversationCheckpointPageSchema, QueryConversationCheckpointRangeSchema, QueryConversationsSchema, QuerySideChildrenSchema, SetSideChatHistoryAccessSchema, TakeOverSubagentSchema, UpdateConversationSchema } from "../../../server/lilka/conversations/inbound/routers/../dtos/conversation.dto";
 import { CopyPathSchema, CreateDirectorySchema, DeleteDirectorySchema, DeleteFileSchema, DiffFilesSchema, DirectoryListingResponseSchema, FilesystemListResponseSchema, FilesystemResponseSchema, GetFileStatSchema, ListDirectorySchema, MovePathSchema, ReadFileSchema, SearchFilesSchema, WriteFileBinarySchema, WriteFileSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
 import { ApplyFreeApiKeyResponseSchema, ApplyFreeApiKeySchema, FreeSetupDescriptionSchema } from "../../../server/lilka/free-setup/inbound/routers/../dtos/free-setup.dto";
 import { ClearGoalResponseSchema, ClearGoalSchema, GoalListResponseSchema, GoalResponseSchema, ListGoalsSchema, QueryGoalSchema, UpdateGoalStatusSchema } from "../../../server/lilka/goals/inbound/routers/../dtos/goal.dto";
-import { HandoffConfigSchema, HandoffOutputModeSchema, HandoffPlaybookInputSchema, HandoffPlaybookStepSchema, HandoffSessionStatusSchema, HandoffTopologySummarySchema } from "@/shared/models/handoff.schema";
+import { HandoffConfigPatchSchema, HandoffConfigSchema, HandoffOutputModeSchema, HandoffPlaybookInputSchema, HandoffPlaybookStepSchema, HandoffSessionStatusSchema, HandoffTopologySummarySchema } from "@/shared/models/handoff.schema";
 import { AppendHarnessEventInputSchema, AppendHarnessEventResponseSchema, ApplyProjectSnapshotInputSchema, BuildProjectSnapshotInputSchema, CloneProjectGitOriginsInputSchema, CloneProjectGitOriginsResultSchema, DeleteProjectResponseSchema, EnsureHarnessSharingResponseSchema, GetProjectSyncStateInputSchema, HarnessStatusResponseSchema, ImportRemoteProjectsInputSchema, InitializeHarnessInputSchema, InitializeHarnessResponseSchema, LinkProjectToRemoteInputSchema, MutationAddConversationInput, MutationCreateProjectInput, MutationDeleteProjectInput, MutationLinkAgencyInput, MutationLinkAgentInput, MutationRemoveConversationInput, MutationUnlinkAgencyInput, MutationUnlinkAgentInput, MutationUpdateProjectInput, ProjectDetailResponseSchema, ProjectFolderCandidatesResponseSchema, ProjectGitOriginsResponseSchema, ProjectListResponseSchema, ProjectSyncStateResponseSchema, ProjectSystemOneConnectionResultSchema, QueryProjectByIdInput, ReconcileHarnessInputSchema, SetHarnessRepositoryInputSchema, SetHarnessRepositoryResponseSchema, SetHarnessSharingInputSchema, SetHarnessSharingResponseSchema, SyncProjectGitOriginsInputSchema, TestProjectSystemOneConnectionSchema, UpdateProjectGitOriginsInputSchema } from "@/server/lilka/projects/inbound/dtos/project.dto";
 import { HarnessReconciliationResultSchema } from "@/server/shared/schemas/harness-git.schema";
 import { OnboardingAnswerSchema } from "@/server/lilka/harness/application/services/onboarding-interview.service";
@@ -267,7 +267,7 @@ const appRouter = t.router({
       .output(AmbientCaptureConfigSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateConfig: publicProcedure
-      .input(AmbientCaptureConfigSchema.partial())
+      .input(AmbientCaptureConfigPatchSchema)
       .output(AmbientCaptureConfigSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     getPermissions: publicProcedure
@@ -880,7 +880,7 @@ const appRouter = t.router({
       .output(HandoffConfigSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateConfig: publicProcedure
-      .input(HandoffConfigSchema.partial())
+      .input(HandoffConfigPatchSchema)
       .output(HandoffConfigSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     previewTopology: publicProcedure

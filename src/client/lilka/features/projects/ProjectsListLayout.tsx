@@ -92,7 +92,6 @@ function ProjectsSidebar({ view, onSelectView }: { view: ProjectsView; onSelectV
       <nav className={styles.sidebarNav} aria-label={uiText('components.projects.2ae76d')}>
         <SidebarItem icon="Chat" label={uiText('home.title')} onClick={() => onSelectView('home')} active={view === 'home'} />
         <SidebarItem icon="FolderOpen" label={uiText('components.projects.2ae76d')} onClick={() => onSelectView('projects')} active={view === 'projects'} />
-        <SidebarItem icon="Zap" label={uiText('ambient.nav.captures')} onClick={() => onSelectView('captures')} active={view === 'captures'} />
         <SidebarItem
           icon="Bell"
           label={uiText('inbox.notifications.e9c967')}

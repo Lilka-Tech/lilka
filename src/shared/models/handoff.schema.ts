@@ -16,6 +16,8 @@ export type HandoffConfirmationPolicy = z.infer<typeof HandoffConfirmationPolicy
 export const HandoffSlotBindingSchema = z.string().trim().min(1).max(200).default('default');
 export type HandoffSlotBinding = z.infer<typeof HandoffSlotBindingSchema>;
 
+const HandoffSlotValueSchema = z.string().trim().min(1).max(200);
+
 export const HandoffSlotsConfigSchema = z.object({
   llm: HandoffSlotBindingSchema.default('default'),
   image: HandoffSlotBindingSchema.default('default'),
@@ -25,6 +27,15 @@ export const HandoffSlotsConfigSchema = z.object({
   live: HandoffSlotBindingSchema.default('default'),
 });
 export type HandoffSlotsConfig = z.infer<typeof HandoffSlotsConfigSchema>;
+
+export const HandoffSlotsPatchSchema = z.object({
+  llm: HandoffSlotValueSchema.optional(),
+  image: HandoffSlotValueSchema.optional(),
+  decisions: HandoffSlotValueSchema.optional(),
+  voiceStt: HandoffSlotValueSchema.optional(),
+  voiceTts: HandoffSlotValueSchema.optional(),
+  live: HandoffSlotValueSchema.optional(),
+});
 
 export const HandoffHotkeyBindingSchema = z.object({
   keyCode: z.number().int().min(0).max(255),
@@ -76,7 +87,23 @@ export const HandoffConfigSchema = z.object({
   sessionRetentionDays: z.number().int().min(1).max(90).default(14),
 });
 export type HandoffConfig = z.infer<typeof HandoffConfigSchema>;
-export type HandoffConfigPatch = z.input<typeof HandoffConfigSchema>;
+
+export const HandoffConfigPatchSchema = z.object({
+  enabled: z.boolean().optional(),
+  hotkey: HandoffHotkeyBindingSchema.nullable().optional(),
+  voiceInputMode: HandoffVoiceInputModeSchema.optional(),
+  outputMode: HandoffOutputModeSchema.optional(),
+  confirmationPolicy: HandoffConfirmationPolicySchema.optional(),
+  protectedBundleIds: z.array(z.string().trim().min(1).max(200)).max(100).optional(),
+  mcpServerId: z.uuid().nullable().optional(),
+  mcpCommandOverride: z.string().trim().min(1).max(300).nullable().optional(),
+  slots: HandoffSlotsPatchSchema.optional(),
+  maxBatchActions: z.number().int().min(1).max(6).optional(),
+  maxStepsPerTurn: z.number().int().min(1).max(30).optional(),
+  vadSilenceMs: z.number().int().min(200).max(2000).optional(),
+  sessionRetentionDays: z.number().int().min(1).max(90).optional(),
+});
+export type HandoffConfigPatch = z.infer<typeof HandoffConfigPatchSchema>;
 
 export const DEFAULT_HANDOFF_CONFIG: HandoffConfig = HandoffConfigSchema.parse({});
 
