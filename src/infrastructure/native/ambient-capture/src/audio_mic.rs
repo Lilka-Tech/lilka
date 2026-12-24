@@ -391,7 +391,9 @@ pub fn compute_rms(samples: &[f32]) -> f32 {
     (sum / samples.len() as f64).sqrt().clamp(0.0, 1.0) as f32
 }
 
-/// Linear mono resampler from `src_rate` to `dst_rate`.
+/// Anti-aliased box-averaging mono resampler from `src_rate` to `dst_rate`.
+/// When downsampling (e.g. 48 kHz -> 16 kHz), integrates exact sample coverage over each output
+/// window instead of point-sampling so voice harmonics stay clean without aliasing or clicks.
 pub fn resample_mono(input: &[f32], src_rate: u32, dst_rate: u32) -> Vec<f32> {
     if input.is_empty() || src_rate == 0 || dst_rate == 0 {
         return Vec::new();
@@ -402,13 +404,64 @@ pub fn resample_mono(input: &[f32], src_rate: u32, dst_rate: u32) -> Vec<f32> {
     let ratio = f64::from(src_rate) / f64::from(dst_rate);
     let out_len = ((input.len() as f64) / ratio).floor() as usize;
     let mut out = Vec::with_capacity(out_len);
-    for idx in 0..out_len {
-        let pos = idx as f64 * ratio;
-        let i0 = (pos.floor() as usize).min(input.len() - 1);
-        let i1 = (i0 + 1).min(input.len() - 1);
-        let frac = (pos - i0 as f64) as f32;
-        out.push(input[i0] * (1.0 - frac) + input[i1] * frac);
+    if ratio > 1.0 {
+        let len_f = input.len() as f64;
+        for idx in 0..out_len {
+            let start = idx as f64 * ratio;
+            let end = ((idx + 1) as f64 * ratio).min(len_f);
+            let i0 = (start.floor() as usize).min(input.len() - 1);
+            let i1 = (end.ceil() as usize).max(i0 + 1).min(input.len());
+            let mut sum = 0.0f64;
+            let mut weight_sum = 0.0f64;
+            for (i, &sample) in input[i0..i1].iter().enumerate() {
+                let s = (i0 + i) as f64;
+                let w = ((s + 1.0).min(end) - s.max(start)).max(0.0);
+                sum += f64::from(sample) * w;
+                weight_sum += w;
+            }
+            out.push(if weight_sum > 0.0 {
+                (sum / weight_sum) as f32
+            } else {
+                0.0
+            });
+        }
+    } else {
+        for idx in 0..out_len {
+            let pos = idx as f64 * ratio;
+            let i0 = (pos.floor() as usize).min(input.len() - 1);
+            let i1 = (i0 + 1).min(input.len() - 1);
+            let frac = (pos - i0 as f64) as f32;
+            out.push(input[i0] * (1.0 - frac) + input[i1] * frac);
+        }
     }
+    out
+}
+
+fn gcd_u32(mut a: u32, mut b: u32) -> u32 {
+    while b != 0 {
+        let r = a % b;
+        a = b;
+        b = r;
+    }
+    a.max(1)
+}
+
+/// Resamples complete exact rate blocks from `pending_raw`, keeping fractional remainder samples
+/// for the next callback so streaming decimation never drops samples or introduces clicks.
+pub fn drain_resampled_blocks(pending_raw: &mut Vec<f32>, src_rate: u32, dst_rate: u32) -> Vec<f32> {
+    if pending_raw.is_empty() || src_rate == 0 || dst_rate == 0 {
+        return Vec::new();
+    }
+    if src_rate == dst_rate {
+        return std::mem::take(pending_raw);
+    }
+    let block_in = (src_rate / gcd_u32(src_rate, dst_rate)) as usize;
+    let usable = (pending_raw.len() / block_in) * block_in;
+    if usable == 0 {
+        return Vec::new();
+    }
+    let out = resample_mono(&pending_raw[..usable], src_rate, dst_rate);
+    pending_raw.drain(..usable);
     out
 }
 
@@ -811,10 +864,9 @@ pub(crate) mod macos_mic {
                 let mut tried_names = vec![active_name.clone()];
                 let mut opened_at = Instant::now();
                 let mut failover_exhausted = false;
-                let mut collected_16k: Vec<f32> = Vec::with_capacity(TARGET_SAMPLE_RATE as usize * 15);
+                let mut collected_raw: Vec<f32> = Vec::with_capacity(src_rate as usize * 15);
                 let mut raw_buf: Vec<f32> = Vec::with_capacity(4096);
                 let drain = |consumer: &SampleConsumer,
-                             src_rate: u32,
                              raw_buf: &mut Vec<f32>,
                              collected: &mut Vec<f32>| {
                     raw_buf.clear();
@@ -833,12 +885,11 @@ pub(crate) mod macos_mic {
                     if rms > 1e-6 {
                         nz_w.store(true, Ordering::Relaxed);
                     }
-                    let resampled = resample_mono(raw_buf, src_rate, TARGET_SAMPLE_RATE);
-                    collected.extend_from_slice(&resampled);
+                    collected.extend_from_slice(raw_buf);
                 };
 
                 while !stop_w.load(Ordering::Acquire) {
-                    drain(&consumer, src_rate, &mut raw_buf, &mut collected_16k);
+                    drain(&consumer, &mut raw_buf, &mut collected_raw);
                     if allow_failover
                         && !failover_exhausted
                         && !muted_w.load(Ordering::Relaxed)
@@ -857,7 +908,7 @@ pub(crate) mod macos_mic {
                                     consumer = next_cons;
                                     active_name = next_name.clone();
                                     tried_names.push(next_name);
-                                    collected_16k.clear();
+                                    collected_raw.clear();
                                     opened_at = Instant::now();
                                 }
                                 Err(_) => {
@@ -879,8 +930,10 @@ pub(crate) mod macos_mic {
                     thread::sleep(Duration::from_millis(20));
                 }
                 drop(stream);
-                drain(&consumer, src_rate, &mut raw_buf, &mut collected_16k);
+                drain(&consumer, &mut raw_buf, &mut collected_raw);
 
+                // Resample once across the entire continuous buffer (zero chunk-boundary drops/clicks).
+                let collected_16k = resample_mono(&collected_raw, src_rate, TARGET_SAMPLE_RATE);
                 write_pcm16_wav(&output_path, &collected_16k, TARGET_SAMPLE_RATE)?;
                 let duration_ms =
                     (collected_16k.len() as u64 * 1000) / u64::from(TARGET_SAMPLE_RATE);
@@ -1037,6 +1090,7 @@ pub(crate) mod macos_mic {
                 let mut non_zero_seen = false;
                 let mut vad = AdaptiveVadStateMachine::new(silence_ms, threshold_rms);
                 let mut raw_buf: Vec<f32> = Vec::with_capacity(4096);
+                let mut pending_raw: Vec<f32> = Vec::with_capacity(4096);
                 let mut pending_16k: Vec<f32> = Vec::with_capacity(VAD_FRAME_SAMPLES * 4);
                 let mut utterance_id: u64 = 0;
 
@@ -1125,7 +1179,9 @@ pub(crate) mod macos_mic {
                             non_zero_seen = true;
                         }
                         rms_w.store(rms.to_bits(), Ordering::Relaxed);
-                        let resampled = resample_mono(&raw_buf, src_rate, TARGET_SAMPLE_RATE);
+                        pending_raw.extend_from_slice(&raw_buf);
+                        let resampled =
+                            drain_resampled_blocks(&mut pending_raw, src_rate, TARGET_SAMPLE_RATE);
                         pending_16k.extend_from_slice(&resampled);
 
                         let mut offset = 0;
@@ -1158,6 +1214,7 @@ pub(crate) mod macos_mic {
                                     consumer = next_cons;
                                     active_name = next_name.clone();
                                     tried_names.push(next_name);
+                                    pending_raw.clear();
                                     pending_16k.clear();
                                     opened_at = Instant::now();
                                 }
@@ -1467,5 +1524,19 @@ mod tests {
             ),
             Some(2)
         );
+    }
+
+    #[test]
+    fn streaming_block_resampler_preserves_exact_sample_count_across_512_frame_chunks() {
+        // 3 chunks of 512 frames at 48 kHz = 1536 input frames -> exactly 512 output frames at 16 kHz.
+        let mut pending = Vec::new();
+        let mut out = Vec::new();
+        for _ in 0..3 {
+            pending.extend(std::iter::repeat_n(0.25f32, 512));
+            out.extend(drain_resampled_blocks(&mut pending, 48_000, 16_000));
+        }
+        assert!(pending.is_empty());
+        assert_eq!(out.len(), 512);
+        assert!(out.iter().all(|&s| (s - 0.25).abs() < 1e-5));
     }
 }

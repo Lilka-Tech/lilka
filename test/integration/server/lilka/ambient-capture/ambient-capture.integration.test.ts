@@ -131,6 +131,30 @@ describe('AmbientCapture services integration', () => {
     expect(result.entry.rawText).toBe('ãh, abre o liuca agora');
     expect(result.entry.processedText).toBe('abre o Lilka agora');
     expect(savedDictations).toHaveLength(1);
+
+    // Empty / no-speech transcript must clean up audio without polluting dictation history.
+    const silentTranscription = {
+      transcribeAudio: async () => ({
+        sourcePath: '',
+        model: 'cohere_transcribe_2',
+        language: 'pt',
+        transcript: '   ',
+        segments: [],
+        durationSeconds: 1,
+      }),
+    } as unknown as TranscriptionService;
+    const silentOrchestrator = new DictationOrchestratorService(repo, settings, silentTranscription, cleanup, factory, events);
+    const silentWav = join(tempRoot, 'silent-dictation.wav');
+    await writeFile(silentWav, Buffer.from('RIFF0000WAVE'));
+    const silentResult = await silentOrchestrator.processDictationAudio({
+      audioPath: silentWav,
+      durationMs: 1000,
+      autoPaste: false,
+      deleteAudioAfter: true,
+    });
+    expect(existsSync(silentWav)).toBe(false);
+    expect(silentResult.entry.processedText).toBe('');
+    expect(savedDictations).toHaveLength(1);
   });
 
   it('AnnotatedCaptureService writes to ~/.agents/captures, generates Hex prompt with marks, and moves bundle to project .agents on assignment', async () => {

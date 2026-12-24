@@ -533,6 +533,30 @@ export class AmbientDesktopController {
     }
   }
 
+  private async isOwnFocusedWindowEditable(): Promise<boolean> {
+    const focused = BrowserWindow.getFocusedWindow();
+    if (!focused || focused.isDestroyed()) return false;
+    try {
+      const editable = await focused.webContents.executeJavaScript(
+        `(() => {
+          const el = document.activeElement;
+          if (!el) return false;
+          const tag = el.tagName;
+          if (tag === 'TEXTAREA') return !el.readOnly && !el.disabled;
+          if (tag === 'INPUT') {
+            const nonText = new Set(['button','submit','reset','checkbox','radio','file','image','range','color']);
+            return !nonText.has((el.type || 'text').toLowerCase()) && !el.readOnly && !el.disabled;
+          }
+          if (el.isContentEditable) return true;
+          return Boolean(el.closest?.('.monaco-editor, [contenteditable="true"], [role="textbox"]'));
+        })()`,
+      );
+      return editable === true;
+    } catch {
+      return false;
+    }
+  }
+
   private async deliverDictationAudio(session: ActiveDictationState, durationMs: number): Promise<void> {
     try {
       const response = await fetch(`${this.baseUrl}/api/ambient/dictation/audio`, {
@@ -558,7 +582,18 @@ export class AmbientDesktopController {
       };
       const text = outcome.entry?.processedText?.trim();
       if (!text) {
-        this.showErrorToast('Transcrição vazia — nenhuma fala reconhecida.');
+        this.showErrorToast('Nenhuma fala reconhecida no áudio.');
+        return;
+      }
+      const currentApp = readActiveAppContext(this.addon);
+      const isOwnAppFocused = currentApp.pid === process.pid;
+      const shouldPasteAtCursor = !isOwnAppFocused || (await this.isOwnFocusedWindowEditable());
+      if (!shouldPasteAtCursor) {
+        this.copyTextInMain(text);
+        this.setFloatingState('result_toast', {
+          kind: 'dictation',
+          message: 'Ditado copiado (Cmd+V) ✓',
+        });
         return;
       }
       const pasted = this.pasteTextInMain(text);

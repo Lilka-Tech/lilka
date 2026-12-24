@@ -24,10 +24,19 @@ import { WhisperModelStore } from './whisper-model-store';
 const execFileAsync = promisify(execFile);
 
 export const WHISPER_MODELS = ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3'] as const;
+export const LOCAL_COHERE_MODELS = ['cohere_transcribe_2'] as const;
 const OUTPUT_FORMATS = ['txt', 'srt', 'vtt', 'tsv', 'json'] as const;
 
 export type WhisperModel = (typeof WHISPER_MODELS)[number];
+export type LocalCohereModel = (typeof LOCAL_COHERE_MODELS)[number];
+export type LocalTranscriptionModel = WhisperModel | LocalCohereModel;
 export type TranscriptionOutputFormat = (typeof OUTPUT_FORMATS)[number];
+
+const HEX_CLI_CANDIDATES = ['/Applications/Hex.app/Contents/MacOS/hex', 'hex'] as const;
+
+function isLocalCohereModel(model: string): model is LocalCohereModel {
+  return LOCAL_COHERE_MODELS.includes(model as LocalCohereModel);
+}
 
 export type MediaMetadata = {
   durationSeconds: number | null;
@@ -54,12 +63,19 @@ export type TranscriptionFrame = {
   fileName: string;
 };
 
+export type TranscriptionWord = {
+  start: number;
+  end: number;
+  text: string;
+};
+
 export type AudioTranscriptionResult = {
   sourcePath: string;
   model: string;
   language: string | null;
   transcript: string;
   segments: TranscriptionSegment[];
+  words?: TranscriptionWord[];
   durationSeconds: number | null;
 };
 
@@ -97,10 +113,11 @@ export class TranscriptionService {
 
   async transcribeAudio(options: {
     path: string;
-    model?: WhisperModel;
+    model?: LocalTranscriptionModel;
     language?: string;
     outputFormat?: TranscriptionOutputFormat;
     projectRoot?: string;
+    wordTimestamps?: boolean;
   }): Promise<AudioTranscriptionResult> {
     const sourcePath = await this.fileValidator.validatePath(options.path, options.projectRoot);
     await this.assertMediaFile(sourcePath);
@@ -113,18 +130,19 @@ export class TranscriptionService {
         model: remote.model,
         ...(await remoteTranscription.transcribe({
           path: sourcePath,
+          wordTimestamps: options.wordTimestamps,
           ...remote,
         })),
       };
 
     const defaults = await this.resolveDefaults(options.model, options.language);
     const model = defaults.model;
-    this.assertWhisperModel(model);
+    this.assertLocalTranscriptionModel(model);
 
     const workDir = await mkdtemp(join(tmpdir(), 'lilka-transcribe-audio-'));
     try {
       const preparedAudioPath = await this.prepareAudioForWhisper(sourcePath, workDir);
-      const whisperOutput = await this.runWhisper({
+      const output = await this.transcribePreparedLocalAudio({
         audioPath: preparedAudioPath,
         workDir,
         model,
@@ -135,10 +153,10 @@ export class TranscriptionService {
       return {
         sourcePath,
         model,
-        language: whisperOutput.language,
-        transcript: whisperOutput.transcript,
-        segments: whisperOutput.segments,
-        durationSeconds: whisperOutput.durationSeconds,
+        language: output.language,
+        transcript: output.transcript,
+        segments: output.segments,
+        durationSeconds: output.durationSeconds,
       };
     } finally {
       await rm(workDir, { recursive: true, force: true }).catch(() => {});
@@ -147,7 +165,7 @@ export class TranscriptionService {
 
   async transcribeVideo(options: {
     path: string;
-    model?: WhisperModel;
+    model?: LocalTranscriptionModel;
     language?: string;
     mode?: 'audio_only' | 'audio_and_frames';
     maxFrames?: number;
@@ -158,9 +176,11 @@ export class TranscriptionService {
     await this.assertMediaFile(sourcePath);
 
     const remote = await this.resolveRemote(options.model, options.language);
-    const defaults = remote ? { model: 'base' as WhisperModel, language: remote.language } : await this.resolveDefaults(options.model, options.language);
+    const defaults = remote
+      ? { model: 'base' as LocalTranscriptionModel, language: remote.language }
+      : await this.resolveDefaults(options.model, options.language);
     const model = defaults.model;
-    this.assertWhisperModel(model);
+    this.assertLocalTranscriptionModel(model);
     const mode = options.mode ?? 'audio_and_frames';
     const maxFrames = Math.min(Math.max(options.maxFrames ?? 8, 1), 24);
 
@@ -177,18 +197,16 @@ export class TranscriptionService {
 
       if (metadata.hasAudio) {
         const preparedAudioPath = await this.extractAudioFromVideo(sourcePath, workDir);
-        const whisperOutput = remote
-          ? await this.remoteTranscription!.transcribe({
-              path: preparedAudioPath,
-              ...remote,
-            })
-          : await this.runWhisper({
-              audioPath: preparedAudioPath,
-              workDir,
-              model,
-              language: defaults.language,
-              outputFormat: 'json',
-            });
+        const whisperOutput =
+          remote && this.remoteTranscription
+            ? await this.remoteTranscription.transcribe({ path: preparedAudioPath, ...remote })
+            : await this.transcribePreparedLocalAudio({
+                audioPath: preparedAudioPath,
+                workDir,
+                model,
+                language: defaults.language,
+                outputFormat: 'json',
+              });
         transcript = whisperOutput.transcript;
         segments = whisperOutput.segments;
         language = whisperOutput.language;
@@ -220,6 +238,30 @@ export class TranscriptionService {
     }
   }
 
+  private transcribePreparedLocalAudio(options: {
+    audioPath: string;
+    workDir: string;
+    model: LocalTranscriptionModel;
+    language?: string;
+    outputFormat: TranscriptionOutputFormat;
+  }) {
+    if (isLocalCohereModel(options.model)) {
+      return this.runLocalCohereTranscribe({
+        audioPath: options.audioPath,
+        workDir: options.workDir,
+        model: options.model,
+        language: options.language,
+      });
+    }
+    return this.runWhisper({
+      audioPath: options.audioPath,
+      workDir: options.workDir,
+      model: options.model,
+      language: options.language,
+      outputFormat: options.outputFormat,
+    });
+  }
+
   private async lookupSelectedCatalogModel(modelId?: string | null): Promise<ModelEntity | null> {
     if (!modelId?.trim() || !this.dataSource) return null;
     const model = await this.dataSource
@@ -233,7 +275,7 @@ export class TranscriptionService {
     return model;
   }
 
-  private async resolveRemote(model?: WhisperModel, language?: string) {
+  private async resolveRemote(model?: LocalTranscriptionModel, language?: string) {
     if (model) return null;
     let settings: UserSettingsEntity | null | undefined;
     try {
@@ -261,9 +303,11 @@ export class TranscriptionService {
     }
   }
 
-  private assertWhisperModel(model: string): asserts model is WhisperModel {
-    if (!WHISPER_MODELS.includes(model as WhisperModel)) {
-      throw new BadRequestException(`Unsupported Whisper model "${model}". Supported models: ${WHISPER_MODELS.join(', ')}`);
+  private assertLocalTranscriptionModel(model: string): asserts model is LocalTranscriptionModel {
+    if (!WHISPER_MODELS.includes(model as WhisperModel) && !isLocalCohereModel(model)) {
+      throw new BadRequestException(
+        `Unsupported local transcription model "${model}". Supported models: ${[...WHISPER_MODELS, ...LOCAL_COHERE_MODELS].join(', ')}`,
+      );
     }
   }
 
@@ -283,7 +327,7 @@ export class TranscriptionService {
     return { ffmpeg, whisper };
   }
 
-  private async resolveDefaults(model?: WhisperModel, language?: string): Promise<{ model: WhisperModel; language?: string }> {
+  private async resolveDefaults(model?: LocalTranscriptionModel, language?: string): Promise<{ model: LocalTranscriptionModel; language?: string }> {
     let settings: UserSettingsEntity | null | undefined;
     try {
       settings = !model || !language?.trim() ? await this.userSettings?.execute() : null;
@@ -292,9 +336,9 @@ export class TranscriptionService {
     }
     const selected = !model ? await this.lookupSelectedCatalogModel(settings?.transcriptionModelId) : null;
     const configured = model ?? (selected?.provider.name === ProviderName.WHISPER_LOCAL ? selected.name : null) ?? 'base';
-    this.assertWhisperModel(configured);
+    this.assertLocalTranscriptionModel(configured);
     const requestedLanguage = language?.trim() || settings?.transcriptionLanguage?.trim() || undefined;
-    // Whisper accepts language codes/names, not BCP-47 regions such as pt-BR.
+    // Local engines accept ISO-639 language codes, not BCP-47 regions such as pt-BR.
     const resolvedLanguage =
       requestedLanguage && /^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})+$/i.test(requestedLanguage) ? requestedLanguage.split(/[-_]/)[0].toLowerCase() : requestedLanguage;
     return {
@@ -433,6 +477,89 @@ export class TranscriptionService {
       { timeout: 180_000 },
     );
     return wavPath;
+  }
+
+  private async resolveHexCliPath(): Promise<string> {
+    for (const candidate of HEX_CLI_CANDIDATES) {
+      const exists = await access(candidate).then(
+        () => true,
+        () => false,
+      );
+      if (exists) return candidate;
+    }
+    throw new BadRequestException('Local Cohere Transcribe 2 runtime not found. Install Hex or select another transcription model in Settings.');
+  }
+
+  private async runHexCliOnFile(cliPath: string, filePath: string, model: LocalCohereModel, language?: string): Promise<string> {
+    const args = ['transcribe', '--model', model, '--json'];
+    if (language?.trim()) args.push('--language', language.trim());
+    args.push(filePath);
+    try {
+      const { stdout } = await execFileAsync(cliPath, args, { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 });
+      const jsonStart = stdout.indexOf('{');
+      if (jsonStart < 0) return stdout.trim();
+      const parsed = JSON.parse(stdout.slice(jsonStart)) as { text?: string; code?: string };
+      if (parsed.code === 'no-speech') return '';
+      return parsed.text?.trim() ?? '';
+    } catch (error) {
+      const execErr = error as { code?: number | string; stdout?: string; stderr?: string };
+      const combined = `${execErr.stdout ?? ''}\n${execErr.stderr ?? ''}`;
+      if (execErr.code === 4 || combined.includes('"code": "no-speech"') || combined.includes('"code":"no-speech"')) {
+        return '';
+      }
+      throw error;
+    }
+  }
+
+  private async probeWavDurationSec(wavPath: string): Promise<number> {
+    const info = await stat(wavPath).catch(() => null);
+    if (!info || info.size <= 44) return 0;
+    // Prepared WAV is always 16 kHz mono PCM16 (32,000 bytes/sec).
+    return (info.size - 44) / 32_000;
+  }
+
+  private async runLocalCohereTranscribe(options: {
+    audioPath: string;
+    workDir: string;
+    model: LocalCohereModel;
+    language?: string;
+  }): Promise<{ transcript: string; segments: TranscriptionSegment[]; language: string | null; durationSeconds: number | null }> {
+    const cliPath = await this.resolveHexCliPath();
+    const duration = await this.probeWavDurationSec(options.audioPath);
+    const windowSec = 12;
+
+    if (duration <= 18) {
+      const text = await this.runHexCliOnFile(cliPath, options.audioPath, options.model, options.language);
+      return {
+        transcript: text,
+        language: options.language ?? null,
+        durationSeconds: duration > 0 ? Number(duration.toFixed(2)) : null,
+        segments: text ? [{ start: 0, end: Math.max(1, Number(duration.toFixed(2))), text }] : [],
+      };
+    }
+
+    const segments: TranscriptionSegment[] = [];
+    for (let start = 0; start < duration; start += windowSec) {
+      const slicePath = join(options.workDir, `cohere-${Math.round(start)}.wav`);
+      await this.runCommand(
+        'ffmpeg',
+        'ffmpeg',
+        ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(start), '-t', String(windowSec), '-i', options.audioPath, slicePath],
+        { timeout: 30_000 },
+      );
+      const end = Math.min(duration, start + windowSec);
+      const text = await this.runHexCliOnFile(cliPath, slicePath, options.model, options.language);
+      if (text) segments.push({ start: Number(start.toFixed(2)), end: Number(end.toFixed(2)), text });
+    }
+    return {
+      transcript: segments
+        .map((s) => s.text)
+        .join(' ')
+        .trim(),
+      language: options.language ?? null,
+      durationSeconds: Number(duration.toFixed(2)),
+      segments,
+    };
   }
 
   private async runWhisper(options: {
