@@ -7820,6 +7820,8 @@ export const pt: Record<string, Message> = {
   'handoff.topology.needsSetup': 'Configurar',
   'handoff.topology.activePieces': 'Peças',
   'handoff.topology.noneActive': 'Nenhuma',
+  'handoff.topology.validate': 'Validar modelos',
+  'handoff.topology.validating': 'Validando…',
   'handoff.topology.cap.freeText': 'Texto',
   'handoff.topology.cap.vision': 'Visão',
   'handoff.topology.cap.live': 'Live',

@@ -122,8 +122,20 @@ function formatModelLabel(model: CatalogModelItem): string {
   return providerName ? `${model.name} (${providerName})` : model.name;
 }
 
-function TopologyPreviewCard({ topology, onOpenModels }: { topology: HandoffTopologySummary | undefined; onOpenModels: () => void }) {
+function TopologyPreviewCard({
+  topology,
+  onOpenModels,
+  onRefresh,
+  isRefreshing,
+}: {
+  topology: HandoffTopologySummary | undefined;
+  onOpenModels: () => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
+}) {
   if (!topology) return null;
+
+  const preflightByPiece = new Map((topology.preflight ?? []).map((entry) => [entry.piece, entry]));
 
   const capabilities: readonly {
     readonly id: string;
@@ -161,9 +173,16 @@ function TopologyPreviewCard({ topology, onOpenModels }: { topology: HandoffTopo
           </Text>
           <Chip tone={topology.ready ? 'ok' : 'run'}>{topology.ready ? uiText('handoff.topology.ready') : uiText('handoff.topology.needsSetup')}</Chip>
         </Inline>
-        <Button size="sm" variant="ghost" onClick={onOpenModels}>
-          <Icon name="Settings" size="sm" /> {uiText('handoff.settings.openModelsDefaults')}
-        </Button>
+        <Inline gap={6}>
+          {onRefresh ? (
+            <Button size="sm" variant="ghost" disabled={isRefreshing} onClick={onRefresh}>
+              <Icon name="Refresh" size="sm" /> {isRefreshing ? uiText('handoff.topology.validating') : uiText('handoff.topology.validate')}
+            </Button>
+          ) : null}
+          <Button size="sm" variant="ghost" onClick={onOpenModels}>
+            <Icon name="Settings" size="sm" /> {uiText('handoff.settings.openModelsDefaults')}
+          </Button>
+        </Inline>
       </Inline>
 
       <Text size={12} tone="secondary">
@@ -175,11 +194,17 @@ function TopologyPreviewCard({ topology, onOpenModels }: { topology: HandoffTopo
           {uiText('handoff.topology.activePieces')}:
         </Text>
         {topology.activePieces.length > 0 ? (
-          topology.activePieces.map((piece) => (
-            <Chip key={piece} tone="accent">
-              {getPieceLabel(piece)}
-            </Chip>
-          ))
+          topology.activePieces.map((piece) => {
+            const check = preflightByPiece.get(piece);
+            const suffix =
+              check?.modelLabel && check.latencyMs > 0 ? ` · ${check.modelLabel} (${check.latencyMs}ms)` : check?.modelLabel ? ` · ${check.modelLabel}` : '';
+            return (
+              <Chip key={piece} tone="accent">
+                {getPieceLabel(piece)}
+                {suffix}
+              </Chip>
+            );
+          })
         ) : (
           <Chip tone="default">{uiText('handoff.topology.noneActive')}</Chip>
         )}
@@ -560,7 +585,12 @@ export function HandoffSettingsPanel() {
           <Text as="h3" size={14} weight={600}>
             {uiText('handoff.settings.title')}
           </Text>
-          <TopologyPreviewCard topology={topologyQuery.data} onOpenModels={() => navigate(projectsHubPath('console', 'models'))} />
+          <TopologyPreviewCard
+            topology={topologyQuery.data}
+            onOpenModels={() => navigate(projectsHubPath('console', 'models'))}
+            onRefresh={() => void topologyQuery.refetch()}
+            isRefreshing={topologyQuery.isFetching}
+          />
         </Stack>
       </Panel>
 

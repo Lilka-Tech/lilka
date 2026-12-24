@@ -135,6 +135,15 @@ export type HandoffTopologyId = z.infer<typeof HandoffTopologyIdSchema>;
 export const HandoffLiveProtocolSchema = z.enum(['gemini_live_ws', 'openai_realtime_ws', 'omni_ws', 'omni_http']);
 export type HandoffLiveProtocol = z.infer<typeof HandoffLiveProtocolSchema>;
 
+export const HandoffPiecePreflightStatusSchema = z.object({
+  piece: HandoffPieceIdSchema,
+  available: z.boolean(),
+  modelLabel: z.string().nullable().default(null),
+  latencyMs: z.number().int().nonnegative().default(0),
+  reason: z.string().nullable().default(null),
+});
+export type HandoffPiecePreflightStatus = z.infer<typeof HandoffPiecePreflightStatusSchema>;
+
 export const HandoffTopologySummarySchema = z.object({
   topologyId: HandoffTopologyIdSchema,
   ready: z.boolean(),
@@ -149,6 +158,7 @@ export const HandoffTopologySummarySchema = z.object({
   supportsVoiceOutput: z.boolean(),
   liveProtocol: HandoffLiveProtocolSchema.nullable().optional(),
   warnings: z.array(z.string()).default([]),
+  preflight: z.array(HandoffPiecePreflightStatusSchema).optional(),
 });
 export type HandoffTopologySummary = z.infer<typeof HandoffTopologySummarySchema>;
 

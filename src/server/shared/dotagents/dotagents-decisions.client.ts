@@ -191,12 +191,14 @@ export function createDotAgentsDecisionsClient(input: CreateDotAgentsDecisionsCl
   async function requestJson(body: Record<string, unknown>, callSignal?: AbortSignal): Promise<unknown> {
     const { signal, cleanup } = combineSignal(input.settings.timeoutMs, callSignal, input.defaultSignal);
     try {
+      const trimmedKey = input.apiKey.trim();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (trimmedKey && trimmedKey !== 'local') {
+        headers.Authorization = `Bearer ${trimmedKey}`;
+      }
       const response = await fetchFn(endpoint, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${input.apiKey.trim()}`,
-        },
+        headers,
         body: JSON.stringify(body),
         signal,
       });

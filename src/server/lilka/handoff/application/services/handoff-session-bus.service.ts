@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 export type HandoffBusEventKind =
+  | 'preflight_completed'
   | 'session_started'
   | 'session_stopped'
   | 'session_paused'

@@ -7863,6 +7863,8 @@ export const es: Record<string, Message> = {
   'handoff.topology.needsSetup': 'Configurar',
   'handoff.topology.activePieces': 'Piezas',
   'handoff.topology.noneActive': 'Ninguna',
+  'handoff.topology.validate': 'Validar modelos',
+  'handoff.topology.validating': 'Validando…',
   'handoff.topology.cap.freeText': 'Texto',
   'handoff.topology.cap.vision': 'Visión',
   'handoff.topology.cap.live': 'Live',

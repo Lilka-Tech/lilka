@@ -16,6 +16,18 @@ export interface ResolvedGlobalTextClient {
   readonly modelId: string;
   readonly modelName: string;
   readonly providerName: string;
+  readonly baseUrl?: string | null;
+  readonly apiKey?: string | null;
+  readonly authHeaderEntries?: ReadonlyArray<readonly [string, string]>;
+}
+
+export interface ResolvedGlobalDecisionsClient {
+  readonly client: DotAgentsDecisionsClient;
+  readonly modelId: string;
+  readonly modelName: string;
+  readonly providerName: string;
+  readonly endpoint: string;
+  readonly apiKey?: string | null;
 }
 
 export interface ResolvedGlobalLiveClient extends ResolvedGlobalTextClient {
@@ -37,6 +49,7 @@ export abstract class HandoffModelResolverPort {
   ): Promise<ResolvedGlobalTextClient | null>;
   resolveGlobalEmbeddingsClient?(signal?: AbortSignal): Promise<DotAgentsEmbeddingsClient | null>;
   resolveGlobalDecisionsClient?(overrideRef?: string | null, signal?: AbortSignal): Promise<DotAgentsDecisionsClient | null>;
+  resolveGlobalDecisionsDescriptor?(overrideRef?: string | null, signal?: AbortSignal): Promise<ResolvedGlobalDecisionsClient | null>;
   resolveGlobalAudioClient?(options?: { modelRef?: string | null; signal?: AbortSignal; mediaRoot?: string | null }): Promise<DotAgentsAudioClient | null>;
   resolveGlobalLiveClient?(options?: { modelRef?: string | null; signal?: AbortSignal; mediaRoot?: string | null }): Promise<ResolvedGlobalLiveClient | null>;
   resolveGlobalTextClientByRef?(

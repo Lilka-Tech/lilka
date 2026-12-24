@@ -12,6 +12,7 @@ import type {
   HandoffOutputMode,
   HandoffOverlayTelemetry,
   HandoffPieceId,
+  HandoffPiecePreflightStatus,
   HandoffSessionStatus,
   HandoffTopologySummary,
 } from '@/shared/models/handoff.schema';
@@ -35,6 +36,7 @@ import { HandoffTtsAdapter } from '../../outbound/adapters/handoff-tts.adapter';
 import { LiveStreamBrainAdapter, LiveTransportError } from '../../outbound/adapters/live-stream-brain.adapter';
 import { HandoffConfigService } from './handoff-config.service';
 import { HandoffMicroBatchExecutorService, type MicroBatchExecutionResult } from './handoff-micro-batch-executor.service';
+import { HandoffModelPreflightService } from './handoff-model-preflight.service';
 import { HandoffPlaybookService } from './handoff-playbook.service';
 import { HandoffSafetyService, type PendingConfirmationInfo } from './handoff-safety.service';
 import { HandoffSessionBusService } from './handoff-session-bus.service';
@@ -167,6 +169,8 @@ const EMPTY_CAPABILITY_BUNDLE: {
   vector: HandoffCapabilityVector;
   clients: HandoffResolvedClients;
   fallbackClients: { llm: ResolvedGlobalTextClient[]; image: ResolvedGlobalTextClient[] };
+  preflight: HandoffPiecePreflightStatus[];
+  preflightWarnings: string[];
 } = {
   vector: {
     llm: false,
@@ -179,6 +183,8 @@ const EMPTY_CAPABILITY_BUNDLE: {
   },
   clients: {},
   fallbackClients: { llm: [], image: [] },
+  preflight: [],
+  preflightWarnings: [],
 };
 
 function isSlotDisabled(value: string | undefined): boolean {
@@ -226,6 +232,7 @@ export class HandoffSessionService {
     @Optional() @Inject(TranscriptionService) private readonly transcription?: TranscriptionService,
     @Optional() @Inject(TranscriptCleanupService) private readonly transcriptCleanup?: TranscriptCleanupService,
     @Optional() @Inject(AmbientEventsService) private readonly ambientEvents?: AmbientEventsService,
+    @Optional() @Inject(HandoffModelPreflightService) private readonly preflightService?: HandoffModelPreflightService,
   ) {}
 
   subscribe(listener: HandoffServerEventListener): () => void {
@@ -241,8 +248,8 @@ export class HandoffSessionService {
 
   async previewTopology(overrideConfig?: HandoffConfig): Promise<HandoffTopologySummary> {
     const config = overrideConfig ?? (await this.configService.getConfig());
-    const resolved = await this.resolveCapabilities(config);
-    return composeHandoffTopology(resolved.vector);
+    const resolved = await this.resolveCapabilities(config, { usePreflightCache: false });
+    return this.attachPreflightToTopology(composeHandoffTopology(resolved.vector), resolved.preflight, resolved.preflightWarnings);
   }
 
   async probeDesktopControl(): Promise<DesktopHealthProbe> {
@@ -263,8 +270,8 @@ export class HandoffSessionService {
       mcpCommandOverride: config.mcpCommandOverride,
     });
 
-    const { vector, clients, fallbackClients } = await this.resolveCapabilities(config);
-    const topology = composeHandoffTopology(vector);
+    const { vector, clients, fallbackClients, preflight, preflightWarnings } = await this.resolveCapabilities(config, { usePreflightCache: false });
+    const topology = this.attachPreflightToTopology(composeHandoffTopology(vector), preflight, preflightWarnings);
     const outputMode = options?.outputMode ?? config.outputMode;
     const status: HandoffSessionStatus = topology.ready ? 'ready' : 'error';
 
@@ -301,6 +308,19 @@ export class HandoffSessionService {
       transcriptLines: [],
     };
     this.activeSession = state;
+
+    if (preflight.length > 0) {
+      this.bus.publish(state.sessionId, 'preflight_completed', {
+        topologyId: topology.topologyId,
+        pieces: preflight.map((p) => ({
+          piece: p.piece,
+          available: p.available,
+          model: p.modelLabel,
+          latencyMs: p.latencyMs,
+          ...(p.reason ? { reason: p.reason } : {}),
+        })),
+      });
+    }
 
     this.bus.publish(state.sessionId, 'session_started', {
       topologyId: topology.topologyId,
@@ -951,52 +971,47 @@ export class HandoffSessionService {
     return this.activeSession;
   }
 
+  private attachPreflightToTopology(
+    base: HandoffTopologySummary,
+    preflight: readonly HandoffPiecePreflightStatus[],
+    preflightWarnings: readonly string[],
+  ): HandoffTopologySummary {
+    const mergedWarnings = [...new Set([...preflightWarnings, ...base.warnings])];
+    return {
+      ...base,
+      warnings: mergedWarnings,
+      ...(preflight.length > 0 ? { preflight: [...preflight] } : {}),
+    };
+  }
+
   private async resolveCapabilities(
     config: HandoffConfig,
-    signal?: AbortSignal,
+    options?: { usePreflightCache?: boolean; signal?: AbortSignal },
   ): Promise<{
     vector: HandoffCapabilityVector;
     clients: HandoffResolvedClients;
     fallbackClients: { llm: ResolvedGlobalTextClient[]; image: ResolvedGlobalTextClient[] };
+    preflight: HandoffPiecePreflightStatus[];
+    preflightWarnings: string[];
   }> {
     const resolver = this.customResolver ?? (this.contextFactory as unknown as HandoffModelResolverPort | undefined);
     if (!resolver) return EMPTY_CAPABILITY_BUNDLE;
 
-    const [{ clients, fallbackClients }, voiceStt] = await Promise.all([
-      this.resolveClientsBundle(resolver, config.slots, signal),
-      this.resolveVoiceSttEnabled(config.slots.voiceStt),
-    ]);
-
-    return {
-      vector: {
-        llm: Boolean(clients.llm),
-        image: Boolean(clients.image),
-        decisions: Boolean(clients.decisions),
-        voiceStt,
-        voiceTts: Boolean(clients.audio),
-        live: Boolean(clients.live),
-        liveProtocol: clients.live?.realtimeProtocol ?? null,
-      },
-      clients,
-      fallbackClients,
-    };
-  }
-
-  private async resolveClientsBundle(
-    resolver: HandoffModelResolverPort,
-    slots: HandoffConfig['slots'],
-    signal?: AbortSignal,
-  ): Promise<{
-    clients: HandoffResolvedClients;
-    fallbackClients: { llm: ResolvedGlobalTextClient[]; image: ResolvedGlobalTextClient[] };
-  }> {
-    const [decisions, live, llmResolved, imageResolved, audio, embeddings] = await Promise.all([
-      this.resolveOptionalDecisions(resolver, slots.decisions, signal),
+    const signal = options?.signal;
+    const slots = config.slots;
+    const [decisionsDesc, decisionsMock, live, llmPrimary, imagePrimary, audio, embeddings, voiceStt] = await Promise.all([
+      isSlotDisabled(slots.decisions) || !resolver.resolveGlobalDecisionsDescriptor
+        ? Promise.resolve(null)
+        : resolver.resolveGlobalDecisionsDescriptor(normalizeSlotOverride(slots.decisions), signal).catch(() => null),
+      isSlotDisabled(slots.decisions) || resolver.resolveGlobalDecisionsDescriptor || !resolver.resolveGlobalDecisionsClient
+        ? Promise.resolve(null)
+        : resolver.resolveGlobalDecisionsClient(normalizeSlotOverride(slots.decisions), signal).catch(() => null),
       this.resolveOptionalLive(resolver, slots.live, signal),
       this.resolveOptionalTextEntry(resolver, slots.llm, 'transcriptCleanup', 'text_generation', signal),
       this.resolveOptionalTextEntry(resolver, slots.image, 'imageInput', 'image_input', signal),
       this.resolveOptionalAudio(resolver, slots.voiceTts, signal),
       resolver.resolveGlobalEmbeddingsClient?.(signal).catch(() => null) ?? Promise.resolve(null),
+      this.resolveVoiceSttEnabled(slots.voiceStt),
     ]);
 
     const [llmFallbacks, imageFallbacks] = await Promise.all([
@@ -1004,34 +1019,46 @@ export class HandoffSessionService {
         ? Promise.resolve([])
         : (resolver
             .resolveGlobalFallbackTextClients?.('text_generation', {
-              excludeModelIds: llmResolved ? [llmResolved.modelId] : [],
+              excludeModelIds: llmPrimary ? [llmPrimary.modelId] : [],
               signal,
-              limit: 3,
+              limit: 4,
             })
             .catch(() => []) ?? Promise.resolve([])),
       isSlotDisabled(slots.image)
         ? Promise.resolve([])
         : (resolver
             .resolveGlobalFallbackTextClients?.('image_input', {
-              excludeModelIds: imageResolved ? [imageResolved.modelId] : [],
+              excludeModelIds: imagePrimary ? [imagePrimary.modelId] : [],
               signal,
-              limit: 2,
+              limit: 3,
             })
             .catch(() => []) ?? Promise.resolve([])),
     ]);
 
-    const primaryLlm = llmResolved?.client ?? llmFallbacks.shift()?.client ?? null;
-    const primaryImage = imageResolved?.client ?? imageFallbacks.shift()?.client ?? null;
+    const validator = this.preflightService ?? new HandoffModelPreflightService();
+    const validated = await validator.validateAndSelect(
+      {
+        decisions: decisionsDesc,
+        decisionsFallbackClient: decisionsMock,
+        live,
+        llmPrimary,
+        llmFallbacks,
+        imagePrimary,
+        imageFallbacks,
+        voiceStt,
+        voiceTtsClient: audio,
+        embeddingsClient: embeddings,
+      },
+      { useCache: options?.usePreflightCache === true, signal },
+    );
 
     return {
-      clients: { llm: primaryLlm, image: primaryImage, decisions, live, audio, embeddings },
-      fallbackClients: { llm: llmFallbacks, image: imageFallbacks },
+      vector: validated.vector,
+      clients: validated.clients,
+      fallbackClients: validated.fallbackClients,
+      preflight: validated.preflight,
+      preflightWarnings: validated.warnings,
     };
-  }
-
-  private resolveOptionalDecisions(resolver: HandoffModelResolverPort, slotValue: string, signal?: AbortSignal) {
-    if (isSlotDisabled(slotValue) || !resolver.resolveGlobalDecisionsClient) return Promise.resolve(null);
-    return resolver.resolveGlobalDecisionsClient(normalizeSlotOverride(slotValue), signal).catch(() => null);
   }
 
   private resolveOptionalLive(resolver: HandoffModelResolverPort, slotValue: string, signal?: AbortSignal) {

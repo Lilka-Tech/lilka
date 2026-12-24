@@ -30,6 +30,7 @@ import {
   defaultBaseUrlForProvider,
   PROJECT_SYSTEM_ONE_SETTINGS_VERSION,
   type ProjectSystemOneSettings,
+  resolveSystemOneEndpoint,
 } from '@/server/shared/hooks/project-system-one-settings.schema';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
@@ -427,10 +428,37 @@ export class DotAgentsRuntimeContextFactory {
   }
 
   async resolveGlobalDecisionsClient(overrideRef?: string | null, signal?: AbortSignal): Promise<DotAgentsDecisionsClient | null> {
+    const descriptor = await this.resolveGlobalDecisionsDescriptor(overrideRef, signal);
+    return descriptor?.client ?? null;
+  }
+
+  async resolveGlobalDecisionsDescriptor(
+    overrideRef?: string | null,
+    signal?: AbortSignal,
+  ): Promise<{
+    client: DotAgentsDecisionsClient;
+    modelId: string;
+    modelName: string;
+    providerName: string;
+    endpoint: string;
+    apiKey: string | null;
+  } | null> {
     const settings = await this.loadUserSettings();
     const resolved = await this.resolveCapabilityModel(overrideRef ?? null, 'decisions', 'decisions', settings);
     if (!resolved) return null;
-    return this.buildDecisionsClientFromModel(resolved.model, resolved.credentialId, signal);
+    const descriptor = buildDecisionsDescriptorFromModel(resolved.model, resolved.credentialId);
+    return {
+      client: createDotAgentsDecisionsClient({
+        settings: descriptor.settings,
+        apiKey: descriptor.apiKey,
+        defaultSignal: signal,
+      }),
+      modelId: resolved.model.id,
+      modelName: resolved.model.name,
+      providerName: resolved.model.provider.name,
+      endpoint: resolveSystemOneEndpoint(descriptor.settings),
+      apiKey: descriptor.apiKey === 'local' ? null : descriptor.apiKey,
+    };
   }
 
   async resolveGlobalAudioClient(options?: {
@@ -544,13 +572,30 @@ export class DotAgentsRuntimeContextFactory {
     resolved: { config: AiModelConfig; entity: ModelEntity },
     globalAgentsRoot: string,
     options?: { signal?: AbortSignal; mediaRoot?: string | null },
-  ): { client: DotAgentsModelClient; modelId: string; modelName: string; providerName: string } {
+  ): {
+    client: DotAgentsModelClient;
+    modelId: string;
+    modelName: string;
+    providerName: string;
+    baseUrl: string | null;
+    apiKey: string | null;
+    authHeaderEntries: Array<[string, string]>;
+  } {
     const mediaPolicy = this.buildMediaIoPolicy(options?.mediaRoot ?? null, globalAgentsRoot);
+    const authHeaderEntries: Array<[string, string]> = [];
+    for (const field of resolved.config.provider.authFields ?? []) {
+      if (field.target === 'header' && field.value?.trim()) {
+        authHeaderEntries.push([field.name, `${field.prefix ?? ''}${field.value}`]);
+      }
+    }
     return {
       client: this.toModelClient(resolved.config, options?.signal, mediaPolicy),
       modelId: resolved.entity.id,
       modelName: resolved.entity.name,
       providerName: resolved.entity.provider.name,
+      baseUrl: resolved.config.provider.baseUrl?.trim() || null,
+      apiKey: resolved.config.provider.apiKey?.trim() || null,
+      authHeaderEntries,
     };
   }
 
@@ -889,15 +934,6 @@ export class DotAgentsRuntimeContextFactory {
     return fromDefault ? buildDecisionsDescriptorFromModel(fromDefault.model, fromDefault.credentialId) : null;
   }
 
-  private buildDecisionsClientFromModel(model: ModelEntity, credentialId?: string | null, signal?: AbortSignal): DotAgentsDecisionsClient {
-    const descriptor = buildDecisionsDescriptorFromModel(model, credentialId);
-    return createDotAgentsDecisionsClient({
-      settings: descriptor.settings,
-      apiKey: descriptor.apiKey,
-      defaultSignal: signal,
-    });
-  }
-
   private async resolveEmbeddingsDescriptor(overrideRef: string | null, settings: UserSettingsEntity | null): Promise<ResolvedEmbeddingsDescriptor | null> {
     const resolved = await this.resolveCapabilityModel(overrideRef, 'embeddings', 'embeddings', settings);
     return resolved ?? null;
@@ -1142,6 +1178,7 @@ function scoreFallbackModelCandidate(model: ModelEntity): number {
   const name = model.name.toLowerCase();
   const provider = model.provider?.name.toLowerCase() ?? '';
   let score = 0;
+  if (name === 'free::auto' || provider === 'free-auto' || provider === 'models-proxy') score += 120;
   if (name === 'kilo-auto/free' || name === 'openrouter/free') score += 90;
   if (name.includes('nemotron-3.5-super-vl') || name.includes('nemotron-3.5-lightning')) score += 75;
   if (name.includes('flint-latest') || name.includes('laguna-xs')) score += 65;

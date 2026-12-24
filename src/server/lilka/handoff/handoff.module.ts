@@ -7,6 +7,7 @@ import { ToolsModule } from '../tools/tools.module';
 import { UserSettingsModule } from '../user-settings/user-settings.module';
 import { HandoffConfigService } from './application/services/handoff-config.service';
 import { HandoffMicroBatchExecutorService } from './application/services/handoff-micro-batch-executor.service';
+import { HandoffModelPreflightService } from './application/services/handoff-model-preflight.service';
 import { HandoffPlaybookService } from './application/services/handoff-playbook.service';
 import { HandoffSafetyService } from './application/services/handoff-safety.service';
 import { HandoffSessionService } from './application/services/handoff-session.service';
@@ -38,6 +39,7 @@ import { WorkBrowserShortcutAdapter } from './outbound/adapters/work-browser-sho
     HandoffSessionBusService,
     HandoffSafetyService,
     HandoffPlaybookService,
+    HandoffModelPreflightService,
     OpenComputerUseMcpAdapter,
     {
       provide: DesktopControlPort,
