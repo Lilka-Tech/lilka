@@ -1,8 +1,11 @@
+import { unlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AmbientEventsService } from '@/server/lilka/ambient-capture/application/services/ambient-events.service';
 import { TranscriptCleanupService } from '@/server/lilka/ambient-capture/application/services/transcript-cleanup.service';
 import { DotAgentsRuntimeContextFactory } from '@/server/lilka/models/application/services/dotagents-runtime-context.factory';
-import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
+import { TranscriptionService, type WhisperModel } from '@/server/lilka/tools/application/services/transcription.service';
 import { DEFAULT_AMBIENT_CAPTURE_CONFIG } from '@/shared/models/ambient-capture.schema';
 import type {
   HandoffConfig,
@@ -13,16 +16,16 @@ import type {
   HandoffTopologySummary,
 } from '@/shared/models/handoff.schema';
 import { DesktopControlPort, type DesktopHealthProbe } from '../../domain/contracts/desktop-control.port';
-import type {
-  HandoffActiveApp,
-  HandoffCapabilityVector,
-  HandoffInkMark,
+import {
+  type HandoffActiveApp,
+  type HandoffCapabilityVector,
+  type HandoffInkMark,
   HandoffModelResolverPort,
-  HandoffOcrBlock,
-  HandoffPlaybookHint,
-  HandoffResolvedClients,
-  HandoffTurnHistoryEntry,
-  HandoffTurnPlan,
+  type HandoffOcrBlock,
+  type HandoffPlaybookHint,
+  type HandoffResolvedClients,
+  type HandoffTurnHistoryEntry,
+  type HandoffTurnPlan,
 } from '../../domain/contracts/handoff-cognition.port';
 import { composeHandoffTopology, recomposeAfterFailure } from '../../domain/engine/handoff-engine-composer';
 import { HandoffRepository } from '../../domain/repositories/handoff.repository';
@@ -151,8 +154,19 @@ type HandoffServerEventListener = (event: HandoffServerEvent) => void;
 
 const MAX_DEGRADATION_ATTEMPTS = 3;
 
-const EMPTY_CAPABILITY_BUNDLE: { vector: HandoffCapabilityVector; clients: HandoffResolvedClients } = {
-  vector: { llm: false, image: false, decisions: false, voiceStt: false, voiceTts: false, live: false, liveProtocol: null },
+const EMPTY_CAPABILITY_BUNDLE: {
+  vector: HandoffCapabilityVector;
+  clients: HandoffResolvedClients;
+} = {
+  vector: {
+    llm: false,
+    image: false,
+    decisions: false,
+    voiceStt: false,
+    voiceTts: false,
+    live: false,
+    liveProtocol: null,
+  },
   clients: {},
 };
 
@@ -170,7 +184,10 @@ function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError';
 }
 
-function summarizeBatchSteps(batchOutcome: MicroBatchExecutionResult): { actionSummary: string; resultSummary: string } {
+function summarizeBatchSteps(batchOutcome: MicroBatchExecutionResult): {
+  actionSummary: string;
+  resultSummary: string;
+} {
   return {
     actionSummary: batchOutcome.steps.map((s) => `${s.action.kind}(${s.action.label || s.action.elementId || s.action.key || ''})`).join(', '),
     resultSummary: batchOutcome.steps.map((s) => (s.executed ? 'ok' : s.skippedReason || 'skipped')).join('; '),
@@ -183,21 +200,21 @@ export class HandoffSessionService {
   private readonly listeners = new Set<HandoffServerEventListener>();
 
   constructor(
-    private readonly configService: HandoffConfigService,
-    private readonly repository: HandoffRepository,
-    private readonly bus: HandoffSessionBusService,
-    private readonly safety: HandoffSafetyService,
-    private readonly playbooks: HandoffPlaybookService,
-    private readonly executor: HandoffMicroBatchExecutorService,
-    private readonly desktop: DesktopControlPort,
-    private readonly canonicalBrain: CanonicalComposableBrainAdapter,
-    private readonly liveBrain: LiveStreamBrainAdapter,
-    private readonly tts: HandoffTtsAdapter,
-    @Optional() private readonly contextFactory?: DotAgentsRuntimeContextFactory,
+    @Inject(HandoffConfigService) private readonly configService: HandoffConfigService,
+    @Inject(HandoffRepository) private readonly repository: HandoffRepository,
+    @Inject(HandoffSessionBusService) private readonly bus: HandoffSessionBusService,
+    @Inject(HandoffSafetyService) private readonly safety: HandoffSafetyService,
+    @Inject(HandoffPlaybookService) private readonly playbooks: HandoffPlaybookService,
+    @Inject(HandoffMicroBatchExecutorService) private readonly executor: HandoffMicroBatchExecutorService,
+    @Inject(DesktopControlPort) private readonly desktop: DesktopControlPort,
+    @Inject(CanonicalComposableBrainAdapter) private readonly canonicalBrain: CanonicalComposableBrainAdapter,
+    @Inject(LiveStreamBrainAdapter) private readonly liveBrain: LiveStreamBrainAdapter,
+    @Inject(HandoffTtsAdapter) private readonly tts: HandoffTtsAdapter,
+    @Optional() @Inject(DotAgentsRuntimeContextFactory) private readonly contextFactory?: DotAgentsRuntimeContextFactory,
     @Optional() @Inject(HANDOFF_MODEL_RESOLVER) private readonly customResolver?: HandoffModelResolverPort,
-    @Optional() private readonly transcription?: TranscriptionService,
-    @Optional() private readonly transcriptCleanup?: TranscriptCleanupService,
-    @Optional() private readonly ambientEvents?: AmbientEventsService,
+    @Optional() @Inject(TranscriptionService) private readonly transcription?: TranscriptionService,
+    @Optional() @Inject(TranscriptCleanupService) private readonly transcriptCleanup?: TranscriptCleanupService,
+    @Optional() @Inject(AmbientEventsService) private readonly ambientEvents?: AmbientEventsService,
   ) {}
 
   subscribe(listener: HandoffServerEventListener): () => void {
@@ -219,7 +236,10 @@ export class HandoffSessionService {
 
   async probeDesktopControl(): Promise<DesktopHealthProbe> {
     const config = await this.configService.getConfig();
-    this.desktop.configure?.({ mcpServerId: config.mcpServerId, mcpCommandOverride: config.mcpCommandOverride });
+    this.desktop.configure?.({
+      mcpServerId: config.mcpServerId,
+      mcpCommandOverride: config.mcpCommandOverride,
+    });
     return this.desktop.probeHealth();
   }
 
@@ -227,7 +247,10 @@ export class HandoffSessionService {
     if (this.activeSession) await this.stop();
 
     const config = await this.configService.getConfig();
-    this.desktop.configure?.({ mcpServerId: config.mcpServerId, mcpCommandOverride: config.mcpCommandOverride });
+    this.desktop.configure?.({
+      mcpServerId: config.mcpServerId,
+      mcpCommandOverride: config.mcpCommandOverride,
+    });
 
     const { vector, clients } = await this.resolveCapabilities(config);
     const topology = composeHandoffTopology(vector);
@@ -264,7 +287,11 @@ export class HandoffSessionService {
     };
     this.activeSession = state;
 
-    this.bus.publish(state.sessionId, 'session_started', { topologyId: topology.topologyId, outputMode, activePieces: topology.activePieces });
+    this.bus.publish(state.sessionId, 'session_started', {
+      topologyId: topology.topologyId,
+      outputMode,
+      activePieces: topology.activePieces,
+    });
     this.emitSessionState(state);
     return this.toSnapshot(state);
   }
@@ -281,7 +308,10 @@ export class HandoffSessionService {
     this.liveBrain.closeSession(sessionId);
 
     state.status = 'completed';
-    this.bus.publish(sessionId, 'session_stopped', { turnCount: state.turnCount, actionCount: state.actionCount });
+    this.bus.publish(sessionId, 'session_stopped', {
+      turnCount: state.turnCount,
+      actionCount: state.actionCount,
+    });
 
     await this.repository.updateSession(sessionId, {
       status: 'completed',
@@ -296,7 +326,11 @@ export class HandoffSessionService {
     });
     await this.repository.pruneExpiredSessions(state.config.sessionRetentionDays).catch(() => 0);
 
-    this.emit({ type: 'overlay.telemetry', sessionId, telemetry: { kind: 'clear', tone: 'paused' } });
+    this.emit({
+      type: 'overlay.telemetry',
+      sessionId,
+      telemetry: { kind: 'clear', tone: 'paused' },
+    });
     this.emitSessionState(state);
     this.bus.clearSession(sessionId);
 
@@ -311,7 +345,11 @@ export class HandoffSessionService {
     this.liveBrain.cancelActiveTurn(state.sessionId);
     state.status = 'paused';
     this.bus.publish(state.sessionId, 'session_paused', { reason });
-    this.emit({ type: 'overlay.telemetry', sessionId: state.sessionId, telemetry: { kind: 'clear', tone: 'paused' } });
+    this.emit({
+      type: 'overlay.telemetry',
+      sessionId: state.sessionId,
+      telemetry: { kind: 'clear', tone: 'paused' },
+    });
     this.emitSessionState(state, reason);
     return this.toSnapshot(state);
   }
@@ -352,7 +390,11 @@ export class HandoffSessionService {
       state.latestFrameHeight = input.frameHeight;
     }
     if (input.activeApp !== undefined) state.activeApp = input.activeApp;
-    this.bus.publish(state.sessionId, 'screen_scene_changed', { frameSeq: input.frameSeq, sceneDiff: input.sceneDiff, settledMs: input.settledMs });
+    this.bus.publish(state.sessionId, 'screen_scene_changed', {
+      frameSeq: input.frameSeq,
+      sceneDiff: input.sceneDiff,
+      settledMs: input.settledMs,
+    });
   }
 
   handleHumanInterrupt(source: 'mouse' | 'escape' | 'hotkey' | 'barge_in' | 'ui_stop', timestampMs = Date.now()): void {
@@ -362,14 +404,21 @@ export class HandoffSessionService {
     this.safety.cancelSessionConfirmations(state.sessionId);
     this.liveBrain.cancelActiveTurn(state.sessionId);
     state.status = source === 'barge_in' ? 'listening' : 'paused';
-    this.emit({ type: 'overlay.telemetry', sessionId: state.sessionId, telemetry: { kind: 'clear', tone: 'paused' } });
+    this.emit({
+      type: 'overlay.telemetry',
+      sessionId: state.sessionId,
+      telemetry: { kind: 'clear', tone: 'paused' },
+    });
     this.emitSessionState(state, `human_interrupt:${source}`);
   }
 
   handleConfirmDecision(confirmationId: string, approved: boolean): boolean {
     const resolved = this.safety.resolveConfirmation(confirmationId, approved);
     if (resolved && this.activeSession) {
-      this.bus.publish(this.activeSession.sessionId, 'confirmation_resolved', { confirmationId, approved });
+      this.bus.publish(this.activeSession.sessionId, 'confirmation_resolved', {
+        confirmationId,
+        approved,
+      });
     }
     return resolved;
   }
@@ -390,23 +439,49 @@ export class HandoffSessionService {
     readonly frameHeight?: number;
   }): Promise<HandoffTurnOutcome> {
     const state = this.activeSession ?? (await this.ensureActiveSession(input.activeApp));
-    if (!this.transcription) throw new Error('TranscriptionService is unavailable for audio input.');
+    if (!this.transcription && !this.contextFactory) throw new Error('TranscriptionService is unavailable for audio input.');
 
     state.status = 'listening';
     this.emitSessionState(state);
 
-    const language = await this.configService.getTranscriptionLanguage();
-    const transcribed = await this.transcription.transcribeAudio({ path: input.audioPath, ...(language ? { language } : {}) });
-    const rawText = transcribed.transcript.trim();
+    let rawText = '';
+    let language: string | null = null;
+    try {
+      language = await this.configService.getTranscriptionLanguage();
+      rawText = (await this.transcribeAudioWithFallback(input.audioPath, language)).trim();
+    } finally {
+      const resolvedAudio = path.resolve(input.audioPath);
+      const resolvedTmp = path.resolve(tmpdir());
+      if (resolvedAudio.startsWith(`${resolvedTmp}${path.sep}`)) {
+        await unlink(resolvedAudio).catch(() => undefined);
+      }
+    }
+
     const finalText = await this.cleanSpokenTranscript(rawText, language);
 
-    this.bus.publish(state.sessionId, 'user_utterance_final', { rawText, finalText, durationMs: input.durationMs ?? 0 });
-    this.emit({ type: 'transcript.ready', sessionId: state.sessionId, text: finalText, rawText });
+    this.bus.publish(state.sessionId, 'user_utterance_final', {
+      rawText,
+      finalText,
+      durationMs: input.durationMs ?? 0,
+    });
+    this.emit({
+      type: 'transcript.ready',
+      sessionId: state.sessionId,
+      text: finalText,
+      rawText,
+    });
 
     if (!finalText) {
       state.status = 'ready';
       this.emitSessionState(state);
-      return { sessionId: state.sessionId, replyText: '', executedActions: 0, topology: state.topology, status: state.status, aborted: false };
+      return {
+        sessionId: state.sessionId,
+        replyText: '',
+        executedActions: 0,
+        topology: state.topology,
+        status: state.status,
+        aborted: false,
+      };
     }
 
     return this.handleTextInput({
@@ -418,6 +493,66 @@ export class HandoffSessionService {
     });
   }
 
+  private async transcribeAudioWithFallback(audioPath: string, language: string | null): Promise<string> {
+    let primaryError: unknown = null;
+    if (this.transcription) {
+      try {
+        const result = await this.transcription.transcribeAudio({
+          path: audioPath,
+          ...(language ? { language } : {}),
+        });
+        return result.transcript;
+      } catch (err) {
+        primaryError = err;
+        const installedModel = await this.findInstalledWhisperFallback();
+        if (installedModel) {
+          const localResult = await this.transcription.transcribeAudio({
+            path: audioPath,
+            model: installedModel,
+            ...(language ? { language } : {}),
+          });
+          return localResult.transcript;
+        }
+      }
+    }
+
+    const audioClient = await this.contextFactory
+      ?.resolveGlobalTextClient('audioInput', 'audio_input', {
+        signal: AbortSignal.timeout(45_000),
+        mediaRoot: tmpdir(),
+      })
+      .catch(() => null);
+    if (audioClient) {
+      const response = await audioClient.client.generateText({
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: 'Transcribe the spoken audio verbatim in its original language. Output only the transcript text without commentary.',
+              },
+              { type: 'audio', path: audioPath },
+            ],
+          },
+        ],
+      });
+      return response.text.trim();
+    }
+
+    throw primaryError instanceof Error ? primaryError : new Error('Audio transcription failed and no fallback model is available.');
+  }
+
+  private async findInstalledWhisperFallback(): Promise<WhisperModel | null> {
+    const store = this.transcription?.models;
+    if (!store || typeof store.availablePath !== 'function') return null;
+    for (const candidate of ['small', 'medium', 'large-v3', 'tiny'] as const) {
+      const found = await store.availablePath(candidate).catch(() => null);
+      if (found) return candidate;
+    }
+    return null;
+  }
+
   async handleTextInput(input: HandoffTextInputPayload): Promise<HandoffTurnOutcome> {
     const state = this.activeSession ?? (await this.ensureActiveSession(input.activeApp));
     this.absorbTurnInputContext(state, input);
@@ -425,15 +560,28 @@ export class HandoffSessionService {
     if (!state.topology.ready) {
       const message = state.topology.warnings[0] || 'No cognitive model configured for Handoff.';
       this.emit({ type: 'error', sessionId: state.sessionId, message });
-      return { sessionId: state.sessionId, replyText: message, executedActions: 0, topology: state.topology, status: 'error', aborted: false };
+      return {
+        sessionId: state.sessionId,
+        replyText: message,
+        executedActions: 0,
+        topology: state.topology,
+        status: 'error',
+        aborted: false,
+      };
     }
 
     const controller = this.bus.beginTurn(state.sessionId);
     const signal = controller.signal;
     state.turnCount += 1;
     state.transcriptLines.push(`User: ${input.text}`);
-    this.bus.publish(state.sessionId, 'user_text', { text: input.text, turn: state.turnCount });
-    if (input.inkMarks?.length) this.bus.publish(state.sessionId, 'user_ink_mark', { count: input.inkMarks.length });
+    this.bus.publish(state.sessionId, 'user_text', {
+      text: input.text,
+      turn: state.turnCount,
+    });
+    if (input.inkMarks?.length)
+      this.bus.publish(state.sessionId, 'user_ink_mark', {
+        count: input.inkMarks.length,
+      });
 
     return this.executeTurnLifecycle(state, input, signal);
   }
@@ -450,13 +598,22 @@ export class HandoffSessionService {
   private async cleanSpokenTranscript(rawText: string, language: string | null): Promise<string> {
     if (!rawText || !this.transcriptCleanup) return rawText;
     const cleaned = await this.transcriptCleanup
-      .clean({ text: rawText, config: DEFAULT_AMBIENT_CAPTURE_CONFIG, language, budget: 'dictation' })
+      .clean({
+        text: rawText,
+        config: DEFAULT_AMBIENT_CAPTURE_CONFIG,
+        language,
+        budget: 'dictation',
+      })
       .catch(() => null);
     return cleaned?.text || rawText;
   }
 
   private async executeTurnLifecycle(state: LiveSessionState, input: HandoffTextInputPayload, signal: AbortSignal): Promise<HandoffTurnOutcome> {
-    let progress: LoopProgress = { replyText: '', totalExecuted: 0, aborted: false };
+    let progress: LoopProgress = {
+      replyText: '',
+      totalExecuted: 0,
+      aborted: false,
+    };
     try {
       const playbookHints = await this.playbooks.findHintsForTurn(input.text, state.activeApp?.bundleId ?? null, state.clients.embeddings ?? null, signal);
       progress = await this.runTurnSteps(state, input, playbookHints, signal);
@@ -489,7 +646,11 @@ export class HandoffSessionService {
     playbookHints: readonly HandoffPlaybookHint[],
     signal: AbortSignal,
   ): Promise<LoopProgress> {
-    const progress: LoopProgress = { replyText: '', totalExecuted: 0, aborted: false };
+    const progress: LoopProgress = {
+      replyText: '',
+      totalExecuted: 0,
+      aborted: false,
+    };
     const maxSteps = Math.max(1, state.config.maxStepsPerTurn);
 
     for (let step = 0; step < maxSteps; step += 1) {
@@ -516,7 +677,12 @@ export class HandoffSessionService {
     if (signal.aborted) return 'abort';
 
     if (plan.replyText) progress.replyText = plan.replyText;
-    this.bus.publish(state.sessionId, 'plan_generated', { step, actionCount: plan.actions.length, usedPieces: plan.usedPieces, done: plan.done });
+    this.bus.publish(state.sessionId, 'plan_generated', {
+      step,
+      actionCount: plan.actions.length,
+      usedPieces: plan.usedPieces,
+      done: plan.done,
+    });
     if (plan.actions.length === 0) return 'stop';
 
     const batchOutcome = await this.executePlannedBatch(state, input.text, plan, signal);
@@ -546,8 +712,15 @@ export class HandoffSessionService {
       signal,
       getLatestSceneDiff: () => state.latestSceneDiff,
       onOverlayTelemetry: (telemetry) => {
-        this.bus.publish(state.sessionId, 'overlay_telemetry', { kind: telemetry.kind, label: telemetry.label });
-        this.emit({ type: 'overlay.telemetry', sessionId: state.sessionId, telemetry });
+        this.bus.publish(state.sessionId, 'overlay_telemetry', {
+          kind: telemetry.kind,
+          label: telemetry.label,
+        });
+        this.emit({
+          type: 'overlay.telemetry',
+          sessionId: state.sessionId,
+          telemetry,
+        });
       },
       onConfirmationPending: (confirmation) => {
         state.status = 'confirming';
@@ -599,7 +772,13 @@ export class HandoffSessionService {
   private async deliverAssistantReply(state: LiveSessionState, replyText: string, signal: AbortSignal): Promise<void> {
     state.transcriptLines.push(`Handoff: ${replyText}`);
     if (state.outputMode !== 'silent') {
-      this.emit({ type: 'assistant.reply', sessionId: state.sessionId, text: replyText, usedPieces: state.topology.activePieces, done: true });
+      this.emit({
+        type: 'assistant.reply',
+        sessionId: state.sessionId,
+        text: replyText,
+        usedPieces: state.topology.activePieces,
+        done: true,
+      });
     }
     if (state.outputMode !== 'voice') return;
 
@@ -610,7 +789,10 @@ export class HandoffSessionService {
     });
     if (ttsResult.aborted || (!ttsResult.audioBase64 && !ttsResult.speakLocallyText)) return;
 
-    this.bus.publish(state.sessionId, 'tts_ready', { hasAudio: Boolean(ttsResult.audioBase64), localFallback: Boolean(ttsResult.speakLocallyText) });
+    this.bus.publish(state.sessionId, 'tts_ready', {
+      hasAudio: Boolean(ttsResult.audioBase64),
+      localFallback: Boolean(ttsResult.speakLocallyText),
+    });
     this.emit({
       type: 'tts.audio',
       sessionId: state.sessionId,
@@ -687,8 +869,18 @@ export class HandoffSessionService {
     state.clients = this.dropClientForPiece(state.clients, failedPiece);
 
     const reason = error instanceof Error ? error.message : String(error);
-    this.bus.publish(state.sessionId, 'topology_degraded', { failedPiece, nextTopologyId: next.summary.topologyId, reason });
-    this.emit({ type: 'topology.updated', sessionId: state.sessionId, topology: next.summary, degradedFrom: failedPiece, reason });
+    this.bus.publish(state.sessionId, 'topology_degraded', {
+      failedPiece,
+      nextTopologyId: next.summary.topologyId,
+      reason,
+    });
+    this.emit({
+      type: 'topology.updated',
+      sessionId: state.sessionId,
+      topology: next.summary,
+      degradedFrom: failedPiece,
+      reason,
+    });
     return next.summary.ready;
   }
 
@@ -718,7 +910,10 @@ export class HandoffSessionService {
   private async resolveCapabilities(
     config: HandoffConfig,
     signal?: AbortSignal,
-  ): Promise<{ vector: HandoffCapabilityVector; clients: HandoffResolvedClients }> {
+  ): Promise<{
+    vector: HandoffCapabilityVector;
+    clients: HandoffResolvedClients;
+  }> {
     const resolver = this.customResolver ?? (this.contextFactory as unknown as HandoffModelResolverPort | undefined);
     if (!resolver) return EMPTY_CAPABILITY_BUNDLE;
 
@@ -760,12 +955,22 @@ export class HandoffSessionService {
 
   private resolveOptionalLive(resolver: HandoffModelResolverPort, slotValue: string, signal?: AbortSignal) {
     if (isSlotDisabled(slotValue) || !resolver.resolveGlobalLiveClient) return Promise.resolve(null);
-    return resolver.resolveGlobalLiveClient({ modelRef: normalizeSlotOverride(slotValue), signal }).catch(() => null);
+    return resolver
+      .resolveGlobalLiveClient({
+        modelRef: normalizeSlotOverride(slotValue),
+        signal,
+      })
+      .catch(() => null);
   }
 
   private resolveOptionalAudio(resolver: HandoffModelResolverPort, slotValue: string, signal?: AbortSignal) {
     if (isSlotDisabled(slotValue) || !resolver.resolveGlobalAudioClient) return Promise.resolve(null);
-    return resolver.resolveGlobalAudioClient({ modelRef: normalizeSlotOverride(slotValue), signal }).catch(() => null);
+    return resolver
+      .resolveGlobalAudioClient({
+        modelRef: normalizeSlotOverride(slotValue),
+        signal,
+      })
+      .catch(() => null);
   }
 
   private resolveOptionalText(
@@ -778,7 +983,9 @@ export class HandoffSessionService {
     if (isSlotDisabled(slotValue)) return Promise.resolve(null);
     const ref = normalizeSlotOverride(slotValue);
     const promise = resolver.resolveGlobalTextClientByRef
-      ? resolver.resolveGlobalTextClientByRef(ref, fallbackSlot, capability, { signal })
+      ? resolver.resolveGlobalTextClientByRef(ref, fallbackSlot, capability, {
+          signal,
+        })
       : resolver.resolveGlobalTextClient(fallbackSlot, capability, { signal });
     return promise.then((res) => res?.client ?? null).catch(() => null);
   }
@@ -832,14 +1039,10 @@ export class HandoffSessionService {
     });
 
     this.ambientEvents?.emit({
-      type: 'ambient.state',
-      state: state.status === 'completed' || state.status === 'idle' ? 'idle' : 'processing',
-      detail: {
-        feature: 'handoff',
-        sessionId: state.sessionId,
-        handoffStatus: state.status,
-        topologyId: state.topology.topologyId,
-      },
+      type: 'handoff.state',
+      sessionId: state.sessionId,
+      status: state.status,
+      topologyId: state.topology.topologyId,
     });
   }
 

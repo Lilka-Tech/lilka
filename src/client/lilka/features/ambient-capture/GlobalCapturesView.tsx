@@ -88,7 +88,9 @@ function triggerAmbientAction(action: string): void {
 }
 
 function useLiveAmbientSync(onRefreshCaptures: () => void, onRefreshDictations: () => void, onRefreshHandoff: () => void) {
-  const [liveState, setLiveState] = useState<LiveAmbientState>({ mode: 'idle' });
+  const [liveState, setLiveState] = useState<LiveAmbientState>({
+    mode: 'idle',
+  });
   const [recentNotice, setRecentNotice] = useState<RecentSavedNotice | null>(null);
 
   useEffect(() => {
@@ -111,21 +113,36 @@ function useLiveAmbientSync(onRefreshCaptures: () => void, onRefreshDictations: 
     source.addEventListener('capture.completed', (evt) => {
       onRefreshCaptures();
       try {
-        const data = JSON.parse((evt as MessageEvent).data) as { title?: string; bundlePath?: string };
-        setRecentNotice({ kind: 'capture', title: data.title || 'Captura salva', path: data.bundlePath });
+        const data = JSON.parse((evt as MessageEvent).data) as {
+          title?: string;
+          bundlePath?: string;
+        };
+        setRecentNotice({
+          kind: 'capture',
+          title: data.title || 'Captura salva',
+          path: data.bundlePath,
+        });
       } catch {
-        setRecentNotice({ kind: 'capture', title: 'Captura salva com sucesso' });
+        setRecentNotice({
+          kind: 'capture',
+          title: 'Captura salva com sucesso',
+        });
       }
     });
     source.addEventListener('capture.updated', () => onRefreshCaptures());
     source.addEventListener('dictation.completed', (evt) => {
       onRefreshDictations();
       try {
-        const data = JSON.parse((evt as MessageEvent).data) as { text?: string };
+        const data = JSON.parse((evt as MessageEvent).data) as {
+          text?: string;
+        };
         const preview = data.text ? data.text.slice(0, 72) : 'Ditado concluído';
         setRecentNotice({ kind: 'dictation', title: preview });
       } catch {
-        setRecentNotice({ kind: 'dictation', title: 'Ditado salvo com sucesso' });
+        setRecentNotice({
+          kind: 'dictation',
+          title: 'Ditado salvo com sucesso',
+        });
       }
     });
 
@@ -147,7 +164,7 @@ function resolveRunningSummary(liveState: LiveAmbientState, topology?: HandoffTo
   return {
     phaseLabel,
     topoLabel,
-    subtitle: preview || 'Controle ativo no modal flutuante. Fale, digite ou mexa o mouse físico para pausar.',
+    subtitle: preview || 'Fale ou digite no painel flutuante.',
     turns,
     actions,
     pauseLabel: liveState.mode === 'handoff_paused' ? 'Retomar' : 'Pausar',
@@ -209,13 +226,13 @@ function HandoffIdleHero({ topology, hasDesktopBridge }: { topology?: HandoffTop
         <div className={styles.heroMeta}>
           <div className={styles.heroTitleRow}>
             <Text size={14} weight={600}>
-              Controle ao vivo do computador
+              Handoff
             </Text>
             {topology ? <Chip tone={topology.ready ? 'ok' : 'run'}>{topology.label}</Chip> : null}
             <span className={styles.kbd}>⌃ Space</span>
           </div>
           <Text size={12} tone="secondary">
-            Clique em Play para iniciar a sessão e abrir o painel flutuante sem roubar o foco dos aplicativos.
+            Inicie para controlar o computador por voz ou texto.
           </Text>
         </div>
       </div>
@@ -642,9 +659,15 @@ export function GlobalCapturesView() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const topologyQuery = trpc.handoffRouter.previewTopology.useQuery();
-  const capturesQuery = trpc.ambientCaptureRouter.listCaptures.useQuery({ limit: 80 });
-  const dictationsQuery = trpc.ambientCaptureRouter.listDictations.useQuery({ limit: 80 });
-  const handoffSessionsQuery = trpc.handoffRouter.listSessions.useQuery({ limit: 80 });
+  const capturesQuery = trpc.ambientCaptureRouter.listCaptures.useQuery({
+    limit: 80,
+  });
+  const dictationsQuery = trpc.ambientCaptureRouter.listDictations.useQuery({
+    limit: 80,
+  });
+  const handoffSessionsQuery = trpc.handoffRouter.listSessions.useQuery({
+    limit: 80,
+  });
 
   const { liveState, recentNotice, clearNotice } = useLiveAmbientSync(
     () => void capturesQuery.refetch(),
@@ -660,8 +683,12 @@ export function GlobalCapturesView() {
       setTimeout(() => setCopiedId((cur) => (cur === targetId ? null : cur)), 2500);
     },
   });
-  const deleteCaptureMutation = trpc.ambientCaptureRouter.deleteCapture.useMutation({ onSuccess: () => void capturesQuery.refetch() });
-  const deleteDictationMutation = trpc.ambientCaptureRouter.deleteDictation.useMutation({ onSuccess: () => void dictationsQuery.refetch() });
+  const deleteCaptureMutation = trpc.ambientCaptureRouter.deleteCapture.useMutation({
+    onSuccess: () => void capturesQuery.refetch(),
+  });
+  const deleteDictationMutation = trpc.ambientCaptureRouter.deleteDictation.useMutation({
+    onSuccess: () => void dictationsQuery.refetch(),
+  });
 
   const needle = query.trim().toLowerCase();
   const captures = (capturesQuery.data ?? []).filter((c) => matchesSearch([c.title, c.appName, c.transcriptText, c.imageAnalysis, c.videoAnalysis], needle));
@@ -684,7 +711,11 @@ export function GlobalCapturesView() {
       <HubTabBar
         tab={tab}
         onSelectTab={setTab}
-        counts={{ handoff: handoffSessions.length, captures: captures.length, dictations: dictations.length }}
+        counts={{
+          handoff: handoffSessions.length,
+          captures: captures.length,
+          dictations: dictations.length,
+        }}
         query={query}
         onQueryChange={setQuery}
       />

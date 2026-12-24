@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { DotAgentsDecisionsClient } from '@/shared/dotagents-sdk';
 import type { HandoffAction, HandoffConfirmationPolicy, HandoffOverlayTelemetry, HandoffSafetyAssessment } from '@/shared/models/handoff.schema';
 import type { DesktopActionResult, DesktopControlPort } from '../../domain/contracts/desktop-control.port';
@@ -179,8 +179,8 @@ async function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
 @Injectable()
 export class HandoffMicroBatchExecutorService {
   constructor(
-    private readonly safety: HandoffSafetyService,
-    @Optional() private readonly workBrowserShortcut?: WorkBrowserShortcutAdapter,
+    @Inject(HandoffSafetyService) private readonly safety: HandoffSafetyService,
+    @Optional() @Inject(WorkBrowserShortcutAdapter) private readonly workBrowserShortcut?: WorkBrowserShortcutAdapter,
   ) {}
 
   async executeBatch(input: MicroBatchExecutionInput): Promise<MicroBatchExecutionResult> {

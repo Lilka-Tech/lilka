@@ -18,19 +18,44 @@ const ALL_12_TOOLS = [
 
 describe('OpenComputerUseMcpAdapter', () => {
   it('maps all 12 open-computer-use tools, parses structured responses + images, and reports PID/health', async () => {
-    const recordedCalls: Array<{ name: string; args?: Record<string, unknown> }> = [];
+    const recordedCalls: Array<{
+      name: string;
+      args?: Record<string, unknown>;
+    }> = [];
     let closed = false;
 
     const fakeHandle: ManagedMcpClientHandle = {
       pid: 42420,
-      listTools: async () => ({ tools: ALL_12_TOOLS.map((name) => ({ name })) }),
+      listTools: async () => ({
+        tools: ALL_12_TOOLS.map((name) => ({ name })),
+      }),
       callTool: async ({ name, arguments: args }) => {
         recordedCalls.push({ name, args });
         if (name === 'list_apps') {
-          return { content: [{ type: 'text', text: JSON.stringify([{ name: 'Slack', bundleId: 'com.tinyspeck.slackmacgap', pid: 100 }]) }] };
+          return {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify([
+                  {
+                    name: 'Slack',
+                    bundleId: 'com.tinyspeck.slackmacgap',
+                    pid: 100,
+                  },
+                ]),
+              },
+            ],
+          };
         }
         if (name === 'list_windows') {
-          return { content: [{ type: 'text', text: JSON.stringify([{ id: 7, title: 'Engineering', app: 'Slack', focused: true }]) }] };
+          return {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify([{ id: 7, title: 'Engineering', app: 'Slack', focused: true }]),
+              },
+            ],
+          };
         }
         if (name === 'query') {
           return {
@@ -50,7 +75,14 @@ describe('OpenComputerUseMcpAdapter', () => {
                 text: JSON.stringify({
                   app: 'Slack',
                   windowTitle: 'Engineering',
-                  elements: [{ id: 'el_1', role: 'AXButton', label: 'Send', bounds: { x: 500, y: 620, width: 80, height: 32 } }],
+                  elements: [
+                    {
+                      id: 'el_1',
+                      role: 'AXButton',
+                      label: 'Send',
+                      bounds: { x: 500, y: 620, width: 80, height: 32 },
+                    },
+                  ],
                 }),
               },
               { type: 'image', data: 'FAKE_PNG_B64', mimeType: 'image/png' },
@@ -85,27 +117,92 @@ describe('OpenComputerUseMcpAdapter', () => {
     expect(queried[0].id).toBe('el_1');
     expect(queried[0].bounds?.x).toBe(500);
 
-    const state = await adapter.getAppState({ app: 'Slack', includeScreenshot: true });
+    const state = await adapter.getAppState({
+      app: 'Slack',
+      includeScreenshot: true,
+    });
     expect(state.elements[0].label).toBe('Send');
     expect(state.screenshotBase64).toBe('FAKE_PNG_B64');
 
     expect((await adapter.click({ elementId: 'el_1', app: 'Slack' })).ok).toBe(true);
-    expect((await adapter.performSecondaryAction({ elementId: 'el_1', app: 'Slack' })).ok).toBe(true);
+    expect(
+      (
+        await adapter.performSecondaryAction({
+          elementId: 'el_1',
+          app: 'Slack',
+        })
+      ).ok,
+    ).toBe(true);
     expect((await adapter.scroll({ deltaY: -200, app: 'Slack' })).ok).toBe(true);
-    expect((await adapter.drag({ startX: 10, startY: 20, endX: 110, endY: 120, app: 'Slack' })).ok).toBe(true);
+    expect(
+      (
+        await adapter.drag({
+          startX: 10,
+          startY: 20,
+          endX: 110,
+          endY: 120,
+          app: 'Slack',
+        })
+      ).ok,
+    ).toBe(true);
     expect((await adapter.typeText({ text: 'hello', app: 'Slack' })).ok).toBe(true);
-    expect((await adapter.pressKey({ key: 'k', modifiers: ['command'], app: 'Slack' })).ok).toBe(true);
-    expect((await adapter.setValue({ elementId: 'el_2', text: 'world', app: 'Slack' })).ok).toBe(true);
-    expect((await adapter.selectText({ elementId: 'el_2', cursorMode: 'select', app: 'Slack' })).ok).toBe(true);
+    expect(
+      (
+        await adapter.pressKey({
+          key: 'k',
+          modifiers: ['command'],
+          app: 'Slack',
+        })
+      ).ok,
+    ).toBe(true);
+    expect(
+      (
+        await adapter.setValue({
+          elementId: 'el_2',
+          text: 'world',
+          app: 'Slack',
+        })
+      ).ok,
+    ).toBe(true);
+    expect(
+      (
+        await adapter.selectText({
+          elementId: 'el_2',
+          cursorMode: 'select',
+          app: 'Slack',
+        })
+      ).ok,
+    ).toBe(true);
 
     const byName = new Map(recordedCalls.map((c) => [c.name, c.args]));
-    expect(byName.get('click')).toEqual({ element_index: 'el_1', app: 'Slack' });
-    expect(byName.get('perform_secondary_action')).toEqual({ element_index: 'el_1', app: 'Slack', action: 'AXShowMenu' });
+    expect(byName.get('click')).toEqual({
+      element_index: 'el_1',
+      app: 'Slack',
+    });
+    expect(byName.get('perform_secondary_action')).toEqual({
+      element_index: 'el_1',
+      app: 'Slack',
+      action: 'AXShowMenu',
+    });
     expect(byName.get('scroll')?.direction).toBe('up');
-    expect(byName.get('drag')).toEqual({ from_x: 10, from_y: 20, to_x: 110, to_y: 120, app: 'Slack' });
+    expect(byName.get('drag')).toEqual({
+      from_x: 10,
+      from_y: 20,
+      to_x: 110,
+      to_y: 120,
+      app: 'Slack',
+    });
     expect(byName.get('press_key')).toEqual({ key: 'command+k', app: 'Slack' });
-    expect(byName.get('set_value')).toEqual({ value: 'world', element_index: 'el_2', app: 'Slack' });
-    expect(byName.get('select_text')).toEqual({ element_index: 'el_2', selection: 'text', app: 'Slack' });
+    expect(byName.get('set_value')).toEqual({
+      value: 'world',
+      element_index: 'el_2',
+      app: 'Slack',
+    });
+    expect(byName.get('select_text')).toEqual({
+      element_index: 'el_2',
+      selection: 'text',
+      app: 'Slack',
+    });
 
     const calledNames = new Set(recordedCalls.map((c) => c.name));
     for (const toolName of ALL_12_TOOLS) {
@@ -126,7 +223,9 @@ describe('OpenComputerUseMcpAdapter', () => {
         spawnedArgs = args;
         return {
           pid: 777,
-          listTools: async () => ({ tools: ALL_12_TOOLS.map((name) => ({ name })) }),
+          listTools: async () => ({
+            tools: ALL_12_TOOLS.map((name) => ({ name })),
+          }),
           callTool: async () => ({
             content: [
               {
@@ -139,7 +238,10 @@ describe('OpenComputerUseMcpAdapter', () => {
         };
       },
     });
-    adapter.configure({ mcpServerId: null, mcpCommandOverride: 'bunx open-computer-use' });
+    adapter.configure({
+      mcpServerId: null,
+      mcpCommandOverride: 'bunx open-computer-use',
+    });
 
     const apps = await adapter.listApps();
     expect(spawnedCommand).toBe('bunx');
@@ -184,6 +286,43 @@ describe('OpenComputerUseMcpAdapter', () => {
     setTimeout(() => controller.abort(new Error('user moved mouse')), 20);
     await expect(clickPromise).rejects.toThrow();
 
+    await adapter.dispose();
+  });
+
+  it('surfaces Accessibility TCC failure in probeHealth even when list_apps succeeds', async () => {
+    const adapter = new OpenComputerUseMcpAdapter(undefined, undefined, {
+      detectOcuCommand: async () => ({
+        command: 'bunx',
+        args: ['open-computer-use', 'mcp'],
+      }),
+      managedClientFactory: async () => ({
+        pid: 888,
+        listTools: async () => ({
+          tools: ALL_12_TOOLS.map((name) => ({ name })),
+        }),
+        callTool: async ({ name }) => {
+          if (name === 'list_apps') {
+            return {
+              content: [{ type: 'text', text: 'Finder — com.apple.finder [running]' }],
+            };
+          }
+          return {
+            isError: true,
+            content: [
+              {
+                type: 'text',
+                text: 'Accessibility permission is required. Run open-computer-use doctor and grant access to Open Computer Use.',
+              },
+            ],
+          };
+        },
+        close: async () => {},
+      }),
+    });
+
+    const probe = await adapter.probeHealth();
+    expect(probe.ok).toBe(false);
+    expect(probe.error).toContain('Accessibility permission is required');
     await adapter.dispose();
   });
 });

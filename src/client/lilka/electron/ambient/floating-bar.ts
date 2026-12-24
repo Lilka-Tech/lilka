@@ -29,7 +29,11 @@ interface ModeLayout {
   anchor: 'top-right' | 'top-center';
 }
 
-const COMPACT_SILENT_HANDOFF_LAYOUT: ModeLayout = { width: 296, height: 54, anchor: 'top-center' };
+const COMPACT_SILENT_HANDOFF_LAYOUT: ModeLayout = {
+  width: 296,
+  height: 54,
+  anchor: 'top-center',
+};
 
 const NON_FOCUSABLE_HANDOFF_MODES = new Set<FloatingBarMode>(['handoff_acting', 'handoff_thinking', 'handoff_listening']);
 
@@ -57,7 +61,13 @@ function isCompactSilentHandoff(payload: FloatingBarPayload): boolean {
 function resolveModeLayout(payload: FloatingBarPayload): ModeLayout {
   if (payload.mode === 'idle') return { width: 200, height: 52, anchor: 'top-right' };
   if (isCompactSilentHandoff(payload)) return COMPACT_SILENT_HANDOFF_LAYOUT;
-  return MODE_LAYOUT.get(payload.mode) ?? { width: 200, height: 52, anchor: 'top-right' };
+  return (
+    MODE_LAYOUT.get(payload.mode) ?? {
+      width: 200,
+      height: 52,
+      anchor: 'top-right',
+    }
+  );
 }
 
 export class FloatingBarWindow {
@@ -76,6 +86,8 @@ export class FloatingBarWindow {
       title: '',
       frame: false,
       transparent: true,
+      backgroundColor: '#00000000',
+      paintWhenInitiallyHidden: true,
       hasShadow: false,
       resizable: false,
       movable: true,
@@ -109,14 +121,23 @@ export class FloatingBarWindow {
       const normalized = devServerUrl.replace(/\/+$/, '');
       void win.loadURL(`${normalized}/floating-bar`).catch(() => undefined);
     } else {
-      void win.loadFile(path.join(__dirname, '../../../../dist/index.html'), { hash: '/floating-bar' }).catch(() => undefined);
+      void win
+        .loadFile(path.join(__dirname, '../../../../dist/index.html'), {
+          hash: '/floating-bar',
+        })
+        .catch(() => undefined);
     }
 
     this.ready = false;
     win.webContents.once('did-finish-load', () => {
       this.ready = true;
-      if (this.pendingPayload && !win.isDestroyed()) {
-        win.webContents.send('ambient-floating-state', this.pendingPayload);
+      if (win.isDestroyed() || !this.pendingPayload) return;
+      win.webContents.send('ambient-floating-state', this.pendingPayload);
+      if (this.pendingPayload.mode !== 'idle') {
+        const needsFocus = this.resolveKeyboardFocus(this.pendingPayload.mode);
+        win.setFocusable(needsFocus);
+        win.setAlwaysOnTop(true, 'screen-saver', 1);
+        this.presentWindow(win, needsFocus);
       }
     });
 
@@ -135,7 +156,12 @@ export class FloatingBarWindow {
       layout.anchor === 'top-center'
         ? Math.round(workArea.x + (workArea.width - layout.width) / 2)
         : Math.round(workArea.x + workArea.width - layout.width - 18);
-    return { x, y: Math.round(workArea.y + 10), width: layout.width, height: layout.height };
+    return {
+      x,
+      y: Math.round(workArea.y + 10),
+      width: layout.width,
+      height: layout.height,
+    };
   }
 
   private presentWindow(win: BrowserWindow, needsKeyboardFocus: boolean): void {
@@ -179,7 +205,9 @@ export class FloatingBarWindow {
     win.setAlwaysOnTop(true, 'screen-saver', 1);
     win.setBounds(this.computeBounds(layout), false);
     this.syncPendingPayload(win, payload);
-    this.presentWindow(win, needsKeyboardFocus);
+    if (this.ready) {
+      this.presentWindow(win, needsKeyboardFocus);
+    }
   }
 
   setFocusableTemporarily(focusable: boolean): void {
@@ -203,7 +231,10 @@ export class FloatingBarWindow {
 
   sendCommand(command: string, payload?: Record<string, unknown>): void {
     if (!this.win || this.win.isDestroyed() || !this.ready) return;
-    this.win.webContents.send('ambient-floating-command', { command, ...(payload ?? {}) });
+    this.win.webContents.send('ambient-floating-command', {
+      command,
+      ...(payload ?? {}),
+    });
   }
 
   hide(): void {

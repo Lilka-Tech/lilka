@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, NotFoundException } from '@nestjs/common';
 import { TRPCError } from '@trpc/server';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
@@ -113,10 +113,10 @@ function rethrowTrpcError(error: unknown): never {
 @Router()
 export class HandoffRouter {
   constructor(
-    private readonly configService: HandoffConfigService,
-    private readonly repository: HandoffRepository,
-    private readonly playbooks: HandoffPlaybookService,
-    private readonly sessions: HandoffSessionService,
+    @Inject(HandoffConfigService) private readonly configService: HandoffConfigService,
+    @Inject(HandoffRepository) private readonly repository: HandoffRepository,
+    @Inject(HandoffPlaybookService) private readonly playbooks: HandoffPlaybookService,
+    @Inject(HandoffSessionService) private readonly sessions: HandoffSessionService,
   ) {}
 
   @Query({ output: HandoffConfigSchema })

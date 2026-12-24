@@ -112,16 +112,28 @@ function loadNativeAddonInMain(): NativeAddon | null {
   }
 }
 
-function readActiveAppContext(addon: NativeAddon | null): { bundleId: string; appName: string; pid: number } {
+function readActiveAppContext(addon: NativeAddon | null): {
+  bundleId: string;
+  appName: string;
+  pid: number;
+} {
   try {
     const parsed = JSON.parse(addon?.readActiveAppContextJson() ?? '{}') as Partial<{ bundleId: string; appName: string; pid: number }>;
-    return { bundleId: parsed.bundleId || '', appName: parsed.appName || 'macOS', pid: parsed.pid || 0 };
+    return {
+      bundleId: parsed.bundleId || '',
+      appName: parsed.appName || 'macOS',
+      pid: parsed.pid || 0,
+    };
   } catch {
     return { bundleId: '', appName: 'macOS', pid: 0 };
   }
 }
 
-function parseSseDataLine(frame: string): { type: string; state?: FloatingBarMode; detail?: Record<string, unknown> } | null {
+function parseSseDataLine(frame: string): {
+  type: string;
+  state?: FloatingBarMode;
+  detail?: Record<string, unknown>;
+} | null {
   const dataLine = frame
     .split('\n')
     .find((line) => line.startsWith('data:'))
@@ -129,7 +141,11 @@ function parseSseDataLine(frame: string): { type: string; state?: FloatingBarMod
     .trim();
   if (!dataLine) return null;
   try {
-    return JSON.parse(dataLine) as { type: string; state?: FloatingBarMode; detail?: Record<string, unknown> };
+    return JSON.parse(dataLine) as {
+      type: string;
+      state?: FloatingBarMode;
+      detail?: Record<string, unknown>;
+    };
   } catch {
     return null;
   }
@@ -184,6 +200,8 @@ export class AmbientDesktopController {
       baseUrl,
       getAddon: () => this.addon,
       getConfig: () => this.cachedConfig,
+      refreshConfig: () => this.syncHotkeyConfigFromServer(),
+      getActiveDisplayId: () => screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).id,
       floatingBar: this.floatingBar,
       drawingOverlay: this.drawingOverlay,
       setStatus: (mode, detail) => this.setFloatingState(mode, detail),
@@ -329,7 +347,7 @@ export class AmbientDesktopController {
           annotate: config.annotateHotkey,
           meetingToggle: config.meetingToggleHotkey,
           pasteLast: config.pasteLastHotkey,
-          handoff: config.handoff?.enabled === false ? null : (config.handoff?.hotkey ?? null),
+          handoff: config.handoff?.hotkey ?? null,
           dictationMode: config.dictationMode,
         }),
       );
@@ -345,7 +363,9 @@ export class AmbientDesktopController {
     this.hotkeyTimer = setInterval(() => {
       if (!this.addon) return;
       try {
-        const events = JSON.parse(this.addon.drainHotkeyEventsJson()) as Array<{ action: string }>;
+        const events = JSON.parse(this.addon.drainHotkeyEventsJson()) as Array<{
+          action: string;
+        }>;
         for (const ev of events) {
           const command = mapRustHotkeyAction(ev.action);
           if (command && command !== 'ignore') {
@@ -442,8 +462,17 @@ export class AmbientDesktopController {
     }
 
     this.addon.setHotkeyDictationActive(true);
-    this.activeDictation = { tempAudioPath, startedAtMs: Date.now(), raw, appContext };
-    this.setFloatingState('dictating', { raw, appName: appContext.appName, startedAtMs: this.activeDictation.startedAtMs });
+    this.activeDictation = {
+      tempAudioPath,
+      startedAtMs: Date.now(),
+      raw,
+      appContext,
+    };
+    this.setFloatingState('dictating', {
+      raw,
+      appName: appContext.appName,
+      startedAtMs: this.activeDictation.startedAtMs,
+    });
   }
 
   private async cancelDictation(): Promise<void> {
@@ -486,10 +515,18 @@ export class AmbientDesktopController {
     await this.deliverDictationAudio(session, summary.durationMs);
   }
 
-  private stopMicSafely(): { durationMs: number; sampleCount: number; digitalSilence: boolean } | null {
+  private stopMicSafely(): {
+    durationMs: number;
+    sampleCount: number;
+    digitalSilence: boolean;
+  } | null {
     if (!this.addon) return null;
     try {
-      return JSON.parse(this.addon.stopMicCaptureJson()) as { durationMs: number; sampleCount: number; digitalSilence: boolean };
+      return JSON.parse(this.addon.stopMicCaptureJson()) as {
+        durationMs: number;
+        sampleCount: number;
+        digitalSilence: boolean;
+      };
     } catch {
       return null;
     }
@@ -509,11 +546,15 @@ export class AmbientDesktopController {
         }),
       });
       if (!response.ok) {
-        const errBody = (await response.json().catch(() => ({}))) as { error?: string };
+        const errBody = (await response.json().catch(() => ({}))) as {
+          error?: string;
+        };
         this.showErrorToast(errBody.error || `Falha na transcrição (HTTP ${response.status}).`);
         return;
       }
-      const outcome = (await response.json()) as { entry?: { processedText?: string } };
+      const outcome = (await response.json()) as {
+        entry?: { processedText?: string };
+      };
       const text = outcome.entry?.processedText?.trim();
       if (!text) {
         this.showErrorToast('Transcrição vazia — nenhuma fala reconhecida.');
@@ -521,7 +562,10 @@ export class AmbientDesktopController {
       }
       const pasted = this.pasteTextInMain(text);
       if (pasted) {
-        this.setFloatingState('result_toast', { kind: 'dictation', message: 'Ditado transcrito e colado ✓' });
+        this.setFloatingState('result_toast', {
+          kind: 'dictation',
+          message: 'Ditado transcrito e colado ✓',
+        });
       } else {
         this.showErrorToast('Texto copiado — ative Acessibilidade para colar automático.');
       }
@@ -596,7 +640,10 @@ export class AmbientDesktopController {
     this.activeAnnotate.drawing = drawing;
     this.drawingOverlay.setInteractive(drawing);
     this.addon?.setHotkeyAnnotateDrawing(drawing);
-    this.setFloatingState('annotating', { ...this.currentState.detail, drawing });
+    this.setFloatingState('annotating', {
+      ...this.currentState.detail,
+      drawing,
+    });
   }
 
   private releaseOverlayAndHotkeys(): void {
@@ -669,7 +716,12 @@ export class AmbientDesktopController {
       });
       if (response.ok) {
         const result = (await response.json()) as {
-          capture?: { id: string; title: string; bundlePath: string; keyframeCount: number };
+          capture?: {
+            id: string;
+            title: string;
+            bundlePath: string;
+            keyframeCount: number;
+          };
           clipboardPrompt?: string;
           copiedToClipboard?: boolean;
         };
@@ -686,7 +738,9 @@ export class AmbientDesktopController {
         }
         return result;
       }
-      const errBody = (await response.json().catch(() => ({}))) as { error?: string };
+      const errBody = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
       this.showErrorToast(errBody.error || `Falha ao salvar captura (HTTP ${response.status}).`);
       return { ok: false };
     } catch (err) {
@@ -716,7 +770,10 @@ export class AmbientDesktopController {
       const display = screen.getAllDisplays().find((d) => d.id === this.activeAnnotate?.displayId) ?? screen.getPrimaryDisplay();
       const sources = await desktopCapturer.getSources({
         types: ['screen'],
-        thumbnailSize: { width: Math.min(1920, Math.round(display.bounds.width)), height: Math.min(1080, Math.round(display.bounds.height)) },
+        thumbnailSize: {
+          width: Math.min(1920, Math.round(display.bounds.width)),
+          height: Math.min(1080, Math.round(display.bounds.height)),
+        },
       });
       const source = sources.find((s) => s.display_id === String(display.id)) ?? sources[0];
       if (!source || !this.activeAnnotate) return;
@@ -776,7 +833,12 @@ export class AmbientDesktopController {
       const enriched = await Promise.all(
         activeInputs.map(async (proc) => ({
           ...proc,
-          browserUrl: proc.bundleId ? await historyMacBrowserOrigin({ appId: proc.bundleId, pid: proc.pid }).catch(() => null) : null,
+          browserUrl: proc.bundleId
+            ? await historyMacBrowserOrigin({
+                appId: proc.bundleId,
+                pid: proc.pid,
+              }).catch(() => null)
+            : null,
         })),
       );
       await fetch(`${this.baseUrl}/api/ambient/meetings/observe`, {
@@ -798,22 +860,41 @@ export class AmbientDesktopController {
   private tickMeterOnce(): void {
     if (this.handoff.isActive()) {
       const micRms = this.handoff.getCurrentMicRms();
-      this.floatingBar.sendMeter({ micRms, elapsedMs: Date.now() - this.handoff.getStartedAtMs() });
+      this.floatingBar.sendMeter({
+        micRms,
+        elapsedMs: Date.now() - this.handoff.getStartedAtMs(),
+      });
       return;
     }
     if (this.activeDictation && this.addon) {
       const micRms = this.addon.currentMicRms();
-      this.floatingBar.sendMeter({ micRms, elapsedMs: Date.now() - this.activeDictation.startedAtMs });
+      this.floatingBar.sendMeter({
+        micRms,
+        elapsedMs: Date.now() - this.activeDictation.startedAtMs,
+      });
       return;
     }
     if (this.activeAnnotate && this.addon) {
       const micRms = this.activeAnnotate.hasNativeAudio ? this.addon.currentMicRms() : 0;
-      this.floatingBar.sendMeter({ micRms, elapsedMs: Date.now() - this.activeAnnotate.startedAtMs });
+      this.floatingBar.sendMeter({
+        micRms,
+        elapsedMs: Date.now() - this.activeAnnotate.startedAtMs,
+      });
       return;
     }
     if (this.currentState.mode === 'meeting_recording') {
-      void fetch(`${this.baseUrl}/api/ambient/meter`, { signal: AbortSignal.timeout(400) })
-        .then((res) => (res.ok ? (res.json() as Promise<{ micRms: number; sourceRms: number; elapsedMs: number }>) : null))
+      void fetch(`${this.baseUrl}/api/ambient/meter`, {
+        signal: AbortSignal.timeout(400),
+      })
+        .then((res) =>
+          res.ok
+            ? (res.json() as Promise<{
+                micRms: number;
+                sourceRms: number;
+                elapsedMs: number;
+              }>)
+            : null,
+        )
         .then((meter) => {
           if (meter) this.floatingBar.sendMeter(meter);
         })
@@ -854,8 +935,12 @@ export class AmbientDesktopController {
     const remainder = frames.pop() ?? '';
     for (const frame of frames) {
       const event = parseSseDataLine(frame);
-      if (event?.type === 'ambient.state' && event.state) this.setFloatingState(event.state, event.detail);
-      else if (event?.type === 'meeting.call_ended') this.floatingBar.sendCommand('meeting-call-ended', event as Record<string, unknown>);
+      if (event?.type === 'ambient.state' && event.state) {
+        if (event.detail?.feature === 'handoff' || this.handoff.isActive()) continue;
+        this.setFloatingState(event.state, event.detail);
+      } else if (event?.type === 'meeting.call_ended') {
+        this.floatingBar.sendCommand('meeting-call-ended', event as Record<string, unknown>);
+      }
     }
     return remainder;
   }
@@ -904,7 +989,11 @@ export class AmbientDesktopController {
       ],
       [
         'hide_floating_bar',
-        () => {
+        async () => {
+          if (this.handoff.isActive()) {
+            await this.handoff.stopSession();
+            return { ok: true };
+          }
           this.setFloatingState('idle');
           return { ok: true };
         },
@@ -931,7 +1020,10 @@ export class AmbientDesktopController {
     );
     ipcMain.on('ambient-overlay-stroke', (_event, stroke: AnnotateStroke & { durationMs?: number }) => {
       if (this.handoff.isInkMode()) {
-        this.handoff.recordInkStroke({ tool: stroke.tool, points: stroke.points });
+        this.handoff.recordInkStroke({
+          tool: stroke.tool,
+          points: stroke.points,
+        });
         return;
       }
       if (!this.activeAnnotate) return;
@@ -952,7 +1044,12 @@ export class AmbientDesktopController {
     });
     ipcMain.on('ambient-overlay-click', (_event, click: { x: number; y: number; button: number }) => {
       if (!this.activeAnnotate) return;
-      this.activeAnnotate.clicks.push({ tMs: Math.max(0, Date.now() - this.activeAnnotate.startedAtMs), x: click.x, y: click.y, button: click.button });
+      this.activeAnnotate.clicks.push({
+        tMs: Math.max(0, Date.now() - this.activeAnnotate.startedAtMs),
+        x: click.x,
+        y: click.y,
+        button: click.button,
+      });
     });
     ipcMain.handle('ambient-trash-path', async (_event, targetPath: string) => {
       if (!targetPath || !existsSync(targetPath)) return { trashed: false };
@@ -963,7 +1060,9 @@ export class AmbientDesktopController {
   }
 
   private registerHandoffIpc(): void {
-    ipcMain.handle('handoff-start', async () => ({ ok: await this.handoff.startSession() }));
+    ipcMain.handle('handoff-start', async () => ({
+      ok: await this.handoff.startSession(),
+    }));
     ipcMain.handle('handoff-stop', async () => {
       await this.handoff.stopSession();
       return { ok: true };

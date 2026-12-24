@@ -42,17 +42,24 @@ export interface ManagedMcpClientHandle {
   callTool(
     params: { name: string; arguments?: Record<string, unknown> },
     options?: { signal?: AbortSignal },
-  ): Promise<{ content?: unknown; structuredContent?: unknown; isError?: unknown }>;
+  ): Promise<{
+    content?: unknown;
+    structuredContent?: unknown;
+    isError?: unknown;
+  }>;
   listTools(): Promise<{ tools?: Array<{ name: string }> }>;
   close(): Promise<void>;
   setOnClose?(handler: () => void): void;
 }
 
-export interface OpenComputerUseAdapterOptions {
+export abstract class OpenComputerUseAdapterOptions {
   readonly defaultActionTimeoutMs?: number;
   readonly defaultStateTimeoutMs?: number;
   readonly managedClientFactory?: (command: string, args: string[]) => Promise<ManagedMcpClientHandle>;
-  readonly detectOcuCommand?: () => Promise<{ command: string; args: string[] }>;
+  readonly detectOcuCommand?: () => Promise<{
+    command: string;
+    args: string[];
+  }>;
 }
 
 function createAbortError(message: string): Error {
@@ -105,7 +112,10 @@ function ensureMcpSubcommand(command: string, args: string[]): { command: string
   return invokesOcu ? { command, args: [...args, 'mcp'] } : { command, args };
 }
 
-function parseCommandOverride(override: string): { command: string; args: string[] } {
+function parseCommandOverride(override: string): {
+  command: string;
+  args: string[];
+} {
   const [command, ...args] = override.trim().split(/\s+/).filter(Boolean);
   if (!command) return { command: 'bunx', args: ['open-computer-use', 'mcp'] };
   return ensureMcpSubcommand(command, args);
@@ -121,7 +131,10 @@ async function resolveBinaryInPath(name: string): Promise<string | null> {
   }
 }
 
-async function defaultDetectOcuCommand(): Promise<{ command: string; args: string[] }> {
+async function defaultDetectOcuCommand(): Promise<{
+  command: string;
+  args: string[];
+}> {
   const ocuPath = (await resolveBinaryInPath('ocu')) ?? (await resolveBinaryInPath('open-computer-use'));
   if (ocuPath) return { command: ocuPath, args: ['mcp'] };
   const bunxPath = await resolveBinaryInPath('bunx');
@@ -154,7 +167,10 @@ function extractImageFromMcpPayload(payload: unknown): { base64: string; mimeTyp
   for (const block of collectContentBlocks(payload)) {
     const item = asRecord(block);
     if (item?.type === 'image' && typeof item.data === 'string' && item.data.length > 0) {
-      return { base64: item.data, mimeType: typeof item.mimeType === 'string' ? item.mimeType : 'image/png' };
+      return {
+        base64: item.data,
+        mimeType: typeof item.mimeType === 'string' ? item.mimeType : 'image/png',
+      };
     }
   }
   return null;
@@ -322,7 +338,10 @@ function parseElementsResponse(raw: unknown): DesktopAxElement[] {
   return parseElementsFromTextLines(text);
 }
 
-function optionalDimensions(parsedObj: Record<string, unknown>): { width?: number; height?: number } {
+function optionalDimensions(parsedObj: Record<string, unknown>): {
+  width?: number;
+  height?: number;
+} {
   return {
     ...(typeof parsedObj.width === 'number' ? { width: parsedObj.width } : {}),
     ...(typeof parsedObj.height === 'number' ? { height: parsedObj.height } : {}),
@@ -385,15 +404,18 @@ function assignDefined(target: Record<string, unknown>, pairs: ReadonlyArray<rea
 
 @Injectable()
 export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnApplicationShutdown {
-  private runtimeConfig: DesktopControlRuntimeConfig = { mcpServerId: null, mcpCommandOverride: null };
+  private runtimeConfig: DesktopControlRuntimeConfig = {
+    mcpServerId: null,
+    mcpCommandOverride: null,
+  };
   private managedHandle: ManagedMcpClientHandle | null = null;
   private managedConnectPromise: Promise<ManagedMcpClientHandle> | null = null;
   private managedTools: string[] = [];
   private disposed = false;
 
   constructor(
-    @Optional() private readonly mcpConnection?: McpConnectionContract,
-    @Optional() private readonly queryMcpById?: QueryMcpByIdUseCase,
+    @Optional() @Inject(McpConnectionContract) private readonly mcpConnection?: McpConnectionContract,
+    @Optional() @Inject(QueryMcpByIdUseCase) private readonly queryMcpById?: QueryMcpByIdUseCase,
     @Optional() @Inject(OPEN_COMPUTER_USE_OPTIONS) private readonly options?: OpenComputerUseAdapterOptions,
   ) {
     super();
@@ -426,7 +448,13 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
   }
 
   async query(
-    params: { app?: string; windowId?: string | number; text?: string; role?: string; limit?: number },
+    params: {
+      app?: string;
+      windowId?: string | number;
+      text?: string;
+      role?: string;
+      limit?: number;
+    },
     options?: DesktopControlCallOptions,
   ): Promise<DesktopAxElement[]> {
     const args = assignDefined({}, [
@@ -441,7 +469,11 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
   }
 
   async getAppState(
-    params?: { app?: string; windowId?: string | number; includeScreenshot?: boolean },
+    params?: {
+      app?: string;
+      windowId?: string | number;
+      includeScreenshot?: boolean;
+    },
     options?: DesktopControlCallOptions,
   ): Promise<DesktopAppState> {
     const args = this.buildAppStateArgs(params);
@@ -463,7 +495,15 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
   }
 
   click(
-    params: { elementId?: string; x?: number; y?: number; app?: string; windowId?: string | number; clicks?: number; button?: 'left' | 'right' },
+    params: {
+      elementId?: string;
+      x?: number;
+      y?: number;
+      app?: string;
+      windowId?: string | number;
+      clicks?: number;
+      button?: 'left' | 'right';
+    },
     options?: DesktopControlCallOptions,
   ): Promise<DesktopActionResult> {
     const args = assignDefined({}, [
@@ -478,7 +518,14 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
   }
 
   performSecondaryAction(
-    params: { elementId?: string; x?: number; y?: number; app?: string; windowId?: string | number; action?: string },
+    params: {
+      elementId?: string;
+      x?: number;
+      y?: number;
+      app?: string;
+      windowId?: string | number;
+      action?: string;
+    },
     options?: DesktopControlCallOptions,
   ): Promise<DesktopActionResult> {
     const args = assignDefined({}, [
@@ -490,7 +537,14 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
   }
 
   scroll(
-    params: { elementId?: string; x?: number; y?: number; deltaX?: number; deltaY?: number; app?: string },
+    params: {
+      elementId?: string;
+      x?: number;
+      y?: number;
+      deltaX?: number;
+      deltaY?: number;
+      app?: string;
+    },
     options?: DesktopControlCallOptions,
   ): Promise<DesktopActionResult> {
     const { direction, pages } = mapScrollDirectionAndPages(params.deltaX, params.deltaY);
@@ -506,7 +560,13 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
   }
 
   drag(
-    params: { startX: number; startY: number; endX: number; endY: number; app?: string },
+    params: {
+      startX: number;
+      startY: number;
+      endX: number;
+      endY: number;
+      app?: string;
+    },
     options?: DesktopControlCallOptions,
   ): Promise<DesktopActionResult> {
     const args = assignDefined({}, [
@@ -545,7 +605,12 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
   }
 
   selectText(
-    params: { elementId?: string; text?: string; cursorMode?: 'select' | 'before' | 'after'; app?: string },
+    params: {
+      elementId?: string;
+      text?: string;
+      cursorMode?: 'select' | 'before' | 'after';
+      app?: string;
+    },
     options?: DesktopControlCallOptions,
   ): Promise<DesktopActionResult> {
     const args = assignDefined({}, [
@@ -562,7 +627,17 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
     try {
       const tools = await this.discoverProbeTools(mode);
       const apps = await this.listApps(options);
-      return { ok: true, mode, pid: this.getManagedServerPid(), appCount: apps.length, tools };
+      const probeTarget = apps.find((app) => app.active) ?? apps[0];
+      if (probeTarget) {
+        await this.verifyAccessibilityPermission(probeTarget.name, options);
+      }
+      return {
+        ok: true,
+        mode,
+        pid: this.getManagedServerPid(),
+        appCount: apps.length,
+        tools,
+      };
     } catch (error) {
       return {
         ok: false,
@@ -572,6 +647,17 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
         tools: this.managedTools,
         error: error instanceof Error ? error.message : String(error),
       };
+    }
+  }
+
+  private async verifyAccessibilityPermission(appName: string, options?: DesktopControlCallOptions): Promise<void> {
+    try {
+      await this.getAppState({ app: appName, includeScreenshot: false }, { ...options, timeoutMs: options?.timeoutMs ?? 6_000 });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/accessibility|permission|screen\s*recording|not\s*authorized|tcc/i.test(message)) {
+        throw error;
+      }
     }
   }
 
@@ -606,7 +692,10 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
       return { ok: true, rawText: extractTextFromMcpPayload(raw), data: raw };
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') throw error;
-      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
     }
   }
 
@@ -632,7 +721,10 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
         const rejectAborted = () =>
           reject(timedOut ? new Error(`Desktop tool "${toolName}" timed out after ${timeoutMs}ms`) : createAbortError(`Desktop tool "${toolName}" aborted.`));
         if (controller.signal.aborted) rejectAborted();
-        else controller.signal.addEventListener('abort', rejectAborted, { once: true });
+        else
+          controller.signal.addEventListener('abort', rejectAborted, {
+            once: true,
+          });
       });
 
       return await Promise.race([execution, abortPromise]);
@@ -700,7 +792,11 @@ export class OpenComputerUseMcpAdapter extends DesktopControlPort implements OnA
 
   private async spawnRealStdioClient(command: string, args: string[]): Promise<ManagedMcpClientHandle> {
     const { clientCtor: Client, stdioTransportCtor: StdioClientTransport } = await loadMcpSdk();
-    const transport = new StdioClientTransport({ command, args, stderr: 'pipe' });
+    const transport = new StdioClientTransport({
+      command,
+      args,
+      stderr: 'pipe',
+    });
     const stderrChunks: string[] = [];
     transport.stderr?.on('data', (chunk: Buffer | string) => {
       if (stderrChunks.length < 16) stderrChunks.push(String(chunk));

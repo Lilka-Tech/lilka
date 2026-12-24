@@ -71,12 +71,24 @@ class FakeSpeechProcess extends EventEmitter implements HandoffLocalSpeechProces
 function createHarness(overrides?: { config?: Partial<AmbientCaptureConfig['handoff']>; processPid?: number }) {
   const humanQueue: Array<Record<string, unknown>> = [];
   const vadQueue: Array<Record<string, unknown>> = [];
-  let sceneState: Record<string, unknown> = { active: true, frameSeq: 1, timestampMs: 1000, sceneDiff: 0.01, settledMs: 50 };
+  let sceneState: Record<string, unknown> = {
+    active: true,
+    frameSeq: 1,
+    timestampMs: 1000,
+    sceneDiff: 0.01,
+    settledMs: 50,
+  };
   let lastSocket: FakeWebSocket | null = null;
   const spawnedSpeech: Array<{ text: string; proc: FakeSpeechProcess }> = [];
-  const statusHistory: Array<{ mode: FloatingBarMode; detail?: Record<string, unknown> }> = [];
+  const statusHistory: Array<{
+    mode: FloatingBarMode;
+    detail?: Record<string, unknown>;
+  }> = [];
   const overlayTelemetry: HandoffOverlayTelemetry[] = [];
-  const floatingCommands: Array<{ command: string; payload?: Record<string, unknown> }> = [];
+  const floatingCommands: Array<{
+    command: string;
+    payload?: Record<string, unknown>;
+  }> = [];
   const focusableCalls: boolean[] = [];
   const restoredFocusApps: Array<unknown> = [];
 
@@ -99,11 +111,33 @@ function createHarness(overrides?: { config?: Partial<AmbientCaptureConfig['hand
     stopLiveScreenWatch: mock(() => undefined),
     markLiveSceneBaseline: mock(() => undefined),
     pollLiveSceneStateJson: mock(() => JSON.stringify(sceneState)),
-    grabLiveFrameJpegJson: mock(() => JSON.stringify({ base64: 'ZmFrZS1qcGVn', width: 1280, height: 720, frameSeq: 2, timestampMs: 2000 })),
+    grabLiveFrameJpegJson: mock(() =>
+      JSON.stringify({
+        base64: 'ZmFrZS1qcGVn',
+        width: 1280,
+        height: 720,
+        frameSeq: 2,
+        timestampMs: 2000,
+      }),
+    ),
     ocrLiveFrameJson: mock(() => '[]'),
-    readActiveAppContextJson: mock(() => JSON.stringify({ bundleId: 'com.apple.calculator', appName: 'Calculator', pid: 777 })),
+    readActiveAppContextJson: mock(() =>
+      JSON.stringify({
+        bundleId: 'com.apple.calculator',
+        appName: 'Calculator',
+        pid: 777,
+      }),
+    ),
     startMicCapture: mock(() => undefined),
-    stopMicCaptureJson: mock(() => JSON.stringify({ outputPath: '/tmp/ptt.wav', durationMs: 1400, sampleCount: 22400, digitalSilence: false, peakRms: 0.25 })),
+    stopMicCaptureJson: mock(() =>
+      JSON.stringify({
+        outputPath: '/tmp/ptt.wav',
+        durationMs: 1400,
+        sampleCount: 22400,
+        digitalSilence: false,
+        peakRms: 0.25,
+      }),
+    ),
     currentMicRms: mock(() => 0.18),
     startMicVadStream: mock(() => undefined),
     drainMicVadEventsJson: mock(() => JSON.stringify(vadQueue.splice(0))),
@@ -123,7 +157,10 @@ function createHarness(overrides?: { config?: Partial<AmbientCaptureConfig['hand
   };
 
   const drawingOverlay: HandoffDrawingOverlayPort = {
-    showOnActiveDisplay: mock(() => ({ displayId: 42, bounds: { x: 0, y: 0, width: 1440, height: 900 } })),
+    showOnActiveDisplay: mock(() => ({
+      displayId: 42,
+      bounds: { x: 0, y: 0, width: 1440, height: 900 },
+    })),
     setInteractive: mock(() => undefined),
     clearCanvas: mock(() => undefined),
     sendHandoffTelemetry: mock((telemetry) => {
@@ -135,16 +172,25 @@ function createHarness(overrides?: { config?: Partial<AmbientCaptureConfig['hand
   const fetchImpl = mock(async (input: string | URL | Request) => {
     const url = String(input);
     expect(url).toBe('http://127.0.0.1:4123/api/handoff/bootstrap');
-    return new Response(JSON.stringify({ ok: true, wsPath: '/ws/handoff', token: 'secret-tok-123', activeSession: null }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        wsPath: '/ws/handoff',
+        token: 'secret-tok-123',
+        activeSession: null,
+      }),
+      {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      },
+    );
   }) as unknown as typeof fetch;
 
   const controller = new HandoffDesktopController({
     baseUrl: 'http://127.0.0.1:4123',
     getAddon: () => addon,
     getConfig: () => config,
+    getActiveDisplayId: () => 42,
     floatingBar,
     drawingOverlay,
     setStatus: (mode, detail) => {
@@ -213,8 +259,7 @@ describe('HandoffDesktopController', () => {
     expect(ws.url).toBe('ws://127.0.0.1:4123/ws/handoff?token=secret-tok-123');
     expect(ws.options.headers['x-lilka-handoff-token']).toBe('secret-tok-123');
 
-    expect(h.drawingOverlay.showOnActiveDisplay).toHaveBeenCalledTimes(1);
-    expect(h.drawingOverlay.setInteractive).toHaveBeenCalledWith(false);
+    expect(h.drawingOverlay.showOnActiveDisplay).toHaveBeenCalledTimes(0);
     expect(h.addon.startLiveScreenWatch).toHaveBeenCalledWith(42, 9999);
     expect(h.addon.startHumanInterruptWatch).toHaveBeenCalledWith([9999]);
     expect(h.addon.setHotkeyHandoffActive).toHaveBeenCalledWith(true);
@@ -222,7 +267,11 @@ describe('HandoffDesktopController', () => {
     expect(ws.sent[0]).toMatchObject({
       type: 'session.start',
       outputMode: 'text',
-      activeApp: { bundleId: 'com.apple.calculator', appName: 'Calculator', pid: 777 },
+      activeApp: {
+        bundleId: 'com.apple.calculator',
+        appName: 'Calculator',
+        pid: 777,
+      },
     });
     expect(h.statusHistory.at(-1)?.mode).toBe('handoff_ready');
 
@@ -241,13 +290,26 @@ describe('HandoffDesktopController', () => {
     expect(h.addon.setHumanInterruptActuationWindow).toHaveBeenCalledWith(true);
     expect(h.statusHistory.at(-1)?.mode).toBe('handoff_acting');
 
-    // Overlay telemetry forwards directly to DrawingOverlayWindow.
+    // Non-clear overlay telemetry lazily opens DrawingOverlayWindow and forwards telemetry.
     ws.emitServerEvent({
       type: 'overlay.telemetry',
       sessionId: 'sess-1',
-      telemetry: { kind: 'ripple', x: 320, y: 240, label: 'Click 8', tone: 'action', ttlMs: 1200 },
+      telemetry: {
+        kind: 'ripple',
+        x: 320,
+        y: 240,
+        label: 'Click 8',
+        tone: 'action',
+        ttlMs: 1200,
+      },
     });
-    expect(h.overlayTelemetry.at(-1)).toMatchObject({ kind: 'ripple', x: 320, y: 240, label: 'Click 8' });
+    expect(h.drawingOverlay.showOnActiveDisplay).toHaveBeenCalledTimes(1);
+    expect(h.overlayTelemetry.at(-1)).toMatchObject({
+      kind: 'ripple',
+      x: 320,
+      y: 240,
+      label: 'Click 8',
+    });
 
     // Server completes session -> full cleanup & hide.
     ws.emitServerEvent({
@@ -266,15 +328,46 @@ describe('HandoffDesktopController', () => {
     expect(h.addon.setHotkeyHandoffActive).toHaveBeenCalledWith(false);
     expect(h.drawingOverlay.hide).toHaveBeenCalled();
     expect(h.statusHistory.at(-1)?.mode).toBe('idle');
+
+    // Starting a 2nd session immediately after completion works cleanly.
+    const ok2 = await h.controller.startSession();
+    expect(ok2).toBe(true);
+    expect(h.controller.isActive()).toBe(true);
+    await h.controller.stopSession();
+    expect(h.controller.isActive()).toBe(false);
   });
 
-  it('sends human.interrupt immediately on physical mouse activity, kills local TTS, and switches to handoff_paused', async () => {
+  it('ignores physical mouse movement while ready and pauses immediately when acting/thinking', async () => {
     const h = createHarness({ config: { outputMode: 'voice' } });
     activeControllers.push(h.controller);
     await h.controller.startSession();
     const ws = h.getSocket();
 
-    // Start local macOS `say` TTS playback.
+    // Mouse movement while ready must NOT pause Handoff.
+    h.humanQueue.push({
+      action: 'human_mouse_interrupt',
+      reason: 'mouse_move',
+      sourcePid: 0,
+      x: 100,
+      y: 100,
+      displacementPx: 40,
+      timestampMs: 10000,
+    });
+    await new Promise((r) => setTimeout(r, 35));
+    expect(ws.sent.some((m) => m.type === 'human.interrupt')).toBe(false);
+    expect(h.statusHistory.at(-1)?.mode).toBe('handoff_ready');
+
+    // Transition to acting and start local macOS `say` TTS playback.
+    ws.emitServerEvent({
+      type: 'session.state',
+      sessionId: 'sess-1',
+      status: 'acting',
+      outputMode: 'voice',
+      topology: SAMPLE_TOPOLOGY,
+      managedMcpPid: null,
+      turnCount: 1,
+      actionCount: 1,
+    });
     ws.emitServerEvent({
       type: 'tts.audio',
       sessionId: 'sess-1',
@@ -285,12 +378,24 @@ describe('HandoffDesktopController', () => {
     expect(h.spawnedSpeech.length).toBe(1);
     expect(h.addon.setMicVadDucked).toHaveBeenCalledWith(true);
 
-    // Inject physical human mouse movement.
-    h.humanQueue.push({ action: 'human_mouse_interrupt', reason: 'mouse_move', sourcePid: 0, x: 500, y: 400, displacementPx: 48, timestampMs: 12345 });
+    // Inject physical human mouse movement during active execution.
+    h.humanQueue.push({
+      action: 'human_mouse_interrupt',
+      reason: 'mouse_move',
+      sourcePid: 0,
+      x: 500,
+      y: 400,
+      displacementPx: 48,
+      timestampMs: 12345,
+    });
     await new Promise((r) => setTimeout(r, 35));
 
     const interruptMsg = ws.sent.find((m) => m.type === 'human.interrupt');
-    expect(interruptMsg).toMatchObject({ type: 'human.interrupt', source: 'mouse', timestampMs: 12345 });
+    expect(interruptMsg).toMatchObject({
+      type: 'human.interrupt',
+      source: 'mouse',
+      timestampMs: 12345,
+    });
     expect(h.spawnedSpeech[0]?.proc.killed).toBe(true);
     expect(h.addon.setMicVadDucked).toHaveBeenCalledWith(false);
     expect(h.statusHistory.at(-1)?.mode).toBe('handoff_paused');
@@ -307,7 +412,13 @@ describe('HandoffDesktopController', () => {
     expect(ws.sent.some((m) => m.type === 'screen.scene_changed')).toBe(false);
 
     // Crosses sceneDiff >= 0.04 and settledMs >= 120 -> emits with JPEG and calls markLiveSceneBaseline().
-    h.setSceneState({ active: true, frameSeq: 7, timestampMs: 3000, sceneDiff: 0.19, settledMs: 180 });
+    h.setSceneState({
+      active: true,
+      frameSeq: 7,
+      timestampMs: 3000,
+      sceneDiff: 0.19,
+      settledMs: 180,
+    });
     await new Promise((r) => setTimeout(r, 45));
 
     const sceneMsg = ws.sent.find((m) => m.type === 'screen.scene_changed');
@@ -324,7 +435,9 @@ describe('HandoffDesktopController', () => {
   });
 
   it('streams VAD events in hands-free mode with barge-in TTS cancellation and audio_file submission', async () => {
-    const h = createHarness({ config: { voiceInputMode: 'vad', outputMode: 'voice' } });
+    const h = createHarness({
+      config: { voiceInputMode: 'vad', outputMode: 'voice' },
+    });
     activeControllers.push(h.controller);
     await h.controller.startSession();
     const ws = h.getSocket();
@@ -355,8 +468,18 @@ describe('HandoffDesktopController', () => {
     // Speech onset triggers barge-in + stops TTS playback; chunk streams PCM16; speech_end submits WAV + JPEG.
     h.vadQueue.push(
       { kind: 'speech_start', timestampMs: 5000, rms: 0.22 },
-      { kind: 'speech_chunk', timestampMs: 5032, pcm16Base64: 'AAAA', sampleRate: 16000 },
-      { kind: 'speech_end', timestampMs: 5600, audioPath: '/tmp/utt-1.wav', durationMs: 600 },
+      {
+        kind: 'speech_chunk',
+        timestampMs: 5032,
+        pcm16Base64: 'AAAA',
+        sampleRate: 16000,
+      },
+      {
+        kind: 'speech_end',
+        timestampMs: 5600,
+        audioPath: '/tmp/utt-1.wav',
+        durationMs: 600,
+      },
     );
     await new Promise((r) => setTimeout(r, 40));
 
@@ -372,7 +495,7 @@ describe('HandoffDesktopController', () => {
   });
 
   it('supports ink marks, quick text prompt with focus drop/restore, confirmations, PTT, and output mode switching', async () => {
-    const h = createHarness();
+    const h = createHarness({ config: { voiceInputMode: 'ptt' } });
     activeControllers.push(h.controller);
     await h.controller.startSession();
     const ws = h.getSocket();
@@ -409,13 +532,22 @@ describe('HandoffDesktopController', () => {
         confirmationId: 'conf-42',
         sessionId: 'sess-1',
         action: { kind: 'click', label: 'Delete repo' },
-        assessment: { level: 'confirm_user', reason: 'Destructive action', source: 'deterministic', possibleInjection: false },
+        assessment: {
+          level: 'confirm_user',
+          reason: 'Destructive action',
+          source: 'deterministic',
+          possibleInjection: false,
+        },
         createdAtMs: 9000,
       },
     });
     expect(h.statusHistory.at(-1)?.mode).toBe('handoff_confirm');
     h.controller.approveConfirmation('conf-42', true);
-    expect(ws.sent.at(-1)).toEqual({ type: 'confirm.decision', confirmationId: 'conf-42', approved: true });
+    expect(ws.sent.at(-1)).toEqual({
+      type: 'confirm.decision',
+      confirmationId: 'conf-42',
+      approved: true,
+    });
 
     // PTT voice capture inside Handoff.
     await h.controller.startPtt();
@@ -425,7 +557,10 @@ describe('HandoffDesktopController', () => {
 
     // Output mode switching.
     h.controller.setOutputMode('silent');
-    expect(ws.sent.at(-1)).toEqual({ type: 'session.set_output_mode', outputMode: 'silent' });
+    expect(ws.sent.at(-1)).toEqual({
+      type: 'session.set_output_mode',
+      outputMode: 'silent',
+    });
     expect(h.statusHistory.at(-1)?.detail?.outputMode).toBe('silent');
 
     // Stop session cleanly.

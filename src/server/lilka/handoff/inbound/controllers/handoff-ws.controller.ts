@@ -154,7 +154,7 @@ export class HandoffWsController implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     @Optional() @Inject(HttpAdapterHost) private readonly httpAdapterHost: HttpAdapterHost | undefined,
-    private readonly sessionService: HandoffSessionService,
+    @Inject(HandoffSessionService) private readonly sessionService: HandoffSessionService,
   ) {}
 
   getEphemeralToken(): string {

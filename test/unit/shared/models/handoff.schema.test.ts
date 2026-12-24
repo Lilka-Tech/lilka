@@ -21,7 +21,7 @@ describe('handoff.schema', () => {
       shift: false,
       displayLabel: '⌃ Space',
     });
-    expect(parsed.voiceInputMode).toBe('ptt');
+    expect(parsed.voiceInputMode).toBe('vad');
     expect(parsed.outputMode).toBe('text');
     expect(parsed.confirmationPolicy).toBe('strict');
     expect(parsed.protectedBundleIds).toEqual([...DEFAULT_HANDOFF_PROTECTED_BUNDLES]);
@@ -93,17 +93,31 @@ describe('handoff.schema', () => {
       HandoffClientWsMessageSchema.parse({
         type: 'session.start',
         outputMode: 'silent',
-        activeApp: { bundleId: 'com.apple.calculator', appName: 'Calculator', pid: 4242 },
+        activeApp: {
+          bundleId: 'com.apple.calculator',
+          appName: 'Calculator',
+          pid: 4242,
+        },
       }),
     ).toMatchObject({ type: 'session.start', outputMode: 'silent' });
 
     expect(HandoffClientWsMessageSchema.parse({ type: 'session.stop' })).toEqual({ type: 'session.stop' });
-    expect(HandoffClientWsMessageSchema.parse({ type: 'session.pause', reason: 'user_moved_mouse' })).toEqual({
+    expect(
+      HandoffClientWsMessageSchema.parse({
+        type: 'session.pause',
+        reason: 'user_moved_mouse',
+      }),
+    ).toEqual({
       type: 'session.pause',
       reason: 'user_moved_mouse',
     });
     expect(HandoffClientWsMessageSchema.parse({ type: 'session.resume' })).toEqual({ type: 'session.resume' });
-    expect(HandoffClientWsMessageSchema.parse({ type: 'session.set_output_mode', outputMode: 'voice' })).toEqual({
+    expect(
+      HandoffClientWsMessageSchema.parse({
+        type: 'session.set_output_mode',
+        outputMode: 'voice',
+      }),
+    ).toEqual({
       type: 'session.set_output_mode',
       outputMode: 'voice',
     });
@@ -151,7 +165,19 @@ describe('handoff.schema', () => {
     // Invalid payloads fail validation
     expect(HandoffClientWsMessageSchema.safeParse({ type: 'unknown.event' }).success).toBe(false);
     expect(HandoffClientWsMessageSchema.safeParse({ type: 'input.text', text: '' }).success).toBe(false);
-    expect(HandoffClientWsMessageSchema.safeParse({ type: 'screen.scene_changed', frameSeq: 1, sceneDiff: 2.5, settledMs: 0 }).success).toBe(false);
-    expect(HandoffClientWsMessageSchema.safeParse({ type: 'human.interrupt', source: 'keyboard' }).success).toBe(false);
+    expect(
+      HandoffClientWsMessageSchema.safeParse({
+        type: 'screen.scene_changed',
+        frameSeq: 1,
+        sceneDiff: 2.5,
+        settledMs: 0,
+      }).success,
+    ).toBe(false);
+    expect(
+      HandoffClientWsMessageSchema.safeParse({
+        type: 'human.interrupt',
+        source: 'keyboard',
+      }).success,
+    ).toBe(false);
   });
 });

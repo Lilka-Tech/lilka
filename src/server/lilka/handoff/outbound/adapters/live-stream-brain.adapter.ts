@@ -30,7 +30,7 @@ export interface LiveWebSocketLike {
 
 export type LiveWebSocketFactory = (url: string, options?: { headers?: Record<string, string> }) => LiveWebSocketLike;
 
-export interface LiveStreamBrainOptions {
+export abstract class LiveStreamBrainOptions {
   readonly webSocketFactory?: LiveWebSocketFactory;
   readonly turnTimeoutMs?: number;
 }
@@ -516,6 +516,9 @@ export class LiveStreamBrainAdapter extends HandoffCognitionPort {
   private async runOmniHttpTurn(live: ResolvedGlobalLiveClient, input: HandoffTurnInput): Promise<RawLiveTurnOutput> {
     const content: DotAgentsContentPart[] = [{ type: 'text', text: buildLiveContextText(input) }];
     if (input.frameJpegBase64) content.push({ type: 'image', base64: input.frameJpegBase64, mimeType: 'image/jpeg' });
+    const timeoutMs = this.options?.turnTimeoutMs ?? LIVE_TURN_TIMEOUT_MS;
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const signal = input.signal ? AbortSignal.any([input.signal, timeoutSignal]) : timeoutSignal;
 
     try {
       const res = await live.client.generateObject({
@@ -525,12 +528,33 @@ export class LiveStreamBrainAdapter extends HandoffCognitionPort {
         schemaName: 'HandoffLiveHttpTurnPlan',
         temperature: 0.1,
         maxOutputTokens: 1024,
-        signal: input.signal,
+        signal,
       });
       return { actions: res.object.actions, replyText: res.object.replyText, done: res.object.done };
     } catch (error) {
       if (input.signal?.aborted) throw error;
-      throw new LiveTransportError(`Omni HTTP live request failed: ${error instanceof Error ? error.message : String(error)}`, error);
+      if (timeoutSignal.aborted) {
+        throw new LiveTransportError(`Omni HTTP live request timed out after ${timeoutMs}ms`, error);
+      }
+      try {
+        const textRes = await live.client.generateText({
+          system: 'You are a live multimodal macOS assistant. Reply concisely in <= 2 sentences or emit JSON {"actions":[],"replyText":"...","done":true}.',
+          messages: [{ role: 'user', content }],
+          temperature: 0.1,
+          maxOutputTokens: 512,
+          signal,
+        });
+        const rawText = textRes.text.trim();
+        const jsonMatch = /\{[\s\S]*\}/.exec(rawText);
+        if (jsonMatch) {
+          const parsed = OmniHttpPlanSchema.safeParse(JSON.parse(jsonMatch[0]));
+          if (parsed.success) return { actions: parsed.data.actions, replyText: parsed.data.replyText, done: parsed.data.done };
+        }
+        return { actions: [], replyText: rawText.slice(0, 320), done: true };
+      } catch (fallbackError) {
+        if (input.signal?.aborted) throw fallbackError;
+        throw new LiveTransportError(`Omni HTTP live request failed: ${error instanceof Error ? error.message : String(error)}`, error);
+      }
     }
   }
 

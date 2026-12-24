@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { type WorkBrowserBridgeConfig, workBrowserBridgeConfigPath } from '@/server/lilka/tools/domain/contracts/work-browser-bridge-config';
 import type { HandoffAction } from '@/shared/models/handoff.schema';
@@ -89,7 +89,7 @@ function parseBridgeOutcome(body: BridgeResponse): WorkBrowserShortcutOutcome {
 
 @Injectable()
 export class WorkBrowserShortcutAdapter {
-  constructor(@Optional() private readonly config?: ConfigService) {}
+  constructor(@Optional() @Inject(ConfigService) private readonly config?: ConfigService) {}
 
   isLilkaWorkBrowserActive(activeApp?: HandoffActiveApp | null): boolean {
     if (!activeApp) return false;

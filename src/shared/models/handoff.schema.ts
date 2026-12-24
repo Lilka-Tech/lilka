@@ -53,7 +53,7 @@ export const HandoffConfigSchema = z.object({
     shift: false,
     displayLabel: '⌃ Space',
   }),
-  voiceInputMode: HandoffVoiceInputModeSchema.default('ptt'),
+  voiceInputMode: HandoffVoiceInputModeSchema.default('vad'),
   outputMode: HandoffOutputModeSchema.default('text'),
   confirmationPolicy: HandoffConfirmationPolicySchema.default('strict'),
   protectedBundleIds: z
@@ -237,9 +237,15 @@ export const HandoffClientWsMessageSchema = z.discriminatedUnion('type', [
     activeApp: z.object({ bundleId: z.string(), appName: z.string(), pid: z.number() }).nullable().optional(),
   }),
   z.object({ type: z.literal('session.stop') }),
-  z.object({ type: z.literal('session.pause'), reason: z.string().max(200).optional() }),
+  z.object({
+    type: z.literal('session.pause'),
+    reason: z.string().max(200).optional(),
+  }),
   z.object({ type: z.literal('session.resume') }),
-  z.object({ type: z.literal('session.set_output_mode'), outputMode: HandoffOutputModeSchema }),
+  z.object({
+    type: z.literal('session.set_output_mode'),
+    outputMode: HandoffOutputModeSchema,
+  }),
   z.object({
     type: z.literal('input.text'),
     text: z.string().min(1).max(8000),
@@ -247,9 +253,25 @@ export const HandoffClientWsMessageSchema = z.discriminatedUnion('type', [
     frameJpegBase64: z.string().optional(),
     frameWidth: z.number().int().positive().optional(),
     frameHeight: z.number().int().positive().optional(),
-    ocrBlocks: z.array(z.object({ text: z.string(), x: z.number(), y: z.number(), width: z.number(), height: z.number() })).optional(),
+    ocrBlocks: z
+      .array(
+        z.object({
+          text: z.string(),
+          x: z.number(),
+          y: z.number(),
+          width: z.number(),
+          height: z.number(),
+        }),
+      )
+      .optional(),
     inkMarks: z
-      .array(z.object({ shape: z.string(), boxNorm: z.tuple([z.number(), z.number(), z.number(), z.number()]), label: z.string().nullable().optional() }))
+      .array(
+        z.object({
+          shape: z.string(),
+          boxNorm: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+          label: z.string().nullable().optional(),
+        }),
+      )
       .optional(),
   }),
   z.object({

@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { DotAgentsRuntimeContextFactory } from '@/server/lilka/models/application/services/dotagents-runtime-context.factory';
 import type { DotAgentsEmbeddingsClient } from '@/shared/dotagents-sdk';
 import { type HandoffPlaybookInput, HandoffPlaybookStepSchema } from '@/shared/models/handoff.schema';
@@ -81,8 +81,8 @@ export class HandoffPlaybookService {
   private readonly embeddingCache = new Map<string, number[]>();
 
   constructor(
-    private readonly repository: HandoffRepository,
-    @Optional() private readonly modelResolver?: DotAgentsRuntimeContextFactory,
+    @Inject(HandoffRepository) private readonly repository: HandoffRepository,
+    @Optional() @Inject(DotAgentsRuntimeContextFactory) private readonly modelResolver?: DotAgentsRuntimeContextFactory,
   ) {}
 
   async ensureBuiltinPlaybooksSeeded(): Promise<void> {

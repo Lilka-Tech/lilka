@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { UpdateUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/update-user-settings.use-case';
@@ -18,8 +18,8 @@ export class HandoffConfigService {
   private fallbackConfig: HandoffConfig = DEFAULT_HANDOFF_CONFIG;
 
   constructor(
-    @Optional() private readonly getSettings?: GetOrCreateDefaultUserSettingsUseCase,
-    @Optional() private readonly updateSettings?: UpdateUserSettingsUseCase,
+    @Optional() @Inject(GetOrCreateDefaultUserSettingsUseCase) private readonly getSettings?: GetOrCreateDefaultUserSettingsUseCase,
+    @Optional() @Inject(UpdateUserSettingsUseCase) private readonly updateSettings?: UpdateUserSettingsUseCase,
   ) {}
 
   async getUserSettings(): Promise<UserSettingsEntity | null> {

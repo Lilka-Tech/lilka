@@ -48,8 +48,27 @@ export type AmbientSseEvent =
     }
   | { type: 'meeting.offer_withdrawn'; offerId: string }
   | { type: 'meeting.call_ended'; providerKey: string; sourceLabel: string }
-  | { type: 'meeting.started'; sessionId: string; projectId: string | null; scopeLabel: string; automatic?: boolean }
-  | { type: 'meeting.finished'; recordingId: string; projectId: string | null; name: string; bundleDir: string; clipboardPrompt: string };
+  | {
+      type: 'meeting.started';
+      sessionId: string;
+      projectId: string | null;
+      scopeLabel: string;
+      automatic?: boolean;
+    }
+  | {
+      type: 'meeting.finished';
+      recordingId: string;
+      projectId: string | null;
+      name: string;
+      bundleDir: string;
+      clipboardPrompt: string;
+    }
+  | {
+      type: 'handoff.state';
+      sessionId: string;
+      status: string;
+      topologyId: string;
+    };
 
 type AmbientListener = (event: AmbientSseEvent) => void;
 

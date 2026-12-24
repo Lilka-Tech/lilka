@@ -24,6 +24,7 @@ interface ParsedHandoffDetail {
   inkMode: boolean;
   inkMarkCount: number;
   pttActive: boolean;
+  vadRunning: boolean;
   pendingConfirmation: PendingConfirmationDetail | null;
 }
 
@@ -33,14 +34,32 @@ export interface HandoffFloatingPanelProps {
   micRms: number;
 }
 
-const DEFAULT_MODE_META = { label: 'Handoff', shortLabel: 'Pronto', dotClass: styles.dotReady };
+const DEFAULT_MODE_META = {
+  label: 'Handoff',
+  shortLabel: 'Pronto',
+  dotClass: styles.dotReady,
+};
 
 const MODE_META = new Map<HandoffFloatingMode, { label: string; shortLabel: string; dotClass: string }>([
   ['handoff_ready', { label: 'Handoff', shortLabel: 'Pronto', dotClass: styles.dotReady }],
   ['handoff_listening', { label: 'Ouvindo…', shortLabel: 'Ouvindo', dotClass: styles.dotListening }],
-  ['handoff_thinking', { label: 'Pensando…', shortLabel: 'Pensando', dotClass: styles.dotThinking }],
+  [
+    'handoff_thinking',
+    {
+      label: 'Pensando…',
+      shortLabel: 'Pensando',
+      dotClass: styles.dotThinking,
+    },
+  ],
   ['handoff_acting', { label: 'Agindo…', shortLabel: 'Agindo', dotClass: styles.dotActing }],
-  ['handoff_confirm', { label: 'Confirmar ação', shortLabel: 'Confirmar', dotClass: styles.dotActing }],
+  [
+    'handoff_confirm',
+    {
+      label: 'Confirmar ação',
+      shortLabel: 'Confirmar',
+      dotClass: styles.dotActing,
+    },
+  ],
   ['handoff_paused', { label: 'Pausado', shortLabel: 'Pausado', dotClass: styles.dotPaused }],
 ]);
 
@@ -59,7 +78,7 @@ function readOutputMode(record: Record<string, unknown> | undefined): HandoffOut
 
 function readVoiceMode(record: Record<string, unknown> | undefined): 'ptt' | 'toggle' | 'vad' {
   const value = record?.voiceInputMode;
-  return typeof value === 'string' && VALID_VOICE_MODES.has(value) ? (value as 'ptt' | 'toggle' | 'vad') : 'ptt';
+  return typeof value === 'string' && VALID_VOICE_MODES.has(value) ? (value as 'ptt' | 'toggle' | 'vad') : 'vad';
 }
 
 function readBool(record: Record<string, unknown> | undefined, key: string): boolean {
@@ -90,6 +109,7 @@ function parseHandoffDetail(detail?: Record<string, unknown>): ParsedHandoffDeta
     inkMode: readBool(detail, 'inkMode'),
     inkMarkCount: readNum(detail, 'inkMarkCount'),
     pttActive: readBool(detail, 'pttActive'),
+    vadRunning: readBool(detail, 'vadRunning'),
     pendingConfirmation: readPendingConfirmation(detail),
   };
 }
@@ -274,11 +294,19 @@ function firstNonEmpty(values: readonly string[]): string {
   return values.find((item) => item.length > 0) ?? '';
 }
 
-function resolveFeedDisplay(parsed: ParsedHandoffDetail): { text: string; toneClass: string } {
+function resolveFeedDisplay(parsed: ParsedHandoffDetail): {
+  text: string;
+  toneClass: string;
+} {
   if (parsed.errorMessage) return { text: parsed.errorMessage, toneClass: styles.feedError };
   const primary = firstNonEmpty([parsed.replyText, parsed.degradedNotice, parsed.transcript]);
   if (primary) return { text: primary, toneClass: '' };
-  return { text: 'Pronto · fale ou digite um comando', toneClass: styles.feedMuted };
+  if (parsed.vadRunning)
+    return {
+      text: 'Microfone ativo · fale ou digite',
+      toneClass: styles.feedMuted,
+    };
+  return { text: 'Pronto · fale ou digite', toneClass: styles.feedMuted };
 }
 
 function HandoffFeedLine({ mode, parsed, micRms }: { mode: HandoffFloatingMode; parsed: ParsedHandoffDetail; micRms: number }) {
@@ -296,6 +324,7 @@ function HandoffFeedLine({ mode, parsed, micRms }: { mode: HandoffFloatingMode; 
   const feed = resolveFeedDisplay(parsed);
   return (
     <div className={styles.feedRow}>
+      {parsed.vadRunning && mode === 'handoff_ready' ? <DotScopeCanvas rms={micRms} mode="live" width={46} height={14} /> : null}
       <span className={`${styles.feedText} ${feed.toneClass}`} title={feed.text}>
         {feed.text}
       </span>
@@ -312,7 +341,11 @@ function buildMicEventHandlers(isHoldPtt: boolean) {
   const handoff = getElectronAPI()?.handoff;
   if (!isHoldPtt) return { onClick: () => void handoff?.togglePtt() };
   const stop = () => void handoff?.stopPtt();
-  return { onPointerDown: () => void handoff?.startPtt(), onPointerUp: stop, onPointerCancel: stop };
+  return {
+    onPointerDown: () => void handoff?.startPtt(),
+    onPointerUp: stop,
+    onPointerCancel: stop,
+  };
 }
 
 function MicActionButton({ micActive, isHoldPtt }: { micActive: boolean; isHoldPtt: boolean }) {
@@ -365,7 +398,7 @@ function HandoffQuickInputBar({ mode, parsed }: { mode: HandoffFloatingMode; par
 
   return (
     <div className={styles.inputRow}>
-      <MicActionButton micActive={parsed.pttActive || mode === 'handoff_listening'} isHoldPtt={parsed.voiceInputMode === 'ptt'} />
+      <MicActionButton micActive={parsed.pttActive || parsed.vadRunning || mode === 'handoff_listening'} isHoldPtt={parsed.voiceInputMode === 'ptt'} />
       <InkActionButton inkMode={parsed.inkMode} inkMarkCount={parsed.inkMarkCount} />
       <form className={styles.promptForm} onSubmit={handleSubmit}>
         <input

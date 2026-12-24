@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { EventEmitter } from 'node:events';
 import { DataSource } from 'typeorm';
+import { AmbientEventsService, type AmbientSseEvent } from '@/server/lilka/ambient-capture/application/services/ambient-events.service';
 import { HandoffConfigService } from '@/server/lilka/handoff/application/services/handoff-config.service';
 import { HandoffMicroBatchExecutorService } from '@/server/lilka/handoff/application/services/handoff-micro-batch-executor.service';
 import { HandoffPlaybookService } from '@/server/lilka/handoff/application/services/handoff-playbook.service';
@@ -51,7 +52,12 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
     if (dataSource?.isInitialized) await dataSource.destroy();
   });
 
-  function buildHarness(options: { resolver: HandoffModelResolverPort; desktop: DesktopControlPort; liveBrain?: LiveStreamBrainAdapter }) {
+  function buildHarness(options: {
+    resolver: HandoffModelResolverPort;
+    desktop: DesktopControlPort;
+    liveBrain?: LiveStreamBrainAdapter;
+    ambientEvents?: AmbientEventsService;
+  }) {
     const configService = new HandoffConfigService();
     const bus = new HandoffSessionBusService();
     const safety = new HandoffSafetyService();
@@ -74,6 +80,9 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
       tts,
       undefined,
       options.resolver,
+      undefined,
+      undefined,
+      options.ambientEvents,
     );
 
     return { sessionService, configService, safety };
@@ -84,12 +93,29 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
       listApps: async () => [{ name: 'Calculator', bundleId: 'com.apple.calculator', pid: 77 }],
       listWindows: async () => [{ id: 1, title: 'Calculator', app: 'Calculator', focused: true }],
       query: async () => [
-        { id: 'ax_btn_eq', role: 'AXButton', label: 'Equals', bounds: { x: 220, y: 340, width: 44, height: 44 } },
-        { id: 'ax_btn_save', role: 'AXButton', label: 'Save', bounds: { x: 400, y: 90, width: 80, height: 30 } },
+        {
+          id: 'ax_btn_eq',
+          role: 'AXButton',
+          label: 'Equals',
+          bounds: { x: 220, y: 340, width: 44, height: 44 },
+        },
+        {
+          id: 'ax_btn_save',
+          role: 'AXButton',
+          label: 'Save',
+          bounds: { x: 400, y: 90, width: 80, height: 30 },
+        },
       ],
       getAppState: async () => ({
         app: 'Calculator',
-        elements: [{ id: 'ax_btn_eq', role: 'AXButton', label: 'Equals', bounds: { x: 220, y: 340, width: 44, height: 44 } }],
+        elements: [
+          {
+            id: 'ax_btn_eq',
+            role: 'AXButton',
+            label: 'Equals',
+            bounds: { x: 220, y: 340, width: 44, height: 44 },
+          },
+        ],
         rawText: '[ax_btn_eq] AXButton "Equals"',
       }),
       click: async (params) => {
@@ -113,7 +139,13 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
       },
       selectText: async () => ({ ok: true }),
       getManagedServerPid: () => 55501,
-      probeHealth: async () => ({ ok: true, mode: 'managed_stdio', pid: 55501, appCount: 1, tools: ['list_apps', 'query', 'click'] }),
+      probeHealth: async () => ({
+        ok: true,
+        mode: 'managed_stdio',
+        pid: 55501,
+        appCount: 1,
+        tools: ['list_apps', 'query', 'click'],
+      }),
       dispose: async () => {},
     };
   }
@@ -125,23 +157,55 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
 
     const decisions: DotAgentsDecisionsClient = {
       predicate: async () => ({ value: false, probability: 0.05 }),
-      choice: async () => ({ selectedId: 'ax_btn_eq', abstained: false, confidence: 0.95 }) as any,
+      choice: async () =>
+        ({
+          selectedId: 'ax_btn_eq',
+          abstained: false,
+          confidence: 0.95,
+        }) as any,
       score: async () => ({ expected: 0, probabilities: {} }),
       askMany: async ({ questions }) => {
         askManyCount += 1;
         // Safety check vs turn planning
         if (questions.some((q) => q.id === 'risk_level')) {
           return {
-            risk_level: { kind: 'choice', selectedId: 'safe', abstained: false, confidence: 0.99 },
-            possible_injection: { kind: 'predicate', value: false, probability: 0.01 },
+            risk_level: {
+              kind: 'choice',
+              selectedId: 'safe',
+              abstained: false,
+              confidence: 0.99,
+            },
+            possible_injection: {
+              kind: 'predicate',
+              value: false,
+              probability: 0.01,
+            },
           };
         }
         const isDoneStep = executed.length > 0;
         return {
-          action_kind: { kind: 'choice', selectedId: isDoneStep ? 'done' : 'click', abstained: false, confidence: 0.94 },
-          target_element: { kind: 'choice', selectedId: 'ax_btn_eq', abstained: false, confidence: 0.94 },
-          needs_free_text: { kind: 'predicate', value: false, probability: 0.04 },
-          done: { kind: 'predicate', value: isDoneStep, probability: isDoneStep ? 0.95 : 0.05 },
+          action_kind: {
+            kind: 'choice',
+            selectedId: isDoneStep ? 'done' : 'click',
+            abstained: false,
+            confidence: 0.94,
+          },
+          target_element: {
+            kind: 'choice',
+            selectedId: 'ax_btn_eq',
+            abstained: false,
+            confidence: 0.94,
+          },
+          needs_free_text: {
+            kind: 'predicate',
+            value: false,
+            probability: 0.04,
+          },
+          done: {
+            kind: 'predicate',
+            value: isDoneStep,
+            probability: isDoneStep ? 0.95 : 0.05,
+          },
         };
       },
     };
@@ -155,16 +219,32 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
       resolveGlobalEmbeddingsClient: async () => null,
     };
 
-    const { sessionService } = buildHarness({ resolver, desktop: createMockDesktop(executed) });
+    const ambientEvents = new AmbientEventsService();
+    const sseEvents: AmbientSseEvent[] = [];
+    ambientEvents.subscribe((e) => sseEvents.push(e));
+
+    const { sessionService } = buildHarness({
+      resolver,
+      desktop: createMockDesktop(executed),
+      ambientEvents,
+    });
     sessionService.subscribe((e) => events.push(e));
 
     const started = await sessionService.start({
-      activeApp: { bundleId: 'com.apple.calculator', appName: 'Calculator', pid: 77 },
+      activeApp: {
+        bundleId: 'com.apple.calculator',
+        appName: 'Calculator',
+        pid: 77,
+      },
     });
     expect(started.topology.topologyId).toBe('decisions_only');
     expect(started.managedMcpPid).toBe(55501);
+    expect(sseEvents.some((e) => e.type === 'handoff.state')).toBe(true);
+    expect(sseEvents.some((e) => e.type === 'ambient.state')).toBe(false);
 
-    const outcome = await sessionService.handleTextInput({ text: 'Click Equals' });
+    const outcome = await sessionService.handleTextInput({
+      text: 'Click Equals',
+    });
     expect(outcome.aborted).toBe(false);
     expect(outcome.executedActions).toBe(1);
     expect(executed).toEqual(['click:ax_btn_eq']);
@@ -193,14 +273,37 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
       askMany: async ({ questions }) => {
         if (questions.some((q) => q.id === 'risk_level')) {
           return {
-            risk_level: { kind: 'choice', selectedId: 'safe', abstained: false, confidence: 0.9 },
-            possible_injection: { kind: 'predicate', value: false, probability: 0.02 },
+            risk_level: {
+              kind: 'choice',
+              selectedId: 'safe',
+              abstained: false,
+              confidence: 0.9,
+            },
+            possible_injection: {
+              kind: 'predicate',
+              value: false,
+              probability: 0.02,
+            },
           };
         }
         return {
-          action_kind: { kind: 'choice', selectedId: 'type_text', abstained: false, confidence: 0.7 },
-          target_element: { kind: 'choice', selectedId: 'none', abstained: false, confidence: 0.4 },
-          needs_free_text: { kind: 'predicate', value: true, probability: 0.92 },
+          action_kind: {
+            kind: 'choice',
+            selectedId: 'type_text',
+            abstained: false,
+            confidence: 0.7,
+          },
+          target_element: {
+            kind: 'choice',
+            selectedId: 'none',
+            abstained: false,
+            confidence: 0.4,
+          },
+          needs_free_text: {
+            kind: 'predicate',
+            value: true,
+            probability: 0.92,
+          },
           done: { kind: 'predicate', value: false, probability: 0.05 },
         };
       },
@@ -216,7 +319,11 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
           object: {
             actions: [
               { kind: 'type_text', text: 'Deploy finished cleanly.' },
-              { kind: 'click', elementId: 'ax_btn_send', label: 'Send Message' },
+              {
+                kind: 'click',
+                elementId: 'ax_btn_send',
+                label: 'Send Message',
+              },
             ],
             replyText: 'Drafted update and queued Send.',
             done: true,
@@ -228,14 +335,24 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
     const resolver: HandoffModelResolverPort = {
       resolveGlobalTextClient: async () => null,
       resolveGlobalTextClientByRef: async (_ref, fallbackSlot) =>
-        fallbackSlot === 'transcriptCleanup' ? { client: llm, modelId: 'm-llm', modelName: 'gpt-5', providerName: 'openai' } : null,
+        fallbackSlot === 'transcriptCleanup'
+          ? {
+              client: llm,
+              modelId: 'm-llm',
+              modelName: 'gpt-5',
+              providerName: 'openai',
+            }
+          : null,
       resolveGlobalDecisionsClient: async () => decisions,
       resolveGlobalLiveClient: async () => null,
       resolveGlobalAudioClient: async () => null,
       resolveGlobalEmbeddingsClient: async () => null,
     };
 
-    const { sessionService } = buildHarness({ resolver, desktop: createMockDesktop(executed) });
+    const { sessionService } = buildHarness({
+      resolver,
+      desktop: createMockDesktop(executed),
+    });
     sessionService.subscribe((event) => {
       events.push(event);
       if (event.type === 'confirm.request') {
@@ -245,11 +362,17 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
     });
 
     const started = await sessionService.start({
-      activeApp: { bundleId: 'com.tinyspeck.slackmacgap', appName: 'Slack', pid: 88 },
+      activeApp: {
+        bundleId: 'com.tinyspeck.slackmacgap',
+        appName: 'Slack',
+        pid: 88,
+      },
     });
     expect(started.topology.topologyId).toBe('decisions_llm');
 
-    const outcome = await sessionService.handleTextInput({ text: 'Write a short deploy update and send it' });
+    const outcome = await sessionService.handleTextInput({
+      text: 'Write a short deploy update and send it',
+    });
     expect(llmCalled).toBe(1);
     expect(outcome.executedActions).toBe(2);
     expect(executed).toEqual(['type:Deploy finished cleanly.', 'click:ax_btn_send']);
@@ -270,13 +393,18 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
         if (wsAttempts === 1) {
           setTimeout(() => {
             sock.receive({
-              toolCall: { functionCalls: [{ name: 'click', args: { label: 'Save' } }] },
+              toolCall: {
+                functionCalls: [{ name: 'click', args: { label: 'Save' } }],
+              },
             });
           }, 15);
         } else if (wsAttempts === 2) {
           setTimeout(() => {
             sock.receive({
-              serverContent: { modelTurn: { parts: [{ text: 'Saved.' }] }, turnComplete: true },
+              serverContent: {
+                modelTurn: { parts: [{ text: 'Saved.' }] },
+                turnComplete: true,
+              },
             });
           }, 15);
         } else {
@@ -288,21 +416,53 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
 
     const decisions: DotAgentsDecisionsClient = {
       predicate: async () => ({ value: false, probability: 0.05 }),
-      choice: async () => ({ selectedId: 'ax_btn_save', abstained: false, confidence: 0.97 }) as any,
+      choice: async () =>
+        ({
+          selectedId: 'ax_btn_save',
+          abstained: false,
+          confidence: 0.97,
+        }) as any,
       score: async () => ({ expected: 0, probabilities: {} }),
       askMany: async ({ questions }) => {
         if (questions.some((q) => q.id === 'risk_level')) {
           return {
-            risk_level: { kind: 'choice', selectedId: 'safe', abstained: false, confidence: 0.98 },
-            possible_injection: { kind: 'predicate', value: false, probability: 0.01 },
+            risk_level: {
+              kind: 'choice',
+              selectedId: 'safe',
+              abstained: false,
+              confidence: 0.98,
+            },
+            possible_injection: {
+              kind: 'predicate',
+              value: false,
+              probability: 0.01,
+            },
           };
         }
         const alreadySaved = executed.length >= 2;
         return {
-          action_kind: { kind: 'choice', selectedId: alreadySaved ? 'done' : 'click', abstained: false, confidence: 0.95 },
-          target_element: { kind: 'choice', selectedId: 'ax_btn_save', abstained: false, confidence: 0.95 },
-          needs_free_text: { kind: 'predicate', value: false, probability: 0.02 },
-          done: { kind: 'predicate', value: alreadySaved, probability: alreadySaved ? 0.95 : 0.05 },
+          action_kind: {
+            kind: 'choice',
+            selectedId: alreadySaved ? 'done' : 'click',
+            abstained: false,
+            confidence: 0.95,
+          },
+          target_element: {
+            kind: 'choice',
+            selectedId: 'ax_btn_save',
+            abstained: false,
+            confidence: 0.95,
+          },
+          needs_free_text: {
+            kind: 'predicate',
+            value: false,
+            probability: 0.02,
+          },
+          done: {
+            kind: 'predicate',
+            value: alreadySaved,
+            probability: alreadySaved ? 0.95 : 0.05,
+          },
         };
       },
     };
@@ -324,12 +484,20 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
       resolveGlobalEmbeddingsClient: async () => null,
     };
 
-    const { sessionService } = buildHarness({ resolver, desktop: createMockDesktop(executed), liveBrain });
+    const { sessionService } = buildHarness({
+      resolver,
+      desktop: createMockDesktop(executed),
+      liveBrain,
+    });
     sessionService.subscribe((e) => events.push(e));
 
     const started = await sessionService.start({
       outputMode: 'voice',
-      activeApp: { bundleId: 'com.apple.TextEdit', appName: 'TextEdit', pid: 99 },
+      activeApp: {
+        bundleId: 'com.apple.TextEdit',
+        appName: 'TextEdit',
+        pid: 99,
+      },
     });
     expect(started.topology.topologyId).toBe('live_decisions');
 
@@ -339,7 +507,9 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
     expect(executed).toEqual(['click:ax_btn_save']);
 
     // Turn 2: Live WS drops -> automatically degrades from live_decisions to decisions_only and completes!
-    const turn2 = await sessionService.handleTextInput({ text: 'Click Save again' });
+    const turn2 = await sessionService.handleTextInput({
+      text: 'Click Save again',
+    });
     expect(turn2.topology.topologyId).toBe('decisions_only');
     expect(turn2.executedActions).toBe(1);
     expect(executed).toEqual(['click:ax_btn_save', 'click:ax_btn_save']);

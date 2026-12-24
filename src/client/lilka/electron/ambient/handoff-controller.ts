@@ -67,7 +67,10 @@ export interface HandoffFloatingBarPort {
 }
 
 export interface HandoffDrawingOverlayPort {
-  showOnActiveDisplay(): { displayId: number; bounds: { x: number; y: number; width: number; height: number } };
+  showOnActiveDisplay(): {
+    displayId: number;
+    bounds: { x: number; y: number; width: number; height: number };
+  };
   setInteractive(interactive: boolean): void;
   clearCanvas(): void;
   sendHandoffTelemetry(telemetry: HandoffOverlayTelemetry): void;
@@ -171,18 +174,47 @@ type ServerWsEvent =
       activeApp?: HandoffActiveAppContext | null;
       reason?: string;
     }
-  | { type: 'topology.updated'; sessionId: string; topology: HandoffTopologySummary; degradedFrom?: HandoffPieceId; reason?: string }
-  | { type: 'overlay.telemetry'; sessionId: string; telemetry: HandoffOverlayTelemetry }
+  | {
+      type: 'topology.updated';
+      sessionId: string;
+      topology: HandoffTopologySummary;
+      degradedFrom?: HandoffPieceId;
+      reason?: string;
+    }
+  | {
+      type: 'overlay.telemetry';
+      sessionId: string;
+      telemetry: HandoffOverlayTelemetry;
+    }
   | { type: 'confirm.request'; confirmation: HandoffPendingConfirmation }
-  | { type: 'assistant.reply'; sessionId: string; text: string; usedPieces: HandoffPieceId[]; done: boolean }
-  | { type: 'tts.audio'; sessionId: string; audioBase64: string | null; mimeType: string | null; speakLocallyText: string | null }
-  | { type: 'transcript.ready'; sessionId: string; text: string; rawText: string }
+  | {
+      type: 'assistant.reply';
+      sessionId: string;
+      text: string;
+      usedPieces: HandoffPieceId[];
+      done: boolean;
+    }
+  | {
+      type: 'tts.audio';
+      sessionId: string;
+      audioBase64: string | null;
+      mimeType: string | null;
+      speakLocallyText: string | null;
+    }
+  | {
+      type: 'transcript.ready';
+      sessionId: string;
+      text: string;
+      rawText: string;
+    }
   | { type: 'error'; sessionId: string | null; message: string };
 
 export interface HandoffDesktopControllerDeps {
   baseUrl: string;
   getAddon: () => HandoffNativeAddon | null;
   getConfig: () => AmbientCaptureConfig | null;
+  refreshConfig?: () => Promise<void>;
+  getActiveDisplayId?: () => number;
   floatingBar: HandoffFloatingBarPort;
   drawingOverlay: HandoffDrawingOverlayPort;
   setStatus: (mode: FloatingBarMode, detail?: Record<string, unknown>) => void;
@@ -297,6 +329,7 @@ export class HandoffDesktopController {
   private pttActive = false;
   private pttAudioPath: string | null = null;
   private vadRunning = false;
+  private overlayVisible = false;
   private startedAtMs = 0;
   private lastSentSceneSeq = 0;
 
@@ -352,8 +385,12 @@ export class HandoffDesktopController {
   }
 
   async startSession(): Promise<boolean> {
+    if (this.active && (!this.ws || this.ws.readyState !== WS_OPEN_READY_STATE)) {
+      this.cleanupLocalSession(false);
+    }
     if (this.active || this.starting) return this.active;
     this.starting = true;
+    await this.deps.refreshConfig?.().catch(() => undefined);
     const config = this.getHandoffConfig();
     this.activeApp = this.readActiveApp();
 
@@ -365,14 +402,20 @@ export class HandoffDesktopController {
       this.bindSocketListeners(ws);
       this.initializeActiveSessionState(config);
       this.startNativeWatches(config);
-      this.sendWs({ type: 'session.start', outputMode: config.outputMode, activeApp: this.activeApp });
+      this.sendWs({
+        type: 'session.start',
+        outputMode: config.outputMode,
+        activeApp: this.activeApp,
+      });
       this.emitFloatingBarState();
       await this.maybeStartVadStream(config);
       return true;
     } catch (error) {
       this.starting = false;
       this.cleanupLocalSession(false);
-      this.deps.setStatus('error_toast', { message: error instanceof Error ? error.message : 'Falha ao iniciar Handoff.' });
+      this.deps.setStatus('error_toast', {
+        message: error instanceof Error ? error.message : 'Falha ao iniciar Handoff.',
+      });
       return false;
     }
   }
@@ -421,6 +464,18 @@ export class HandoffDesktopController {
   }
 
   async togglePtt(): Promise<{ ok: boolean }> {
+    const config = this.getHandoffConfig();
+    if (config.voiceInputMode === 'vad') {
+      if (this.vadRunning) {
+        const addon = this.deps.getAddon();
+        if (addon) safeCall(() => addon.stopMicVadStream());
+        this.vadRunning = false;
+        this.emitFloatingBarState();
+        return { ok: true };
+      }
+      await this.maybeStartVadStream(config);
+      return { ok: this.vadRunning };
+    }
     return this.pttActive ? this.stopPtt() : this.startPtt();
   }
 
@@ -444,7 +499,13 @@ export class HandoffDesktopController {
       type: 'input.text',
       text,
       activeApp: this.activeApp,
-      ...(frame ? { frameJpegBase64: frame.base64, frameWidth: frame.width, frameHeight: frame.height } : {}),
+      ...(frame
+        ? {
+            frameJpegBase64: frame.base64,
+            frameWidth: frame.width,
+            frameHeight: frame.height,
+          }
+        : {}),
       ...(inkMarks.length > 0 ? { inkMarks } : {}),
     });
     this.sessionStatus = 'thinking';
@@ -464,7 +525,11 @@ export class HandoffDesktopController {
     if (!this.active || !this.inkMode) return;
     const boxNorm = computeStrokeBoxNorm(stroke.points);
     if (!boxNorm) return;
-    this.pendingInkMarks.push({ shape: stroke.tool || 'stroke', boxNorm, label: null });
+    this.pendingInkMarks.push({
+      shape: stroke.tool || 'stroke',
+      boxNorm,
+      label: null,
+    });
     this.emitFloatingBarState();
   }
 
@@ -525,9 +590,16 @@ export class HandoffDesktopController {
       return this.approveConfirmation(this.pendingConfirmation.confirmationId, false);
     }
     this.cancelTtsPlayback();
-    this.sendWs({ type: 'human.interrupt', source: 'escape', timestampMs: Date.now() });
+    this.sendWs({
+      type: 'human.interrupt',
+      source: 'escape',
+      timestampMs: Date.now(),
+    });
     this.sessionStatus = 'paused';
-    this.deps.drawingOverlay.sendHandoffTelemetry({ kind: 'clear', tone: 'paused' });
+    this.deps.drawingOverlay.sendHandoffTelemetry({
+      kind: 'clear',
+      tone: 'paused',
+    });
     this.emitFloatingBarState();
     return { ok: true };
   }
@@ -564,15 +636,21 @@ export class HandoffDesktopController {
   }
 
   private startNativeWatches(config: ReturnType<HandoffDesktopController['getHandoffConfig']>): void {
-    const overlay = this.deps.drawingOverlay.showOnActiveDisplay();
-    this.deps.drawingOverlay.setInteractive(false);
+    const displayId = this.deps.getActiveDisplayId?.() ?? null;
     const addon = this.deps.getAddon();
     if (addon) {
-      safeCall(() => addon.startLiveScreenWatch(overlay.displayId, this.processPid));
+      safeCall(() => addon.startLiveScreenWatch(displayId, this.processPid));
       safeCall(() => addon.startHumanInterruptWatch([this.processPid]));
       safeCall(() => addon.setHotkeyHandoffActive(true));
     }
     this.startPollingLoops(config.voiceInputMode === 'vad');
+  }
+
+  private ensureOverlayShown(): void {
+    if (this.overlayVisible) return;
+    this.deps.drawingOverlay.showOnActiveDisplay();
+    this.deps.drawingOverlay.setInteractive(this.inkMode);
+    this.overlayVisible = true;
   }
 
   private async maybeStartVadStream(config: ReturnType<HandoffDesktopController['getHandoffConfig']>): Promise<void> {
@@ -580,15 +658,25 @@ export class HandoffDesktopController {
     const addon = this.deps.getAddon();
     if (!addon) return;
     const micGranted = this.deps.ensureMicPermission ? await this.deps.ensureMicPermission() : true;
-    if (!micGranted || !this.active) return;
+    if (!micGranted) {
+      this.vadRunning = false;
+      this.lastError = 'Permissão de Microfone negada no macOS. Ative em Ajustes › Privacidade › Microfone.';
+      this.emitFloatingBarState();
+      return;
+    }
+    if (!this.active) return;
 
     const outputDir = allocateHandoffStagingDir('lilka-handoff-vad');
     const preferredMic = this.deps.getConfig()?.preferredMicDevice ?? null;
     try {
       addon.startMicVadStream(outputDir, preferredMic, config.vadSilenceMs, null);
       this.vadRunning = true;
-    } catch {
+      this.lastError = null;
+      this.emitFloatingBarState();
+    } catch (error) {
       this.vadRunning = false;
+      this.lastError = error instanceof Error ? error.message : 'Não foi possível iniciar o microfone contínuo (VAD).';
+      this.emitFloatingBarState();
     }
   }
 
@@ -619,13 +707,23 @@ export class HandoffDesktopController {
     const addon = this.deps.getAddon();
     if (!addon) return;
     const events = parseJsonSafe<NativeHumanInterrupt[]>(addon.drainHumanInterruptsJson(), []);
-    if (events.length === 0 || this.sessionStatus === 'paused' || this.inkMode) return;
+    const isAgentBusy = this.sessionStatus === 'acting' || this.sessionStatus === 'thinking';
+    if (events.length === 0 || !isAgentBusy || this.inkMode) return;
 
     this.cancelTtsPlayback();
-    this.sendWs({ type: 'human.interrupt', source: 'mouse', timestampMs: events[0]?.timestampMs ?? Date.now() });
+    this.sendWs({
+      type: 'human.interrupt',
+      source: 'mouse',
+      timestampMs: events[0]?.timestampMs ?? Date.now(),
+    });
     this.sessionStatus = 'paused';
     this.pendingConfirmation = null;
-    this.deps.drawingOverlay.sendHandoffTelemetry({ kind: 'clear', tone: 'paused' });
+    if (this.overlayVisible) {
+      this.deps.drawingOverlay.sendHandoffTelemetry({
+        kind: 'clear',
+        tone: 'paused',
+      });
+    }
     this.emitFloatingBarState();
   }
 
@@ -675,7 +773,13 @@ export class HandoffDesktopController {
       frameSeq: change.frameSeq,
       sceneDiff: change.sceneDiff,
       settledMs: change.settledMs,
-      ...(frame ? { frameJpegBase64: frame.base64, frameWidth: frame.width, frameHeight: frame.height } : {}),
+      ...(frame
+        ? {
+            frameJpegBase64: frame.base64,
+            frameWidth: frame.width,
+            frameHeight: frame.height,
+          }
+        : {}),
       activeApp: this.readActiveApp() ?? this.activeApp,
     });
     safeCall(() => addon.markLiveSceneBaseline());
@@ -703,7 +807,9 @@ export class HandoffDesktopController {
 
   private openWebSocket(wsUrl: string, token: string): Promise<HandoffWebSocketLike> {
     return new Promise((resolve, reject) => {
-      const ws = this.createWebSocket(wsUrl, { headers: { 'x-lilka-handoff-token': token } });
+      const ws = this.createWebSocket(wsUrl, {
+        headers: { 'x-lilka-handoff-token': token },
+      });
       let settled = false;
       const timer = setTimeout(() => {
         if (settled) return;
@@ -757,7 +863,9 @@ export class HandoffDesktopController {
         if (event.type === 'topology.updated') this.handleTopologyUpdatedEvent(event);
       },
       'overlay.telemetry': () => {
-        if (event.type === 'overlay.telemetry') this.deps.drawingOverlay.sendHandoffTelemetry(event.telemetry);
+        if (event.type !== 'overlay.telemetry') return;
+        if (event.telemetry.kind !== 'clear') this.ensureOverlayShown();
+        if (this.overlayVisible) this.deps.drawingOverlay.sendHandoffTelemetry(event.telemetry);
       },
       'confirm.request': () => {
         if (event.type === 'confirm.request') this.handleConfirmRequestEvent(event);
@@ -932,11 +1040,19 @@ export class HandoffDesktopController {
     if (audioPath) void unlink(audioPath).catch(() => undefined);
   }
 
-  private stopMicCaptureSafely(): { durationMs: number; sampleCount: number; digitalSilence: boolean } | null {
+  private stopMicCaptureSafely(): {
+    durationMs: number;
+    sampleCount: number;
+    digitalSilence: boolean;
+  } | null {
     const addon = this.deps.getAddon();
     if (!addon) return null;
     try {
-      return JSON.parse(addon.stopMicCaptureJson()) as { durationMs: number; sampleCount: number; digitalSilence: boolean };
+      return JSON.parse(addon.stopMicCaptureJson()) as {
+        durationMs: number;
+        sampleCount: number;
+        digitalSilence: boolean;
+      };
     } catch {
       return null;
     }
@@ -950,7 +1066,13 @@ export class HandoffDesktopController {
       audioPath,
       ...(durationMs !== undefined ? { durationMs } : {}),
       activeApp,
-      ...(frame ? { frameJpegBase64: frame.base64, frameWidth: frame.width, frameHeight: frame.height } : {}),
+      ...(frame
+        ? {
+            frameJpegBase64: frame.base64,
+            frameWidth: frame.width,
+            frameHeight: frame.height,
+          }
+        : {}),
     });
     this.sessionStatus = 'thinking';
     this.emitFloatingBarState();
@@ -961,7 +1083,11 @@ export class HandoffDesktopController {
     if (!addon) return null;
     const parsed = parseJsonSafe<Partial<HandoffActiveAppContext> | null>(addon.readActiveAppContextJson(), null);
     if (!parsed || (!parsed.bundleId && !parsed.appName)) return null;
-    return { bundleId: parsed.bundleId ?? '', appName: parsed.appName ?? 'macOS', pid: parsed.pid ?? 0 };
+    return {
+      bundleId: parsed.bundleId ?? '',
+      appName: parsed.appName ?? 'macOS',
+      pid: parsed.pid ?? 0,
+    };
   }
 
   private grabLatestFrame(): NativeLiveFrame | null {
@@ -978,7 +1104,8 @@ export class HandoffDesktopController {
 
   private setInkModeInternal(active: boolean): void {
     this.inkMode = active;
-    this.deps.drawingOverlay.setInteractive(active);
+    if (active) this.ensureOverlayShown();
+    if (this.overlayVisible) this.deps.drawingOverlay.setInteractive(active);
   }
 
   private sendWs(message: HandoffClientWsMessage): void {
@@ -990,9 +1117,17 @@ export class HandoffDesktopController {
     }
   }
 
-  private buildFloatingBarTopologyDetail(): { topologyId: string; topologyLabel: string; activePieces: HandoffPieceId[] } {
+  private buildFloatingBarTopologyDetail(): {
+    topologyId: string;
+    topologyLabel: string;
+    activePieces: HandoffPieceId[];
+  } {
     if (!this.topology) {
-      return { topologyId: 'unconfigured', topologyLabel: 'Handoff', activePieces: [] };
+      return {
+        topologyId: 'unconfigured',
+        topologyLabel: 'Handoff',
+        activePieces: [],
+      };
     }
     return {
       topologyId: this.topology.topologyId,
@@ -1050,9 +1185,15 @@ export class HandoffDesktopController {
     this.ws = null;
     if (ws) safeCall(() => ws.close());
 
-    this.deps.drawingOverlay.sendHandoffTelemetry({ kind: 'clear', tone: 'paused' });
-    this.deps.drawingOverlay.clearCanvas();
-    this.deps.drawingOverlay.hide();
+    if (this.overlayVisible) {
+      this.deps.drawingOverlay.sendHandoffTelemetry({
+        kind: 'clear',
+        tone: 'paused',
+      });
+      this.deps.drawingOverlay.clearCanvas();
+      this.deps.drawingOverlay.hide();
+    }
+    this.overlayVisible = false;
 
     this.active = false;
     this.starting = false;

@@ -64,14 +64,9 @@ function PermissionsPanel() {
     <Panel radius={12} elevated padding={16}>
       <Stack gap={12}>
         <Inline justify="between" align="center">
-          <div>
-            <Text as="h3" size={14} weight={600}>
-              Permissões nativas do macOS
-            </Text>
-            <Text size={12} tone="secondary">
-              Necessárias para atalhos globais fora do app, colar no cursor, captura anotada e áudio isolado de reuniões.
-            </Text>
-          </div>
+          <Text as="h3" size={14} weight={600}>
+            Permissões do macOS
+          </Text>
           <Button size="sm" variant="ghost" onClick={() => void permissionsQuery.refetch()}>
             Revalidar
           </Button>
@@ -79,7 +74,7 @@ function PermissionsPanel() {
         <div className={styles.cardGrid}>
           <PermissionCard
             title="Acessibilidade"
-            description="Atalhos globais (CGEventTap) e colagem automática no cursor (Cmd+V)."
+            description="Atalhos globais e colagem no cursor."
             granted={Boolean(perms?.accessibility)}
             grantedLabel="Concedida"
             pendingLabel="Pendente"
@@ -88,7 +83,7 @@ function PermissionsPanel() {
           />
           <PermissionCard
             title="Gravação de Tela"
-            description="Captura de vídeo e prints instantâneos durante anotações na tela."
+            description="Vídeo e prints na captura anotada."
             granted={Boolean(perms?.screenRecording)}
             grantedLabel="Concedida"
             pendingLabel="Pendente"
@@ -96,8 +91,8 @@ function PermissionsPanel() {
             onOpen={() => openPane.mutate({ kind: 'screen_recording' })}
           />
           <PermissionCard
-            title="Áudio do Sistema (Process Tap)"
-            description="Isola o áudio apenas do app/janela de reunião sem drivers virtuais."
+            title="Áudio do Sistema"
+            description="Captura de áudio de reuniões."
             granted={Boolean(perms?.systemAudioSupported)}
             grantedLabel="Suportado"
             pendingLabel="macOS 14.2+"
@@ -146,14 +141,9 @@ function GlobalModelsPanel() {
     <Panel radius={12} elevated padding={16}>
       <Stack gap={12}>
         <Inline justify="between" align="center">
-          <div>
-            <Text as="h3" size={14} weight={600}>
-              Modelos globais por capacidade
-            </Text>
-            <Text size={12} tone="secondary">
-              A captura ambiente usa diretamente os modelos definidos em Console › Models › Padrões.
-            </Text>
-          </div>
+          <Text as="h3" size={14} weight={600}>
+            Modelos globais
+          </Text>
           <Button size="sm" variant="primary" onClick={() => navigate(projectsHubPath('console', 'models'))}>
             <Icon name="Settings" size="sm" /> Configurar modelos
           </Button>
@@ -185,7 +175,9 @@ function CleanupSettingsPanel({ cfg, onPatch }: { cfg: AmbientCaptureConfig; onP
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    onPatch({ vocabulary: [...cfg.vocabulary, { term, ...(aliases.length > 0 ? { soundsLike: aliases } : {}) }] });
+    onPatch({
+      vocabulary: [...cfg.vocabulary, { term, ...(aliases.length > 0 ? { soundsLike: aliases } : {}) }],
+    });
     setVocabTerm('');
     setVocabAlias('');
   };
@@ -193,7 +185,9 @@ function CleanupSettingsPanel({ cfg, onPatch }: { cfg: AmbientCaptureConfig; onP
   const addReplacement = () => {
     const from = repFrom.trim();
     if (!from) return;
-    onPatch({ replacements: [...cfg.replacements, { from, to: repTo, caseSensitive: false }] });
+    onPatch({
+      replacements: [...cfg.replacements, { from, to: repTo, caseSensitive: false }],
+    });
     setRepFrom('');
     setRepTo('');
   };
@@ -202,43 +196,34 @@ function CleanupSettingsPanel({ cfg, onPatch }: { cfg: AmbientCaptureConfig; onP
     <Panel radius={12} elevated padding={16}>
       <Stack gap={12}>
         <Inline justify="between" align="center">
-          <div>
-            <Text as="h3" size={14} weight={600}>
-              Limpeza inteligente de transcrições
-            </Text>
-            <Text size={12} tone="secondary">
-              Corrige pausas quebradas, termos técnicos e autocorreções faladas com guarda determinística fail-open (PT-BR e EN).
-            </Text>
-          </div>
+          <Text as="h3" size={14} weight={600}>
+            Limpeza de transcrições
+          </Text>
           <Chip tone={caps?.appleIntelligence.available ? 'ok' : 'default'}>
             {caps?.appleIntelligence.available ? 'Apple Intelligence disponível' : `Apple Intelligence: ${caps?.appleIntelligence.code ?? 'indisponível'}`}
           </Chip>
         </Inline>
         <Grid columns={2} gap={12}>
-          <FormSelect
-            label="Motor de limpeza pós-transcrição"
-            value={cfg.cleanupMode}
-            onChange={(e) => onPatch({ cleanupMode: e.target.value as CleanupMode })}
-          >
-            <option value="auto">Automático (Catálogo configurado → Apple Intelligence → Determinístico)</option>
-            <option value="apple_intelligence">Apple Intelligence (local on-device, macOS 26+)</option>
-            <option value="catalog_model">Modelo rápido do catálogo (slot Limpeza de Transcrição)</option>
-            <option value="off">Somente determinístico (sem LLM)</option>
+          <FormSelect label="Motor de limpeza" value={cfg.cleanupMode} onChange={(e) => onPatch({ cleanupMode: e.target.value as CleanupMode })}>
+            <option value="auto">Automático</option>
+            <option value="apple_intelligence">Apple Intelligence (local)</option>
+            <option value="catalog_model">Modelo do catálogo</option>
+            <option value="off">Somente determinístico</option>
           </FormSelect>
           <FormField
-            label="Pular limpeza LLM abaixo de N palavras"
+            label="Pular LLM abaixo de N palavras"
             type="number"
             min={0}
             max={50}
             value={cfg.cleanupSkipUnderWords}
-            onChange={(e) => onPatch({ cleanupSkipUnderWords: Math.max(0, Math.min(50, Number(e.target.value) || 0)) })}
+            onChange={(e) =>
+              onPatch({
+                cleanupSkipUnderWords: Math.max(0, Math.min(50, Number(e.target.value) || 0)),
+              })
+            }
           />
         </Grid>
-        <Toggle
-          on={cfg.removeFillerWords}
-          onChange={(checked) => onPatch({ removeFillerWords: checked })}
-          label="Remover hesitações seguras (ãh, ééé, humm) preservando palavras válidas em português"
-        />
+        <Toggle on={cfg.removeFillerWords} onChange={(checked) => onPatch({ removeFillerWords: checked })} label="Remover hesitações (ãh, ééé, humm)" />
         <Stack gap={8}>
           <Text size={12} weight={600}>
             Vocabulário personalizado ({cfg.vocabulary.length})
@@ -266,7 +251,15 @@ function CleanupSettingsPanel({ cfg, onPatch }: { cfg: AmbientCaptureConfig; onP
                 <strong>{entry.term}</strong>
                 {entry.soundsLike?.length ? ` ← ${entry.soundsLike.join(', ')}` : ''}
               </span>
-              <Button size="sm" variant="ghost" onClick={() => onPatch({ vocabulary: cfg.vocabulary.filter((_, i) => i !== idx) })}>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  onPatch({
+                    vocabulary: cfg.vocabulary.filter((_, i) => i !== idx),
+                  })
+                }
+              >
                 Remover
               </Button>
             </div>
@@ -288,7 +281,15 @@ function CleanupSettingsPanel({ cfg, onPatch }: { cfg: AmbientCaptureConfig; onP
               <span>
                 <code>{rep.from}</code> → <code>{rep.to}</code>
               </span>
-              <Button size="sm" variant="ghost" onClick={() => onPatch({ replacements: cfg.replacements.filter((_, i) => i !== idx) })}>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  onPatch({
+                    replacements: cfg.replacements.filter((_, i) => i !== idx),
+                  })
+                }
+              >
                 Remover
               </Button>
             </div>
@@ -305,9 +306,9 @@ function hotkeyLabel(binding: { displayLabel?: string } | null | undefined, fall
 
 function formatHotkeyRows(cfg: AmbientCaptureConfig): Array<[string, string]> {
   return [
-    ['Ditado por voz (fora do app)', hotkeyLabel(cfg.dictationHotkey, '⌥ Space')],
-    ['Captura de tela anotada + voz', hotkeyLabel(cfg.annotateHotkey, '⌥⇧ A')],
-    ['Iniciar / parar gravação de reunião', hotkeyLabel(cfg.meetingToggleHotkey, '⌥⇧ M')],
+    ['Ditado', hotkeyLabel(cfg.dictationHotkey, '⌥ Space')],
+    ['Captura anotada', hotkeyLabel(cfg.annotateHotkey, '⌥⇧ A')],
+    ['Reunião', hotkeyLabel(cfg.meetingToggleHotkey, '⌥⇧ M')],
     ['Colar último ditado', hotkeyLabel(cfg.pasteLastHotkey, '⌥⇧ V')],
     [uiText('handoff.hotkey.label'), hotkeyLabel(cfg.handoff?.hotkey, '⌃ Space')],
   ];
@@ -320,20 +321,16 @@ function HotkeysAndDictationPanel({ cfg, onPatch }: { cfg: AmbientCaptureConfig;
     <Panel radius={12} elevated padding={16}>
       <Stack gap={12}>
         <Text as="h3" size={14} weight={600}>
-          Ditado global e atalhos
+          Ditado e atalhos
         </Text>
-        <Toggle on={cfg.enabled} onChange={(checked) => onPatch({ enabled: checked })} label="Ativar captura global por atalhos e Floating Bar sob demanda" />
+        <Toggle on={cfg.enabled} onChange={(checked) => onPatch({ enabled: checked })} label="Ativar atalhos globais" />
         <Grid columns={2} gap={12}>
-          <FormSelect label="Modo do atalho de ditado" value={cfg.dictationMode} onChange={(e) => onPatch({ dictationMode: e.target.value as DictationMode })}>
-            <option value="hold">Segurar para falar (Push-to-talk)</option>
-            <option value="toggle">Toque único para iniciar / parar</option>
+          <FormSelect label="Atalho do ditado" value={cfg.dictationMode} onChange={(e) => onPatch({ dictationMode: e.target.value as DictationMode })}>
+            <option value="hold">Segurar (Push-to-talk)</option>
+            <option value="toggle">Toque (iniciar / parar)</option>
           </FormSelect>
-          <FormSelect
-            label="Microfone preferido"
-            value={cfg.preferredMicDevice ?? ''}
-            onChange={(e) => onPatch({ preferredMicDevice: e.target.value || null })}
-          >
-            <option value="">Padrão do sistema (macOS)</option>
+          <FormSelect label="Microfone" value={cfg.preferredMicDevice ?? ''} onChange={(e) => onPatch({ preferredMicDevice: e.target.value || null })}>
+            <option value="">Padrão do sistema</option>
             {audioInputs.map((dev) => (
               <option key={dev.id} value={dev.name}>
                 {dev.isDefault ? `${dev.name} (padrão)` : dev.name}
@@ -341,11 +338,7 @@ function HotkeysAndDictationPanel({ cfg, onPatch }: { cfg: AmbientCaptureConfig;
             ))}
           </FormSelect>
         </Grid>
-        <Toggle
-          on={cfg.preserveClipboard}
-          onChange={(checked) => onPatch({ preserveClipboard: checked })}
-          label="Preservar área de transferência original após colar ditado"
-        />
+        <Toggle on={cfg.preserveClipboard} onChange={(checked) => onPatch({ preserveClipboard: checked })} label="Preservar área de transferência ao colar" />
         <Stack gap={6}>
           {hotkeys.map(([label, shortcut]) => (
             <div key={label} className={styles.hotkeyRow}>
@@ -372,36 +365,24 @@ function AnnotateAndMeetingPanels({ cfg, onPatch }: { cfg: AmbientCaptureConfig;
       <Panel radius={12} elevated padding={16}>
         <Stack gap={12}>
           <Text as="h3" size={14} weight={600}>
-            Captura de tela anotada & handoff por área de transferência
+            Captura anotada
           </Text>
           <Toggle
             on={cfg.autoRunImageInput}
             onChange={(checked) => onPatch({ autoRunImageInput: checked })}
-            label="Executar modelo global de imageInput automaticamente sobre os prints marcados"
+            label="Análise automática de imagem (imageInput)"
           />
-          <Toggle
-            on={cfg.autoRunVideoInput}
-            onChange={(checked) => onPatch({ autoRunVideoInput: checked })}
-            label="Executar modelo global de videoInput automaticamente sobre o vídeo gravado"
-          />
-          <Toggle
-            on={cfg.copyPromptAfterAnnotate}
-            onChange={(checked) => onPatch({ copyPromptAfterAnnotate: checked })}
-            label="Copiar automaticamente prompt estruturado com os caminhos salvos ao encerrar"
-          />
+          <Toggle on={cfg.autoRunVideoInput} onChange={(checked) => onPatch({ autoRunVideoInput: checked })} label="Análise automática de vídeo (videoInput)" />
+          <Toggle on={cfg.copyPromptAfterAnnotate} onChange={(checked) => onPatch({ copyPromptAfterAnnotate: checked })} label="Copiar prompt ao encerrar" />
           <Stack gap={6}>
             <Text size={12} weight={600}>
-              Template opcional do prompt copiado (vazio = padrão Lilka)
-            </Text>
-            <Text size={11} tone="secondary">
-              Placeholders: {'{{summaryPath}}'}, {'{{transcriptPath}}'}, {'{{contactSheetPath}}'}, {'{{framesDir}}'}, {'{{videoPath}}'},{' '}
-              {'{{imageAnalysisPath}}'}, {'{{videoAnalysisPath}}'}, {'{{transcript}}'}
+              Template do prompt (opcional)
             </Text>
             <textarea
               className={styles.textarea}
               value={templateDraft ?? cfg.clipboardPromptTemplate ?? ''}
               onChange={(e) => setTemplateDraft(e.target.value)}
-              placeholder="Deixe em branco para usar o prompt estruturado padrão."
+              placeholder="Vazio = padrão Lilka ({{summaryPath}}, {{transcriptPath}}, {{contactSheetPath}})"
             />
           </Stack>
           {templateDraft !== null ? (
@@ -410,7 +391,9 @@ function AnnotateAndMeetingPanels({ cfg, onPatch }: { cfg: AmbientCaptureConfig;
                 size="sm"
                 variant="primary"
                 onClick={() => {
-                  onPatch({ clipboardPromptTemplate: templateDraft.trim() || null });
+                  onPatch({
+                    clipboardPromptTemplate: templateDraft.trim() || null,
+                  });
                   setTemplateDraft(null);
                 }}
               >
@@ -427,35 +410,40 @@ function AnnotateAndMeetingPanels({ cfg, onPatch }: { cfg: AmbientCaptureConfig;
       <Panel radius={12} elevated padding={16}>
         <Stack gap={12}>
           <Text as="h3" size={14} weight={600}>
-            Detecção passiva de reuniões
+            Reuniões
           </Text>
           <Toggle
             on={cfg.meetingDetectionEnabled}
             onChange={(checked) => onPatch({ meetingDetectionEnabled: checked })}
-            label="Detectar reuniões ativas por microfone, app ou aba do navegador e iniciar a gravação automaticamente"
+            label="Detectar e gravar reuniões automaticamente"
           />
           {policies.length > 0 ? (
             <Stack gap={6}>
               <Text size={12} weight={600}>
-                Políticas por aplicativo / serviço
+                Exceções por app
               </Text>
               {policies.map(([providerKey, policy]) => (
                 <div key={providerKey} className={styles.listRow}>
                   <span>{providerKey}</span>
                   <Inline gap={6}>
                     <Chip tone={policy === 'ask' ? 'ok' : 'default'}>{policy === 'ask' ? 'Perguntar' : 'Nunca'}</Chip>
-                    <Button size="sm" variant="ghost" onClick={() => setPolicy.mutate({ providerKey, policy: policy === 'ask' ? 'never' : 'ask' })}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        setPolicy.mutate({
+                          providerKey,
+                          policy: policy === 'ask' ? 'never' : 'ask',
+                        })
+                      }
+                    >
                       Alternar
                     </Button>
                   </Inline>
                 </div>
               ))}
             </Stack>
-          ) : (
-            <Text size={12} tone="secondary">
-              Nenhuma exceção registrada. Reuniões detectadas iniciam automaticamente e perguntam ao finalizar se deseja salvar em ~/.agents ou em um projeto.
-            </Text>
-          )}
+          ) : null}
         </Stack>
       </Panel>
     </>
@@ -464,11 +452,14 @@ function AnnotateAndMeetingPanels({ cfg, onPatch }: { cfg: AmbientCaptureConfig;
 
 type SettingsGroupTab = 'handoff' | 'voice' | 'captures' | 'system';
 
-const SETTINGS_GROUP_TABS: readonly { readonly id: SettingsGroupTab; readonly label: string }[] = [
-  { id: 'handoff', label: 'Handoff (Motor & MCP)' },
-  { id: 'voice', label: 'Ditado & Transcrição' },
+const SETTINGS_GROUP_TABS: readonly {
+  readonly id: SettingsGroupTab;
+  readonly label: string;
+}[] = [
+  { id: 'handoff', label: 'Handoff' },
+  { id: 'voice', label: 'Ditado & Voz' },
   { id: 'captures', label: 'Capturas & Reuniões' },
-  { id: 'system', label: 'Permissões, Modelos & Atalhos' },
+  { id: 'system', label: 'Sistema' },
 ];
 
 function SettingsGroupBody({ activeTab, cfg, onPatch }: { activeTab: SettingsGroupTab; cfg: AmbientCaptureConfig; onPatch: PatchFn }) {
@@ -501,6 +492,14 @@ export function AmbientCaptureSettingsSection() {
       void getElectronAPI()?.ambient?.syncConfig?.();
     },
   });
+
+  if (configQuery.isError) {
+    return (
+      <InlineStatus compact>
+        Erro ao carregar configurações: {configQuery.error instanceof Error ? configQuery.error.message : 'erro desconhecido'}
+      </InlineStatus>
+    );
+  }
 
   if (configQuery.isLoading || !configQuery.data) {
     return <InlineStatus compact>Carregando configurações do Handoff…</InlineStatus>;

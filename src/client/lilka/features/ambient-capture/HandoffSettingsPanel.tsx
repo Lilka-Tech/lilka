@@ -5,7 +5,6 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { FormSelect } from '@/client/lilka/components/molecules/FormField/FormSelect';
-import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
@@ -48,7 +47,10 @@ interface DesktopProbeResult {
 
 type HandoffConfigPatch = Partial<HandoffConfig>;
 
-const PIECE_CAPABILITY_ORDER: readonly { readonly key: HandoffPieceId; readonly capability: ModelCapability }[] = [
+const PIECE_CAPABILITY_ORDER: readonly {
+  readonly key: HandoffPieceId;
+  readonly capability: ModelCapability;
+}[] = [
   { key: 'decisions', capability: 'decisions' },
   { key: 'llm', capability: 'text_generation' },
   { key: 'image', capability: 'image_input' },
@@ -123,11 +125,31 @@ function formatModelLabel(model: CatalogModelItem): string {
 function TopologyPreviewCard({ topology, onOpenModels }: { topology: HandoffTopologySummary | undefined; onOpenModels: () => void }) {
   if (!topology) return null;
 
-  const capabilities: readonly { readonly id: string; readonly label: string; readonly active: boolean }[] = [
-    { id: 'freeText', label: uiText('handoff.topology.cap.freeText'), active: topology.supportsFreeTextGeneration },
-    { id: 'vision', label: uiText('handoff.topology.cap.vision'), active: topology.supportsVisualGrounding },
-    { id: 'live', label: uiText('handoff.topology.cap.live'), active: topology.supportsLiveStreaming },
-    { id: 'voice', label: uiText('handoff.topology.cap.voice'), active: topology.supportsVoiceInput || topology.supportsVoiceOutput },
+  const capabilities: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly active: boolean;
+  }[] = [
+    {
+      id: 'freeText',
+      label: uiText('handoff.topology.cap.freeText'),
+      active: topology.supportsFreeTextGeneration,
+    },
+    {
+      id: 'vision',
+      label: uiText('handoff.topology.cap.vision'),
+      active: topology.supportsVisualGrounding,
+    },
+    {
+      id: 'live',
+      label: uiText('handoff.topology.cap.live'),
+      active: topology.supportsLiveStreaming,
+    },
+    {
+      id: 'voice',
+      label: uiText('handoff.topology.cap.voice'),
+      active: topology.supportsVoiceInput || topology.supportsVoiceOutput,
+    },
   ];
 
   return (
@@ -207,14 +229,9 @@ function ComposableSlotsSection({
 
   return (
     <div className={styles.section}>
-      <div>
-        <Text as="h4" size={13} weight={600}>
-          {uiText('handoff.pieces.title')}
-        </Text>
-        <Text size={12} tone="secondary">
-          {uiText('handoff.pieces.description')}
-        </Text>
-      </div>
+      <Text as="h4" size={13} weight={600}>
+        {uiText('handoff.pieces.title')}
+      </Text>
 
       <div className={styles.slotGrid}>
         {PIECE_CAPABILITY_ORDER.map(({ key }) => {
@@ -232,7 +249,13 @@ function ComposableSlotsSection({
             >
               <option value="default">{uiText('handoff.slotOption.default')}</option>
               <option value="disabled">{uiText('handoff.slotOption.disabled')}</option>
-              {hasCustomMissing ? <option value={currentValue}>{uiText('handoff.slotOption.currentCustom', { modelId: currentValue })}</option> : null}
+              {hasCustomMissing ? (
+                <option value={currentValue}>
+                  {uiText('handoff.slotOption.currentCustom', {
+                    modelId: currentValue,
+                  })}
+                </option>
+              ) : null}
               {eligible.map((model) => (
                 <option key={model.id} value={model.id}>
                   {formatModelLabel(model)}
@@ -401,7 +424,11 @@ function BehaviorAndSafetySection({ cfg, onPatch }: { cfg: HandoffConfig; onPatc
         <FormSelect
           label={uiText('handoff.behavior.voiceInputMode')}
           value={cfg.voiceInputMode}
-          onChange={(event) => onPatch({ voiceInputMode: event.target.value as HandoffVoiceInputMode })}
+          onChange={(event) =>
+            onPatch({
+              voiceInputMode: event.target.value as HandoffVoiceInputMode,
+            })
+          }
         >
           <option value="ptt">{uiText('handoff.behavior.voiceInput.ptt')}</option>
           <option value="toggle">{uiText('handoff.behavior.voiceInput.toggle')}</option>
@@ -421,7 +448,11 @@ function BehaviorAndSafetySection({ cfg, onPatch }: { cfg: HandoffConfig; onPatc
         <FormSelect
           label={uiText('handoff.behavior.confirmationPolicy')}
           value={cfg.confirmationPolicy}
-          onChange={(event) => onPatch({ confirmationPolicy: event.target.value as HandoffConfirmationPolicy })}
+          onChange={(event) =>
+            onPatch({
+              confirmationPolicy: event.target.value as HandoffConfirmationPolicy,
+            })
+          }
         >
           <option value="strict">{uiText('handoff.behavior.confirmation.strict')}</option>
           <option value="balanced">{uiText('handoff.behavior.confirmation.balanced')}</option>
@@ -430,16 +461,13 @@ function BehaviorAndSafetySection({ cfg, onPatch }: { cfg: HandoffConfig; onPatc
       </Grid>
 
       <Stack gap={8}>
-        <div>
-          <label htmlFor={bundleInputId}>
-            <Text as="span" size={12} weight={600}>
-              {uiText('handoff.protectedApps.title', { count: cfg.protectedBundleIds.length })}
-            </Text>
-          </label>
-          <Text size={11} tone="secondary">
-            {uiText('handoff.protectedApps.description')}
+        <label htmlFor={bundleInputId}>
+          <Text as="span" size={12} weight={600}>
+            {uiText('handoff.protectedApps.title', {
+              count: cfg.protectedBundleIds.length,
+            })}
           </Text>
-        </div>
+        </label>
 
         <div className={styles.inlineForm}>
           <input
@@ -465,7 +493,15 @@ function BehaviorAndSafetySection({ cfg, onPatch }: { cfg: HandoffConfig; onPatc
             {cfg.protectedBundleIds.map((bundleId) => (
               <li key={bundleId} className={styles.bundleRow}>
                 <code className={styles.mono}>{bundleId}</code>
-                <Button size="sm" variant="ghost" onClick={() => onPatch({ protectedBundleIds: cfg.protectedBundleIds.filter((entry) => entry !== bundleId) })}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    onPatch({
+                      protectedBundleIds: cfg.protectedBundleIds.filter((entry) => entry !== bundleId),
+                    })
+                  }
+                >
                   {uiText('handoff.protectedApps.remove')}
                 </Button>
               </li>
@@ -521,17 +557,9 @@ export function HandoffSettingsPanel() {
     <Stack gap={16}>
       <Panel radius={12} elevated padding={16}>
         <Stack gap={12}>
-          <Inline justify="between" align="start" gap={12} wrap>
-            <div>
-              <Text as="h3" size={14} weight={600}>
-                {uiText('handoff.settings.title')}
-              </Text>
-              <Text size={12} tone="secondary">
-                {uiText('handoff.settings.description')}
-              </Text>
-            </div>
-            <Toggle on={cfg.enabled} onChange={(checked) => onPatch({ enabled: checked })} label={uiText('handoff.settings.enabled')} />
-          </Inline>
+          <Text as="h3" size={14} weight={600}>
+            {uiText('handoff.settings.title')}
+          </Text>
           <TopologyPreviewCard topology={topologyQuery.data} onOpenModels={() => navigate(projectsHubPath('console', 'models'))} />
         </Stack>
       </Panel>

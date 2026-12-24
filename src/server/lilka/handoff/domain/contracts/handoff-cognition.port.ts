@@ -29,8 +29,8 @@ export interface ResolvedGlobalLiveClient extends ResolvedGlobalTextClient {
  * optional global resolvers introduced for Handoff) so Handoff domain/services
  * stay decoupled from the Models module implementation details.
  */
-export interface HandoffModelResolverPort {
-  resolveGlobalTextClient(
+export abstract class HandoffModelResolverPort {
+  abstract resolveGlobalTextClient(
     slot: CapabilityModelSlot,
     requiredCapability: ModelCapability,
     options?: { signal?: AbortSignal; mediaRoot?: string | null },
