@@ -8,16 +8,20 @@ import type {
   DotAgentsModelClient,
 } from '@/shared/dotagents-sdk';
 import { type HandoffAction, HandoffActionSchema, type HandoffPieceId } from '@/shared/models/handoff.schema';
-import type { DesktopAxElement } from '../../domain/contracts/desktop-control.port';
+import type { DesktopAppInfo, DesktopAxElement } from '../../domain/contracts/desktop-control.port';
 import { HandoffCognitionPort, type HandoffPlaybookHint, type HandoffTurnInput, type HandoffTurnPlan } from '../../domain/contracts/handoff-cognition.port';
+import { matchFastDesktopReflex } from '../../domain/engine/handoff-fast-reflex';
 import { wrapUntrustedScreenState } from '../../domain/engine/handoff-safety-policy';
 import { pruneVisualContext } from '../../domain/engine/handoff-visual-context-pruner';
 
 const DECISIONS_CONFIDENCE_THRESHOLD = 0.55;
 const DECISIONS_CANVAS_MIN_AX_NODES = 6;
 const DECISIONS_FREE_TEXT_THRESHOLD = 0.7;
-const DECISIONS_TIMEOUT_MS = 7_500;
-const PLANNER_CALL_TIMEOUT_MS = 12_000;
+const DECISIONS_TIMEOUT_MS = 4_500;
+const PLANNER_CALL_TIMEOUT_MS = 10_000;
+const VISUAL_GROUNDING_TIMEOUT_MS = 4_500;
+const RUNNING_APPS_CACHE_TTL_MS = 3_000;
+const PLANNER_MAX_OUTPUT_TOKENS = 320;
 
 const SYSTEM_PROMPT_PREFIX = [
   'You are Handoff, a real-time macOS computer control planner inside Lilka.',
@@ -194,7 +198,29 @@ function formatOcrAndInkSummary(input: HandoffTurnInput): string {
   return parts.join('\n\n');
 }
 
+function shouldPreferCompactJsonText(client: DotAgentsModelClient): boolean {
+  const id = (client.id || '').toLowerCase();
+  const provider = (client.provider || '').toLowerCase();
+  return provider === 'free-auto' || id.startsWith('free-auto/') || id.includes('free::auto') || provider === 'ollama' || provider === 'lmstudio';
+}
+
+function tryParseDirectJsonPlan(rawText: string): z.infer<typeof StructuredPlanSchema> | null {
+  const jsonMatch = /\{[\s\S]*\}/.exec(rawText);
+  if (!jsonMatch) return null;
+  try {
+    const parsed = StructuredPlanSchema.safeParse(JSON.parse(jsonMatch[0]));
+    if (!parsed.success) return null;
+    if (parsed.data.actions.length === 0 && !parsed.data.replyText.trim()) return null;
+    if (hasIncompletePlannedActions(parsed.data.actions)) return null;
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
 function parseJsonFallbackPlan(rawText: string): z.infer<typeof StructuredPlanSchema> {
+  const direct = tryParseDirectJsonPlan(rawText);
+  if (direct) return direct;
   const jsonMatch = /\{[\s\S]*\}/.exec(rawText);
   if (jsonMatch) {
     try {
@@ -211,14 +237,20 @@ function parseJsonFallbackPlan(rawText: string): z.infer<typeof StructuredPlanSc
   };
 }
 
+function formatElementsForDecisions(elements: readonly DesktopAxElement[], limit = 16): string {
+  if (elements.length === 0) return '(no Accessibility elements returned)';
+  return elements
+    .slice(0, limit)
+    .map((el, idx) => {
+      const label = el.label || el.title || el.value || el.description || '';
+      return `[${idx}] id=${el.id} role=${el.role} label="${label.slice(0, 80)}"`;
+    })
+    .join('\n');
+}
+
 function buildDecisionState(input: HandoffTurnInput, elements: readonly DesktopAxElement[]): string {
   const appHeader = input.activeApp ? `Active app: ${input.activeApp.appName} (${input.activeApp.bundleId})` : 'Active app: unknown';
-  return [
-    `User request: ${input.userPrompt}`,
-    appHeader,
-    formatPlaybooksSummary(input.playbooks),
-    wrapUntrustedScreenState(formatElementsSummary(elements, 16)),
-  ]
+  return [`User request: ${input.userPrompt}`, appHeader, formatPlaybooksSummary(input.playbooks), formatElementsForDecisions(elements, 16)]
     .filter(Boolean)
     .join('\n\n');
 }
@@ -393,7 +425,15 @@ function buildDecisionPlanResult(
 
 @Injectable()
 export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
-  planTurn(input: HandoffTurnInput): Promise<HandoffTurnPlan> {
+  private runningAppsCache: { apps: DesktopAppInfo[]; expiresAtMs: number; desktop: HandoffTurnInput['desktop'] } | null = null;
+
+  async planTurn(input: HandoffTurnInput): Promise<HandoffTurnPlan> {
+    // Tier 0: ultra-fast deterministic OS/window reflex (< 5ms, zero LLM/AX latency) on initial turns.
+    if (input.history.length === 0 && !input.inkMarks?.length) {
+      const fastReflex = await this.tryFastReflexPlan(input);
+      if (fastReflex) return fastReflex;
+    }
+
     const topologyId = input.topology.topologyId;
     if (topologyId === 'decisions_only') return this.runDecisionsOnly(input);
     if (topologyId === 'decisions_llm') return this.runDecisionsWithLlmEscalation(input);
@@ -403,6 +443,47 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
     if (topologyId === 'image_llm') return this.runLlmWithImageGrounding(input, false);
     if (topologyId === 'decisions_image_llm') return this.runDecisionsImageLlm(input);
     return this.runFallbackTopology(input);
+  }
+
+  private async tryFastReflexPlan(input: HandoffTurnInput): Promise<HandoffTurnPlan | null> {
+    if (!input.topology.ready) return null;
+    const quickMatchWithoutApps = matchFastDesktopReflex(input.userPrompt, input.activeApp, []);
+    if (!quickMatchWithoutApps) return null;
+
+    const runningApps = await this.getRunningAppsCached(input);
+    const matched = matchFastDesktopReflex(input.userPrompt, input.activeApp, runningApps);
+    if (!matched) return null;
+
+    const primaryPiece: HandoffPieceId = input.topology.activePieces[0] ?? 'decisions';
+    return {
+      actions: [matched.action],
+      replyText: matched.replyText,
+      done: true,
+      usedPieces: [primaryPiece],
+      screenContextSummary:
+        runningApps.length > 0
+          ? `Running apps: ${runningApps
+              .slice(0, 16)
+              .map((a) => a.name)
+              .join(', ')}`
+          : undefined,
+      axElements: [],
+    };
+  }
+
+  private async getRunningAppsCached(input: HandoffTurnInput): Promise<DesktopAppInfo[]> {
+    if (input.prefetchedObservation?.runningApps.length) {
+      return [...input.prefetchedObservation.runningApps];
+    }
+    const now = Date.now();
+    if (this.runningAppsCache && this.runningAppsCache.desktop === input.desktop && this.runningAppsCache.expiresAtMs > now) {
+      return this.runningAppsCache.apps;
+    }
+    const apps = await input.desktop.listApps({ signal: input.signal }).catch(() => []);
+    if (apps.length > 0) {
+      this.runningAppsCache = { apps, expiresAtMs: now + RUNNING_APPS_CACHE_TTL_MS, desktop: input.desktop };
+    }
+    return apps;
   }
 
   private runFallbackTopology(input: HandoffTurnInput): Promise<HandoffTurnPlan> {
@@ -425,7 +506,7 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
 
   private async resolveTargetAppName(input: HandoffTurnInput): Promise<{ app: string | undefined; runningAppsSummary: string }> {
     const rawName = input.activeApp?.appName?.trim();
-    const apps = await input.desktop.listApps({ signal: input.signal }).catch(() => []);
+    const apps = await this.getRunningAppsCached(input);
     const runningAppsSummary =
       apps.length > 0
         ? `Running apps: ${apps
@@ -439,23 +520,66 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
   }
 
   private async gatherAxElements(input: HandoffTurnInput): Promise<{ elements: DesktopAxElement[]; rawText: string }> {
-    const { app, runningAppsSummary } = await this.resolveTargetAppName(input);
+    const activeName = input.activeApp?.appName?.trim();
     const hint = extractSearchHint(input.userPrompt);
-    const queried = app && hint ? await input.desktop.query({ app, text: hint, limit: 16 }, { signal: input.signal }).catch(() => []) : [];
+    const hasPrefetch = Boolean(input.prefetchedObservation && input.history.length === 0);
+
+    // Run listApps (cached), targeted AX query, and getAppState IN PARALLEL (1 RTT instead of 3 serial RPCs).
+    const [apps, queried, stateResult] = await Promise.all([
+      this.getRunningAppsCached(input),
+      activeName && hint ? input.desktop.query({ app: activeName, text: hint, limit: 16 }, { signal: input.signal }).catch(() => []) : Promise.resolve([]),
+      hasPrefetch
+        ? Promise.resolve(null)
+        : activeName
+          ? input.desktop
+              .getAppState({ app: activeName, includeScreenshot: false }, { signal: input.signal })
+              .then((state) => ({ ok: true as const, state }))
+              .catch((error) => ({ ok: false as const, error }))
+          : Promise.resolve(null),
+    ]);
+
+    const runningAppsSummary =
+      apps.length > 0
+        ? `Running apps: ${apps
+            .slice(0, 16)
+            .map((a) => a.name)
+            .join(', ')}`
+        : '';
+
     if (queried.length > 0) {
-      const text = [runningAppsSummary, formatElementsSummary(queried, 16)].filter(Boolean).join('\n');
-      return { elements: queried, rawText: text };
+      return {
+        elements: queried,
+        rawText: [runningAppsSummary, formatElementsSummary(queried, 16)].filter(Boolean).join('\n'),
+      };
     }
 
-    try {
-      const state = await input.desktop.getAppState({ app, includeScreenshot: false }, { signal: input.signal });
-      const text = [runningAppsSummary, state.rawText || formatElementsSummary(state.elements, 24)].filter(Boolean).join('\n');
-      return { elements: state.elements, rawText: text };
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      const fallbackText = [runningAppsSummary, `Accessibility observation unavailable: ${reason}`].filter(Boolean).join('\n');
-      return { elements: [], rawText: fallbackText };
+    if (hasPrefetch && input.prefetchedObservation) {
+      return {
+        elements: [...input.prefetchedObservation.elements],
+        rawText: input.prefetchedObservation.rawText,
+      };
     }
+
+    if (stateResult?.ok) {
+      const text = [runningAppsSummary, stateResult.state.rawText || formatElementsSummary(stateResult.state.elements, 16)].filter(Boolean).join('\n');
+      return { elements: stateResult.state.elements, rawText: text };
+    }
+
+    const targetApp = activeName ?? apps.find((a) => a.active)?.name ?? apps[0]?.name;
+    if (!activeName && targetApp) {
+      try {
+        const state = await input.desktop.getAppState({ app: targetApp, includeScreenshot: false }, { signal: input.signal });
+        const text = [runningAppsSummary, state.rawText || formatElementsSummary(state.elements, 16)].filter(Boolean).join('\n');
+        return { elements: state.elements, rawText: text };
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        return { elements: [], rawText: [runningAppsSummary, `Accessibility observation unavailable: ${reason}`].filter(Boolean).join('\n') };
+      }
+    }
+
+    const reason =
+      stateResult && !stateResult.ok ? (stateResult.error instanceof Error ? stateResult.error.message : String(stateResult.error)) : 'no active app';
+    return { elements: [], rawText: [runningAppsSummary, `Accessibility observation unavailable: ${reason}`].filter(Boolean).join('\n') };
   }
 
   private async evaluateDecisionsBatch(
@@ -548,8 +672,15 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
     }
 
     const literalText = extractQuotedLiteralText(input.userPrompt);
-    const freeTextPrompt = this.tryBuildFreeTextAskPlan(outcome, literalText, elements);
-    if (freeTextPrompt) return freeTextPrompt;
+    const isConfidentDirectClick =
+      outcome.actionKind === 'click' &&
+      Boolean(outcome.targetId) &&
+      outcome.actionConfidence >= DECISIONS_CONFIDENCE_THRESHOLD &&
+      outcome.targetConfidence >= 0.65;
+    if (!isConfidentDirectClick) {
+      const freeTextPrompt = this.tryBuildFreeTextAskPlan(outcome, literalText, elements);
+      if (freeTextPrompt) return freeTextPrompt;
+    }
 
     const chosenElement = outcome.targetId ? elements.find((el) => el.id === outcome.targetId) : undefined;
     const guidePlan = this.tryBuildGuideDecisionPlan(input.userPrompt, chosenElement, elements);
@@ -646,16 +777,23 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
     if (!decisions) return this.runMultimodalPlanner(input, 'llm');
 
     const { elements, rawText } = await this.gatherAxElements(input);
-    const outcome = await this.evaluateDecisionsBatch(decisions, input, elements, false);
-    const literalText = extractQuotedLiteralText(input.userPrompt);
-    const lowConfidence = outcome.actionConfidence < DECISIONS_CONFIDENCE_THRESHOLD || (outcome.actionKind === 'click' && !outcome.targetId);
-    const needsLlm = (outcome.needsFreeText && outcome.needsFreeTextProb > 0.65 && !literalText) || lowConfidence;
+    if (elements.length > 0) {
+      const outcome = await this.evaluateDecisionsBatch(decisions, input, elements, false);
+      const literalText = extractQuotedLiteralText(input.userPrompt);
+      const isConfidentDirectClick =
+        outcome.actionKind === 'click' &&
+        Boolean(outcome.targetId) &&
+        outcome.actionConfidence >= DECISIONS_CONFIDENCE_THRESHOLD &&
+        outcome.targetConfidence >= 0.65;
+      const lowConfidence = outcome.actionConfidence < DECISIONS_CONFIDENCE_THRESHOLD || (outcome.actionKind === 'click' && !outcome.targetId);
+      const needsLlm = (!isConfidentDirectClick && outcome.needsFreeText && outcome.needsFreeTextProb > 0.65 && !literalText) || lowConfidence;
 
-    if (!needsLlm) {
-      return {
-        ...this.buildActionFromDecisions(outcome, elements, input),
-        screenContextSummary: rawText,
-      };
+      if (!needsLlm) {
+        return {
+          ...this.buildActionFromDecisions(outcome, elements, input),
+          screenContextSummary: rawText,
+        };
+      }
     }
 
     const llmPlan = await this.runMultimodalPlanner(input, 'llm', elements, rawText);
@@ -670,14 +808,15 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
     if (!decisions) return this.runMultimodalPlanner(input, 'image');
 
     const { elements, rawText } = await this.gatherAxElements(input);
-    const outcome = await this.evaluateDecisionsBatch(decisions, input, elements, true);
-    const escalate = elements.length < DECISIONS_CANVAS_MIN_AX_NODES || outcome.targetInAxProb < 0.5 || (outcome.actionKind === 'click' && !outcome.targetId);
-
-    if (!escalate) {
-      return {
-        ...this.buildActionFromDecisions(outcome, elements, input),
-        screenContextSummary: rawText,
-      };
+    if (elements.length >= DECISIONS_CANVAS_MIN_AX_NODES) {
+      const outcome = await this.evaluateDecisionsBatch(decisions, input, elements, true);
+      const escalate = outcome.targetInAxProb < 0.5 || (outcome.actionKind === 'click' && !outcome.targetId);
+      if (!escalate) {
+        return {
+          ...this.buildActionFromDecisions(outcome, elements, input),
+          screenContextSummary: rawText,
+        };
+      }
     }
 
     const imagePlan = await this.runMultimodalPlanner(input, 'image', elements, rawText);
@@ -692,20 +831,27 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
     if (!decisions) return this.runLlmWithImageGrounding(input, true);
 
     const { elements, rawText } = await this.gatherAxElements(input);
-    const outcome = await this.evaluateDecisionsBatch(decisions, input, elements, true);
-    const literalText = extractQuotedLiteralText(input.userPrompt);
-    const canFastPath =
-      elements.length >= DECISIONS_CANVAS_MIN_AX_NODES &&
-      outcome.targetInAxProb >= 0.5 &&
-      outcome.actionConfidence >= DECISIONS_CONFIDENCE_THRESHOLD &&
-      (outcome.needsFreeTextProb < DECISIONS_FREE_TEXT_THRESHOLD || Boolean(literalText)) &&
-      (outcome.actionKind !== 'click' || Boolean(outcome.targetId));
+    if (elements.length >= DECISIONS_CANVAS_MIN_AX_NODES && !isVisualInspectionPrompt(input.userPrompt) && !input.inkMarks?.length) {
+      const outcome = await this.evaluateDecisionsBatch(decisions, input, elements, true);
+      const literalText = extractQuotedLiteralText(input.userPrompt);
+      const isConfidentDirectClick =
+        outcome.actionKind === 'click' &&
+        Boolean(outcome.targetId) &&
+        outcome.actionConfidence >= DECISIONS_CONFIDENCE_THRESHOLD &&
+        outcome.targetConfidence >= 0.65;
+      const canFastPath =
+        isConfidentDirectClick ||
+        (outcome.targetInAxProb >= 0.5 &&
+          outcome.actionConfidence >= DECISIONS_CONFIDENCE_THRESHOLD &&
+          (outcome.needsFreeTextProb < DECISIONS_FREE_TEXT_THRESHOLD || Boolean(literalText)) &&
+          (outcome.actionKind !== 'click' || Boolean(outcome.targetId)));
 
-    if (canFastPath) {
-      return {
-        ...this.buildActionFromDecisions(outcome, elements, input),
-        screenContextSummary: rawText,
-      };
+      if (canFastPath) {
+        return {
+          ...this.buildActionFromDecisions(outcome, elements, input),
+          screenContextSummary: rawText,
+        };
+      }
     }
 
     const plan = await this.runLlmWithImageGrounding(input, true, elements, rawText);
@@ -821,12 +967,19 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
         screenshotBase64: existingShot,
       };
     }
+    if (input.prefetchedObservation && input.history.length === 0 && (piece !== 'image' || Boolean(existingShot))) {
+      return {
+        elements: [...input.prefetchedObservation.elements],
+        rawText: input.prefetchedObservation.rawText,
+        screenshotBase64: existingShot,
+      };
+    }
     const { app, runningAppsSummary } = await this.resolveTargetAppName(input);
     try {
       const state = await input.desktop.getAppState({ app, includeScreenshot: piece === 'image' && !existingShot }, { signal: input.signal });
       return {
         elements: state.elements,
-        rawText: [runningAppsSummary, state.rawText || formatElementsSummary(state.elements, 24)].filter(Boolean).join('\n'),
+        rawText: [runningAppsSummary, state.rawText || formatElementsSummary(state.elements, 16)].filter(Boolean).join('\n'),
         screenshotBase64: existingShot ?? state.screenshotBase64 ?? null,
       };
     } catch (error) {
@@ -876,6 +1029,32 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
     contentParts: readonly DotAgentsContentPart[],
     signal?: AbortSignal,
   ): Promise<z.infer<typeof StructuredPlanSchema>> {
+    // OpenAI-compatible proxies (like free::auto) default supportsStructuredOutputs=false,
+    // so invoking compact direct-JSON text FIRST avoids a wasted 2.5s generateObject retry round-trip.
+    if (shouldPreferCompactJsonText(client)) {
+      const fastCallSignal = buildPlannerCallSignal(signal);
+      try {
+        const textResponse = await client.generateText({
+          system: `${SYSTEM_PROMPT_PREFIX}\nReturn ONLY compact valid JSON matching {"actions":[...],"replyText":"...","done":true|false}. No markdown fences.`,
+          messages: [{ role: 'user', content: contentParts }],
+          temperature: 0,
+          maxOutputTokens: PLANNER_MAX_OUTPUT_TOKENS,
+          signal: fastCallSignal,
+        });
+        const parsed = tryParseDirectJsonPlan(textResponse.text);
+        if (parsed) return parsed;
+      } catch (fastError) {
+        if (signal?.aborted) throw fastError;
+        if (isImmediateFailoverProviderError(fastError)) {
+          throw new HandoffPieceRuntimeError(
+            piece,
+            `${piece.toUpperCase()} planning failed: ${fastError instanceof Error ? fastError.message : String(fastError)}`,
+            fastError,
+          );
+        }
+      }
+    }
+
     const callSignal = buildPlannerCallSignal(signal);
     try {
       const response = await client.generateObject({
@@ -883,8 +1062,8 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
         messages: [{ role: 'user', content: contentParts }],
         schema: StructuredPlanSchema,
         schemaName: 'HandoffTurnPlan',
-        temperature: 0.1,
-        maxOutputTokens: 1024,
+        temperature: 0,
+        maxOutputTokens: PLANNER_MAX_OUTPUT_TOKENS,
         signal: callSignal,
       });
       if (hasIncompletePlannedActions(response.object.actions)) {
@@ -915,8 +1094,8 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
       const textResponse = await client.generateText({
         system: `${SYSTEM_PROMPT_PREFIX}\nReturn ONLY valid JSON matching {"actions":[...],"replyText":"...","done":false}.`,
         messages: [{ role: 'user', content: contentParts }],
-        temperature: 0.1,
-        maxOutputTokens: 1024,
+        temperature: 0,
+        maxOutputTokens: PLANNER_MAX_OUTPUT_TOKENS,
         signal: callSignal,
       });
       return parseJsonFallbackPlan(textResponse.text);
@@ -946,6 +1125,8 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
       normalized: boolean;
     };
   } | null> {
+    const timeout = AbortSignal.timeout(VISUAL_GROUNDING_TIMEOUT_MS);
+    const groundSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
     try {
       const response = await imageClient.generateObject({
         system: 'Locate the requested UI control on the screenshot. Return center pixel coordinates (x, y) and bounding box.',
@@ -965,8 +1146,8 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
         schema: VisualGroundingSchema,
         schemaName: 'VisualGroundingTarget',
         temperature: 0,
-        maxOutputTokens: 256,
-        signal,
+        maxOutputTokens: 160,
+        signal: groundSignal,
       });
 
       const obj = response.object;

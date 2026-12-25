@@ -87,6 +87,14 @@ function parseBridgeOutcome(body: BridgeResponse): WorkBrowserShortcutOutcome {
   return { handled: true, result: { ok: false, error: body.error || 'Work Browser action failed' } };
 }
 
+const OS_WINDOW_SHORTCUT_KEYS = new Set(['m', 'h', 'q']);
+
+function isOsWindowShortcut(action: HandoffAction): boolean {
+  if (action.kind !== 'press_key' || !action.key) return false;
+  const mods = new Set((action.modifiers ?? []).map((m) => m.toLowerCase()));
+  return (mods.has('command') || mods.has('cmd') || mods.has('meta')) && OS_WINDOW_SHORTCUT_KEYS.has(action.key.toLowerCase());
+}
+
 @Injectable()
 export class WorkBrowserShortcutAdapter {
   constructor(@Optional() @Inject(ConfigService) private readonly config?: ConfigService) {}
@@ -108,6 +116,7 @@ export class WorkBrowserShortcutAdapter {
     action: HandoffAction,
     context: { activeApp?: HandoffActiveApp | null; projectId?: string | null; signal?: AbortSignal },
   ): Promise<WorkBrowserShortcutOutcome> {
+    if (isOsWindowShortcut(action)) return { handled: false };
     const eligible = action.kind === 'work_browser_action' || this.isLilkaWorkBrowserActive(context.activeApp);
     if (!eligible) return { handled: false };
 

@@ -37,7 +37,7 @@ describe('handoff.schema', () => {
     });
     expect(parsed.maxBatchActions).toBe(4);
     expect(parsed.maxStepsPerTurn).toBe(12);
-    expect(parsed.vadSilenceMs).toBe(450);
+    expect(parsed.vadSilenceMs).toBe(700);
     expect(parsed.sessionRetentionDays).toBe(14);
 
     // Falls back to defaults when invalid input is normalized

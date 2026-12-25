@@ -9,7 +9,7 @@ import type {
   HandoffTopologySummary,
 } from '@/shared/models/handoff.schema';
 import type { ModelCapability } from '@/shared/models/model-capabilities';
-import type { DesktopAxElement, DesktopControlPort } from './desktop-control.port';
+import type { DesktopAppInfo, DesktopAxElement, DesktopControlPort } from './desktop-control.port';
 
 export interface ResolvedGlobalTextClient {
   readonly client: DotAgentsModelClient;
@@ -121,6 +121,13 @@ export interface HandoffResolvedClients {
   readonly embeddings?: DotAgentsEmbeddingsClient | null;
 }
 
+export interface HandoffPrefetchedObservation {
+  readonly runningApps: readonly DesktopAppInfo[];
+  readonly elements: readonly DesktopAxElement[];
+  readonly rawText: string;
+  readonly app?: string;
+}
+
 export interface HandoffTurnInput {
   readonly sessionId: string;
   readonly turnIndex: number;
@@ -131,6 +138,7 @@ export interface HandoffTurnInput {
   readonly clients: HandoffResolvedClients;
   readonly desktop: DesktopControlPort;
   readonly activeApp?: HandoffActiveApp | null;
+  readonly prefetchedObservation?: HandoffPrefetchedObservation | null;
   readonly frameJpegBase64?: string | null;
   readonly frameWidth?: number;
   readonly frameHeight?: number;

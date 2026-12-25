@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AmbientEventsService } from '@/server/lilka/ambient-capture/application/services/ambient-events.service';
 import { TranscriptCleanupService } from '@/server/lilka/ambient-capture/application/services/transcript-cleanup.service';
+import { applyVocabularyAndReplacements } from '@/server/lilka/ambient-capture/domain/cleanup/deterministic-cleanup';
 import { DotAgentsRuntimeContextFactory } from '@/server/lilka/models/application/services/dotagents-runtime-context.factory';
 import { TranscriptionService, type WhisperModel } from '@/server/lilka/tools/application/services/transcription.service';
 import { DEFAULT_AMBIENT_CAPTURE_CONFIG } from '@/shared/models/ambient-capture.schema';
@@ -24,6 +25,7 @@ import {
   HandoffModelResolverPort,
   type HandoffOcrBlock,
   type HandoffPlaybookHint,
+  type HandoffPrefetchedObservation,
   type HandoffResolvedClients,
   type HandoffTurnHistoryEntry,
   type HandoffTurnPlan,
@@ -112,6 +114,7 @@ export interface ActiveHandoffSessionSnapshot {
 export interface HandoffTextInputPayload {
   readonly text: string;
   readonly activeApp?: HandoffActiveApp | null;
+  readonly prefetchedObservation?: HandoffPrefetchedObservation | null;
   readonly frameJpegBase64?: string | null;
   readonly frameWidth?: number;
   readonly frameHeight?: number;
@@ -230,7 +233,7 @@ export class HandoffSessionService {
     @Optional() @Inject(DotAgentsRuntimeContextFactory) private readonly contextFactory?: DotAgentsRuntimeContextFactory,
     @Optional() @Inject(HANDOFF_MODEL_RESOLVER) private readonly customResolver?: HandoffModelResolverPort,
     @Optional() @Inject(TranscriptionService) private readonly transcription?: TranscriptionService,
-    @Optional() @Inject(TranscriptCleanupService) private readonly transcriptCleanup?: TranscriptCleanupService,
+    @Optional() @Inject(TranscriptCleanupService) _transcriptCleanup?: TranscriptCleanupService,
     @Optional() @Inject(AmbientEventsService) private readonly ambientEvents?: AmbientEventsService,
     @Optional() @Inject(HandoffModelPreflightService) private readonly preflightService?: HandoffModelPreflightService,
   ) {}
@@ -327,6 +330,8 @@ export class HandoffSessionService {
       outputMode,
       activePieces: topology.activePieces,
     });
+    // Pre-warm the desktop MCP process in background so the first voice turn pays 0ms spawn latency.
+    void this.desktop.listApps({ signal: AbortSignal.timeout(4_000) }).catch(() => []);
     this.emitSessionState(state);
     return this.toSnapshot(state);
   }
@@ -484,6 +489,12 @@ export class HandoffSessionService {
     state.status = 'listening';
     this.emitSessionState(state);
 
+    const sttStartedAt = Date.now();
+    // Speculatively prefetch running apps + active app AX tree IN PARALLEL with STT
+    // so planning starts with 0ms desktop observation latency the instant speech finishes!
+    const targetAppForPrefetch = input.activeApp ?? state.activeApp;
+    const prefetchPromise = this.prefetchDesktopObservation(targetAppForPrefetch);
+
     let rawText = '';
     let language: string | null = null;
     try {
@@ -496,13 +507,19 @@ export class HandoffSessionService {
         await unlink(resolvedAudio).catch(() => undefined);
       }
     }
+    const sttMs = Date.now() - sttStartedAt;
 
+    const cleanupStartedAt = Date.now();
     const finalText = await this.cleanSpokenTranscript(rawText, language);
+    const cleanupMs = Date.now() - cleanupStartedAt;
+    const prefetchedObservation = await prefetchPromise.catch(() => null);
 
     this.bus.publish(state.sessionId, 'user_utterance_final', {
       rawText,
       finalText,
       durationMs: input.durationMs ?? 0,
+      sttMs,
+      cleanupMs,
     });
     this.emit({
       type: 'transcript.ready',
@@ -527,10 +544,31 @@ export class HandoffSessionService {
     return this.handleTextInput({
       text: finalText,
       activeApp: input.activeApp,
+      prefetchedObservation,
       frameJpegBase64: input.frameJpegBase64,
       frameWidth: input.frameWidth,
       frameHeight: input.frameHeight,
     });
+  }
+
+  private async prefetchDesktopObservation(activeApp?: HandoffActiveApp | null): Promise<HandoffPrefetchedObservation | null> {
+    const signal = AbortSignal.timeout(2_500);
+    const appName = activeApp?.appName?.trim();
+    const [runningApps, appState] = await Promise.all([
+      this.desktop.listApps({ signal }).catch(() => []),
+      appName ? this.desktop.getAppState({ app: appName, includeScreenshot: false }, { signal }).catch(() => null) : Promise.resolve(null),
+    ]);
+    if (runningApps.length === 0 && !appState) return null;
+    const runningAppsSummary =
+      runningApps.length > 0
+        ? `Running apps: ${runningApps
+            .slice(0, 16)
+            .map((a) => a.name)
+            .join(', ')}`
+        : '';
+    const elements = appState?.elements ?? [];
+    const rawText = [runningAppsSummary, appState?.rawText ?? ''].filter(Boolean).join('\n');
+    return { runningApps, elements, rawText, ...(appName ? { app: appName } : {}) };
   }
 
   private async transcribeAudioWithFallback(audioPath: string, language: string | null): Promise<string> {
@@ -643,17 +681,17 @@ export class HandoffSessionService {
   }
 
   private async cleanSpokenTranscript(rawText: string, language: string | null): Promise<string> {
-    if (!rawText || !this.transcriptCleanup) return rawText;
+    if (!rawText) return rawText;
+    // Handoff hot path: apply deterministic vocabulary/replacements + filler cleanup locally (< 1ms)
+    // instead of spending 1.5–4.5s calling a remote transcript-cleanup LLM before planning.
     const ambientConfig = await this.configService.getAmbientConfig().catch(() => DEFAULT_AMBIENT_CAPTURE_CONFIG);
-    const cleaned = await this.transcriptCleanup
-      .clean({
-        text: rawText,
-        config: ambientConfig,
-        language,
-        budget: 'dictation',
-      })
-      .catch(() => null);
-    return cleaned?.text || rawText;
+    const cleaned = applyVocabularyAndReplacements(rawText.trim(), {
+      vocabulary: ambientConfig.vocabulary,
+      replacements: ambientConfig.replacements,
+      removeFillerWords: ambientConfig.removeFillerWords,
+      language,
+    });
+    return cleaned || rawText;
   }
 
   private async executeTurnLifecycle(state: LiveSessionState, input: HandoffTextInputPayload, signal: AbortSignal): Promise<HandoffTurnOutcome> {
@@ -722,7 +760,9 @@ export class HandoffSessionService {
 
     state.status = 'thinking';
     this.emitSessionState(state);
+    const planStartedAt = Date.now();
     const plan = await this.planTurnWithDegradation(state, input, playbookHints, signal);
+    const planMs = Date.now() - planStartedAt;
     if (signal.aborted) return 'abort';
 
     if (plan.replyText) progress.replyText = plan.replyText;
@@ -731,15 +771,19 @@ export class HandoffSessionService {
       actionCount: plan.actions.length,
       usedPieces: plan.usedPieces,
       done: plan.done,
+      planMs,
     });
     if (plan.actions.length === 0) return 'stop';
 
+    const execStartedAt = Date.now();
     const batchOutcome = await this.executePlannedBatch(state, input.text, plan, signal);
+    const execMs = Date.now() - execStartedAt;
     progress.totalExecuted += batchOutcome.executedCount;
     state.currentTurnExecuted += batchOutcome.executedCount;
     state.actionCount += batchOutcome.executedCount;
     this.recordStepHistory(state, step === 0 ? input.text : undefined, batchOutcome);
     if (batchOutcome.askUserMessage) progress.replyText = batchOutcome.askUserMessage;
+    this.bus.publish(state.sessionId, 'overlay_telemetry', { kind: 'step_timing', step, planMs, execMs });
 
     return this.evaluateStepContinuation(plan, batchOutcome, progress);
   }
@@ -898,6 +942,7 @@ export class HandoffSessionService {
       clients: state.clients,
       desktop: this.desktop,
       activeApp: state.activeApp,
+      prefetchedObservation: input.prefetchedObservation ?? null,
       frameJpegBase64: state.latestFrameJpegBase64,
       frameWidth: state.latestFrameWidth,
       frameHeight: state.latestFrameHeight,

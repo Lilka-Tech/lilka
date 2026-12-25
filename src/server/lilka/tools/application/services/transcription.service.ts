@@ -454,8 +454,26 @@ export class TranscriptionService {
     });
   }
 
+  private async isReady16kMonoPcmWav(filePath: string): Promise<boolean> {
+    try {
+      const slice = Buffer.from(await Bun.file(filePath).slice(0, 44).arrayBuffer());
+      if (slice.length < 44) return false;
+      if (slice.toString('ascii', 0, 4) !== 'RIFF' || slice.toString('ascii', 8, 12) !== 'WAVE') return false;
+      const audioFormat = slice.readUInt16LE(20);
+      const channels = slice.readUInt16LE(22);
+      const sampleRate = slice.readUInt32LE(24);
+      const bitsPerSample = slice.readUInt16LE(34);
+      return audioFormat === 1 && channels === 1 && sampleRate === 16_000 && bitsPerSample === 16;
+    } catch {
+      return false;
+    }
+  }
+
   private async prepareAudioForWhisper(sourcePath: string, workDir: string): Promise<string> {
     const extension = extname(sourcePath).toLowerCase();
+    if (extension === '.wav' && (await this.isReady16kMonoPcmWav(sourcePath))) {
+      return sourcePath;
+    }
     const directAudioExtensions = new Set(['.wav', '.mp3', '.m4a', '.ogg', '.flac', '.aac', '.opus']);
 
     if (directAudioExtensions.has(extension)) {

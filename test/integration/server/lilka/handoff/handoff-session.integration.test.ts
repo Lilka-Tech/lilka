@@ -612,7 +612,9 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
     expect(turn2.executedActions).toBe(1);
     expect(turn2.replyText).toContain('Minimizando');
     expect(executed).toEqual(['key:command+m']);
-    expect(seenPrompts.at(-1)).toContain('Bora lá, eu quero que você minimize. Este aplicativo que é o Lilka.');
+    expect(seenPrompts).toHaveLength(1);
+    const persisted = await repository.findSessionById(turn2.sessionId);
+    expect(persisted?.transcriptSummary).toContain('Bora lá, eu quero que você minimize. Este aplicativo que é o Lilka.');
 
     await sessionService.stop();
   });
