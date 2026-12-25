@@ -62,6 +62,10 @@ function isSpecsNode(node: FileNode): boolean {
   return node.isDirectory && node.name === '.specs';
 }
 
+function isDotAgentsNode(node: FileNode): boolean {
+  return node.isDirectory && node.name === '.agents';
+}
+
 function isAiSpecFile(node: FileNode): boolean {
   return !node.isDirectory && node.path.includes('/.specs/') && /\.(md|mdx)$/i.test(node.name);
 }
@@ -137,20 +141,22 @@ function FileRow({
   const gitStatus = statusForPath(node.path, node.isDirectory);
 
   if (node.isDirectory) {
-    const accent = isSpecsNode(node);
+    const dotAgents = isDotAgentsNode(node);
+    const accent = isSpecsNode(node) || dotAgents;
     const children = node.isExpanded ? sortCodeExplorerNodes(node.children ?? []) : [];
-    const rowColor = iconColorForStatus(gitStatus, accent ? 'var(--lk-accent)' : 'var(--lk-fg-2)');
+    const rowColor = iconColorForStatus(gitStatus, dotAgents ? 'var(--lk-fg)' : accent ? 'var(--lk-accent)' : 'var(--lk-fg-2)');
     return (
       <>
         <button
           type="button"
           data-keep-drawer-open="true"
+          data-dot-agents-dir={dotAgents ? 'true' : undefined}
           onClick={(e: MouseEvent) => {
             e.preventDefault();
             onToggle(node.path);
           }}
           onContextMenu={(event) => onContextMenu(node, event)}
-          className={`${styles.treeRow} ${styles.treeRowDirectory}`}
+          className={`${styles.treeRow} ${styles.treeRowDirectory}${dotAgents ? ` ${styles.agentsDirectory}` : ''}`}
           style={{
             padding: `1px 4px 1px ${pad}px`,
             color: rowColor,
@@ -182,6 +188,7 @@ function FileRow({
             color={iconColorForStatus(gitStatus, accent ? 'var(--lk-accent)' : 'var(--lk-fg-3)')}
           />
           <span className={styles.nodeName}>{node.name}</span>
+          {dotAgents ? <span className={styles.agentsBadge}>{uiText('code.explorer.dotAgentsBadge')}</span> : null}
           <GitStatusTrailing status={gitStatus} />
         </button>
         {children.map((child) => (

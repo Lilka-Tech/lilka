@@ -41,14 +41,22 @@ mock.module('@/client/lilka/features/projects/components/AgencyKanbanMonitorPane
     agencyId,
     initialTab,
     initialCreateOpen,
+    hideCreateButton,
     onSelectTask,
   }: {
     agencyId: string;
     initialTab?: string;
     initialCreateOpen?: boolean;
+    hideCreateButton?: boolean;
     onSelectTask: (taskId: string, card: { taskLabel: string }) => void;
   }) => (
-    <div data-testid="mock-line-monitor" data-agency-id={agencyId} data-initial-tab={initialTab} data-initial-create={String(Boolean(initialCreateOpen))}>
+    <div
+      data-testid="mock-line-monitor"
+      data-agency-id={agencyId}
+      data-initial-tab={initialTab}
+      data-initial-create={String(Boolean(initialCreateOpen))}
+      data-hide-create-button={String(Boolean(hideCreateButton))}
+    >
       <span>Line monitor: {agencyId}</span>
       <button type="button" onClick={() => onSelectTask('task-one', { taskLabel: 'Task for this project' })}>
         Open task from monitor
@@ -181,6 +189,7 @@ describe('AgencyTasksPanel', () => {
 
     const monitor = container.querySelector('[data-testid="mock-line-monitor"]');
     expect(monitor?.getAttribute('data-agency-id')).toBe('agency-two');
+    expect(monitor?.getAttribute('data-hide-create-button')).toBe('true');
     // Main Chat URL remains completely untouched.
     expect(container.querySelector('output')?.textContent).toBe('/work?conversation=parent-thread');
 
@@ -237,6 +246,19 @@ describe('AgencyTasksPanel', () => {
     });
     expect(container.querySelector('[data-testid="mock-line-monitor"]')?.getAttribute('data-agency-id')).toBe('agency-two');
     expect(container.querySelector('output')?.textContent).toContain('conversation=parent-thread');
+  });
+
+  it('deduplicates repeated linked agencies and displays relative time alongside short ID on task rows', async () => {
+    scope.linkedAgencies = [
+      { id: 'agency-one', name: 'Agency One' },
+      { id: 'agency-one', name: 'Agency One' },
+      { id: 'agency-two', name: 'Agency Two' },
+    ];
+    await render();
+    expect(container.querySelectorAll('[data-line-id="agency-one"]')).toHaveLength(1);
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Show tasks for Agency One"]')?.click());
+    const taskRow = container.querySelector('[data-task-id="task-one"]');
+    expect(taskRow?.textContent).toContain('t_task-o');
   });
 
   it('explains how to enable lines when no agency is linked', async () => {

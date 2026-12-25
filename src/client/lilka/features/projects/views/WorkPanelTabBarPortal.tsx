@@ -52,7 +52,7 @@ export function WorkPanelTopTabBar({
   const host = useWorkPanelTabsHost();
   const hasTabs = view === 'files' || view === 'terminal' || view === 'browser' || view === 'tasks';
   const pinned =
-    view === 'files' || view === 'terminal' || view === 'browser' || view === 'tasks'
+    navigation || view === 'files' || view === 'terminal' || view === 'browser' || view === 'tasks'
       ? null
       : (() => {
           const meta = VIEW_TABS[view];
@@ -121,7 +121,7 @@ export function WorkPanelTabBarPortal({
       aria-label={ariaLabel}
       onKeyDown={(event) => rovingFocusOnKeyDown(event, { horizontal: true })}
     >
-      {pinnedTab}
+      {!docked ? pinnedTab : null}
       <div className="lk-code-editor-tabs__scroll" style={editorTabsScrollStyleFor(docked)}>
         {children}
       </div>

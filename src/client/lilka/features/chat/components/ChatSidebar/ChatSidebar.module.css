@@ -75,6 +75,29 @@
   min-width: 0;
 }
 
+.rowQuickLink {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--lk-fg-4);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    color 120ms ease,
+    background 120ms ease;
+}
+
+.rowQuickLink:hover,
+.rowQuickLink:focus-visible {
+  background: color-mix(in oklab, var(--lk-bg-3) 75%, transparent);
+  color: var(--lk-fg);
+}
+
 .importButton {
   width: 30px;
   height: 30px;

@@ -9,7 +9,7 @@ import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { collectWorkBrowserBookmarkEntries, readWorkBrowserFavorites, subscribeWorkBrowserFavorites } from '../views/browser/workBrowserFavoritesStorage';
 import styles from './HarnessEditorial.module.css';
-import { getSectionsForCategory, HARNESS_CATEGORIES, type HarnessCategory, type HarnessSectionDef } from './harness.types';
+import { getSectionsForCategory, HARNESS_CATEGORIES, HARNESS_SIDEBAR_GROUPS, type HarnessCategory, type HarnessSectionDef } from './harness.types';
 
 const explorerStyle: CSSProperties = {
   width: 280,
@@ -156,14 +156,20 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
   const categoryConfig = HARNESS_CATEGORIES.find((c) => c.id === activeCategory) ?? HARNESS_CATEGORIES[0];
   const allSections = getSectionsForCategory(activeCategory);
 
-  const { mainSections, bottomSections } = useMemo(() => {
+  const { groupedSections, ungroupedSections, bottomSections } = useMemo(() => {
     const main: HarnessSectionDef[] = [];
     const bottom: HarnessSectionDef[] = [];
     for (const section of allSections) {
       if (section.placement === 'bottom') bottom.push(section);
       else main.push(section);
     }
-    return { mainSections: main, bottomSections: bottom };
+    const groups = HARNESS_SIDEBAR_GROUPS.map((group) => ({
+      ...group,
+      sections: main.filter((section) => section.group === group.id),
+    })).filter((group) => group.sections.length > 0);
+    const assignedIds = new Set(groups.flatMap((group) => group.sections.map((section) => section.id)));
+    const ungrouped = main.filter((section) => !assignedIds.has(section.id));
+    return { groupedSections: groups, ungroupedSections: ungrouped, bottomSections: bottom };
   }, [allSections]);
 
   const counts = useMemo(() => {
@@ -229,7 +235,21 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
           value0: categoryConfig.label,
         })}
       >
-        {mainSections.map((section) => (
+        {groupedSections.map((group) => (
+          <section key={group.id} className={styles.sidebarGroup} data-harness-sidebar-group={group.id} aria-label={group.label}>
+            <div className={styles.sidebarGroupLabel}>{group.label}</div>
+            {group.sections.map((section) => (
+              <SectionListItem
+                key={section.id}
+                section={section}
+                isActive={section.id === activeSectionId}
+                count={counts[section.id]}
+                onSelect={() => onSelectSection(section)}
+              />
+            ))}
+          </section>
+        ))}
+        {ungroupedSections.map((section) => (
           <SectionListItem
             key={section.id}
             section={section}
@@ -238,7 +258,7 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
             onSelect={() => onSelectSection(section)}
           />
         ))}
-        {mainSections.length === 0 && bottomSections.length === 0 && (
+        {groupedSections.length === 0 && ungroupedSections.length === 0 && bottomSections.length === 0 && (
           <Text as="div" size={12} tone="muted" style={{ padding: 12, textAlign: 'center' }}>
             {uiText('projects.no.sections.found.410ac6')}
           </Text>

@@ -48,6 +48,12 @@ export interface ChangesPanelProps {
   showRepositoryGroups?: boolean;
   /** Active conversation whose side chats are offered as comment targets (null: main only). */
   parentConversationId?: string | null;
+  /** Optional current branch/HEAD label displayed in the minimal header when worktree is clean. */
+  cleanHeaderBranch?: string | null;
+  /** Optional short commit SHA displayed alongside the branch label in the clean header. */
+  cleanHeaderCommit?: string | null;
+  /** Optional discreet shortcut to inspect recent commits when worktree is clean. */
+  onViewRecentCommits?: () => void;
   onSendLineComment?: (comment: ReviewLineCommentPayload) => void;
   onOpenFile?: (entry: FileChangeEntry) => void;
 }
@@ -779,6 +785,9 @@ export function ChangesPanel({
   repositoryIssues = [],
   showRepositoryGroups: showRepositoryGroupsProp,
   parentConversationId = null,
+  cleanHeaderBranch = null,
+  cleanHeaderCommit = null,
+  onViewRecentCommits,
   onSendLineComment,
   onOpenFile,
 }: ChangesPanelProps) {
@@ -917,26 +926,49 @@ export function ChangesPanel({
       )}
 
       {changes.length === 0 ? (
-        <div className={styles.emptyWrap}>
-          <Reveal as="div" className={styles.cleanState} role="status">
-            <div className={styles.cleanStateIcon} aria-hidden="true">
-              <Icon name="Git" size="sm" />
+        <div className={styles.cleanContainer}>
+          {cleanHeaderBranch ? (
+            <div className={styles.cleanHeader} data-git-clean-header="true">
+              <span className={styles.cleanHeaderBranch} title={uiText('git.clean.branchHeader', { branch: cleanHeaderBranch })}>
+                <Icon name="Git" size="sm" className={styles.cleanHeaderIcon} aria-hidden="true" />
+                <span className={styles.cleanHeaderBranchName}>{cleanHeaderBranch}</span>
+                {cleanHeaderCommit ? <code className={styles.cleanHeaderCommit}>{cleanHeaderCommit}</code> : null}
+              </span>
+              {onViewRecentCommits ? (
+                <button type="button" className={styles.cleanCommitsBtn} onClick={onViewRecentCommits}>
+                  <Icon name="GitCommit" size="sm" aria-hidden="true" />
+                  <span>{uiText('git.clean.recentCommits')}</span>
+                </button>
+              ) : null}
             </div>
-            <h3 className={styles.cleanStateTitle}>
-              {freshness === 'reconciling'
-                ? uiText('chat.refreshing.changes.7d227c')
-                : freshness === 'stale'
-                  ? uiText('chat.changes.are.out.of.date.5d32b0')
-                  : emptyTitle}
-            </h3>
-            <p className={styles.cleanStateDescription}>
-              {freshness === 'reconciling'
-                ? uiText('chat.the.workspace.changed.and.a.new.snapshot.is.being.33464a')
-                : freshness === 'stale'
-                  ? uiText('chat.could.not.confirm.the.latest.repository.state.yet.1093d1')
-                  : emptyDescription}
-            </p>
-          </Reveal>
+          ) : null}
+          <div className={styles.emptyWrap}>
+            <Reveal as="div" className={styles.cleanState} role="status">
+              <div className={styles.cleanStateIcon} aria-hidden="true">
+                <Icon name="Git" size="sm" />
+              </div>
+              <h3 className={styles.cleanStateTitle}>
+                {freshness === 'reconciling'
+                  ? uiText('chat.refreshing.changes.7d227c')
+                  : freshness === 'stale'
+                    ? uiText('chat.changes.are.out.of.date.5d32b0')
+                    : emptyTitle}
+              </h3>
+              <p className={styles.cleanStateDescription}>
+                {freshness === 'reconciling'
+                  ? uiText('chat.the.workspace.changed.and.a.new.snapshot.is.being.33464a')
+                  : freshness === 'stale'
+                    ? uiText('chat.could.not.confirm.the.latest.repository.state.yet.1093d1')
+                    : emptyDescription}
+              </p>
+              {onViewRecentCommits ? (
+                <button type="button" className={styles.cleanStateAction} onClick={onViewRecentCommits}>
+                  <Icon name="GitCommit" size="sm" aria-hidden="true" />
+                  <span>{uiText('git.clean.recentCommits')}</span>
+                </button>
+              ) : null}
+            </Reveal>
+          </div>
         </div>
       ) : (
         <section ref={containerRef} className={styles.scroller} aria-label={uiText('chat.changes.list.8e6ed9')}>

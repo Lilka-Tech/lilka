@@ -513,6 +513,19 @@ function WorkspaceFilesPanelContent({
                           showHeader={false}
                           showRepositoryGroups={false}
                           parentConversationId={activeConversationId}
+                          cleanHeaderBranch={activeChangesRepository ? currentBranch || 'HEAD' : null}
+                          cleanHeaderCommit={activeChangesMember?.baseSha ? activeChangesMember.baseSha.slice(0, 7) : null}
+                          onViewRecentCommits={
+                            activeChangesRepository
+                              ? () => {
+                                  if (diffChoice.mode === 'uncommitted' && defaultBaseBranch && defaultBaseBranch !== currentBranch) {
+                                    updateDiffChoice({ mode: 'branches', baseBranch: defaultBaseBranch });
+                                    return;
+                                  }
+                                  selectAuxiliaryView('terminal');
+                                }
+                              : undefined
+                          }
                           onSendLineComment={handleSendLineComment}
                           onOpenFile={handleOpenChange}
                         />

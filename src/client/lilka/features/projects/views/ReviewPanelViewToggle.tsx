@@ -130,8 +130,6 @@ export function ReviewPanelViewToggle({
     },
   });
 
-  const others = segments.filter((segment) => segment.key !== view);
-
   return (
     <div
       className="lk-work-aux-nav"
@@ -143,11 +141,10 @@ export function ReviewPanelViewToggle({
     >
       {split ? (
         <>
-          {/* The open view is represented by its pinned tab in the middle. */}
           {middle ? <div className="lk-work-aux-middle">{middle}</div> : null}
           <div className="lk-work-aux-group">
-            {others.map((segment) => (
-              <AuxiliarySegment key={segment.key} segment={segment} active={false} />
+            {segments.map((segment) => (
+              <AuxiliarySegment key={segment.key} segment={segment} active={segment.key === view} />
             ))}
           </div>
         </>

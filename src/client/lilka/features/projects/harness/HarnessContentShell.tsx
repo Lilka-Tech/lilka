@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { PageBreadcrumbs, PageHeader } from '@/client/lilka/components/shells/pageHeader';
 import { t as uiText } from '@/client/lilka/i18n';
+import { useOptionalActiveProject } from '../contexts/ActiveProjectContext';
 import styles from './HarnessEditorial.module.css';
 import { HARNESS_CATEGORIES, type HarnessCategory, type HarnessSectionDef } from './harness.types';
 
@@ -69,6 +70,8 @@ export function HarnessContentShell({
   showSectionPicker = false,
 }: HarnessContentShellProps) {
   const categoryConfig = HARNESS_CATEGORIES.find((c) => c.id === category);
+  const activeProject = useOptionalActiveProject();
+  const scopeLabel = activeProject?.project?.name?.trim() || uiText('harness.scope.project');
 
   return (
     <div style={shellStyle} className={styles.shell} data-harness-content-shell>
@@ -76,7 +79,17 @@ export function HarnessContentShell({
         beforeTitle={
           <div className={styles.headerContext}>
             <PageBreadcrumbs segments={['Harness', section.label]} style={{ padding: 0, border: 0, background: 'transparent' }} />
-            {section.sourcePath ? <code className={`lk-mono ${styles.sourcePath}`}>{section.sourcePath}</code> : null}
+            <span className={styles.scopePill} data-harness-scope-pill="true">
+              <span>{scopeLabel}</span>
+              {section.sourcePath ? (
+                <>
+                  <span className={styles.scopeSeparator} aria-hidden="true">
+                    /
+                  </span>
+                  <code className="lk-mono">{section.sourcePath}</code>
+                </>
+              ) : null}
+            </span>
           </div>
         }
         icon={section.icon as Parameters<typeof PageHeader>[0]['icon']}

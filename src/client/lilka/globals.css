@@ -1226,7 +1226,7 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
   -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
   backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
   -webkit-app-region: drag;
-  overflow: visible;
+  overflow: hidden;
 }
 
 .lk-worktree-bar-band__title {
@@ -1247,11 +1247,11 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
 
 .lk-work-panel-tabstrip__slot[data-active='true'] {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   height: 100%;
   align-items: flex-end;
-  overflow: visible;
+  overflow: hidden;
 }
 
 .lk-work-aux-nav {
@@ -1266,13 +1266,16 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
   -webkit-app-region: no-drag;
 }
 
-/* Work band: open view pinned left, remaining views pinned right, tabs between. */
+/* Work band: active-view tabs on the left, fixed-order view icons on the right. */
 .lk-work-aux-nav[data-split='true'] {
   width: 100%;
   height: 100%;
   justify-content: space-between;
-  /* Right inset clears the fixed titlebar dock toggle, which overlays this band. */
-  padding: 0 42px 0 8px;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  /* Right inset clears the fixed titlebar dock toggle (28px at right: 6px). */
+  padding: 0 40px 0 6px;
 }
 
 .lk-work-aux-group {
@@ -1283,11 +1286,12 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
 }
 
 .lk-work-aux-middle {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
   height: 100%;
   display: flex;
   align-items: flex-end;
+  overflow: hidden;
 }
 
 /* Inside the right rail (fallback when no band is available) the toolbar stacks. */
@@ -1304,9 +1308,12 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
   align-items: center;
   justify-content: center;
   width: 28px;
+  min-width: 28px;
+  max-width: 28px;
   height: 28px;
-  border-radius: 7px;
-  flex-shrink: 0;
+  border-radius: 6px;
+  flex: 0 0 28px;
+  overflow: hidden;
   box-sizing: border-box;
   transition: background 140ms ease;
 }
@@ -1320,36 +1327,37 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
   position: absolute;
   left: 6px;
   right: 6px;
-  bottom: -3px;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: var(--lk-accent);
+  bottom: 0;
+  border-bottom: 2px solid var(--lk-accent);
   pointer-events: none;
 }
 
 .lk-work-aux-rail .lk-work-aux-segment[data-active='true']::after {
   left: auto;
-  right: -6px;
+  right: 0;
   top: 6px;
   bottom: 6px;
-  width: 2px;
-  height: auto;
-  border-radius: 2px 0 0 2px;
+  border-bottom: 0;
+  border-right: 2px solid var(--lk-accent);
 }
 
 .lk-work-aux-segment__trigger {
   width: 28px;
+  min-width: 28px;
+  max-width: 28px;
   height: 28px;
-  flex-shrink: 0;
+  flex: 0 0 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--lk-fg-3);
   cursor: pointer;
   padding: 0;
+  box-sizing: border-box;
+  overflow: hidden;
   font: inherit;
   -webkit-app-region: no-drag;
   -webkit-backdrop-filter: none !important;
@@ -1803,6 +1811,44 @@ body[data-electron="true"] [contenteditable="true"] {
   background: var(--lk-bg-2);
   -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
   backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+}
+
+.lk-work-side-panel__resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  width: 10px;
+  z-index: 5;
+  cursor: col-resize;
+  background: transparent;
+  transition: background 140ms ease;
+}
+
+.lk-work-side-panel__resizer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  border-radius: 999px;
+  background: transparent;
+  transition: background 140ms ease;
+  pointer-events: none;
+}
+
+.lk-work-side-panel__resizer:hover::before,
+.lk-work-side-panel__resizer:focus-visible::before {
+  background: color-mix(in oklab, var(--lk-fg-3) 55%, transparent);
+}
+
+.lk-work-side-panel__resizer[data-resizing='true']::before {
+  background: var(--lk-accent);
+}
+
+.lk-work-side-panel__resizer:focus-visible {
+  outline: none;
 }
 
 .lk-work-side-panel .lk-code-editor-area {

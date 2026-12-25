@@ -121,3 +121,92 @@
   justify-content: center;
   padding: 24px 0;
 }
+
+.emptyThreadGuide {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  user-select: none;
+}
+
+.emptyThreadIdentity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.emptyThreadAgentRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--lk-border) 80%, transparent);
+  background: color-mix(in oklab, var(--lk-bg-2) 70%, transparent);
+  color: var(--lk-fg-2);
+  font-size: 12px;
+  font-weight: 500;
+  max-width: 100%;
+}
+
+.emptyThreadAgentName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emptyThreadSubtitle {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--lk-fg-4);
+  line-height: 1.45;
+  max-width: 36ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emptyThreadShortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.emptyThreadShortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in oklab, var(--lk-border) 80%, transparent);
+  background: transparent;
+  color: var(--lk-fg-3);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color 120ms ease,
+    border-color 120ms ease,
+    background 120ms ease;
+}
+
+.emptyThreadShortcut:hover {
+  color: var(--lk-fg);
+  border-color: var(--lk-border-strong, var(--lk-border));
+  background: color-mix(in oklab, var(--lk-bg-2) 85%, transparent);
+}
+
+.emptyThreadShortcut:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--lk-accent) 55%, transparent);
+  outline-offset: 1px;
+}

@@ -558,6 +558,33 @@ describe('Changes review flow', () => {
     expect(container.textContent).not.toContain('more files not shown');
     expect(container.querySelector('[data-change-path="src/file-129.ts"]')).not.toBeNull();
   });
+
+  it('renders a minimal branch/HEAD header and recent commits shortcut in the Clean worktree state', async () => {
+    const onViewRecentCommits = mock(() => undefined);
+    await act(async () =>
+      root.render(
+        <ChangesPanel
+          changes={[]}
+          isLoading={false}
+          error={null}
+          showHeader={false}
+          emptyTitle="Clean worktree"
+          cleanHeaderBranch="dev"
+          cleanHeaderCommit="a1b2c3d"
+          onViewRecentCommits={onViewRecentCommits}
+        />,
+      ),
+    );
+
+    const cleanHeader = container.querySelector('[data-git-clean-header="true"]');
+    expect(cleanHeader).not.toBeNull();
+    expect(cleanHeader?.textContent).toContain('dev');
+    expect(cleanHeader?.textContent).toContain('a1b2c3d');
+    const commitsBtn = cleanHeader?.querySelector<HTMLButtonElement>('button');
+    expect(commitsBtn?.textContent).toContain('Recent commits');
+    await act(async () => commitsBtn?.click());
+    expect(onViewRecentCommits).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('buildComposerSubmission', () => {

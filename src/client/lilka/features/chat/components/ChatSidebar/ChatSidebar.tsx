@@ -39,6 +39,8 @@ export interface ChatSidebarProps {
   groupByAgent?: boolean;
   header?: ReactNode;
   renderThreadChildren?: (conversationId: string) => ReactNode;
+  onOpenRelatedTask?: (conversation: ConversationListItemResponse) => void;
+  onOpenRelatedDiff?: (conversation: ConversationListItemResponse) => void;
   /** First fetch with no cached rows — show skeleton instead of an empty list or staggered pop-in. */
   isLoadingInitial?: boolean;
   /** Hide the empty-conversations placeholder when there is no active search query (used on Home). */
@@ -267,6 +269,8 @@ function ConversationRow({
   unread,
   rail = false,
   renderThreadChildren,
+  onOpenRelatedTask,
+  onOpenRelatedDiff,
 }: {
   conversation: ConversationListItemResponse;
   activeId: string | null;
@@ -277,11 +281,15 @@ function ConversationRow({
   unread?: boolean;
   rail?: boolean;
   renderThreadChildren?: (conversationId: string) => ReactNode;
+  onOpenRelatedTask?: (conversation: ConversationListItemResponse) => void;
+  onOpenRelatedDiff?: (conversation: ConversationListItemResponse) => void;
 }) {
   const isDraft = conversation.id === LOCAL_DRAFT_CONVERSATION_ID;
   const muted = !isDraft && isPlaceholderConversation(conversation);
   const isActive = conversation.id === activeId;
   const worktreeBranch = conversationWorktreeBranch(conversation);
+  const hasLinkedTask = Boolean(!isDraft && conversation.linkedTaskId && conversation.targetId && onOpenRelatedTask);
+  const hasRelatedDiff = Boolean(!isDraft && !hasLinkedTask && worktreeBranch && onOpenRelatedDiff);
 
   return (
     <li
@@ -310,13 +318,46 @@ function ConversationRow({
           {uiText('chat.execution.in.progress.8b4289')}
         </span>
       )}
-      {onConversationAction && !rail && (
-        <div className="lk-conversation-row__menu-anchor">
-          <ConversationRowMenu
-            conversation={conversation}
-            activeConversationMenu={activeConversationMenu}
-            onAction={(action) => onConversationAction(conversation.id, action)}
-          />
+      {(onConversationAction || hasLinkedTask || hasRelatedDiff) && !rail && (
+        <div className="lk-conversation-row__menu-anchor" style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+          {hasLinkedTask ? (
+            <div className="lk-conversation-row__menu">
+              <button
+                type="button"
+                className={styles.rowQuickLink}
+                aria-label={uiText('work.threads.openTask')}
+                title={uiText('work.threads.openTask')}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenRelatedTask?.(conversation);
+                }}
+              >
+                <Icon name="Agency" size="sm" />
+              </button>
+            </div>
+          ) : hasRelatedDiff ? (
+            <div className="lk-conversation-row__menu">
+              <button
+                type="button"
+                className={styles.rowQuickLink}
+                aria-label={uiText('work.threads.openDiff')}
+                title={`${uiText('work.threads.openDiff')} (${worktreeBranch})`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenRelatedDiff?.(conversation);
+                }}
+              >
+                <Icon name="Git" size="sm" />
+              </button>
+            </div>
+          ) : null}
+          {onConversationAction ? (
+            <ConversationRowMenu
+              conversation={conversation}
+              activeConversationMenu={activeConversationMenu}
+              onAction={(action) => onConversationAction(conversation.id, action)}
+            />
+          ) : null}
         </div>
       )}
     </li>
@@ -361,6 +402,8 @@ export function ChatConversationList({
   groupByAgent = false,
   header,
   renderThreadChildren,
+  onOpenRelatedTask,
+  onOpenRelatedDiff,
   isLoadingInitial = false,
   hideEmptyState = false,
 }: ChatSidebarProps) {
@@ -403,6 +446,8 @@ export function ChatConversationList({
                     onConversationAction={onConversationAction}
                     rail={rail}
                     renderThreadChildren={renderThreadChildren}
+                    onOpenRelatedTask={onOpenRelatedTask}
+                    onOpenRelatedDiff={onOpenRelatedDiff}
                   />
                 ))}
               </ul>

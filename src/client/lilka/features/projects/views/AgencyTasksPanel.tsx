@@ -83,7 +83,15 @@ export function AgencyTasksPanel({ visible = true, listResetKey = 0, defaultAgen
   const lastConsumedDeepLinkRef = useRef<string | null>(null);
 
   const query = normalizeSearch(search);
-  const agencies = scope?.linkedAgencies ?? [];
+  const agencies = useMemo(() => {
+    const raw = scope?.linkedAgencies ?? [];
+    const seen = new Set<string>();
+    return raw.filter((agency) => {
+      if (seen.has(agency.id)) return false;
+      seen.add(agency.id);
+      return true;
+    });
+  }, [scope?.linkedAgencies]);
   const projectId = scope?.projectId ?? '';
   const agencyNameById = useMemo(() => new Map(agencies.map((agency) => [agency.id, agency.name])), [agencies]);
 
@@ -411,6 +419,7 @@ export function AgencyTasksPanel({ visible = true, listResetKey = 0, defaultAgen
                   initialCreateOpen={tab.initialCreateOpen}
                   createRequestKey={tab.createRequestKey}
                   active={visible && isTabVisible}
+                  hideCreateButton
                   onSelectTask={(taskId, card) => openTaskTab(tab.agencyId, taskId, card.taskLabel)}
                 />
               ) : (
@@ -476,10 +485,14 @@ function LineListItem({
     },
   );
 
-  const tasks = useMemo(
-    () => ((tasksQuery.data ?? []) as unknown as TaskLike[]).filter((task) => task.projectId === projectId && task.agencyId === agencyId),
-    [agencyId, projectId, tasksQuery.data],
-  );
+  const tasks = useMemo(() => {
+    const seen = new Set<string>();
+    return ((tasksQuery.data ?? []) as unknown as TaskLike[]).filter((task) => {
+      if (task.projectId !== projectId || task.agencyId !== agencyId || seen.has(task.id)) return false;
+      seen.add(task.id);
+      return true;
+    });
+  }, [agencyId, projectId, tasksQuery.data]);
   const agencyMatches = !query || normalizeSearch(agencyName).includes(query);
   const visibleTasks = useMemo(
     () => (query ? tasks.filter((task) => agencyMatches || normalizeSearch(task.input ?? '').includes(query)) : tasks),
@@ -534,7 +547,21 @@ function LineListItem({
         ) : null}
       </button>
 
-      <div className="lk-conversation-row__menu-anchor">
+      <div className={`lk-conversation-row__menu-anchor ${styles.lineRowActions}`}>
+        <div className="lk-conversation-row__menu">
+          <button
+            type="button"
+            className={styles.lineQuickAddBtn}
+            aria-label={`${t('work.newTask')} · ${agencyName}`}
+            title={t('work.newTask')}
+            onClick={(event) => {
+              event.stopPropagation();
+              onNewTask();
+            }}
+          >
+            <Icon name="Plus" size="sm" />
+          </button>
+        </div>
         <ActionMenu
           items={lineRowActionItems()}
           minWidth={200}
@@ -582,6 +609,7 @@ function LineListItem({
           {visibleTasks.map((task) => {
             const dotMeta = getStatusDotPresentation(mapTaskStatus(task.status));
             const label = taskLabel(task, agencyName);
+            const started = toStartedLabel(task.createdAt);
             const selected = activeTabKey === taskTabKey(agencyId, task.id);
             return (
               <button
@@ -591,12 +619,15 @@ function LineListItem({
                 data-task-id={task.id}
                 data-selected={selected ? 'true' : undefined}
                 aria-label={label}
-                title={`${label} · ${toStartedLabel(task.createdAt)}`}
+                title={`${label} · ${started}`}
                 onClick={() => onOpenTask(task.id, label)}
               >
                 <Dot status={dotMeta.status} ariaLabel={dotMeta.ariaLabel} className={styles.taskDot} />
                 <span className={styles.taskLabel}>{label}</span>
-                <span className={styles.taskId}>{toShortId(task.id)}</span>
+                <span className={styles.taskMeta}>
+                  <span className={styles.taskTime}>{started}</span>
+                  <span className={styles.taskId}>{toShortId(task.id)}</span>
+                </span>
               </button>
             );
           })}

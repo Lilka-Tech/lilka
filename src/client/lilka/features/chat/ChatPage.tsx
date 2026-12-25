@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { isBuiltInChatAgent, resolveChatAgentSelection } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
@@ -24,10 +25,12 @@ import { publishConversationSubagents } from '@/client/lilka/features/chat/subag
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import { ConversationActivity } from '@/client/lilka/features/conversation-debugger';
 import { useActiveProjectWork } from '@/client/lilka/features/projects/contexts/ActiveProjectWorkContext';
+import { projectHasGitWorkspace } from '@/client/lilka/features/projects/projectGitWorkspace';
 import { projectSyncOrchestrator } from '@/client/lilka/features/projects/sync/ProjectSyncOrchestrator';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { ResizableWorkSidePanel } from '@/client/lilka/features/projects/views/ResizableWorkSidePanel';
 import { ThreadAccessPanel } from '@/client/lilka/features/projects/views/ThreadAccessPanel';
+import { useOpenWorkPanel } from '@/client/lilka/features/projects/views/workAuxiliaryNavigation';
 import { useWorkConversationIndexHost } from '@/client/lilka/features/projects/views/workConversationIndexHostContext';
 import { WorkshopImportDialog } from '@/client/lilka/features/workshop/WorkshopImportDialog';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
@@ -264,6 +267,7 @@ export function ChatPage({
   const chatCategory = category ?? internalChatCategory;
   const { chatSidebarHidden, workLeftSidebarHidden } = useWorkspaceChrome();
   const conversationIndexHost = useWorkConversationIndexHost();
+  const openWorkPanel = useOpenWorkPanel(projectScope?.projectId ?? null);
   const externalIndexHostEl = conversationListPlacement === 'external' ? (conversationIndexHost?.hostEl ?? null) : null;
   // Inside the project work layout (hideContextNav), the unified left-sidebar
   // toggle owns visibility; standalone chat keeps its own chatSidebarHidden.
@@ -1074,8 +1078,40 @@ export function ChatPage({
       groupByAgent: chatCategory === 'by-agent',
       header: sidebarHeader,
       renderThreadChildren: projectScope
-        ? (conversationId: string) => <ThreadAccessPanel conversationId={conversationId} onSelectConversation={handleSelectConversation} />
+        ? (conversationId: string) => (
+            <ThreadAccessPanel
+              conversationId={conversationId}
+              generatingConversationIds={generatingConversationIds}
+              onSelectConversation={handleSelectConversation}
+              onOpenTask={(agencyId, taskId) => {
+                const next = new URLSearchParams(searchParams);
+                next.set('view', 'agencies');
+                next.set('agency', agencyId);
+                next.set('task', taskId);
+                setSearchParams(next, { replace: false });
+                openWorkPanel('tasks');
+              }}
+            />
+          )
         : undefined,
+      onOpenRelatedTask: projectScope
+        ? (conversation: ConversationListItemResponse) => {
+            if (!conversation.linkedTaskId || !conversation.targetId) return;
+            const next = new URLSearchParams(searchParams);
+            next.set('view', 'agencies');
+            next.set('agency', String(conversation.targetId));
+            next.set('task', String(conversation.linkedTaskId));
+            setSearchParams(next, { replace: false });
+            openWorkPanel('tasks');
+          }
+        : undefined,
+      onOpenRelatedDiff:
+        projectScope && projectHasGitWorkspace(projectScope.project)
+          ? (conversation: ConversationListItemResponse) => {
+              handleSelectConversation(conversation.id);
+              openWorkPanel('changes');
+            }
+          : undefined,
     };
     if (conversationListPlacement === 'right' || conversationListPlacement === 'external') {
       // Shell-less body rendered inside the resizable right side panel. The
@@ -1855,11 +1891,24 @@ function ActiveChatPaneWithChanges({
   hideAgentPicker?: boolean;
 }) {
   const projectId = projectScope?.projectId ?? null;
+  const openWorkPanel = useOpenWorkPanel(projectId);
   const workspaceProjectId = projectId ?? conversation.projectId ?? null;
   const requiresLocalWorkspace = Boolean(workspaceProjectId && !conversation.workspaceSelection);
   const [localWorkspaceReadyFor, setLocalWorkspaceReadyFor] = useState<string | null>(null);
   const setLocalWorkspaceReady = useCallback((ready: boolean) => setLocalWorkspaceReadyFor(ready ? conversation.id : null), [conversation.id]);
   const workspaceBlocked = requiresLocalWorkspace && localWorkspaceReadyFor !== conversation.id;
+  const showEmptyWorkspaceGuide = Boolean(projectScope && !isLoading && !streaming && messages.length === 0);
+  const focusComposerWithAtMention = useCallback(() => {
+    const trimmedEnd = draftValue.trimEnd();
+    onDraftValueChange(trimmedEnd ? `${trimmedEnd} @` : '@');
+    requestAnimationFrame(() => {
+      const textarea = document.querySelector<HTMLTextAreaElement>('textarea[data-composer-input="true"]');
+      if (textarea) {
+        textarea.focus();
+        textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+      }
+    });
+  }, [draftValue, onDraftValueChange]);
   const chatContent = (
     <div className={styles.chatColumn}>
       <Stack className={styles.chatStack}>
@@ -1869,33 +1918,48 @@ function ActiveChatPaneWithChanges({
           </p>
         )}
         <GoalBar conversationId={conversation.id} isGenerating={isGenerating} />
-        <MessagesList
-          historyNavigation={historyNavigation}
-          conversation={
-            {
-              id: conversation.id,
-              projectId: conversation.projectId,
-              title: conversation.title,
-              kind: conversation.kind,
-              surface: conversation.surface,
-              targetId: conversationTargetId,
-              targetName: resolvedTargetName,
-              pinned: conversation.pinned,
-              createdAt: conversation.createdAt,
-              updatedAt: conversation.updatedAt,
-              messages,
-              contextCheckpoints,
-            } as unknown as ConversationResponse
-          }
-          streaming={streaming}
-          onRespondToAcpUserPrompt={respondToAcpUserPrompt}
-          onInspectActivity={projectId ? onActivityOpen : undefined}
-          onEditUserMessage={(messageId, nextText) =>
-            void send(nextText, undefined, undefined, {
-              editFromMessageId: messageId,
-            })
-          }
-        />
+        {showEmptyWorkspaceGuide && projectScope ? (
+          <div className={`${emptyStateClassName} ${styles.emptyScroller}`}>
+            <EmptyWorkspaceThreadGuide
+              agentName={resolvedTargetName ?? selectedAssistant?.name ?? null}
+              threadTitle={conversation.title}
+              projectName={projectScope.project.name}
+              showLinesShortcut={projectScope.project.workspaceKind !== 'home'}
+              showDiffShortcut={projectHasGitWorkspace(projectScope.project)}
+              onReferenceFile={focusComposerWithAtMention}
+              onOpenLines={() => openWorkPanel('tasks')}
+              onOpenDiff={() => openWorkPanel('changes')}
+            />
+          </div>
+        ) : (
+          <MessagesList
+            historyNavigation={historyNavigation}
+            conversation={
+              {
+                id: conversation.id,
+                projectId: conversation.projectId,
+                title: conversation.title,
+                kind: conversation.kind,
+                surface: conversation.surface,
+                targetId: conversationTargetId,
+                targetName: resolvedTargetName,
+                pinned: conversation.pinned,
+                createdAt: conversation.createdAt,
+                updatedAt: conversation.updatedAt,
+                messages,
+                contextCheckpoints,
+              } as unknown as ConversationResponse
+            }
+            streaming={streaming}
+            onRespondToAcpUserPrompt={respondToAcpUserPrompt}
+            onInspectActivity={projectId ? onActivityOpen : undefined}
+            onEditUserMessage={(messageId, nextText) =>
+              void send(nextText, undefined, undefined, {
+                editFromMessageId: messageId,
+              })
+            }
+          />
+        )}
         <ClosedRunInput key={`closed-input:${conversation.id}`} conversationId={conversation.id} />
 
         {error && (
@@ -2158,6 +2222,19 @@ export function EmptyState({
     />
   );
 
+  const openWorkPanel = useOpenWorkPanel(projectScope?.projectId ?? null);
+  const focusComposerWithAtMention = useCallback(() => {
+    const trimmedEnd = draftValue.trimEnd();
+    onDraftValueChange(trimmedEnd ? `${trimmedEnd} @` : '@');
+    requestAnimationFrame(() => {
+      const textarea = document.querySelector<HTMLTextAreaElement>('textarea[data-composer-input="true"]');
+      if (textarea) {
+        textarea.focus();
+        textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+      }
+    });
+  }, [draftValue, onDraftValueChange]);
+
   if (centerComposer && !pendingSend) {
     return (
       <Stack className={`${paneChromeClassName} ${styles.paneChrome}`}>
@@ -2172,11 +2249,79 @@ export function EmptyState({
         <OptimisticSendingPane text={pendingSend.text} attachmentCount={pendingSend.attachments.length} />
       ) : emptyThreadHeader ? (
         <div className={`${emptyStateClassName} ${styles.emptyScroller}`}>{emptyThreadHeader}</div>
+      ) : projectScope && !hideAgentPicker ? (
+        <div className={`${emptyStateClassName} ${styles.emptyScroller}`}>
+          <EmptyWorkspaceThreadGuide
+            agentName={resolvedAgent?.name ?? null}
+            projectName={projectScope.project.name}
+            showLinesShortcut={projectScope.project.workspaceKind !== 'home'}
+            showDiffShortcut={projectHasGitWorkspace(projectScope.project)}
+            onReferenceFile={focusComposerWithAtMention}
+            onOpenLines={() => openWorkPanel('tasks')}
+            onOpenDiff={() => openWorkPanel('changes')}
+          />
+        </div>
       ) : (
         <div className={`${emptyStateClassName} ${styles.emptyScroller}`} aria-hidden="true" />
       )}
 
       {composerNode}
     </Stack>
+  );
+}
+
+function EmptyWorkspaceThreadGuide({
+  agentName,
+  threadTitle,
+  projectName,
+  showLinesShortcut,
+  showDiffShortcut,
+  onReferenceFile,
+  onOpenLines,
+  onOpenDiff,
+}: {
+  agentName: string | null;
+  threadTitle?: string | null;
+  projectName: string;
+  showLinesShortcut: boolean;
+  showDiffShortcut: boolean;
+  onReferenceFile: () => void;
+  onOpenLines: () => void;
+  onOpenDiff: () => void;
+}) {
+  const defaultTitle = uiText('chat.new.conversation.09adc6');
+  const trimmedTitle = threadTitle?.trim();
+  const subtitle = trimmedTitle && trimmedTitle !== defaultTitle ? trimmedTitle : uiText('work.chat.empty.newThreadIn', { project: projectName });
+
+  return (
+    <div className={styles.emptyThreadGuide} data-empty-thread-guide="true">
+      <div className={styles.emptyThreadIdentity}>
+        {agentName ? (
+          <div className={styles.emptyThreadAgentRow}>
+            <Icon name="Agents" size="sm" aria-hidden="true" />
+            <span className={styles.emptyThreadAgentName}>{agentName}</span>
+          </div>
+        ) : null}
+        <p className={styles.emptyThreadSubtitle}>{subtitle}</p>
+      </div>
+      <div className={styles.emptyThreadShortcuts}>
+        <button type="button" className={styles.emptyThreadShortcut} onClick={onReferenceFile}>
+          <Icon name="File" size="sm" aria-hidden="true" />
+          <span>{uiText('work.chat.empty.shortcutFile')}</span>
+        </button>
+        {showLinesShortcut ? (
+          <button type="button" className={styles.emptyThreadShortcut} onClick={onOpenLines}>
+            <Icon name="Agency" size="sm" aria-hidden="true" />
+            <span>{uiText('work.chat.empty.shortcutLine')}</span>
+          </button>
+        ) : null}
+        {showDiffShortcut ? (
+          <button type="button" className={styles.emptyThreadShortcut} onClick={onOpenDiff}>
+            <Icon name="Git" size="sm" aria-hidden="true" />
+            <span>{uiText('work.chat.empty.shortcutDiff')}</span>
+          </button>
+        ) : null}
+      </div>
+    </div>
   );
 }

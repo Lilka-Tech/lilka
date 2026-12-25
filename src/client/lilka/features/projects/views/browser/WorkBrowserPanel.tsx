@@ -116,9 +116,12 @@ export function WorkBrowserPanel({
   const [activeCollab, setActiveCollab] = useState<import('@/client/lilka/electron/work-browser-collab').PublicCollabState | null>(null);
   const [collabResolving, setCollabResolving] = useState(false);
 
+  const tabsCountRef = useRef(tabsSnapshot.length);
+  tabsCountRef.current = tabsSnapshot.length;
+
   useEffect(() => {
     if (homeResetKey === undefined || homeResetKey === 0) return;
-    setShowHomeView(true);
+    setShowHomeView((current) => !(current && tabsCountRef.current > 0));
   }, [homeResetKey]);
 
   const [guestProtection, setGuestProtection] = useState<Map<string, GuestProtection>>(new Map());

@@ -50,6 +50,35 @@
   padding-left: 20px;
 }
 
+.lineRowActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.lineQuickAddBtn {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--lk-fg-3);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    color 120ms ease,
+    background 120ms ease;
+}
+
+.lineQuickAddBtn:hover,
+.lineQuickAddBtn:focus-visible {
+  background: color-mix(in oklab, var(--lk-bg-3) 75%, transparent);
+  color: var(--lk-fg);
+}
+
 .lineButton {
   display: flex;
   align-items: center;
@@ -139,6 +168,21 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.taskTime {
+  font-size: 10px;
+  color: var(--lk-fg-4);
   white-space: nowrap;
 }
 

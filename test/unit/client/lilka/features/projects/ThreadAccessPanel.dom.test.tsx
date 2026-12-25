@@ -69,6 +69,7 @@ it('loads children on disclosure and keeps each thread independently collapsed',
   expect(container.textContent).toContain('Child of one');
   expect(container.textContent).not.toContain('Child of two');
   const child = [...container.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === 'Child of one')!;
+  expect(child.getAttribute('data-child-status')).toBe('done');
   await act(async () => child.click());
   expect(actions).toEqual(['select:one', 'subagents', 'one:one-child']);
   await act(async () => container.querySelector<HTMLButtonElement>('button')!.click());
