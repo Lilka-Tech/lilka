@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { Inline } from '@/client/lilka/components/ui/layout';
@@ -9,39 +10,89 @@ import {
   type ConsoleCatalogGridItem,
   type ConsoleCatalogGridSection,
 } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
-import { consoleCatalogTypeBadgeStyle } from '@/client/lilka/features/console/consoleViewLayout';
+import { consoleCatalogHighlightBadgeStyle, consoleCatalogTypeBadgeStyle } from '@/client/lilka/features/console/consoleViewLayout';
+import { type ConsoleToolOrigin, useConsoleIntelligenceInventory } from '@/client/lilka/features/console/hooks/useConsoleIntelligenceInventory';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { type CatalogItem, IntelligenceDetailPanel } from './IntelligenceDetailPanel';
+import { type CatalogEntityType, type CatalogItem, IntelligenceDetailPanel } from './IntelligenceDetailPanel';
 
-type CatalogEntityType = 'agent' | 'agency' | 'command' | 'custom-tool' | 'skill';
+export type IntelligenceCatalogSection = 'overview' | 'agents' | 'lines' | 'commands' | 'skills';
 type TypeFilter = CatalogEntityType | 'all';
 
 const TYPE_FILTERS: Array<{ id: TypeFilter; label: string }> = [
   { id: 'all', label: uiText('chat.all.a4114a') },
-  { id: 'custom-tool', label: uiText('components.custom.tools.aa3cec') },
   { id: 'agent', label: uiText('components.agents.9930c6') },
-  { id: 'agency', label: uiText('components.agencies.24a882') },
+  { id: 'agency', label: uiText('console.nav.lines') },
   { id: 'command', label: uiText('components.commands.0c3e00') },
   { id: 'skill', label: 'Skills' },
+  { id: 'custom-tool', label: uiText('console.tools.1edaef') },
 ];
 
-function typeLabel(type: CatalogEntityType): string {
+const SECTION_ENTITY_MAP: Record<Exclude<IntelligenceCatalogSection, 'overview'>, CatalogEntityType> = {
+  agents: 'agent',
+  lines: 'agency',
+  commands: 'command',
+  skills: 'skill',
+};
+
+function sectionMeta(section: IntelligenceCatalogSection): { title: string; breadcrumb: string; description: string; icon: IconName } {
+  switch (section) {
+    case 'agents':
+      return {
+        title: uiText('components.agents.9930c6'),
+        breadcrumb: uiText('components.agents.9930c6'),
+        description: uiText('console.agents.description'),
+        icon: 'Agents',
+      };
+    case 'lines':
+      return {
+        title: uiText('console.nav.lines'),
+        breadcrumb: uiText('console.nav.lines'),
+        description: uiText('console.lines.description'),
+        icon: 'Agency',
+      };
+    case 'commands':
+      return {
+        title: uiText('components.commands.0c3e00'),
+        breadcrumb: uiText('components.commands.0c3e00'),
+        description: uiText('console.commands.description'),
+        icon: 'Terminal',
+      };
+    case 'skills':
+      return {
+        title: 'Skills',
+        breadcrumb: 'Skills',
+        description: uiText('console.skills.description'),
+        icon: 'Sparkles',
+      };
+    default:
+      return {
+        title: uiText('console.by.project.0cea9b'),
+        breadcrumb: uiText('console.nav.overview'),
+        description: uiText('console.overview.description'),
+        icon: 'Grid',
+      };
+  }
+}
+
+function typeLabel(type: CatalogEntityType, toolOrigin?: ConsoleToolOrigin): string {
   switch (type) {
     case 'agent':
       return uiText('components.agent.354b2d');
     case 'agency':
-      return uiText('components.agency.0a20ba');
+      return uiText('console.nav.lines');
     case 'command':
       return uiText('components.command.b03980');
     case 'skill':
       return 'Skill';
     case 'custom-tool':
+      if (toolOrigin === 'skill-yaml') return uiText('console.tools.origin.skillYaml');
+      if (toolOrigin === 'dotagents') return uiText('console.tools.origin.dotagents');
       return uiText('components.custom.tool.5f4a1e');
   }
 }
 
-function typeIcon(type: CatalogEntityType): ConsoleCatalogGridItem['icon'] {
+function typeIcon(type: CatalogEntityType, toolOrigin?: ConsoleToolOrigin): ConsoleCatalogGridItem['icon'] {
   switch (type) {
     case 'agent':
       return 'Agents';
@@ -50,6 +101,8 @@ function typeIcon(type: CatalogEntityType): ConsoleCatalogGridItem['icon'] {
     case 'command':
       return 'Terminal';
     case 'custom-tool':
+      if (toolOrigin === 'skill-yaml') return 'Sparkles';
+      if (toolOrigin === 'dotagents') return 'Tool';
       return 'Bolt';
     case 'skill':
       return 'Sparkles';
@@ -60,74 +113,61 @@ function catalogItemKey(item: Pick<CatalogItem, 'id' | 'type' | 'projectId'>): s
   return JSON.stringify([item.type, item.projectId, item.id]);
 }
 
-function toGridItem(item: CatalogItem): ConsoleCatalogGridItem {
+function toGridItem(item: CatalogItem, showTypeBadge: boolean): ConsoleCatalogGridItem {
+  const badgeStyle = item.toolOrigin === 'skill-yaml' ? consoleCatalogHighlightBadgeStyle : consoleCatalogTypeBadgeStyle;
   return {
     id: catalogItemKey(item),
     name: item.name,
     description: item.description,
-    meta: item.projectName ? item.projectName : uiText('console.global.no.project.dad8bf'),
-    icon: typeIcon(item.type),
-    searchableText: `${item.type} ${item.projectName ?? ''}`,
-    badges: <span style={consoleCatalogTypeBadgeStyle}>{typeLabel(item.type)}</span>,
+    meta: item.relativePath ?? (item.projectName ? item.projectName : uiText('console.global.no.project.dad8bf')),
+    icon: typeIcon(item.type, item.toolOrigin),
+    searchableText: `${item.type} ${item.projectName ?? ''} ${item.relativePath ?? ''} ${item.packSlug ?? ''} ${item.skillName ?? ''}`,
+    badges: showTypeBadge ? <span style={badgeStyle}>{typeLabel(item.type, item.toolOrigin)}</span> : undefined,
   };
 }
 
-export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } = {}) {
+export function IntelligenceLayout({ readOnly = false, section = 'overview' }: { readOnly?: boolean; section?: IntelligenceCatalogSection } = {}) {
   const catalogUtils = trpc.useUtils();
+  const [prevSection, setPrevSection] = useState(section);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [lastSelectedId, setLastSelectedId] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
 
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
-  const agenciesQuery = trpc.lineRouter.queryLines.useQuery(undefined, { staleTime: 30_000 });
-  const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
-  const skillsQuery = trpc.skillRouter.querySkillCatalog.useInfiniteQuery(
-    { limit: 100, search: search || undefined },
-    {
-      staleTime: 30_000,
-      maxPages: 3,
-      getNextPageParam: (page) => page.nextCursor ?? undefined,
-    },
-  );
+  if (prevSection !== section) {
+    setPrevSection(section);
+    setSelectedId(null);
+    setLastSelectedId(null);
+    setSearch('');
+    setTypeFilter('all');
+  }
+
+  const inventory = useConsoleIntelligenceInventory({ search });
+  const {
+    agents,
+    agencies,
+    projects,
+    projectsById,
+    commandsByProject,
+    skills,
+    tools,
+    skillsQuery,
+    agentsQuery,
+    agenciesQuery,
+    projectsQuery,
+    commandQueries,
+    isLoadingTools,
+    hasToolsError,
+  } = inventory;
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = skillsQuery;
-  const skills = useMemo(() => skillsQuery.data?.pages.flatMap((page) => page.items) ?? [], [skillsQuery.data]);
 
-  const projectsById = useMemo(() => {
-    const map = new Map<string, { name: string; emoji: string | null }>();
-    for (const project of projectsQuery.data ?? []) {
-      map.set(project.id, { name: project.name, emoji: project.emoji ?? null });
-    }
-    return map;
-  }, [projectsQuery.data]);
-
-  const projectIds = useMemo(() => (projectsQuery.data ?? []).map((p) => p.id), [projectsQuery.data]);
-  const commandQueries = trpc.useQueries((t) => projectIds.map((pid) => t.commandRouter.queryCommands({ projectId: pid }, { staleTime: 30_000 })));
-
-  const toolQueries = trpc.useQueries((t) => projectIds.map((projectId) => t.customToolRouter.list({ projectId }, { staleTime: 30_000 })));
-
-  const commandsByProject = useMemo(() => {
-    const map = new Map<string, Array<{ id: string; name: string; description: string | null }>>();
-    for (let i = 0; i < projectIds.length; i++) {
-      const data = commandQueries[i]?.data as Array<{ id: string; name: string; description?: string | null }> | undefined;
-      if (data) {
-        map.set(
-          projectIds[i],
-          data.map((c) => ({
-            id: c.id,
-            name: c.name,
-            description: c.description ?? null,
-          })),
-        );
-      }
-    }
-    return map;
-  }, [projectIds, commandQueries]);
+  const lockedType: CatalogEntityType | null = section === 'overview' ? null : SECTION_ENTITY_MAP[section];
+  const activeTypeFilter: TypeFilter = lockedType ?? typeFilter;
 
   const catalogItems: CatalogItem[] = useMemo(() => {
     const items: CatalogItem[] = [];
 
-    for (const agent of agentsQuery.data ?? []) {
+    for (const agent of agents) {
       const projectId = agent.scopeProjectId ?? null;
       const project = projectId ? projectsById.get(projectId) : null;
       items.push({
@@ -141,7 +181,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
       });
     }
 
-    for (const agency of agenciesQuery.data ?? []) {
+    for (const agency of agencies) {
       const projectId = typeof agency.projectId === 'string' ? agency.projectId : null;
       const project = projectId ? projectsById.get(projectId) : null;
       items.push({
@@ -155,7 +195,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
       });
     }
 
-    for (const project of projectsQuery.data ?? []) {
+    for (const project of projects) {
       const projectInfo = projectsById.get(project.id);
       for (const command of commandsByProject.get(project.id) ?? []) {
         items.push({
@@ -170,20 +210,24 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
       }
     }
 
-    for (let index = 0; index < projectIds.length; index++) {
-      const projectId = projectIds[index];
-      const project = projectsById.get(projectId);
-      for (const tool of toolQueries[index]?.data?.tools ?? []) {
-        items.push({
-          id: tool.ref,
-          name: tool.name,
-          description: tool.description ?? null,
-          type: 'custom-tool',
-          projectId,
-          projectName: project?.name ?? null,
-          projectEmoji: project?.emoji ?? null,
-        });
-      }
+    for (const tool of tools) {
+      const project = tool.projectId ? projectsById.get(tool.projectId) : null;
+      items.push({
+        id: tool.id,
+        name: tool.name,
+        description: tool.description,
+        type: 'custom-tool',
+        projectId: tool.projectId,
+        projectName: project?.name ?? tool.projectName,
+        projectEmoji: project?.emoji ?? null,
+        toolOrigin: tool.origin,
+        toolScope: tool.scope,
+        relativePath: tool.relativePath,
+        skillId: tool.skillId,
+        skillName: tool.skillName,
+        packSlug: tool.packSlug,
+        openRef: tool.openRef,
+      });
     }
 
     for (const skill of skills) {
@@ -204,7 +248,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
     }
 
     return items;
-  }, [agentsQuery.data, agenciesQuery.data, projectsById, projectsQuery.data, commandsByProject, toolQueries, projectIds, skills]);
+  }, [agents, agencies, projects, projectsById, commandsByProject, tools, skills]);
 
   const typeCounts = useMemo(
     () => ({
@@ -218,26 +262,25 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
     [catalogItems],
   );
 
-  // Single "by project" grouped listing. The type filter (toolbar) narrows the
-  // items before grouping; unassigned items fall into a "No project" section.
   const projectSections = useMemo<ConsoleCatalogGridSection[]>(() => {
-    const visibleItems = typeFilter === 'all' ? catalogItems : catalogItems.filter((item) => item.type === typeFilter);
+    const visibleItems = activeTypeFilter === 'all' ? catalogItems : catalogItems.filter((item) => item.type === activeTypeFilter);
+    const showTypeBadge = section === 'overview';
 
-    const sections = (projectsQuery.data ?? [])
+    const sectionsList = projects
       .map((project) => ({
         title: project.name,
-        items: visibleItems.filter((item) => item.projectId === project.id).map(toGridItem),
+        items: visibleItems.filter((item) => item.projectId === project.id).map((item) => toGridItem(item, showTypeBadge)),
       }))
-      .filter((section) => section.items.length > 0)
+      .filter((group) => group.items.length > 0)
       .sort((a, b) => a.title.localeCompare(b.title));
 
-    const unassignedItems = visibleItems.filter((item) => !item.projectId).map(toGridItem);
+    const unassignedItems = visibleItems.filter((item) => !item.projectId).map((item) => toGridItem(item, showTypeBadge));
     if (unassignedItems.length > 0) {
-      sections.push({ title: uiText('console.no.project.ef1fd8'), items: unassignedItems });
+      sectionsList.push({ title: uiText('console.no.project.ef1fd8'), items: unassignedItems });
     }
 
-    return sections;
-  }, [catalogItems, typeFilter, projectsQuery.data]);
+    return sectionsList;
+  }, [catalogItems, activeTypeFilter, projects, section]);
 
   const isLoading =
     agentsQuery.isLoading ||
@@ -245,29 +288,32 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
     projectsQuery.isLoading ||
     skillsQuery.isLoading ||
     commandQueries.some((q) => q?.isLoading) ||
-    toolQueries.some((q) => q?.isLoading);
+    isLoadingTools;
   const hasError =
     agentsQuery.isError ||
     agenciesQuery.isError ||
     projectsQuery.isError ||
     skillsQuery.isError ||
     commandQueries.some((query) => query?.isError) ||
-    toolQueries.some((query) => query?.isError);
+    hasToolsError;
 
   const selectedItem = useMemo(() => {
     if (!selectedId) return null;
     return catalogItems.find((i) => catalogItemKey(i) === selectedId) ?? null;
   }, [catalogItems, selectedId]);
 
+  const meta = sectionMeta(section);
+  const showSkillPaging = section === 'overview' || section === 'skills';
+
   if (selectedItem) {
     if (readOnly) {
       return (
         <ContentShell
-          breadcrumbs={['Console', 'Intelligence', selectedItem.name]}
+          breadcrumbs={['Console', uiText('console.nav.group.intelligence'), meta.breadcrumb, selectedItem.name]}
           title={selectedItem.name}
           description={uiText('console.read.only.catalog.to.edit.or.run.open.it.4634ab')}
           headerActions={<ConsoleBackButton onClick={() => setSelectedId(null)} />}
-          icon={typeIcon(selectedItem.type)}
+          icon={typeIcon(selectedItem.type, selectedItem.toolOrigin)}
         >
           <IntelligenceDetailPanel item={selectedItem} />
         </ContentShell>
@@ -276,10 +322,10 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
     return (
       <WorkspaceShell>
         <ContentShell
-          breadcrumbs={['Console', 'Intelligence', selectedItem.name]}
+          breadcrumbs={['Console', uiText('console.nav.group.intelligence'), meta.breadcrumb, selectedItem.name]}
           title={selectedItem.name}
-          description={`${typeLabel(selectedItem.type)} · ${selectedItem.projectName ?? uiText('console.no.project.ef1fd8')}`}
-          icon={typeIcon(selectedItem.type)}
+          description={`${typeLabel(selectedItem.type, selectedItem.toolOrigin)} · ${selectedItem.projectName ?? uiText('console.no.project.ef1fd8')}`}
+          icon={typeIcon(selectedItem.type, selectedItem.toolOrigin)}
           headerActions={<ConsoleBackButton onClick={() => setSelectedId(null)} />}
         >
           <IntelligenceDetailPanel item={selectedItem} />
@@ -291,10 +337,10 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
   return (
     <WorkspaceShell>
       <ContentShell
-        breadcrumbs={['Console', 'Intelligence']}
-        title={uiText('console.by.project.0cea9b')}
-        description={uiText('console.browse.agents.agencies.commands.and.custom.tools.each.resource.4f4153')}
-        icon="Agents"
+        breadcrumbs={['Console', uiText('console.nav.group.intelligence'), meta.breadcrumb]}
+        title={meta.title}
+        description={meta.description}
+        icon={meta.icon}
       >
         {(isLoading || isFetchingNextPage) && !hasError && catalogItems.length > 0 ? <div role="status">{uiText('components.loading.9e0a40')}</div> : null}
         <ConsoleCatalogGrid
@@ -311,21 +357,25 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
             setLastSelectedId(id);
             setSelectedId(id);
           }}
-          ariaLabel={uiText('console.intelligence.catalog.032176')}
+          ariaLabel={meta.title}
           toolbar={
-            <Inline gap={8} wrap align="stretch">
-              {TYPE_FILTERS.map((filter) => (
-                <Button key={filter.id} variant={typeFilter === filter.id ? 'primary' : 'ghost'} size="sm" onClick={() => setTypeFilter(filter.id)}>
-                  {filter.label} · {typeCounts[filter.id]}
-                </Button>
-              ))}
-            </Inline>
+            section === 'overview' ? (
+              <Inline gap={8} wrap align="stretch">
+                {TYPE_FILTERS.map((filter) => (
+                  <Button key={filter.id} variant={typeFilter === filter.id ? 'primary' : 'ghost'} size="sm" onClick={() => setTypeFilter(filter.id)}>
+                    {filter.label} · {typeCounts[filter.id]}
+                  </Button>
+                ))}
+              </Inline>
+            ) : undefined
           }
         />
-        <Button variant="ghost" onClick={() => void catalogUtils.skillRouter.querySkillCatalog.reset({ limit: 100, search: search || undefined })}>
-          {uiText('performance.catalog.first.page')}
-        </Button>
-        {hasNextPage && (
+        {showSkillPaging && (skillsQuery.data?.pages.length ?? 0) > 1 ? (
+          <Button variant="ghost" onClick={() => void catalogUtils.skillRouter.querySkillCatalog.reset({ limit: 100, search: search || undefined })}>
+            {uiText('performance.catalog.first.page')}
+          </Button>
+        ) : null}
+        {showSkillPaging && hasNextPage && (
           <Button variant="ghost" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
             {uiText('performance.catalog.next.page')}
           </Button>

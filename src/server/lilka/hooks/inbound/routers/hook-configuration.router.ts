@@ -8,7 +8,8 @@ import { DotAgentsHookLoaderService } from '@/server/lilka/hooks/application/ser
 import { DotAgentsMemoryHooksService } from '@/server/lilka/hooks/application/services/dotagents-memory-hooks.service';
 import { DotAgentsMemoryScopeService } from '@/server/lilka/memories/domain/services/dotagents-memory-scope.service';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { DotAgentsMemoryHooksFileSchema } from '@/server/shared/dotagents/dotagents-memory.schema';
+import { type DotAgentsMemoryHookEvent, DotAgentsMemoryHooksFileSchema } from '@/server/shared/dotagents/dotagents-memory.schema';
+import { DOTAGENTS_DIR, DOTAGENTS_LAYOUT } from '@/server/shared/dotagents/dotagents-slug';
 import { HookBundleInstallationService } from '../../application/services/hook-bundle-installation.service';
 import {
   AgentDotAgentsBindingsInputSchema,
@@ -50,6 +51,7 @@ import {
   ScopedDotAgentsHookPacksSchema,
   ScopedDotAgentsHookSchema,
   ScopedDotAgentsHooksSchema,
+  ScopedMemoryHooksListSchema,
   SetDotAgentsPackHookEnabledInputSchema,
   UpdateDotAgentsHookModelsInputSchema,
 } from '../dtos/hook-configuration.dto';
@@ -65,6 +67,61 @@ export class HookConfigurationRouter {
     private readonly tsHooks: DotAgentsHookLoaderService,
     @Optional() private readonly bundleInstallation?: HookBundleInstallationService,
   ) {}
+
+  @Query({
+    output: ScopedMemoryHooksListSchema,
+  })
+  async listScopedMemoryHooks(@Ctx() ctx: DesktopAuthenticatedContext) {
+    requireActor(ctx);
+    const events: DotAgentsMemoryHookEvent[] = ['SessionStart', 'PreToolUse', 'Compact', 'Stop'];
+    const entries: z.infer<typeof ScopedMemoryHooksListSchema>['hooks'] = [];
+
+    const appendFromRoot = async (root: string, scope: 'subproject' | 'project' | 'user', projectId: string | null, subprojectPath: string | null) => {
+      const file = await this.memoryHooks.read(root).catch(() => null);
+      if (!file) return;
+      const relativePath = subprojectPath
+        ? `${subprojectPath}/${DOTAGENTS_DIR}/${DOTAGENTS_LAYOUT.memoryHooksFile}`
+        : `${DOTAGENTS_DIR}/${DOTAGENTS_LAYOUT.memoryHooksFile}`;
+      for (const event of events) {
+        for (const hook of file.hooks[event] ?? []) {
+          entries.push({
+            id: hook.id,
+            event,
+            action: hook.action,
+            enabled: hook.enabled,
+            async: hook.async,
+            scope,
+            projectId,
+            subprojectPath,
+            relativePath,
+            modelTier: hook.model_tier ?? null,
+            when: hook.when ?? null,
+            matchTools: hook.match_tools,
+            targets: hook.targets,
+          });
+        }
+      }
+    };
+
+    const allProjects = await this.projects.find().catch(() => []);
+    for (const project of allProjects) {
+      const roots = await this.memoryScope.rootsForProject(project);
+      let subprojectIdx = 0;
+      for (const entry of roots) {
+        if (entry.scope === 'user') continue;
+        if (entry.scope === 'subproject') {
+          const subPath = project.subprojects?.[subprojectIdx]?.path ?? null;
+          subprojectIdx += 1;
+          await appendFromRoot(entry.root, 'subproject', project.id, subPath);
+        } else {
+          await appendFromRoot(entry.root, 'project', project.id, null);
+        }
+      }
+    }
+
+    await appendFromRoot(this.memoryScope.userRoot(), 'user', null, null);
+    return { hooks: entries };
+  }
 
   @Query({
     input: z.object({ projectId: z.uuid() }),

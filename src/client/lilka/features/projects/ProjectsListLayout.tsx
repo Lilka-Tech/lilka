@@ -13,7 +13,7 @@ import { resolveLilkaWebsiteUrl } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { GlobalCapturesView } from '@/client/lilka/features/ambient-capture/GlobalCapturesView';
 import { ConsoleContent } from '@/client/lilka/features/console/ConsolePage';
-import { type ConsoleSectionId, isConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
+import { type ConsoleSectionId, resolveConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
 import { MarketView } from '@/client/lilka/features/console/views/MarketView/MarketView';
 import { HomePage } from '@/client/lilka/features/home/HomePage';
 import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
@@ -25,6 +25,7 @@ import {
   type ProjectsHubView,
   parsePersonalSettingsSection,
   parseProjectsHubView,
+  personalSettingsPath,
   projectsHubPath,
 } from '@/client/lilka/features/settings/settings-navigation';
 import { UsageView } from '@/client/lilka/features/usage/UsageView';
@@ -100,7 +101,7 @@ function ProjectsSidebar({ view, onSelectView }: { view: ProjectsView; onSelectV
           badge
         />
         <SidebarItem icon="Market" label="Marketplace" onClick={() => onSelectView('marketplace')} active={view === 'marketplace'} />
-        <SidebarItem icon="Activity" label={uiText('components.usage.and.costs.5fc88f')} onClick={() => onSelectView('usage')} active={view === 'usage'} />
+        <SidebarItem icon="Activity" label={uiText('usage.nav.usage')} onClick={() => onSelectView('usage')} active={view === 'usage'} />
         <SidebarItem icon="Box" label="Console" onClick={() => onSelectView('console')} active={view === 'console'} />
 
         <div className={styles.sidebarBottom}>
@@ -127,16 +128,18 @@ export function ProjectsListLayout() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const requestedView = parseProjectsHubView(searchParams.get('view'));
   const legacyVoicePath = requestedView === 'settings' ? legacyVoiceSettingsPath(searchParams.get('section')) : null;
+  const legacyConsoleUpdatesRedirect = requestedView === 'console' && searchParams.get('section') === 'updates' ? personalSettingsPath('updates') : null;
   const view = requestedView;
   const settingsSection = parsePersonalSettingsSection(legacyVoicePath ? 'transcription' : searchParams.get('section'));
   const consoleSectionParam = searchParams.get('section') ?? undefined;
-  const consoleSection: ConsoleSectionId | undefined = isConsoleSectionId(consoleSectionParam) ? consoleSectionParam : undefined;
+  const consoleSection: ConsoleSectionId | undefined = resolveConsoleSectionId(consoleSectionParam) ?? undefined;
   const usageProjectParam = searchParams.get('project') ?? undefined;
   const marketplaceCategory = searchParams.get('category') ?? searchParams.get('section') ?? undefined;
 
   useEffect(() => {
     if (legacyVoicePath) navigate(legacyVoicePath, { replace: true });
-  }, [legacyVoicePath, navigate]);
+    else if (legacyConsoleUpdatesRedirect) navigate(legacyConsoleUpdatesRedirect, { replace: true });
+  }, [legacyConsoleUpdatesRedirect, legacyVoicePath, navigate]);
 
   useEffect(() => {
     if (authLoading || !isAuthenticated || !isAuthEnabled || importStartedRef.current) return;
@@ -269,7 +272,7 @@ export function ProjectsListLayout() {
               : view === 'notifications'
                 ? uiText('inbox.notifications.e9c967')
                 : view === 'usage'
-                  ? uiText('components.usage.and.costs.5fc88f')
+                  ? uiText('usage.nav.usage')
                   : view === 'console'
                     ? 'Console'
                     : view === 'marketplace'

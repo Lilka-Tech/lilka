@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -12,6 +12,7 @@ export interface ContextNavItem {
   label: string;
   icon: string;
   count?: number;
+  showZeroCount?: boolean;
   status?: 'running' | 'unread';
 }
 
@@ -60,9 +61,11 @@ export function ContextNav({
 }: ContextNavProps) {
   const editorial = variant === 'editorial';
   const explorer = variant === 'explorer';
+  const navId = useId();
 
   const renderItem = (item: ContextNavItem) => {
     const isActive = activeId === item.id;
+    const showCount = item.count !== undefined && (item.count > 0 || item.showZeroCount === true);
     return (
       <button
         key={item.id}
@@ -79,8 +82,17 @@ export function ContextNav({
             {item.label}
           </span>
         ) : null}
-        {item.count !== undefined && item.count > 0 && (
-          <span className={editorial ? `${styles.count} ${shellStyles.contextCount}` : styles.count} data-count>
+        {showCount && (
+          <span
+            className={
+              editorial
+                ? `${styles.count} ${shellStyles.contextCount}`
+                : explorer
+                  ? `${styles.count} ${styles.explorerCount}${isActive ? ` ${styles.explorerCountActive}` : ''}`
+                  : styles.count
+            }
+            data-count
+          >
             {item.count}
           </span>
         )}
@@ -99,11 +111,24 @@ export function ContextNav({
   return (
     <nav className={navClassName(variant)} aria-label={ariaLabel} data-context-nav>
       {groups
-        ? groups.map((group) => (
-            <div key={group.id} className={explorer ? styles.explorerGroup : styles.group}>
-              {group.items.map(renderItem)}
-            </div>
-          ))
+        ? groups.map((group) => {
+            const labelId = `${navId}-group-${group.id}`;
+            return (
+              <div
+                key={group.id}
+                role="group"
+                aria-labelledby={explorer && group.label ? labelId : undefined}
+                className={explorer ? styles.explorerGroup : styles.group}
+              >
+                {explorer && group.label ? (
+                  <div id={labelId} className={styles.explorerGroupLabel}>
+                    {group.label}
+                  </div>
+                ) : null}
+                {group.items.map(renderItem)}
+              </div>
+            );
+          })
         : items.map(renderItem)}
       {footerItems.length > 0 && <div className={styles.footer}>{footerItems.map(renderItem)}</div>}
       {footer && <div className={styles.footer}>{footer}</div>}

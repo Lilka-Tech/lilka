@@ -140,7 +140,7 @@ export class ConsoleSettingsPage {
   }
 
   async gotoUpdates(): Promise<void> {
-    await this.gotoConsoleSection('updates');
+    await this.gotoSettings('updates');
   }
 
   async gotoProjectSecrets(projectId: string): Promise<void> {

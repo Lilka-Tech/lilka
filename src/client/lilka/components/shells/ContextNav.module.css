@@ -32,6 +32,11 @@
     box-shadow 0.1s;
 }
 
+.itemBase:focus-visible {
+  outline: 2px solid var(--lk-accent);
+  outline-offset: -2px;
+}
+
 .item {
   background: transparent;
 }
@@ -61,20 +66,39 @@
   width: 100%;
 }
 
-/* Labeled rail used by master/detail surfaces (e.g. Marketplace), matching the
-   project harness section explorer: icon + name + count on compact rows. */
+/* Labeled rail used by master/detail surfaces (e.g. Console, Marketplace),
+   matching the project harness section explorer: icon + name + count. */
 .explorerNav {
-  width: 216px;
-  min-width: 216px;
-  padding: 8px 10px;
+  width: 224px;
+  min-width: 224px;
+  padding: 10px 10px;
   align-items: stretch;
   gap: 2px;
   background: var(--lk-bg);
 }
 
 .explorerGroup {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
   align-items: stretch;
   gap: 2px;
+}
+
+.explorerGroup + .explorerGroup {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--lk-border);
+}
+
+.explorerGroupLabel {
+  padding: 2px 10px 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lk-fg-3);
+  user-select: none;
 }
 
 .explorerItem {
@@ -82,12 +106,12 @@
   align-items: center;
   justify-content: flex-start;
   gap: 10px;
-  min-height: 38px;
-  padding: 8px 10px;
-  border-radius: 8px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 6px;
   color: var(--lk-fg-2);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   text-align: left;
 }
 
@@ -98,6 +122,7 @@
 .explorerItemActive {
   background: var(--lk-accent-soft);
   color: var(--lk-accent);
+  font-weight: 600;
   box-shadow: none;
 }
 
@@ -109,6 +134,21 @@
   white-space: nowrap;
 }
 
+.explorerCount {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--lk-fg-3);
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+.explorerCountActive {
+  color: var(--lk-accent);
+  opacity: 1;
+}
+
 /* Narrow windows: collapse the labeled rail back to icons so content keeps room. */
 @media (max-width: 1180px) {
   .explorerNav {
@@ -116,6 +156,10 @@
     min-width: 56px;
     padding: 8px 4px;
     align-items: center;
+  }
+
+  .explorerGroupLabel {
+    display: none;
   }
 
   .explorerItem {
@@ -129,6 +173,10 @@
 
   .explorerLabel {
     display: none;
+  }
+
+  .explorerCount {
+    margin-left: 0;
   }
 }
 

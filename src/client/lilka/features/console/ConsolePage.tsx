@@ -17,12 +17,17 @@ import {
   legacyConsolePath,
   retiredConsoleDestination,
 } from './console-navigation';
+import { useConsoleIntelligenceInventory } from './hooks/useConsoleIntelligenceInventory';
 
 // Load only the selected console section. MCP inventory must not wait for
 // settings/model editors or compete with speculative catalog imports.
 const loadAcpView = () =>
   import('./views/AcpView/AcpView.js').then((module) => ({
     default: module.AcpView,
+  }));
+const loadHooksView = () =>
+  import('./views/HooksView/ConsoleHooksView.js').then((module) => ({
+    default: module.ConsoleHooksView,
   }));
 const loadIntelligenceCatalogView = () =>
   import('./views/IntelligenceCatalogView/index.js').then((module) => ({
@@ -40,6 +45,10 @@ const loadPluginsView = () =>
   import('./views/PluginsView/PluginsView.js').then((module) => ({
     default: module.PluginsView,
   }));
+const loadToolsView = () =>
+  import('./views/ToolsView/ConsoleToolsView.js').then((module) => ({
+    default: module.ConsoleToolsView,
+  }));
 
 const OAuthTab = lazy(() =>
   import('./views/AiView/OAuthTab.js').then((module) => ({
@@ -56,19 +65,22 @@ const ProvidersTab = lazy(() =>
     default: module.ProvidersTab,
   })),
 );
-const UpdatesTab = lazy(() =>
-  import('./views/SettingsView/tabs/UpdatesTab.js').then((module) => ({
-    default: module.UpdatesTab,
-  })),
-);
 
 const AcpView = lazy(loadAcpView);
+const ConsoleHooksView = lazy(loadHooksView);
 const IntelligenceCatalogView = lazy(loadIntelligenceCatalogView);
 const KnowledgeLabsView = lazy(loadKnowledgeLabsView);
 const McpView = lazy(loadMcpView);
 const PluginsView = lazy(loadPluginsView);
+const ConsoleToolsView = lazy(loadToolsView);
 
 const STORAGE_KEY = 'lilka:consoleLocation:v2';
+
+type CountableSectionId = 'agents' | 'lines' | 'commands' | 'skills' | 'tools' | 'hooks';
+
+function isCountableSection(id: ConsoleSectionId): id is CountableSectionId {
+  return id === 'agents' || id === 'lines' || id === 'commands' || id === 'skills' || id === 'tools' || id === 'hooks';
+}
 
 export function ConsolePage() {
   const { category, section } = useParams<{
@@ -140,7 +152,7 @@ export function ConsolePage() {
  * Self-contained console surface with its own section state, for rendering
  * inline (e.g. inside the projects hub) without a separate route or the
  * titlebar category tabs. Collapses the former category + section levels into
- * a single grouped ContextNav.
+ * a single grouped ContextNav with live counters.
  */
 export function ConsoleContent({
   section: controlledSection,
@@ -152,6 +164,7 @@ export function ConsoleContent({
   initialSection?: ConsoleSectionId;
 }) {
   const [internalSection, setInternalSection] = useState<ConsoleSectionId>(initialSection);
+  const { counts } = useConsoleIntelligenceInventory();
   const section = controlledSection ?? internalSection;
   const resolved = findConsoleSection(section) ?? findConsoleSection(DEFAULT_CONSOLE_LOCATION.section);
 
@@ -168,11 +181,16 @@ export function ConsoleContent({
         groups={CONSOLE_CATEGORIES.map((category) => ({
           id: category.id,
           label: category.label,
-          items: category.sections.map((item) => ({
-            id: item.id,
-            label: item.label,
-            icon: item.icon,
-          })),
+          items: category.sections.map((item) => {
+            const count = isCountableSection(item.id) ? counts[item.id] : undefined;
+            return {
+              id: item.id,
+              label: item.label,
+              icon: item.icon,
+              count,
+              showZeroCount: count !== undefined,
+            };
+          }),
         }))}
         activeId={resolved.id}
         onSelect={(next) => handleSelect(next as ConsoleSectionId)}
@@ -194,8 +212,20 @@ export function ConsoleContent({
 
 function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 'runtime' | 'device' }): ReactNode {
   switch (section) {
-    case 'catalog':
-      return <IntelligenceCatalogView readOnly />;
+    case 'overview':
+      return <IntelligenceCatalogView readOnly section="overview" />;
+    case 'agents':
+      return <IntelligenceCatalogView readOnly section="agents" />;
+    case 'lines':
+      return <IntelligenceCatalogView readOnly section="lines" />;
+    case 'commands':
+      return <IntelligenceCatalogView readOnly section="commands" />;
+    case 'skills':
+      return <IntelligenceCatalogView readOnly section="skills" />;
+    case 'tools':
+      return <ConsoleToolsView />;
+    case 'hooks':
+      return <ConsoleHooksView />;
     case 'knowledge':
       return <KnowledgeLabsView readOnly />;
     case 'plugins':
@@ -215,7 +245,7 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
         <TechnicalContent
           title="Providers"
           description={uiText('console.provider.endpoints.local.authentication.and.cost.policies.960638')}
-          icon="Tool"
+          icon="Sliders"
           owner={owner}
         >
           <ProvidersTab />
@@ -230,17 +260,6 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
           owner={owner}
         >
           <OAuthTab />
-        </TechnicalContent>
-      );
-    case 'updates':
-      return (
-        <TechnicalContent
-          title={uiText('console.updates.cfeb11')}
-          description={uiText('console.installed.application.version.and.updates.9a0a8b')}
-          icon="Download"
-          owner={owner}
-        >
-          <UpdatesTab />
         </TechnicalContent>
       );
   }

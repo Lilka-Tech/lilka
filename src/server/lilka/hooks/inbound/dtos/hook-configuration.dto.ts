@@ -353,4 +353,24 @@ export const SaveAgentDotAgentsBindingsInputSchema = z.object({
   supportModel: z.string().nullable().optional(),
 });
 
+export const ScopedMemoryHookEntrySchema = z.object({
+  id: z.string(),
+  event: z.enum(['SessionStart', 'PreToolUse', 'Compact', 'Stop']),
+  action: z.string(),
+  enabled: z.boolean(),
+  async: z.boolean(),
+  scope: z.enum(['subproject', 'project', 'user']),
+  projectId: z.string().nullable(),
+  subprojectPath: z.string().nullable(),
+  relativePath: z.string(),
+  modelTier: z.string().nullable().optional(),
+  when: z.string().nullable().optional(),
+  matchTools: z.array(z.string()).optional(),
+  targets: z.array(z.string()).optional(),
+});
+
+export const ScopedMemoryHooksListSchema = z.object({
+  hooks: z.array(ScopedMemoryHookEntrySchema),
+});
+
 export type HookDefinitionDraft = z.infer<typeof HookDefinitionDraftSchema>;

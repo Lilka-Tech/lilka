@@ -13,7 +13,7 @@ describe('personal settings navigation', () => {
     for (const section of PERSONAL_SETTINGS_SECTIONS) expect(personalSettingsPath(section.id).startsWith('/projects?view=settings&section=')).toBe(true);
   });
 
-  it('contains personal settings including transcription, capture, and execution moved out of Console', () => {
+  it('contains personal settings including transcription, capture, execution, and updates moved out of Console', () => {
     expect(PERSONAL_SETTINGS_SECTIONS.map((section) => section.id)).toEqual([
       'account',
       'lilkagent',
@@ -22,11 +22,12 @@ describe('personal settings navigation', () => {
       'capture',
       'execution',
       'notifications',
+      'updates',
     ]);
     // Memory and hooks are project/agent scoped, never profile settings.
     expect(isPersonalSettingsSection('memory')).toBe(false);
     expect(isPersonalSettingsSection('hooks')).toBe(false);
-    expect(isPersonalSettingsSection('updates')).toBe(false);
+    expect(isPersonalSettingsSection('updates')).toBe(true);
   });
 
   it('no longer exposes connected accounts in the personal profile (moved to Console)', () => {

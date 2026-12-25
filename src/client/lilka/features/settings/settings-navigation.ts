@@ -1,7 +1,7 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 
-export type PersonalSettingsSection = 'account' | 'lilkagent' | 'appearance' | 'transcription' | 'capture' | 'execution' | 'notifications';
+export type PersonalSettingsSection = 'account' | 'lilkagent' | 'appearance' | 'transcription' | 'capture' | 'execution' | 'notifications' | 'updates';
 export type ProjectsHubView = 'home' | 'projects' | 'captures' | 'usage' | 'notifications' | 'marketplace' | 'console' | 'settings';
 
 export const PERSONAL_SETTINGS_SECTIONS: readonly {
@@ -35,6 +35,11 @@ export const PERSONAL_SETTINGS_SECTIONS: readonly {
     id: 'notifications',
     label: uiText('inbox.notifications.e9c967'),
     icon: 'Bell',
+  },
+  {
+    id: 'updates',
+    label: uiText('console.updates.cfeb11'),
+    icon: 'Download',
   },
 ];
 

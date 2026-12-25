@@ -21,6 +21,7 @@ import { OwnershipChip } from '@/client/lilka/features/console/components/Owners
 import { IconThemeManager, ThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
 import { BackgroundManager } from '@/client/lilka/features/console/views/AppearanceView/BackgroundManager';
 import { ExecutionRecoveryTab } from '@/client/lilka/features/console/views/SettingsView/tabs/ExecutionRecoveryTab';
+import { UpdatesTab } from '@/client/lilka/features/console/views/SettingsView/tabs/UpdatesTab';
 import { isUiLanguage, setUiLanguage, UI_LANGUAGE, type UiLanguage, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { LilkagentSettings } from './LilkagentSettings';
@@ -162,6 +163,17 @@ function PersonalSection({ section }: { section: PersonalSettingsSection }): Rea
       );
     case 'notifications':
       return <NotificationSettings />;
+    case 'updates':
+      return (
+        <PersonalContent
+          title={uiText('console.updates.cfeb11')}
+          description={uiText('console.installed.application.version.and.updates.9a0a8b')}
+          icon="Download"
+          headerActions={<OwnershipChip owner="device" />}
+        >
+          <UpdatesTab />
+        </PersonalContent>
+      );
   }
 }
 

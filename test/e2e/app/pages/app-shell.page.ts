@@ -1,7 +1,22 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-export type HubConsoleSection = 'catalog' | 'knowledge' | 'plugins' | 'mcp' | 'acp' | 'models' | 'providers' | 'oauth' | 'updates';
-export type HubSettingsSection = 'account' | 'lilkagent' | 'appearance' | 'transcription' | 'execution' | 'notifications';
+export type HubConsoleSection =
+  | 'overview'
+  | 'catalog'
+  | 'agents'
+  | 'lines'
+  | 'commands'
+  | 'skills'
+  | 'tools'
+  | 'hooks'
+  | 'mcp'
+  | 'plugins'
+  | 'knowledge'
+  | 'providers'
+  | 'models'
+  | 'acp'
+  | 'oauth';
+export type HubSettingsSection = 'account' | 'lilkagent' | 'appearance' | 'transcription' | 'capture' | 'execution' | 'notifications' | 'updates';
 
 /**
  * Page Object for the top-level Lilka AppShell chrome:

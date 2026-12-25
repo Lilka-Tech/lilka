@@ -200,4 +200,23 @@ export const SkillEnvDriftResponseSchema = z.object({
   requiredKeys: z.array(z.string()),
   missingKeys: z.array(z.string()),
 });
+export const SkillToolAdapterResponseSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  skillId: z.string().nullable(),
+  skillName: z.string(),
+  script: z.string().nullable(),
+  runner: z.string(),
+  kind: z.enum(['skill_script', 'smart']),
+  scope: z.enum(['subproject', 'project', 'user']),
+  projectId: z.string().nullable(),
+  subprojectPath: z.string().nullable(),
+  relativePath: z.string(),
+  tags: z.array(z.string()),
+  requiresApproval: z.boolean(),
+  rawYaml: z.string(),
+});
+export const SkillToolAdapterListResponseSchema = z.array(SkillToolAdapterResponseSchema);
+export type SkillToolAdapterResponse = z.infer<typeof SkillToolAdapterResponseSchema>;
 export type SaveSkillToolInput = z.infer<typeof SaveSkillToolInputSchema>;

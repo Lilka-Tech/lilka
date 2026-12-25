@@ -16,7 +16,7 @@ import { FloatingBarApp } from '@/client/lilka/features/ambient-capture/Floating
 import { BackgroundProvider } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
 import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
 import { CommandPaletteProvider, DefaultCommandPaletteCommands } from '@/client/lilka/features/command-palette/CommandPaletteProvider';
-import { isConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
+import { resolveConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
 import { RecordingNavigationGuard } from '@/client/lilka/features/projects/components/RecordingNavigationGuard';
 import { RecordingSetupModal } from '@/client/lilka/features/projects/components/RecordingSetupModal';
 import { GlobalRecordingProvider } from '@/client/lilka/features/projects/contexts/GlobalRecordingProvider';
@@ -111,7 +111,9 @@ function LegacyConsoleRedirect() {
   if (section === 'usage') return <Navigate to={projectsHubPath('usage')} replace />;
   if (section === 'transcription') return <Navigate to={personalSettingsPath('transcription')} replace />;
   if (section === 'execution') return <Navigate to={personalSettingsPath('execution')} replace />;
-  const target = isConsoleSectionId(section) ? projectsHubPath('console', section) : projectsHubPath('console');
+  if (section === 'updates') return <Navigate to={personalSettingsPath('updates')} replace />;
+  const resolved = resolveConsoleSectionId(section);
+  const target = resolved ? projectsHubPath('console', resolved) : projectsHubPath('console');
   return <Navigate to={target} replace />;
 }
 
@@ -126,6 +128,11 @@ function ModeRouteSync() {
       projects: uiText('components.projects.2ae76d'),
       work: uiText('projects.open.work.9312b8'),
       console: 'Console',
+      overview: uiText('console.nav.overview'),
+      lines: uiText('console.nav.lines'),
+      tools: uiText('console.tools.1edaef'),
+      hooks: uiText('console.nav.hooks'),
+      updates: uiText('console.updates.cfeb11'),
       voice: uiText('components.voice.0d1c9a'),
       marketplace: 'Marketplace',
       logs: 'Logs',
@@ -135,7 +142,7 @@ function ModeRouteSync() {
       implementation: uiText('workshop.implementation.09af8e'),
       commands: uiText('components.commands.0c3e00'),
       tasks: uiText('projects.tasks.and.runs.1c0514'),
-      usage: uiText('components.usage.and.costs.5fc88f'),
+      usage: uiText('usage.nav.usage'),
       settings: uiText('chat.settings.cfe85a'),
       account: uiText('components.account.4d0751'),
       lilkagent: uiText('settings.lilkagent.nav'),
