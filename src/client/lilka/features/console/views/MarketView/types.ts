@@ -1,5 +1,15 @@
 export type ListingType = 'agent' | 'line' | 'skill' | 'plugin' | 'theme' | 'iconTheme' | 'tool' | 'toolPack' | 'hook';
 
+export type MarketCategory = 'discover' | 'installed' | ListingType | 'mcp';
+export type MarketQuickFilter = 'all' | 'official' | 'installed';
+export type MarketOrigin = 'official' | 'community';
+export type MarketScopeKind = 'user' | 'project';
+
+export interface MarketProjectOption {
+  id: string;
+  name: string;
+}
+
 export interface ListingSummary {
   id: string;
   sellerId: string | null;
@@ -17,8 +27,8 @@ export interface ListingSummary {
   publishedAt: string | null;
 }
 
-export type MarketFilterId = 'all' | ListingType;
-export type MarketSortId = 'recent' | 'trending' | 'famous';
+export type MarketFilterId = 'all' | ListingType | 'mcp';
+export type MarketSortId = 'recent' | 'name' | 'trending' | 'famous';
 
 export type OfficialToolPreview = {
   name: string;
@@ -55,7 +65,10 @@ export type MarketItem = ListingSummary & {
   officialHookPackSlug?: string;
   officialHooks?: OfficialHookPreview[];
   sourceLabel?: string;
+  origin?: MarketOrigin;
   installed?: boolean;
+  installedScopes?: MarketScopeKind[];
+  requiredEnvVars?: string[];
   installable?: boolean;
   active?: boolean;
   installUnavailableReason?: string;
