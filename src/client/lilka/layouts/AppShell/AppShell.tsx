@@ -21,7 +21,13 @@ import { NotificationContextSync } from '@/client/lilka/features/inbox/Notificat
 import { RecordingNavigationGuard } from '@/client/lilka/features/projects/components/RecordingNavigationGuard';
 import { RecordingSetupModal } from '@/client/lilka/features/projects/components/RecordingSetupModal';
 import { GlobalRecordingProvider } from '@/client/lilka/features/projects/contexts/GlobalRecordingProvider';
-import { isPersonalSettingsSection, personalSettingsPath, projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
+import {
+  handoffSettingsPath,
+  isPersonalSettingsSection,
+  personalSettingsPath,
+  projectsHubPath,
+  resolveLegacySettingsRedirect,
+} from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { AppStartupRedirect } from '@/client/lilka/layouts/AppShell/AppStartupRedirect';
@@ -111,6 +117,8 @@ function LegacyNotificationsRedirect() {
 
 function LegacySettingsRedirect() {
   const { section } = useParams<{ section?: string }>();
+  const legacyTarget = resolveLegacySettingsRedirect(section);
+  if (legacyTarget) return <Navigate to={legacyTarget} replace />;
   const target = isPersonalSettingsSection(section) ? personalSettingsPath(section) : personalSettingsPath('account');
   return <Navigate to={target} replace />;
 }
@@ -118,9 +126,9 @@ function LegacySettingsRedirect() {
 function LegacyConsoleRedirect() {
   const { section } = useParams<{ section?: string }>();
   if (section === 'usage') return <Navigate to={projectsHubPath('usage')} replace />;
-  if (section === 'transcription') return <Navigate to={personalSettingsPath('transcription')} replace />;
+  if (section === 'transcription') return <Navigate to={handoffSettingsPath('transcription')} replace />;
   if (section === 'execution') return <Navigate to={personalSettingsPath('execution')} replace />;
-  if (section === 'updates') return <Navigate to={personalSettingsPath('updates')} replace />;
+  if (section === 'updates') return <Navigate to={personalSettingsPath('execution')} replace />;
   const resolved = resolveConsoleSectionId(section);
   const target = resolved ? projectsHubPath('console', resolved) : projectsHubPath('console');
   return <Navigate to={target} replace />;

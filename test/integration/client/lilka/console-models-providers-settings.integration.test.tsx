@@ -664,6 +664,97 @@ describe('Console providers, 4-category models catalog, usage & settings integra
           },
           'modelRouter.queryModels': () => [makeModel({ id: 'm-whisper', name: 'whisper-1', interactionKind: 'transcription' })],
           'providerRouter.queryProviders': () => [makeProvider()],
+          'mcpRouter.queryMcps': () => [],
+          'ambientCaptureRouter.getConfig': () => ({
+            enabled: true,
+            dictationMode: 'hold',
+            preferredMicDevice: null,
+            preserveClipboard: true,
+            dictationHotkey: { keyCode: 0x31, command: false, option: true, control: false, shift: false, displayLabel: '⌥ Space' },
+            annotateHotkey: { keyCode: 0x00, command: false, option: true, control: false, shift: true, displayLabel: '⌥⇧ A' },
+            meetingToggleHotkey: null,
+            pasteLastHotkey: null,
+            cleanupMode: 'auto',
+            cleanupSkipUnderWords: 6,
+            removeFillerWords: true,
+            vocabulary: [],
+            replacements: [],
+            autoRunImageInput: false,
+            autoRunVideoInput: false,
+            copyPromptAfterAnnotate: true,
+            clipboardPromptTemplate: null,
+            meetingDetectionEnabled: false,
+            meetingAppPolicies: {},
+            handoff: {
+              enabled: true,
+              hotkey: { keyCode: 0x31, command: false, option: false, control: true, shift: false, displayLabel: '⌃ Space' },
+              voiceInputMode: 'vad',
+              outputMode: 'text',
+              confirmationPolicy: 'strict',
+              protectedBundleIds: [],
+              mcpServerId: null,
+              mcpCommandOverride: null,
+              slots: { llm: 'default', image: 'default', decisions: 'default', voiceStt: 'default', voiceTts: 'default', live: 'default' },
+              maxBatchActions: 4,
+              maxStepsPerTurn: 12,
+              vadSilenceMs: 700,
+              sessionRetentionDays: 14,
+            },
+          }),
+          'ambientCaptureRouter.getPermissions': () => ({
+            platform: 'darwin',
+            accessibility: true,
+            screenRecording: true,
+            microphone: 'authorized',
+            systemAudioSupported: true,
+          }),
+          'ambientCaptureRouter.getGlobalModelSlots': () => ({
+            transcription: null,
+            audioInput: null,
+            audioGeneration: null,
+            transcriptCleanup: null,
+            imageInput: null,
+            videoInput: null,
+            embeddings: null,
+            decisions: null,
+            live: null,
+          }),
+          'ambientCaptureRouter.listAudioInputs': () => [],
+          'ambientCaptureRouter.getCleanupCapabilities': () => ({
+            appleIntelligence: { available: false, code: 'unavailable', reason: '' },
+            catalogModelConfigured: false,
+            catalogModelId: null,
+            effectiveDefault: 'deterministic',
+          }),
+          'handoffRouter.getConfig': () => ({
+            enabled: true,
+            hotkey: { keyCode: 0x31, command: false, option: false, control: true, shift: false, displayLabel: '⌃ Space' },
+            voiceInputMode: 'vad',
+            outputMode: 'text',
+            confirmationPolicy: 'strict',
+            protectedBundleIds: [],
+            mcpServerId: null,
+            mcpCommandOverride: null,
+            slots: { llm: 'default', image: 'default', decisions: 'default', voiceStt: 'default', voiceTts: 'default', live: 'default' },
+            maxBatchActions: 4,
+            maxStepsPerTurn: 12,
+            vadSilenceMs: 700,
+            sessionRetentionDays: 14,
+          }),
+          'handoffRouter.previewTopology': () => ({
+            topologyId: 'unconfigured',
+            ready: false,
+            label: 'Unconfigured',
+            description: 'Configure at least one model.',
+            activePieces: [],
+            primaryRole: 'none',
+            supportsFreeTextGeneration: false,
+            supportsVisualGrounding: false,
+            supportsLiveStreaming: false,
+            supportsVoiceInput: false,
+            supportsVoiceOutput: false,
+            warnings: [],
+          }),
           'appearanceThemeRouter.queryActiveAppearanceTheme': null,
           'appearanceThemeRouter.queryAppearanceThemes': [],
           'appearanceIconRouter.queryActiveAppearanceIcon': null,
@@ -694,12 +785,20 @@ describe('Console providers, 4-category models catalog, usage & settings integra
       expect(view.trpcCalls.filter((c) => c.path === 'userSettingsRouter.queryUserSettings').length).toBeGreaterThanOrEqual(2);
     });
 
-    // Navigate to Transcription settings via ContextNav -> loads transcription models.
-    const transcriptionTabBtn = [...view.container.querySelectorAll<HTMLButtonElement>('nav button, aside button')].find((btn) =>
-      /transcription/i.test(btn.textContent ?? ''),
-    );
-    expect(transcriptionTabBtn).toBeDefined();
-    await view.click(transcriptionTabBtn!);
+    // Verify Settings sidebar has strictly 3 sections: Account, Handoff, Execution.
+    const navButtons = [...view.container.querySelectorAll<HTMLButtonElement>('nav button, aside button')];
+    expect(navButtons.map((btn) => btn.textContent?.trim())).toEqual(['Account', 'Handoff', 'Execution']);
+
+    // Navigate to Handoff -> Transcription tab -> loads transcription models.
+    const handoffTabBtn = navButtons.find((btn) => /handoff/i.test(btn.textContent ?? ''));
+    expect(handoffTabBtn).toBeDefined();
+    await view.click(handoffTabBtn!);
+
+    await view.waitFor(() => {
+      expect(view.container.querySelector('[data-testid="handoff-settings-tab-transcription"]')).not.toBeNull();
+    });
+    const transcriptionTabBtn = view.container.querySelector<HTMLButtonElement>('[data-testid="handoff-settings-tab-transcription"]')!;
+    await view.click(transcriptionTabBtn);
 
     await view.waitFor(() => {
       expect(view.container.textContent).toContain('whisper-1');

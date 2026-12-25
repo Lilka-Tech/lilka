@@ -150,8 +150,10 @@ it('lists only transcription models from Console › Models and handles local Wh
     );
     const select = host.querySelector<HTMLSelectElement>('[aria-label="Transcription model"]')!;
     expect(select.value).toBe('model-whisper-base');
-    // Only the default placeholder + 3 transcription models (never gpt-4o generative!)
+    expect(host.querySelector('[data-testid="transcription-model-origin"]')?.textContent).toContain('Local');
+    // Only the explicit Disabled / Unconfigured placeholder + 3 transcription models (never gpt-4o generative or opaque default!)
     const optionTexts = [...select.querySelectorAll('option')].map((o) => o.textContent ?? '');
+    expect(optionTexts[0]).toBe('Disabled / Unconfigured');
     expect(optionTexts.some((text) => text.includes('gpt-4o'))).toBe(false);
     expect(optionTexts.some((text) => text.includes('whisper-1'))).toBe(true);
 
@@ -214,7 +216,7 @@ it('uses a remote transcription catalog model without probing local Whisper and 
       Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')!.set!.call(langInput, 'en');
       langInput.dispatchEvent(new browser.Event('input', { bubbles: true }));
     });
-    const saveBtn = [...host.querySelectorAll('button')].find((button) => button.textContent?.includes('Salvar transcrição'))!;
+    const saveBtn = [...host.querySelectorAll('button')].find((button) => /save transcription|salvar transcrição/i.test(button.textContent ?? ''))!;
     await act(async () => saveBtn.click());
     expect(writes.at(-1)).toEqual({
       id: 'settings',

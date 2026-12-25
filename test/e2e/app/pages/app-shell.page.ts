@@ -16,7 +16,7 @@ export type HubConsoleSection =
   | 'models'
   | 'acp'
   | 'oauth';
-export type HubSettingsSection = 'account' | 'lilkagent' | 'appearance' | 'transcription' | 'capture' | 'execution' | 'notifications' | 'updates';
+export type HubSettingsSection = 'account' | 'handoff' | 'execution';
 
 /**
  * Page Object for the top-level Lilka AppShell chrome:

@@ -213,6 +213,32 @@ mock.module('@/client/lilka/service', () => ({
     modelRouter: {
       queryModels: { useQuery: () => ({ data: catalogModels, isLoading: false }) },
     },
+    providerRouter: {
+      queryProviders: {
+        useQuery: () => ({
+          data: [
+            { id: 'p-jev', name: 'typesafe', baseUrl: 'http://127.0.0.1:8000', billingMode: 'local' },
+            { id: 'p-openai', name: 'openai', baseUrl: 'https://api.openai.com/v1', billingMode: 'metered', hasApiKey: true },
+            { id: 'p-google', name: 'google', baseUrl: 'https://generativelanguage.googleapis.com', billingMode: 'metered', hasApiKey: true },
+          ],
+          isLoading: false,
+        }),
+      },
+    },
+    ambientCaptureRouter: {
+      getGlobalModelSlots: {
+        useQuery: () => ({
+          data: {
+            decisions: 'm-jev',
+            transcriptCleanup: 'm-llm-vision',
+            imageInput: null,
+            audioGeneration: null,
+            live: null,
+            transcription: 'm-stt',
+          },
+        }),
+      },
+    },
     mcpRouter: {
       queryMcps: { useQuery: () => ({ data: mcpServers, isLoading: false }) },
     },
@@ -310,20 +336,28 @@ describe('HandoffSettingsPanel', () => {
         return [...(select?.querySelectorAll('option') ?? [])].map((opt) => opt.value);
       };
 
-      expect(optionValues('decisions')).toEqual(['default', 'disabled', 'm-jev']);
-      expect(optionValues('llm')).toEqual(['default', 'disabled', 'm-llm-vision', 'm-live']);
-      expect(optionValues('image')).toEqual(['default', 'disabled', 'm-llm-vision', 'm-live']);
-      expect(optionValues('voiceStt')).toEqual(['default', 'disabled', 'm-stt']);
-      expect(optionValues('voiceTts')).toEqual(['default', 'disabled', 'm-tts', 'm-live']);
-      expect(optionValues('live')).toEqual(['default', 'disabled', 'm-live']);
+      // Zero opaque "default" option: slots either display the real resolved model or explicit Unconfigured / Disabled
+      expect(optionValues('decisions')).toEqual(['disabled', 'm-jev']);
+      expect(optionValues('llm')).toEqual(['disabled', 'm-llm-vision', 'm-live']);
+      expect(optionValues('image')).toEqual(['', 'disabled', 'm-llm-vision', 'm-live']);
+      expect(optionValues('voiceTts')).toEqual(['', 'disabled', 'm-tts', 'm-live']);
+      expect(optionValues('live')).toEqual(['', 'disabled', 'm-live']);
+      expect(container.querySelector('select[data-slot-select="voiceStt"]')).toBeNull();
+
+      // Origin lines show Local / Remote API + Console > Models when inherited
+      expect(container.querySelector('[data-testid="handoff-slot-origin-decisions"]')?.textContent).toContain('Local');
+      expect(container.querySelector('[data-testid="handoff-slot-origin-decisions"]')?.textContent).toContain('Console > Models');
+      expect(container.querySelector('[data-testid="handoff-slot-origin-llm"]')?.textContent).toContain('Remote API');
+      expect(container.querySelector('[data-testid="handoff-slot-origin-image"]')?.textContent).toContain('Unconfigured');
 
       const decisionsSelect = container.querySelector('select[data-slot-select="decisions"]') as HTMLSelectElement;
+      expect(decisionsSelect.value).toBe('m-jev');
       await act(async () => {
-        setNativeValue(decisionsSelect, 'm-jev');
+        setNativeValue(decisionsSelect, 'disabled');
       });
 
       expect(updatePatches).toHaveLength(1);
-      expect(updatePatches[0]?.slots?.decisions).toBe('m-jev');
+      expect(updatePatches[0]?.slots?.decisions).toBe('disabled');
       expect(invalidatedKeys).toContain('handoffRouter.getConfig');
       expect(invalidatedKeys).toContain('handoffRouter.previewTopology');
       expect(syncConfigCalls).toBe(1);

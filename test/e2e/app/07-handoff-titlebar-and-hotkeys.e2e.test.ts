@@ -68,7 +68,7 @@ test.describe('Handoff Titlebar Dropdown, Sidebar Cleanup & Custom Hotkey Record
     await expect(composer.locator('svg.lucide-mic')).toHaveCount(0);
     await expect(page.locator('button[aria-label*="voz" i], button[aria-label*="voice" i], button[aria-label*="microfone" i]')).toHaveCount(0);
 
-    // 3. Titlebar dropdown opens with Transcrição, Handoff, Anotate, and Settings
+    // 3. Titlebar dropdown opens with Transcrição, Handoff, and Anotate (without Settings)
     const trigger = page.getByTestId('titlebar-handoff-trigger');
     await expect(trigger).toBeVisible();
     await trigger.click();
@@ -85,6 +85,7 @@ test.describe('Handoff Titlebar Dropdown, Sidebar Cleanup & Custom Hotkey Record
     await expect(handoffItem).toContainText('⌃ Space');
     await expect(annotateItem).toContainText(/Annotate|Anotate/);
     await expect(annotateItem).toContainText('⌥⇧ A');
+    await expect(page.getByTestId('handoff-titlebar-settings')).toHaveCount(0);
 
     // Trigger all 3 modes via dropdown
     await transcribeItem.click();
@@ -96,14 +97,12 @@ test.describe('Handoff Titlebar Dropdown, Sidebar Cleanup & Custom Hotkey Record
     const dispatchedAfterDropdown = await page.evaluate(() => (window as unknown as { __e2eAmbientTriggered?: string[] }).__e2eAmbientTriggered ?? []);
     expect(dispatchedAfterDropdown).toEqual(['dictation_start', 'handoff_start', 'annotate_start']);
 
-    // 4. Open Handoff Settings directly from titlebar dropdown
-    await trigger.click();
-    await page.getByTestId('handoff-titlebar-settings').click();
+    // 4. Open Settings › Handoff via the hub navigation
+    await appShell.gotoSettings('handoff');
     await expect(page).toHaveURL(/view=settings/);
-    await expect(page).toHaveURL(/section=capture/);
+    await expect(page).toHaveURL(/section=handoff/);
 
-    // 5. Configure a custom shortcut by pressing keys in Settings › Handoff › Atalhos & Voz
-    await page.getByRole('button', { name: 'Atalhos & Voz' }).click();
+    // 5. Configure a custom shortcut by pressing keys in Settings › Handoff
     await expect(page.getByTestId('hotkey-badge-handoff')).toHaveText('⌃ Space');
 
     await page.getByTestId('hotkey-configure-handoff').click();
@@ -117,14 +116,15 @@ test.describe('Handoff Titlebar Dropdown, Sidebar Cleanup & Custom Hotkey Record
     expect(dispatchedAfterCapture).toContain('hotkey_capture_start');
     expect(dispatchedAfterCapture).toContain('hotkey_capture_end');
 
-    // 6. Clear Anotate shortcut and confirm both settings and titlebar update live
+    // 6. Switch to Annotate tab, clear Anotate shortcut, and confirm live reflection
+    await page.getByTestId('handoff-settings-tab-annotate').click();
     await page.getByTestId('hotkey-clear-annotate').click();
     await expect(page.getByTestId('hotkey-badge-annotate')).toHaveText(/Not set|Não definido/);
 
     // 7. Reload page and verify persistence in SQLite + live reflection in titlebar dropdown
     await page.reload();
-    await page.getByRole('button', { name: 'Atalhos & Voz' }).click();
     await expect(page.getByTestId('hotkey-badge-handoff')).toHaveText('⇧⌘ K');
+    await page.getByTestId('handoff-settings-tab-annotate').click();
     await expect(page.getByTestId('hotkey-badge-annotate')).toHaveText(/Not set|Não definido/);
 
     await page.getByTestId('titlebar-handoff-trigger').click();

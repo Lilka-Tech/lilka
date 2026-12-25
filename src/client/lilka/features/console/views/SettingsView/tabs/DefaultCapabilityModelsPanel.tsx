@@ -14,7 +14,7 @@ import {
   pipelineTaskTone,
   providerDisplayName,
 } from '@/client/lilka/features/console/modelPresentation';
-import { personalSettingsPath, projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
+import { handoffSettingsPath, projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -600,7 +600,7 @@ function DefaultsFooterActions({
         <Button variant="primary" size="sm" disabled={!dirty || !canSave || saving} onClick={onSave}>
           {saving ? uiText('models.defaults.saving') : uiText('models.defaults.save')}
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => navigate(personalSettingsPath('transcription'))} leftIcon={<Icon name="Mic" size="sm" />}>
+        <Button variant="ghost" size="sm" onClick={() => navigate(handoffSettingsPath('transcription'))} leftIcon={<Icon name="Mic" size="sm" />}>
           {uiText('models.defaults.openTranscriptionSettings')}
         </Button>
         <Button variant="ghost" size="sm" onClick={() => navigate(projectsHubPath('console', 'knowledge'))} leftIcon={<Icon name="Search" size="sm" />}>

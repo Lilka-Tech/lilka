@@ -59,6 +59,13 @@ const mockTrpc = {
     probeDesktopControl: { useMutation: () => ({ mutate: () => undefined, isPending: false }) },
   },
   modelRouter: { queryModels: { useQuery: () => ({ data: [] }) } },
+  providerRouter: { queryProviders: { useQuery: () => ({ data: [] }) } },
+  userSettingsRouter: {
+    queryUserSettings: {
+      useQuery: () => ({ data: { id: 'settings', transcriptionModelId: null, transcriptionCredentialId: null, transcriptionLanguage: null } }),
+    },
+    updateUserSettings: { useMutation: () => ({ mutate: () => undefined, isPending: false, isError: false, isSuccess: false }) },
+  },
   mcpRouter: { queryMcps: { useQuery: () => ({ data: [] }) } },
 };
 
@@ -173,6 +180,8 @@ describe('HandoffTitlebarMenu', () => {
     expect(transcribeItem).not.toBeNull();
     expect(handoffItem).not.toBeNull();
     expect(annotateItem).not.toBeNull();
+    expect(menu?.querySelector('[data-testid="handoff-titlebar-settings"]')).toBeNull();
+    expect(menu?.querySelectorAll('[role="menuitem"]')).toHaveLength(3);
 
     await act(async () => transcribeItem!.click());
     expect(triggeredActions).toContain('dictation_start');
@@ -200,10 +209,7 @@ describe('AmbientCaptureSettingsSection custom shortcut recorder', () => {
 
     await act(async () => root.render(createElement(MemoryRouter, null, createElement(AmbientCaptureSettingsSection))));
 
-    const voiceTab = [...host.querySelectorAll('button')].find((btn) => btn.textContent?.includes('Atalhos'));
-    expect(voiceTab).toBeDefined();
-    await act(async () => voiceTab!.click());
-
+    // Handoff shortcut lives directly in the Handoff tab
     const configureBtn = host.querySelector<HTMLButtonElement>('[data-testid="hotkey-configure-handoff"]');
     expect(configureBtn).not.toBeNull();
     await act(async () => configureBtn!.click());
@@ -229,6 +235,11 @@ describe('AmbientCaptureSettingsSection custom shortcut recorder', () => {
     });
     expect(triggeredActions).toContain('hotkey_capture_end');
 
+    // Switch to Transcription tab for dictation shortcut validation
+    const transcriptionTab = host.querySelector<HTMLButtonElement>('[data-testid="handoff-settings-tab-transcription"]');
+    expect(transcriptionTab).not.toBeNull();
+    await act(async () => transcriptionTab!.click());
+
     // Rejecting bare key shows validation hint and stays in capture mode until Escape cancels cleanly
     const dictationConfigureBtn = host.querySelector<HTMLButtonElement>('[data-testid="hotkey-configure-dictation"]');
     expect(dictationConfigureBtn).not.toBeNull();
@@ -245,7 +256,11 @@ describe('AmbientCaptureSettingsSection custom shortcut recorder', () => {
     });
     expect(host.querySelector('[data-testid="hotkey-cancel-dictation"]')).toBeNull();
 
-    // Clearing a shortcut persists null cleanly
+    // Switch to Annotate tab and clear the Annotate shortcut
+    const annotateTab = host.querySelector<HTMLButtonElement>('[data-testid="handoff-settings-tab-annotate"]');
+    expect(annotateTab).not.toBeNull();
+    await act(async () => annotateTab!.click());
+
     const clearAnnotateBtn = host.querySelector<HTMLButtonElement>('[data-testid="hotkey-clear-annotate"]');
     expect(clearAnnotateBtn).not.toBeNull();
     await act(async () => clearAnnotateBtn!.click());

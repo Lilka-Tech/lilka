@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
-import { personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
 import { focusFirstMenuItem, rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 import { getElectronAPI } from '@/client/lilka/lib/electron';
@@ -66,7 +64,6 @@ function TitlebarActionRow({ item, onSelect }: { item: TitlebarActionSpec; onSel
 }
 
 export function HandoffTitlebarMenu() {
-  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -150,11 +147,6 @@ export function HandoffTitlebarMenu() {
     void getElectronAPI()?.ambient?.triggerAction(item.active ? item.stopAction : item.startAction);
   };
 
-  const handleOpenSettings = () => {
-    setOpen(false);
-    navigate(personalSettingsPath('capture'));
-  };
-
   const triggerLabel = uiText('handoff.titlebar.trigger');
 
   return (
@@ -190,19 +182,6 @@ export function HandoffTitlebarMenu() {
               {items.map((item) => (
                 <TitlebarActionRow key={item.id} item={item} onSelect={handleSelectItem} />
               ))}
-              <hr className={styles.divider} />
-              <button
-                type="button"
-                role="menuitem"
-                data-testid="handoff-titlebar-settings"
-                className={`${styles.menuItem} ${styles.footerItem}`}
-                onClick={handleOpenSettings}
-              >
-                <span className={styles.itemLeft}>
-                  <Icon name="Settings" size="sm" className={styles.itemIcon} />
-                  <span>{uiText('handoff.titlebar.settings')}</span>
-                </span>
-              </button>
             </div>,
             document.body,
           )

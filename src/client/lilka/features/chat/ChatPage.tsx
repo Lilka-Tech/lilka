@@ -303,7 +303,7 @@ export function ChatPage({
   const handleManageAgent = useCallback(
     (agentId: string) => {
       if (homeMode) {
-        navigate('/projects?view=settings&section=lilkagent');
+        navigate('/projects?view=console&section=agents');
         return;
       }
       navigate(

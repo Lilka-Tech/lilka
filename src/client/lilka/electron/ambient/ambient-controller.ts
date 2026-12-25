@@ -215,7 +215,7 @@ export class AmbientDesktopController {
       onToggleHandoff: () => void this.handoff.toggleSession(),
       onPasteLast: () => void this.pasteLastFromMain().catch(() => undefined),
       onOpenCapturesLibrary: () => this.navigateMainWindow('/projects?view=captures'),
-      onOpenCaptureSettings: () => this.navigateMainWindow('/projects?view=settings&section=capture'),
+      onOpenCaptureSettings: () => this.navigateMainWindow('/projects?view=settings&section=handoff'),
       onShowMainWindow: () => this.navigateMainWindow('/projects'),
     });
   }

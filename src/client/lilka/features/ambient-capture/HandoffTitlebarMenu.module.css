@@ -113,16 +113,3 @@
   color: #ef4444;
   flex-shrink: 0;
 }
-
-.divider {
-  border: 0;
-  height: 1px;
-  background: var(--lk-border);
-  margin: 4px 6px;
-}
-
-.footerItem {
-  color: var(--lk-fg-2);
-  font-size: 12px;
-  padding: 7px 10px;
-}

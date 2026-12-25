@@ -1,5 +1,5 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
-import { personalSettingsPath, projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
+import { handoffSettingsPath, personalSettingsPath, projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export type ConsoleCategoryId = 'intelligence' | 'providers';
@@ -133,12 +133,12 @@ export function legacyConsolePath(nav: string | null): string {
     providers: consolePath('providers', 'providers'),
     oauth: consolePath('providers', 'oauth'),
     ai: consolePath('providers', 'models'),
-    updates: personalSettingsPath('updates'),
+    updates: personalSettingsPath('execution'),
     usage: projectsHubPath('usage'),
-    transcription: personalSettingsPath('transcription'),
+    transcription: handoffSettingsPath('transcription'),
     execution: personalSettingsPath('execution'),
-    appearance: personalSettingsPath('appearance'),
-    settings: personalSettingsPath('appearance'),
+    appearance: projectsHubPath('marketplace', 'theme'),
+    settings: personalSettingsPath('account'),
   };
   return (nav && destinations[nav]) || consolePath(DEFAULT_CONSOLE_LOCATION.category, DEFAULT_CONSOLE_LOCATION.section);
 }
@@ -154,10 +154,10 @@ export function retiredConsoleDestination(path: string): string {
   if (/^\/console\/integrations\/models(?:[/?#]|$)/.test(path)) return consolePath('providers', 'models');
   if (/^\/console\/integrations\/providers(?:[/?#]|$)/.test(path)) return consolePath('providers', 'providers');
   if (/^\/console\/integrations\/oauth(?:[/?#]|$)/.test(path)) return consolePath('providers', 'oauth');
-  if (/^\/console\/system\/updates(?:[/?#]|$)/.test(path)) return personalSettingsPath('updates');
+  if (/^\/console\/system\/updates(?:[/?#]|$)/.test(path)) return personalSettingsPath('execution');
   if (/^\/console\/system\/secrets(?:[/?#]|$)/.test(path)) return '/projects';
   if (/^\/console\/system\/usage(?:[/?#]|$)/.test(path)) return projectsHubPath('usage');
-  if (/^\/console\/system\/transcription(?:[/?#]|$)/.test(path)) return personalSettingsPath('transcription');
+  if (/^\/console\/system\/transcription(?:[/?#]|$)/.test(path)) return handoffSettingsPath('transcription');
   if (/^\/console\/system\/execution(?:[/?#]|$)/.test(path)) return personalSettingsPath('execution');
   return path;
 }

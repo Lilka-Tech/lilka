@@ -18,13 +18,16 @@ import { MarketView } from '@/client/lilka/features/console/views/MarketView/Mar
 import { HomePage } from '@/client/lilka/features/home/HomePage';
 import { SettingsContent } from '@/client/lilka/features/settings/SettingsPage';
 import {
-  legacyVoiceSettingsPath,
+  type HandoffSettingsTab,
+  handoffSettingsPath,
   type PersonalSettingsSection,
   type ProjectsHubView,
+  parseHandoffSettingsTab,
   parsePersonalSettingsSection,
   parseProjectsHubView,
   personalSettingsPath,
   projectsHubPath,
+  resolveLegacySettingsRedirect,
 } from '@/client/lilka/features/settings/settings-navigation';
 import { UsageView } from '@/client/lilka/features/usage/UsageView';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
@@ -118,10 +121,11 @@ export function ProjectsListLayout() {
   const rawViewParam = searchParams.get('view');
   const legacyNotificationsRedirect = rawViewParam === 'notifications';
   const requestedView = parseProjectsHubView(rawViewParam);
-  const legacyVoicePath = requestedView === 'settings' ? legacyVoiceSettingsPath(searchParams.get('section')) : null;
-  const legacyConsoleUpdatesRedirect = requestedView === 'console' && searchParams.get('section') === 'updates' ? personalSettingsPath('updates') : null;
+  const legacySettingsRedirect = requestedView === 'settings' ? resolveLegacySettingsRedirect(searchParams.get('section')) : null;
+  const legacyConsoleUpdatesRedirect = requestedView === 'console' && searchParams.get('section') === 'updates' ? personalSettingsPath('execution') : null;
   const view = requestedView;
-  const settingsSection = parsePersonalSettingsSection(legacyVoicePath ? 'transcription' : searchParams.get('section'));
+  const settingsSection = parsePersonalSettingsSection(searchParams.get('section'));
+  const handoffSettingsTab = parseHandoffSettingsTab(searchParams.get('tab'));
   const consoleSectionParam = searchParams.get('section') ?? undefined;
   const consoleSection: ConsoleSectionId | undefined = resolveConsoleSectionId(consoleSectionParam) ?? undefined;
   const usageProjectParam = searchParams.get('project') ?? undefined;
@@ -131,9 +135,9 @@ export function ProjectsListLayout() {
     if (legacyNotificationsRedirect) {
       navigate('/projects', { replace: true });
       window.dispatchEvent(new CustomEvent(OPEN_NOTIFICATIONS_POPOVER_EVENT));
-    } else if (legacyVoicePath) navigate(legacyVoicePath, { replace: true });
+    } else if (legacySettingsRedirect) navigate(legacySettingsRedirect, { replace: true });
     else if (legacyConsoleUpdatesRedirect) navigate(legacyConsoleUpdatesRedirect, { replace: true });
-  }, [legacyConsoleUpdatesRedirect, legacyNotificationsRedirect, legacyVoicePath, navigate]);
+  }, [legacyConsoleUpdatesRedirect, legacyNotificationsRedirect, legacySettingsRedirect, navigate]);
 
   useEffect(() => {
     if (authLoading || !isAuthenticated || !isAuthEnabled || importStartedRef.current) return;
@@ -191,6 +195,13 @@ export function ProjectsListLayout() {
   const selectSettingsSection = useCallback(
     (section: PersonalSettingsSection) => {
       navigate(projectsHubPath('settings', section));
+    },
+    [navigate],
+  );
+
+  const selectHandoffTab = useCallback(
+    (tab: HandoffSettingsTab) => {
+      navigate(handoffSettingsPath(tab), { replace: true });
     },
     [navigate],
   );
@@ -286,7 +297,12 @@ export function ProjectsListLayout() {
             ) : view === 'console' ? (
               <ConsoleContent section={consoleSection} onSectionChange={selectConsoleSection} />
             ) : view === 'settings' ? (
-              <SettingsContent section={settingsSection} onSectionChange={selectSettingsSection} />
+              <SettingsContent
+                section={settingsSection}
+                onSectionChange={selectSettingsSection}
+                handoffTab={handoffSettingsTab}
+                onHandoffTabChange={selectHandoffTab}
+              />
             ) : view === 'marketplace' ? (
               <MarketView initialCategory={marketplaceCategory} />
             ) : (

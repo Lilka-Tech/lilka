@@ -1,7 +1,6 @@
-import { useId, useMemo, useState } from 'react';
+import { type ReactNode, useId, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { FormSelect } from '@/client/lilka/components/molecules/FormField/FormSelect';
@@ -18,17 +17,21 @@ import type {
   HandoffConfirmationPolicy,
   HandoffOutputMode,
   HandoffPieceId,
+  HandoffPiecePreflightStatus,
   HandoffTopologySummary,
   HandoffVoiceInputMode,
 } from '@/shared/models/handoff.schema';
-import { type ModelCapability, type ModelCapabilitySubject, modelHasCapability } from '@/shared/models/model-capabilities';
+import { type ModelCapability, modelHasCapability } from '@/shared/models/model-capabilities';
 import styles from './HandoffSettingsPanel.module.css';
-
-interface CatalogModelItem extends ModelCapabilitySubject {
-  readonly id: string;
-  readonly name: string;
-  readonly provider?: { readonly name?: string | null } | null;
-}
+import {
+  formatExplicitModelLabel,
+  type GlobalCapabilitySlotsSnapshot,
+  type ModelOriginKind,
+  type ResolvedHandoffSlot,
+  resolveHandoffSlotState,
+  type SlotCatalogModel,
+  type SlotProviderInfo,
+} from './handoff-model-slots';
 
 interface McpServerOption {
   readonly id: string;
@@ -47,14 +50,13 @@ interface DesktopProbeResult {
 
 type HandoffConfigPatch = Partial<HandoffConfig>;
 
-const PIECE_CAPABILITY_ORDER: readonly {
-  readonly key: HandoffPieceId;
+const HANDOFF_SLOT_SPECS: readonly {
+  readonly key: Exclude<HandoffPieceId, 'voiceStt'>;
   readonly capability: ModelCapability;
 }[] = [
   { key: 'decisions', capability: 'decisions' },
   { key: 'llm', capability: 'text_generation' },
   { key: 'image', capability: 'image_input' },
-  { key: 'voiceStt', capability: 'transcription' },
   { key: 'voiceTts', capability: 'audio_generation' },
   { key: 'live', capability: 'live' },
 ];
@@ -66,7 +68,7 @@ function getPieceLabel(piece: HandoffPieceId): string {
     case 'llm':
       return uiText('handoff.piece.llm');
     case 'image':
-      return uiText('handoff.piece.image');
+      return uiText('handoff.piece.imageVision');
     case 'voiceStt':
       return uiText('handoff.piece.voiceStt');
     case 'voiceTts':
@@ -74,6 +76,26 @@ function getPieceLabel(piece: HandoffPieceId): string {
     case 'live':
       return uiText('handoff.piece.live');
   }
+}
+
+function originLabel(origin: ModelOriginKind): string {
+  switch (origin) {
+    case 'local':
+      return uiText('handoff.slotOrigin.local');
+    case 'acp':
+      return uiText('handoff.slotOrigin.acp');
+    case 'remote':
+      return uiText('handoff.slotOrigin.remote');
+  }
+}
+
+function formatSlotOriginMeta(resolved: ResolvedHandoffSlot): string {
+  if (resolved.status === 'disabled') return uiText('handoff.slotOrigin.disabled');
+  if (resolved.status === 'unconfigured') return uiText('handoff.slotOrigin.unconfigured');
+  const parts: string[] = [];
+  if (resolved.origin) parts.push(originLabel(resolved.origin));
+  if (resolved.inheritedFromConsole) parts.push(uiText('handoff.slotOrigin.consoleModels'));
+  return parts.join(' · ') || uiText('handoff.slotOrigin.remote');
 }
 
 function asOptionalString(value: unknown): string | null {
@@ -84,7 +106,7 @@ function asStringArray(value: unknown): string[] | null {
   return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : null;
 }
 
-function toCatalogModelItem(row: Record<string, unknown>): CatalogModelItem | null {
+function toCatalogModelItem(row: Record<string, unknown>): SlotCatalogModel | null {
   if (typeof row.id !== 'string' || typeof row.name !== 'string') return null;
   const providerRaw = row.provider && typeof row.provider === 'object' ? (row.provider as Record<string, unknown>) : null;
   return {
@@ -94,13 +116,35 @@ function toCatalogModelItem(row: Record<string, unknown>): CatalogModelItem | nu
     inputModalities: asStringArray(row.inputModalities),
     outputModalities: asStringArray(row.outputModalities),
     pipelineTag: asOptionalString(row.pipelineTag),
-    provider: providerRaw ? { name: asOptionalString(providerRaw.name) } : null,
+    provider: providerRaw
+      ? {
+          id: asOptionalString(providerRaw.id),
+          name: asOptionalString(providerRaw.name),
+          billingMode: asOptionalString(providerRaw.billingMode),
+        }
+      : null,
   };
 }
 
-function normalizeCatalogModels(rows: readonly Record<string, unknown>[] | undefined): CatalogModelItem[] {
+function normalizeCatalogModels(rows: readonly Record<string, unknown>[] | undefined): SlotCatalogModel[] {
   if (!Array.isArray(rows)) return [];
-  return rows.map(toCatalogModelItem).filter((item): item is CatalogModelItem => item !== null);
+  return rows.map(toCatalogModelItem).filter((item): item is SlotCatalogModel => item !== null);
+}
+
+function normalizeProviders(rows: readonly Record<string, unknown>[] | undefined): SlotProviderInfo[] {
+  if (!Array.isArray(rows)) return [];
+  const items: SlotProviderInfo[] = [];
+  for (const row of rows) {
+    if (typeof row.id !== 'string' || typeof row.name !== 'string') continue;
+    items.push({
+      id: row.id,
+      name: row.name,
+      baseUrl: asOptionalString(row.baseUrl),
+      billingMode: asOptionalString(row.billingMode),
+      hasApiKey: typeof row.hasApiKey === 'boolean' ? row.hasApiKey : undefined,
+    });
+  }
+  return items;
 }
 
 function normalizeMcpServers(rows: readonly Record<string, unknown>[] | undefined): McpServerOption[] {
@@ -115,11 +159,6 @@ function normalizeMcpServers(rows: readonly Record<string, unknown>[] | undefine
     });
   }
   return items;
-}
-
-function formatModelLabel(model: CatalogModelItem): string {
-  const providerName = model.provider?.name?.trim();
-  return providerName ? `${model.name} (${providerName})` : model.name;
 }
 
 function TopologyPreviewCard({
@@ -137,42 +176,16 @@ function TopologyPreviewCard({
 
   const preflightByPiece = new Map((topology.preflight ?? []).map((entry) => [entry.piece, entry]));
 
-  const capabilities: readonly {
-    readonly id: string;
-    readonly label: string;
-    readonly active: boolean;
-  }[] = [
-    {
-      id: 'freeText',
-      label: uiText('handoff.topology.cap.freeText'),
-      active: topology.supportsFreeTextGeneration,
-    },
-    {
-      id: 'vision',
-      label: uiText('handoff.topology.cap.vision'),
-      active: topology.supportsVisualGrounding,
-    },
-    {
-      id: 'live',
-      label: uiText('handoff.topology.cap.live'),
-      active: topology.supportsLiveStreaming,
-    },
-    {
-      id: 'voice',
-      label: uiText('handoff.topology.cap.voice'),
-      active: topology.supportsVoiceInput || topology.supportsVoiceOutput,
-    },
-  ];
-
   return (
     <div className={styles.topologyCard} data-ready={String(topology.ready)} data-testid="handoff-topology-card">
-      <Inline justify="between" align="center" gap={8} wrap>
-        <Inline gap={8} wrap>
+      <div className={styles.topologyHeader}>
+        <div className={styles.topologyTitleGroup}>
+          <span className={styles.statusDot} data-tone={topology.ready ? 'ready' : 'warn'} aria-hidden="true" />
           <Text size={13} weight={600}>
             {topology.label}
           </Text>
-          <Chip tone={topology.ready ? 'ok' : 'run'}>{topology.ready ? uiText('handoff.topology.ready') : uiText('handoff.topology.needsSetup')}</Chip>
-        </Inline>
+          <span className={styles.statusMeta}>{topology.ready ? uiText('handoff.topology.ready') : uiText('handoff.topology.needsSetup')}</span>
+        </div>
         <Inline gap={6}>
           {onRefresh ? (
             <Button size="sm" variant="ghost" disabled={isRefreshing} onClick={onRefresh}>
@@ -180,43 +193,35 @@ function TopologyPreviewCard({
             </Button>
           ) : null}
           <Button size="sm" variant="ghost" onClick={onOpenModels}>
-            <Icon name="Settings" size="sm" /> {uiText('handoff.settings.openModelsDefaults')}
+            <Icon name="Model" size="sm" /> {uiText('handoff.slotAction.openModels')}
           </Button>
         </Inline>
-      </Inline>
+      </div>
 
       <Text size={12} tone="secondary">
         {topology.description}
       </Text>
 
-      <Inline gap={6} wrap>
-        <Text size={11} weight={600} tone="secondary">
+      <div className={styles.activePieceList}>
+        <Text size={11} weight={600} tone="muted">
           {uiText('handoff.topology.activePieces')}:
         </Text>
         {topology.activePieces.length > 0 ? (
           topology.activePieces.map((piece) => {
             const check = preflightByPiece.get(piece);
-            const suffix =
+            const detail =
               check?.modelLabel && check.latencyMs > 0 ? ` · ${check.modelLabel} (${check.latencyMs}ms)` : check?.modelLabel ? ` · ${check.modelLabel}` : '';
             return (
-              <Chip key={piece} tone="accent">
+              <span key={piece} className={styles.pieceSummary}>
                 {getPieceLabel(piece)}
-                {suffix}
-              </Chip>
+                {detail}
+              </span>
             );
           })
         ) : (
-          <Chip tone="default">{uiText('handoff.topology.noneActive')}</Chip>
+          <span className={styles.pieceSummary}>{uiText('handoff.topology.noneActive')}</span>
         )}
-      </Inline>
-
-      <Inline gap={6} wrap>
-        {capabilities.map((cap) => (
-          <Chip key={cap.id} tone={cap.active ? 'info' : 'default'}>
-            {cap.label}
-          </Chip>
-        ))}
-      </Inline>
+      </div>
 
       {topology.warnings.length > 0 ? (
         <ul className={styles.warningList}>
@@ -232,18 +237,173 @@ function TopologyPreviewCard({
   );
 }
 
+function SlotDiagnosticRow({
+  resolved,
+  isTesting,
+  onOpenModels,
+  onTest,
+  onClear,
+}: {
+  resolved: ResolvedHandoffSlot;
+  isTesting: boolean;
+  onOpenModels: () => void;
+  onTest: () => void;
+  onClear: () => void;
+}) {
+  const hasError = resolved.status === 'error' || resolved.status === 'unavailable';
+  const errorText = resolved.status === 'unavailable' ? (resolved.errorReason ?? uiText('handoff.slotStatus.unavailable')) : resolved.errorReason;
+
+  if (hasError) {
+    return (
+      <div className={styles.slotFeedback} data-tone="error" data-testid={`handoff-slot-status-${resolved.piece}`}>
+        <span className={styles.slotFeedbackText}>{errorText}</span>
+        <div className={styles.slotActions}>
+          <button type="button" className={styles.slotActionBtn} onClick={onOpenModels}>
+            {uiText('handoff.slotAction.openModels')}
+          </button>
+          <button type="button" className={styles.slotActionBtn} disabled={isTesting} onClick={onTest}>
+            {uiText('handoff.slotAction.test')}
+          </button>
+          {resolved.canClear ? (
+            <button type="button" className={styles.slotActionBtn} onClick={onClear}>
+              {uiText('handoff.slotAction.clear')}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  if (resolved.status === 'ready' || resolved.status === 'configured') {
+    const readyMeta =
+      resolved.status === 'ready'
+        ? resolved.latencyMs
+          ? `${uiText('handoff.slotStatus.ready')} · ${resolved.latencyMs}ms`
+          : uiText('handoff.slotStatus.ready')
+        : null;
+    return (
+      <div className={styles.slotFeedback} data-tone="ok" data-testid={`handoff-slot-status-${resolved.piece}`}>
+        <span className={styles.slotFeedbackText}>{readyMeta ?? ''}</span>
+        <div className={styles.slotActions}>
+          <button type="button" className={styles.slotActionBtn} disabled={isTesting} onClick={onTest}>
+            {uiText('handoff.slotAction.test')}
+          </button>
+          {resolved.canClear ? (
+            <button type="button" className={styles.slotActionBtn} onClick={onClear}>
+              {uiText('handoff.slotAction.clear')}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  if (resolved.status === 'unconfigured') {
+    return (
+      <div className={styles.slotFeedback} data-tone="muted" data-testid={`handoff-slot-status-${resolved.piece}`}>
+        <span className={styles.slotFeedbackText}>{uiText('handoff.slotOrigin.unconfigured')}</span>
+        <div className={styles.slotActions}>
+          <button type="button" className={styles.slotActionBtn} onClick={onOpenModels}>
+            {uiText('handoff.slotAction.openModels')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+}
+
+function ModelSlotCard({
+  piece,
+  resolved,
+  eligible,
+  isTesting,
+  onSlotChange,
+  onOpenModels,
+  onTest,
+}: {
+  piece: Exclude<HandoffPieceId, 'voiceStt'>;
+  resolved: ResolvedHandoffSlot;
+  eligible: readonly SlotCatalogModel[];
+  isTesting: boolean;
+  onSlotChange: (piece: HandoffPieceId, value: string) => void;
+  onOpenModels: () => void;
+  onTest: () => void;
+}) {
+  const selectId = useId();
+  const label = getPieceLabel(piece);
+  const originMeta = formatSlotOriginMeta(resolved);
+  const needsMissingOption = resolved.status === 'unavailable' && resolved.selectValue !== '' && !eligible.some((model) => model.id === resolved.selectValue);
+  const needsResolvedOption = resolved.selectedModel !== null && !eligible.some((model) => model.id === resolved.selectedModel?.id);
+  const emptyOptionLabel = resolved.runtimeModelLabel && resolved.selectValue === '' ? resolved.runtimeModelLabel : uiText('handoff.slotOption.unconfigured');
+
+  return (
+    <div className={styles.slotCard} data-status={resolved.status} data-testid={`handoff-slot-card-${piece}`}>
+      <div className={styles.slotHeader}>
+        <label htmlFor={selectId} className={styles.slotLabel}>
+          {label}
+        </label>
+        <span className={styles.slotOrigin} data-testid={`handoff-slot-origin-${piece}`}>
+          {originMeta}
+        </span>
+      </div>
+
+      <FormSelect
+        id={selectId}
+        aria-label={label}
+        value={resolved.selectValue}
+        data-slot-select={piece}
+        onChange={(event) => onSlotChange(piece, event.target.value || 'disabled')}
+      >
+        {resolved.selectValue === '' ? <option value="">{emptyOptionLabel}</option> : null}
+        <option value="disabled">{uiText('handoff.slotOption.disabled')}</option>
+        {needsMissingOption ? <option value={resolved.selectValue}>{`${uiText('handoff.slotStatus.unavailable')} (${resolved.selectValue})`}</option> : null}
+        {needsResolvedOption && resolved.selectedModel ? (
+          <option value={resolved.selectedModel.id}>{formatExplicitModelLabel(resolved.selectedModel)}</option>
+        ) : null}
+        {eligible.map((model) => (
+          <option key={model.id} value={model.id}>
+            {formatExplicitModelLabel(model)}
+          </option>
+        ))}
+      </FormSelect>
+
+      <SlotDiagnosticRow
+        resolved={resolved}
+        isTesting={isTesting}
+        onOpenModels={onOpenModels}
+        onTest={onTest}
+        onClear={() => onSlotChange(piece, 'disabled')}
+      />
+    </div>
+  );
+}
+
 function ComposableSlotsSection({
   slots,
+  globalSlots,
   models,
+  providers,
+  preflight,
+  isTesting,
   onSlotChange,
+  onOpenModels,
+  onTest,
 }: {
   slots: HandoffConfig['slots'];
-  models: readonly CatalogModelItem[];
+  globalSlots: GlobalCapabilitySlotsSnapshot | undefined;
+  models: readonly SlotCatalogModel[];
+  providers: readonly SlotProviderInfo[];
+  preflight: readonly HandoffPiecePreflightStatus[] | undefined;
+  isTesting: boolean;
   onSlotChange: (piece: HandoffPieceId, value: string) => void;
+  onOpenModels: () => void;
+  onTest: () => void;
 }) {
   const modelsByPiece = useMemo(() => {
-    const map = new Map<HandoffPieceId, CatalogModelItem[]>();
-    for (const spec of PIECE_CAPABILITY_ORDER) {
+    const map = new Map<HandoffPieceId, SlotCatalogModel[]>();
+    for (const spec of HANDOFF_SLOT_SPECS) {
       map.set(
         spec.key,
         models.filter((model) => modelHasCapability(model, spec.capability)),
@@ -252,41 +412,40 @@ function ComposableSlotsSection({
     return map;
   }, [models]);
 
+  const preflightByPiece = useMemo(() => new Map((preflight ?? []).map((entry) => [entry.piece, entry])), [preflight]);
+
   return (
     <div className={styles.section}>
-      <Text as="h4" size={13} weight={600}>
-        {uiText('handoff.pieces.title')}
-      </Text>
+      <Inline justify="between" align="center" gap={8} wrap>
+        <Text as="h4" size={13} weight={600}>
+          {uiText('handoff.pieces.title')}
+        </Text>
+        <Button size="sm" variant="ghost" onClick={onOpenModels}>
+          <Icon name="Model" size="sm" /> {uiText('handoff.slotAction.openModels')}
+        </Button>
+      </Inline>
 
       <div className={styles.slotGrid}>
-        {PIECE_CAPABILITY_ORDER.map(({ key }) => {
-          const currentValue = slots[key] ?? 'default';
-          const eligible = modelsByPiece.get(key) ?? [];
-          const hasCustomMissing = currentValue !== 'default' && currentValue !== 'disabled' && !eligible.some((model) => model.id === currentValue);
-
+        {HANDOFF_SLOT_SPECS.map(({ key }) => {
+          const resolved = resolveHandoffSlotState({
+            piece: key,
+            rawBinding: slots[key],
+            globalSlots,
+            models,
+            providers,
+            preflight: preflightByPiece.get(key),
+          });
           return (
-            <FormSelect
+            <ModelSlotCard
               key={key}
-              label={getPieceLabel(key)}
-              value={currentValue}
-              data-slot-select={key}
-              onChange={(event) => onSlotChange(key, event.target.value)}
-            >
-              <option value="default">{uiText('handoff.slotOption.default')}</option>
-              <option value="disabled">{uiText('handoff.slotOption.disabled')}</option>
-              {hasCustomMissing ? (
-                <option value={currentValue}>
-                  {uiText('handoff.slotOption.currentCustom', {
-                    modelId: currentValue,
-                  })}
-                </option>
-              ) : null}
-              {eligible.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {formatModelLabel(model)}
-                </option>
-              ))}
-            </FormSelect>
+              piece={key}
+              resolved={resolved}
+              eligible={modelsByPiece.get(key) ?? []}
+              isTesting={isTesting}
+              onSlotChange={onSlotChange}
+              onOpenModels={onOpenModels}
+              onTest={onTest}
+            />
           );
         })}
       </div>
@@ -297,22 +456,23 @@ function ComposableSlotsSection({
 function ProbeSuccessContent({ result }: { result: DesktopProbeResult }) {
   return (
     <>
-      <Inline gap={8} wrap>
-        <Chip tone="ok">
+      <div className={styles.probeLine}>
+        <span className={styles.statusDot} data-tone="ready" aria-hidden="true" />
+        <Text size={12} weight={600}>
           {uiText('handoff.mcp.probeOk', {
             mode: result.mode,
             appCount: result.appCount,
             toolCount: result.tools.length,
           })}
-        </Chip>
-        {result.pid != null ? <Chip tone="default">{uiText('handoff.mcp.probePid', { pid: result.pid })}</Chip> : null}
-      </Inline>
+        </Text>
+        {result.pid != null ? <span className={styles.statusMeta}>{uiText('handoff.mcp.probePid', { pid: result.pid })}</span> : null}
+      </div>
       {result.tools.length > 0 ? (
         <div className={styles.toolList}>
           {result.tools.slice(0, 12).map((tool) => (
-            <Chip key={tool} tone="default" className={styles.mono}>
+            <code key={tool} className={styles.toolTag}>
               {tool}
-            </Chip>
+            </code>
           ))}
         </div>
       ) : null}
@@ -323,14 +483,17 @@ function ProbeSuccessContent({ result }: { result: DesktopProbeResult }) {
 function ProbeFailureContent({ resolvedError }: { resolvedError: string | undefined }) {
   return (
     <Stack gap={6}>
-      <Inline gap={8} wrap>
-        <Chip tone="err">{uiText('handoff.mcp.probeFailed')}</Chip>
+      <div className={styles.probeLine}>
+        <span className={styles.statusDot} data-tone="error" aria-hidden="true" />
+        <Text size={12} weight={600}>
+          {uiText('handoff.mcp.probeFailed')}
+        </Text>
         {resolvedError ? (
           <Text size={12} tone="secondary">
             {resolvedError}
           </Text>
         ) : null}
-      </Inline>
+      </div>
       <Text size={11} tone="secondary">
         {uiText('handoff.mcp.tccHint')}
       </Text>
@@ -428,7 +591,7 @@ function McpControlSection({
   );
 }
 
-function BehaviorAndSafetySection({ cfg, onPatch }: { cfg: HandoffConfig; onPatch: (patch: HandoffConfigPatch) => void }) {
+function BehaviorAndSafetySection({ cfg, onPatch, hotkeySlot }: { cfg: HandoffConfig; onPatch: (patch: HandoffConfigPatch) => void; hotkeySlot?: ReactNode }) {
   const [bundleDraft, setBundleDraft] = useState('');
   const bundleInputId = useId();
 
@@ -444,6 +607,8 @@ function BehaviorAndSafetySection({ cfg, onPatch }: { cfg: HandoffConfig; onPatc
       <Text as="h4" size={13} weight={600}>
         {uiText('handoff.behavior.title')}
       </Text>
+
+      {hotkeySlot}
 
       <Grid columns={3} gap={12}>
         <FormSelect
@@ -542,13 +707,15 @@ function BehaviorAndSafetySection({ cfg, onPatch }: { cfg: HandoffConfig; onPatc
   );
 }
 
-export function HandoffSettingsPanel() {
+export function HandoffSettingsPanel({ hotkeySlot }: { hotkeySlot?: ReactNode } = {}) {
   const navigate = useNavigate();
   const utils = trpc.useUtils();
 
   const configQuery = trpc.handoffRouter.getConfig.useQuery();
   const topologyQuery = trpc.handoffRouter.previewTopology.useQuery();
+  const globalSlotsQuery = trpc.ambientCaptureRouter?.getGlobalModelSlots?.useQuery?.();
   const modelsQuery = trpc.modelRouter.queryModels.useQuery();
+  const providersQuery = trpc.providerRouter?.queryProviders?.useQuery?.();
   const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery();
 
   const updateConfig = trpc.handoffRouter.updateConfig.useMutation({
@@ -566,6 +733,7 @@ export function HandoffSettingsPanel() {
 
   const cfg = configQuery.data;
   const models = normalizeCatalogModels(modelsQuery.data as readonly Record<string, unknown>[] | undefined);
+  const providers = normalizeProviders(providersQuery?.data as readonly Record<string, unknown>[] | undefined);
   const mcps = normalizeMcpServers(mcpsQuery.data as readonly Record<string, unknown>[] | undefined);
 
   const onPatch = (patch: HandoffConfigPatch) => {
@@ -576,6 +744,8 @@ export function HandoffSettingsPanel() {
     onPatch({ slots: { ...cfg.slots, [piece]: value } });
   };
 
+  const openModels = () => navigate(projectsHubPath('console', 'models'));
+  const retestTopology = () => void topologyQuery.refetch();
   const probeError = probeMutation.error instanceof Error ? probeMutation.error.message : null;
 
   return (
@@ -585,17 +755,26 @@ export function HandoffSettingsPanel() {
           <Text as="h3" size={14} weight={600}>
             {uiText('handoff.settings.title')}
           </Text>
-          <TopologyPreviewCard
-            topology={topologyQuery.data}
-            onOpenModels={() => navigate(projectsHubPath('console', 'models'))}
-            onRefresh={() => void topologyQuery.refetch()}
-            isRefreshing={topologyQuery.isFetching}
-          />
+          <TopologyPreviewCard topology={topologyQuery.data} onOpenModels={openModels} onRefresh={retestTopology} isRefreshing={topologyQuery.isFetching} />
         </Stack>
       </Panel>
 
       <Panel radius={12} elevated padding={16}>
-        <ComposableSlotsSection slots={cfg.slots} models={models} onSlotChange={onSlotChange} />
+        <ComposableSlotsSection
+          slots={cfg.slots}
+          globalSlots={globalSlotsQuery?.data}
+          models={models}
+          providers={providers}
+          preflight={topologyQuery.data?.preflight}
+          isTesting={Boolean(topologyQuery.isFetching)}
+          onSlotChange={onSlotChange}
+          onOpenModels={openModels}
+          onTest={retestTopology}
+        />
+      </Panel>
+
+      <Panel radius={12} elevated padding={16}>
+        <BehaviorAndSafetySection cfg={cfg} onPatch={onPatch} hotkeySlot={hotkeySlot} />
       </Panel>
 
       <Panel radius={12} elevated padding={16}>
@@ -608,10 +787,6 @@ export function HandoffSettingsPanel() {
           probeResult={(probeMutation.data as DesktopProbeResult | undefined) ?? null}
           probeError={probeError}
         />
-      </Panel>
-
-      <Panel radius={12} elevated padding={16}>
-        <BehaviorAndSafetySection cfg={cfg} onPatch={onPatch} />
       </Panel>
     </Stack>
   );

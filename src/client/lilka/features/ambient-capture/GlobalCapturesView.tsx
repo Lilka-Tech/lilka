@@ -703,7 +703,7 @@ export function GlobalCapturesView() {
       title={uiText('ambient.captures.title')}
       description={uiText('ambient.captures.description')}
       icon="Zap"
-      headerActions={<HeaderQuickActions onOpenSettings={() => navigate(personalSettingsPath('capture'))} />}
+      headerActions={<HeaderQuickActions onOpenSettings={() => navigate(personalSettingsPath('handoff'))} />}
     >
       <HandoffHeroSection liveState={liveState} topology={topologyQuery.data} />
       <ActiveNonHandoffBanner mode={liveState.mode} />

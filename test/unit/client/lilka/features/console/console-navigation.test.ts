@@ -50,17 +50,17 @@ describe('Console navigation v3 (Intelligence + Providers)', () => {
     expect(legacyConsolePath('tools')).toBe('/console/intelligence/tools');
     expect(legacyConsolePath('hooks')).toBe('/console/intelligence/hooks');
     expect(legacyConsolePath('ai')).toBe('/console/providers/models');
-    expect(legacyConsolePath('updates')).toBe('/projects?view=settings&section=updates');
-    expect(legacyConsolePath('appearance')).toBe('/projects?view=settings&section=appearance');
+    expect(legacyConsolePath('updates')).toBe('/projects?view=settings&section=execution');
+    expect(legacyConsolePath('appearance')).toBe('/projects?view=marketplace&category=theme');
     expect(legacyConsolePath('usage')).toBe('/projects?view=usage');
-    expect(legacyConsolePath('transcription')).toBe('/projects?view=settings&section=transcription');
+    expect(legacyConsolePath('transcription')).toBe('/projects?view=settings&section=handoff&tab=transcription');
     expect(legacyConsolePath('execution')).toBe('/projects?view=settings&section=execution');
     expect(retiredConsoleDestination('/console/intelligence/catalog')).toBe('/console/intelligence/overview');
     expect(retiredConsoleDestination('/console/capabilities/skills')).toBe('/console/intelligence/skills');
     expect(retiredConsoleDestination('/console/integrations/providers')).toBe('/console/providers/providers');
-    expect(retiredConsoleDestination('/console/system/updates')).toBe('/projects?view=settings&section=updates');
+    expect(retiredConsoleDestination('/console/system/updates')).toBe('/projects?view=settings&section=execution');
     expect(retiredConsoleDestination('/console/system/usage')).toBe('/projects?view=usage');
-    expect(retiredConsoleDestination('/console/system/transcription')).toBe('/projects?view=settings&section=transcription');
+    expect(retiredConsoleDestination('/console/system/transcription')).toBe('/projects?view=settings&section=handoff&tab=transcription');
     expect(retiredConsoleDestination('/console/system/execution')).toBe('/projects?view=settings&section=execution');
   });
 
