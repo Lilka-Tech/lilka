@@ -242,6 +242,7 @@ export class ConversationGenerationRunService {
     if (this.cleanupTimer) clearInterval(this.cleanupTimer);
     this.liveWindow.clear();
     for (const run of this.runs.values()) {
+      this.runSettlementBus?.markRunInactive(run.runId);
       run.latestAcpCommands = undefined;
       releaseClosedRunState(run);
     }
@@ -412,7 +413,10 @@ export class ConversationGenerationRunService {
   private createGenerativeRun(input: StartConversationGenerationInput, effectivePolicyHash?: string): ConversationGenerationRun {
     const run = createInMemoryRun(input.agentId, input.conversationId, 'generative', effectivePolicyHash);
     this.runs.set(run.runId, run);
-    if (input.conversationId) this.activeByConversationId.set(input.conversationId, run.runId);
+    if (input.conversationId) {
+      this.activeByConversationId.set(input.conversationId, run.runId);
+      this.runSettlementBus?.markRunActive(run.runId, input.conversationId);
+    }
     return run;
   }
 
@@ -469,6 +473,7 @@ export class ConversationGenerationRunService {
     this.runs.set(runId, run);
     this.closedSessions.set(runId, session);
     this.activeByConversationId.set(input.conversationId, runId);
+    this.runSettlementBus?.markRunActive(runId, input.conversationId);
     this.executeClosed(run, session);
     return this.toResponse(run);
   }
@@ -538,6 +543,7 @@ export class ConversationGenerationRunService {
     };
     this.runs.set(persisted.id, run);
     this.activeByConversationId.set(run.conversationId, persisted.id);
+    this.runSettlementBus?.markRunActive(persisted.id, run.conversationId);
     return run;
   }
 
@@ -1104,8 +1110,41 @@ export class ConversationGenerationRunService {
     const conversationId = chunk.conversationId as UUID;
     run.conversationId = conversationId;
     this.activeByConversationId.set(conversationId, run.runId);
+    this.runSettlementBus?.markRunActive(run.runId, conversationId);
     void this.runRepo.update(run.runId, { conversationId }).catch((error) => this.logger.error({ error }, 'Failed to persist conversation id for run'));
     this.resolveConversationWaiters(run);
+  }
+
+  private publishAttentionNeeded(run: ConversationGenerationRun, chunk: MessageStreamChunk): void {
+    if (!run.conversationId || !this.runSettlementBus) return;
+    if (chunk.type === 'closed-input-request') {
+      try {
+        this.runSettlementBus.publishAttention({
+          conversationId: run.conversationId,
+          runId: run.runId,
+          reason: 'approval',
+          requestId: chunk.requestId,
+        });
+      } catch (error) {
+        this.logger.warn(`error=runId="${run.runId}", attention publication failed: ${this.errorMessage(error)}`);
+      }
+      return;
+    }
+    if (chunk.type === 'acp-user-prompt') {
+      try {
+        const firstQuestion = chunk.questions?.[0];
+        this.runSettlementBus.publishAttention({
+          conversationId: run.conversationId,
+          runId: run.runId,
+          reason: chunk.method === 'elicitation/create' ? 'input' : 'question',
+          requestId: chunk.requestId ?? null,
+          title: chunk.title ?? null,
+          description: firstQuestion?.prompt ?? null,
+        });
+      } catch (error) {
+        this.logger.warn(`error=runId="${run.runId}", attention publication failed: ${this.errorMessage(error)}`);
+      }
+    }
   }
 
   private publishChunk(run: ConversationGenerationRun, chunk: MessageStreamChunk): void {
@@ -1113,6 +1152,9 @@ export class ConversationGenerationRunService {
       ...chunk,
       occurredAt: chunk.occurredAt ?? new Date().toISOString(),
     };
+    if (observed.type === 'acp-user-prompt' || observed.type === 'closed-input-request') {
+      this.publishAttentionNeeded(run, observed);
+    }
     // Ephemeral slash-command catalogs can exceed 32-64 KiB; keep them out of the
     // bounded live replay ring while still pushing the latest snapshot live.
     if (observed.type === 'acp-commands') {
@@ -1160,6 +1202,7 @@ export class ConversationGenerationRunService {
   }
 
   private deactivate(run: ConversationGenerationRun): void {
+    this.runSettlementBus?.markRunInactive(run.runId);
     if (run.conversationId && this.activeByConversationId.get(run.conversationId) === run.runId) {
       this.activeByConversationId.delete(run.conversationId);
     }

@@ -42,4 +42,39 @@ describe('NotificationRouter', () => {
     expect(markAllUseCase.execute).toHaveBeenCalled();
     expect(result).toEqual({ success: true });
   });
+
+  it('delegates markConversationAsRead, reportActiveContext, and queryProjectActivity', async () => {
+    const markConversationRead = { execute: mock(() => Promise.resolve()) };
+    const queryProjectActivity = {
+      execute: mock(() =>
+        Promise.resolve({
+          unreadTotal: 2,
+          projects: [{ projectId: 'proj-tw', runningConversations: 1, runningTasks: 0, unreadCount: 2 }],
+        }),
+      ),
+    };
+    const activeContext = { update: mock(() => undefined) };
+    const router = new NotificationRouter(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      markConversationRead as any,
+      queryProjectActivity as any,
+      activeContext as any,
+    );
+
+    expect(await router.markConversationAsRead({ conversationId: 'conv-1' })).toEqual({ success: true });
+    expect(markConversationRead.execute).toHaveBeenCalledWith('conv-1');
+
+    expect(await router.reportActiveContext({ projectId: 'proj-lilka', conversationId: 'conv-2', focused: true })).toEqual({ success: true });
+    expect(activeContext.update).toHaveBeenCalledWith({ projectId: 'proj-lilka', conversationId: 'conv-2', focused: true });
+
+    expect(await router.queryProjectActivity()).toEqual({
+      unreadTotal: 2,
+      projects: [{ projectId: 'proj-tw', runningConversations: 1, runningTasks: 0, unreadCount: 2 }],
+    });
+  });
 });

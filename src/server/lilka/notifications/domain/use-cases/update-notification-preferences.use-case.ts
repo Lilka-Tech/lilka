@@ -16,7 +16,16 @@ export class UpdateNotificationPreferencesUseCase {
     data: Partial<
       Pick<
         NotificationPreferencesEntity,
-        'taskCompleted' | 'taskFailed' | 'triggerFailed' | 'agentMessage' | 'improvementProposal' | 'autoApplyImprovementProposals' | 'agencyCompleted'
+        | 'taskCompleted'
+        | 'taskFailed'
+        | 'triggerFailed'
+        | 'agentMessage'
+        | 'conversationReply'
+        | 'needsAttention'
+        | 'improvementProposal'
+        | 'autoApplyImprovementProposals'
+        | 'agencyCompleted'
+        | 'agencyFailed'
       >
     >,
   ): Promise<NotificationPreferencesEntity> {

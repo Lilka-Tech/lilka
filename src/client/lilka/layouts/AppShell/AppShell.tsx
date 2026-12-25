@@ -17,6 +17,7 @@ import { BackgroundProvider } from '@/client/lilka/features/appearance/backgroun
 import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
 import { CommandPaletteProvider, DefaultCommandPaletteCommands } from '@/client/lilka/features/command-palette/CommandPaletteProvider';
 import { resolveConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
+import { NotificationContextSync } from '@/client/lilka/features/inbox/NotificationContextSync';
 import { RecordingNavigationGuard } from '@/client/lilka/features/projects/components/RecordingNavigationGuard';
 import { RecordingSetupModal } from '@/client/lilka/features/projects/components/RecordingSetupModal';
 import { GlobalRecordingProvider } from '@/client/lilka/features/projects/contexts/GlobalRecordingProvider';
@@ -26,7 +27,7 @@ import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppM
 import { AppStartupRedirect } from '@/client/lilka/layouts/AppShell/AppStartupRedirect';
 import { AutoUpdateNotice } from '@/client/lilka/layouts/AutoUpdateNotice/AutoUpdateNotice';
 import { getElectronAPI } from '@/client/lilka/lib/electron';
-import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
+import { OPEN_NOTIFICATIONS_POPOVER_EVENT, OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 import { routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
 
 // Lazy factories are shared with the prefetch utility so an eager prefetch
@@ -90,7 +91,6 @@ function resolveActiveMode(pathname: string, search: string): AppMode | null {
   if (segment === 'projects') {
     const view = new URLSearchParams(search).get('view');
     if (view === 'settings') return 'settings';
-    if (view === 'notifications') return 'inbox';
     if (view === 'marketplace') return 'marketplace';
     if (view === 'usage') return 'usage';
     if (view === 'console') return 'console';
@@ -98,6 +98,15 @@ function resolveActiveMode(pathname: string, search: string): AppMode | null {
   }
   const candidate = appModeFromPathSegment(segment);
   return candidate && isAppMode(candidate) ? candidate : null;
+}
+
+function LegacyNotificationsRedirect() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    navigate('/projects', { replace: true });
+    window.dispatchEvent(new CustomEvent(OPEN_NOTIFICATIONS_POPOVER_EVENT));
+  }, [navigate]);
+  return null;
 }
 
 function LegacySettingsRedirect() {
@@ -213,6 +222,7 @@ function AppShellRoutes() {
     <CommandPaletteProvider>
       <ToastProvider>
         <DefaultCommandPaletteCommands />
+        <NotificationContextSync />
         <AmbientNavigationBridge />
         <AppStartupRedirect />
         <ModeRouteSync />
@@ -305,6 +315,8 @@ function AppShellRoutes() {
               />
 
               {/* Legacy redirects — all work routes redirect to projects */}
+              <Route path="/inbox/*" element={<LegacyNotificationsRedirect />} />
+              <Route path="/notifications/*" element={<LegacyNotificationsRedirect />} />
               <Route path="/chat/*" element={<Navigate to="/projects" replace />} />
               <Route path="/code/*" element={<Navigate to="/projects" replace />} />
               <Route path="/cowork/*" element={<Navigate to="/projects" replace />} />

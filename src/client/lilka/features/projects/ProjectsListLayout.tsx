@@ -8,7 +8,7 @@ import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { resolveLilkaWebsiteUrl } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { GlobalCapturesView } from '@/client/lilka/features/ambient-capture/GlobalCapturesView';
@@ -16,8 +16,6 @@ import { ConsoleContent } from '@/client/lilka/features/console/ConsolePage';
 import { type ConsoleSectionId, resolveConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
 import { MarketView } from '@/client/lilka/features/console/views/MarketView/MarketView';
 import { HomePage } from '@/client/lilka/features/home/HomePage';
-import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
-import { InboxPanel } from '@/client/lilka/features/inbox/InboxPanel';
 import { SettingsContent } from '@/client/lilka/features/settings/SettingsPage';
 import {
   legacyVoiceSettingsPath,
@@ -33,6 +31,7 @@ import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
 import { HomeUpdateButton } from '@/client/lilka/layouts/AutoUpdateNotice/HomeUpdateButton';
 import { openExternalUrl } from '@/client/lilka/lib/electron';
+import { OPEN_NOTIFICATIONS_POPOVER_EVENT } from '@/client/lilka/lib/events';
 import { projectWorkspacePath, writeLastActiveProjectId } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { prefetchRouteChunk } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
@@ -47,13 +46,11 @@ function SidebarItem({
   label,
   onClick,
   active,
-  badge,
 }: {
   icon: 'FolderOpen' | 'Search' | 'Bell' | 'Market' | 'Box' | 'User' | 'Chat' | 'Settings' | 'Activity' | 'Web' | 'Mic' | 'Zap';
   label: string;
   onClick: () => void;
   active?: boolean;
-  badge?: boolean;
 }) {
   const [hovered, setHovered] = useState(false);
   return (
@@ -68,7 +65,6 @@ function SidebarItem({
     >
       <span className={styles.sidebarIconWrap}>
         <Icon name={icon} size="md" />
-        {badge ? <InboxBadge /> : null}
       </span>
       <span className="lk-projects-sidebar-label">{label}</span>
     </button>
@@ -93,13 +89,6 @@ function ProjectsSidebar({ view, onSelectView }: { view: ProjectsView; onSelectV
       <nav className={styles.sidebarNav} aria-label={uiText('components.projects.2ae76d')}>
         <SidebarItem icon="Chat" label={uiText('home.title')} onClick={() => onSelectView('home')} active={view === 'home'} />
         <SidebarItem icon="FolderOpen" label={uiText('components.projects.2ae76d')} onClick={() => onSelectView('projects')} active={view === 'projects'} />
-        <SidebarItem
-          icon="Bell"
-          label={uiText('inbox.notifications.e9c967')}
-          onClick={() => onSelectView('notifications')}
-          active={view === 'notifications'}
-          badge
-        />
         <SidebarItem icon="Market" label="Marketplace" onClick={() => onSelectView('marketplace')} active={view === 'marketplace'} />
         <SidebarItem icon="Activity" label={uiText('usage.nav.usage')} onClick={() => onSelectView('usage')} active={view === 'usage'} />
         <SidebarItem icon="Box" label="Console" onClick={() => onSelectView('console')} active={view === 'console'} />
@@ -126,7 +115,9 @@ export function ProjectsListLayout() {
   const [query, setQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const requestedView = parseProjectsHubView(searchParams.get('view'));
+  const rawViewParam = searchParams.get('view');
+  const legacyNotificationsRedirect = rawViewParam === 'notifications';
+  const requestedView = parseProjectsHubView(rawViewParam);
   const legacyVoicePath = requestedView === 'settings' ? legacyVoiceSettingsPath(searchParams.get('section')) : null;
   const legacyConsoleUpdatesRedirect = requestedView === 'console' && searchParams.get('section') === 'updates' ? personalSettingsPath('updates') : null;
   const view = requestedView;
@@ -137,9 +128,12 @@ export function ProjectsListLayout() {
   const marketplaceCategory = searchParams.get('category') ?? searchParams.get('section') ?? undefined;
 
   useEffect(() => {
-    if (legacyVoicePath) navigate(legacyVoicePath, { replace: true });
+    if (legacyNotificationsRedirect) {
+      navigate('/projects', { replace: true });
+      window.dispatchEvent(new CustomEvent(OPEN_NOTIFICATIONS_POPOVER_EVENT));
+    } else if (legacyVoicePath) navigate(legacyVoicePath, { replace: true });
     else if (legacyConsoleUpdatesRedirect) navigate(legacyConsoleUpdatesRedirect, { replace: true });
-  }, [legacyConsoleUpdatesRedirect, legacyVoicePath, navigate]);
+  }, [legacyConsoleUpdatesRedirect, legacyNotificationsRedirect, legacyVoicePath, navigate]);
 
   useEffect(() => {
     if (authLoading || !isAuthenticated || !isAuthEnabled || importStartedRef.current) return;
@@ -269,15 +263,13 @@ export function ProjectsListLayout() {
             ? uiText('home.title')
             : view === 'settings'
               ? uiText('chat.settings.cfe85a')
-              : view === 'notifications'
-                ? uiText('inbox.notifications.e9c967')
-                : view === 'usage'
-                  ? uiText('usage.nav.usage')
-                  : view === 'console'
-                    ? 'Console'
-                    : view === 'marketplace'
-                      ? 'Marketplace'
-                      : uiText('components.projects.2ae76d')
+              : view === 'usage'
+                ? uiText('usage.nav.usage')
+                : view === 'console'
+                  ? 'Console'
+                  : view === 'marketplace'
+                    ? 'Marketplace'
+                    : uiText('components.projects.2ae76d')
         }
         constrainWidth={false}
       >
@@ -289,10 +281,6 @@ export function ProjectsListLayout() {
               <HomePage />
             ) : view === 'captures' ? (
               <GlobalCapturesView />
-            ) : view === 'notifications' ? (
-              <Stack className={styles.navFill}>
-                <InboxPanel layout="page" />
-              </Stack>
             ) : view === 'usage' ? (
               <UsageView selectedProject={usageProjectParam} onSelectProject={selectUsageProject} />
             ) : view === 'console' ? (

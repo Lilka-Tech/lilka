@@ -30,7 +30,7 @@ export class AppShellPage {
   readonly titlebar: Locator;
   readonly homeNavButton: Locator;
   readonly projectsNavButton: Locator;
-  readonly notificationsNavButton: Locator;
+  readonly notificationsTriggerButton: Locator;
   readonly marketplaceNavButton: Locator;
   readonly usageNavButton: Locator;
   readonly consoleNavButton: Locator;
@@ -52,7 +52,7 @@ export class AppShellPage {
     this.titlebar = page.locator('.lk-electron-titlebar');
     this.homeNavButton = this.hubSidebar.getByRole('button', { name: /^(Lil K-agent|Home)$/i });
     this.projectsNavButton = this.hubSidebar.getByRole('button', { name: /^(Projects|Projetos)$/i });
-    this.notificationsNavButton = this.hubSidebar.getByRole('button', { name: /^(Notifications|Notificações)$/i });
+    this.notificationsTriggerButton = page.getByTestId('titlebar-notifications-trigger');
     this.marketplaceNavButton = this.hubSidebar.getByRole('button', { name: /^Marketplace$/i });
     this.usageNavButton = this.hubSidebar.getByRole('button', { name: /^(Usage and costs|Utilização e custos|Usage|Uso)$/i });
     this.consoleNavButton = this.hubSidebar.getByRole('button', { name: /^Console$/i });
@@ -118,11 +118,10 @@ export class AppShellPage {
     await expect(this.page.locator('[data-harness-shell]')).toBeVisible();
   }
 
-  async navigateHubViaSidebar(view: 'home' | 'projects' | 'notifications' | 'marketplace' | 'usage' | 'console' | 'settings'): Promise<void> {
+  async navigateHubViaSidebar(view: 'home' | 'projects' | 'marketplace' | 'usage' | 'console' | 'settings'): Promise<void> {
     const buttonByView: Record<typeof view, Locator> = {
       home: this.homeNavButton,
       projects: this.projectsNavButton,
-      notifications: this.notificationsNavButton,
       marketplace: this.marketplaceNavButton,
       usage: this.usageNavButton,
       console: this.consoleNavButton,

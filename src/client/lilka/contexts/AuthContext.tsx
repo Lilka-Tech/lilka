@@ -53,9 +53,12 @@ type LocalPreferenceSnapshot = {
     taskFailed: boolean;
     triggerFailed: boolean;
     agentMessage: boolean;
+    conversationReply?: boolean;
+    needsAttention?: boolean;
     improvementProposal: boolean;
     autoApplyImprovementProposals: boolean;
     agencyCompleted: boolean;
+    agencyFailed?: boolean;
   };
 };
 
@@ -474,9 +477,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 taskFailed: notifications.taskFailed,
                 triggerFailed: notifications.triggerFailed,
                 agentMessage: notifications.agentMessage,
+                conversationReply: notifications.conversationReply,
+                needsAttention: notifications.needsAttention,
                 improvementProposal: notifications.improvementProposal,
                 autoApplyImprovementProposals: notifications.autoApplyImprovementProposals,
                 agencyCompleted: notifications.agencyCompleted,
+                agencyFailed: notifications.agencyFailed,
               },
             }
           : {}),
@@ -570,9 +576,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                   taskFailed: notifications.taskFailed,
                   triggerFailed: notifications.triggerFailed,
                   agentMessage: notifications.agentMessage,
+                  conversationReply: notifications.conversationReply,
+                  needsAttention: notifications.needsAttention,
                   improvementProposal: notifications.improvementProposal,
                   autoApplyImprovementProposals: notifications.autoApplyImprovementProposals,
                   agencyCompleted: notifications.agencyCompleted,
+                  agencyFailed: notifications.agencyFailed,
                 },
               }
             : {}),

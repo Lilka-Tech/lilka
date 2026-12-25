@@ -8,13 +8,16 @@ import { type IconName } from '@/client/lilka/components/atoms/Icon';
 
 // O tipo de metadados corresponde ao tipo do servidor (snake_case).
 export const NOTIFICATION_TYPE_META = new Map<string, { icon: IconName; label: string }>([
+  ['conversation_reply', { icon: 'Chat', label: uiText('notifications.type.conversationReply') }],
+  ['needs_attention', { icon: 'TriangleAlert', label: uiText('notifications.type.needsAttention') }],
+  ['agent_message', { icon: 'Prompt', label: uiText('inbox.agent.message.e5adc9') }],
   ['task_completed', { icon: 'CircleCheck', label: uiText('inbox.task.completed.99cb53') }],
   ['task_failed', { icon: 'CircleX', label: uiText('components.task.failed.d1e46a') }],
+  ['agency_completed', { icon: 'Agency', label: uiText('inbox.agency.completed.1a7d81') }],
+  ['agency_failed', { icon: 'CircleX', label: uiText('notifications.type.agencyFailed') }],
   ['trigger_failed', { icon: 'TriangleAlert', label: uiText('components.trigger.failed.d8214a') }],
-  ['agent_message', { icon: 'Prompt', label: uiText('inbox.agent.message.e5adc9') }],
   ['improvement_proposal', { icon: 'Sparkles', label: uiText('components.improvement.proposal.27fd6a') }],
   ['improvement_awaiting_approval', { icon: 'Sparkles', label: uiText('inbox.improvement.awaiting.approval.54cb6e') }],
-  ['agency_completed', { icon: 'Agency', label: uiText('inbox.agency.completed.1a7d81') }],
   ['task_report_ready', { icon: 'File', label: uiText('inbox.report.ready.906fe4') }],
 ]);
 

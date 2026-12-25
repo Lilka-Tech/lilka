@@ -1,10 +1,14 @@
+import { Optional } from '@nestjs/common';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
+import { ActiveNotificationContextService } from '../../domain/services/active-notification-context.service';
 import { CountUnreadNotificationsUseCase } from '../../domain/use-cases/count-unread-notifications.use-case';
 import { GetNotificationPreferencesUseCase } from '../../domain/use-cases/get-notification-preferences.use-case';
 import { MarkAllNotificationsReadUseCase } from '../../domain/use-cases/mark-all-notifications-read.use-case';
+import { MarkConversationNotificationsReadUseCase } from '../../domain/use-cases/mark-conversation-notifications-read.use-case';
 import { MarkNotificationReadUseCase } from '../../domain/use-cases/mark-notification-read.use-case';
 import { QueryNotificationsUseCase } from '../../domain/use-cases/query-notifications.use-case';
+import { QueryProjectActivityUseCase } from '../../domain/use-cases/query-project-activity.use-case';
 import { UpdateNotificationPreferencesUseCase } from '../../domain/use-cases/update-notification-preferences.use-case';
 
 const QueryNotificationsInput = z.object({
@@ -13,6 +17,12 @@ const QueryNotificationsInput = z.object({
 });
 
 const MarkAsReadInput = z.object({ id: z.string() });
+const MarkConversationAsReadInput = z.object({ conversationId: z.string() });
+const ReportActiveContextInput = z.object({
+  projectId: z.string().nullable(),
+  conversationId: z.string().nullable(),
+  focused: z.boolean(),
+});
 
 const NotificationSchema = z.object({
   id: z.string(),
@@ -27,15 +37,30 @@ const NotificationSchema = z.object({
 const CountUnreadOutput = z.object({ count: z.number() });
 const SuccessOutput = z.object({ success: z.boolean() });
 
+const ProjectActivityOutput = z.object({
+  unreadTotal: z.number(),
+  projects: z.array(
+    z.object({
+      projectId: z.string(),
+      runningConversations: z.number(),
+      runningTasks: z.number(),
+      unreadCount: z.number(),
+    }),
+  ),
+});
+
 const PreferencesSchema = z.object({
   id: z.string(),
   taskCompleted: z.boolean(),
   taskFailed: z.boolean(),
   triggerFailed: z.boolean(),
   agentMessage: z.boolean(),
+  conversationReply: z.boolean(),
+  needsAttention: z.boolean(),
   improvementProposal: z.boolean(),
   autoApplyImprovementProposals: z.boolean(),
   agencyCompleted: z.boolean(),
+  agencyFailed: z.boolean(),
 });
 
 const UpdatePreferencesInput = z.object({
@@ -43,9 +68,12 @@ const UpdatePreferencesInput = z.object({
   taskFailed: z.boolean().optional(),
   triggerFailed: z.boolean().optional(),
   agentMessage: z.boolean().optional(),
+  conversationReply: z.boolean().optional(),
+  needsAttention: z.boolean().optional(),
   improvementProposal: z.boolean().optional(),
   autoApplyImprovementProposals: z.boolean().optional(),
   agencyCompleted: z.boolean().optional(),
+  agencyFailed: z.boolean().optional(),
 });
 
 @Router()
@@ -57,6 +85,9 @@ export class NotificationRouter {
     private readonly markAllReadUseCase: MarkAllNotificationsReadUseCase,
     private readonly getPreferencesUseCase: GetNotificationPreferencesUseCase,
     private readonly updatePreferencesUseCase: UpdateNotificationPreferencesUseCase,
+    @Optional() private readonly markConversationReadUseCase?: MarkConversationNotificationsReadUseCase,
+    @Optional() private readonly queryProjectActivityUseCase?: QueryProjectActivityUseCase,
+    @Optional() private readonly activeContextService?: ActiveNotificationContextService,
   ) {}
 
   @Query({ input: QueryNotificationsInput, output: z.array(NotificationSchema) })
@@ -70,9 +101,27 @@ export class NotificationRouter {
     return { count };
   }
 
+  @Query({ output: ProjectActivityOutput })
+  async queryProjectActivity() {
+    if (!this.queryProjectActivityUseCase) return { unreadTotal: 0, projects: [] };
+    return this.queryProjectActivityUseCase.execute();
+  }
+
   @Mutation({ input: MarkAsReadInput, output: SuccessOutput })
   async markAsRead(@Input() input: z.infer<typeof MarkAsReadInput>) {
     await this.markAsReadUseCase.execute(input.id);
+    return { success: true };
+  }
+
+  @Mutation({ input: MarkConversationAsReadInput, output: SuccessOutput })
+  async markConversationAsRead(@Input() input: z.infer<typeof MarkConversationAsReadInput>) {
+    await this.markConversationReadUseCase?.execute(input.conversationId);
+    return { success: true };
+  }
+
+  @Mutation({ input: ReportActiveContextInput, output: SuccessOutput })
+  async reportActiveContext(@Input() input: z.infer<typeof ReportActiveContextInput>) {
+    this.activeContextService?.update(input);
     return { success: true };
   }
 

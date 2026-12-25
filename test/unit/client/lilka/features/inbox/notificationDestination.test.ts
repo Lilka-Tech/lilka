@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { resolveAgencyNotificationDestination } from '@/client/lilka/features/inbox/notificationDestination';
+import { resolveAgencyNotificationDestination, resolveConversationNotificationDestination } from '@/client/lilka/features/inbox/notificationDestination';
 
 function lookup() {
   return {
@@ -58,5 +58,21 @@ describe('agency notification destination', () => {
   });
   it('opens the project list when the agency cannot be resolved', async () => {
     expect(await resolveAgencyNotificationDestination({ taskId: 'missing' }, lookup())).toBe('/projects');
+  });
+});
+
+describe('conversation notification destination', () => {
+  it('routes project conversation notifications directly to the project work conversation', () => {
+    expect(resolveConversationNotificationDestination({ projectId: 'proj-tw', conversationId: 'conv-123' })).toBe(
+      '/projects/proj-tw/work?conversation=conv-123',
+    );
+  });
+
+  it('routes global home conversation notifications to Home with the conversation query param', () => {
+    expect(resolveConversationNotificationDestination({ conversationId: 'conv-home' })).toBe('/projects?view=home&conversation=conv-home');
+  });
+
+  it('falls back to projects when neither project nor conversation is present', () => {
+    expect(resolveConversationNotificationDestination(null)).toBe('/projects');
   });
 });

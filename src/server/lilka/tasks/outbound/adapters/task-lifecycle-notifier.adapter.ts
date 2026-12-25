@@ -35,9 +35,13 @@ export class TaskLifecycleNotifierAdapter implements TaskLifecycleNotifierContra
     this.logger.debug(`completed`);
   }
 
-  async notifyFailed(taskId: string, _agencyId: string | null): Promise<void> {
+  async notifyFailed(taskId: string, agencyId: string | null): Promise<void> {
     this.logger.info(`Task ${taskId} failed, creating notification`);
-    await this.createTaskFailedNotification(taskId);
+    if (agencyId) {
+      await this.createAgencyFailedNotification(taskId);
+    } else {
+      await this.createTaskFailedNotification(taskId);
+    }
   }
 
   async notifyUpdated(task: TaskEntity): Promise<void> {
@@ -88,6 +92,30 @@ export class TaskLifecycleNotifierAdapter implements TaskLifecycleNotifierContra
       });
     } catch (err) {
       this.logger.warn(`Failed to create agency completion notification for task ${taskId}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  private async createAgencyFailedNotification(taskId: string): Promise<void> {
+    if (!this.createNotificationUseCase) return;
+
+    try {
+      const task = this.taskRepository ? await this.taskRepository.findById(taskId) : null;
+      const agencyName = task?.agency?.name ?? 'Line';
+      const outputSummary = task?.triggerExecution?.curation ? null : task?.output ? truncateText(task.output, OUTPUT_SUMMARY_MAX_LEN) : null;
+
+      await this.createNotificationUseCase.execute({
+        type: NotificationType.AGENCY_FAILED,
+        title: `${agencyName} falhou`,
+        description: outputSummary,
+        metadata: {
+          taskId,
+          agencyId: task?.agencyId ?? null,
+          agencyName,
+          projectId: task?.projectId ?? task?.agency?.projectId ?? null,
+        },
+      });
+    } catch (err) {
+      this.logger.warn(`Failed to create agency failed notification for task ${taskId}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 

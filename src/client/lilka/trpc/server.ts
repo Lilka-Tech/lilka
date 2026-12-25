@@ -2041,8 +2041,33 @@ const appRouter = t.router({
     countUnread: publicProcedure
       .output(z.object({ count: z.number() }))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryProjectActivity: publicProcedure
+      .output(z.object({
+  unreadTotal: z.number(),
+  projects: z.array(
+    z.object({
+      projectId: z.string(),
+      runningConversations: z.number(),
+      runningTasks: z.number(),
+      unreadCount: z.number(),
+    }),
+  ),
+}))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     markAsRead: publicProcedure
       .input(z.object({ id: z.string() }))
+      .output(z.object({ success: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    markConversationAsRead: publicProcedure
+      .input(z.object({ conversationId: z.string() }))
+      .output(z.object({ success: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    reportActiveContext: publicProcedure
+      .input(z.object({
+  projectId: z.string().nullable(),
+  conversationId: z.string().nullable(),
+  focused: z.boolean(),
+}))
       .output(z.object({ success: z.boolean() }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     markAllAsRead: publicProcedure
@@ -2055,9 +2080,12 @@ const appRouter = t.router({
   taskFailed: z.boolean(),
   triggerFailed: z.boolean(),
   agentMessage: z.boolean(),
+  conversationReply: z.boolean(),
+  needsAttention: z.boolean(),
   improvementProposal: z.boolean(),
   autoApplyImprovementProposals: z.boolean(),
   agencyCompleted: z.boolean(),
+  agencyFailed: z.boolean(),
 }))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updatePreferences: publicProcedure
@@ -2066,9 +2094,12 @@ const appRouter = t.router({
   taskFailed: z.boolean().optional(),
   triggerFailed: z.boolean().optional(),
   agentMessage: z.boolean().optional(),
+  conversationReply: z.boolean().optional(),
+  needsAttention: z.boolean().optional(),
   improvementProposal: z.boolean().optional(),
   autoApplyImprovementProposals: z.boolean().optional(),
   agencyCompleted: z.boolean().optional(),
+  agencyFailed: z.boolean().optional(),
 }))
       .output(z.object({
   id: z.string(),
@@ -2076,9 +2107,12 @@ const appRouter = t.router({
   taskFailed: z.boolean(),
   triggerFailed: z.boolean(),
   agentMessage: z.boolean(),
+  conversationReply: z.boolean(),
+  needsAttention: z.boolean(),
   improvementProposal: z.boolean(),
   autoApplyImprovementProposals: z.boolean(),
   agencyCompleted: z.boolean(),
+  agencyFailed: z.boolean(),
 }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
