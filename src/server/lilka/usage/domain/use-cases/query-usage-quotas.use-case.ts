@@ -125,7 +125,7 @@ export type EvaluateDatasetQuotasOptions = {
   range?: UsageDateRangePreset;
   from?: string | null;
   to?: string | null;
-  scope?: 'all' | 'project' | 'unassigned';
+  scope?: 'all' | 'lilka' | 'other' | 'project' | 'unassigned';
   selectedProjectId?: string | null;
   secondaryFilters?: UsageSecondaryFilterCriteria | null;
   scopedRecords?: readonly UnifiedUsageRecord[];
@@ -300,10 +300,12 @@ function resolveBillingMonthDays(options: EvaluateDatasetQuotasOptions, tz: stri
 
 function filterRecordsByScope(
   records: readonly UnifiedUsageRecord[],
-  scope: 'all' | 'project' | 'unassigned',
+  scope: 'all' | 'lilka' | 'other' | 'project' | 'unassigned',
   selectedProjectId: string | null,
 ): UnifiedUsageRecord[] {
   if (scope === 'all') return [...records];
+  if (scope === 'lilka') return records.filter((rec) => rec.origin === 'lilka' || rec.projectKind === 'lilka');
+  if (scope === 'other') return records.filter((rec) => rec.origin !== 'lilka' && rec.projectKind !== 'lilka');
   if (scope === 'unassigned') return records.filter((rec) => rec.projectId === null);
   return selectedProjectId ? records.filter((rec) => rec.projectId === selectedProjectId) : [];
 }
@@ -621,7 +623,7 @@ export class QueryUsageQuotasUseCase {
     subscriptions: readonly UsageSubscriptionEntity[];
     rangeDays: number;
     billingMonthDays: number;
-    scope: 'all' | 'project' | 'unassigned';
+    scope: 'all' | 'lilka' | 'other' | 'project' | 'unassigned';
     secondaryFilters: UsageSecondaryFilterCriteria | null;
   }): PeriodSavingsSummary {
     const usageBySubId = new Map<string, number>();
@@ -701,7 +703,7 @@ export class QueryUsageQuotasUseCase {
 
 function resolveEvaluationScope(options: EvaluateDatasetQuotasOptions): {
   selectedProjectId: string | null;
-  effectiveScope: 'all' | 'project' | 'unassigned';
+  effectiveScope: 'all' | 'lilka' | 'other' | 'project' | 'unassigned';
 } {
   const selectedProjectId = options.selectedProjectId ?? null;
   const effectiveScope = options.scope ?? (selectedProjectId ? 'project' : 'all');
@@ -890,7 +892,7 @@ function resolveScopedSubscriptions(params: {
   subscriptions: readonly UsageSubscriptionEntity[];
   scopedUsageBySubId: ReadonlyMap<string, number>;
   periodAllRecords: readonly UnifiedUsageRecord[];
-  scope: 'all' | 'project' | 'unassigned';
+  scope: 'all' | 'lilka' | 'other' | 'project' | 'unassigned';
   secondaryFilters: UsageSecondaryFilterCriteria | null;
 }): {
   filteredSubscriptions: UsageSubscriptionEntity[];

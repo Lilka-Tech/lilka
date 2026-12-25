@@ -9,7 +9,7 @@ export const ExternalUsageSourceSchema = z.enum(['claude', 'cursor', 'kiro', 'an
 export const LiveQuotaProviderSchema = z.enum(LIVE_QUOTA_PROVIDERS);
 export const UsageDateRangeSchema = z.enum(['today', '7d', '30d', '90d', 'month', 'all']);
 export const UsageGranularitySchema = z.enum(['daily', 'weekly', 'monthly']);
-export const UsageDashboardScopeSchema = z.enum(['all', 'project', 'unassigned']);
+export const UsageDashboardScopeSchema = z.enum(['all', 'lilka', 'other', 'project', 'unassigned']);
 
 export const UsageSubscriptionPlanTierSchema = z.enum(['subscription', 'enterprise', 'metered', 'free']);
 export const UsageSubscriptionBillingPeriodSchema = z.enum(['monthly', 'annual']);

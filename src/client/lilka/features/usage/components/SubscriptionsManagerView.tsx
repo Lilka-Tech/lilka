@@ -1,6 +1,5 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
@@ -11,32 +10,61 @@ import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { isActiveSubscriptionPlan } from '../hooks/useUsageDashboardState';
 import {
-  billingCategoryChipTone,
   billingCategoryLabel,
   formatQuotaMetricValue,
+  formatRelativeAge,
+  formatResetCountdown,
   formatUsd,
   sourceDisplayName,
+  type UsageConfiguredQuotaCard,
+  type UsageDashboardData,
+  type UsageLiveQuotaCard,
   type UsageSubscriptionItem,
   type UsageSubscriptionPresetItem,
   type UsageSubscriptionSuggestionItem,
 } from '../usageFormatters';
 import styles from './UsageModals.module.css';
 
+type SubscriptionSavingsRow = UsageDashboardData['savings']['bySubscription'][number];
+
 export interface SubscriptionsManagerViewProps {
+  liveQuotas?: UsageLiveQuotaCard[];
+  configuredQuotas?: UsageConfiguredQuotaCard[];
+  savingsBySubscription?: SubscriptionSavingsRow[];
   onCreateNew: (presetId?: string | null, suggestion?: UsageSubscriptionSuggestionItem | null) => void;
   onEdit: (subscription: UsageSubscriptionItem) => void;
+  onOpenAliases?: () => void;
   onChanged?: () => void;
+}
+
+interface QuotaBarItem {
+  id: string;
+  label: string;
+  usedPercent: number;
+  usedValue: number | null;
+  limitValue: number | null;
+  unit: string | null;
+  resetsAt: string | null;
+  alertThresholdPct: number;
+}
+
+interface ActiveSubscriptionCardModel {
+  key: string;
+  subscription: UsageSubscriptionItem | null;
+  title: string;
+  subtitle: string;
+  tierLabel: string;
+  status: 'ok' | 'warn' | 'exceeded' | 'stale' | 'rate_limited' | 'unavailable';
+  windows: QuotaBarItem[];
+  errorDetail: string | null;
+  fetchedAtMs: number | null;
+  savings: SubscriptionSavingsRow | null;
 }
 
 const EXTERNAL_COLLECTOR_SOURCES = ['claude', 'cursor', 'kiro', 'antigravity', 'codex', 'opencode', 'kilo', 'gemini-cli', 'zed', 'free-auto'] as const;
 const LIVE_QUOTA_PROBES = ['openrouter', 'antigravity', 'cursor', 'kiro', 'http-ratelimit'] as const;
-
-const PRESET_CATEGORIES: readonly { key: UsageSubscriptionPresetItem['category']; labelKey: string }[] = [
-  { key: 'enterprise', labelKey: 'usage.subs.presetGroupEnterprise' },
-  { key: 'personal_subscription', labelKey: 'usage.subs.presetGroupPersonal' },
-  { key: 'api_budget', labelKey: 'usage.subs.presetGroupApi' },
-];
 
 function quotaWindowLabel(window: UsageSubscriptionItem['quotaWindow']): string {
   switch (window) {
@@ -48,21 +76,6 @@ function quotaWindowLabel(window: UsageSubscriptionItem['quotaWindow']): string 
       return uiText('usage.subs.windowRolling5h');
     default:
       return uiText('usage.subs.windowMonthly');
-  }
-}
-
-function quotaUnitForType(limitType: UsageSubscriptionItem['quotaLimitType']): string | null {
-  switch (limitType) {
-    case 'usd_equiv':
-      return 'USD';
-    case 'tokens':
-      return 'tokens';
-    case 'credits':
-      return 'credits';
-    case 'requests':
-      return 'requests';
-    default:
-      return null;
   }
 }
 
@@ -84,23 +97,16 @@ function quotaProbeLabel(probe: string): string {
   return sourceDisplayName(probe);
 }
 
-function formatPresetPriceSummary(preset: UsageSubscriptionPresetItem): string {
-  if (preset.companyFunded) {
-    if (preset.defaultSeatMonthlyCostUsd != null && preset.defaultSeatMonthlyCostUsd > 0) {
-      return uiText('usage.subs.presetCompanySeat', { amount: formatUsd(preset.defaultSeatMonthlyCostUsd) });
-    }
-    return uiText('usage.subs.companyFundedPrice');
+function formatSubscriptionPriceSummary(sub: UsageSubscriptionItem): string {
+  if (sub.companyFunded) {
+    return sub.seatMonthlyCostUsd != null && sub.seatMonthlyCostUsd > 0
+      ? `${uiText('usage.subs.companyFundedPrice')} · ${uiText('usage.subs.seatCostBadge', { amount: formatUsd(sub.seatMonthlyCostUsd) })}`
+      : uiText('usage.subs.companyFundedPrice');
   }
-  if (preset.category === 'api_budget') {
-    if (preset.defaultQuotaLimitValue != null) {
-      return uiText('usage.subs.presetBudget', { amount: formatUsd(preset.defaultQuotaLimitValue) });
-    }
-    return uiText('usage.subs.payAsYouGo');
-  }
-  if (preset.defaultMonthlyPriceUsd <= 0) {
-    return uiText('usage.subs.freePrice');
-  }
-  return uiText('usage.subs.monthlyPrice', { amount: formatUsd(preset.defaultMonthlyPriceUsd) });
+  if (sub.planTier === 'free') return uiText('usage.subs.freePrice');
+  if (sub.planTier === 'metered' && sub.monthlyPriceUsd <= 0) return uiText('usage.subs.payAsYouGo');
+  const base = uiText('usage.subs.monthlyPrice', { amount: formatUsd(sub.monthlyPriceUsd) });
+  return sub.billingPeriod === 'annual' ? `${base} (${uiText('usage.subs.periodAnnual')})` : base;
 }
 
 function formatErrorMessage(error: unknown): string {
@@ -108,82 +114,174 @@ function formatErrorMessage(error: unknown): string {
   return uiText('usage.subs.actionFailed');
 }
 
-function SuggestionsSection({
-  suggestions,
-  onCreateNew,
-}: {
-  suggestions: readonly UsageSubscriptionSuggestionItem[];
-  onCreateNew: (presetId?: string | null, suggestion?: UsageSubscriptionSuggestionItem | null) => void;
-}) {
-  if (suggestions.length === 0) return null;
+function buildConfiguredBar(cfg: UsageConfiguredQuotaCard): QuotaBarItem {
+  return {
+    id: `cfg-${cfg.subscriptionId}-${cfg.quotaWindow}`,
+    label: quotaWindowLabel(cfg.quotaWindow),
+    usedPercent: cfg.usedPercent,
+    usedValue: cfg.usedValue,
+    limitValue: cfg.limitValue,
+    unit: cfg.unit,
+    resetsAt: cfg.resetsAt,
+    alertThresholdPct: cfg.alertThresholdPct,
+  };
+}
+
+function mapLiveWindows(live: UsageLiveQuotaCard, alertThresholdPct: number): QuotaBarItem[] {
+  return live.windows.map((win) => ({
+    id: `live-${live.provider}-${win.group}-${win.shortLabel}`,
+    label: win.label,
+    usedPercent: win.usedPercent,
+    usedValue: win.usedValue ?? null,
+    limitValue: win.limitValue ?? null,
+    unit: win.unit ?? null,
+    resetsAt: win.resetsAt,
+    alertThresholdPct,
+  }));
+}
+
+function resolveCardStatus(
+  windows: readonly QuotaBarItem[],
+  configuredStatus?: UsageConfiguredQuotaCard['status'],
+  liveStatus?: UsageLiveQuotaCard['status'],
+): ActiveSubscriptionCardModel['status'] {
+  if (configuredStatus && configuredStatus !== 'ok') return configuredStatus;
+  if (liveStatus && liveStatus !== 'ok') return liveStatus;
+  for (const win of windows) {
+    if (win.usedPercent >= 100) return 'exceeded';
+  }
+  for (const win of windows) {
+    if (win.usedPercent >= win.alertThresholdPct) return 'warn';
+  }
+  return 'ok';
+}
+
+function buildActiveSubscriptionCards(
+  activeSubs: readonly UsageSubscriptionItem[],
+  liveQuotas: readonly UsageLiveQuotaCard[],
+  configuredQuotas: readonly UsageConfiguredQuotaCard[],
+  savingsBySubscription: readonly SubscriptionSavingsRow[],
+): ActiveSubscriptionCardModel[] {
+  const configuredBySubId = new Map(configuredQuotas.map((item) => [item.subscriptionId, item]));
+  const savingsBySubId = new Map(savingsBySubscription.map((item) => [item.subscriptionId, item]));
+  const liveBySubId = new Map<string, UsageLiveQuotaCard[]>();
+  const unlinkedLives: UsageLiveQuotaCard[] = [];
+
+  for (const live of liveQuotas) {
+    if (live.subscriptionId) {
+      const existing = liveBySubId.get(live.subscriptionId);
+      if (existing) existing.push(live);
+      else liveBySubId.set(live.subscriptionId, [live]);
+    } else {
+      unlinkedLives.push(live);
+    }
+  }
+
+  const cards: ActiveSubscriptionCardModel[] = [];
+
+  for (const sub of activeSubs) {
+    const matchedLives = liveBySubId.get(sub.id) ?? [];
+    const matchedCfg = configuredBySubId.get(sub.id);
+    const windows: QuotaBarItem[] = [];
+    let latestFetch: number | null = null;
+    let liveError: string | null = null;
+    let liveStatus: UsageLiveQuotaCard['status'] | undefined;
+
+    for (const live of matchedLives) {
+      windows.push(...mapLiveWindows(live, sub.alertThresholdPct));
+      if (latestFetch == null || live.fetchedAtMs > latestFetch) latestFetch = live.fetchedAtMs;
+      if (live.errorDetail && !liveError) liveError = live.errorDetail;
+      if (live.status !== 'ok') liveStatus = live.status;
+    }
+
+    if (matchedCfg) {
+      windows.push(buildConfiguredBar(matchedCfg));
+    }
+
+    cards.push({
+      key: `sub-${sub.id}`,
+      subscription: sub,
+      title: sub.name,
+      subtitle: formatSubscriptionPriceSummary(sub),
+      tierLabel: billingCategoryLabel(sub.companyFunded ? 'enterprise' : sub.planTier),
+      status: resolveCardStatus(windows, matchedCfg?.status, liveStatus),
+      windows,
+      errorDetail: liveError,
+      fetchedAtMs: latestFetch,
+      savings: savingsBySubId.get(sub.id) ?? null,
+    });
+  }
+
+  for (const live of unlinkedLives) {
+    const windows = mapLiveWindows(live, 80);
+    cards.push({
+      key: `live-${live.provider}`,
+      subscription: null,
+      title: live.subscriptionName || sourceDisplayName(live.provider),
+      subtitle: live.planLabel ?? uiText('usage.subs.liveQuotaBadge'),
+      tierLabel: billingCategoryLabel(live.planTier ?? 'subscription'),
+      status: resolveCardStatus(windows, undefined, live.status),
+      windows,
+      errorDetail: live.errorDetail,
+      fetchedAtMs: live.fetchedAtMs,
+      savings: null,
+    });
+  }
+
+  return cards;
+}
+
+function progressFillClass(usedPercent: number, alertThresholdPct: number): string {
+  if (usedPercent >= 100) return `${styles.quotaFill} ${styles.quotaFillErr}`;
+  if (usedPercent >= alertThresholdPct) return `${styles.quotaFill} ${styles.quotaFillWarn}`;
+  return styles.quotaFill;
+}
+
+function QuotaProgressRow({ cardTitle, win }: { cardTitle: string; win: QuotaBarItem }) {
+  const clampedPct = Math.min(100, Math.max(0, win.usedPercent));
+  const ariaPct = Math.round(clampedPct);
+  const resetText = formatResetCountdown(win.resetsAt);
+  const hasValues = win.usedValue != null && win.limitValue != null;
 
   return (
-    <Card title={uiText('usage.subs.suggestionsTitle')} subtitle={uiText('usage.subs.suggestionsSubtitle')} pad={false}>
-      <div className={styles.list}>
-        {suggestions.map((suggestion) => {
-          const rowKey = `${suggestion.providerKey}:${suggestion.presetId ?? ''}:${suggestion.linkedProviderId ?? ''}:${suggestion.linkedAcpProviderId ?? ''}`;
-          return (
-            <div key={rowKey} className={styles.row}>
-              <div className={styles.rowMain}>
-                <div className={styles.rowTitleLine}>
-                  <Text as="strong" size={13} weight={600}>
-                    {suggestion.name}
-                  </Text>
-                  <Chip tone={billingCategoryChipTone(suggestion.planTier)}>{billingCategoryLabel(suggestion.planTier)}</Chip>
-                  <Chip tone="default">{detectedFromLabel(suggestion.detectedFrom)}</Chip>
-                </div>
-                <div className={styles.rowMetaLine}>
-                  <span>{suggestion.reason}</span>
-                  {suggestion.externalSources.length > 0 ? <span>· {suggestion.externalSources.map((src) => sourceDisplayName(src)).join(', ')}</span> : null}
-                </div>
-              </div>
-              <div className={styles.rowActions}>
-                <Button size="sm" variant="primary" onClick={() => onCreateNew(suggestion.presetId, suggestion)}>
-                  {uiText('usage.subs.configure')}
-                </Button>
-              </div>
-            </div>
-          );
-        })}
+    <div className={styles.quotaRow}>
+      <div className={styles.quotaRowMeta}>
+        <span className={styles.quotaRowLabel}>{win.label}</span>
+        <span className={styles.quotaRowNumbers}>
+          {hasValues ? (
+            <span>
+              {formatQuotaMetricValue(win.usedValue ?? 0, win.unit)} / {formatQuotaMetricValue(win.limitValue ?? 0, win.unit)}
+            </span>
+          ) : null}
+          <strong className={styles.quotaRowPct}>{Math.round(win.usedPercent)}%</strong>
+        </span>
       </div>
-    </Card>
+      <div
+        className={styles.quotaTrack}
+        role="progressbar"
+        aria-valuenow={ariaPct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={`${cardTitle} — ${win.label}`}
+      >
+        <div className={progressFillClass(win.usedPercent, win.alertThresholdPct)} style={{ width: `${clampedPct}%` }} />
+      </div>
+      {resetText ? <span className={styles.quotaReset}>{resetText}</span> : null}
+    </div>
   );
 }
 
-function SubscriptionPricingBadge({ subscription }: { subscription: UsageSubscriptionItem }) {
-  if (subscription.companyFunded) {
-    return (
-      <>
-        <span className={styles.companyBadge}>{uiText('usage.subs.companyFundedPrice')}</span>
-        {subscription.seatMonthlyCostUsd != null && subscription.seatMonthlyCostUsd > 0 ? (
-          <Chip tone="default">{uiText('usage.subs.seatCostBadge', { amount: formatUsd(subscription.seatMonthlyCostUsd) })}</Chip>
-        ) : null}
-      </>
-    );
-  }
-  if (subscription.planTier === 'free') {
-    return <span className={styles.priceBadge}>{uiText('usage.subs.freePrice')}</span>;
-  }
-  if (subscription.planTier === 'metered' && subscription.monthlyPriceUsd <= 0) {
-    return <span className={styles.priceBadge}>{uiText('usage.subs.payAsYouGo')}</span>;
-  }
-  return (
-    <span className={styles.priceBadge}>
-      {uiText('usage.subs.monthlyPrice', { amount: formatUsd(subscription.monthlyPriceUsd) })}
-      {subscription.billingPeriod === 'annual' ? ` (${uiText('usage.subs.periodAnnual')})` : ''}
-    </span>
-  );
-}
-
-function ConfiguredSubscriptionsSection({
-  subscriptions,
+function ActiveSubscriptionsSection({
+  cards,
+  detectedAccounts,
   togglingId,
   onCreateNew,
   onEdit,
   onToggleActive,
   onRequestDelete,
 }: {
-  subscriptions: readonly UsageSubscriptionItem[];
+  cards: readonly ActiveSubscriptionCardModel[];
+  detectedAccounts: readonly UsageSubscriptionSuggestionItem[];
   togglingId: string | null;
   onCreateNew: (presetId?: string | null, suggestion?: UsageSubscriptionSuggestionItem | null) => void;
   onEdit: (subscription: UsageSubscriptionItem) => void;
@@ -192,220 +290,235 @@ function ConfiguredSubscriptionsSection({
 }) {
   return (
     <Card
-      title={uiText('usage.subs.configuredTitle')}
-      subtitle={uiText('usage.subs.configuredSubtitle', { count: subscriptions.length })}
+      title={uiText('usage.subs.activeTitle')}
       right={
-        <Button size="sm" variant="primary" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => onCreateNew(null, null)}>
+        <Button size="sm" variant="default" leftIcon={<Icon name="Plus" size="sm" aria-hidden="true" />} onClick={() => onCreateNew(null, null)}>
           {uiText('usage.subs.addPlan')}
         </Button>
       }
-      pad={subscriptions.length === 0}
     >
-      {subscriptions.length === 0 ? (
-        <EmptyState icon="Dollar" title={uiText('usage.subs.emptyTitle')} description={uiText('usage.subs.emptyDescription')} density="inline" />
-      ) : (
+      <Stack gap={12}>
+        {cards.length === 0 ? (
+          <EmptyState icon="Dollar" title={uiText('usage.subs.activeEmptyTitle')} description={uiText('usage.subs.activeEmptyDescription')} density="inline" />
+        ) : (
+          <div className={styles.activeGrid}>
+            {cards.map((card) => {
+              const sub = card.subscription;
+              const toneClass =
+                card.status === 'exceeded'
+                  ? `${styles.subCard} ${styles.subCardExceeded}`
+                  : card.status === 'warn' || card.status === 'rate_limited'
+                    ? `${styles.subCard} ${styles.subCardWarn}`
+                    : styles.subCard;
+
+              return (
+                <article key={card.key} className={toneClass}>
+                  <div className={styles.subCardHeader}>
+                    <div className={styles.subCardHeading}>
+                      <div className={styles.subCardTitleRow}>
+                        <Text as="strong" size={13} weight={600}>
+                          {card.title}
+                        </Text>
+                        <span className={styles.subtleTag}>{card.tierLabel}</span>
+                      </div>
+                      <span className={styles.subCardMeta}>{card.subtitle}</span>
+                    </div>
+
+                    {sub ? (
+                      <div className={styles.rowActions}>
+                        <Toggle
+                          on={sub.active}
+                          disabled={togglingId === sub.id}
+                          ariaLabel={uiText('usage.subs.toggleActiveAria', { name: sub.name })}
+                          onChange={(next) => onToggleActive(sub, next)}
+                        />
+                        <Button size="sm" variant="ghost" onClick={() => onEdit(sub)}>
+                          {uiText('usage.subs.edit')}
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => onRequestDelete(sub)}>
+                          {uiText('usage.subs.delete')}
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {card.windows.length > 0 ? (
+                    <div className={styles.quotaList}>
+                      {card.windows.map((win) => (
+                        <QuotaProgressRow key={win.id} cardTitle={card.title} win={win} />
+                      ))}
+                    </div>
+                  ) : card.errorDetail ? (
+                    <span className={styles.subCardMuted}>{card.errorDetail}</span>
+                  ) : null}
+
+                  {card.savings || card.fetchedAtMs ? (
+                    <div className={styles.subCardFooter}>
+                      <span>
+                        {card.savings
+                          ? uiText('usage.quotas.savingsLine', {
+                              equiv: formatUsd(card.savings.apiEquivUsd),
+                              saved: formatUsd(card.savings.personalSavingsUsd),
+                            })
+                          : ''}
+                      </span>
+                      {card.fetchedAtMs ? <span>{formatRelativeAge(card.fetchedAtMs)}</span> : null}
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        {detectedAccounts.length > 0 ? (
+          <div className={styles.detectedBlock}>
+            <div className={styles.sectionKicker}>{uiText('usage.subs.detectedHeading')}</div>
+            <div className={styles.list}>
+              {detectedAccounts.map((suggestion) => {
+                const key = `${suggestion.providerKey}:${suggestion.presetId ?? ''}:${suggestion.linkedProviderId ?? ''}:${suggestion.linkedAcpProviderId ?? ''}`;
+                return (
+                  <div key={key} className={styles.row}>
+                    <div className={styles.rowMain}>
+                      <div className={styles.rowTitleLine}>
+                        <Text as="strong" size={12} weight={600}>
+                          {suggestion.name}
+                        </Text>
+                        <span className={styles.subtleTag}>{detectedFromLabel(suggestion.detectedFrom)}</span>
+                      </div>
+                      <span className={styles.rowMetaLine}>{suggestion.reason}</span>
+                    </div>
+                    <div className={styles.rowActions}>
+                      <Button size="sm" variant="default" onClick={() => onCreateNew(suggestion.presetId, suggestion)}>
+                        {uiText('usage.subs.configure')}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+      </Stack>
+    </Card>
+  );
+}
+
+function OtherProvidersDisclosure({
+  otherSubscriptions,
+  meteredSuggestions,
+  apiPresets,
+  togglingId,
+  onCreateNew,
+  onEdit,
+  onToggleActive,
+  onRequestDelete,
+}: {
+  otherSubscriptions: readonly UsageSubscriptionItem[];
+  meteredSuggestions: readonly UsageSubscriptionSuggestionItem[];
+  apiPresets: readonly UsageSubscriptionPresetItem[];
+  togglingId: string | null;
+  onCreateNew: (presetId?: string | null, suggestion?: UsageSubscriptionSuggestionItem | null) => void;
+  onEdit: (subscription: UsageSubscriptionItem) => void;
+  onToggleActive: (subscription: UsageSubscriptionItem, nextActive: boolean) => void;
+  onRequestDelete: (subscription: UsageSubscriptionItem) => void;
+}) {
+  const totalCount = otherSubscriptions.length + meteredSuggestions.length + apiPresets.length;
+  if (totalCount === 0) return null;
+
+  return (
+    <details className={styles.disclosureCard}>
+      <summary className={styles.disclosureSummary}>
+        <span className={styles.disclosureTitle}>{uiText('usage.subs.otherProvidersTitle', { count: totalCount })}</span>
+      </summary>
+
+      <div className={styles.disclosureBody}>
+        <p className={styles.disclosureHint}>{uiText('usage.subs.otherProvidersHint')}</p>
+
         <div className={styles.list}>
-          {subscriptions.map((sub) => {
-            const quotaUnit = quotaUnitForType(sub.quotaLimitType);
-            const hasQuota = sub.quotaLimitType !== 'none' && sub.quotaLimitValue != null && sub.quotaLimitValue > 0;
+          {otherSubscriptions.map((sub) => (
+            <div key={sub.id} className={sub.active ? styles.row : `${styles.row} ${styles.rowInactive}`}>
+              <div className={styles.rowMain}>
+                <div className={styles.rowTitleLine}>
+                  <Text as="strong" size={12} weight={600}>
+                    {sub.name}
+                  </Text>
+                  <span className={styles.subtleTag}>{billingCategoryLabel(sub.planTier)}</span>
+                  {!sub.active ? <span className={styles.subtleTag}>{uiText('usage.subs.inactiveBadge')}</span> : null}
+                </div>
+                <span className={styles.rowMetaLine}>{formatSubscriptionPriceSummary(sub)}</span>
+              </div>
+              <div className={styles.rowActions}>
+                <Toggle
+                  on={sub.active}
+                  disabled={togglingId === sub.id}
+                  ariaLabel={uiText('usage.subs.toggleActiveAria', { name: sub.name })}
+                  onChange={(next) => onToggleActive(sub, next)}
+                />
+                <Button size="sm" variant="ghost" onClick={() => onEdit(sub)}>
+                  {uiText('usage.subs.setLimit')}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => onRequestDelete(sub)}>
+                  {uiText('usage.subs.delete')}
+                </Button>
+              </div>
+            </div>
+          ))}
+
+          {meteredSuggestions.map((suggestion) => {
+            const key = `sug-${suggestion.providerKey}:${suggestion.linkedProviderId ?? ''}`;
             return (
-              <div key={sub.id} className={sub.active ? styles.row : `${styles.row} ${styles.rowInactive}`}>
+              <div key={key} className={styles.row}>
                 <div className={styles.rowMain}>
                   <div className={styles.rowTitleLine}>
-                    <Text as="strong" size={13} weight={600}>
-                      {sub.name}
+                    <Text as="strong" size={12} weight={600}>
+                      {suggestion.name}
                     </Text>
-                    <Chip tone={billingCategoryChipTone(sub.planTier)}>{billingCategoryLabel(sub.planTier)}</Chip>
-                    {sub.liveQuotaEnabled ? <Chip tone="ok">{uiText('usage.subs.liveQuotaBadge')}</Chip> : null}
-                    {!sub.active ? <Chip tone="default">{uiText('usage.subs.inactiveBadge')}</Chip> : null}
+                    <span className={styles.subtleTag}>{billingCategoryLabel(suggestion.planTier)}</span>
                   </div>
-                  <div className={styles.rowMetaLine}>
-                    <SubscriptionPricingBadge subscription={sub} />
-                    {hasQuota && sub.quotaLimitValue != null ? (
-                      <Chip tone="default">
-                        {uiText('usage.subs.quotaBadge', {
-                          limit: formatQuotaMetricValue(sub.quotaLimitValue, quotaUnit),
-                          window: quotaWindowLabel(sub.quotaWindow),
-                        })}
-                      </Chip>
-                    ) : null}
-                    {sub.externalSources.length > 0 ? <span>{sub.externalSources.map((src) => sourceDisplayName(src)).join(', ')}</span> : null}
-                  </div>
+                  <span className={styles.rowMetaLine}>{suggestion.reason}</span>
                 </div>
                 <div className={styles.rowActions}>
-                  <Toggle
-                    on={sub.active}
-                    disabled={togglingId === sub.id}
-                    ariaLabel={uiText('usage.subs.toggleActiveAria', { name: sub.name })}
-                    onChange={(next) => onToggleActive(sub, next)}
-                  />
-                  <Button size="sm" variant="ghost" onClick={() => onEdit(sub)}>
-                    {uiText('usage.subs.edit')}
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => onRequestDelete(sub)}>
-                    {uiText('usage.subs.delete')}
+                  <Button size="sm" variant="ghost" onClick={() => onCreateNew(suggestion.presetId, suggestion)}>
+                    {uiText('usage.subs.setLimit')}
                   </Button>
                 </div>
               </div>
             );
           })}
-        </div>
-      )}
-    </Card>
-  );
-}
 
-function PresetGallerySection({
-  presets,
-  onCreateNew,
-}: {
-  presets: readonly UsageSubscriptionPresetItem[];
-  onCreateNew: (presetId?: string | null, suggestion?: UsageSubscriptionSuggestionItem | null) => void;
-}) {
-  if (presets.length === 0) return null;
-
-  return (
-    <Card title={uiText('usage.subs.presetsTitle')} subtitle={uiText('usage.subs.presetsSubtitle')}>
-      <Stack gap={16}>
-        {PRESET_CATEGORIES.map(({ key, labelKey }) => {
-          const items = presets.filter((preset) => preset.category === key);
-          if (items.length === 0) return null;
-          return (
-            <div key={key} className={styles.presetGroup}>
-              <div className={styles.presetGroupTitle}>{uiText(labelKey)}</div>
-              <div className={styles.presetGrid}>
-                {items.map((preset) => (
-                  <button key={preset.id} type="button" className={styles.presetTile} onClick={() => onCreateNew(preset.id, null)}>
-                    <div className={styles.presetTileHeader}>
-                      <span className={styles.presetTileName}>{preset.name}</span>
-                      {preset.supportsLiveQuota ? <Chip tone="ok">{uiText('usage.subs.liveShort')}</Chip> : null}
-                    </div>
-                    <span className={styles.presetTilePrice}>{formatPresetPriceSummary(preset)}</span>
-                    <span className={styles.presetTileDesc}>{preset.description}</span>
-                  </button>
-                ))}
+          {apiPresets.map((preset) => (
+            <div key={preset.id} className={styles.row}>
+              <div className={styles.rowMain}>
+                <div className={styles.rowTitleLine}>
+                  <Text as="strong" size={12} weight={600}>
+                    {preset.name}
+                  </Text>
+                  <span className={styles.subtleTag}>{uiText('usage.billing.metered')}</span>
+                </div>
+                <span className={styles.rowMetaLine}>{preset.description}</span>
+              </div>
+              <div className={styles.rowActions}>
+                <Button size="sm" variant="ghost" onClick={() => onCreateNew(preset.id, null)}>
+                  {uiText('usage.subs.setLimit')}
+                </Button>
               </div>
             </div>
-          );
-        })}
-      </Stack>
-    </Card>
+          ))}
+        </div>
+      </div>
+    </details>
   );
 }
 
-function CollectorSettingsSection({
-  externalSyncEnabled,
-  enabledSources,
-  liveQuotasEnabled,
-  enabledQuotaProbes,
-  isSaving,
-  errorMessage,
-  onToggleMasterExternal,
-  onToggleMasterLiveQuotas,
-  onToggleSource,
-  onToggleProbe,
-}: {
-  externalSyncEnabled: boolean;
-  enabledSources: Record<string, boolean>;
-  liveQuotasEnabled: boolean;
-  enabledQuotaProbes: Record<string, boolean>;
-  isSaving: boolean;
-  errorMessage: string | null;
-  onToggleMasterExternal: (next: boolean) => void;
-  onToggleMasterLiveQuotas: (next: boolean) => void;
-  onToggleSource: (source: string, next: boolean) => void;
-  onToggleProbe: (probe: string, next: boolean) => void;
-}) {
-  return (
-    <Card title={uiText('usage.collectors.title')} subtitle={uiText('usage.collectors.subtitle')}>
-      <Stack gap={16}>
-        <InlineStatus tone="info" compact>
-          {uiText('usage.collectors.privacyNotice')}
-        </InlineStatus>
-
-        {errorMessage ? (
-          <InlineStatus tone="error" compact>
-            {errorMessage}
-          </InlineStatus>
-        ) : null}
-
-        <Stack gap={12}>
-          <Toggle
-            on={externalSyncEnabled}
-            disabled={isSaving}
-            label={uiText('usage.collectors.masterExternalLabel')}
-            helpText={uiText('usage.collectors.masterExternalHint')}
-            onChange={onToggleMasterExternal}
-          />
-          <div className={styles.collectorSection}>
-            <div className={styles.collectorHeading}>{uiText('usage.collectors.sourcesHeading')}</div>
-            <div className={styles.collectorGrid}>
-              {EXTERNAL_COLLECTOR_SOURCES.map((source) => {
-                const checked = enabledSources[source] !== false;
-                const disabled = !externalSyncEnabled || isSaving;
-                return (
-                  <div key={source} className={disabled ? `${styles.collectorItem} ${styles.collectorItemDisabled}` : styles.collectorItem}>
-                    <label className={styles.collectorCheckboxLabel}>
-                      <input
-                        type="checkbox"
-                        className={styles.checkbox}
-                        checked={checked}
-                        disabled={disabled}
-                        onChange={(event) => onToggleSource(source, event.target.checked)}
-                      />
-                      <span>{sourceDisplayName(source)}</span>
-                    </label>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </Stack>
-
-        <Stack gap={12}>
-          <Toggle
-            on={liveQuotasEnabled}
-            disabled={isSaving}
-            label={uiText('usage.collectors.masterLiveQuotasLabel')}
-            helpText={uiText('usage.collectors.masterLiveQuotasHint')}
-            onChange={onToggleMasterLiveQuotas}
-          />
-          <div className={styles.collectorSection}>
-            <div className={styles.collectorHeading}>{uiText('usage.collectors.probesHeading')}</div>
-            <div className={styles.collectorGrid}>
-              {LIVE_QUOTA_PROBES.map((probe) => {
-                const checked = enabledQuotaProbes[probe] !== false;
-                const disabled = !liveQuotasEnabled || isSaving;
-                return (
-                  <div key={probe} className={disabled ? `${styles.collectorItem} ${styles.collectorItemDisabled}` : styles.collectorItem}>
-                    <label className={styles.collectorCheckboxLabel}>
-                      <input
-                        type="checkbox"
-                        className={styles.checkbox}
-                        checked={checked}
-                        disabled={disabled}
-                        onChange={(event) => onToggleProbe(probe, event.target.checked)}
-                      />
-                      <span>{quotaProbeLabel(probe)}</span>
-                    </label>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </Stack>
-      </Stack>
-    </Card>
-  );
-}
-
-function CollectorSettingsPanel({
+function CollectorSettingsDisclosure({
   isError,
   collectorSettings,
   isSaving,
   errorMessage,
   onRetry,
   onUpdate,
+  onOpenAliases,
 }: {
   isError: boolean;
   collectorSettings:
@@ -425,6 +538,7 @@ function CollectorSettingsPanel({
     liveQuotasEnabled?: boolean;
     enabledQuotaProbes?: Record<string, boolean>;
   }) => void;
+  onOpenAliases?: () => void;
 }) {
   if (isError) {
     return (
@@ -439,23 +553,107 @@ function CollectorSettingsPanel({
     );
   }
   if (!collectorSettings) return null;
+
   return (
-    <CollectorSettingsSection
-      externalSyncEnabled={collectorSettings.externalSyncEnabled}
-      enabledSources={collectorSettings.enabledSources}
-      liveQuotasEnabled={collectorSettings.liveQuotasEnabled}
-      enabledQuotaProbes={collectorSettings.enabledQuotaProbes}
-      isSaving={isSaving}
-      errorMessage={errorMessage}
-      onToggleMasterExternal={(next) => onUpdate({ externalSyncEnabled: next })}
-      onToggleMasterLiveQuotas={(next) => onUpdate({ liveQuotasEnabled: next })}
-      onToggleSource={(source, next) => onUpdate({ enabledSources: { ...collectorSettings.enabledSources, [source]: next } })}
-      onToggleProbe={(probe, next) => onUpdate({ enabledQuotaProbes: { ...collectorSettings.enabledQuotaProbes, [probe]: next } })}
-    />
+    <details className={styles.disclosureCard}>
+      <summary className={styles.disclosureSummary}>
+        <span className={styles.disclosureTitle}>{uiText('usage.subs.collectorsDisclosure')}</span>
+      </summary>
+
+      <div className={styles.disclosureBody}>
+        <Stack gap={12}>
+          <InlineStatus tone="info" compact>
+            {uiText('usage.collectors.privacyNotice')}
+          </InlineStatus>
+
+          {errorMessage ? (
+            <InlineStatus tone="error" compact>
+              {errorMessage}
+            </InlineStatus>
+          ) : null}
+
+          <Stack gap={10}>
+            <Toggle
+              on={collectorSettings.externalSyncEnabled}
+              disabled={isSaving}
+              label={uiText('usage.collectors.masterExternalLabel')}
+              helpText={uiText('usage.collectors.masterExternalHint')}
+              onChange={(next) => onUpdate({ externalSyncEnabled: next })}
+            />
+            <div className={styles.collectorGrid}>
+              {EXTERNAL_COLLECTOR_SOURCES.map((source) => {
+                const checked = collectorSettings.enabledSources[source] !== false;
+                const disabled = !collectorSettings.externalSyncEnabled || isSaving;
+                return (
+                  <div key={source} className={disabled ? `${styles.collectorItem} ${styles.collectorItemDisabled}` : styles.collectorItem}>
+                    <label className={styles.collectorCheckboxLabel}>
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        checked={checked}
+                        disabled={disabled}
+                        onChange={(event) => onUpdate({ enabledSources: { ...collectorSettings.enabledSources, [source]: event.target.checked } })}
+                      />
+                      <span>{sourceDisplayName(source)}</span>
+                    </label>
+                  </div>
+                );
+              })}
+            </div>
+          </Stack>
+
+          <Stack gap={10}>
+            <Toggle
+              on={collectorSettings.liveQuotasEnabled}
+              disabled={isSaving}
+              label={uiText('usage.collectors.masterLiveQuotasLabel')}
+              helpText={uiText('usage.collectors.masterLiveQuotasHint')}
+              onChange={(next) => onUpdate({ liveQuotasEnabled: next })}
+            />
+            <div className={styles.collectorGrid}>
+              {LIVE_QUOTA_PROBES.map((probe) => {
+                const checked = collectorSettings.enabledQuotaProbes[probe] !== false;
+                const disabled = !collectorSettings.liveQuotasEnabled || isSaving;
+                return (
+                  <div key={probe} className={disabled ? `${styles.collectorItem} ${styles.collectorItemDisabled}` : styles.collectorItem}>
+                    <label className={styles.collectorCheckboxLabel}>
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        checked={checked}
+                        disabled={disabled}
+                        onChange={(event) => onUpdate({ enabledQuotaProbes: { ...collectorSettings.enabledQuotaProbes, [probe]: event.target.checked } })}
+                      />
+                      <span>{quotaProbeLabel(probe)}</span>
+                    </label>
+                  </div>
+                );
+              })}
+            </div>
+          </Stack>
+
+          {onOpenAliases ? (
+            <div className={styles.disclosureFooterRow}>
+              <Button size="sm" variant="ghost" leftIcon={<Icon name="Sliders" size="sm" aria-hidden="true" />} onClick={onOpenAliases}>
+                {uiText('usage.actions.aliases')}
+              </Button>
+            </div>
+          ) : null}
+        </Stack>
+      </div>
+    </details>
   );
 }
 
-export function SubscriptionsManagerView({ onCreateNew, onEdit, onChanged }: SubscriptionsManagerViewProps) {
+export function SubscriptionsManagerView({
+  liveQuotas = [],
+  configuredQuotas = [],
+  savingsBySubscription = [],
+  onCreateNew,
+  onEdit,
+  onOpenAliases,
+  onChanged,
+}: SubscriptionsManagerViewProps) {
   const utils = trpc.useUtils();
   const subsQuery = trpc.usageRouter.listSubscriptions.useQuery();
   const settingsQuery = trpc.usageRouter.getCollectorSettings.useQuery();
@@ -468,6 +666,47 @@ export function SubscriptionsManagerView({ onCreateNew, onEdit, onChanged }: Sub
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
+
+  const subscriptions = useMemo(() => subsQuery.data?.subscriptions ?? [], [subsQuery.data?.subscriptions]);
+  const presets = useMemo(() => subsQuery.data?.presets ?? [], [subsQuery.data?.presets]);
+  const suggestions = useMemo(() => subsQuery.data?.suggestions ?? [], [subsQuery.data?.suggestions]);
+
+  const { activeCards, detectedAccounts, otherSubscriptions, meteredSuggestions, remainingApiPresets } = useMemo(() => {
+    const liveLinkedIds = new Set(liveQuotas.map((item) => item.subscriptionId).filter((id): id is string => Boolean(id)));
+    const activeSubs: UsageSubscriptionItem[] = [];
+    const otherSubs: UsageSubscriptionItem[] = [];
+
+    for (const sub of subscriptions) {
+      if (isActiveSubscriptionPlan(sub, liveLinkedIds)) activeSubs.push(sub);
+      else otherSubs.push(sub);
+    }
+
+    const activeCardsBuilt = buildActiveSubscriptionCards(activeSubs, liveQuotas, configuredQuotas, savingsBySubscription);
+
+    const detectedSubs: UsageSubscriptionSuggestionItem[] = [];
+    const detectedMetered: UsageSubscriptionSuggestionItem[] = [];
+    for (const suggestion of suggestions) {
+      if (suggestion.planTier === 'subscription' || suggestion.planTier === 'enterprise') {
+        detectedSubs.push(suggestion);
+      } else {
+        detectedMetered.push(suggestion);
+      }
+    }
+
+    const coveredProviderKeys = new Set([
+      ...subscriptions.map((sub) => sub.providerKey.toLowerCase()),
+      ...detectedMetered.map((s) => s.providerKey.toLowerCase()),
+    ]);
+    const apiBudgetPresets = presets.filter((preset) => preset.category === 'api_budget' && !coveredProviderKeys.has(preset.providerKey.toLowerCase()));
+
+    return {
+      activeCards: activeCardsBuilt,
+      detectedAccounts: detectedSubs,
+      otherSubscriptions: otherSubs,
+      meteredSuggestions: detectedMetered,
+      remainingApiPresets: apiBudgetPresets,
+    };
+  }, [subscriptions, presets, suggestions, liveQuotas, configuredQuotas, savingsBySubscription]);
 
   const invalidateUsageQueries = async () => {
     await Promise.all([
@@ -531,11 +770,6 @@ export function SubscriptionsManagerView({ onCreateNew, onEdit, onChanged }: Sub
     );
   }
 
-  const subscriptions = subsQuery.data?.subscriptions ?? [];
-  const presets = subsQuery.data?.presets ?? [];
-  const suggestions = subsQuery.data?.suggestions ?? [];
-  const collectorSettings = settingsQuery.data;
-
   return (
     <Stack gap={16}>
       {actionError ? (
@@ -544,10 +778,9 @@ export function SubscriptionsManagerView({ onCreateNew, onEdit, onChanged }: Sub
         </InlineStatus>
       ) : null}
 
-      <SuggestionsSection suggestions={suggestions} onCreateNew={onCreateNew} />
-
-      <ConfiguredSubscriptionsSection
-        subscriptions={subscriptions}
+      <ActiveSubscriptionsSection
+        cards={activeCards}
+        detectedAccounts={detectedAccounts}
         togglingId={togglingId}
         onCreateNew={onCreateNew}
         onEdit={onEdit}
@@ -558,15 +791,28 @@ export function SubscriptionsManagerView({ onCreateNew, onEdit, onChanged }: Sub
         }}
       />
 
-      <PresetGallerySection presets={presets} onCreateNew={onCreateNew} />
+      <OtherProvidersDisclosure
+        otherSubscriptions={otherSubscriptions}
+        meteredSuggestions={meteredSuggestions}
+        apiPresets={remainingApiPresets}
+        togglingId={togglingId}
+        onCreateNew={onCreateNew}
+        onEdit={onEdit}
+        onToggleActive={(sub, next) => void handleToggleActive(sub, next)}
+        onRequestDelete={(sub) => {
+          setDeleteError(null);
+          setPendingDelete(sub);
+        }}
+      />
 
-      <CollectorSettingsPanel
+      <CollectorSettingsDisclosure
         isError={settingsQuery.isError}
-        collectorSettings={collectorSettings}
+        collectorSettings={settingsQuery.data}
         isSaving={updateSettingsMutation.isPending}
         errorMessage={settingsError}
         onRetry={() => void settingsQuery.refetch()}
         onUpdate={(patch) => void updateSettings(patch)}
+        onOpenAliases={onOpenAliases}
       />
 
       <ConfirmDialog

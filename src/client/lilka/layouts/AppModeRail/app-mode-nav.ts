@@ -20,7 +20,7 @@ export const ALL_APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
   },
   {
     id: 'usage',
-    label: uiText('components.usage.and.costs.5fc88f'),
+    label: uiText('usage.nav.usage'),
     icon: 'Activity',
     path: projectsHubPath('usage'),
   },

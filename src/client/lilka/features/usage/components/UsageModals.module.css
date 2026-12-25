@@ -1,3 +1,247 @@
+/* Active Subscriptions cards */
+.activeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 10px;
+}
+
+.subCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md);
+  background: var(--lk-bg-2);
+}
+
+.subCardWarn {
+  border-color: color-mix(in oklab, var(--lk-run) 45%, var(--lk-border));
+}
+
+.subCardExceeded {
+  border-color: color-mix(in oklab, var(--lk-err) 50%, var(--lk-border));
+}
+
+.subCardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.subCardHeading {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.subCardTitleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.subCardMeta {
+  font-size: 11.5px;
+  color: var(--lk-fg-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.subCardMuted {
+  font-size: 11.5px;
+  color: var(--lk-fg-3);
+}
+
+.subCardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--lk-divider);
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.subtleTag {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-xs);
+  background: var(--lk-bg-1);
+  color: var(--lk-fg-2);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+/* Quota progress bars */
+.quotaList {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.quotaRow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.quotaRowMeta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.quotaRowLabel {
+  color: var(--lk-fg-2);
+  font-weight: 500;
+}
+
+.quotaRowNumbers {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--lk-fg-3);
+}
+
+.quotaRowPct {
+  font-weight: 600;
+  color: var(--lk-fg);
+}
+
+.quotaTrack {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--lk-bg-3);
+  overflow: hidden;
+}
+
+.quotaFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--lk-fg);
+  transition: width 0.2s ease;
+}
+
+.quotaFillWarn {
+  background: var(--lk-run);
+}
+
+.quotaFillErr {
+  background: var(--lk-err);
+}
+
+.quotaReset {
+  font-size: 10.5px;
+  color: var(--lk-fg-3);
+}
+
+/* Detected accounts sub-block */
+.detectedBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--lk-divider);
+}
+
+.sectionKicker {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--lk-fg-3);
+}
+
+/* Native collapsible disclosure sections (Other providers · N, Sync & collectors) */
+.disclosureCard {
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md);
+  background: var(--lk-bg-1);
+}
+
+.disclosureSummary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  cursor: pointer;
+  user-select: none;
+  color: var(--lk-fg-2);
+}
+
+.disclosureSummary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosureSummary::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  flex-shrink: 0;
+  transition: transform 0.16s ease;
+}
+
+.disclosureCard[open] > .disclosureSummary::before {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disclosureSummary::before {
+    transition: none;
+  }
+}
+
+.disclosureSummary:hover {
+  color: var(--lk-fg);
+}
+
+.disclosureSummary:focus-visible {
+  outline: 2px solid var(--lk-accent-ring);
+  outline-offset: -2px;
+  border-radius: var(--lk-r-md);
+}
+
+.disclosureTitle {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.disclosureBody {
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--lk-divider);
+}
+
+.disclosureHint {
+  margin: 10px 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--lk-fg-3);
+}
+
+.disclosureFooterRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 8px;
+  border-top: 1px solid var(--lk-divider);
+}
+
+/* Shared list & row layout */
 .list {
   display: flex;
   flex-direction: column;
@@ -8,7 +252,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 10px 0;
   border-top: 1px solid var(--lk-divider);
 }
 
@@ -17,13 +261,13 @@
 }
 
 .rowInactive {
-  opacity: 0.65;
+  opacity: 0.6;
 }
 
 .rowMain {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
   flex: 1;
 }
@@ -40,7 +284,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--lk-fg-3);
 }
 
@@ -51,115 +295,10 @@
   flex-shrink: 0;
 }
 
-.priceBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 600;
-  color: var(--lk-fg);
-  font-variant-numeric: tabular-nums;
-}
-
-.companyBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 600;
-  color: var(--lk-accent);
-}
-
-.presetGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.presetGroupTitle {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--lk-fg-3);
-}
-
-.presetGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 8px;
-}
-
-.presetTile {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-md);
-  background: var(--lk-bg-2);
-  color: var(--lk-fg);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    border-color 0.12s ease;
-}
-
-.presetTile:hover {
-  background: var(--lk-bg-3);
-  border-color: var(--lk-border-strong);
-}
-
-.presetTile:focus-visible {
-  outline: 2px solid var(--lk-accent-ring);
-  outline-offset: 2px;
-}
-
-.presetTileHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  width: 100%;
-}
-
-.presetTileName {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--lk-fg);
-}
-
-.presetTilePrice {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--lk-fg-2);
-  font-variant-numeric: tabular-nums;
-}
-
-.presetTileDesc {
-  font-size: 11px;
-  line-height: 1.35;
-  color: var(--lk-fg-3);
-}
-
-.collectorSection {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.collectorHeading {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--lk-fg-3);
-}
-
+/* Collector grid inside Sync & collectors */
 .collectorGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   gap: 8px;
 }
 
@@ -202,6 +341,7 @@
   flex-shrink: 0;
 }
 
+/* Modal forms (SubscriptionEditorDialog & ModelAliasesDialog) */
 .form {
   display: flex;
   flex-direction: column;

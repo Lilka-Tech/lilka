@@ -25,7 +25,7 @@ import {
   type UsageSecondaryFilterCriteria,
 } from './query-usage-quotas.use-case';
 
-export type UsageDashboardScope = 'all' | 'project' | 'unassigned';
+export type UsageDashboardScope = 'all' | 'lilka' | 'other' | 'project' | 'unassigned';
 
 export type QueryUsageDashboardInput = {
   range?: UsageDateRangePreset;
@@ -368,6 +368,8 @@ function matchesSecondaryFilters(record: UnifiedUsageRecord, filters: Required<U
 
 function matchesScopeFilter(record: UnifiedUsageRecord, scope: UsageDashboardScope, selectedProjectId: string | null): boolean {
   if (scope === 'all') return true;
+  if (scope === 'lilka') return record.origin === 'lilka' || record.projectKind === 'lilka';
+  if (scope === 'other') return record.origin !== 'lilka' && record.projectKind !== 'lilka';
   if (scope === 'unassigned') return record.projectId === null;
   return selectedProjectId !== null && record.projectId === selectedProjectId;
 }

@@ -1,45 +1,41 @@
 import { useMemo, useState } from 'react';
-import { Chip, type ChipTone } from '@/client/lilka/components/atoms/Chip';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { t as uiText } from '@/client/lilka/i18n';
 import styles from '../UsageView.module.css';
 import {
-  billingCategoryChipTone,
   billingCategoryLabel,
   formatCompactTokens,
   formatInteger,
   formatQuotaMetricValue,
   formatUsd,
   sourceDisplayName,
+  type UsageDashboardData,
+  type UsageOriginFilter,
   type UsageProviderItem,
 } from '../usageFormatters';
 
 export interface UsageProvidersTableProps {
   providers: UsageProviderItem[];
+  availableProviders?: UsageDashboardData['availableProviders'];
+  providerFilter?: string | null;
+  onProviderFilterChange?: (next: string | null) => void;
+  origin?: UsageOriginFilter;
+  onOriginChange?: (next: UsageOriginFilter) => void;
 }
 
-type ProviderSortKey =
-  | 'providerName'
-  | 'billingCategory'
-  | 'requests'
-  | 'inputTokens'
-  | 'cacheTokens'
-  | 'outputTokens'
-  | 'totalTokens'
-  | 'directSpendUsd'
-  | 'apiEquivUsd';
-
+type ProviderSortKey = 'providerName' | 'billingCategory' | 'requests' | 'totalTokens' | 'value';
 type SortDirection = 'asc' | 'desc';
 
-function accuracyChip(mode: UsageProviderItem['accuracyMode']): { label: string; tone: ChipTone } {
-  switch (mode) {
-    case 'exact':
-      return { label: uiText('usage.accuracy.exact'), tone: 'ok' };
-    case 'mixed':
-      return { label: uiText('usage.accuracy.mixed'), tone: 'run' };
-    default:
-      return { label: uiText('usage.accuracy.estimated'), tone: 'info' };
-  }
+function providerPrimaryValue(provider: UsageProviderItem): number {
+  if (provider.billingCategory === 'metered' && provider.directSpendUsd > 0) return provider.directSpendUsd;
+  return provider.apiEquivUsd > 0 ? provider.apiEquivUsd : provider.directSpendUsd;
+}
+
+function formatProviderValue(provider: UsageProviderItem): string {
+  const usd = providerPrimaryValue(provider);
+  if (usd > 0) return formatUsd(usd);
+  if (provider.providerCredits > 0) return formatQuotaMetricValue(provider.providerCredits, 'credits');
+  return '—';
 }
 
 function compareProviders(a: UsageProviderItem, b: UsageProviderItem, key: ProviderSortKey, dir: SortDirection): number {
@@ -51,18 +47,10 @@ function compareProviders(a: UsageProviderItem, b: UsageProviderItem, key: Provi
     switch (key) {
       case 'requests':
         return p.requests;
-      case 'inputTokens':
-        return p.inputTokens;
-      case 'cacheTokens':
-        return p.cacheReadTokens + p.cacheWriteTokens;
-      case 'outputTokens':
-        return p.outputTokens;
       case 'totalTokens':
         return p.totalTokens;
-      case 'directSpendUsd':
-        return p.directSpendUsd > 0 ? p.directSpendUsd : p.providerCredits;
-      case 'apiEquivUsd':
-        return p.apiEquivUsd;
+      case 'value':
+        return providerPrimaryValue(p) || p.providerCredits;
     }
   };
   return (metricOf(a) - metricOf(b)) * factor;
@@ -86,17 +74,28 @@ function SortHead({
   const isActive = activeKey === sortKey;
   const ariaSort = isActive ? (direction === 'asc' ? 'ascending' : 'descending') : 'none';
   return (
-    <th className={`${styles.cell} ${left ? styles.headCellLeft : styles.headCell}`} aria-sort={ariaSort}>
+    <th scope="col" className={`${styles.cell} ${left ? styles.headCellLeft : styles.headCell}`} aria-sort={ariaSort}>
       <button type="button" className={styles.sortBtn} onClick={() => onToggle(sortKey)}>
         <span>{label}</span>
-        {isActive ? <span className={styles.sortIndicator}>{direction === 'asc' ? '▲' : '▼'}</span> : null}
+        {isActive ? (
+          <span className={styles.sortIndicator} aria-hidden="true">
+            {direction === 'asc' ? '▲' : '▼'}
+          </span>
+        ) : null}
       </button>
     </th>
   );
 }
 
-export function UsageProvidersTable({ providers }: UsageProvidersTableProps) {
-  const [sortKey, setSortKey] = useState<ProviderSortKey>('apiEquivUsd');
+export function UsageProvidersTable({
+  providers,
+  availableProviders = [],
+  providerFilter = null,
+  onProviderFilterChange,
+  origin = 'all',
+  onOriginChange,
+}: UsageProvidersTableProps) {
+  const [sortKey, setSortKey] = useState<ProviderSortKey>('value');
   const [direction, setDirection] = useState<SortDirection>('desc');
 
   const toggleSort = (nextKey: ProviderSortKey) => {
@@ -110,63 +109,92 @@ export function UsageProvidersTable({ providers }: UsageProvidersTableProps) {
 
   const sorted = useMemo(() => [...providers].sort((a, b) => compareProviders(a, b, sortKey, direction)), [providers, sortKey, direction]);
 
-  if (providers.length === 0) return null;
+  const showProviderSelect = Boolean(onProviderFilterChange && availableProviders.length > 1);
+  const showOriginSelect = Boolean(onOriginChange);
+
+  const filterControls =
+    showProviderSelect || showOriginSelect ? (
+      <div className={styles.tableFilterGroup}>
+        {showProviderSelect ? (
+          <select
+            className={styles.subtleSelect}
+            aria-label={uiText('usage.table.filterProviderAria')}
+            value={providerFilter ?? ''}
+            onChange={(event) => onProviderFilterChange?.(event.target.value || null)}
+          >
+            <option value="">{uiText('usage.table.allProviders')}</option>
+            {availableProviders.map((option) => (
+              <option key={option.providerKey} value={option.providerKey}>
+                {option.providerName}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        {showOriginSelect ? (
+          <select
+            className={styles.subtleSelect}
+            aria-label={uiText('usage.origin.aria')}
+            value={origin}
+            onChange={(event) => onOriginChange?.(event.target.value as UsageOriginFilter)}
+          >
+            <option value="all">{uiText('usage.origin.all')}</option>
+            <option value="lilka">{uiText('usage.origin.lilka')}</option>
+            <option value="external">{uiText('usage.origin.external')}</option>
+          </select>
+        ) : null}
+      </div>
+    ) : undefined;
+
+  if (providers.length === 0 && !providerFilter && origin === 'all') return null;
 
   return (
-    <Card title={uiText('usage.table.providersTitle')} pad={false}>
-      <div className={styles.tableScroll}>
+    <Card title={uiText('usage.table.byProviderTitle')} right={filterControls} pad={false}>
+      <section className={styles.tableScroll} aria-label={uiText('usage.table.byProviderTitle')}>
         <table className={styles.table}>
           <thead>
             <tr className={styles.headRow}>
               <SortHead label={uiText('usage.table.provider')} sortKey="providerName" activeKey={sortKey} direction={direction} left onToggle={toggleSort} />
               <SortHead label={uiText('usage.table.billing')} sortKey="billingCategory" activeKey={sortKey} direction={direction} left onToggle={toggleSort} />
-              <th className={`${styles.cell} ${styles.headCellLeft}`}>{uiText('usage.table.origins')}</th>
               <SortHead label={uiText('components.calls.c85faf')} sortKey="requests" activeKey={sortKey} direction={direction} onToggle={toggleSort} />
-              <SortHead label={uiText('components.input.73f831')} sortKey="inputTokens" activeKey={sortKey} direction={direction} onToggle={toggleSort} />
-              <SortHead label={uiText('usage.cacheColumn')} sortKey="cacheTokens" activeKey={sortKey} direction={direction} onToggle={toggleSort} />
-              <SortHead label={uiText('components.output.70db5e')} sortKey="outputTokens" activeKey={sortKey} direction={direction} onToggle={toggleSort} />
-              <SortHead label={uiText('usage.totalColumn')} sortKey="totalTokens" activeKey={sortKey} direction={direction} onToggle={toggleSort} />
-              <SortHead label={uiText('usage.table.creditsOrReal')} sortKey="directSpendUsd" activeKey={sortKey} direction={direction} onToggle={toggleSort} />
-              <SortHead label={uiText('usage.table.apiEquiv')} sortKey="apiEquivUsd" activeKey={sortKey} direction={direction} onToggle={toggleSort} />
-              <th className={`${styles.cell} ${styles.headCell}`}>{uiText('usage.table.accuracy')}</th>
+              <SortHead label={uiText('usage.kpi.tokensShort')} sortKey="totalTokens" activeKey={sortKey} direction={direction} onToggle={toggleSort} />
+              <SortHead label={uiText('usage.table.value')} sortKey="value" activeKey={sortKey} direction={direction} onToggle={toggleSort} />
             </tr>
           </thead>
           <tbody>
-            {sorted.map((provider) => {
-              const cacheTotal = provider.cacheReadTokens + provider.cacheWriteTokens;
-              const accuracy = accuracyChip(provider.accuracyMode);
-              const realOrCredits =
-                provider.directSpendUsd > 0
-                  ? formatUsd(provider.directSpendUsd)
-                  : provider.providerCredits > 0
-                    ? formatQuotaMetricValue(provider.providerCredits, 'credits')
-                    : '—';
+            {sorted.length === 0 ? (
+              <tr>
+                <td colSpan={5} className={`${styles.cell} ${styles.cellLeft} ${styles.cellMuted}`}>
+                  {uiText('usage.noRecordsForFilterTitle')}
+                </td>
+              </tr>
+            ) : (
+              sorted.map((provider) => {
+                const cacheTotal = provider.cacheReadTokens + provider.cacheWriteTokens;
+                const tokenBreakdownTitle = `${uiText('components.input.73f831')} ${formatCompactTokens(provider.inputTokens)} · ${uiText('usage.cacheColumn')} ${formatCompactTokens(cacheTotal)} · ${uiText('components.output.70db5e')} ${formatCompactTokens(provider.outputTokens)}`;
+                const sourcesLine = provider.sources.map(sourceDisplayName).join(', ');
+                const showSourcesSub = sourcesLine && sourcesLine.toLowerCase() !== provider.providerName.toLowerCase();
 
-              return (
-                <tr key={provider.providerKey}>
-                  <td className={`${styles.cell} ${styles.cellModel}`}>
-                    <span className={styles.cellStrong}>{provider.providerName}</span>
-                  </td>
-                  <td className={`${styles.cell} ${styles.cellLeft}`}>
-                    <Chip tone={billingCategoryChipTone(provider.billingCategory)}>{billingCategoryLabel(provider.billingCategory)}</Chip>
-                  </td>
-                  <td className={`${styles.cell} ${styles.cellLeft}`}>{provider.sources.map(sourceDisplayName).join(', ')}</td>
-                  <td className={styles.cell}>{formatInteger(provider.requests)}</td>
-                  <td className={styles.cell}>{formatCompactTokens(provider.inputTokens)}</td>
-                  <td className={styles.cell}>{formatCompactTokens(cacheTotal)}</td>
-                  <td className={styles.cell}>{formatCompactTokens(provider.outputTokens)}</td>
-                  <td className={`${styles.cell} ${styles.cellStrong}`}>{formatCompactTokens(provider.totalTokens)}</td>
-                  <td className={styles.cell}>{realOrCredits}</td>
-                  <td className={`${styles.cell} ${styles.cellStrong}`}>{formatUsd(provider.apiEquivUsd)}</td>
-                  <td className={styles.cell}>
-                    <Chip tone={accuracy.tone}>{accuracy.label}</Chip>
-                  </td>
-                </tr>
-              );
-            })}
+                return (
+                  <tr key={provider.providerKey}>
+                    <td className={`${styles.cell} ${styles.cellProvider}`}>
+                      <span className={styles.cellStrong}>{provider.providerName}</span>
+                      {showSourcesSub ? <span className={styles.providerSourceMeta}>{sourcesLine}</span> : null}
+                    </td>
+                    <td className={`${styles.cell} ${styles.cellLeft}`}>
+                      <span className={styles.billingTag}>{billingCategoryLabel(provider.billingCategory)}</span>
+                    </td>
+                    <td className={styles.cell}>{formatInteger(provider.requests)}</td>
+                    <td className={styles.cell} title={tokenBreakdownTitle}>
+                      {formatCompactTokens(provider.totalTokens)}
+                    </td>
+                    <td className={`${styles.cell} ${styles.cellStrong}`}>{formatProviderValue(provider)}</td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
-      </div>
+      </section>
     </Card>
   );
 }

@@ -698,5 +698,16 @@ describe('QueryUsageDashboardUseCase & Usage Domain (SQLite integration)', () =>
     expect(acpRecord.cacheReadTokens).toBe(50_000);
     expect(acpRecord.cacheWriteTokens).toBe(2_000);
     expect(acpRecord.totalTokens).toBe(52_600);
+
+    // Scopes 'lilka' and 'other' cleanly partition 'all'
+    const [globalDash, lilkaDash, otherDash] = await Promise.all([
+      dashboardUseCase.execute({ range: 'all', scope: 'all', nowMs: dec31Ms }),
+      dashboardUseCase.execute({ range: 'all', scope: 'lilka', nowMs: dec31Ms }),
+      dashboardUseCase.execute({ range: 'all', scope: 'other', nowMs: dec31Ms }),
+    ]);
+    expect(lilkaDash.totals.requests + otherDash.totals.requests).toBe(globalDash.totals.requests);
+    expect(lilkaDash.totals.totalTokens + otherDash.totals.totalTokens).toBe(globalDash.totals.totalTokens);
+    expect(lilkaDash.totals.requests).toBeGreaterThan(0);
+    expect(otherDash.totals.requests).toBeGreaterThan(0);
   });
 });

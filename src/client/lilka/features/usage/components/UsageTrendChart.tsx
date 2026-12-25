@@ -15,12 +15,12 @@ export interface UsageTrendChartProps {
 const STACK_CATEGORIES: readonly ChartBillingCategory[] = ['enterprise', 'subscription', 'metered', 'free', 'local', 'unknown'];
 
 const CATEGORY_COLORS: Record<ChartBillingCategory, string> = {
-  enterprise: 'var(--lk-accent)',
-  subscription: 'var(--lk-info)',
-  metered: 'var(--lk-run)',
-  free: 'var(--lk-ok)',
-  local: 'var(--lk-fg-3)',
-  unknown: 'var(--lk-border-strong)',
+  enterprise: 'var(--lk-fg)',
+  subscription: 'var(--lk-fg-2)',
+  metered: 'var(--lk-accent)',
+  free: 'var(--lk-fg-3)',
+  local: 'var(--lk-border-strong)',
+  unknown: 'var(--lk-divider)',
 };
 
 const SVG_WIDTH = 720;
@@ -62,7 +62,7 @@ function computeBarSegments(bucket: UsageTimeSeriesItem, metric: 'usd' | 'tokens
 }
 
 export function UsageTrendChart({ series, metric, onMetricChange }: UsageTrendChartProps) {
-  const [selectedBucketKey, setSelectedBucketKey] = useState<string | null>(null);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
   const activeCategories = useMemo(() => {
     const present = new Set<ChartBillingCategory>();
@@ -83,25 +83,14 @@ export function UsageTrendChart({ series, metric, onMetricChange }: UsageTrendCh
     return highest;
   }, [series, metric]);
 
-  const activeBucket = useMemo(() => {
-    if (series.length === 0) return null;
-    if (selectedBucketKey) {
-      const found = series.find((b) => b.bucket === selectedBucketKey);
-      if (found) return found;
-    }
-    for (let i = series.length - 1; i >= 0; i -= 1) {
-      const item = series[i];
-      if (item && bucketTotal(item, metric) > 0) return item;
-    }
-    return series[series.length - 1] ?? null;
-  }, [series, selectedBucketKey, metric]);
+  const hoveredBucket = hoveredIndex !== null ? (series[hoveredIndex] ?? null) : null;
 
   const metricToggle = (
-    <fieldset className={styles.rangeGroup} aria-label={uiText('usage.chart.metricAria')}>
+    <fieldset className={styles.segmentedGroup} aria-label={uiText('usage.chart.metricAria')}>
       <button
         type="button"
         aria-pressed={metric === 'usd'}
-        className={metric === 'usd' ? `${styles.rangeBtn} ${styles.rangeBtnActive}` : styles.rangeBtn}
+        className={metric === 'usd' ? `${styles.segmentBtn} ${styles.segmentBtnActive}` : styles.segmentBtn}
         onClick={() => onMetricChange('usd')}
       >
         {uiText('usage.chart.metricUsd')}
@@ -109,7 +98,7 @@ export function UsageTrendChart({ series, metric, onMetricChange }: UsageTrendCh
       <button
         type="button"
         aria-pressed={metric === 'tokens'}
-        className={metric === 'tokens' ? `${styles.rangeBtn} ${styles.rangeBtnActive}` : styles.rangeBtn}
+        className={metric === 'tokens' ? `${styles.segmentBtn} ${styles.segmentBtnActive}` : styles.segmentBtn}
         onClick={() => onMetricChange('tokens')}
       >
         {uiText('usage.chart.metricTokens')}
@@ -119,8 +108,11 @@ export function UsageTrendChart({ series, metric, onMetricChange }: UsageTrendCh
 
   const labelStep = series.length > 8 ? Math.ceil(series.length / 8) : 1;
   const colWidth = series.length > 0 ? PLOT_WIDTH / series.length : PLOT_WIDTH;
-  const barWidth = Math.max(4, Math.min(34, colWidth * 0.68));
+  const barWidth = Math.max(4, Math.min(34, colWidth * 0.64));
   const yTicks = [0, 0.5, 1];
+
+  const tooltipLeftPct =
+    hoveredIndex !== null && series.length > 0 ? Math.min(82, Math.max(18, ((PAD_LEFT + (hoveredIndex + 0.5) * colWidth) / SVG_WIDTH) * 100)) : 50;
 
   return (
     <Card title={metric === 'usd' ? uiText('usage.chart.titleUsd') : uiText('usage.chart.titleTokens')} right={metricToggle}>
@@ -137,7 +129,7 @@ export function UsageTrendChart({ series, metric, onMetricChange }: UsageTrendCh
             ))}
           </div>
 
-          <div className={styles.chartSvgWrap}>
+          <div className={styles.chartStage}>
             <svg className={styles.chartSvg} viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`} role="img" aria-label={uiText('usage.chart.svgTitle')}>
               <title>{uiText('usage.chart.svgTitle')}</title>
 
@@ -157,22 +149,14 @@ export function UsageTrendChart({ series, metric, onMetricChange }: UsageTrendCh
               {series.map((bucket, index) => {
                 const colX = PAD_LEFT + index * colWidth;
                 const barX = colX + (colWidth - barWidth) / 2;
-                const isSelected = activeBucket?.bucket === bucket.bucket;
+                const isHovered = hoveredIndex === index;
                 const { segments } = computeBarSegments(bucket, metric, maxValue, barX, barWidth);
                 const showXLabel = index % labelStep === 0 || index === series.length - 1;
 
                 return (
                   <g key={bucket.bucket}>
-                    {isSelected ? (
-                      <rect
-                        x={colX + 1}
-                        y={PAD_TOP}
-                        width={Math.max(2, colWidth - 2)}
-                        height={PLOT_HEIGHT}
-                        rx={3}
-                        fill="var(--lk-accent-soft)"
-                        opacity={0.45}
-                      />
+                    {isHovered ? (
+                      <rect x={colX} y={PAD_TOP} width={Math.max(2, colWidth)} height={PLOT_HEIGHT} rx={3} fill="var(--lk-bg-3)" opacity={0.75} />
                     ) : null}
 
                     {segments.map((seg) => (
@@ -196,57 +180,49 @@ export function UsageTrendChart({ series, metric, onMetricChange }: UsageTrendCh
                 );
               })}
             </svg>
-          </div>
 
-          <div className={styles.chartBucketSelector}>
-            {series.map((bucket) => {
-              const active = activeBucket?.bucket === bucket.bucket;
-              return (
-                <button
-                  key={bucket.bucket}
-                  type="button"
-                  aria-pressed={active}
-                  className={active ? `${styles.chartBucketBtn} ${styles.chartBucketBtnActive}` : styles.chartBucketBtn}
-                  onMouseEnter={() => setSelectedBucketKey(bucket.bucket)}
-                  onFocus={() => setSelectedBucketKey(bucket.bucket)}
-                  onClick={() => setSelectedBucketKey(bucket.bucket)}
-                >
-                  {bucket.bucket.length > 7 ? bucket.bucket.slice(5) : bucket.bucket}
-                </button>
-              );
-            })}
-          </div>
+            <fieldset className={styles.chartHitLayer} aria-label={uiText('usage.chart.svgTitle')} onMouseLeave={() => setHoveredIndex(null)}>
+              {series.map((bucket, index) => {
+                const leftPct = ((PAD_LEFT + index * colWidth) / SVG_WIDTH) * 100;
+                const widthPct = (colWidth / SVG_WIDTH) * 100;
+                const barLabel = `${bucket.bucket}: ${formatAxisValue(bucketTotal(bucket, metric), metric)}, ${uiText('usage.chart.detailTurns', { count: formatInteger(bucket.requests) })}`;
+                return (
+                  <button
+                    key={bucket.bucket}
+                    type="button"
+                    data-chart-bar={bucket.bucket}
+                    className={styles.chartHitCol}
+                    style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                    aria-label={barLabel}
+                    onMouseEnter={() => setHoveredIndex(index)}
+                    onFocus={() => setHoveredIndex(index)}
+                    onBlur={() => setHoveredIndex((curr) => (curr === index ? null : curr))}
+                    onClick={() => setHoveredIndex((curr) => (curr === index ? null : index))}
+                  />
+                );
+              })}
+            </fieldset>
 
-          {activeBucket ? (
-            <div className={styles.chartDetail}>
-              <div className={styles.chartDetailPrimary}>
-                <span className={styles.chartDetailBucket}>{activeBucket.bucket}</span>
-                <span>
-                  {uiText('usage.table.apiEquiv')}: <strong>{formatUsd(activeBucket.apiEquivUsd)}</strong>
-                </span>
-                <span>
-                  {uiText('usage.table.apiSpend')}: <strong>{formatUsd(activeBucket.meteredSpendUsd)}</strong>
-                </span>
-                <span>
-                  {formatCompactTokens(activeBucket.totalTokens)} tok · {uiText('usage.chart.detailTurns', { count: formatInteger(activeBucket.requests) })}
-                </span>
+            {hoveredBucket ? (
+              <div className={styles.chartTooltip} style={{ left: `${tooltipLeftPct}%` }} role="status">
+                <div className={styles.chartTooltipHeader}>
+                  <span className={styles.chartTooltipBucket}>{hoveredBucket.bucket}</span>
+                  <span className={styles.chartTooltipCalls}>{uiText('usage.chart.detailTurns', { count: formatInteger(hoveredBucket.requests) })}</span>
+                </div>
+                <div className={styles.chartTooltipMetrics}>
+                  <span>
+                    {uiText('usage.kpi.apiEquivShort')}: <strong>{formatUsd(hoveredBucket.apiEquivUsd)}</strong>
+                  </span>
+                  <span>
+                    {uiText('usage.kpi.spendShort')}: <strong>{formatUsd(hoveredBucket.meteredSpendUsd)}</strong>
+                  </span>
+                  <span>
+                    {uiText('usage.kpi.tokensShort')}: <strong>{formatCompactTokens(hoveredBucket.totalTokens)}</strong>
+                  </span>
+                </div>
               </div>
-              <div className={styles.chartDetailBreakdown}>
-                {STACK_CATEGORIES.map((category) => {
-                  const val = bucketCategoryValues(activeBucket, metric)[category] ?? 0;
-                  if (val <= 0) return null;
-                  return (
-                    <span key={category} className={styles.legendItem}>
-                      <span className={styles.legendSwatch} style={{ background: CATEGORY_COLORS[category] }} />
-                      <span>
-                        {billingCategoryLabel(category)} {formatAxisValue(val, metric)}
-                      </span>
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </div>
       )}
     </Card>

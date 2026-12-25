@@ -675,16 +675,92 @@ describe('SubscriptionsManagerView', () => {
       syncProviderBillingMode: false,
     });
   });
-  it('renders suggestions, configured plans, preset gallery, and saves collector setting toggles immediately', async () => {
+
+  it('separates Active Subscriptions (with quota bars) from collapsed Other providers and saves collector toggles', async () => {
     const onCreateNew = mock(() => {});
     const onEdit = mock(() => {});
     const onChanged = mock(() => {});
-    await renderView(<SubscriptionsManagerView onCreateNew={onCreateNew} onEdit={onEdit} onChanged={onChanged} />);
 
-    expect(document.body.textContent).toContain('Claude Pro');
+    const liveQuotas = [
+      {
+        provider: 'cursor',
+        subscriptionId: SAMPLE_SUBSCRIPTIONS[0]!.id,
+        subscriptionName: 'Cursor Enterprise',
+        planTier: 'enterprise' as const,
+        companyFunded: true,
+        status: 'ok' as const,
+        planLabel: 'Enterprise Seat',
+        windows: [
+          {
+            group: 'monthly',
+            label: 'Fast requests',
+            shortLabel: 'fast',
+            usedPercent: 86,
+            remainingPercent: 14,
+            usedValue: 430,
+            limitValue: 500,
+            unit: 'requests',
+            resetsAt: new Date(Date.now() + 3 * 3_600_000).toISOString(),
+          },
+        ],
+        errorCode: null,
+        errorDetail: null,
+        fetchedAtMs: Date.now() - 120_000,
+        retryAfterMs: null,
+        projectSharePct: null,
+      },
+    ];
+
+    const configuredQuotas = [
+      {
+        subscriptionId: SAMPLE_SUBSCRIPTIONS[1]!.id,
+        subscriptionName: 'OpenRouter API Budget',
+        providerKey: 'openrouter',
+        planTier: 'metered' as const,
+        companyFunded: false,
+        quotaLimitType: 'usd_equiv' as const,
+        quotaWindow: 'monthly' as const,
+        usedValue: 25,
+        limitValue: 75,
+        unit: 'USD',
+        usedPercent: 33.3,
+        remainingPercent: 66.7,
+        alertThresholdPct: 80,
+        status: 'ok' as const,
+        resetsAt: new Date(Date.now() + 86_400_000).toISOString(),
+        projectSharePct: null,
+      },
+    ];
+
+    await renderView(
+      <SubscriptionsManagerView
+        liveQuotas={liveQuotas}
+        configuredQuotas={configuredQuotas}
+        savingsBySubscription={[]}
+        onCreateNew={onCreateNew}
+        onEdit={onEdit}
+        onChanged={onChanged}
+      />,
+    );
+
+    expect(document.body.textContent).toContain('Active subscriptions');
     expect(document.body.textContent).toContain('Cursor Enterprise');
     expect(document.body.textContent).toContain('Company-funded · $0/mo');
     expect(document.body.textContent).toContain('Seat: $40.00/mo');
+    expect(document.body.textContent).toContain('Claude Pro');
+
+    // Progressbars from live + configured quotas are rendered inside Active subscriptions
+    const bars = [...document.querySelectorAll('[role="progressbar"]')];
+    expect(bars).toHaveLength(2);
+    expect(bars[0]!.getAttribute('aria-valuenow')).toBe('86');
+    expect(bars[1]!.getAttribute('aria-valuenow')).toBe('33');
+
+    // Collapsible sections start collapsed by default
+    const disclosures = [...document.querySelectorAll('details')];
+    expect(disclosures.length).toBeGreaterThanOrEqual(1);
+    for (const disclosure of disclosures) {
+      expect(disclosure.open).toBe(false);
+    }
 
     await act(async () => {
       findButtonByText('Configure').click();

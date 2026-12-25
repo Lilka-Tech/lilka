@@ -1,35 +1,50 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { trpc } from '@/client/lilka/service';
-import type {
-  UsageBillingCategoryKey,
-  UsageDashboardData,
-  UsageGranularity,
-  UsageOriginFilter,
-  UsageProjectItem,
-  UsageRangePreset,
-  UsageSubscriptionItem,
-  UsageSubscriptionSuggestionItem,
-} from '../usageFormatters';
+import type { UsageDashboardData, UsageOriginFilter, UsageRangePreset, UsageSubscriptionItem, UsageSubscriptionSuggestionItem } from '../usageFormatters';
 
-export const ALL_PROJECTS_ID = '__all__';
-export const UNASSIGNED_ID = '__unassigned__';
+export const USAGE_NAV_ID = '__usage__';
 export const SUBSCRIPTIONS_NAV_ID = '__subscriptions__';
+
+export type UsageScopeSelection = 'global' | 'lilka' | 'other';
+export type UsageSyncWarningItem = UsageDashboardData['meta']['syncRuns'][number];
+
+const DISMISSED_WARNINGS_STORAGE_KEY = 'lilka.usage.dismissedSyncWarnings';
 
 export interface UseUsageDashboardStateInput {
   selectedProject?: string;
   onSelectProject?: (next: string | undefined) => void;
 }
 
-function resolveDashboardScope(activeNavId: string): 'all' | 'unassigned' | 'project' {
-  if (activeNavId === ALL_PROJECTS_ID || activeNavId === SUBSCRIPTIONS_NAV_ID) return 'all';
-  if (activeNavId === UNASSIGNED_ID) return 'unassigned';
-  return 'project';
+function warningSignature(source: string, lastSyncAtMs: number): string {
+  return `${source}:${lastSyncAtMs}`;
 }
 
-function findActiveProjectSummary(activeNavId: string, projects: readonly UsageProjectItem[]): UsageProjectItem | null {
-  if (activeNavId === ALL_PROJECTS_ID || activeNavId === SUBSCRIPTIONS_NAV_ID) return null;
-  if (activeNavId === UNASSIGNED_ID) return projects.find((project) => !project.projectId) ?? null;
-  return projects.find((project) => project.projectId === activeNavId) ?? null;
+function readDismissedWarnings(): string[] {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(DISMISSED_WARNINGS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeDismissedWarnings(keys: readonly string[]): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(DISMISSED_WARNINGS_STORAGE_KEY, JSON.stringify(keys.slice(-100)));
+  } catch {
+    // Ignore storage quota / private-mode errors
+  }
+}
+
+export function isActiveSubscriptionPlan(sub: UsageSubscriptionItem, liveLinkedIds?: ReadonlySet<string>): boolean {
+  if (!sub.active) return false;
+  if (sub.planTier === 'subscription' || sub.planTier === 'enterprise') return true;
+  if (sub.quotaLimitType !== 'none' && sub.quotaLimitValue != null && sub.quotaLimitValue > 0) return true;
+  return Boolean(liveLinkedIds?.has(sub.id));
 }
 
 function shouldAutoSyncUsage(meta: UsageDashboardData['meta'] | undefined): boolean {
@@ -39,7 +54,7 @@ function shouldAutoSyncUsage(meta: UsageDashboardData['meta'] | undefined): bool
 }
 
 function useUsageNavSelection({ selectedProject, onSelectProject }: UseUsageDashboardStateInput) {
-  const [internalNavId, setInternalNavId] = useState<string>(ALL_PROJECTS_ID);
+  const [activeNavId, setActiveNavId] = useState<string>(USAGE_NAV_ID);
   const prevSelectedProjectRef = useRef<string | undefined>(selectedProject);
   const selfClearedForSubscriptionsRef = useRef(false);
 
@@ -49,7 +64,7 @@ function useUsageNavSelection({ selectedProject, onSelectProject }: UseUsageDash
 
     if (selectedProject !== undefined) {
       selfClearedForSubscriptionsRef.current = false;
-      setInternalNavId((current) => (current === ALL_PROJECTS_ID ? current : ALL_PROJECTS_ID));
+      setActiveNavId(USAGE_NAV_ID);
       return;
     }
 
@@ -58,18 +73,18 @@ function useUsageNavSelection({ selectedProject, onSelectProject }: UseUsageDash
         selfClearedForSubscriptionsRef.current = false;
         return;
       }
-      setInternalNavId(ALL_PROJECTS_ID);
+      setActiveNavId(USAGE_NAV_ID);
     }
   }, [selectedProject]);
 
-  const activeNavId = selectedProject ?? internalNavId;
-
   const selectNav = useCallback(
     (nextId: string) => {
-      const clearsProject = nextId === ALL_PROJECTS_ID || nextId === SUBSCRIPTIONS_NAV_ID;
-      selfClearedForSubscriptionsRef.current = nextId === SUBSCRIPTIONS_NAV_ID && selectedProject !== undefined;
-      setInternalNavId(nextId);
-      onSelectProject?.(clearsProject ? undefined : nextId);
+      const target = nextId === SUBSCRIPTIONS_NAV_ID ? SUBSCRIPTIONS_NAV_ID : USAGE_NAV_ID;
+      selfClearedForSubscriptionsRef.current = target === SUBSCRIPTIONS_NAV_ID && selectedProject !== undefined;
+      setActiveNavId(target);
+      if (selectedProject !== undefined) {
+        onSelectProject?.(undefined);
+      }
     },
     [onSelectProject, selectedProject],
   );
@@ -158,38 +173,57 @@ function useInitialUsageSync(meta: UsageDashboardData['meta'] | undefined, syncM
   return autoSyncTriggeredRef;
 }
 
-function useUsageFilterState(activeNavId: string) {
+function useUsageFilterState(selectedProject: string | undefined, onSelectProject?: (next: string | undefined) => void) {
+  const [scopeSelection, setScopeSelection] = useState<UsageScopeSelection>('global');
   const [range, setRange] = useState<UsageRangePreset>('30d');
-  const [granularity, setGranularity] = useState<UsageGranularity>('daily');
   const [origin, setOrigin] = useState<UsageOriginFilter>('all');
-  const [billingCategory, setBillingCategory] = useState<UsageBillingCategoryKey | null>(null);
   const [providerFilter, setProviderFilter] = useState<string | null>(null);
   const [chartMetric, setChartMetric] = useState<'usd' | 'tokens'>('usd');
 
+  const selectScope = useCallback(
+    (next: UsageScopeSelection) => {
+      setScopeSelection(next);
+      if (selectedProject !== undefined) {
+        onSelectProject?.(undefined);
+      }
+    },
+    [onSelectProject, selectedProject],
+  );
+
   const queryInput = useMemo(() => {
-    const scope = resolveDashboardScope(activeNavId);
+    if (selectedProject) {
+      return {
+        range,
+        granularity: 'daily' as const,
+        scope: 'project' as const,
+        projectId: selectedProject,
+        origin,
+        billingCategory: null,
+        provider: providerFilter,
+      };
+    }
+
+    const backendScope = scopeSelection === 'global' ? ('all' as const) : scopeSelection;
     return {
       range,
-      granularity,
-      scope,
-      projectId: scope === 'project' ? activeNavId : null,
+      granularity: 'daily' as const,
+      scope: backendScope,
+      projectId: null,
       origin,
-      billingCategory,
+      billingCategory: null,
       provider: providerFilter,
     };
-  }, [activeNavId, range, granularity, origin, billingCategory, providerFilter]);
+  }, [selectedProject, scopeSelection, range, origin, providerFilter]);
 
-  const hasActiveFilters = origin !== 'all' || billingCategory !== null || providerFilter !== null;
+  const hasActiveFilters = scopeSelection !== 'global' || Boolean(selectedProject) || origin !== 'all' || providerFilter !== null;
 
   return {
+    scopeSelection,
+    selectScope,
     range,
     setRange,
-    granularity,
-    setGranularity,
     origin,
     setOrigin,
-    billingCategory,
-    setBillingCategory,
     providerFilter,
     setProviderFilter,
     chartMetric,
@@ -199,7 +233,58 @@ function useUsageFilterState(activeNavId: string) {
   };
 }
 
-function useUsageQueriesAndSync(queryInput: ReturnType<typeof useUsageFilterState>['queryInput'], activeNavId: string) {
+function useSyncWarningsState(syncRuns: readonly UsageSyncWarningItem[]) {
+  const [dismissedKeys, setDismissedKeys] = useState<string[]>(readDismissedWarnings);
+
+  const dismissedSet = useMemo(() => new Set(dismissedKeys), [dismissedKeys]);
+
+  const activeSyncWarnings = useMemo(
+    () => syncRuns.filter((run) => run.status === 'error' && !dismissedSet.has(warningSignature(run.source, run.lastSyncAtMs))),
+    [syncRuns, dismissedSet],
+  );
+
+  const dismissSyncWarning = useCallback((source: string, lastSyncAtMs: number) => {
+    const sig = warningSignature(source, lastSyncAtMs);
+    setDismissedKeys((prev) => {
+      if (prev.includes(sig)) return prev;
+      const next = [...prev, sig];
+      writeDismissedWarnings(next);
+      return next;
+    });
+  }, []);
+
+  const dismissAllSyncWarnings = useCallback(() => {
+    if (activeSyncWarnings.length === 0) return;
+    setDismissedKeys((prev) => {
+      const nextSet = new Set(prev);
+      for (const run of activeSyncWarnings) {
+        nextSet.add(warningSignature(run.source, run.lastSyncAtMs));
+      }
+      const next = [...nextSet];
+      writeDismissedWarnings(next);
+      return next;
+    });
+  }, [activeSyncWarnings]);
+
+  const clearDismissedForSource = useCallback((source: string) => {
+    const prefix = `${source}:`;
+    setDismissedKeys((prev) => {
+      const next = prev.filter((key) => !key.startsWith(prefix));
+      if (next.length === prev.length) return prev;
+      writeDismissedWarnings(next);
+      return next;
+    });
+  }, []);
+
+  return {
+    activeSyncWarnings,
+    dismissSyncWarning,
+    dismissAllSyncWarnings,
+    clearDismissedForSource,
+  };
+}
+
+function useUsageQueriesAndSync(queryInput: ReturnType<typeof useUsageFilterState>['queryInput']) {
   const utils = trpc.useUtils();
   const dashboardQuery = trpc.usageRouter.getDashboard.useQuery(queryInput, {
     refetchInterval: 30_000,
@@ -207,6 +292,8 @@ function useUsageQueriesAndSync(queryInput: ReturnType<typeof useUsageFilterStat
   const subscriptionsQuery = trpc.usageRouter.listSubscriptions.useQuery(undefined, {
     refetchInterval: 60_000,
   });
+
+  const [retryingSource, setRetryingSource] = useState<string | null>(null);
 
   const invalidateUsage = useCallback(() => {
     void utils.usageRouter.getDashboard.invalidate();
@@ -217,22 +304,51 @@ function useUsageQueriesAndSync(queryInput: ReturnType<typeof useUsageFilterStat
 
   const syncMutation = trpc.usageRouter.syncNow.useMutation({
     onSuccess: invalidateUsage,
+    onSettled: () => setRetryingSource(null),
   });
   const syncMutate = syncMutation.mutate;
   const autoSyncTriggeredRef = useInitialUsageSync(dashboardQuery.data?.meta, syncMutate, syncMutation.isPending);
 
+  const syncRuns = useMemo(() => dashboardQuery.data?.meta.syncRuns ?? [], [dashboardQuery.data?.meta.syncRuns]);
+  const warningsState = useSyncWarningsState(syncRuns);
+
   const syncNow = useCallback(() => {
     if (syncMutation.isPending) return;
     autoSyncTriggeredRef.current = true;
+    setRetryingSource(null);
     syncMutate({ force: true });
   }, [autoSyncTriggeredRef, syncMutate, syncMutation.isPending]);
 
+  const retrySyncSource = useCallback(
+    (source: string) => {
+      if (syncMutation.isPending) return;
+      autoSyncTriggeredRef.current = true;
+      warningsState.clearDismissedForSource(source);
+      setRetryingSource(source);
+      syncMutate({ force: true, source });
+    },
+    [autoSyncTriggeredRef, syncMutate, syncMutation.isPending, warningsState],
+  );
+
   const subscriptions = useMemo(() => subscriptionsQuery.data?.subscriptions ?? [], [subscriptionsQuery.data?.subscriptions]);
   const subscriptionsById = useMemo(() => new Map(subscriptions.map((item) => [item.id, item])), [subscriptions]);
-  const activeSubscriptionsCount = useMemo(() => subscriptions.filter((item) => item.active).length, [subscriptions]);
 
-  const projects = useMemo(() => dashboardQuery.data?.projects ?? [], [dashboardQuery.data?.projects]);
-  const activeProjectSummary = useMemo(() => findActiveProjectSummary(activeNavId, projects), [activeNavId, projects]);
+  const activeSubscriptionsCount = useMemo(() => {
+    const liveQuotas = dashboardQuery.data?.quotas.liveQuotas ?? [];
+    const liveLinkedIds = new Set(liveQuotas.map((q) => q.subscriptionId).filter((id): id is string => Boolean(id)));
+    const configuredActiveCount = subscriptions.filter((item) => isActiveSubscriptionPlan(item, liveLinkedIds)).length;
+    const unlinkedLiveCount = liveQuotas.filter((q) => !q.subscriptionId).length;
+    return configuredActiveCount + unlinkedLiveCount;
+  }, [subscriptions, dashboardQuery.data?.quotas.liveQuotas]);
+
+  const latestSyncMs = useMemo(
+    () =>
+      syncRuns.reduce<number | null>((latest, run) => {
+        if (latest == null || run.lastSyncAtMs > latest) return run.lastSyncAtMs;
+        return latest;
+      }, null),
+    [syncRuns],
+  );
 
   return {
     dashboardQuery,
@@ -240,17 +356,20 @@ function useUsageQueriesAndSync(queryInput: ReturnType<typeof useUsageFilterStat
     subscriptions,
     subscriptionsById,
     activeSubscriptionsCount,
-    activeProjectSummary,
     syncMutation,
+    retryingSource,
     syncNow,
+    retrySyncSource,
+    latestSyncMs,
+    ...warningsState,
     invalidateUsage,
   };
 }
 
 export function useUsageDashboardState({ selectedProject, onSelectProject }: UseUsageDashboardStateInput) {
   const { activeNavId, selectNav } = useUsageNavSelection({ selectedProject, onSelectProject });
-  const { queryInput, ...filters } = useUsageFilterState(activeNavId);
-  const { subscriptionsById, ...queries } = useUsageQueriesAndSync(queryInput, activeNavId);
+  const { queryInput, ...filters } = useUsageFilterState(selectedProject, onSelectProject);
+  const { subscriptionsById, ...queries } = useUsageQueriesAndSync(queryInput);
   const dialogs = useUsageDialogState(subscriptionsById, selectNav);
 
   return {
