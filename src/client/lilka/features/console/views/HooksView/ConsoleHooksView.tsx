@@ -154,7 +154,8 @@ export function ConsoleHooksView() {
     const term = search.trim().toLowerCase();
     return hooks.filter((hook) => {
       if (scopeFilter === 'user' && hook.scope !== 'user') return false;
-      if (scopeFilter !== 'all' && scopeFilter !== 'user' && hook.projectId !== scopeFilter) return false;
+      if (scopeFilter === 'project-specific' && hook.scope === 'user') return false;
+      if (scopeFilter !== 'all' && scopeFilter !== 'user' && scopeFilter !== 'project-specific' && hook.projectId !== scopeFilter) return false;
       if (!term) return true;
       const hay =
         `${hook.name} ${hook.description ?? ''} ${hook.trigger} ${hook.runtimeEvent} ${hook.packName ?? ''} ${hook.relativePath} ${hook.projectName ?? ''} ${hook.action ?? ''}`.toLowerCase();
@@ -205,7 +206,8 @@ export function ConsoleHooksView() {
             className={styles.scopeSelect}
           >
             <option value="all">{uiText('console.hooks.allScopes')}</option>
-            <option value="user">{uiText('console.hooks.userScope')}</option>
+            <option value="user">{uiText('console.scope.section.global')}</option>
+            <option value="project-specific">{uiText('console.scope.section.projectSpecific')}</option>
             {projects.map((project) => (
               <option key={project.id} value={project.id}>
                 {project.name}

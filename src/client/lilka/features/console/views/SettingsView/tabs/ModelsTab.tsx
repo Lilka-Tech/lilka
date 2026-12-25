@@ -683,79 +683,72 @@ export function ModelsTab() {
         }}
       />
 
-      <Inline align="center" gap={8} wrap>
-        <div className={styles.flexOne}>
-          <Text as="div" size={13} weight={600}>
-            {uiText('models.catalog.availableTitle')}
-          </Text>
-          <Text as="div" tone="muted" size={11}>
-            {uiText('models.catalog.availableDescription')}
-            {lastSyncAt ? (
-              <>
-                {' '}
-                {formatLastSyncLabel(lastSyncAt)}
-                {lastSyncSynced != null ? ` · ${formatSyncSummary(lastSyncSynced, lastSyncFailedCount ?? 0)}` : null}
-              </>
-            ) : null}
-          </Text>
+      <div className={styles.topBar}>
+        <div className={styles.categoryTabs} role="tablist" aria-label={uiText('models.catalog.categoriesAria')}>
+          {categories.map((category) => {
+            const active = activeTab === category.id;
+            return (
+              <button
+                key={category.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={active ? `${styles.categoryTab} ${styles.categoryTabActive}` : styles.categoryTab}
+                onClick={() => {
+                  setActiveTab(category.id);
+                  setMediaDirection('all');
+                  setActivePipelineTask('all');
+                  setEditingModelId(null);
+                }}
+              >
+                <Icon name={category.icon} size="sm" />
+                <span>{category.label}</span>
+                <span className={styles.categoryCount}>{countsByCategory[category.id]}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'defaults'}
+            className={activeTab === 'defaults' ? `${styles.categoryTab} ${styles.categoryTabActive}` : styles.categoryTab}
+            onClick={() => {
+              setActiveTab('defaults');
+              setEditingModelId(null);
+            }}
+          >
+            <Icon name="Sliders" size="sm" />
+            <span>{uiText('models.catalog.tab.defaults')}</span>
+            <span className={styles.categoryCount}>{configuredDefaultsCount}</span>
+          </button>
         </div>
-        <Inline gap={6} wrap>
-          <Button variant="ghost" size="sm" onClick={() => navigate(projectsHubPath('console', 'providers'))} leftIcon={<Icon name="Tool" size="sm" />}>
+
+        <div className={styles.topActions}>
+          <Button variant="ghost" size="sm" onClick={() => navigate(projectsHubPath('console', 'providers'))} leftIcon={<Icon name="Sliders" size="sm" />}>
             {uiText('models.catalog.manageProviders')}
           </Button>
-          <Button variant="default" size="sm" onClick={openAddForm} leftIcon={<Icon name="Plus" size="sm" />}>
+          <Button variant="ghost" size="sm" onClick={openAddForm} leftIcon={<Icon name="Plus" size="sm" />}>
             {uiText('models.catalog.addModel')}
           </Button>
           <Button variant="default" size="sm" onClick={() => syncAll.mutate()} disabled={syncAll.isPending} leftIcon={<Icon name="Refresh" size="sm" />}>
             {syncAll.isPending ? uiText('components.syncing.b2c304') : uiText('components.sync.e32f49')}
           </Button>
-        </Inline>
-      </Inline>
-
-      <div className={styles.categoryTabs} role="tablist" aria-label={uiText('models.catalog.categoriesAria')}>
-        {categories.map((category) => {
-          const active = activeTab === category.id;
-          return (
-            <button
-              key={category.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              className={active ? `${styles.categoryTab} ${styles.categoryTabActive}` : styles.categoryTab}
-              onClick={() => {
-                setActiveTab(category.id);
-                setMediaDirection('all');
-                setActivePipelineTask('all');
-                setEditingModelId(null);
-              }}
-            >
-              <Icon name={category.icon} size="sm" />
-              <span>{category.label}</span>
-              <span className={styles.categoryCount}>{countsByCategory[category.id]}</span>
-            </button>
-          );
-        })}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'defaults'}
-          className={activeTab === 'defaults' ? `${styles.categoryTab} ${styles.categoryTabActive}` : styles.categoryTab}
-          onClick={() => {
-            setActiveTab('defaults');
-            setEditingModelId(null);
-          }}
-        >
-          <Icon name="Sliders" size="sm" />
-          <span>{uiText('models.catalog.tab.defaults')}</span>
-          <span className={styles.categoryCount}>{configuredDefaultsCount}</span>
-        </button>
+        </div>
       </div>
 
       {activeTab === 'defaults' ? (
         <DefaultCapabilityModelsPanel catalogModels={catalogModels} />
       ) : (
         <>
-          <div className={styles.categoryHint}>{activeCategoryMeta.description}</div>
+          <div className={styles.categoryMetaRow}>
+            <span className={styles.categoryHint}>{activeCategoryMeta.description}</span>
+            {lastSyncAt ? (
+              <span className={styles.syncMeta}>
+                {formatLastSyncLabel(lastSyncAt)}
+                {lastSyncSynced != null ? ` · ${formatSyncSummary(lastSyncSynced, lastSyncFailedCount ?? 0)}` : null}
+              </span>
+            ) : null}
+          </div>
 
           {isMediaTab ? (
             <div className={styles.directionBar}>

@@ -4,7 +4,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { Inline, Stack } from '@/client/lilka/components/ui/layout';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 import { LilkaFreeSetupDialog } from '@/client/lilka/features/console/views/AiView/LilkaFreeWizard';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -111,25 +111,32 @@ function CustomModelRow({
   const summary = formatCustomModelSummary(model, catalog, providerList, freeReadyCount, freeTotalCount);
   return (
     <div className={styles.modelRow}>
+      <span className={styles.modelIcon} aria-hidden="true">
+        <Icon name={isFree ? 'Sparkles' : 'Layers'} size="sm" />
+      </span>
       <div className={styles.flexOne}>
-        <strong>{model.name}</strong>
-        <Text as="div" size={12} tone="muted">
-          {summary}
-        </Text>
+        <strong className={styles.modelName}>{model.name}</strong>
+        {summary ? (
+          <Text as="div" size={11} tone="muted">
+            {summary}
+          </Text>
+        ) : null}
       </div>
-      {isFree ? (
-        <Button size="sm" variant="ghost" disabled={busy} leftIcon={<Icon name="Info" size="sm" />} onClick={onOpenFreeHelp}>
-          {uiText('lilkaFree.helpConfigure')}
+      <div className={styles.modelActions}>
+        {isFree ? (
+          <Button size="sm" variant="ghost" disabled={busy} leftIcon={<Icon name="Sliders" size="sm" />} onClick={onOpenFreeHelp}>
+            {uiText('lilkaFree.helpConfigure')}
+          </Button>
+        ) : null}
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => onEdit(model)}>
+          {uiText('common.edit')}
         </Button>
-      ) : null}
-      <Button size="sm" variant="ghost" disabled={busy} onClick={() => onEdit(model)}>
-        {uiText('common.edit')}
-      </Button>
-      {!isFree ? (
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => onRequestDelete(model)}>
-          {uiText('common.remove')}
-        </Button>
-      ) : null}
+        {!isFree ? (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => onRequestDelete(model)}>
+            {uiText('common.remove')}
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -280,9 +287,13 @@ export function CustomModelsSettings() {
   const freeApiKeys = freeSetup.data?.apiKeys ?? [];
   const freeReadyCount = freeApiKeys.filter((step) => step.configured).length;
   const freeTotalCount = freeApiKeys.length;
-  const customList = ((models.data ?? []) as unknown as CatalogModel[]).filter(
+  const rawCustomList = ((models.data ?? []) as unknown as CatalogModel[]).filter(
     (model) => (model.provider?.name === 'custom-models' || isLilkaFreeModel(model)) && (!isLilkaFreeModel(model) || isLilkaFreeConfigured(freeSetup.data)),
   ) as CustomModel[];
+  // Guard against legacy duplicate Lilka Free rows: keep a single canonical entry (preferring one with a custom sequence).
+  const freeCandidates = rawCustomList.filter((model) => isLilkaFreeModel(model));
+  const canonicalFree = freeCandidates.find((model) => (model.executionSequence?.length ?? 0) > 0) ?? freeCandidates[0] ?? null;
+  const customList = rawCustomList.filter((model) => !isLilkaFreeModel(model) || model.id === canonicalFree?.id);
   const customIds = new Set(customList.map((model) => model.id));
   const catalog = ((models.data ?? []) as unknown as CatalogModel[]).filter((model) => isCustomModelStepEligible(model) && !customIds.has(model.id));
   const providerList = (providers.data ?? []) as unknown as Provider[];
@@ -371,16 +382,16 @@ export function CustomModelsSettings() {
   };
 
   return (
-    <Stack as="section" gap={10} aria-label={uiText('settings.customModels.title')}>
-      <Inline align="center" gap={8}>
-        <div className={styles.flexOne}>
-          <strong>{uiText('settings.customModels.title')}</strong>
-          <Text as="div" size={12} tone="muted">
-            {uiText('settings.customModels.description')}
-          </Text>
+    <section className={styles.section} aria-label={uiText('settings.customModels.title')}>
+      <div className={styles.sectionHeader}>
+        <div className={styles.sectionHeading}>
+          <span className={styles.sectionTitle}>{uiText('settings.customModels.title')}</span>
+          <span className={styles.sectionSubtitle}>{uiText('settings.customModels.description')}</span>
         </div>
         <Button
           size="sm"
+          variant="ghost"
+          leftIcon={<Icon name="Plus" size="sm" />}
           onClick={() => {
             setError(null);
             setDraft({
@@ -392,29 +403,33 @@ export function CustomModelsSettings() {
         >
           {uiText('settings.customModels.create')}
         </Button>
-      </Inline>
+      </div>
       {models.isError ? <InlineStatus tone="error">{models.error.message}</InlineStatus> : null}
       {models.isLoading ? (
-        <div>{uiText('settings.customModels.loading')}</div>
+        <Text as="div" size={12} tone="muted">
+          {uiText('settings.customModels.loading')}
+        </Text>
       ) : customList.length === 0 ? (
         <Text as="div" size={12} tone="muted">
           {uiText('settings.customModels.empty')}
         </Text>
       ) : (
-        customList.map((model) => (
-          <CustomModelRow
-            key={model.id}
-            model={model}
-            catalog={catalog}
-            providerList={providerList}
-            freeReadyCount={freeReadyCount}
-            freeTotalCount={freeTotalCount}
-            busy={busy}
-            onOpenFreeHelp={() => setFreeHelpOpen(true)}
-            onEdit={(target) => void startEdit(target)}
-            onRequestDelete={requestDelete}
-          />
-        ))
+        <div className={styles.listPanel}>
+          {customList.map((model) => (
+            <CustomModelRow
+              key={model.id}
+              model={model}
+              catalog={catalog}
+              providerList={providerList}
+              freeReadyCount={freeReadyCount}
+              freeTotalCount={freeTotalCount}
+              busy={busy}
+              onOpenFreeHelp={() => setFreeHelpOpen(true)}
+              onEdit={(target) => void startEdit(target)}
+              onRequestDelete={requestDelete}
+            />
+          ))}
+        </div>
       )}
       {error && !draft ? <InlineStatus tone="error">{error}</InlineStatus> : null}
       {draft ? (
@@ -531,6 +546,6 @@ export function CustomModelsSettings() {
           ]);
         }}
       />
-    </Stack>
+    </section>
   );
 }

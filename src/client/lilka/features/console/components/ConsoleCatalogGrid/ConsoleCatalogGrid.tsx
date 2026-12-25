@@ -210,7 +210,7 @@ export function ConsoleCatalogGrid({
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 disabled={isLoading}
-                style={{ ...inputStyle, opacity: isLoading ? 0.6 : 1 }}
+                style={{ ...inputStyle, paddingLeft: 30, opacity: isLoading ? 0.6 : 1 }}
                 className={styles.searchInput}
               />
             </div>

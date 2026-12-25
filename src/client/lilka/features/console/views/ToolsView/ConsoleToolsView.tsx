@@ -43,11 +43,11 @@ function toolIcon(origin: ConsoleToolOrigin): IconName {
 
 function toGridItem(tool: ConsoleToolItem): ConsoleCatalogGridItem {
   const originClass = tool.origin === 'skill-yaml' ? `${styles.originBadge} ${styles.originBadgeSkill}` : styles.originBadge;
-  const metaSegments = [
-    tool.origin === 'skill-yaml' && tool.skillName ? tool.skillName : tool.packSlug,
-    tool.runtime,
-    tool.subprojectPath ? tool.subprojectPath : null,
-  ].filter(Boolean);
+  const projectLabel =
+    tool.scope === 'subproject'
+      ? `${tool.projectName ?? uiText('console.tools.scope.project')} / ${tool.subprojectPath ?? uiText('console.tools.scope.subproject')}`
+      : tool.projectName;
+  const metaSegments = [projectLabel, tool.origin === 'skill-yaml' && tool.skillName ? tool.skillName : tool.packSlug, tool.runtime].filter(Boolean);
 
   return {
     id: tool.id,
@@ -205,46 +205,34 @@ export function ConsoleToolsView() {
     return tools.filter((tool) => tool.origin !== 'skill-yaml');
   }, [originFilter, tools]);
 
-  // Group strictly by scope precedence: Subproject > Project > User (No project).
+  // Two clear sections: Global (~/.agents/) and Project-specific (project / subproject).
   const sections = useMemo<ConsoleCatalogGridSection[]>(() => {
-    const grouped = new Map<string, { rank: number; title: string; items: ConsoleToolItem[] }>();
+    const globalTools = filteredTools.filter((tool) => tool.scope === 'user').sort((a, b) => a.name.localeCompare(b.name));
 
-    for (const tool of filteredTools) {
-      let key: string;
-      let title: string;
-      if (tool.scope === 'subproject') {
-        const prefix = tool.projectName ?? uiText('console.tools.scope.project');
-        title = `${prefix} / ${tool.subprojectPath ?? uiText('console.tools.scope.subproject')}`;
-        key = `0:${title}`;
-      } else if (tool.scope === 'project' && tool.projectId) {
-        title = tool.projectName ?? tool.projectId;
-        key = `1:${title}`;
-      } else {
-        title = uiText('console.no.project.ef1fd8');
-        key = '2:user';
-      }
-
-      const existing = grouped.get(key);
-      if (existing) {
-        existing.items.push(tool);
-      } else {
-        grouped.set(key, {
-          rank: SCOPE_PRECEDENCE_RANK[tool.scope],
-          title,
-          items: [tool],
-        });
-      }
-    }
-
-    return [...grouped.values()]
+    const projectSpecificTools = filteredTools
+      .filter((tool) => tool.scope !== 'user')
       .sort((a, b) => {
-        if (a.rank !== b.rank) return a.rank - b.rank;
-        return a.title.localeCompare(b.title);
-      })
-      .map((entry) => ({
-        title: entry.title,
-        items: entry.items.map(toGridItem),
-      }));
+        const rankDiff = SCOPE_PRECEDENCE_RANK[a.scope] - SCOPE_PRECEDENCE_RANK[b.scope];
+        if (rankDiff !== 0) return rankDiff;
+        const projDiff = (a.projectName ?? '').localeCompare(b.projectName ?? '');
+        if (projDiff !== 0) return projDiff;
+        return a.name.localeCompare(b.name);
+      });
+
+    const result: ConsoleCatalogGridSection[] = [];
+    if (globalTools.length > 0) {
+      result.push({
+        title: `${uiText('console.scope.section.global')} (${globalTools.length})`,
+        items: globalTools.map(toGridItem),
+      });
+    }
+    if (projectSpecificTools.length > 0) {
+      result.push({
+        title: `${uiText('console.scope.section.projectSpecific')} (${projectSpecificTools.length})`,
+        items: projectSpecificTools.map(toGridItem),
+      });
+    }
+    return result;
   }, [filteredTools]);
 
   const selectedTool = useMemo(() => (selectedId ? (tools.find((tool) => tool.id === selectedId) ?? null) : null), [selectedId, tools]);

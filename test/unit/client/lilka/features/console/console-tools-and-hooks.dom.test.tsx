@@ -361,14 +361,16 @@ describe('Console refactored navigation, Tools, and Hooks views', () => {
       await act(async () => root.render(<IntelligenceLayout readOnly section="agents" />));
       expect(container.querySelector('h1')?.textContent).toBe('Agents');
       expect(container.textContent).not.toContain('All ·');
+      expect([...container.querySelectorAll('h3')].map((h) => h.textContent?.trim())).toEqual(['Global (1)', 'Project-specific (1)']);
       expect(container.textContent).toContain('Architect');
+      expect(container.textContent).toContain('Global Helper');
       expect(container.textContent).not.toContain('deploy_preview');
     } finally {
       await act(async () => root.unmount());
     }
   });
 
-  it('lists all tools in ConsoleToolsView with Subproject > Project > User precedence and differentiates .agents/tools/ from skill tool.yaml', async () => {
+  it('lists all tools in ConsoleToolsView in Global and Project-specific sections and differentiates .agents/tools/ from skill tool.yaml', async () => {
     setupDom();
     const { createRoot } = await import('react-dom/client');
     const { ConsoleToolsView } = await import('@/client/lilka/features/console/views/ToolsView/ConsoleToolsView');
@@ -378,7 +380,7 @@ describe('Console refactored navigation, Tools, and Hooks views', () => {
     try {
       await act(async () => root.render(<ConsoleToolsView />));
       const headings = [...container.querySelectorAll('h3')].map((h) => h.textContent?.trim());
-      expect(headings).toEqual(['LILKA / packages/billing', 'LILKA', 'TW', 'No project']);
+      expect(headings).toEqual(['Global (1)', 'Project-specific (4)']);
 
       expect(container.textContent).toContain('audit_invoices');
       expect(container.textContent).toContain('run_release_check');

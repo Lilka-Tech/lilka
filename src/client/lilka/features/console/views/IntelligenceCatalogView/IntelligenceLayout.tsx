@@ -67,7 +67,7 @@ function sectionMeta(section: IntelligenceCatalogSection): { title: string; brea
       };
     default:
       return {
-        title: uiText('console.by.project.0cea9b'),
+        title: uiText('console.nav.overview'),
         breadcrumb: uiText('console.nav.overview'),
         description: uiText('console.overview.description'),
         icon: 'Grid',
@@ -115,11 +115,13 @@ function catalogItemKey(item: Pick<CatalogItem, 'id' | 'type' | 'projectId'>): s
 
 function toGridItem(item: CatalogItem, showTypeBadge: boolean): ConsoleCatalogGridItem {
   const badgeStyle = item.toolOrigin === 'skill-yaml' ? consoleCatalogHighlightBadgeStyle : consoleCatalogTypeBadgeStyle;
+  const scopeMeta = item.projectName ? item.projectName : uiText('console.scope.section.global');
+  const meta = item.relativePath ? `${scopeMeta} · ${item.relativePath}` : scopeMeta;
   return {
     id: catalogItemKey(item),
     name: item.name,
     description: item.description,
-    meta: item.relativePath ?? (item.projectName ? item.projectName : uiText('console.global.no.project.dad8bf')),
+    meta,
     icon: typeIcon(item.type, item.toolOrigin),
     searchableText: `${item.type} ${item.projectName ?? ''} ${item.relativePath ?? ''} ${item.packSlug ?? ''} ${item.skillName ?? ''}`,
     badges: showTypeBadge ? <span style={badgeStyle}>{typeLabel(item.type, item.toolOrigin)}</span> : undefined,
@@ -262,25 +264,36 @@ export function IntelligenceLayout({ readOnly = false, section = 'overview' }: {
     [catalogItems],
   );
 
-  const projectSections = useMemo<ConsoleCatalogGridSection[]>(() => {
+  const scopeSections = useMemo<ConsoleCatalogGridSection[]>(() => {
     const visibleItems = activeTypeFilter === 'all' ? catalogItems : catalogItems.filter((item) => item.type === activeTypeFilter);
     const showTypeBadge = section === 'overview';
 
-    const sectionsList = projects
-      .map((project) => ({
-        title: project.name,
-        items: visibleItems.filter((item) => item.projectId === project.id).map((item) => toGridItem(item, showTypeBadge)),
-      }))
-      .filter((group) => group.items.length > 0)
-      .sort((a, b) => a.title.localeCompare(b.title));
+    const globalItems = visibleItems
+      .filter((item) => !item.projectId)
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((item) => toGridItem(item, showTypeBadge));
 
-    const unassignedItems = visibleItems.filter((item) => !item.projectId).map((item) => toGridItem(item, showTypeBadge));
-    if (unassignedItems.length > 0) {
-      sectionsList.push({ title: uiText('console.no.project.ef1fd8'), items: unassignedItems });
+    const projectSpecificItems = visibleItems
+      .filter((item) => Boolean(item.projectId))
+      .sort((a, b) => (a.projectName ?? '').localeCompare(b.projectName ?? '') || a.name.localeCompare(b.name))
+      .map((item) => toGridItem(item, showTypeBadge));
+
+    const sectionsList: ConsoleCatalogGridSection[] = [];
+    if (globalItems.length > 0) {
+      sectionsList.push({
+        title: `${uiText('console.scope.section.global')} (${globalItems.length})`,
+        items: globalItems,
+      });
+    }
+    if (projectSpecificItems.length > 0) {
+      sectionsList.push({
+        title: `${uiText('console.scope.section.projectSpecific')} (${projectSpecificItems.length})`,
+        items: projectSpecificItems,
+      });
     }
 
     return sectionsList;
-  }, [catalogItems, activeTypeFilter, projects, section]);
+  }, [catalogItems, activeTypeFilter, section]);
 
   const isLoading =
     agentsQuery.isLoading ||
@@ -344,7 +357,7 @@ export function IntelligenceLayout({ readOnly = false, section = 'overview' }: {
       >
         {(isLoading || isFetchingNextPage) && !hasError && catalogItems.length > 0 ? <div role="status">{uiText('components.loading.9e0a40')}</div> : null}
         <ConsoleCatalogGrid
-          sections={projectSections}
+          sections={scopeSections}
           isLoading={projectsQuery.isLoading || (isLoading && catalogItems.length === 0)}
           errorMessage={hasError ? uiText('console.could.not.load.the.intelligence.catalog.f7c852') : null}
           emptyTitle={uiText('console.no.items.found.ea7cf0')}
