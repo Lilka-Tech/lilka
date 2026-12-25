@@ -29,6 +29,9 @@ const SCENE_SETTLED_MS = 120;
 const LIVE_FRAME_MAX_WIDTH = 1280;
 const LIVE_FRAME_QUALITY = 75;
 const TTS_FALLBACK_UNDUCK_MS = 30_000;
+const WS_RECONNECT_BASE_MS = 900;
+const WS_RECONNECT_MAX_MS = 5_000;
+const WS_RECONNECT_MAX_ATTEMPTS = 12;
 
 export interface HandoffActiveAppContext {
   bundleId: string;
@@ -311,6 +314,9 @@ function safeCall(fn: () => void): void {
 export class HandoffDesktopController {
   private active = false;
   private starting = false;
+  private userStopped = false;
+  private reconnectAttempts = 0;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private sessionId: string | null = null;
   private sessionStatus: HandoffSessionStatus = 'idle';
   private outputMode: HandoffOutputMode = DEFAULT_HANDOFF_CONFIG.outputMode;
@@ -385,6 +391,9 @@ export class HandoffDesktopController {
   }
 
   async startSession(): Promise<boolean> {
+    this.clearReconnectTimer();
+    this.userStopped = false;
+    this.reconnectAttempts = 0;
     if (this.active && (!this.ws || this.ws.readyState !== WS_OPEN_READY_STATE)) {
       this.cleanupLocalSession(false);
     }
@@ -421,12 +430,16 @@ export class HandoffDesktopController {
   }
 
   async stopSession(): Promise<void> {
+    this.userStopped = true;
+    this.clearReconnectTimer();
     this.cancelTtsPlayback();
     this.sendWs({ type: 'session.stop' });
     this.cleanupLocalSession(true);
   }
 
   dispose(): void {
+    this.userStopped = true;
+    this.clearReconnectTimer();
     this.cancelTtsPlayback();
     this.cleanupLocalSession(false);
   }
@@ -566,6 +579,12 @@ export class HandoffDesktopController {
   resume(): { ok: boolean } {
     if (!this.active) return { ok: false };
     this.lastError = null;
+    if (!this.ws || this.ws.readyState !== WS_OPEN_READY_STATE) {
+      this.reconnectAttempts = 0;
+      this.clearReconnectTimer();
+      void this.attemptWsReconnect();
+      return { ok: true };
+    }
     this.sendWs({ type: 'session.resume' });
     this.sessionStatus = 'ready';
     this.emitFloatingBarState();
@@ -842,13 +861,73 @@ export class HandoffDesktopController {
       if (event) this.handleServerEvent(event);
     });
     ws.on('close', () => {
-      if (this.ws === ws && this.active) {
+      if (this.ws !== ws || !this.active) return;
+      this.ws = null;
+      if (this.userStopped) {
         this.cleanupLocalSession(true);
+        return;
       }
+      this.scheduleWsReconnect();
     });
     ws.on('error', () => {
       // Handled by close event when connection drops.
     });
+  }
+
+  private clearReconnectTimer(): void {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+  }
+
+  private scheduleWsReconnect(): void {
+    if (!this.active || this.userStopped || this.reconnectTimer) return;
+    if (this.reconnectAttempts >= WS_RECONNECT_MAX_ATTEMPTS) {
+      this.sessionStatus = 'paused';
+      this.lastError = 'Conexão com o Handoff interrompida. Clique em Retomar ou Finalizar.';
+      this.emitFloatingBarState();
+      return;
+    }
+    const delayMs = Math.min(WS_RECONNECT_MAX_MS, WS_RECONNECT_BASE_MS * 2 ** Math.min(this.reconnectAttempts, 3));
+    this.reconnectAttempts += 1;
+    this.sessionStatus = 'paused';
+    this.degradedNotice = 'Reconectando ao Handoff…';
+    this.emitFloatingBarState();
+
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      void this.attemptWsReconnect();
+    }, delayMs);
+    this.reconnectTimer.unref?.();
+  }
+
+  private async attemptWsReconnect(): Promise<void> {
+    if (!this.active || this.userStopped) return;
+    try {
+      const bootstrap = await this.fetchBootstrap();
+      if (!this.active || this.userStopped) return;
+      const wsUrl = buildWebSocketUrl(this.deps.baseUrl, bootstrap.wsPath, bootstrap.token);
+      const ws = await this.openWebSocket(wsUrl, bootstrap.token);
+      if (!this.active || this.userStopped) {
+        safeCall(() => ws.close());
+        return;
+      }
+      this.ws = ws;
+      this.reconnectAttempts = 0;
+      this.degradedNotice = null;
+      this.lastError = null;
+      this.bindSocketListeners(ws);
+      this.sendWs({
+        type: 'session.start',
+        outputMode: this.outputMode,
+        activeApp: this.readActiveApp() ?? this.activeApp,
+      });
+      this.sessionStatus = 'ready';
+      this.emitFloatingBarState();
+    } catch {
+      this.scheduleWsReconnect();
+    }
   }
 
   private handleServerEvent(event: ServerWsEvent): void {
@@ -921,6 +1000,9 @@ export class HandoffDesktopController {
   }
 
   private handleSessionStateEvent(event: Extract<ServerWsEvent, { type: 'session.state' }>): void {
+    if ((event.status === 'idle' || event.status === 'completed') && event.sessionId && this.sessionId && event.sessionId !== this.sessionId) {
+      return;
+    }
     this.sessionId = event.sessionId;
     this.sessionStatus = event.status;
     this.outputMode = event.outputMode;
@@ -1168,6 +1250,7 @@ export class HandoffDesktopController {
   }
 
   private cleanupLocalSession(notifyIdle: boolean): void {
+    this.clearReconnectTimer();
     this.stopPollingLoops();
     if (this.pttActive) this.cancelActivePttMic();
 

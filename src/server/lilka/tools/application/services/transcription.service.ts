@@ -12,6 +12,7 @@ import {
   formatTranscriptionPrerequisiteHint,
   type TranscriptionDependency,
 } from '@/server/lilka/tools/domain/services/transcription-prerequisites';
+import { alignWordsToSpeechSpans, detectWavSpeechSpans } from '@/server/lilka/tools/domain/services/wav-speech-alignment';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
@@ -148,6 +149,7 @@ export class TranscriptionService {
         model,
         language: defaults.language,
         outputFormat: options.outputFormat ?? 'json',
+        wordTimestamps: options.wordTimestamps,
       });
 
       return {
@@ -156,6 +158,7 @@ export class TranscriptionService {
         language: output.language,
         transcript: output.transcript,
         segments: output.segments,
+        ...(output.words && output.words.length > 0 ? { words: output.words } : {}),
         durationSeconds: output.durationSeconds,
       };
     } finally {
@@ -244,6 +247,7 @@ export class TranscriptionService {
     model: LocalTranscriptionModel;
     language?: string;
     outputFormat: TranscriptionOutputFormat;
+    wordTimestamps?: boolean;
   }) {
     if (isLocalCohereModel(options.model)) {
       return this.runLocalCohereTranscribe({
@@ -259,6 +263,7 @@ export class TranscriptionService {
       model: options.model,
       language: options.language,
       outputFormat: options.outputFormat,
+      wordTimestamps: options.wordTimestamps,
     });
   }
 
@@ -523,33 +528,57 @@ export class TranscriptionService {
     workDir: string;
     model: LocalCohereModel;
     language?: string;
-  }): Promise<{ transcript: string; segments: TranscriptionSegment[]; language: string | null; durationSeconds: number | null }> {
+  }): Promise<{ transcript: string; segments: TranscriptionSegment[]; words: TranscriptionWord[]; language: string | null; durationSeconds: number | null }> {
     const cliPath = await this.resolveHexCliPath();
-    const duration = await this.probeWavDurationSec(options.audioPath);
+    const rawWav = await readFile(options.audioPath).catch(() => null);
+    const detectedBursts = rawWav ? detectWavSpeechSpans(rawWav, { bridgeSilenceMs: 900, padMs: 120 }) : { durationSec: 0, spans: [] };
+    const detectedSubSpans = rawWav ? detectWavSpeechSpans(rawWav, { bridgeSilenceMs: 350, padMs: 80 }) : { durationSec: 0, spans: [] };
+    const duration = detectedBursts.durationSec || (await this.probeWavDurationSec(options.audioPath));
     const windowSec = 12;
 
-    if (duration <= 18) {
+    if (duration <= 18 && detectedBursts.spans.length <= 1) {
       const text = await this.runHexCliOnFile(cliPath, options.audioPath, options.model, options.language);
+      const activeSpans = detectedSubSpans.spans.length > 0 ? detectedSubSpans.spans : detectedBursts.spans;
+      const segStart = activeSpans[0]?.start ?? 0;
+      const segEnd = activeSpans[activeSpans.length - 1]?.end ?? Math.max(0.5, Number(duration.toFixed(2)));
+      const words = text ? alignWordsToSpeechSpans(text, activeSpans, Math.max(0.5, duration)) : [];
       return {
         transcript: text,
         language: options.language ?? null,
         durationSeconds: duration > 0 ? Number(duration.toFixed(2)) : null,
-        segments: text ? [{ start: 0, end: Math.max(1, Number(duration.toFixed(2))), text }] : [],
+        segments: text ? [{ start: Number(segStart.toFixed(2)), end: Number(segEnd.toFixed(2)), text }] : [],
+        words,
       };
     }
 
+    const burstWindows =
+      detectedBursts.spans.length >= 2 && detectedBursts.spans.length <= 8
+        ? detectedBursts.spans.flatMap((span) => splitSpanIntoWindows(span.start, span.end, windowSec))
+        : splitSpanIntoWindows(0, duration, windowSec);
+
     const segments: TranscriptionSegment[] = [];
-    for (let start = 0; start < duration; start += windowSec) {
-      const slicePath = join(options.workDir, `cohere-${Math.round(start)}.wav`);
+    const words: TranscriptionWord[] = [];
+    for (let idx = 0; idx < burstWindows.length; idx += 1) {
+      const win = burstWindows[idx];
+      if (!win) continue;
+      const spanLen = Math.max(0.25, win.end - win.start);
+      const slicePath = join(options.workDir, `cohere-${idx}-${Math.round(win.start * 1000)}.wav`);
       await this.runCommand(
         'ffmpeg',
         'ffmpeg',
-        ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(start), '-t', String(windowSec), '-i', options.audioPath, slicePath],
+        ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(win.start), '-t', String(spanLen), '-i', options.audioPath, slicePath],
         { timeout: 30_000 },
       );
-      const end = Math.min(duration, start + windowSec);
       const text = await this.runHexCliOnFile(cliPath, slicePath, options.model, options.language);
-      if (text) segments.push({ start: Number(start.toFixed(2)), end: Number(end.toFixed(2)), text });
+      if (!text) continue;
+      const localSpans = detectedSubSpans.spans
+        .filter((s) => s.end > win.start && s.start < win.end)
+        .map((s) => ({ start: Math.max(win.start, s.start), end: Math.min(win.end, s.end) }));
+      const effectiveSpans = localSpans.length > 0 ? localSpans : [{ start: win.start, end: win.end }];
+      const segStart = effectiveSpans[0]?.start ?? win.start;
+      const segEnd = effectiveSpans[effectiveSpans.length - 1]?.end ?? win.end;
+      segments.push({ start: Number(segStart.toFixed(2)), end: Number(segEnd.toFixed(2)), text });
+      words.push(...alignWordsToSpeechSpans(text, effectiveSpans, spanLen));
     }
     return {
       transcript: segments
@@ -559,6 +588,7 @@ export class TranscriptionService {
       language: options.language ?? null,
       durationSeconds: Number(duration.toFixed(2)),
       segments,
+      words,
     };
   }
 
@@ -568,15 +598,21 @@ export class TranscriptionService {
     model: WhisperModel;
     language?: string;
     outputFormat: TranscriptionOutputFormat;
+    wordTimestamps?: boolean;
   }): Promise<{
     transcript: string;
     segments: TranscriptionSegment[];
+    words?: TranscriptionWord[];
     language: string | null;
     durationSeconds: number | null;
   }> {
     const whisperPath = await this.resolveWhisperPath();
     const modelPath = await this.models.requirePath(options.model);
     const args = [options.audioPath, '--model', modelPath, '--output_dir', options.workDir, '--output_format', options.outputFormat, '--verbose', 'False'];
+
+    if (options.wordTimestamps) {
+      args.push('--word_timestamps', 'True');
+    }
 
     if (options.language?.trim()) {
       args.push('--language', options.language.trim());
@@ -598,8 +634,24 @@ export class TranscriptionService {
       const parsed = JSON.parse(jsonRaw) as {
         text?: string;
         language?: string;
-        segments?: Array<{ start?: number; end?: number; text?: string }>;
+        segments?: Array<{
+          start?: number;
+          end?: number;
+          text?: string;
+          words?: Array<{ start?: number; end?: number; word?: string; text?: string }>;
+        }>;
       };
+
+      const words: TranscriptionWord[] = [];
+      for (const segment of parsed.segments ?? []) {
+        for (const w of segment.words ?? []) {
+          const text = (w.word ?? w.text ?? '').trim();
+          if (!text) continue;
+          const start = typeof w.start === 'number' && Number.isFinite(w.start) ? w.start : (segment.start ?? 0);
+          const end = typeof w.end === 'number' && Number.isFinite(w.end) ? w.end : Math.max(start + 0.05, segment.end ?? start + 0.05);
+          words.push({ start, end, text });
+        }
+      }
 
       return {
         transcript: parsed.text?.trim() ?? '',
@@ -612,6 +664,7 @@ export class TranscriptionService {
             text: segment.text?.trim() ?? '',
           }))
           .filter((segment) => segment.text.length > 0),
+        ...(words.length > 0 ? { words } : {}),
       };
     } catch {
       const txtPath = join(options.workDir, `${basename(options.audioPath, extname(options.audioPath))}.txt`);
@@ -694,4 +747,13 @@ export class TranscriptionService {
     if (durationSeconds <= 120) return 0.5;
     return 0.25;
   }
+}
+
+function splitSpanIntoWindows(startSec: number, endSec: number, windowSec: number): Array<{ start: number; end: number }> {
+  const out: Array<{ start: number; end: number }> = [];
+  const safeEnd = Math.max(startSec + 0.2, endSec);
+  for (let cursor = startSec; cursor < safeEnd; cursor += windowSec) {
+    out.push({ start: Number(cursor.toFixed(3)), end: Number(Math.min(safeEnd, cursor + windowSec).toFixed(3)) });
+  }
+  return out;
 }

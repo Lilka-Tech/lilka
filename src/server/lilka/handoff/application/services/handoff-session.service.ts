@@ -855,10 +855,12 @@ export class HandoffSessionService {
   private handleTurnError(state: LiveSessionState, error: unknown, progress: LoopProgress, signal: AbortSignal): LoopProgress {
     if (signal.aborted || isAbortError(error)) return { ...progress, aborted: true };
     const message = error instanceof Error ? error.message : String(error);
-    state.status = 'error';
+    state.currentTurnPrompt = null;
+    state.status = state.topology.ready ? 'ready' : 'error';
     this.bus.publish(state.sessionId, 'error', { message });
     this.emit({ type: 'error', sessionId: state.sessionId, message });
     this.emitSessionState(state, message);
+    void this.persistSessionProgress(state);
     return progress;
   }
 

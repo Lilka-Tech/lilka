@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { access, chmod, cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { access, chmod, cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
@@ -40,6 +41,59 @@ async function moveDirectorySafe(src: string, dest: string): Promise<void> {
   } catch {
     await cp(src, dest, { recursive: true });
     await rm(src, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+async function moveFileSafe(src: string, dest: string): Promise<void> {
+  if (resolve(src) === resolve(dest)) return;
+  try {
+    await rename(src, dest);
+  } catch {
+    const bytes = await readFile(src);
+    await writeFile(dest, bytes, { mode: 0o600 });
+    await rm(src, { force: true }).catch(() => undefined);
+  }
+}
+
+async function muxAudioTrackIntoMp4(videoFile: string, audioFile: string): Promise<void> {
+  const workDir = await mkdtemp(join(tmpdir(), 'lilka-capture-mux-'));
+  const muxedPath = join(workDir, 'recording-muxed.mp4');
+  try {
+    await execFileAsync(
+      'ffmpeg',
+      [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-y',
+        '-i',
+        videoFile,
+        '-i',
+        audioFile,
+        '-map',
+        '0:v:0',
+        '-map',
+        '1:a:0',
+        '-c:v',
+        'copy',
+        '-c:a',
+        'aac',
+        '-b:a',
+        '128k',
+        '-movflags',
+        '+faststart',
+        muxedPath,
+      ],
+      { timeout: 45_000 },
+    );
+    const info = await stat(muxedPath).catch(() => null);
+    if (info && info.size > 0) {
+      await moveFileSafe(muxedPath, videoFile);
+    }
+  } catch {
+    // Best-effort: preserve original video-only MP4 if ffmpeg is unavailable.
+  } finally {
+    await rm(workDir, { recursive: true, force: true }).catch(() => undefined);
   }
 }
 
@@ -211,21 +265,30 @@ export class AnnotatedCaptureService {
   private async runFinalizeCapture(input: FinalizeAnnotatedCaptureInput): Promise<FinalizeAnnotatedCaptureResult> {
     const { slug, bundlePath } = await this.createPrivateBundleDir();
     const { videoFile, videoFilename, audioFile, hasVideo, hasAudio } = await this.stageBundleMedia(bundlePath, input);
-    const stagingFramesDir = join(bundlePath, '.staging-frames');
-    const candidateFiles = await this.stageCandidateFrames(stagingFramesDir, input.candidateFrames, hasVideo ? videoFile : null, input.durationMs);
+    const stagingFramesDir = await mkdtemp(join(tmpdir(), 'lilka-capture-frames-'));
+    let candidateFiles: Array<{ tMs: number; path: string; reasonHint?: string }> = [];
+    let transcriptionResult: { transcript: string; language: string | null; words: TranscriptionWord[] };
+    let cleaned: Awaited<ReturnType<TranscriptCleanupService['clean']>>;
+    let config: Awaited<ReturnType<AmbientSettingsService['getConfig']>>;
+    let visuals: NativeProcessVisualsResponse;
+    try {
+      candidateFiles = await this.stageCandidateFrames(stagingFramesDir, input.candidateFrames, hasVideo ? videoFile : null, input.durationMs);
 
-    const [config, language] = await Promise.all([this.settings.getConfig(), this.settings.getTranscriptionLanguage()]);
-    const audioSource = hasAudio ? audioFile : hasVideo ? videoFile : null;
-    const transcriptionResult = await this.transcribeBundleAudio(audioSource, language);
-    const cleaned = await this.cleanup.clean({
-      text: transcriptionResult.transcript,
-      config,
-      language: transcriptionResult.language ?? language,
-      budget: 'batch',
-    });
+      let language: string | null;
+      [config, language] = await Promise.all([this.settings.getConfig(), this.settings.getTranscriptionLanguage()]);
+      const audioSource = hasAudio ? audioFile : hasVideo ? videoFile : null;
+      transcriptionResult = await this.transcribeBundleAudio(audioSource, language);
+      cleaned = await this.cleanup.clean({
+        text: transcriptionResult.transcript,
+        config,
+        language: transcriptionResult.language ?? language,
+        budget: 'batch',
+      });
 
-    const visuals = this.processVisualsNative(bundlePath, candidateFiles, input, transcriptionResult.words);
-    await rm(stagingFramesDir, { recursive: true, force: true }).catch(() => undefined);
+      visuals = this.processVisualsNative(bundlePath, candidateFiles, input, transcriptionResult.words);
+    } finally {
+      await rm(stagingFramesDir, { recursive: true, force: true }).catch(() => undefined);
+    }
 
     const alignedKeyframes = alignWordsToKeyframes(visuals.keyframes, transcriptionResult.words);
     const deferAnalyses = input.backgroundAnalyses === true;
@@ -387,6 +450,9 @@ export class AnnotatedCaptureService {
       persistIncomingMedia(videoFile, input.videoBase64, input.videoPath),
       persistIncomingMedia(audioFile, input.audioBase64, input.audioPath),
     ]);
+    if (hasVideo && hasAudio && videoFilename === 'recording.mp4') {
+      await muxAudioTrackIntoMp4(videoFile, audioFile);
+    }
     return { videoFile, videoFilename, audioFile, hasVideo, hasAudio };
   }
 
@@ -623,7 +689,7 @@ export class AnnotatedCaptureService {
     const fallback = await this.findInstalledWhisperFallback();
     if (!fallback) return { transcript: '', language, words: [] };
     try {
-      const local = await this.transcription.transcribeAudio({ path: mediaPath, model: fallback, ...(language ? { language } : {}) });
+      const local = await this.transcription.transcribeAudio({ path: mediaPath, model: fallback, ...(language ? { language } : {}), wordTimestamps: true });
       return { transcript: local.transcript, language: local.language, words: resolveTranscriptWords(local) };
     } catch {
       return { transcript: '', language, words: [] };
@@ -677,10 +743,12 @@ export class AnnotatedCaptureService {
     }
   }
 
-  private async resizeImagesForVision(bundlePath: string, imagePaths: readonly string[], maxEdge = 1280): Promise<{ dir: string; files: string[] }> {
-    const dir = join(bundlePath, '.vision-staging');
-    await mkdir(dir, { recursive: true, mode: 0o700 });
-    const files: string[] = [];
+  private async resizeImagesForVision(
+    imagePaths: readonly string[],
+    maxEdge = 1280,
+  ): Promise<{ dir: string; images: Array<{ base64: string; mimeType: string }> }> {
+    const dir = await mkdtemp(join(tmpdir(), 'lilka-capture-vision-'));
+    const images: Array<{ base64: string; mimeType: string }> = [];
     for (let i = 0; i < imagePaths.length; i += 1) {
       const src = imagePaths[i];
       if (!src) continue;
@@ -693,9 +761,13 @@ export class AnnotatedCaptureService {
         () => true,
         () => false,
       );
-      files.push(ok && (await pathExists(dest)) ? dest : src);
+      const target = ok && (await pathExists(dest)) ? dest : src;
+      const bytes = await readFile(target).catch(() => null);
+      if (bytes && bytes.length > 0) {
+        images.push({ base64: bytes.toString('base64'), mimeType: target.endsWith('.jpg') ? 'image/jpeg' : 'image/png' });
+      }
     }
-    return { dir, files };
+    return { dir, images };
   }
 
   private async runAutoImageInputAnalysis(bundlePath: string, keyframes: readonly AnnotatedKeyframeSummary[], transcript: string): Promise<string | null> {
@@ -703,8 +775,9 @@ export class AnnotatedCaptureService {
     if (rawPaths.length === 0) return null;
     const resolved = await this.contextFactory.resolveGlobalTextClient('imageInput', 'image_input', { mediaRoot: bundlePath }).catch(() => null);
     if (!resolved) return null;
-    const resized = await this.resizeImagesForVision(bundlePath, rawPaths.slice(0, 2), 1280);
+    const resized = await this.resizeImagesForVision(rawPaths.slice(0, 2), 1280);
     try {
+      if (resized.images.length === 0) return null;
       const prompt = [
         'Analise os prints anotados desta captura de tela (desenhos e marcações feitas pelo usuário durante a gravação).',
         'Descreva objetivamente em Markdown: 1) contexto da tela e elementos visíveis, 2) o que está destacado em cada marcação/momento, 3) texto relevante na tela (OCR) e potenciais problemas ou ações sugeridas.',
@@ -715,7 +788,15 @@ export class AnnotatedCaptureService {
       return await generateTextWithRetry(
         resolved.client,
         {
-          messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, ...resized.files.map((p) => ({ type: 'image' as const, path: p }))] }],
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: prompt },
+                ...resized.images.map((img) => ({ type: 'image' as const, base64: img.base64, mimeType: img.mimeType })),
+              ],
+            },
+          ],
           maxOutputTokens: 6_000,
         },
         65_000,
@@ -725,9 +806,8 @@ export class AnnotatedCaptureService {
     }
   }
 
-  private async extractVideoSummaryFrames(bundlePath: string, videoFile: string): Promise<{ dir: string; files: string[] }> {
-    const dir = join(bundlePath, '.video-staging');
-    await mkdir(dir, { recursive: true, mode: 0o700 });
+  private async extractVideoSummaryFrames(videoFile: string): Promise<{ dir: string; images: Array<{ base64: string; mimeType: string }> }> {
+    const dir = await mkdtemp(join(tmpdir(), 'lilka-capture-video-'));
     await execFileAsync(
       'ffmpeg',
       [
@@ -747,12 +827,14 @@ export class AnnotatedCaptureService {
       ],
       { timeout: 30_000 },
     ).catch(() => undefined);
-    const files: string[] = [];
+    const images: Array<{ base64: string; mimeType: string }> = [];
     for (let i = 1; i <= 4; i += 1) {
       const candidate = join(dir, `vf-${String(i).padStart(2, '0')}.jpg`);
-      if (await pathExists(candidate)) files.push(candidate);
+      if (!(await pathExists(candidate))) continue;
+      const bytes = await readFile(candidate).catch(() => null);
+      if (bytes && bytes.length > 0) images.push({ base64: bytes.toString('base64'), mimeType: 'image/jpeg' });
     }
-    return { dir, files };
+    return { dir, images };
   }
 
   private async resolveVideoAnalysisClient(bundlePath: string) {
@@ -791,18 +873,17 @@ export class AnnotatedCaptureService {
       );
       if (direct) return direct;
     }
-    return this.runVideoFrameSequenceAnalysis(resolved.client, bundlePath, videoFile, prompt);
+    return this.runVideoFrameSequenceAnalysis(resolved.client, videoFile, prompt);
   }
 
   private async runVideoFrameSequenceAnalysis(
     client: NonNullable<Awaited<ReturnType<DotAgentsRuntimeContextFactory['resolveGlobalTextClient']>>>['client'],
-    bundlePath: string,
     videoFile: string,
     prompt: string,
   ): Promise<string | null> {
-    const frames = await this.extractVideoSummaryFrames(bundlePath, videoFile);
+    const frames = await this.extractVideoSummaryFrames(videoFile);
     try {
-      if (frames.files.length === 0) return null;
+      if (frames.images.length === 0) return null;
       return await generateTextWithRetry(
         client,
         {
@@ -810,8 +891,8 @@ export class AnnotatedCaptureService {
             {
               role: 'user',
               content: [
-                { type: 'text', text: `${prompt}\n\n(Sequência de ${frames.files.length} quadros cronológicos extraídos do vídeo.)` },
-                ...frames.files.map((p) => ({ type: 'image' as const, path: p })),
+                { type: 'text', text: `${prompt}\n\n(Sequência de ${frames.images.length} quadros cronológicos extraídos do vídeo.)` },
+                ...frames.images.map((img) => ({ type: 'image' as const, base64: img.base64, mimeType: img.mimeType })),
               ],
             },
           ],

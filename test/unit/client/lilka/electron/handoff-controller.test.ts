@@ -568,4 +568,52 @@ describe('HandoffDesktopController', () => {
     expect(h.controller.isActive()).toBe(false);
     expect(ws.closed).toBe(true);
   });
+
+  it('stays active on unexpected WebSocket close, ignores stale session completion, and reconnects until explicitly stopped', async () => {
+    const h = createHarness();
+    activeControllers.push(h.controller);
+    await h.controller.startSession();
+    const firstSocket = h.getSocket();
+
+    firstSocket.emitServerEvent({
+      type: 'session.state',
+      sessionId: 'sess-current',
+      status: 'ready',
+      outputMode: 'text',
+      topology: SAMPLE_TOPOLOGY,
+      managedMcpPid: null,
+      turnCount: 0,
+      actionCount: 0,
+    });
+
+    // Stale completion from an older sessionId must NOT close the live session.
+    firstSocket.emitServerEvent({
+      type: 'session.state',
+      sessionId: 'sess-old',
+      status: 'completed',
+      outputMode: 'text',
+      topology: SAMPLE_TOPOLOGY,
+      managedMcpPid: null,
+      turnCount: 0,
+      actionCount: 0,
+    });
+    expect(h.controller.isActive()).toBe(true);
+
+    // Unexpected server-side WS drop must keep Handoff active and reconnect automatically.
+    firstSocket.close();
+    expect(h.controller.isActive()).toBe(true);
+    expect(h.statusHistory.at(-1)?.mode).toBe('handoff_paused');
+
+    // Resume triggers immediate reconnect without waiting for full backoff.
+    h.controller.resume();
+    await new Promise((r) => setTimeout(r, 40));
+    const reconnectedSocket = h.getSocket();
+    expect(reconnectedSocket).not.toBe(firstSocket);
+    expect(h.controller.isActive()).toBe(true);
+    expect(reconnectedSocket.sent[0]).toMatchObject({ type: 'session.start' });
+
+    // Only explicit stopSession terminates Handoff.
+    await h.controller.stopSession();
+    expect(h.controller.isActive()).toBe(false);
+  });
 });

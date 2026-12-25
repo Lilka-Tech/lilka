@@ -1067,11 +1067,10 @@ export class AmbientDesktopController {
       ],
       [
         'hide_floating_bar',
-        async () => {
-          if (this.handoff.isActive()) {
-            await this.handoff.stopSession();
-            return { ok: true };
-          }
+        () => {
+          // Never terminate an active Handoff session from transient toast/card dismiss timers;
+          // Handoff stays active until the user explicitly stops it (`handoff_stop` / Finalizar).
+          if (this.handoff.isActive()) return { ok: false };
           this.setFloatingState('idle');
           return { ok: true };
         },

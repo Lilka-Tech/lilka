@@ -616,4 +616,72 @@ describe('HandoffSessionService end-to-end integration (SQLite + mock MCP + Jev/
 
     await sessionService.stop();
   });
+
+  it('stays active in ready state after a safety block or turn error until explicitly stopped', async () => {
+    const executed: string[] = [];
+    let callNum = 0;
+
+    const llm: DotAgentsModelClient = {
+      id: 'free-auto/free::auto',
+      provider: 'free-auto',
+      generateText: async () => ({ text: '{}' }),
+      generateObject: async () => {
+        callNum += 1;
+        if (callNum === 1) {
+          return {
+            object: {
+              actions: [{ kind: 'click', app: '1Password', elementId: 'secret_btn', label: 'Reveal password' }],
+              replyText: 'Tentando abrir.',
+              done: true,
+            } as any,
+          };
+        }
+        return {
+          object: {
+            actions: [{ kind: 'press_key', app: 'Electron', key: 'm', modifiers: ['command'] }],
+            replyText: 'Minimizando o Lilka.',
+            done: true,
+          } as any,
+        };
+      },
+    };
+
+    const resolver: HandoffModelResolverPort = {
+      resolveGlobalTextClient: async () => null,
+      resolveGlobalTextClientByRef: async (_ref, fallbackSlot) =>
+        fallbackSlot === 'transcriptCleanup' ? { client: llm, modelId: 'm-free', modelName: 'free::auto', providerName: 'free-auto' } : null,
+      resolveGlobalDecisionsClient: async () => null,
+      resolveGlobalLiveClient: async () => null,
+      resolveGlobalAudioClient: async () => null,
+      resolveGlobalEmbeddingsClient: async () => null,
+    };
+
+    const { sessionService } = buildHarness({
+      resolver,
+      desktop: createMockDesktop(executed),
+    });
+
+    await sessionService.start({
+      outputMode: 'text',
+      activeApp: { bundleId: 'com.1password.1password', appName: '1Password', pid: 99 },
+    });
+
+    // Turn 1 hits a safety block: zero actions executed, session MUST stay active & ready!
+    const blockedTurn = await sessionService.handleTextInput({ text: 'Mostre minha senha' });
+    expect(blockedTurn.executedActions).toBe(0);
+    expect(blockedTurn.status).toBe('ready');
+    expect(sessionService.getActiveSessionSnapshot()?.status).toBe('ready');
+
+    // Turn 2 on a normal app immediately works in the same live session!
+    const okTurn = await sessionService.handleTextInput({
+      text: 'Minimize o Lilka',
+      activeApp: { bundleId: 'dev.zed.Zed', appName: 'Zed', pid: 42 },
+    });
+    expect(okTurn.executedActions).toBe(1);
+    expect(okTurn.status).toBe('ready');
+    expect(executed).toEqual(['key:command+m']);
+
+    await sessionService.stop();
+    expect(sessionService.getActiveSessionSnapshot()).toBeNull();
+  });
 });

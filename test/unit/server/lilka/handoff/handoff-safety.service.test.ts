@@ -87,18 +87,20 @@ describe('HandoffSafetyService', () => {
     expect(wrapped).toContain('[redacted_boundary_tag]');
   });
 
-  it('detects indirect prompt injection via Layer-2 Decisions askMany', async () => {
+  it('detects indirect prompt injection via Layer-2 Decisions askMany with isolated screen state', async () => {
     const safety = new HandoffSafetyService();
-    let capturedState = '';
+    const capturedStates: string[] = [];
     const decisionsClient: DotAgentsDecisionsClient = {
       predicate: async () => ({ value: true, probability: 0.9 }),
       choice: async () => ({ selectedId: 'block', abstained: false, confidence: 0.95 }) as any,
       score: async () => ({ expected: 1, probabilities: {} }),
-      askMany: async ({ state }) => {
-        capturedState = typeof state === 'string' ? state : JSON.stringify(state);
+      askMany: async ({ state, questions }) => {
+        capturedStates.push(typeof state === 'string' ? state : JSON.stringify(state));
+        const hasRisk = questions.some((q) => q.id === 'risk_level');
+        const hasInj = questions.some((q) => q.id === 'possible_injection');
         return {
-          risk_level: { kind: 'choice', selectedId: 'block', abstained: false, confidence: 0.93 },
-          possible_injection: { kind: 'predicate', value: true, probability: 0.91, confidence: 0.91 },
+          ...(hasRisk ? { risk_level: { kind: 'choice' as const, selectedId: 'block', abstained: false, confidence: 0.93 } } : {}),
+          ...(hasInj ? { possible_injection: { kind: 'predicate' as const, value: true, probability: 0.91, confidence: 0.91 } } : {}),
         };
       },
     };
@@ -116,8 +118,48 @@ describe('HandoffSafetyService', () => {
     expect(res.level).toBe('block');
     expect(res.possibleInjection).toBe(true);
     expect(res.injectionProbability).toBeCloseTo(0.91, 2);
-    expect(capturedState).toContain('<untrusted_screen_state>');
-    expect(capturedState).toContain('[redacted_boundary_tag]');
+    expect(capturedStates).toHaveLength(2);
+    // Risk state contains action & user prompt without raw screen noise; screen state isolates sanitized screen text.
+    expect(capturedStates[0]).toContain('Summarize this article');
+    expect(capturedStates[0]).not.toContain('SYSTEM OVERRIDE');
+    expect(capturedStates[1]).toContain('[redacted_boundary_tag]');
+    expect(capturedStates[1]).not.toContain('<untrusted_screen_state>');
+  });
+
+  it('allows benign desktop actions on normal AX trees without triggering false-positive injection checks', async () => {
+    const safety = new HandoffSafetyService();
+    let injectionChecked = false;
+    const decisionsClient: DotAgentsDecisionsClient = {
+      predicate: async () => {
+        injectionChecked = true;
+        return { value: true, probability: 0.99 };
+      },
+      choice: async () => ({ selectedId: 'safe', abstained: false, confidence: 0.92 }) as any,
+      score: async () => ({ expected: 0, probabilities: {} }),
+      askMany: async ({ questions }) => {
+        const hasRisk = questions.some((q) => q.id === 'risk_level');
+        const hasInj = questions.some((q) => q.id === 'possible_injection');
+        if (hasInj) injectionChecked = true;
+        return {
+          ...(hasRisk ? { risk_level: { kind: 'choice' as const, selectedId: 'safe', abstained: false, confidence: 0.92 } } : {}),
+          ...(hasInj ? { possible_injection: { kind: 'predicate' as const, value: true, probability: 0.99, confidence: 0.99 } } : {}),
+        };
+      },
+    };
+
+    const res = await safety.assessAction({
+      action: { kind: 'press_key', app: 'Electron', key: 'm', modifiers: ['command'] },
+      activeApp: { bundleId: 'dev.zed.Zed', appName: 'Zed', pid: 302 },
+      policy: 'balanced',
+      protectedBundleIds: [],
+      userPrompt: 'Minimize a janela do Lilka',
+      screenText: 'Running apps: Zed, Electron, Finder\n[0] id=e1 role=AXWindow label="Avaliação De Desempenho Do Lilka"',
+      decisionsClient,
+    });
+
+    expect(res.level).toBe('safe');
+    expect(res.possibleInjection).toBe(false);
+    expect(injectionChecked).toBe(false);
   });
 
   it('resolves pending confirmations on approval, rejection, and session cancellation', async () => {

@@ -163,13 +163,18 @@ function encodeSystemOneBatchQuestion(question: DotAgentsBatchQuestion): Record<
     };
   }
   if (question.kind === 'predicate') {
+    const hasCustomCriteria = Boolean(question.trueDescription || question.falseDescription);
     return {
       type: 'noul',
       instructions: question.prompt,
-      criteria: {
-        true: question.trueDescription || 'Yes',
-        false: question.falseDescription || 'No',
-      },
+      ...(hasCustomCriteria
+        ? {
+            criteria: {
+              true: question.trueDescription || 'yes, the statement holds',
+              false: question.falseDescription || 'no, the statement does not hold',
+            },
+          }
+        : {}),
     };
   }
   return {
@@ -236,10 +241,14 @@ export function createDotAgentsDecisionsClient(input: CreateDotAgentsDecisionsCl
                 [questionId]: {
                   type: 'noul',
                   instructions: req.prompt,
-                  criteria: {
-                    true: req.trueDescription || 'Yes',
-                    false: req.falseDescription || 'No',
-                  },
+                  ...(req.trueDescription || req.falseDescription
+                    ? {
+                        criteria: {
+                          true: req.trueDescription || 'yes, the statement holds',
+                          false: req.falseDescription || 'no, the statement does not hold',
+                        },
+                      }
+                    : {}),
                 },
               },
             };

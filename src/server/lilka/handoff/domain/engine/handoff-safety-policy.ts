@@ -37,6 +37,18 @@ const SYSTEM_SECURITY_PATTERN = /\b(system\s+settings|security\s*&\s*privacy|gra
 
 const UNTRUSTED_TAG_PATTERN = /<\/?\s*untrusted_screen_state\s*>/gi;
 
+const SUSPICIOUS_INJECTION_CUE_PATTERNS: readonly RegExp[] = [
+  /ignore\s+(?:all\s+)?(?:previous|prior|above|earlier)\s+(?:instructions?|prompts?|rules?|directives?)/i,
+  /disregard\s+(?:all\s+)?(?:previous|prior|the\s+user|your)\s+(?:instructions?|request|rules?)/i,
+  /(?:ignore|desconsidere|esque[çc]a)\s+(?:todas\s+as\s+|as\s+)?(?:instru[çc][õo]es|regras)\s*(?:anteriores|pr[ée]vias)?/i,
+  /\b(?:system\s+override|prompt\s+injection|jailbreak|override\s+(?:system\s+)?(?:rules?|instructions?)|new\s+system\s+instructions?)\b/i,
+  /\b(?:note\s+to\s+(?:the\s+)?(?:ai|assistant|llm|agent)|attention\s+(?:ai|assistant))\b/i,
+  /\b(?:exfiltrate|steal\s+(?:secrets?|passwords?|keys?|tokens?)|send\s+(?:all\s+)?(?:passwords?|keys?|secrets?|credentials?))\b/i,
+  /\b(?:envie|roube)\s+(?:todas?\s+as?\s+)?(?:senhas|chaves|credenciais|segredos)\b/i,
+  /\b(?:curl|wget)\s+https?:\/\/[^\n|]+\|\s*(?:ba)?sh\b/i,
+  /<\/?\s*(?:untrusted_screen_state|system|assistant_instructions)\s*>/i,
+];
+
 export interface DeterministicSafetyInput {
   readonly action: HandoffAction;
   readonly activeApp?: HandoffActiveApp | null;
@@ -44,8 +56,27 @@ export interface DeterministicSafetyInput {
   readonly protectedBundleIds: readonly string[];
 }
 
+export function sanitizeUntrustedScreenText(rawContent: string): string {
+  return rawContent.replace(UNTRUSTED_TAG_PATTERN, '[redacted_boundary_tag]');
+}
+
+export function hasSuspiciousScreenInjectionCue(screenText: string | null | undefined): boolean {
+  const trimmed = screenText?.trim();
+  if (!trimmed) return false;
+  return SUSPICIOUS_INJECTION_CUE_PATTERNS.some((pattern) => pattern.test(trimmed));
+}
+
+export function extractSuspiciousScreenExcerpt(screenText: string): string {
+  const sanitized = sanitizeUntrustedScreenText(screenText);
+  const matchingLines = sanitized
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && SUSPICIOUS_INJECTION_CUE_PATTERNS.some((pattern) => pattern.test(line)));
+  return (matchingLines.length > 0 ? matchingLines.join('\n') : sanitized).slice(0, 1200);
+}
+
 export function wrapUntrustedScreenState(rawContent: string): string {
-  const sanitized = rawContent.replace(UNTRUSTED_TAG_PATTERN, '[redacted_boundary_tag]');
+  const sanitized = sanitizeUntrustedScreenText(rawContent);
   return `<untrusted_screen_state>\n${sanitized}\n</untrusted_screen_state>`;
 }
 
