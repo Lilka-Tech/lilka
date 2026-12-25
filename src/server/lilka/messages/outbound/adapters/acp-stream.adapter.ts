@@ -12,7 +12,7 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import type { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { resolveAgentCapabilityMode } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
+import { resolveAgentCapabilityMode, resolveAgentToolUseMode } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { EMPTY_TOOL_AFTER_PLAN } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
@@ -758,7 +758,7 @@ export class AcpStreamAdapter {
           hasWorkspace: Boolean(params.workspaceCwd ?? connection.requestContext.workspaceCwd),
           workspacePath: params.workspaceCwd ?? connection.requestContext.workspaceCwd,
           toolNames: connection.workspaceBridge?.toolNames ?? [],
-          toolMode: connection.workspaceBridge?.toolCount ? 'progressive' : 'none',
+          toolMode: connection.workspaceBridge?.toolCount ? resolveAgentToolUseMode(agent.toolUseMode) : 'none',
           nativeCapabilities: [
             ...(connection.requestContext.clientCapabilities.fs?.readTextFile ? ['fs/read_text_file'] : []),
             ...(connection.requestContext.clientCapabilities.fs?.writeTextFile ? ['fs/write_text_file'] : []),
@@ -2649,7 +2649,7 @@ export class AcpStreamAdapter {
           const tools = await this.toolSetBuilder!.buildToolSet(permissions, {
             memoryPrincipal: context.memoryPrincipal ?? null,
             conversationId: context.conversationId,
-            toolUseMode: resolveAgentCapabilityMode(agent.toolUseMode),
+            toolUseMode: resolveAgentToolUseMode(agent.toolUseMode),
             skillUseMode: resolveAgentCapabilityMode(agent.skillUseMode),
             mcpUseMode: resolveAgentCapabilityMode(agent.mcpUseMode),
             agentId: agent.id,

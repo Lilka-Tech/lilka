@@ -12,6 +12,10 @@ import type { MessageStreamChunk } from '@/server/shared/types/message-generatio
 
 type HeldPart = { part: JournalPart; bytes: number; release: () => void };
 
+const PROMPT_FLUSH_PART_TYPES = new Set(['tool-call', 'tool-result', 'tool-error', 'finish-step']);
+
+export const DEFAULT_JOURNAL_PART_MAX_BYTES = 256 * 1024;
+
 /** At most one in-flight batch, one pending batch and one awaited input; no write-closure chain. */
 export class JournalPartBuffer {
   private pending: HeldPart[] = [];
@@ -32,7 +36,7 @@ export class JournalPartBuffer {
     private readonly executionId: string,
     private readonly modelCallId: string,
     private readonly maxParts = 16,
-    private readonly maxBytes = 64 * 1024,
+    private readonly maxBytes = DEFAULT_JOURNAL_PART_MAX_BYTES,
     private readonly options: {
       signal?: AbortSignal;
       budget?: StreamResourceBudget;
@@ -135,8 +139,7 @@ export class JournalPartBuffer {
       this.pendingBytes += bytes + (this.pending.length ? 1 : 0);
       this.pending.push(held);
       held = undefined;
-      if (['tool-call', 'tool-result', 'tool-error'].includes(chunk.type) || this.pending.length >= this.maxParts || this.pendingBytes >= this.maxBytes)
-        this.startWrite();
+      if (PROMPT_FLUSH_PART_TYPES.has(chunk.type) || this.pending.length >= this.maxParts || this.pendingBytes >= this.maxBytes) this.startWrite();
       this.scheduleFlush();
       return payload as MessageStreamChunk;
     } catch (error) {

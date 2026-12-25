@@ -18,6 +18,7 @@ export const DOTAGENTS_HOOK_EVENTS = [
   'agent_message_after',
   'turn_interrupt',
   'context_limit_reached',
+  'context_history_prune',
   'context_compression_before',
   'context_compression_after',
   'tool_calling_before',
@@ -62,13 +63,51 @@ export interface DotAgentsReactionDispatch {
   readonly payload?: Record<string, unknown>;
 }
 
+export interface DotAgentsHistoryPruneCandidate {
+  readonly messageIndex: number;
+  readonly partIndex: number;
+  readonly kind: 'reasoning' | 'tool-result' | 'tool-call-input';
+  readonly toolCallId?: string;
+  readonly toolName?: string;
+  readonly charLength: number;
+  readonly estimatedTokens: number;
+  readonly ageTurns: number;
+  readonly isError?: boolean;
+  readonly filePathHint?: string;
+  readonly preview: string;
+}
+
+export type DotAgentsHistoryPruneOperation =
+  | { readonly op: 'drop_reasoning'; readonly messageIndex: number; readonly partIndex: number }
+  | { readonly op: 'mask_tool_result'; readonly toolCallId: string; readonly replacement: string }
+  | { readonly op: 'compact_tool_input'; readonly toolCallId: string; readonly replacementInput: Record<string, unknown> };
+
+export interface DotAgentsHistoryPruneMetadata {
+  readonly tokensSaved?: number;
+  readonly maskedCount?: number;
+  readonly droppedReasoningCount?: number;
+  readonly compactedInputCount?: number;
+  readonly strategy?: 'deterministic' | 's1' | 'mixed';
+}
+
+export interface DotAgentsHistoryPruneResult {
+  readonly operations?: readonly DotAgentsHistoryPruneOperation[];
+  readonly metadata?: DotAgentsHistoryPruneMetadata;
+}
+
 export interface DotAgentsHookEventMap {
   session_start: {
     payload: DotAgentsBaseHookEvent<'session_start'>;
     result: DotAgentsMetadataHookReturn | void;
   };
   session_end: {
-    payload: DotAgentsBaseHookEvent<'session_end'>;
+    payload: DotAgentsBaseHookEvent<'session_end'> & {
+      readonly userPrompt?: string;
+      readonly assistantText?: string;
+      readonly previousUserPrompt?: string;
+      readonly previousAssistantText?: string;
+      readonly toolEvents?: readonly { readonly toolName: string; readonly summary: string }[];
+    };
     result: (DotAgentsMetadataHookReturn & { readonly dispatchReaction?: DotAgentsReactionDispatch }) | void;
   };
   run_cancel: {
@@ -102,7 +141,13 @@ export interface DotAgentsHookEventMap {
     result: void;
   };
   agent_message_after: {
-    payload: DotAgentsBaseHookEvent<'agent_message_after'>;
+    payload: DotAgentsBaseHookEvent<'agent_message_after'> & {
+      readonly userPrompt?: string;
+      readonly assistantText?: string;
+      readonly previousUserPrompt?: string;
+      readonly previousAssistantText?: string;
+      readonly toolEvents?: readonly { readonly toolName: string; readonly summary: string }[];
+    };
     result: { readonly dispatchReaction?: DotAgentsReactionDispatch } | void;
   };
   turn_interrupt: {
@@ -116,6 +161,19 @@ export interface DotAgentsHookEventMap {
       readonly contextWindow?: number;
     };
     result: DotAgentsContextHookReturn | void;
+  };
+  context_history_prune: {
+    payload: DotAgentsBaseHookEvent<'context_history_prune'> & {
+      readonly estimatedTokens: number;
+      readonly contextWindow: number;
+      readonly utilizationRatio: number;
+      readonly stepNumber: number;
+      readonly isMidTurn: boolean;
+      readonly currentGoal: string;
+      readonly lastPrunedAtTokens?: number;
+      readonly items: readonly DotAgentsHistoryPruneCandidate[];
+    };
+    result: DotAgentsHistoryPruneResult | void;
   };
   context_compression_before: {
     payload: DotAgentsBaseHookEvent<'context_compression_before'> & {
@@ -140,6 +198,7 @@ export interface DotAgentsHookEventMap {
       readonly toolCallId?: string;
     };
     result: {
+      readonly appendContext?: readonly DotAgentsContextAppendEffect[];
       readonly patchInput?: Record<string, unknown>;
       readonly block?: { readonly reason: string };
     } | void;
@@ -160,6 +219,7 @@ export interface DotAgentsHookEventMap {
     payload: DotAgentsBaseHookEvent<'tool_calling_error'> & {
       readonly toolName: string;
       readonly toolInput: Record<string, unknown>;
+      readonly toolOutput?: unknown;
       readonly error?: { readonly code?: string; readonly message: string };
       readonly toolCallId?: string;
     };
@@ -191,6 +251,7 @@ export interface DotAgentsHookSpec<TEvent extends DotAgentsHookEventName, TCaps 
   readonly enabled?: boolean;
   readonly order?: number;
   readonly parallel?: boolean;
+  readonly async?: boolean;
   readonly timeoutMs?: number;
   readonly onFailure?: DotAgentsHookFailurePolicy;
   readonly match?: DotAgentsHookMatch<TEvent>;
@@ -210,6 +271,7 @@ export interface DotAgentsHookExtendOverrides<TEvent extends DotAgentsHookEventN
   readonly enabled?: boolean;
   readonly order?: number;
   readonly parallel?: boolean;
+  readonly async?: boolean;
   readonly timeoutMs?: number;
   readonly onFailure?: DotAgentsHookFailurePolicy;
   readonly match?: DotAgentsHookMatch<TEvent>;
@@ -238,6 +300,7 @@ export interface DefinedHook<
   readonly enabled: boolean;
   readonly order: number;
   readonly parallel: boolean;
+  readonly async: boolean;
   readonly timeoutMs: number;
   readonly onFailure: DotAgentsHookFailurePolicy;
   readonly match?: DotAgentsHookMatch<TEvent>;
@@ -269,6 +332,30 @@ export interface DotAgentsComposeHooksSpec<TEvent extends DotAgentsHookEventName
   readonly hooks: readonly DefinedHook<TEvent, any>[];
 }
 
+function resolveHookMetadataDefaults<TEvent extends DotAgentsHookEventName, TCaps extends readonly DotAgentsHostCapabilityName[]>(
+  spec: DotAgentsHookSpec<TEvent, TCaps>,
+) {
+  return {
+    description: spec.description ?? '',
+    version: spec.version ?? '1.0.0',
+    tags: [...(spec.tags ?? [])],
+    ...(spec.models ? { models: { ...spec.models } } : {}),
+  };
+}
+
+function resolveHookExecutionDefaults<TEvent extends DotAgentsHookEventName, TCaps extends readonly DotAgentsHostCapabilityName[]>(
+  spec: DotAgentsHookSpec<TEvent, TCaps>,
+) {
+  return {
+    enabled: spec.enabled ?? true,
+    order: spec.order ?? 0,
+    parallel: spec.parallel ?? false,
+    async: spec.async ?? false,
+    timeoutMs: spec.timeoutMs ?? 30_000,
+    onFailure: spec.onFailure ?? 'continue',
+  };
+}
+
 function buildDefinedHook<TEvent extends DotAgentsHookEventName, TCaps extends readonly DotAgentsHostCapabilityName[]>(
   spec: DotAgentsHookSpec<TEvent, TCaps>,
 ): DefinedHook<TEvent, TCaps> {
@@ -281,18 +368,11 @@ function buildDefinedHook<TEvent extends DotAgentsHookEventName, TCaps extends r
   const hook: DefinedHook<TEvent, TCaps> = {
     $$type: DOTAGENTS_HOOK_BRAND,
     name,
-    description: spec.description ?? '',
     event: spec.event,
-    version: spec.version ?? '1.0.0',
-    tags: [...(spec.tags ?? [])],
-    enabled: spec.enabled ?? true,
-    order: spec.order ?? 0,
-    parallel: spec.parallel ?? false,
-    timeoutMs: spec.timeoutMs ?? 30_000,
-    onFailure: spec.onFailure ?? 'continue',
     match: spec.match,
     capabilities,
-    ...(spec.models ? { models: { ...spec.models } } : {}),
+    ...resolveHookMetadataDefaults(spec),
+    ...resolveHookExecutionDefaults(spec),
     run: spec.run,
     extend<TNextCaps extends readonly DotAgentsHostCapabilityName[] = TCaps>(
       overrides: DotAgentsHookExtendOverrides<TEvent, TNextCaps>,
@@ -312,6 +392,7 @@ function buildDefinedHook<TEvent extends DotAgentsHookEventName, TCaps extends r
         enabled: overrides.enabled ?? hook.enabled,
         order: overrides.order ?? hook.order,
         parallel: overrides.parallel ?? hook.parallel,
+        async: overrides.async ?? hook.async,
         timeoutMs: overrides.timeoutMs ?? hook.timeoutMs,
         onFailure: overrides.onFailure ?? hook.onFailure,
         match: overrides.match ?? hook.match,

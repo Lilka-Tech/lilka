@@ -1,0 +1,107 @@
+const MANAGE_HELP_TOPICS: Readonly<Record<string, readonly string[]>> = {
+  projects: [
+    'Usage: lilka projects [list|init|info|remove] [options]',
+    '',
+    'Subcommands:',
+    '  list                          List registered projects (default)',
+    '  init [dir] [--name <name>]    Register a workspace directory as a project (defaults to cwd)',
+    '  info <id|name|path>           Show detailed project metadata',
+    '  remove <id|name>              Remove a project and its owned local metadata',
+    '',
+  ],
+  agents: [
+    'Usage: lilka agents [list|show|create|update|delete] [options]',
+    '',
+    'Subcommands:',
+    '  list [--project <id>]         List agents (default)',
+    '  show <id|name>                Show agent configuration and readiness diagnostics',
+    '  create --name <n> [options]   Create an agent (--description, --prompt, --project, --model)',
+    '  update <id|name> [options]    Update agent fields (--name, --description, --prompt, --model)',
+    '  delete <id|name>              Delete a custom agent',
+    '',
+  ],
+  lines: [
+    'Usage: lilka lines [list|show|tasks|logs] [options]',
+    '',
+    'Subcommands:',
+    '  list [--project <id>]         List configured Lines (agencies) (default)',
+    '  show <id|name>                Show Line stations and routing transitions',
+    '  tasks [lineId|name]           List Line tasks (--status, --limit)',
+    '  logs <taskId> [--limit <n>]   Show task execution timeline, trace summary, and comments',
+    '',
+  ],
+  models: [
+    'Usage: lilka models [list|sync] [options]',
+    '',
+    'Subcommands:',
+    '  list [--provider <id|name>]   List registered models (default)',
+    '  sync [--provider <id|name>]   Synchronize remote catalog and OAuth account models',
+    '',
+  ],
+  providers: [
+    'Usage: lilka providers [list|set-key|test] [options]',
+    '',
+    'Subcommands:',
+    '  list                                          List configured providers (default)',
+    '  set-key <provider> [options]                  Configure provider key (--api-key | --api-key-env, --base-url)',
+    '  test <provider> [--live]                      Validate provider config/readiness (or --live HTTP check)',
+    '',
+  ],
+  skills: [
+    'Usage: lilka skills [list|read|attach] [options]',
+    '',
+    'Subcommands:',
+    '  list [--project <id>]                         List available skills (default)',
+    '  read <name|id> [--file <path>]                Read SKILL.md (or another file in the skill package)',
+    '  attach <skillId|name> --agent <agentId|name>  Grant a skill permission to an agent',
+    '',
+  ],
+  mcps: [
+    'Usage: lilka mcps [list|add|connect|disconnect|test] [options]',
+    '',
+    'Subcommands:',
+    '  list                                          List configured MCP servers (default)',
+    '  add --name <n> (--command <c> | --url <u>)    Register a stdio or streamable-http MCP server',
+    '  connect <id|name>                             Connect an MCP server and discover tools',
+    '  disconnect <id|name>                          Disconnect an MCP server',
+    '  test <id|name> [--live]                       Validate MCP security policy and connection status',
+    '',
+  ],
+  acps: [
+    'Usage: lilka acps [list|configure] [options]',
+    '',
+    'Subcommands:',
+    '  list                                          List configured ACP providers (default)',
+    '  configure <id|name> [options]                 Configure ACP provider (--enabled true|false, --command, --args, --env, --test)',
+    '',
+  ],
+  doctor: [
+    'Usage: lilka doctor [options]',
+    '',
+    'Run environment and runtime diagnostics (bun, sqlite3, sqlite-vec, harness-fs.node,',
+    'git, SHELL, dataDir/SQLite integrity, running daemon, and provider API key env vars).',
+    '',
+  ],
+};
+
+const DEFAULT_MANAGE_HELP = [
+  'Management commands:',
+  '  projects   Manage local Lilka projects (list, init, info, remove)',
+  '  agents     Manage agents (list, show, create, update, delete)',
+  '  lines      Inspect Lines, tasks, and execution logs (list, show, tasks, logs)',
+  '  models     List and synchronize LLM models (list, sync)',
+  '  providers  List, configure keys, and test AI providers (list, set-key, test)',
+  '  skills     List, inspect, and attach skills to agents (list, read, attach)',
+  '  mcps       Manage MCP servers (list, add, connect, disconnect, test)',
+  '  acps       Manage ACP providers (list, configure)',
+  '  doctor     Verify runtime dependencies, storage, daemon, and credentials',
+  '',
+  'Run "lilka <command> --help" for command-specific options.',
+  '',
+];
+
+export function formatManageHelp(command?: string): string {
+  const key = command ? command.trim().toLowerCase() : '';
+  const lines = MANAGE_HELP_TOPICS[key] ?? DEFAULT_MANAGE_HELP;
+  return lines.join('\n');
+}

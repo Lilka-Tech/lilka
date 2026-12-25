@@ -32,7 +32,7 @@ describe('Native tool contracts through production discovery', () => {
     const { service } = registryFixture();
     expect(DOTAGENTS_SCRIPT_TOOLS.length).toBeGreaterThanOrEqual(132);
     for (const seed of DOTAGENTS_SCRIPT_TOOLS) {
-      const result = await (service as any).validate(seed.definition.parameters, {});
+      const result = await (service as any).validate(seed.slug, seed.definition.parameters, {});
       expect(result.message ?? '').not.toContain('Registered tool schema is invalid');
     }
   });
@@ -178,7 +178,7 @@ it('carries all trusted IDs from the normal chat builder through discovery and d
       taskContext: { taskId: 'task-T' },
     } as any,
   );
-  const output = await (tools.execute_tool as any).execute({
+  const output = await (tools.execute_tools as any).execute({
     name: 'capture_context',
     args: {
       __activeProjectId: 'forged-B',

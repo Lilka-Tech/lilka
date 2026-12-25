@@ -5,16 +5,309 @@ import type { ToolDefinition, ToolExecutionScope } from '@server/lilka/tools/dom
 import type ts from 'typescript';
 import { FileSearchContract } from '@/server/lilka/filesystem/domain/contracts/file-search.contract';
 import { LspContract } from '@/server/lilka/lsp/domain/contracts/lsp.contract';
+import { ExecHelper } from '@/server/shared/helpers/exec.helper';
 import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
+import { type ExecFileError, ExecFileErrorCode } from '@/server/shared/types/exec-file.type';
 
 const loadTypeScript = lazyModule(async () => (await import('typescript')).default);
+const GREP_LINE_RE = /^(.+?):(\d+):(.*)$/;
+const GREP_CONTEXT_RE = /^(.+?)-(\d+)-(.*)$/;
+const GREP_COUNT_RE = /^(.+?):(\d+)$/;
+
+const DEFAULT_GREP_MAX_RESULTS = 50;
+const MAX_GREP_MAX_RESULTS = 500;
+const MAX_GREP_LINE_CHARS = 300;
+const MAX_GREP_CONTEXT_LINES = 10;
+const GREP_MAX_BUFFER = 10 * 1024 * 1024;
+const GREP_FIXED_STRINGS_HINT = '[Note: invalid regex pattern auto-retried as literal text; for filename globs use file_find({ pattern }) or pass glob]';
+const EDIT_CONTEXT_LINES = 3;
+const MAX_EDIT_SNIPPET_LINES = 20;
+
+type GrepMode = 'content' | 'files_only' | 'count';
+
+type GrepSearchInput = {
+  query: string;
+  dirPath?: string;
+  path?: string;
+  includeIgnored?: boolean;
+  maxResults?: number;
+  glob?: string;
+  contextLines?: number;
+  mode?: GrepMode;
+};
+
+type GrepOptions = {
+  includeIgnored: boolean;
+  maxResults: number;
+  glob?: string;
+  contextLines: number;
+  mode: GrepMode;
+};
+
+function splitContentLines(text: string): string[] {
+  if (text.length === 0) return [];
+  const raw = text.split('\n');
+  return text.endsWith('\n') ? raw.slice(0, -1) : raw;
+}
+
+function formatNumberedLines(lines: string[], startLine: number, endLine: number): string {
+  const out: string[] = [];
+  for (let lineNo = startLine; lineNo <= endLine; lineNo += 1) {
+    out.push(`${lineNo}| ${lines[lineNo - 1] ?? ''}`);
+  }
+  return out.join('\n');
+}
+
+function validateEditLineRange(startLine: number, endLine: number, totalLines: number): void {
+  const validStart = Number.isInteger(startLine) && startLine >= 1 && startLine <= totalLines;
+  const validEnd = Number.isInteger(endLine) && endLine >= startLine;
+  if (!validStart || !validEnd) {
+    throw new Error(
+      `Invalid line range: startLine=${startLine}, endLine=${endLine} (file has ${totalLines} lines; startLine and endLine must be finite positive integers with 1 <= startLine <= endLine).`,
+    );
+  }
+}
+
+function assertExpectedFirstLine(lines: string[], startLine: number, path: string, expectedFirstLine?: string): void {
+  if (expectedFirstLine === undefined) return;
+  const actual = lines[startLine - 1] ?? '';
+  if (actual.trim() === expectedFirstLine.trim()) return;
+  const winStart = Math.max(1, startLine - 2);
+  const winEnd = Math.min(lines.length, startLine + 2);
+  const snippet = formatNumberedLines(lines, winStart, winEnd);
+  throw new Error(
+    `expectedFirstLine mismatch at line ${startLine} in ${path}. Expected ${JSON.stringify(expectedFirstLine.trim())}, found ${JSON.stringify(actual.trim())}.\nActual lines around line ${startLine}:\n${snippet}`,
+  );
+}
+
+function buildEditRangeSnippet(newText: string, startLine: number, insertedLines: number): string {
+  const lines = splitContentLines(newText);
+  if (lines.length === 0) return '(file is now empty)';
+  const winStart = Math.max(1, startLine - EDIT_CONTEXT_LINES);
+  const editEnd = insertedLines === 0 ? startLine - 1 : startLine + insertedLines - 1;
+  const winEnd = Math.min(lines.length, Math.max(startLine, editEnd) + EDIT_CONTEXT_LINES);
+  const count = winEnd - winStart + 1;
+  if (count <= MAX_EDIT_SNIPPET_LINES) {
+    return formatNumberedLines(lines, winStart, winEnd);
+  }
+  const headEnd = winStart + 7;
+  const tailStart = winEnd - 7;
+  const omitted = tailStart - headEnd - 1;
+  return [formatNumberedLines(lines, winStart, headEnd), `... (${omitted} more lines)`, formatNumberedLines(lines, tailStart, winEnd)].join('\n');
+}
+
+function clampInt(value: unknown, fallback: number, min: number, max: number): number {
+  if (value === undefined || value === null) return fallback;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, Math.floor(parsed)));
+}
+
+function parseGrepMode(raw?: string): GrepMode {
+  if (raw === undefined || raw === 'content') return 'content';
+  if (raw === 'files_only' || raw === 'count') return raw;
+  throw new Error(`Invalid grep_search mode "${raw}". Expected "content", "files_only", or "count".`);
+}
+
+function normalizeGrepOptions(input: GrepSearchInput): GrepOptions {
+  const mode = parseGrepMode(input.mode);
+  const glob = typeof input.glob === 'string' && input.glob.trim() ? input.glob.trim() : undefined;
+  return {
+    includeIgnored: input.includeIgnored === true,
+    maxResults: clampInt(input.maxResults, DEFAULT_GREP_MAX_RESULTS, 1, MAX_GREP_MAX_RESULTS),
+    glob,
+    contextLines: mode === 'content' ? clampInt(input.contextLines, 0, 0, MAX_GREP_CONTEXT_LINES) : 0,
+    mode,
+  };
+}
+
+function truncateGrepText(text: string): string {
+  if (text.length <= MAX_GREP_LINE_CHARS) return text;
+  return `${text.slice(0, MAX_GREP_LINE_CHARS)}... [truncated, ${text.length} chars]`;
+}
+
+function buildRgArgs(query: string, searchPath: string, opts: GrepOptions, fixedStrings = false): string[] {
+  const args = ['--color', 'never', '--no-heading', '--with-filename', '--hidden', '--glob', '!.git', '--glob', '!node_modules'];
+  args.push(opts.includeIgnored ? '--no-ignore' : '--no-require-git');
+  if (fixedStrings) args.push('--fixed-strings');
+  if (opts.glob) args.push('--glob', opts.glob);
+  if (opts.mode === 'files_only') {
+    args.push('--files-with-matches');
+  } else if (opts.mode === 'count') {
+    args.push('--count');
+  } else {
+    args.push('-n');
+    if (opts.contextLines > 0) args.push('-C', String(opts.contextLines));
+  }
+  args.push('-e', query, searchPath);
+  return args;
+}
+
+function isRgRegexParseError(exitCode: number | null, stderr: string): boolean {
+  return exitCode === 2 && /regex parse error/i.test(stderr);
+}
+
+function assertRgExitOk(exitCode: number | null, stderr: string): void {
+  if (exitCode !== 0 && exitCode !== 1 && stderr.trim()) {
+    throw new Error(`grep_search failed: ${stderr.trim()}`);
+  }
+}
+
+function buildGrepFallbackArgs(query: string, searchPath: string, opts: GrepOptions): string[] {
+  const args = ['-r', '-I', '-E', '-H', '--exclude-dir=.git', '--exclude-dir=node_modules'];
+  if (opts.glob) args.push(`--include=${opts.glob}`);
+  if (opts.mode === 'files_only') {
+    args.push('-l');
+  } else if (opts.mode === 'count') {
+    args.push('-c');
+  } else {
+    args.push('-n');
+    if (opts.contextLines > 0) args.push('-C', String(opts.contextLines));
+  }
+  args.push('--', query, searchPath);
+  return args;
+}
+
+function truncationFooter(shown: number, total: number, unit: string, bufferTruncated: boolean): string {
+  const totalLabel = bufferTruncated ? `${total}+` : String(total);
+  return `... (truncated: showing ${shown} of ${totalLabel} ${unit}; narrow your query, path, glob, or adjust maxResults up to ${MAX_GREP_MAX_RESULTS})`;
+}
+
+function formatFilesOnlyStdout(stdout: string, maxResults: number, bufferTruncated: boolean): string {
+  const files = stdout
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (files.length === 0) return 'No results found.';
+  if (files.length <= maxResults && !bufferTruncated) return files.join('\n');
+  const shown = files.slice(0, maxResults);
+  return `${shown.join('\n')}\n${truncationFooter(shown.length, files.length, 'matching files', bufferTruncated)}`;
+}
+
+function formatCountStdout(stdout: string, maxResults: number, bufferTruncated: boolean): string {
+  const entries: string[] = [];
+  for (const line of stdout.split('\n')) {
+    const match = GREP_COUNT_RE.exec(line.trim());
+    if (!match) continue;
+    const count = Number.parseInt(match[2], 10);
+    if (Number.isNaN(count) || count <= 0) continue;
+    entries.push(`${match[1]}: ${count}`);
+  }
+  if (entries.length === 0) return 'No results found.';
+  if (entries.length <= maxResults && !bufferTruncated) return entries.join('\n');
+  const shown = entries.slice(0, maxResults);
+  return `${shown.join('\n')}\n${truncationFooter(shown.length, entries.length, 'matching files', bufferTruncated)}`;
+}
+
+function formatContentNoContext(stdout: string, maxResults: number, bufferTruncated: boolean): string {
+  const formatted: string[] = [];
+  let totalMatches = 0;
+  for (const line of stdout.split('\n')) {
+    if (!line.trim()) continue;
+    const match = GREP_LINE_RE.exec(line);
+    if (!match) continue;
+    const lineNumber = Number.parseInt(match[2], 10);
+    if (Number.isNaN(lineNumber)) continue;
+    totalMatches += 1;
+    if (formatted.length < maxResults) {
+      formatted.push(`${match[1]}:${lineNumber}: ${truncateGrepText(match[3].trim())}`);
+    }
+  }
+  if (totalMatches === 0) return 'No results found.';
+  if (totalMatches > maxResults || bufferTruncated) {
+    formatted.push(truncationFooter(formatted.length, totalMatches, 'matches', bufferTruncated));
+  }
+  return formatted.join('\n');
+}
+
+type ContextFormatterState = {
+  output: string[];
+  pendingContext: string[];
+  emittedMatches: number;
+  totalMatches: number;
+  trailingLeft: number;
+  needsSeparator: boolean;
+};
+
+function handleContextLine(state: ContextFormatterState, line: string, maxResults: number, contextLines: number): void {
+  const match = GREP_CONTEXT_RE.exec(line);
+  if (!match) return;
+  const formatted = `${match[1]}-${match[2]}- ${truncateGrepText(match[3].trim())}`;
+  if (state.trailingLeft > 0) {
+    state.output.push(formatted);
+    state.trailingLeft -= 1;
+    return;
+  }
+  if (state.emittedMatches < maxResults) {
+    state.pendingContext.push(formatted);
+    if (state.pendingContext.length > contextLines) state.pendingContext.shift();
+  }
+}
+
+function handleMatchLine(state: ContextFormatterState, match: RegExpExecArray, maxResults: number, contextLines: number): void {
+  state.totalMatches += 1;
+  if (state.emittedMatches >= maxResults) {
+    state.pendingContext.length = 0;
+    state.trailingLeft = 0;
+    return;
+  }
+  if (state.needsSeparator && state.output.length > 0) {
+    state.output.push('--');
+    state.needsSeparator = false;
+  }
+  if (state.pendingContext.length > 0) {
+    state.output.push(...state.pendingContext);
+    state.pendingContext.length = 0;
+  }
+  state.output.push(`${match[1]}:${match[2]}: ${truncateGrepText(match[3].trim())}`);
+  state.emittedMatches += 1;
+  state.trailingLeft = contextLines;
+}
+
+function formatContentWithContext(stdout: string, maxResults: number, contextLines: number, bufferTruncated: boolean): string {
+  const state: ContextFormatterState = {
+    output: [],
+    pendingContext: [],
+    emittedMatches: 0,
+    totalMatches: 0,
+    trailingLeft: 0,
+    needsSeparator: false,
+  };
+  for (const line of stdout.split('\n')) {
+    if (!line.trim()) continue;
+    if (line === '--') {
+      state.pendingContext.length = 0;
+      state.trailingLeft = 0;
+      state.needsSeparator = true;
+      continue;
+    }
+    const match = GREP_LINE_RE.exec(line);
+    if (match) {
+      handleMatchLine(state, match, maxResults, contextLines);
+    } else {
+      handleContextLine(state, line, maxResults, contextLines);
+    }
+  }
+  if (state.totalMatches === 0) return 'No results found.';
+  if (state.totalMatches > maxResults || bufferTruncated) {
+    state.output.push(truncationFooter(state.emittedMatches, state.totalMatches, 'matches', bufferTruncated));
+  }
+  return state.output.join('\n');
+}
+
+function formatGrepOutput(stdout: string, opts: GrepOptions, bufferTruncated: boolean): string {
+  if (opts.mode === 'files_only') return formatFilesOnlyStdout(stdout, opts.maxResults, bufferTruncated);
+  if (opts.mode === 'count') return formatCountStdout(stdout, opts.maxResults, bufferTruncated);
+  if (opts.contextLines > 0) return formatContentWithContext(stdout, opts.maxResults, opts.contextLines, bufferTruncated);
+  return formatContentNoContext(stdout, opts.maxResults, bufferTruncated);
+}
 
 @Injectable()
 export class CodeToolsProvider {
   constructor(
     private readonly fileValidator: FileValidationService,
-    private readonly fileSearch: FileSearchContract,
+    readonly _fileSearch: FileSearchContract,
     readonly _lsp: LspContract,
   ) {}
 
@@ -26,12 +319,51 @@ export class CodeToolsProvider {
     return { targetPath: resolve(workspaceRoot, userPath), workspaceRoot };
   }
 
+  private async executeSearchBinary(
+    command: 'rg' | 'grep',
+    args: string[],
+    abortSignal?: AbortSignal,
+  ): Promise<{ stdout: string; stderr: string; exitCode: number | null; bufferTruncated: boolean }> {
+    try {
+      const result = await ExecHelper.execFile(command, args, { abortSignal, maxBuffer: GREP_MAX_BUFFER });
+      return { stdout: result.stdout, stderr: result.stderr, exitCode: result.exitCode, bufferTruncated: false };
+    } catch (error) {
+      const execErr = error as ExecFileError;
+      if (execErr?.code === ExecFileErrorCode.MaxBuffer) {
+        return { stdout: execErr.stdout ?? '', stderr: execErr.stderr ?? '', exitCode: 0, bufferTruncated: true };
+      }
+      throw error;
+    }
+  }
+
+  private async runRgSearch(query: string, searchPath: string, opts: GrepOptions, abortSignal?: AbortSignal): Promise<string> {
+    const primary = await this.executeSearchBinary('rg', buildRgArgs(query, searchPath, opts), abortSignal);
+    if (isRgRegexParseError(primary.exitCode, primary.stderr)) {
+      const retried = await this.executeSearchBinary('rg', buildRgArgs(query, searchPath, opts, true), abortSignal);
+      assertRgExitOk(retried.exitCode, retried.stderr);
+      return `${GREP_FIXED_STRINGS_HINT}\n${formatGrepOutput(retried.stdout, opts, retried.bufferTruncated)}`;
+    }
+    assertRgExitOk(primary.exitCode, primary.stderr);
+    return formatGrepOutput(primary.stdout, opts, primary.bufferTruncated);
+  }
+
+  private async runGrepSearch(query: string, searchPath: string, opts: GrepOptions, abortSignal?: AbortSignal): Promise<string> {
+    try {
+      return await this.runRgSearch(query, searchPath, opts, abortSignal);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') throw error;
+      const { stdout, bufferTruncated } = await this.executeSearchBinary('grep', buildGrepFallbackArgs(query, searchPath, opts), abortSignal);
+      return formatGrepOutput(stdout, opts, bufferTruncated);
+    }
+  }
+
   build(): Record<string, ToolDefinition> {
     return {
       extract_symbols: {
         name: 'extract_symbols',
         description: 'Extract symbols (classes, interfaces, functions, variables) from a TypeScript/JavaScript file using AST.',
         group: 'code',
+        readOnly: true,
         parametersSchema: {
           type: 'object',
           properties: {
@@ -76,6 +408,7 @@ export class CodeToolsProvider {
         name: 'class_diagram',
         description: 'Generate a Mermaid class diagram from a TypeScript file.',
         group: 'code',
+        readOnly: true,
         parametersSchema: {
           type: 'object',
           properties: {
@@ -126,20 +459,31 @@ export class CodeToolsProvider {
       file_edit_range: {
         name: 'file_edit_range',
         description:
-          'Standard editing tool to replace a specific line range in a code file. Lines are 1-indexed and inclusive. Preferred over file_replace_text and file_write for surgical edits.',
+          'Standard editing tool to replace or delete a specific line range in a code file. Lines are 1-indexed and inclusive. Pass content: "" to delete the specified line range cleanly, and optional expectedFirstLine to verify startLine content before modifying. Returns a compact 3-line-context snippet with line numbers. Preferred over file_replace_text and file_write for surgical edits.',
         group: 'code',
         parametersSchema: {
           type: 'object',
           properties: {
             path: { type: 'string', description: 'Absolute or workspace-relative path to the file.' },
-            startLine: { type: 'number', description: 'Starting line number (1-indexed).' },
-            endLine: { type: 'number', description: 'Ending line number (1-indexed, inclusive).' },
-            content: { type: 'string', description: 'New content to replace the range.' },
+            startLine: { type: 'number', description: 'Starting line number (1-indexed positive integer).' },
+            endLine: { type: 'number', description: 'Ending line number (1-indexed positive integer, inclusive, >= startLine).' },
+            content: { type: 'string', description: 'New content to replace the range, or "" (empty string) to delete those lines.' },
+            expectedFirstLine: {
+              type: 'string',
+              description:
+                'Optional safeguard: expected text of startLine (compared trimmed). Aborts without writing and shows actual surrounding lines if it does not match.',
+            },
           },
           required: ['path', 'startLine', 'endLine', 'content'],
         },
         execute: async (
-          { path, startLine, endLine, content }: { path: string; startLine: number; endLine: number; content: string },
+          {
+            path,
+            startLine,
+            endLine,
+            content,
+            expectedFirstLine,
+          }: { path: string; startLine: number; endLine: number; content: string; expectedFirstLine?: string },
           _abortSignal?: AbortSignal,
           scope?: ToolExecutionScope,
         ) => {
@@ -148,35 +492,65 @@ export class CodeToolsProvider {
           const sourceText = await readFile(validatedPath, 'utf8');
           const lines = sourceText.split('\n');
 
-          if (startLine < 1 || endLine < startLine || startLine > lines.length) {
-            throw new Error('Invalid line range');
-          }
+          validateEditLineRange(startLine, endLine, lines.length);
+          assertExpectedFirstLine(lines, startLine, path, expectedFirstLine);
 
           const before = lines.slice(0, startLine - 1);
           const after = lines.slice(endLine);
 
-          const newText = [...before, content, ...after].join('\n');
+          const newText = (content === '' ? [...before, ...after] : [...before, content, ...after]).join('\n');
           await writeFile(validatedPath, newText, 'utf8');
-          return `Successfully replaced lines ${startLine} to ${endLine} in ${path}.`;
+          const insertedLines = content === '' ? 0 : content.split('\n').length;
+          const snippet = buildEditRangeSnippet(newText, startLine, insertedLines);
+          const summary =
+            content === ''
+              ? `Successfully deleted lines ${startLine} to ${endLine} in ${path}.`
+              : `Successfully replaced lines ${startLine} to ${endLine} in ${path}.`;
+          return `${summary}\n${snippet}`;
         },
       },
 
       grep_search: {
         name: 'grep_search',
-        description: 'Primary tool for code search (supports regex). Use this before falling back to file_search or run_shell.',
+        description:
+          'Primary tool for code search (supports regex). Respects .gitignore by default (set includeIgnored: true to search ignored files). Bounds output with maxResults (default 50, max 500) and truncates lines over 300 chars. Supports glob filtering, contextLines (-C), and mode ("content" | "files_only" | "count"). Use this before falling back to file_search or run_shell.',
         group: 'code',
+        readOnly: true,
         parametersSchema: {
           type: 'object',
           properties: {
-            query: { type: 'string', description: 'Search query.' },
-            dirPath: { type: 'string', description: 'Absolute or workspace-relative path to the directory to search in. Default is workspace root.' },
+            query: { type: 'string', description: 'Search query (regex supported).' },
+            dirPath: { type: 'string', description: 'Absolute or workspace-relative path to search in. Default is workspace root.' },
+            path: { type: 'string', description: 'Alias for dirPath. Absolute or workspace-relative path to search in.' },
+            includeIgnored: {
+              type: 'boolean',
+              description: 'When true, include files ignored by .gitignore (--no-ignore). Defaults to false.',
+            },
+            maxResults: {
+              type: 'number',
+              description: 'Maximum number of matches/entries to return (default: 50, max: 500).',
+            },
+            glob: {
+              type: 'string',
+              description: 'Optional glob filter to restrict searched files (e.g. "*.ts", "src/**/*.test.ts").',
+            },
+            contextLines: {
+              type: 'number',
+              description: 'Optional number of context lines before and after each match (like rg -C; content mode only, 0-10).',
+            },
+            mode: {
+              type: 'string',
+              enum: ['content', 'files_only', 'count'],
+              description: 'Output mode: "content" (default), "files_only" (paths only), or "count" (per-file match counts).',
+            },
           },
           required: ['query'],
         },
-        execute: async ({ query, dirPath }: { query: string; dirPath?: string }, _abortSignal?: AbortSignal, scope?: ToolExecutionScope) => {
-          const { targetPath, workspaceRoot } = await this.resolveWorkspaceInput(dirPath || '.', scope);
-          const results = await this.fileSearch.searchFiles(targetPath, query, workspaceRoot);
-          return results.length ? results.map((r) => `${r.filePath || r.path}:${r.line || 0}: ${r.content || ''}`).join('\n') : 'No results found.';
+        execute: async (input: GrepSearchInput, abortSignal?: AbortSignal, scope?: ToolExecutionScope) => {
+          const { targetPath, workspaceRoot } = await this.resolveWorkspaceInput(input.dirPath || input.path || '.', scope);
+          const validatedPath = await this.fileValidator.validatePath(targetPath, workspaceRoot);
+          const opts = normalizeGrepOptions(input);
+          return this.runGrepSearch(input.query, validatedPath, opts, abortSignal);
         },
       },
 
@@ -184,6 +558,7 @@ export class CodeToolsProvider {
         name: 'project_structure',
         description: 'Get the structure of a directory as a tree. Can optionally parse TypeScript imports and exports.',
         group: 'code',
+        readOnly: true,
         parametersSchema: {
           type: 'object',
           properties: {

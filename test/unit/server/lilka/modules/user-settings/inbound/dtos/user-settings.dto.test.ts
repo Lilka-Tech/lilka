@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { UpdateUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/update-user-settings.use-case';
 import {
   AddModelPreferenceSchema,
+  SaveRemotePreferencesSchema,
   SyncActiveAccountSchema,
   toUserSettingsResponse,
   UpdateUserSettingsSchema,
@@ -25,12 +26,30 @@ describe('UserSettings DTOs', () => {
     expect(result.success).toBe(true);
   });
 
-  it('rejects invalid temperature in UpdateUserSettingsSchema', () => {
+  it('rejects invalid temperature in UpdateUserSettingsSchema and accepts null/optional defaultTemperature in update and remote schemas', () => {
     const result = UpdateUserSettingsSchema.safeParse({
       id: '550e8400-e29b-41d4-a716-446655440000',
       defaultTemperature: 3.0,
     });
     expect(result.success).toBe(false);
+
+    expect(
+      UpdateUserSettingsSchema.parse({
+        id: '550e8400-e29b-41d4-a716-446655440000',
+        defaultTemperature: null,
+      }).defaultTemperature,
+    ).toBeNull();
+    expect(SaveRemotePreferencesSchema.parse({ defaultTemperature: null }).defaultTemperature).toBeNull();
+    expect(SaveRemotePreferencesSchema.parse({}).defaultTemperature).toBeUndefined();
+    expect(
+      toUserSettingsResponse({
+        id: '550e8400-e29b-41d4-a716-446655440000',
+        defaultTimeout: 300_000,
+        interfaceLanguage: 'en',
+        fileViewPreset: 'finder',
+        onboardingCompleted: false,
+      } as never).defaultTemperature,
+    ).toBeNull();
   });
 
   it('validates catalog-backed transcription preferences', () => {

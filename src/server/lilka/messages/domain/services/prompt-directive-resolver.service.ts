@@ -23,6 +23,7 @@ type NamedDirectiveMatch<T> = DirectiveRange & {
 
 type FileMention = DirectiveRange & {
   path: string;
+  quoted: boolean;
 };
 
 type PromptDirectiveResolution = {
@@ -239,17 +240,20 @@ export class PromptDirectiveResolverService {
     this.assertFileMentionCount(mentions);
     const parts: ParsedUserPrompt[] = [];
     const fileMentions: string[] = [];
+    const resolvedMentions: FileMention[] = [];
 
     for (const mention of mentions) {
-      await this.assertFileMentionReadable(mention.path, projectId);
+      const readable = await this.checkFileMentionReadable(mention, projectId);
+      if (!readable) continue;
       const part = await this.toFileMentionPart(mention.path, projectId);
       if (!part) continue;
       fileMentions.push(mention.path);
       parts.push(part);
+      resolvedMentions.push(mention);
     }
 
     return {
-      prompt: this.removeRanges(prompt, mentions).trim(),
+      prompt: this.removeRanges(prompt, resolvedMentions).trim(),
       parts,
       fileMentions,
     };
@@ -290,11 +294,19 @@ export class PromptDirectiveResolverService {
     }
   }
 
-  private async assertFileMentionReadable(path: string, projectId?: UUID | null): Promise<void> {
-    this.assertFileMentionPath(path);
-    const stat = await this.fileContentContract.stat(path, projectId);
+  private async checkFileMentionReadable(mention: FileMention, projectId?: UUID | null): Promise<boolean> {
+    this.assertFileMentionPath(mention.path);
+    let stat: { size: number; isFile: boolean };
+    try {
+      stat = await this.fileContentContract.stat(mention.path, projectId);
+    } catch (error) {
+      if (!mention.quoted && this.isMissingFileError(error)) {
+        return false;
+      }
+      throw error;
+    }
     if (!stat.isFile) {
-      throw new PromptDirectiveFileMentionError('PROMPT_DIRECTIVE_NOT_A_FILE', `File mention must point to a regular file: ${path}`);
+      throw new PromptDirectiveFileMentionError('PROMPT_DIRECTIVE_NOT_A_FILE', `File mention must point to a regular file: ${mention.path}`);
     }
     if (stat.size > MAX_FILE_MENTION_BYTES) {
       throw new PromptDirectiveFileMentionError(
@@ -302,6 +314,13 @@ export class PromptDirectiveResolverService {
         `File mention is too large. Maximum allowed size is ${MAX_FILE_MENTION_BYTES} bytes.`,
       );
     }
+    return true;
+  }
+
+  private isMissingFileError(error: unknown): boolean {
+    if (error instanceof PromptDirectiveFileMentionError) return false;
+    const message = error instanceof Error ? error.message : String(error);
+    return /\bENOENT\b/i.test(message);
   }
 
   private assertFileMentionPath(path: string): void {
@@ -385,7 +404,7 @@ export class PromptDirectiveResolverService {
     const rawPath = match[2] ?? '';
     if (!this.isValidFileMentionPath(rawPath)) return [];
     const start = (match.index ?? 0) + prefix.length;
-    return [{ start, end: start + rawPath.length + 3, path: this.unescapeQuotedPath(rawPath) }];
+    return [{ start, end: start + rawPath.length + 3, path: this.unescapeQuotedPath(rawPath), quoted: true }];
   }
 
   private toUnquotedFileMention(match: RegExpMatchArray, quotedMentions: FileMention[]): FileMention[] {
@@ -394,7 +413,7 @@ export class PromptDirectiveResolverService {
     if (!this.isValidFileMentionPath(rawPath)) return [];
     const start = (match.index ?? 0) + prefix.length;
     if (quotedMentions.some((quoted) => start >= quoted.start && start < quoted.end)) return [];
-    return [{ start, end: start + rawPath.length + FILE_DIRECTIVE_MARKER.length, path: rawPath }];
+    return [{ start, end: start + rawPath.length + FILE_DIRECTIVE_MARKER.length, path: rawPath, quoted: false }];
   }
 
   private findSkillMd(skill: SkillEntity): { path: string; content: string } | null {

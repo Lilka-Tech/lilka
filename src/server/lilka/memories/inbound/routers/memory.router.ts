@@ -11,6 +11,7 @@ import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-setti
 import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents/dotagents-slug';
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { MemoryBackendKind, MemoryStoreScopeType } from '../../domain/memory-runtime.types';
+import { DotAgentsExternalMemoryImportService } from '../../domain/services/dotagents-external-memory-import.service';
 import { DotAgentsMemoryFilesService } from '../../domain/services/dotagents-memory-files.service';
 import { DotAgentsMemoryScopeService } from '../../domain/services/dotagents-memory-scope.service';
 import { renderMemoryContextBundle } from '../../domain/services/memory-context.types';
@@ -29,6 +30,8 @@ import {
   type DotAgentsMemoryScopeTargetInput,
   DotAgentsMemoryScopeTargetSchema,
   DotAgentsMemoryTreeResponseSchema,
+  ExternalMemoryImportInputSchema,
+  ExternalMemoryImportResponseSchema,
   MemoryDirectoryCreateResponseSchema,
   MemoryDirectoryDeleteResponseSchema,
   MemoryDirectoryFilePathSchema,
@@ -67,6 +70,7 @@ export class MemoryRouter {
     private readonly nativeMigration: NativeMemoryMigrationService,
     private readonly dotAgentsScope: DotAgentsMemoryScopeService,
     private readonly dotAgentsFiles: DotAgentsMemoryFilesService,
+    private readonly externalMemoryImport?: DotAgentsExternalMemoryImportService,
   ) {}
 
   @Query({ input: NativeMemoryListSchema, output: NativeMemoryListResponseSchema })
@@ -208,6 +212,16 @@ export class MemoryRouter {
     assertOptionalMemoryActor(ctx);
     const root = await this.memoryScopeRoot(input);
     return this.dotAgentsFiles.deleteMemoryEntry(root, input.relativePath);
+  }
+
+  @Mutation({ input: ExternalMemoryImportInputSchema, output: ExternalMemoryImportResponseSchema })
+  async importExternalMemories(@Input() input: z.infer<typeof ExternalMemoryImportInputSchema>, @Ctx() ctx?: { userId?: string | null }) {
+    assertOptionalMemoryActor(ctx);
+    const targetAgentsRoot = await this.memoryScopeRoot(input);
+    const project = await this.projectFor(input);
+    const workspaceRoot = input.sourcePath?.trim() || project?.localFolderPath?.trim() || resolve(targetAgentsRoot, '..');
+    const importer = this.externalMemoryImport ?? new DotAgentsExternalMemoryImportService();
+    return importer.import({ workspaceRoot, targetAgentsRoot });
   }
 
   private async memoryRoots(input: DotAgentsMemoryScopeTargetInput) {

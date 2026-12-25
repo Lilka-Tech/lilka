@@ -80,6 +80,201 @@ export function LilkaFreeSetupDialog({ open, onClose }: { open: boolean; onClose
   return open ? <LilkaFreeWizardDialog onClose={onClose} /> : null;
 }
 
+function getSetupSteps(data: { apiKeys?: ApiKeyStep[] } | undefined): ApiKeyStep[] {
+  return data?.apiKeys ?? [];
+}
+
+function openFirstStepUrl(steps: ApiKeyStep[]): void {
+  if (steps[0]) openExternalUrl(steps[0].keyCreationUrl);
+}
+
+function buildApplyKeyPayload(provider: string, apiKey: string, accountId?: string) {
+  return accountId ? { provider, apiKey, accountId } : { provider, apiKey };
+}
+
+function hasConfiguredResource(savedKeyCount: number, steps: ApiKeyStep[]): boolean {
+  return savedKeyCount > 0 || steps.some((step) => step.configured);
+}
+
+function WizardStatusBanners({ isLoading, isError, loadError, error }: { isLoading: boolean; isError: boolean; loadError?: string; error: string | null }) {
+  return (
+    <>
+      <InlineStatus compact>{uiText('lilkaFree.automaticDefaults')}</InlineStatus>
+      {isLoading && <InlineStatus>{uiText('lilkaFree.loading')}</InlineStatus>}
+      {isError && <InlineStatus tone="error">{loadError ?? uiText('lilkaFree.loadFailed')}</InlineStatus>}
+      {error && <InlineStatus tone="error">{error}</InlineStatus>}
+    </>
+  );
+}
+
+function ProviderStepMeta({ step, chipTone, chipLabel }: { step: ApiKeyStep; chipTone: 'ok' | 'default'; chipLabel: string }) {
+  const hint = providerSetupHint(step.provider);
+  return (
+    <div className={styles.providerMeta}>
+      <Inline align="center" gap={8} wrap>
+        <strong>{step.displayName}</strong>
+        <Chip tone={chipTone}>{chipLabel}</Chip>
+      </Inline>
+      {hint && (
+        <Text as="span" size={12} tone="muted">
+          {hint}
+        </Text>
+      )}
+    </div>
+  );
+}
+
+function KeylessProviderSection({ steps, busy }: { steps: ApiKeyStep[]; busy: boolean }) {
+  if (steps.length === 0) return null;
+  return (
+    <div className={styles.card}>
+      <strong>{uiText('lilkaFree.keylessSection', { count: steps.length })}</strong>
+      {steps.map((step) => (
+        <div key={step.provider} className={styles.providerRow}>
+          <ProviderStepMeta step={step} chipTone="ok" chipLabel={uiText('lilkaFree.keylessReady')} />
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => openExternalUrl(step.keyCreationUrl)}>
+            {uiText('lilkaFree.openSite')}
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ApiKeyProviderSection({ steps, busy, onSelectStep }: { steps: ApiKeyStep[]; busy: boolean; onSelectStep: (step: ApiKeyStep) => void }) {
+  return (
+    <div className={styles.card}>
+      <strong>{uiText('lilkaFree.apiKeysSection', { count: steps.length })}</strong>
+      <div className={styles.providerList}>
+        {steps.map((step) => (
+          <div key={step.provider} className={styles.providerRow}>
+            <ProviderStepMeta
+              step={step}
+              chipTone={step.configured ? 'ok' : 'default'}
+              chipLabel={uiText(step.configured ? 'lilkaFree.configured' : 'lilkaFree.pending')}
+            />
+            <Inline align="center" gap={6} wrap>
+              <Button variant="ghost" size="sm" disabled={busy} onClick={() => openExternalUrl(step.keyCreationUrl)}>
+                {uiText('lilkaFree.openSite')}
+              </Button>
+              <Button size="sm" disabled={busy} onClick={() => onSelectStep(step)}>
+                {uiText(step.configured ? 'lilkaFree.replaceKeyShort' : 'lilkaFree.enterKey')}
+              </Button>
+            </Inline>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function IntroPhase({
+  steps,
+  busy,
+  onStartGuided,
+  onSelectStep,
+}: {
+  steps: ApiKeyStep[];
+  busy: boolean;
+  onStartGuided: (pendingSteps: ApiKeyStep[]) => void;
+  onSelectStep: (step: ApiKeyStep) => void;
+}) {
+  const keylessSteps = steps.filter((step) => step.keyless);
+  const apiKeySteps = steps.filter((step) => !step.keyless);
+  const pendingApiKeySteps = apiKeySteps.filter((step) => !step.configured);
+  const readyCount = steps.filter((step) => step.configured).length;
+
+  return (
+    <>
+      <Inline align="center" justify="between" gap={8} wrap>
+        <Text as="span" size={13} weight={600}>
+          {uiText('lilkaFree.providersProgress', { ready: readyCount, total: steps.length })}
+        </Text>
+        {pendingApiKeySteps.length > 0 ? (
+          <Button variant="primary" size="sm" disabled={busy} onClick={() => onStartGuided(pendingApiKeySteps)}>
+            {uiText('lilkaFree.startGuidedKeys', { count: pendingApiKeySteps.length })}
+          </Button>
+        ) : (
+          <Chip tone="ok">{uiText('lilkaFree.allKeysConfigured')}</Chip>
+        )}
+      </Inline>
+      <p className={styles.paragraph}>{uiText('lilkaFree.guidedIntro')}</p>
+      <KeylessProviderSection steps={keylessSteps} busy={busy} />
+      <ApiKeyProviderSection steps={apiKeySteps} busy={busy} onSelectStep={onSelectStep} />
+    </>
+  );
+}
+
+function DonePhase({ hasResource, onBack, onClose }: { hasResource: boolean; onBack: () => void; onClose: () => void }) {
+  return (
+    <>
+      <InlineStatus tone={hasResource ? 'success' : 'warning'}>{uiText(hasResource ? 'lilkaFree.setupFinished' : 'lilkaFree.noResources')}</InlineStatus>
+      <p className={styles.paragraph}>{uiText('lilkaFree.completionHelp')}</p>
+      <Inline justify="end" gap={8} align="stretch">
+        <Button variant="ghost" onClick={onBack}>
+          {uiText('lilkaFree.backToList')}
+        </Button>
+        <Button variant="primary" onClick={onClose}>
+          {uiText('components.done.431092')}
+        </Button>
+      </Inline>
+    </>
+  );
+}
+
+function WizardPhaseContent({
+  phase,
+  hasData,
+  steps,
+  queue,
+  keyIndex,
+  busy,
+  hasResource,
+  onStartGuided,
+  onSelectStep,
+  onSaveKey,
+  onSkipKey,
+  onBackToIntro,
+  onClose,
+}: {
+  phase: 'intro' | 'keys' | 'done';
+  hasData: boolean;
+  steps: ApiKeyStep[];
+  queue: ApiKeyStep[];
+  keyIndex: number;
+  busy: boolean;
+  hasResource: boolean;
+  onStartGuided: (pendingSteps: ApiKeyStep[]) => void;
+  onSelectStep: (step: ApiKeyStep) => void;
+  onSaveKey: (key: string, accountId?: string) => Promise<void>;
+  onSkipKey: () => void;
+  onBackToIntro: () => void;
+  onClose: () => void;
+}) {
+  if (phase === 'intro' && hasData) {
+    return <IntroPhase steps={steps} busy={busy} onStartGuided={onStartGuided} onSelectStep={onSelectStep} />;
+  }
+  const activeStep = queue[keyIndex];
+  if (phase === 'keys' && activeStep) {
+    return (
+      <ApiKeyInput
+        key={activeStep.provider}
+        step={activeStep}
+        index={keyIndex}
+        total={queue.length}
+        saving={busy}
+        onSave={onSaveKey}
+        onSkip={onSkipKey}
+        onBack={onBackToIntro}
+      />
+    );
+  }
+  if (phase === 'done') {
+    return <DonePhase hasResource={hasResource} onBack={onBackToIntro} onClose={onClose} />;
+  }
+  return null;
+}
+
 function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
   const utils = trpc.useUtils();
   const setup = trpc.freeSetupRouter.describeFreeSetup.useQuery();
@@ -98,11 +293,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
     void utils.providerRouter.queryProviders.invalidate();
   };
 
-  const allSteps: ApiKeyStep[] = setup.data?.apiKeys ?? [];
-  const keylessSteps = allSteps.filter((step) => step.keyless);
-  const apiKeySteps = allSteps.filter((step) => !step.keyless);
-  const pendingApiKeySteps = apiKeySteps.filter((step) => !step.configured);
-  const readyCount = allSteps.filter((step) => step.configured).length;
+  const allSteps = getSetupSteps(setup.data);
 
   const startKeys = (steps: ApiKeyStep[], isGuided = true) => {
     setError(null);
@@ -110,7 +301,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
     setQueue(steps);
     setKeyIndex(0);
     setPhase(steps.length ? 'keys' : 'done');
-    if (steps[0]) openExternalUrl(steps[0].keyCreationUrl);
+    openFirstStepUrl(steps);
   };
 
   const advanceKey = () => {
@@ -130,7 +321,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
     if (!step || applyKey.isPending) return;
     setError(null);
     try {
-      await applyKey.mutateAsync({ provider: step.provider, apiKey: key, ...(accountId ? { accountId } : {}) });
+      await applyKey.mutateAsync(buildApplyKeyPayload(step.provider, key, accountId));
       setSavedKeyCount((count) => count + 1);
       invalidate();
       advanceKey();
@@ -139,126 +330,56 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const hasResource = savedKeyCount > 0 || allSteps.some((step) => step.configured);
+  const returnToIntro = () => {
+    setError(null);
+    setPhase('intro');
+  };
 
   return (
-    <Dialog open onClose={onClose} pending={applyKey.isPending} width={640} title={uiText('lilkaFree.setup')}>
+    <Dialog open onClose={onClose} pending={busy} width={640} title={uiText('lilkaFree.setup')}>
       <div className={styles.dialogBody}>
-        <InlineStatus compact>{uiText('lilkaFree.automaticDefaults')}</InlineStatus>
-        {setup.isLoading && <InlineStatus>{uiText('lilkaFree.loading')}</InlineStatus>}
-        {setup.isError && <InlineStatus tone="error">{setup.error?.message ?? uiText('lilkaFree.loadFailed')}</InlineStatus>}
-        {error && <InlineStatus tone="error">{error}</InlineStatus>}
-
-        {phase === 'intro' && setup.data && (
-          <>
-            <Inline align="center" justify="between" gap={8} wrap>
-              <Text as="span" size={13} weight={600}>
-                {uiText('lilkaFree.providersProgress', { ready: readyCount, total: allSteps.length })}
-              </Text>
-              {pendingApiKeySteps.length > 0 ? (
-                <Button variant="primary" size="sm" disabled={busy} onClick={() => startKeys(pendingApiKeySteps, true)}>
-                  {uiText('lilkaFree.startGuidedKeys', { count: pendingApiKeySteps.length })}
-                </Button>
-              ) : (
-                <Chip tone="ok">{uiText('lilkaFree.allKeysConfigured')}</Chip>
-              )}
-            </Inline>
-
-            <p className={styles.paragraph}>{uiText('lilkaFree.guidedIntro')}</p>
-
-            {keylessSteps.length > 0 && (
-              <div className={styles.card}>
-                <strong>{uiText('lilkaFree.keylessSection', { count: keylessSteps.length })}</strong>
-                {keylessSteps.map((step) => {
-                  const hint = providerSetupHint(step.provider);
-                  return (
-                    <div key={step.provider} className={styles.providerRow}>
-                      <div className={styles.providerMeta}>
-                        <Inline align="center" gap={8} wrap>
-                          <strong>{step.displayName}</strong>
-                          <Chip tone="ok">{uiText('lilkaFree.keylessReady')}</Chip>
-                        </Inline>
-                        {hint && (
-                          <Text as="span" size={12} tone="muted">
-                            {hint}
-                          </Text>
-                        )}
-                      </div>
-                      <Button variant="ghost" size="sm" disabled={busy} onClick={() => openExternalUrl(step.keyCreationUrl)}>
-                        {uiText('lilkaFree.openSite')}
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className={styles.card}>
-              <strong>{uiText('lilkaFree.apiKeysSection', { count: apiKeySteps.length })}</strong>
-              <div className={styles.providerList}>
-                {apiKeySteps.map((step) => {
-                  const hint = providerSetupHint(step.provider);
-                  return (
-                    <div key={step.provider} className={styles.providerRow}>
-                      <div className={styles.providerMeta}>
-                        <Inline align="center" gap={8} wrap>
-                          <strong>{step.displayName}</strong>
-                          <Chip tone={step.configured ? 'ok' : 'default'}>{uiText(step.configured ? 'lilkaFree.configured' : 'lilkaFree.pending')}</Chip>
-                        </Inline>
-                        {hint && (
-                          <Text as="span" size={12} tone="muted">
-                            {hint}
-                          </Text>
-                        )}
-                      </div>
-                      <Inline align="center" gap={6} wrap>
-                        <Button variant="ghost" size="sm" disabled={busy} onClick={() => openExternalUrl(step.keyCreationUrl)}>
-                          {uiText('lilkaFree.openSite')}
-                        </Button>
-                        <Button size="sm" disabled={busy} onClick={() => startKeys([step], false)}>
-                          {uiText(step.configured ? 'lilkaFree.replaceKeyShort' : 'lilkaFree.enterKey')}
-                        </Button>
-                      </Inline>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </>
-        )}
-
-        {phase === 'keys' && queue[keyIndex] && (
-          <ApiKeyInput
-            key={queue[keyIndex].provider}
-            step={queue[keyIndex]}
-            index={keyIndex}
-            total={queue.length}
-            saving={applyKey.isPending}
-            onSave={saveKey}
-            onSkip={advanceKey}
-            onBack={() => {
-              setError(null);
-              setPhase('intro');
-            }}
-          />
-        )}
-
-        {phase === 'done' && (
-          <>
-            <InlineStatus tone={hasResource ? 'success' : 'warning'}>{uiText(hasResource ? 'lilkaFree.setupFinished' : 'lilkaFree.noResources')}</InlineStatus>
-            <p className={styles.paragraph}>{uiText('lilkaFree.completionHelp')}</p>
-            <Inline justify="end" gap={8} align="stretch">
-              <Button variant="ghost" onClick={() => setPhase('intro')}>
-                {uiText('lilkaFree.backToList')}
-              </Button>
-              <Button variant="primary" onClick={onClose}>
-                {uiText('components.done.431092')}
-              </Button>
-            </Inline>
-          </>
-        )}
+        <WizardStatusBanners isLoading={setup.isLoading} isError={setup.isError} loadError={setup.error?.message} error={error} />
+        <WizardPhaseContent
+          phase={phase}
+          hasData={Boolean(setup.data)}
+          steps={allSteps}
+          queue={queue}
+          keyIndex={keyIndex}
+          busy={busy}
+          hasResource={hasConfiguredResource(savedKeyCount, allSteps)}
+          onStartGuided={(steps) => startKeys(steps, true)}
+          onSelectStep={(step) => startKeys([step], false)}
+          onSaveKey={saveKey}
+          onSkipKey={advanceKey}
+          onBackToIntro={returnToIntro}
+          onClose={onClose}
+        />
       </div>
     </Dialog>
+  );
+}
+
+function canSubmitApiKey(step: ApiKeyStep, apiKey: string, accountId: string): boolean {
+  if (!apiKey.trim()) return false;
+  return !step.requiresAccountId || Boolean(accountId.trim());
+}
+
+function AccountIdField({ id, value, disabled, onChange }: { id: string; value: string; disabled: boolean; onChange: (value: string) => void }) {
+  return (
+    <>
+      <label htmlFor={id}>{uiText('lilkaFree.accountIdLabel')}</label>
+      <input
+        id={id}
+        className={INPUT_CLASS}
+        type="text"
+        autoComplete="off"
+        spellCheck={false}
+        placeholder={uiText('lilkaFree.accountIdPlaceholder')}
+        disabled={disabled}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </>
   );
 }
 
@@ -288,15 +409,20 @@ function ApiKeyInput({
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
-  const canSubmit = Boolean(apiKey.trim()) && (!step.requiresAccountId || Boolean(accountId.trim()));
+
+  const canSubmit = canSubmitApiKey(step, apiKey, accountId);
+  const keyPlaceholder = uiText(step.configured ? 'lilkaFree.replaceKey' : 'lilkaFree.pasteKey');
+  const submitLabel = uiText(saving ? 'lilkaFree.savingKey' : 'lilkaFree.saveContinue');
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!canSubmit || saving) return;
+    const trimmedAccountId = step.requiresAccountId ? accountId.trim() : undefined;
+    void onSave(apiKey.trim(), trimmedAccountId);
+  };
+
   return (
-    <form
-      className={styles.card}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (canSubmit && !saving) void onSave(apiKey.trim(), step.requiresAccountId ? accountId.trim() : undefined);
-      }}
-    >
+    <form className={styles.card} onSubmit={handleSubmit}>
       <Text as="span" size={12} tone="muted">
         {uiText('lilkaFree.keyProgress', { current: index + 1, total })}
       </Text>
@@ -312,22 +438,7 @@ function ApiKeyInput({
       <Button variant="ghost" size="sm" disabled={saving} onClick={() => openExternalUrl(step.keyCreationUrl)}>
         {uiText('lilkaFree.openSite')}
       </Button>
-      {step.requiresAccountId && (
-        <>
-          <label htmlFor={accountInputId}>{uiText('lilkaFree.accountIdLabel')}</label>
-          <input
-            id={accountInputId}
-            className={INPUT_CLASS}
-            type="text"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={uiText('lilkaFree.accountIdPlaceholder')}
-            disabled={saving}
-            value={accountId}
-            onChange={(event) => setAccountId(event.target.value)}
-          />
-        </>
-      )}
+      {step.requiresAccountId && <AccountIdField id={accountInputId} value={accountId} disabled={saving} onChange={setAccountId} />}
       <label htmlFor={inputId}>{uiText('lilkaFree.apiKeyLabel', { name: step.displayName })}</label>
       <input
         ref={inputRef}
@@ -336,7 +447,7 @@ function ApiKeyInput({
         type="password"
         autoComplete="off"
         spellCheck={false}
-        placeholder={step.configured ? uiText('lilkaFree.replaceKey') : uiText('lilkaFree.pasteKey')}
+        placeholder={keyPlaceholder}
         disabled={saving}
         value={apiKey}
         onChange={(event) => setApiKey(event.target.value)}
@@ -349,7 +460,7 @@ function ApiKeyInput({
           {uiText('lilkaFree.skip')}
         </Button>
         <Button type="submit" variant="primary" disabled={saving || !canSubmit}>
-          {uiText(saving ? 'lilkaFree.savingKey' : 'lilkaFree.saveContinue')}
+          {submitLabel}
         </Button>
       </Inline>
     </form>

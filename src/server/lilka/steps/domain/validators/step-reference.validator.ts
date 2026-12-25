@@ -20,6 +20,7 @@ export class StepReferenceValidator {
     await this.assertAgentExists(data.agentId, agency);
     await this.assertSubAgencyBelongsToProject(data.subAgencyId, agency);
     await this.assertStepReference(data.parentId, data.agencyId, 'parentId');
+    await this.assertStepReference(data.returnStepId, data.agencyId, 'returnStepId');
     this.assertAggregatorRoutes({
       name: data.name,
       subAgencyId: data.subAgencyId,
@@ -54,6 +55,12 @@ export class StepReferenceValidator {
 
     const parentId = data.parentId === null ? undefined : data.parentId;
     await this.assertStepReference(parentId, existing.agencyId, 'parentId');
+
+    const returnStepId = data.returnStepId === null ? undefined : data.returnStepId;
+    if (returnStepId === data.id) {
+      throw new BadRequestException('A station cannot use itself as returnStepId');
+    }
+    await this.assertStepReference(returnStepId, existing.agencyId, 'returnStepId');
 
     if (data.allowedNextStepIds) {
       for (const nextStepId of data.allowedNextStepIds) {
@@ -153,7 +160,7 @@ export class StepReferenceValidator {
     }
   }
 
-  private async assertStepReference(id: string | undefined | null, agencyId: string, field: 'parentId' | 'allowedNextStepIds'): Promise<void> {
+  private async assertStepReference(id: string | undefined | null, agencyId: string, field: 'parentId' | 'allowedNextStepIds' | 'returnStepId'): Promise<void> {
     if (!id) return;
     this.logger.info(`validating ${field}=${id}`);
     const step = await this.stepRepository.findById(id);

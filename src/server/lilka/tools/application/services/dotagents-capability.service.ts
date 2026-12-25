@@ -1,4 +1,4 @@
-import { isAbsolute, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import cron from 'node-cron';
@@ -39,6 +39,7 @@ import {
   HookPreviewInputSchema,
 } from '@/server/lilka/hooks/inbound/dtos/hook-configuration.dto';
 import { HookConfigurationService } from '@/server/lilka/hooks/inbound/hook-configuration.service';
+import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { agencyImprovementVersion } from '@/server/lilka/improvements/domain/services/improvement-target-version';
 import { LearningSignalService } from '@/server/lilka/improvements/domain/services/learning-signal.service';
 import { MemoryEngineEvolutionService } from '@/server/lilka/improvements/domain/services/memory-engine-evolution.service';
@@ -57,6 +58,7 @@ import { CurationAuthoritySchema } from '@/server/lilka/memories/domain/history.
 import { MemoryBackendKind, type MemoryStoreScope, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { CurationSourceAccessService } from '@/server/lilka/memories/domain/services/curation-source-access.service';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
+import { importExternalMemories } from '@/server/lilka/memories/domain/services/dotagents-external-memory-import.service';
 import { DotAgentsMemoryFilesService } from '@/server/lilka/memories/domain/services/dotagents-memory-files.service';
 import { DotAgentsMemoryScopeService } from '@/server/lilka/memories/domain/services/dotagents-memory-scope.service';
 import { HistoryCurationService } from '@/server/lilka/memories/domain/services/history-curation.service';
@@ -122,6 +124,8 @@ import { UserConfigFileService } from '@/server/lilka/user-settings/domain/servi
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { UpdateUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/update-user-settings.use-case';
 import { LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
+import { isFailStepKind, isFinalStepKind } from '@/server/shared/constants/step-kind.constants';
+import { toDotAgentsSlug } from '@/server/shared/dotagents';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
@@ -141,6 +145,7 @@ import { DotAgentsAgentCapabilityService } from './dotagents-agent-capability.se
 import { DotAgentsCodeModeCapabilityService } from './dotagents-code-mode-capability.service';
 import { DotAgentsConversationCapabilityService } from './dotagents-conversation-capability.service';
 import { DotAgentsKnowledgeCapabilityService } from './dotagents-knowledge-capability.service';
+import { createLineWorkflow, type LineWorkflowDeps, projectGlobalLineToDisk, removeGlobalLineFromDisk } from './dotagents-line-workflow.helper';
 import { DotAgentsSubagentCapabilityService } from './dotagents-subagent-capability.service';
 import { DotAgentsTaskCapabilityService } from './dotagents-task-capability.service';
 import { TranscriptionService } from './transcription.service';
@@ -152,6 +157,103 @@ import { WorkBrowserExecuteRunnerService } from './work-browser-execute-runner.s
  * YAML executor, so a tool can never reach a service it did not declare.
  */
 const TRIGGER_TOOL_TYPES = ['file-watch', 'cron', 'idle', 'agency-task-complete', 'recording-complete', 'agent-response-complete'];
+const LINE_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function normalizeLineLookupKey(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, '');
+}
+
+function matchAgencyByIdentifier(agencies: readonly AgencyEntity[], trimmed: string): AgencyEntity | undefined {
+  const lowered = trimmed.toLowerCase();
+  const normalizedTarget = normalizeLineLookupKey(trimmed);
+  return (
+    agencies.find((agency) => agency.id === trimmed) ??
+    agencies.find((agency) => agency.name.trim() === trimmed) ??
+    agencies.find((agency) => agency.name.trim().toLowerCase() === lowered) ??
+    agencies.find((agency) => normalizeLineLookupKey(agency.name) === normalizedTarget)
+  );
+}
+
+function isNotFoundError(error: unknown): boolean {
+  if (error instanceof NotFoundException) return true;
+  return error instanceof Error && /not found/i.test(error.message);
+}
+
+function formatLineNotFoundMessage(identifier: string, projectId: string | null, available: readonly AgencyEntity[]): string {
+  if (available.length === 0) return `Line "${identifier}" not found`;
+  const scopeLabel = projectId ? 'active project or global profile' : 'global profile';
+  const names = [...new Set(available.map((agency) => agency.name))].join(', ');
+  return `Line "${identifier}" not found in the ${scopeLabel}. Available lines: ${names}`;
+}
+
+type CanonicalStepAction =
+  | 'list_stations'
+  | 'create_station'
+  | 'create_parallel_station'
+  | 'add_parallel_station'
+  | 'set_station_sub_line'
+  | 'update_station'
+  | 'delete_station';
+
+const STEP_ACTION_ALIASES = new Map<string, CanonicalStepAction>([
+  ['list_stations', 'list_stations'],
+  ['list_steps', 'list_stations'],
+  ['create_station', 'create_station'],
+  ['create_step', 'create_station'],
+  ['create_parallel_station', 'create_parallel_station'],
+  ['create_parallel_step', 'create_parallel_station'],
+  ['add_parallel_station', 'add_parallel_station'],
+  ['add_parallel_step', 'add_parallel_station'],
+  ['set_station_sub_line', 'set_station_sub_line'],
+  ['set_step_sub_agency', 'set_station_sub_line'],
+  ['update_station', 'update_station'],
+  ['update_step', 'update_station'],
+  ['delete_station', 'delete_station'],
+  ['delete_step', 'delete_station'],
+]);
+
+function requireLineIdentifier(primary: unknown, alias?: unknown): string {
+  const targetId = String(primary ?? '').trim() || String(alias ?? '').trim();
+  if (!targetId) throw new Error('Either id or lineId is required');
+  return targetId;
+}
+
+function resolveLineOwnerProjectId(projectId: string | null, scope?: 'project' | 'global'): string | null {
+  if (scope === 'global' || !projectId) return null;
+  return projectId;
+}
+
+function findStepIdByKind(steps: readonly { id: string; stepKind?: string | null }[], predicate: (kind: string | null | undefined) => boolean): string | null {
+  const match = steps.find((step) => predicate(step.stepKind));
+  return match ? match.id : null;
+}
+
+function extractStationId(input: Record<string, unknown>): string | null {
+  if (typeof input.id === 'string') return input.id;
+  if (typeof input.stepId === 'string') return input.stepId;
+  return null;
+}
+
+function resolveStepAgencyId(ownerStep: { agencyId?: string | null } | null, input: Record<string, unknown>): unknown {
+  return ownerStep?.agencyId ?? input.agencyId;
+}
+
+function assertGlobalLineAccess(agency: AgencyEntity | null): AgencyEntity {
+  if (!agency || agency.projectId != null) {
+    throw new Error('Station operation denied: line does not belong to the global profile');
+  }
+  return agency;
+}
+
+function assertProjectLineAccess(agency: AgencyEntity | null, projectId: string, allowGlobalRead: boolean): AgencyEntity {
+  if (!agency) throw new Error('Station operation denied: line does not belong to the active project');
+  if (agency.projectId === projectId) return agency;
+  if (allowGlobalRead && agency.projectId == null) return agency;
+  throw new Error('Station operation denied: line does not belong to the active project');
+}
 
 function agencyDetail(agency: AgencyEntity) {
   return {
@@ -177,6 +279,29 @@ function agencyDetail(agency: AgencyEntity) {
       parallelChildIds: step.parallelChildren?.map((child) => child.id),
     })),
     expectedVersion: agencyImprovementVersion(agency),
+  };
+}
+
+type ImprovementListInput = { projectId?: string | null; status?: 'pending' | 'applied' | 'rejected'; limit?: number };
+
+function buildImprovementListWhere(input: ImprovementListInput | undefined, scopeProjectId: string | undefined): Record<string, unknown> {
+  const effectiveProjectId = input?.projectId !== undefined ? input.projectId : scopeProjectId;
+  const where: Record<string, unknown> = {};
+  if (effectiveProjectId != null) where.projectId = effectiveProjectId;
+  if (input?.status) where.status = input.status;
+  return where;
+}
+
+function mapImprovementProposalSummary(row: ImprovementProposalEntity) {
+  return {
+    id: row.id,
+    title: row.title,
+    targetType: row.targetType,
+    targetId: row.targetId ?? null,
+    targetName: row.targetName ?? null,
+    rationale: row.rationale,
+    status: row.status,
+    projectId: row.projectId ?? null,
   };
 }
 
@@ -488,7 +613,8 @@ export class DotAgentsCapabilityService {
       const ownerScope = { projectId: scope?.projectId ?? null, conversationId: scope?.conversationId ?? null };
       api.background_process = {
         check: async (processId: string) => this.backgroundProcesses.getStatus(processId, ownerScope),
-        await: async (processId: string, signal?: AbortSignal) => this.backgroundProcesses.waitForCompletion(processId, signal, undefined, ownerScope),
+        await: async (processId: string, signal?: AbortSignal, timeoutMs?: number) =>
+          this.backgroundProcesses.waitForCompletion(processId, signal, timeoutMs, ownerScope),
       };
     }
     if (granted.has('harness')) {
@@ -581,8 +707,10 @@ export class DotAgentsCapabilityService {
         },
         update: async (input: { id: string; name?: string; emoji?: string; description?: string }) => summary(await this.updateProject.execute(input)),
         delete: (id: string) => this.deleteProject.execute(id),
-        linkAgency: (projectId: string, agencyId: string) => this.linkAgencyToProject.execute({ projectId, agencyId }).then(summary),
-        unlinkAgency: (projectId: string, agencyId: string) => this.unlinkAgencyFromProject.execute({ projectId, agencyId }).then(summary),
+        linkAgency: async (projectId: string, agencyId: string) =>
+          this.linkAgencyToProject.execute({ projectId, agencyId: await this.resolveProjectLinkAgencyId(projectId, agencyId) }).then(summary),
+        unlinkAgency: async (projectId: string, agencyId: string) =>
+          this.unlinkAgencyFromProject.execute({ projectId, agencyId: await this.resolveProjectLinkAgencyId(projectId, agencyId) }).then(summary),
         linkAgent: (projectId: string, agentId: string) => this.linkAgentToProject.execute({ projectId, agentId }).then(summary),
         unlinkAgent: (projectId: string, agentId: string) => this.unlinkAgentFromProject.execute({ projectId, agentId }).then(summary),
       };
@@ -603,25 +731,23 @@ export class DotAgentsCapabilityService {
     }
     if (granted.has('agencies')) {
       api.agencies = {
-        list: async (projectId: string) =>
-          (await this.queryAgencies.execute(projectId as never)).map((agency) => ({
-            ...this.workspaceMappers.mapAgencySummary(agency),
-            expectedVersion: agencyImprovementVersion(agency),
-          })),
-        get: async (projectId: string, id: string) => agencyDetail(await this.scopedAgency(projectId, id)),
-        create: async (projectId: string, input: { name: string; description: string; outputPath?: string }) => {
-          const agency = await this.createAgency.execute({
-            ...input,
-            projectId: projectId as never,
-            outputPath: input.outputPath || './output',
-            outputFormat: OutputFormat.MD,
-          });
-          return { id: agency.id, name: agency.name };
+        list: (projectId: string | null, lineScope?: string) => this.listScopedAgencies(projectId, lineScope),
+        get: async (projectId: string | null, id: string) => {
+          const agency = await this.scopedAgency(projectId, requireLineIdentifier(id), { allowGlobalRead: true });
+          return {
+            ...agencyDetail(agency),
+            scope: agency.projectId ? ('project' as const) : ('global' as const),
+          };
         },
+        create: (projectId: string | null, input: { name: string; description: string; outputPath?: string; scope?: 'project' | 'global' }) =>
+          this.createScopedAgency(projectId, input),
+        createWorkflow: (projectId: string | null, input: Record<string, unknown>, callerAgentId?: string | null) =>
+          createLineWorkflow(this.lineWorkflowDeps(), projectId, input, callerAgentId ?? scope?.agentId ?? null),
         update: async (
-          projectId: string,
+          projectId: string | null,
           input: {
-            id: string;
+            id?: string;
+            lineId?: string;
             name?: string;
             description?: string;
             entryStepId?: string | null;
@@ -630,19 +756,28 @@ export class DotAgentsCapabilityService {
             outputFormat?: OutputFormat;
           },
         ) => {
-          await this.scopedAgency(projectId, input.id);
-          const { id, entryStationId, ...changes } = input;
+          const previous = await this.scopedAgency(projectId, requireLineIdentifier(input.id, input.lineId));
+          const { id: _rawId, lineId: _rawLineId, entryStationId, ...changes } = input;
           const normalizedChanges = {
             ...changes,
             ...(entryStationId !== undefined && changes.entryStepId === undefined ? { entryStepId: entryStationId } : {}),
           };
-          const agency = await this.updateAgency.execute(id as never, normalizedChanges as never);
+          const agency = await this.updateAgency.execute(previous.id as never, normalizedChanges as never);
+          if (!previous.projectId) {
+            if (toDotAgentsSlug(previous.name, 80, previous.id) !== toDotAgentsSlug(agency.name, 80, agency.id)) {
+              await removeGlobalLineFromDisk(previous);
+            }
+            await this.syncGlobalLineOnDisk({ ...previous, ...agency, projectId: null });
+          }
           return { id: agency.id, name: agency.name };
         },
-        delete: async (projectId: string, id: string) => {
-          const agency = await this.scopedAgency(projectId, id);
-          await this.deleteAgency.execute(id as never);
-          return { id, name: agency?.name };
+        delete: async (projectId: string | null, id: string) => {
+          const agency = await this.scopedAgency(projectId, requireLineIdentifier(id));
+          await this.deleteAgency.execute(agency.id as never);
+          if (!agency.projectId) {
+            await removeGlobalLineFromDisk(agency);
+          }
+          return { id: agency.id, name: agency?.name };
         },
       };
     }
@@ -688,6 +823,15 @@ export class DotAgentsCapabilityService {
           if (update.affected !== 1) throw new ConflictException('HOOK_REVISION_CONFLICT');
           return { revision: action.id + ':' + (action.revision + 1), updated: true };
         },
+        list: async (input?: ImprovementListInput) => {
+          const repo = this.dataSource.getRepository(ImprovementProposalEntity);
+          const rows = await repo.find({
+            where: buildImprovementListWhere(input, scope?.projectId ?? undefined),
+            order: { createdAt: 'DESC' },
+            take: Math.max(1, Math.min(200, input?.limit ?? 100)),
+          });
+          return rows.map(mapImprovementProposalSummary);
+        },
         propose: async (input: Record<string, unknown>) => {
           const proposal = await this.createImprovementProposal.execute(input as never);
           return { id: proposal.id, title: proposal.title, targetType: proposal.targetType, targetId: proposal.targetId, status: proposal.status };
@@ -727,7 +871,11 @@ export class DotAgentsCapabilityService {
     if (granted.has('subagents')) api.subagents = this.subagentCapability.build(scope);
     if (granted.has('code_mode')) api.code_mode = this.codeModeCapability.build(scope);
     if (granted.has('agents')) api.agents = this.agentCapability.build();
-    if (granted.has('tasks')) api.tasks = this.taskCapability.build(scope);
+    if (granted.has('tasks'))
+      api.tasks = this.taskCapability.build({
+        projectId: scope?.projectId ?? null,
+        activeModel: scope?.activeModel ?? null,
+      });
     if (granted.has('conversations')) api.conversations = this.conversationCapability.build();
     if (granted.has('knowledge')) api.knowledge = this.knowledgeCapability.build();
     if (granted.has('memory'))
@@ -787,6 +935,9 @@ export class DotAgentsCapabilityService {
         attach: async (agentId: string, skillId: string) => {
           const agent = await this.queryAgentById.execute(agentId as never).catch(() => null);
           if (!agent) throw new Error('ATTACH_SKILL_AGENT_NOT_FOUND');
+          if (scope?.projectId && agent.scopeProjectId !== scope.projectId) {
+            throw new Error('Agent does not belong to the active project');
+          }
           const [skill, error] = await this.querySkillById.execute(skillId);
           if (error || !skill) throw new Error('ATTACH_SKILL_SKILL_NOT_FOUND');
           const permission = await this.givePermission.execute({
@@ -1360,6 +1511,23 @@ export class DotAgentsCapabilityService {
           ...(input.hookPack !== undefined ? { hookPack: input.hookPack === null ? null : String(input.hookPack) } : {}),
           ...(input.supportModel !== undefined ? { supportModel: input.supportModel === null ? null : String(input.supportModel) } : {}),
         });
+      case 'import_memory': {
+        const scope = resolveScope(input.scope);
+        const project = projectId ? await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: projectId as never }) : null;
+        const workspaceRoot =
+          typeof input.sourcePath === 'string' && input.sourcePath.trim()
+            ? resolve(input.sourcePath.trim())
+            : project?.localFolderPath?.trim()
+              ? resolve(project.localFolderPath.trim())
+              : process.cwd();
+        const targetAgentsRoot =
+          scope === 'user'
+            ? this.dotAgentsScope.userRoot()
+            : project?.harnessRepositoryPath?.trim()
+              ? resolve(project.harnessRepositoryPath.trim())
+              : join(workspaceRoot, '.agents');
+        return importExternalMemories({ workspaceRoot, targetAgentsRoot });
+      }
       default:
         throw new Error(`Unknown hook pack tool: ${name}`);
     }
@@ -1527,10 +1695,159 @@ export class DotAgentsCapabilityService {
     };
   }
 
-  private async scopedAgency(projectId: string, id: string) {
-    const agency = await this.queryAgency.execute(id as never);
-    if (!agency || agency.projectId !== projectId) throw new Error('Line does not belong to the active project');
-    return agency;
+  private listAgencyStepsSafely(agencyId: string) {
+    const query = this.queryStepsByAgency;
+    if (!query || typeof query.execute !== 'function') return Promise.resolve([]);
+    return query.execute(agencyId).catch(() => []);
+  }
+
+  private async createScopedAgency(projectId: string | null, input: { name: string; description: string; outputPath?: string; scope?: 'project' | 'global' }) {
+    const ownerProjectId = resolveLineOwnerProjectId(projectId, input.scope);
+    const agency = await this.createAgency.execute({
+      name: input.name,
+      description: input.description,
+      projectId: ownerProjectId as never,
+      outputPath: input.outputPath || './output',
+      outputFormat: OutputFormat.MD,
+    });
+    const steps = await this.listAgencyStepsSafely(agency.id);
+    if (ownerProjectId === null) {
+      await projectGlobalLineToDisk({ ...agency, projectId: null }, steps);
+    }
+    const lineScope: 'project' | 'global' = ownerProjectId === null ? 'global' : 'project';
+    return {
+      success: true,
+      entity: 'line',
+      action: 'created',
+      id: agency.id,
+      name: agency.name,
+      scope: lineScope,
+      completedStationId: findStepIdByKind(steps, isFinalStepKind),
+      failedStationId: findStepIdByKind(steps, isFailStepKind),
+    };
+  }
+
+  private async listScopedAgencies(projectId: string | null, scope?: string) {
+    const normalizedScope = scope === 'project' || scope === 'global' || scope === 'all' ? scope : undefined;
+    const format = (agency: AgencyEntity, lineScope: 'project' | 'global') => ({
+      ...this.workspaceMappers.mapAgencySummary(agency),
+      scope: lineScope,
+      expectedVersion: agencyImprovementVersion(agency),
+    });
+
+    if (projectId === null || normalizedScope === 'global') {
+      return (await this.queryAgencies.execute()).filter((agency) => !agency.projectId).map((agency) => format(agency, 'global'));
+    }
+
+    const projectEntries = (await this.queryAgencies.execute(projectId as never)).map((agency) => format(agency, 'project'));
+    if (normalizedScope === 'project') {
+      return projectEntries;
+    }
+
+    const seenIds = new Set(projectEntries.map((entry) => entry.id));
+    const globalEntries = (await this.queryAgencies.execute())
+      .filter((agency) => !agency.projectId && !seenIds.has(agency.id))
+      .map((agency) => format(agency, 'global'));
+    return [...projectEntries, ...globalEntries];
+  }
+
+  private async queryAgencyByIdOrNull(id: string): Promise<AgencyEntity | null> {
+    if (typeof this.queryAgency?.execute !== 'function') return null;
+    try {
+      return (await this.queryAgency.execute(id as never)) ?? null;
+    } catch (error) {
+      if (isNotFoundError(error)) return null;
+      throw error;
+    }
+  }
+
+  private async requireAgencyById(id: string): Promise<AgencyEntity> {
+    const found = await this.queryAgencyByIdOrNull(id);
+    if (!found) throw new NotFoundException(`Line "${id}" not found`);
+    return found;
+  }
+
+  private async hydrateAgency(agency: AgencyEntity): Promise<AgencyEntity> {
+    const detailed = await this.queryAgencyByIdOrNull(agency.id);
+    return detailed ?? agency;
+  }
+
+  private async loadScopedAgencyCandidates(projectId: string | null): Promise<{ projectAgencies: AgencyEntity[]; globalAgencies: AgencyEntity[] }> {
+    const projectAgencies = projectId ? await this.queryAgencies.execute(projectId as never) : [];
+    const globalAgencies = (await this.queryAgencies.execute()).filter((agency) => !agency.projectId);
+    return { projectAgencies, globalAgencies };
+  }
+
+  private async findNamedAgency(projectId: string | null, trimmed: string): Promise<AgencyEntity> {
+    if (typeof this.queryAgencies?.execute !== 'function') {
+      return this.requireAgencyById(trimmed);
+    }
+    const { projectAgencies, globalAgencies } = await this.loadScopedAgencyCandidates(projectId);
+    const matched = matchAgencyByIdentifier(projectAgencies, trimmed) ?? matchAgencyByIdentifier(globalAgencies, trimmed);
+    if (matched) return this.hydrateAgency(matched);
+    const direct = await this.queryAgencyByIdOrNull(trimmed);
+    if (direct) return direct;
+    throw new NotFoundException(formatLineNotFoundMessage(trimmed, projectId, [...projectAgencies, ...globalAgencies]));
+  }
+
+  private resolveAgencyByIdentifier(projectId: string | null, rawIdentifier: string): Promise<AgencyEntity> {
+    const trimmed = rawIdentifier.trim();
+    if (!trimmed) return Promise.reject(new NotFoundException('Line not found'));
+    if (LINE_UUID_PATTERN.test(trimmed)) return this.requireAgencyById(trimmed);
+    return this.findNamedAgency(projectId, trimmed);
+  }
+
+  private async resolveProjectLinkAgencyId(projectId: string, agencyId: string): Promise<string> {
+    const trimmed = agencyId.trim();
+    if (!trimmed || LINE_UUID_PATTERN.test(trimmed) || typeof this.queryAgencies?.execute !== 'function') return trimmed;
+    return (await this.scopedAgency(projectId, trimmed, { allowGlobalRead: true })).id;
+  }
+
+  private async resolveOptionalSubAgencyId(input: Record<string, unknown>, projectId: string | null): Promise<void> {
+    if (typeof input.subAgencyId !== 'string') return;
+    const trimmed = input.subAgencyId.trim();
+    if (!trimmed || LINE_UUID_PATTERN.test(trimmed)) return;
+    const subAgency = await this.scopedAgency(projectId, trimmed, { allowGlobalRead: true });
+    input.subAgencyId = subAgency.id;
+  }
+
+  private async scopedAgency(projectId: string | null, id: string, options: { allowGlobalRead?: boolean } = {}): Promise<AgencyEntity> {
+    const agency = await this.resolveAgencyByIdentifier(projectId, id);
+    if (projectId === null) {
+      if (agency.projectId != null) throw new Error('Line belongs to a project and cannot be accessed outside that project');
+      return agency;
+    }
+    if (agency.projectId === projectId) return agency;
+    if (options.allowGlobalRead && agency.projectId == null) return agency;
+    throw new Error('Line does not belong to the active project');
+  }
+
+  private async syncGlobalLineOnDisk(agency: AgencyEntity): Promise<void> {
+    if (agency.projectId != null) return;
+    const refreshed = typeof this.queryAgency?.execute === 'function' ? await this.queryAgency.execute(agency.id as never).catch(() => null) : null;
+    const target = refreshed ? { ...agency, ...refreshed, projectId: null } : { ...agency, projectId: null };
+    const steps =
+      typeof this.queryStepsByAgency?.execute === 'function'
+        ? await this.queryStepsByAgency.execute(target.id).catch(() => target.steps ?? [])
+        : (target.steps ?? []);
+    await projectGlobalLineToDisk(target, steps);
+  }
+
+  private lineWorkflowDeps(): LineWorkflowDeps {
+    return {
+      queryAgencies: this.queryAgencies,
+      createAgency: this.createAgency,
+      updateAgency: this.updateAgency,
+      deleteAgency: this.deleteAgency,
+      queryStepsByAgency: this.queryStepsByAgency,
+      queryStep: this.queryStep,
+      createStep: this.createStep,
+      updateStep: this.updateStep,
+      queryAgents: this.queryAgents,
+      queryAgentById: this.queryAgentById,
+      ensureAgent: (spec, targetProjectId, callerAgentId) => this.agentCapability.ensureAgent(spec, targetProjectId, callerAgentId),
+      syncGlobalLine: (agency) => this.syncGlobalLineOnDisk(agency),
+    };
   }
 
   private userSettingsCapability(): Record<string, unknown> {
@@ -1717,11 +2034,14 @@ export class DotAgentsCapabilityService {
     const normalized: Record<string, unknown> = { ...input };
     const aliasPairs: ReadonlyArray<[alias: string, canonical: string]> = [
       ['lineId', 'agencyId'],
+      ['lineName', 'agencyId'],
       ['subLineId', 'subAgencyId'],
       ['stationId', 'stepId'],
       ['parentStationId', 'parentStepId'],
       ['stationKind', 'stepKind'],
       ['allowedNextStationIds', 'allowedNextStepIds'],
+      ['returnStationId', 'returnStepId'],
+      ['reworkStationId', 'returnStepId'],
     ];
     for (const [alias, canonical] of aliasPairs) {
       if (Object.hasOwn(normalized, alias)) {
@@ -1736,61 +2056,123 @@ export class DotAgentsCapabilityService {
 
   private async executeStep(name: string, rawInput: Record<string, unknown>, projectId: string | null): Promise<unknown> {
     const input = this.normalizeStationInput(rawInput);
-    await this.assertStepOwnership(input, projectId);
+    const isReadOnlyStepOp = name === 'list_stations' || name === 'list_steps';
+    const owningAgency = await this.assertStepOwnership(input, projectId, { allowGlobalRead: isReadOnlyStepOp });
+    if (owningAgency && typeof input.agencyId === 'string') {
+      input.agencyId = owningAgency.id;
+    }
+    await this.resolveOptionalSubAgencyId(input, projectId);
     const publicInput = Object.fromEntries(Object.entries(input).filter(([key]) => !key.startsWith('__active')));
     if (name === 'update_station' || name === 'update_step') UpdateStepSchema.parse(publicInput);
     if (name === 'create_station' || name === 'create_step') CreateStepSchema.parse(publicInput);
-    switch (name) {
-      case 'list_stations':
-      case 'list_steps':
-        return (await this.queryStepsByAgency.execute(String(input.agencyId))).map((step) => this.workspaceMappers.mapStepSummary(step));
-      case 'create_station':
-      case 'create_step': {
-        const step = await this.createStep.execute(publicInput as never);
-        return {
-          success: true,
-          entity: 'step',
-          action: 'created',
-          id: step.id,
-          name: step.name,
-          navigateTo: { panel: 'AGENCY_DETAIL', agencyId: input.agencyId },
-        };
-      }
-      case 'create_parallel_station':
-      case 'create_parallel_step':
-        return this.createParallelStep(input);
-      case 'add_parallel_station':
-      case 'add_parallel_step':
-        return this.addParallelBranch(input);
-      case 'set_station_sub_line':
-      case 'set_step_sub_agency': {
-        const step = await this.updateStep.execute({ id: String(input.stepId), subAgencyId: String(input.subAgencyId) } as never);
-        return { success: true, entity: 'step', action: 'updated', id: step?.id, name: step?.name };
-      }
-      case 'update_station':
-      case 'update_step': {
-        const step = await this.updateStep.execute(publicInput as never);
-        return { success: true, entity: 'step', action: 'updated', id: step?.id, name: step?.name };
-      }
-      case 'delete_station':
-      case 'delete_step': {
-        const step = await this.queryStep.execute(String(input.id));
-        await this.deleteStep.execute(String(input.id));
-        return { success: true, entity: 'step', action: 'deleted', id: input.id, name: step?.name };
-      }
-      default:
-        throw new Error('Unknown station tool: ' + name);
+
+    const result = await this.dispatchStepAction(name, input, publicInput);
+    if (!isReadOnlyStepOp && owningAgency && owningAgency.projectId == null) {
+      await this.syncGlobalLineOnDisk(owningAgency);
+    }
+    return result;
+  }
+
+  private async listAgencyStations(agencyId: string): Promise<unknown> {
+    const steps = await this.queryStepsByAgency.execute(agencyId);
+    return steps.map((step) => {
+      const summary = this.workspaceMappers.mapStepSummary(step);
+      return {
+        ...summary,
+        subLineId: summary.subAgencyId ?? null,
+        subLineName: summary.subAgencyName ?? null,
+      };
+    });
+  }
+
+  private async createStationRecord(input: Record<string, unknown>, publicInput: Record<string, unknown>): Promise<unknown> {
+    const step = await this.createStep.execute(publicInput as never);
+    return {
+      success: true,
+      entity: 'step',
+      action: 'created',
+      id: step.id,
+      name: step.name,
+      navigateTo: { panel: 'AGENCY_DETAIL', agencyId: input.agencyId },
+    };
+  }
+
+  private async updateStationRecord(payload: Record<string, unknown>): Promise<unknown> {
+    const step = await this.updateStep.execute(payload as never);
+    return { success: true, entity: 'step', action: 'updated', id: step?.id, name: step?.name };
+  }
+
+  private async deleteStationRecord(stepId: unknown): Promise<unknown> {
+    const id = String(stepId);
+    const step = await this.queryStep.execute(id);
+    await this.deleteStep.execute(id);
+    return { success: true, entity: 'step', action: 'deleted', id: stepId, name: step?.name };
+  }
+
+  private dispatchStepAction(name: string, input: Record<string, unknown>, publicInput: Record<string, unknown>): Promise<unknown> {
+    const action = STEP_ACTION_ALIASES.get(name);
+    if (!action) return Promise.reject(new Error('Unknown station tool: ' + name));
+    const handlers: Record<CanonicalStepAction, () => Promise<unknown>> = {
+      list_stations: () => this.listAgencyStations(String(input.agencyId)),
+      create_station: () => this.createStationRecord(input, publicInput),
+      create_parallel_station: () => this.createParallelStep(input),
+      add_parallel_station: () => this.addParallelBranch(input),
+      set_station_sub_line: () => this.updateStationRecord({ id: String(input.stepId), subAgencyId: String(input.subAgencyId) }),
+      update_station: () => this.updateStationRecord(publicInput),
+      delete_station: () => this.deleteStationRecord(input.id),
+    };
+    return handlers[action]();
+  }
+
+  private async resolveOwnerStep(stepId: string | null) {
+    if (!stepId) return null;
+    const ownerStep = await this.queryStep.execute(stepId as never);
+    if (!ownerStep) throw new Error('Station not found');
+    return ownerStep;
+  }
+
+  private async resolveStepOwningAgency(input: Record<string, unknown>, projectId: string | null): Promise<AgencyEntity | null> {
+    const ownerStep = await this.resolveOwnerStep(extractStationId(input));
+    if (ownerStep?.agency) return ownerStep.agency;
+    const agencyId = resolveStepAgencyId(ownerStep, input);
+    if (!agencyId) return null;
+    return this.resolveAgencyByIdentifier(projectId, String(agencyId));
+  }
+
+  private async assertStepOwnership(
+    input: Record<string, unknown>,
+    projectId: string | null,
+    options: { allowGlobalRead?: boolean } = {},
+  ): Promise<AgencyEntity | null> {
+    const agency = await this.resolveStepOwningAgency(input, projectId);
+    if (projectId === null) return assertGlobalLineAccess(agency);
+    return assertProjectLineAccess(agency, projectId, Boolean(options.allowGlobalRead));
+  }
+
+  private async validateOneParallelBranchAgent(
+    task: { name: string; agentId: string },
+    agencyProjectId: string | null | undefined,
+    checkedAgentIds: Set<string>,
+  ): Promise<void> {
+    if (!task.agentId || typeof task.agentId !== 'string') {
+      throw new Error(`Parallel branch "${task.name || 'unnamed'}" requires a valid agentId.`);
+    }
+    if (checkedAgentIds.has(task.agentId)) return;
+    checkedAgentIds.add(task.agentId);
+    const agent = await this.queryAgentById.execute(task.agentId as never);
+    if (agent?.scopeProjectId && agencyProjectId && agent.scopeProjectId !== agencyProjectId) {
+      throw new Error(`Agent "${task.agentId}" must belong to the same project as the owning line or be global`);
     }
   }
 
-  private async assertStepOwnership(input: Record<string, unknown>, projectId: string | null): Promise<void> {
-    if (!projectId) return;
-    const stepId = typeof input.id === 'string' ? input.id : typeof input.stepId === 'string' ? input.stepId : null;
-    const ownerStep = stepId ? await this.queryStep.execute(stepId as never) : null;
-    if (stepId && !ownerStep) throw new Error('Station not found');
-    const agencyId = ownerStep?.agencyId ?? input.agencyId;
-    const agency = ownerStep?.agency ?? (agencyId ? await this.queryAgency.execute(String(agencyId) as never) : null);
-    if (!agency || agency.projectId !== projectId) throw new Error('Station operation denied: line does not belong to the active project');
+  private async validateParallelBranchAgents(
+    tasks: Array<{ name: string; description: string; agentId: string }>,
+    agencyProjectId: string | null | undefined,
+  ): Promise<void> {
+    const checkedAgentIds = new Set<string>();
+    for (const task of tasks) {
+      await this.validateOneParallelBranchAgent(task, agencyProjectId, checkedAgentIds);
+    }
   }
 
   private async createParallelStep(input: Record<string, unknown>): Promise<unknown> {
@@ -1798,18 +2180,30 @@ export class DotAgentsCapabilityService {
       ? (input.parallelTasks as Array<{ id?: string; name: string; description: string; agentId: string; maxRetries?: number }>)
       : [];
     if (tasks.length < 2) throw new Error('A parallel station needs at least two branches.');
+    const agencyId = String(input.agencyId);
+    const agency = await this.queryAgency.execute(agencyId as never);
+    await this.validateParallelBranchAgents(tasks, agency?.projectId);
+
     const parent = await this.createStep.execute({
-      agencyId: String(input.agencyId),
+      agencyId,
       name: typeof input.name === 'string' && input.name.trim() ? input.name.trim() : 'Paralelo',
       allowedNextStepIds: input.allowedNextStepIds as string[] | undefined,
     });
-    await this.updateStep.execute({ id: parent.id, parallelTasks: tasks } as never);
+    try {
+      await this.updateStep.execute({ id: parent.id, parallelTasks: tasks } as never);
+    } catch (error) {
+      await this.deleteStep.execute(parent.id).catch(() => undefined);
+      throw error;
+    }
+    const reloaded = await this.queryStep.execute(parent.id);
+    const parallelChildIds = (reloaded?.parallelChildren ?? []).map((child) => child.id);
     return {
       success: true,
       entity: 'step',
       action: 'created',
       id: parent.id,
       name: parent.name,
+      parallelChildIds,
       navigateTo: { panel: 'AGENCY_DETAIL', agencyId: input.agencyId },
     };
   }

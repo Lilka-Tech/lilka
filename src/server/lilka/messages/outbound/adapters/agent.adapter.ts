@@ -5,7 +5,7 @@ import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/qu
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
-import { AgentContract } from '../../domain/contracts/agent.contract';
+import { AgentContract, type QueryAgentByIdOptions } from '../../domain/contracts/agent.contract';
 import { LilkaFreeExecutionService } from '../../domain/services/lilka-free-execution.service';
 
 @Injectable()
@@ -21,13 +21,15 @@ export class AgentAdapter implements AgentContract {
     return [AgentType.ACP, AgentType.SYSTEM].includes(agent.type) || Boolean(agent.acpCommand || agent.acpProvider);
   }
 
-  private async resolveExecutionAgent(agent: AgentEntity): Promise<AgentEntity & { model: ModelEntity | null }> {
+  private async resolveExecutionAgent(agent: AgentEntity, allowUnconfiguredModel = false): Promise<AgentEntity & { model: ModelEntity | null }> {
     const resolved = (await this.freeExecution.resolve(agent)) as AgentEntity & { model: ModelEntity | null };
-    if (!resolved.model && !this.usesExternalAcp(resolved)) throw new Error(`Agent ${agent.id} has no model configured`);
+    if (!resolved.model && !allowUnconfiguredModel && !this.usesExternalAcp(resolved)) {
+      throw new Error(`Agent ${agent.id} has no model configured`);
+    }
     return resolved;
   }
 
-  async queryAgentById(id: string): Promise<AgentEntity & { model: ModelEntity | null }> {
+  async queryAgentById(id: string, options?: QueryAgentByIdOptions): Promise<AgentEntity & { model: ModelEntity | null }> {
     this.logger.info(`id=${id}`);
     try {
       const agent = await this.queryAgentByIdUseCase.execute(id as UUID);
@@ -35,7 +37,7 @@ export class AgentAdapter implements AgentContract {
         this.logger.debug(`completed (not found)`);
         throw new Error(`Agent ${id} not found`);
       }
-      return await this.resolveExecutionAgent(agent);
+      return await this.resolveExecutionAgent(agent, options?.allowUnconfiguredModel === true);
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       this.logger.error(`error=${error.message}`);

@@ -41,7 +41,7 @@ const GOOGLE_CLIENT_ID = env.VITE_GOOGLE_CLIENT_ID;
 const LOCAL_PREFERENCES_PREFIX = 'lilka:private-preferences:';
 
 type LocalPreferenceSnapshot = {
-  defaultTemperature: number;
+  defaultTemperature: number | null;
   defaultTopP: number | null;
   defaultPresencePenalty: number | null;
   defaultFrequencyPenalty: number | null;
@@ -460,7 +460,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const notifications = await trpcClient.notificationRouter.getPreferences.query().catch(() => null);
       assertCurrent();
       writeLocalPreferenceSnapshot(principal, {
-        defaultTemperature: settings.defaultTemperature ?? 0.7,
+        defaultTemperature: settings.defaultTemperature ?? null,
         defaultTopP: settings.defaultTopP,
         defaultPresencePenalty: settings.defaultPresencePenalty,
         defaultFrequencyPenalty: settings.defaultFrequencyPenalty,
@@ -489,7 +489,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       assertCurrent();
       await trpcClient.userSettingsRouter.updateUserSettings.mutate({
         id: settings.id,
-        defaultTemperature: snapshot.defaultTemperature,
+        defaultTemperature: snapshot.defaultTemperature ?? null,
         defaultTopP: snapshot.defaultTopP ?? undefined,
         defaultPresencePenalty: snapshot.defaultPresencePenalty ?? undefined,
         defaultFrequencyPenalty: snapshot.defaultFrequencyPenalty ?? undefined,

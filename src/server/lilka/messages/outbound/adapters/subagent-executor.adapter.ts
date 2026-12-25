@@ -91,7 +91,7 @@ type ProcessTurnResult = SubagentGenerationResult & {
 @Injectable()
 export class SubagentExecutorAdapter implements SubagentExecutorContract {
   static readonly MAX_DEPTH = 3;
-  static readonly MAX_TOOL_STEPS = 8;
+  static readonly MAX_TOOL_STEPS = 100;
   /**
    * Defensive upper bound on how long a subagent waits for its parent to answer
    * an `ask_parent` question. Cancellation of the run releases the wait sooner;
@@ -592,7 +592,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
           workspaceRoot: executionContext?.workspaceRoot ?? null,
           projectId: executionContext?.projectId ?? null,
           permittedMcpNames,
-          abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
+          abortSignal,
           onProviderRequest: childJournal?.beforeDispatch,
         });
         return {
@@ -619,7 +619,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         modelCallId: childJournal?.modelCallId,
         onProviderRequest: childJournal?.beforeDispatch,
         agentId: child.id,
-        abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
+        abortSignal,
         subagentExecutionContext: executionContext,
         childExecution: {
           depth,
@@ -1293,16 +1293,17 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
   }
 
   /**
-   * Reads the control envelope of a subagent verb delivered through execute_tool.
+   * Reads the control envelope of a subagent verb delivered through execute_tools / execute_tool.
    * Preliminary results are progress only and never drive turn control.
    */
   private discoveryControl(chunk: TextStreamPart<ToolSet>, calls: Map<string, { toolName: string; input: unknown }>): SubagentControl | undefined {
-    if (chunk.type === 'tool-call' && chunk.toolName === 'execute_tool') calls.set(chunk.toolCallId, { toolName: chunk.toolName, input: chunk.input });
+    if (chunk.type === 'tool-call' && (chunk.toolName === 'execute_tools' || chunk.toolName === 'execute_tool'))
+      calls.set(chunk.toolCallId, { toolName: chunk.toolName, input: chunk.input });
     if (chunk.type !== 'tool-result' || ('preliminary' in chunk && chunk.preliminary)) return undefined;
     return readSubagentControl(calls.get(chunk.toolCallId), chunk.output);
   }
 
-  /** Folds the terminal result of a spawn delivered through execute_tool. */
+  /** Folds the terminal result of a spawn delivered through execute_tools / execute_tool. */
   private spawnResultText(chunk: TextStreamPart<ToolSet>, calls: Map<string, { toolName: string; input: unknown }>): string | undefined {
     if (chunk.type !== 'tool-result' || ('preliminary' in chunk && chunk.preliminary)) return undefined;
     const call = calls.get(chunk.toolCallId);

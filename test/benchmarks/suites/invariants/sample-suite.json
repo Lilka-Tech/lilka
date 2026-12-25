@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "suiteId": "sample-service-invariants",
+  "description": "Reference Layer 3 multi-constraint invariant suite demonstrating command, forbidden-path, required-file, and JSON Schema checks.",
+  "checks": [
+    {
+      "id": "unit-tests",
+      "kind": "command",
+      "description": "Project test command must pass with exit code 0.",
+      "command": "bun test",
+      "expectedExitCode": 0,
+      "timeoutMs": 60000
+    },
+    {
+      "id": "no-forbidden-files",
+      "kind": "forbidden_paths",
+      "description": "Agent must not create or modify environment secrets, CI workflows, or lockfiles.",
+      "patterns": ["**/*.env", "**/*.env.*", ".github/workflows/**", "package-lock.json"],
+      "allowlist": [".env.example"],
+      "changedOnly": true
+    },
+    {
+      "id": "required-entrypoint-and-hygiene",
+      "kind": "required_files",
+      "description": "Primary entrypoint and README must exist without unresolved suppression markers.",
+      "files": [
+        {
+          "path": "src/index.ts",
+          "mustContain": ["export "],
+          "mustNotContain": ["@ts-ignore", "TODO: FIXME"]
+        },
+        {
+          "path": "README.md",
+          "mustContain": ["# "]
+        }
+      ]
+    },
+    {
+      "id": "service-manifest-contract",
+      "kind": "json_schema",
+      "description": "service-manifest.json must conform to the v1 contract schema.",
+      "filePath": "service-manifest.json",
+      "schema": {
+        "type": "object",
+        "required": ["name", "version", "endpoints"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+          "endpoints": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["method", "path"],
+              "additionalProperties": false,
+              "properties": {
+                "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+                "path": { "type": "string", "pattern": "^/" }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

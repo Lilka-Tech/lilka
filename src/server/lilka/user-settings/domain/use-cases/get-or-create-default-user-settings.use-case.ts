@@ -22,8 +22,8 @@ export class GetOrCreateDefaultUserSettingsUseCase {
     const existing = await this.userSettingsRepository.findFirstWithPreferences();
     if (existing) {
       let needsSave = false;
-      if (existing.defaultTimeout === 600000) {
-        existing.defaultTimeout = 120000;
+      if (existing.defaultTimeout == null) {
+        existing.defaultTimeout = 300000;
         needsSave = true;
       }
       // Backfill title generation defaults for rows created before the feature was added
@@ -79,7 +79,7 @@ export class GetOrCreateDefaultUserSettingsUseCase {
         // the first lookup in case another bootstrap path already created it.
         const current = await this.userSettingsRepository.findFirstWithPreferences();
         if (current) return current;
-        const draft = this.userSettingsRepository.createSettingsDraft({});
+        const draft = this.userSettingsRepository.createSettingsDraft({ defaultTimeout: 300000 });
         const saved = await this.userSettingsRepository.saveSettings(draft);
         this.logger.info('Completed fetching or creating default user settings');
         return Object.assign(saved, {

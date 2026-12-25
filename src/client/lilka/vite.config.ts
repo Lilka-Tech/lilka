@@ -127,6 +127,12 @@ const config = defineConfig(({ mode }) => {
           target: lilkaServer,
           changeOrigin: true,
         },
+        '/api/ambient': {
+          target: lilkaServer,
+          changeOrigin: true,
+          timeout: 0,
+          proxyTimeout: 0,
+        },
         '/api/chat-attachments': { target: lilkaServer, changeOrigin: true },
         '/api/audio-prompts': {
           target: lilkaServer,

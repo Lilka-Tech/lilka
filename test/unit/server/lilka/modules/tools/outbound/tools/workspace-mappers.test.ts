@@ -131,6 +131,8 @@ describe('WorkspaceToolsMappers.mapStepSummary', () => {
       id: 'step-1',
       name: 'Draft',
       description: 'Draft the report',
+      stationKind: 'normal',
+      stepKind: 'normal',
       isParallelContainer: false,
       parallelChildIds: [],
       parentId: 'step-0',
@@ -140,6 +142,9 @@ describe('WorkspaceToolsMappers.mapStepSummary', () => {
       subAgencyName: 'SubFlow',
       numberOfReexecutions: 2,
       allowedNextStepIds: ['step-2'],
+      allowedNextStationIds: ['step-2'],
+      returnStationId: null,
+      returnStepId: null,
       maxRetries: 3,
     });
   });
@@ -163,6 +168,8 @@ describe('WorkspaceToolsMappers.mapStepSummary', () => {
       id: 'step-2',
       name: 'Solo',
       description: undefined,
+      stationKind: 'normal',
+      stepKind: 'normal',
       isParallelContainer: false,
       parallelChildIds: [],
       parentId: null,
@@ -172,7 +179,32 @@ describe('WorkspaceToolsMappers.mapStepSummary', () => {
       subAgencyName: null,
       numberOfReexecutions: null,
       allowedNextStepIds: [],
+      allowedNextStationIds: [],
+      returnStationId: null,
+      returnStepId: null,
       maxRetries: 0,
+    });
+  });
+
+  it('exposes quality_gate stationKind and returnStationId when configured', () => {
+    const summary = mappers.mapStepSummary({
+      id: 'gate-1',
+      name: 'CorrectnessGate',
+      description: 'Verify correctness',
+      stepKind: 'quality_gate',
+      returnStepId: 'impl-1',
+      allowedNextStepIds: ['impl-1', 'gate-2'],
+      maxRetries: 2,
+    } as any);
+
+    expect(summary).toMatchObject({
+      id: 'gate-1',
+      stationKind: 'quality_gate',
+      stepKind: 'quality_gate',
+      returnStationId: 'impl-1',
+      returnStepId: 'impl-1',
+      allowedNextStationIds: ['impl-1', 'gate-2'],
+      allowedNextStepIds: ['impl-1', 'gate-2'],
     });
   });
 });

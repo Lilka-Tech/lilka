@@ -17,3 +17,12 @@ export function applyHookModelOverride(entries: ResolvedExecutionEntry[], model?
   if (index < 0) return entries;
   return entries.map((entry, position) => (position === index ? { type: 'model', id: model.id as ResolvedExecutionEntry['id'], entity: model } : entry));
 }
+
+/**
+ * Explicit per-run model override: runs cleanly with the specified model even
+ * when the agent has an empty or non-model execution sequence.
+ */
+export function applyModelOverride(entries: ResolvedExecutionEntry[], model?: { id: string } | null): ResolvedExecutionEntry[] {
+  if (!model) return entries;
+  return [{ type: 'model', id: model.id as ResolvedExecutionEntry['id'], entity: model }];
+}

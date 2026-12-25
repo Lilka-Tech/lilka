@@ -45,7 +45,14 @@ export class StepStateManager {
     await this.progressPublisher.publishStepFailed(runtime.task.id, step, attempt, error);
   }
 
-  async markQualityGateValidation(runtime: ExecutionRuntime, step: ExecutableAgencyStep, attempt: number, passed: boolean, feedback: string): Promise<void> {
+  async markQualityGateValidation(
+    runtime: ExecutionRuntime,
+    step: ExecutableAgencyStep,
+    attempt: number,
+    passed: boolean,
+    feedback: string,
+    walkthrough?: string | null,
+  ): Promise<void> {
     const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
     if (!existing) return;
     existing.validation = {
@@ -53,6 +60,10 @@ export class StepStateManager {
       feedback,
       updatedAt: new Date().toISOString(),
     };
+    const cleanWalkthrough = typeof walkthrough === 'string' ? walkthrough.trim() : '';
+    if (passed && cleanWalkthrough) {
+      existing.walkthrough = cleanWalkthrough;
+    }
     await runtime.persist({ stepExecutions: runtime.stepExecutions });
   }
 

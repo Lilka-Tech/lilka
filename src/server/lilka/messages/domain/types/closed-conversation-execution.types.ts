@@ -45,6 +45,8 @@ export type StartConversationGenerationInput = {
   hookEngineSourceAgentId?: UUID;
   /** Hook-only explicit model override for the first model engine of the run. */
   hookModelOverride?: import('@/server/lilka/models/domain/entities/model.entity').ModelEntity;
+  /** Explicit per-run model override (works even when the agent has an empty execution sequence). */
+  modelOverride?: import('@/server/lilka/models/domain/entities/model.entity').ModelEntity;
   parentConversationId?: UUID;
 };
 

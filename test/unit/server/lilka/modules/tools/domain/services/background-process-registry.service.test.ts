@@ -127,6 +127,23 @@ describe('BackgroundProcessRegistry', () => {
     expect(result).toEqual({ processId, status: 'failed', error: 'Aborted while waiting' });
   });
 
+  it('waitForCompletion supports uncapped wait when timeoutMs is omitted or 0 and aborts immediately on abortSignal', async () => {
+    const registry = buildRegistry();
+    const { promise, resolve } = deferred<string>();
+    const { processId } = registry.register('run_shell', () => promise);
+
+    const waitZero = registry.waitForCompletion(processId, undefined, 0);
+    setTimeout(() => resolve('completed-uncapped'), 15);
+    expect(await waitZero).toEqual({ processId, status: 'completed', result: 'completed-uncapped' });
+
+    const { promise: longPromise } = deferred<string>();
+    const { processId: abortableId } = registry.register('run_shell', () => longPromise);
+    const controller = new AbortController();
+    const waitAbort = registry.waitForCompletion(abortableId, controller.signal, 0);
+    setTimeout(() => controller.abort(), 10);
+    expect(await waitAbort).toEqual({ processId: abortableId, status: 'failed', error: 'Aborted while waiting' });
+  });
+
   it('aborts running child processes when the parent abort signal fires', async () => {
     const registry = buildRegistry();
     const parentController = new AbortController();

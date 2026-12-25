@@ -123,6 +123,19 @@ describe('isSubagentToolAvailable', () => {
       expect(isSubagentToolAvailable('ask_parent')).toBe(false);
     });
   });
+
+  describe('submit_result', () => {
+    it('is blocked at root depth 0 so it never leaks into root catalogs', () => {
+      expect(isSubagentToolAvailable('submit_result', { currentDepth: 0 })).toBe(false);
+      expect(isSubagentToolAvailable('submit_result', { currentDepth: 0, hasParentConversation: true })).toBe(false);
+      expect(isSubagentToolAvailable('submit_result', { currentDepth: 0, subagentRole: 'team-leader' })).toBe(false);
+    });
+
+    it('is available at depth > 0 for both team leaders and workers', () => {
+      expect(isSubagentToolAvailable('submit_result', { currentDepth: 1, subagentRole: 'team-leader' })).toBe(true);
+      expect(isSubagentToolAvailable('submit_result', { currentDepth: 1, subagentRole: 'worker' })).toBe(true);
+    });
+  });
 });
 
 describe('isStreamInterceptedToolName', () => {

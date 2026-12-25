@@ -51,8 +51,31 @@ interface DiscoveryCacheEntry {
 
 const discoveryCache = new Map<string, DiscoveryCacheEntry>();
 
-// Spawn failures (for example EMFILE or a missing Git executable) are not
-// evidence that a workspace has no repositories. Let callers surface/retry them.
+function isGitBinaryMissing(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === 'ENOENT';
+}
+
+function allowMissingGitFallback(): boolean {
+  return process.env.LILKA_CLI_ALLOW_ANY_WORKSPACE === 'true';
+}
+
+async function hasAncestorGitMarker(startDir: string): Promise<boolean> {
+  let current = startDir;
+  for (;;) {
+    try {
+      await access(path.join(current, '.git'));
+      return true;
+    } catch {
+      // Not at this level.
+    }
+    const parent = path.dirname(current);
+    if (parent === current) return false;
+    current = parent;
+  }
+}
+
+// Spawn failures other than a missing Git executable (for example EMFILE) are
+// not evidence that a workspace has no repositories. Let callers surface/retry them.
 function isGitCommandFailure(error: unknown): boolean {
   return typeof (error as { code?: unknown } | null)?.code === 'number';
 }
@@ -70,6 +93,7 @@ async function isGitRepository(dirPath: string): Promise<boolean> {
     ]);
     return (await realpath(stdout.trim())) === canonicalDir;
   } catch (error) {
+    if (isGitBinaryMissing(error) && allowMissingGitFallback()) return false;
     if (!isGitCommandFailure(error)) throw error;
     return false;
   }
@@ -115,6 +139,7 @@ async function hasGitCommit(root: string): Promise<boolean> {
     await execFileAsync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: root, encoding: 'utf8' });
     return true;
   } catch (error) {
+    if (isGitBinaryMissing(error)) return false;
     if (!isGitCommandFailure(error)) throw error;
     return false;
   }
@@ -130,6 +155,39 @@ export async function discoverGitRepositories(workspaceRoot: string, options?: {
   return repos;
 }
 
+function partitionDiscoveredRepositories(root: string, discovered: readonly string[]) {
+  const expectedControlRoot = path.join(root, HARNESS_DIRECTORY_NAME);
+  const workspaceControlRepository = discovered.find((repository) => repository === expectedControlRoot) ?? null;
+  const repositories = discovered.filter((repository) => repository !== workspaceControlRepository);
+  return { repositories, workspaceControlRepository };
+}
+
+async function inspectEmptyRootRepository(root: string, options?: { fresh?: boolean }): Promise<GitWorkspaceInspection> {
+  const discovered = await discoverGitRepositories(root, options);
+  const { repositories, workspaceControlRepository } = partitionDiscoveredRepositories(root, discovered);
+  const isSingleRoot = repositories.length === 1 && repositories[0] === root;
+  return {
+    root,
+    kind: isSingleRoot ? GitWorkspaceKind.SingleRepository : GitWorkspaceKind.RepositoryContainer,
+    repositories,
+    workspaceControlRepository,
+  };
+}
+
+async function inspectNonRepositoryFolder(root: string, options?: { fresh?: boolean }): Promise<GitWorkspaceInspection> {
+  const discovered = await discoverGitRepositories(root, options);
+  const { repositories, workspaceControlRepository } = partitionDiscoveredRepositories(root, discovered);
+  if (repositories.length === 0 && !workspaceControlRepository) {
+    return { root, kind: GitWorkspaceKind.PlainFolder, repositories: [] };
+  }
+  return { root, kind: GitWorkspaceKind.RepositoryContainer, repositories, workspaceControlRepository };
+}
+
+async function canFallbackToPlainFolder(root: string, error: unknown): Promise<boolean> {
+  if (!isGitBinaryMissing(error)) return false;
+  return allowMissingGitFallback() || !(await hasAncestorGitMarker(root));
+}
+
 export async function inspectGitWorkspace(workspaceRoot: string, options?: { fresh?: boolean }): Promise<GitWorkspaceInspection> {
   const root = await realpath(workspaceRoot);
   try {
@@ -142,28 +200,13 @@ export async function inspectGitWorkspace(workspaceRoot: string, options?: { fre
     if (repositoryRoot !== root || (await hasGitCommit(root))) {
       return { root, kind: GitWorkspaceKind.SingleRepository, repositories: [repositoryRoot] };
     }
-    const discovered = await discoverGitRepositories(root, options);
-    const workspaceControlRepository = discovered.find((repository) => repository === path.join(root, HARNESS_DIRECTORY_NAME)) ?? null;
-    const repositories = discovered.filter((repository) => repository !== workspaceControlRepository);
-    return {
-      root,
-      kind: repositories.length === 1 && repositories[0] === root ? GitWorkspaceKind.SingleRepository : GitWorkspaceKind.RepositoryContainer,
-      repositories,
-      workspaceControlRepository,
-    };
+    return inspectEmptyRootRepository(root, options);
   } catch (error) {
-    if (!isGitCommandFailure(error)) throw error;
-    const discovered = await discoverGitRepositories(root, options);
-    const expectedControlRoot = path.join(root, HARNESS_DIRECTORY_NAME);
-    const workspaceControlRepository = discovered.find((repository) => repository === expectedControlRoot) ?? null;
-    const repositories = discovered.filter((repository) => repository !== workspaceControlRepository);
-    if (repositories.length === 0) {
-      if (workspaceControlRepository) {
-        return { root, kind: GitWorkspaceKind.RepositoryContainer, repositories: [], workspaceControlRepository };
-      }
+    if (await canFallbackToPlainFolder(root, error)) {
       return { root, kind: GitWorkspaceKind.PlainFolder, repositories: [] };
     }
-    return { root, kind: GitWorkspaceKind.RepositoryContainer, repositories, workspaceControlRepository };
+    if (!isGitCommandFailure(error)) throw error;
+    return inspectNonRepositoryFolder(root, options);
   }
 }
 

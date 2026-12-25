@@ -29,6 +29,12 @@ export type CloudHarnessTraversalInput = {
   emit?: (type: string, payload: Record<string, unknown>) => Promise<void>;
 };
 
+const ALWAYS_ALLOWED_STEP_TOOLS = new Set(['send_task', 'call_tool', 'list_tools', 'search_tools', 'execute_tools', 'execute_tool']);
+
+function isStepToolAllowed(name: string, allowedSet: ReadonlySet<string>): boolean {
+  return allowedSet.has(name) || ALWAYS_ALLOWED_STEP_TOOLS.has(name) || name.startsWith('mcp:');
+}
+
 export type CloudHarnessTraversalResult = HarnessTraversalResult;
 
 @Injectable()
@@ -135,11 +141,11 @@ export class CloudHarnessTraversalService {
 
   private filterStepTools(tools: Map<string, CloudToolAdapter>, step: CloudRuntimeStep): Map<string, CloudToolAdapter> {
     const allowed = step.allowedToolRefs;
-    if (!allowed?.length) return tools;
+    if (!allowed || allowed.length === 0) return tools;
     const allowedSet = new Set(allowed);
     const filtered = new Map<string, CloudToolAdapter>();
     for (const [name, adapter] of tools) {
-      if (allowedSet.has(name) || name === 'send_task' || name === 'call_tool' || name === 'search_tools' || name.startsWith('mcp:')) {
+      if (isStepToolAllowed(name, allowedSet)) {
         filtered.set(name, adapter);
       }
     }

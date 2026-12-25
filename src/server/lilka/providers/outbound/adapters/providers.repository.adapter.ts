@@ -6,7 +6,7 @@ import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity'
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { referencedModelIds } from '@/server/lilka/models/outbound/adapters/model-reference-guard';
 import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
-import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { runSerializedManagerTransaction, runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ProviderEntity } from '../../domain/entities/provider.entity';
 import { ProviderCreateData, ProvidersRepository, ProviderUpdatePayload } from '../../domain/repositories/providers.repository';
 import { sanitizeProviderForLog } from '../../domain/services/provider-log-sanitizer.service';
@@ -36,7 +36,7 @@ export class ProvidersRepositoryAdapter implements ProvidersRepository {
 
   async create(data: ProviderCreateData): Promise<ProviderEntity> {
     this.logger.debug(`input=${JSON.stringify(sanitizeProviderForLog(data))}`);
-    const result = this.repo.save(this.repo.create(data));
+    const result = await runSerializedRepositoryWrite(this.repo, () => this.repo.save(this.repo.create(data)));
     this.logger.debug('completed');
     return result;
   }
@@ -70,7 +70,7 @@ export class ProvidersRepositoryAdapter implements ProvidersRepository {
         if (current) await this.assertCredentialRemovalAllowed(manager, current, data);
         await manager.getRepository(ProviderEntity).update(id, data as QueryDeepPartialEntity<ProviderEntity>);
       });
-    } else await this.repo.update(id as string, data as QueryDeepPartialEntity<ProviderEntity>);
+    } else await runSerializedRepositoryWrite(this.repo, () => this.repo.update(id as string, data as QueryDeepPartialEntity<ProviderEntity>));
     this.logger.debug('completed');
   }
 

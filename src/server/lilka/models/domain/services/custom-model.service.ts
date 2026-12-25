@@ -34,22 +34,40 @@ export class CustomModelService {
     return buildFreeResourcePool(catalog).map(({ id: modelId }) => ({ type: 'model' as const, id: modelId }));
   }
 
+  private parseRouterConfig(routerConfig: CustomModelRouterConfig | null | undefined): CustomModelRouterConfig | null {
+    if (routerConfig == null) return null;
+    const parsed = CustomModelRouterConfigSchema.safeParse(routerConfig);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.issues.map((issue) => issue.message).join('; '));
+    }
+    return parsed.data;
+  }
+
+  private validateSaveInput(input: { name: string; executionSequence?: ExecutionBackendEntry[]; routerConfig?: CustomModelRouterConfig | null }): {
+    name: string;
+    sequence: ExecutionBackendEntry[];
+    router: CustomModelRouterConfig | null;
+  } {
+    const name = input.name.trim();
+    const sequence = input.executionSequence ?? [];
+    const router = this.parseRouterConfig(input.routerConfig);
+    if (router && sequence.length) throw new BadRequestException('Escolha sequência ou router para este modelo personalizado.');
+    if (!name || (!router && !sequence.length) || sequence.length > 250) {
+      throw new BadRequestException('Informe um nome e pelo menos uma etapa.');
+    }
+    if (sequence.some((entry) => entry.type !== 'model')) {
+      throw new BadRequestException(ACP_CUSTOM_MODEL_UNSUPPORTED_ERROR);
+    }
+    return { name, sequence, router };
+  }
+
   async save(input: {
     id?: UUID;
     name: string;
     executionSequence?: ExecutionBackendEntry[];
     routerConfig?: CustomModelRouterConfig | null;
   }): Promise<ModelEntity> {
-    const name = input.name.trim();
-    const sequence = input.executionSequence ?? [];
-    const parsedRouter = input.routerConfig == null ? null : CustomModelRouterConfigSchema.safeParse(input.routerConfig);
-    if (parsedRouter && !parsedRouter.success) throw new BadRequestException(parsedRouter.error.issues.map((issue) => issue.message).join('; '));
-    const router = parsedRouter?.success ? parsedRouter.data : null;
-    if (router && sequence.length) throw new BadRequestException('Escolha sequência ou router para este modelo personalizado.');
-    if (!name || (!router && !sequence.length) || sequence.length > 250) throw new BadRequestException('Informe um nome e pelo menos uma etapa.');
-    if (sequence.some((entry) => entry.type !== 'model')) {
-      throw new BadRequestException(ACP_CUSTOM_MODEL_UNSUPPORTED_ERROR);
-    }
+    const { name, sequence, router } = this.validateSaveInput(input);
     return runSerializedManagerTransaction(this.dataSource.manager, async (manager) => {
       const models = manager.getRepository(ModelEntity);
       let current: ModelEntity | null = null;

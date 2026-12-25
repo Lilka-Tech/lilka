@@ -30,7 +30,9 @@ export class ProvidersSeed implements OnApplicationBootstrap {
     // blocking readiness. This also avoids flooding the Harness projection
     // subscriber with a mutation burst during startup.
     await this.seed();
-    this.backgroundSync = this.syncModels();
+    if (process.env.LILKA_DISABLE_BACKGROUND_MODEL_SYNC !== 'true') {
+      this.backgroundSync = this.syncModels();
+    }
   }
 
   /** Resolves once the deferred model sync settles. Exposed for tests and graceful shutdown. */
@@ -58,7 +60,12 @@ export class ProvidersSeed implements OnApplicationBootstrap {
       const existingProvider = providersAfterCleanup.find((p) => p.name === config.name);
 
       if (existingProvider) {
-        this.logger.info(`Provider '${config.name}' already exists, skipping creation.`);
+        if (config.name === 'huggingface' && /^https:\/\/api-inference\.huggingface\.co\/?$/i.test(existingProvider.baseUrl?.trim() ?? '')) {
+          await this.providersRepository.update(existingProvider.id, { baseUrl: config.baseUrl });
+          this.logger.info(`Migrated legacy Hugging Face provider baseUrl to '${config.baseUrl}'.`);
+        } else {
+          this.logger.info(`Provider '${config.name}' already exists, skipping creation.`);
+        }
       } else {
         const provider = await this.createProviderUseCase.execute({
           name: config.name,

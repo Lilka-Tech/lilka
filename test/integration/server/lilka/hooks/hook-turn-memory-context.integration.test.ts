@@ -1018,8 +1018,13 @@ describe('task context assembly and transport', () => {
         { getModelInstanceAsync: async () => localModel } as never,
         {
           buildToolSet: async () => ({
+            list_tools: {
+              description: 'List permitted tool groups',
+              inputSchema: jsonSchema({ type: 'object', properties: {} }),
+              execute: async () => ({ groups: [] }),
+            },
             search_tools: { description: 'Discover permitted tools', inputSchema: jsonSchema({ type: 'object', properties: {} }), execute: async () => [] },
-            execute_tool: { description: 'Execute discovered tool', inputSchema: jsonSchema({ type: 'object', properties: {} }), execute: async () => ({}) },
+            execute_tools: { description: 'Execute discovered tool', inputSchema: jsonSchema({ type: 'object', properties: {} }), execute: async () => ({}) },
           }),
         } as never,
         {} as never,
@@ -1080,7 +1085,7 @@ describe('task context assembly and transport', () => {
         },
         streamCollector: new AssistantStreamCollectorService(),
         messageStream: { publishTaskChunk() {} },
-        streamIdlePauseTracker: { clear() {}, enter() {}, exit() {}, isPaused: () => false },
+        streamIdlePauseTracker: { clear() {}, enter() {}, exit() {}, isPaused: () => false, observeStreamChunk() {} },
         messagesRepository: {
           createUserTaskMessage: async () => ({ id: randomUUID() }),
           createAssistantTaskMessage: async () => ({ id: randomUUID() }),
@@ -1121,7 +1126,7 @@ describe('task context assembly and transport', () => {
       }
       expect(nativePayload).toContain('USER memory retrieval (private');
       expect(nativePayload).toContain('PROJECT memory retrieval (active project only)');
-      expect(requests[0]!.tools.map((tool) => tool.function.name)).toEqual(['search_tools', 'execute_tool']);
+      expect(requests[0]!.tools.map((tool) => tool.function.name)).toEqual(['list_tools', 'search_tools', 'execute_tools']);
       expect(await db.getRepository(ConversationEntity).count()).toBe(0);
       const acpInputs: Array<Record<string, unknown>> = [];
       (agent as Record<string, unknown>).resolvedExecutionSequence = [{ type: 'acp', entity: { id: randomUUID(), name: 'Local deterministic ACP' } }];

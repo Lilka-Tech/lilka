@@ -176,7 +176,7 @@ test('HAR-27/29 anonymous child executes a frozen Engine plan through the shared
   expect(input.childExecution).toMatchObject({
     depth: 1,
     maxDepth: 3,
-    maxToolSteps: 8,
+    maxToolSteps: 100,
     policySource: 'inherit_snapshot',
     delegation: 'caller',
   });

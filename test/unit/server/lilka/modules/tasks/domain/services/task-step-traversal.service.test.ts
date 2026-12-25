@@ -53,7 +53,14 @@ type MockStepOutput =
   | string
   | {
       output: string;
-      sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: string }>;
+      sendTasks?: Array<{
+        instruction: string;
+        targetStepId?: string | null;
+        label?: string;
+        observations?: string;
+        artifacts?: string[];
+        verification?: string;
+      }>;
       subagencyExit?: { output: string; targetStepId?: string | null };
     };
 
@@ -326,14 +333,13 @@ describe('TaskStepTraversalService', () => {
     expect(events).toContainEqual(expect.objectContaining({ kind: 'step.quality_gate.result', stepId: 'qa', passed: true, attempt: 2 }));
   });
 
-  it('continues with a bypass payload when the quality gate exhausts retries', async () => {
-    const qaNoRetry = { ...qaStep, maxRetries: 1 };
+  it('fails closed by default when a quality gate exhausts retries without passing', async () => {
+    const qaNoRetry = { ...qaStep, maxRetries: 0 };
     const { service, calls } = createService({
       implement: [routeTo('qa', 'implementation v1')],
       qa: ['{"passed":false,"feedback":"Still failing"}'],
-      finalize: [routeTo('final', 'final output with bypass', 'concluído')],
     });
-    const runtime = createRuntime();
+    const runtime = createRuntime([]);
 
     const result = await service.executeStepSequence(
       runtime,
@@ -342,8 +348,55 @@ describe('TaskStepTraversalService', () => {
       defaultSequenceOptions,
     );
 
+    expect(result.bypasses).toHaveLength(0);
+    expect(result.taskOutcome?.label).toBe('falha');
+    expect(result.taskOutcome?.output).toContain('Still failing');
+    expect(result.output).toContain('[falha]');
+    expect(calls.map((call) => call.stepId)).toEqual(['implement', 'qa']);
+    expect(runtime.stepExecutions.find((record) => record.stepId === 'qa')?.validation).toMatchObject({
+      status: 'changes_requested',
+      feedback: 'Still failing',
+    });
+
+    // Without a failStepId, default fail-closed throws explicitly instead of completing.
+    const noFail = createService({
+      implement: [routeTo('qa', 'implementation v1')],
+      qa: ['{"passed":false,"feedback":"Blocking defect"}'],
+    });
+    await expect(
+      noFail.service.executeStepSequence(createRuntime([]), [implementStep, qaNoRetry, finalizeStep, terminalFinalStep], 'initial input', {
+        finalStepId: 'final',
+        failStepId: null,
+        initialStepId: 'implement',
+      }),
+    ).rejects.toThrow(/Blocking defect/);
+  });
+
+  it('continues with a bypass payload when onMaxRetriesExceeded is explicitly set to bypass', async () => {
+    const qaAdvisoryBypass = { ...qaStep, maxRetries: 0, stationConfig: { onMaxRetriesExceeded: 'bypass' as const } };
+    const persisted: any[] = [];
+    const { service, calls } = createService({
+      implement: [routeTo('qa', 'implementation v1')],
+      qa: ['{"passed":false,"feedback":"Still failing"}'],
+      finalize: [routeTo('final', 'final output with bypass', 'concluído')],
+    });
+    const runtime = createRuntime(persisted);
+
+    const result = await service.executeStepSequence(
+      runtime,
+      [implementStep, qaAdvisoryBypass, finalizeStep, terminalFinalStep, terminalFailStep],
+      'initial input',
+      defaultSequenceOptions,
+    );
+
     expect(result.output).toBe('[concluído] final output with bypass');
     expect(result.bypasses).toEqual([{ stepName: 'QA', attempt: 1, maxRetries: 1, feedback: 'Still failing' }]);
+    expect((runtime.task.context as any)?.qualityGateBypasses).toEqual([{ stepName: 'QA', attempt: 1, maxRetries: 1, feedback: 'Still failing' }]);
+    expect(persisted.some((entry) => Array.isArray(entry.context?.qualityGateBypasses))).toBe(true);
+    expect(result.taskOutcome?.terminalOutcome).toMatchObject({
+      validation: 'quality_gate_bypassed',
+      failureCode: 'QUALITY_GATE_BYPASSED',
+    });
     expect(calls.map((call) => call.stepId)).toEqual(['implement', 'qa', 'finalize']);
     expect(calls[2].input).toContain('liberada por bypass');
     expect(calls[2].input).toContain('Still failing');
@@ -351,6 +404,154 @@ describe('TaskStepTraversalService', () => {
       status: 'changes_requested',
       feedback: 'Still failing',
     });
+  });
+
+  it('frames rework continuation neutrally with <current_work_state> and <next_action_items> from prior observations and artifacts', async () => {
+    const { service, calls } = createService({
+      implement: [
+        {
+          output: 'implementation v1',
+          sendTasks: [
+            {
+              instruction: 'Check the implementation',
+              targetStepId: 'QA',
+              observations: 'Created parser and unit suite.',
+              artifacts: ['src/parser.ts', 'test/parser.test.ts'],
+              verification: 'bun test: 4/4 passed',
+            },
+          ],
+        },
+        routeTo('QA', 'implementation v2'),
+      ],
+      qa: ['{"status":"changes_required","feedback":"Add empty-array boundary guard."}', '{"status":"approved","feedback":"All checks pass."}'],
+      finalize: [routeTo('final', 'shipped', 'concluído')],
+    });
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(runtime, defaultSequenceSteps, 'initial input', defaultSequenceOptions);
+
+    expect(result.taskOutcome).toEqual({ label: 'concluído', output: 'shipped' });
+    // Downstream QA received structured <previous_station_handoff> and station name routing resolved to 'qa'
+    expect(calls[1].stepId).toBe('qa');
+    expect(calls[1].input).toContain('<previous_station_handoff>');
+    expect(calls[1].input).toContain('From: Implement');
+    expect(calls[1].input).toContain('Created parser and unit suite.');
+    expect(calls[1].input).toContain('- src/parser.ts');
+    expect(calls[1].input).toContain('bun test: 4/4 passed');
+    expect(runtime.stepExecutions.find((record) => record.stepId === 'implement' && record.attempt === 1)).toMatchObject({
+      observations: 'Created parser and unit suite.',
+      artifacts: ['src/parser.ts', 'test/parser.test.ts'],
+      verification: 'bun test: 4/4 passed',
+    });
+
+    // Rework continuation to Implement is neutral English with no rejection/quality gate framing
+    const reworkInput = calls[2].input as string;
+    expect(reworkInput).toContain('<current_work_state>');
+    expect(reworkInput).toContain('Created parser and unit suite.');
+    expect(reworkInput).toContain('- src/parser.ts');
+    expect(reworkInput).toContain('<next_action_items>');
+    expect(reworkInput).toContain('Add empty-array boundary guard.');
+    expect(reworkInput.toLowerCase()).not.toContain('quality gate');
+    expect(reworkInput.toLowerCase()).not.toContain('rejected');
+    expect(reworkInput.toLowerCase()).not.toContain('reprovado');
+    expect(reworkInput.toLowerCase()).not.toContain('reprovou');
+
+    // Orientation metadata is forwarded to generateStepMessage
+    expect(calls[0]).toMatchObject({ stepKind: 'normal', stepAttempt: 1, entryStepId: 'implement' });
+    expect(calls[1]).toMatchObject({ stepKind: 'quality_gate', stepAttempt: 1, stepMaxAttempts: 3 });
+  });
+
+  it('executes stationConfig.preCheck and attaches conditional <workspace_evidence> only on downstream dirty Git stations', async () => {
+    const { mkdtemp, rm, writeFile } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { ExecHelper } = await import('@/server/shared/helpers/exec.helper');
+    const dir = await mkdtemp(join(tmpdir(), 'lilka-traversal-evidence-'));
+    try {
+      await ExecHelper.execFile('git', ['init'], { cwd: dir });
+      await ExecHelper.execFile('git', ['config', 'user.email', 'test@example.com'], { cwd: dir });
+      await ExecHelper.execFile('git', ['config', 'user.name', 'Test User'], { cwd: dir });
+      await writeFile(join(dir, 'mod.ts'), 'export const n = 1;\n', 'utf8');
+      await ExecHelper.execFile('git', ['add', '.'], { cwd: dir });
+      await ExecHelper.execFile('git', ['commit', '-m', 'init'], { cwd: dir });
+      await writeFile(join(dir, 'mod.ts'), 'export const n = 2;\n', 'utf8');
+
+      const qaWithPreCheck: ExecutableAgencyStep = {
+        ...qaStep,
+        stationConfig: { preCheck: { command: 'echo precheck-passed-sentinel' } },
+      };
+      const { service, calls } = createService({
+        implement: [routeTo('qa', 'ready for verification')],
+        qa: ['{"status":"approved","feedback":"Precheck and diff look good."}'],
+        finalize: [routeTo('final', 'done', 'concluído')],
+      });
+      const runtime = createRuntime();
+      runtime.task.context = { currentPath: dir };
+
+      await service.executeStepSequence(
+        runtime,
+        [implementStep, qaWithPreCheck, finalizeStep, terminalFinalStep, terminalFailStep],
+        'start',
+        defaultSequenceOptions,
+      );
+
+      // Entry station does not receive <workspace_evidence>
+      expect(calls[0].input).not.toContain('<workspace_evidence>');
+      // Downstream QA receives both <workspace_evidence> and <station_precheck_evidence>
+      expect(calls[1].input).toContain('<workspace_evidence>');
+      expect(calls[1].input).toContain('M mod.ts');
+      expect(calls[1].input).toContain('<station_precheck_evidence>');
+      expect(calls[1].input).toContain('precheck-passed-sentinel');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('aligns local maxRetries semantics with cloud traversal (maxRetries=1 grants 1 retry / 2 total attempts)', async () => {
+    const qaOneRetry = { ...qaStep, maxRetries: 1 };
+    const { service, calls } = createService({
+      implement: [routeTo('qa', 'v1'), routeTo('qa', 'v2')],
+      qa: ['{"passed":false,"feedback":"Fix issue 1"}', '{"passed":true,"feedback":"Approved on retry"}'],
+      finalize: [routeTo('final', 'clean pass', 'concluído')],
+    });
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(
+      runtime,
+      [implementStep, qaOneRetry, finalizeStep, terminalFinalStep, terminalFailStep],
+      'initial input',
+      defaultSequenceOptions,
+    );
+
+    expect(result.bypasses).toHaveLength(0);
+    expect(calls.map((call) => call.stepId)).toEqual(['implement', 'qa', 'implement', 'qa', 'finalize']);
+    expect(result.taskOutcome).toEqual({ label: 'concluído', output: 'clean pass' });
+  });
+
+  it('scales MaxVisitsPerStep dynamically above 5 when a quality_gate configures high maxRetries', async () => {
+    const qaManyRetries = { ...qaStep, maxRetries: 10 };
+    const implOutputs = Array.from({ length: 7 }, (_, i) => routeTo('qa', `v${i + 1}`));
+    const qaOutputs = [
+      ...Array.from({ length: 6 }, (_, i) => `{"passed":false,"feedback":"Rework round ${i + 1}"}`),
+      '{"passed":true,"feedback":"Passed on round 7"}',
+    ];
+    const { service, calls } = createService({
+      implement: implOutputs,
+      qa: qaOutputs,
+      finalize: [routeTo('final', 'approved after 6 reworks', 'concluído')],
+    });
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(
+      runtime,
+      [implementStep, qaManyRetries, finalizeStep, terminalFinalStep, terminalFailStep],
+      'initial input',
+      defaultSequenceOptions,
+    );
+
+    expect(result.bypasses).toHaveLength(0);
+    expect(result.taskOutcome).toEqual({ label: 'concluído', output: 'approved after 6 reworks' });
+    expect(calls.filter((call) => call.stepId === 'qa')).toHaveLength(7);
   });
 
   it('routes send_task back through the same task instead of creating child tasks', async () => {
@@ -388,7 +589,9 @@ describe('TaskStepTraversalService', () => {
     expect(result.output).toBe('[concluído] final output');
     expect(result.routedToChildTasks).toBe(true);
     expect(calls.map((call) => call.stepId)).toEqual(['implement', 'route', 'implement', 'route', 'finalize']);
-    expect(calls[2].input).toBe('Revise with more detail');
+    expect(calls[2].input).toContain('<previous_station_handoff>');
+    expect(calls[2].input).toContain('From: Route');
+    expect(calls[2].input).toContain('Revise with more detail');
     expect(runtime.stepExecutions.filter((record) => record.stepId === 'implement')).toHaveLength(2);
     expect(events.some((event) => event.kind === 'task.updated' && event.task?.dependsOnTaskId === runtime.task.id)).toBe(false);
   });
@@ -641,5 +844,254 @@ describe('TaskStepTraversalService', () => {
     expect(calls.find((call) => call.stepId === 'finalize')?.input).toBe(
       'Resultados paralelos de Reviewers:\n\n[First]\nfirst output\n\n[Second]\nsecond output',
     );
+  });
+
+  it('sets completionMode to quality_gate for quality_gate stations', async () => {
+    const { service, calls } = createService({
+      implement: [routeTo('qa', 'implementation ready')],
+      qa: ['{"status":"approved","feedback":"All checks pass"}'],
+      finalize: [routeTo('final', 'done', 'concluído')],
+    });
+
+    await service.executeStepSequence(createRuntime(), defaultSequenceSteps, 'initial input', defaultSequenceOptions);
+
+    expect(calls.find((call) => call.stepId === 'qa')).toMatchObject({
+      completionMode: 'quality_gate',
+      terminalStep: false,
+    });
+  });
+
+  it('runs two chained quality_gate stations with explicit returnStepId through rework loops to Completed', async () => {
+    const impl: ExecutableAgencyStep = {
+      id: 'impl',
+      name: 'Implementer',
+      stepKind: 'normal',
+      agent: { id: 'agent-impl', name: 'Implementer' },
+      allowedNextStepIds: ['gate-a'],
+    } as any;
+    const gateA: ExecutableAgencyStep = {
+      id: 'gate-a',
+      name: 'CorrectnessGate',
+      stepKind: 'quality_gate',
+      agent: { id: 'agent-gate-a', name: 'CorrectnessReviewer' },
+      returnStepId: 'impl',
+      maxRetries: 3,
+      allowedNextStepIds: ['impl', 'gate-b'],
+    } as any;
+    const gateB: ExecutableAgencyStep = {
+      id: 'gate-b',
+      name: 'ContractsGate',
+      stepKind: 'quality_gate',
+      agent: { id: 'agent-gate-b', name: 'ContractsReviewer' },
+      returnStepId: 'impl',
+      maxRetries: 3,
+      allowedNextStepIds: ['impl', 'final'],
+    } as any;
+    const completed: ExecutableAgencyStep = {
+      id: 'final',
+      name: 'Completed',
+      stepKind: 'final',
+      allowedNextStepIds: [],
+    } as any;
+
+    const { service, calls } = createService({
+      impl: [routeTo('gate-a', 'impl v1'), routeTo('gate-a', 'impl v2'), routeTo('gate-a', 'impl v3')],
+      'gate-a': [
+        '{"status":"changes_required","feedback":"GateA: fix edge case"}',
+        '{"status":"approved","feedback":"GateA: ok"}',
+        '{"status":"approved","feedback":"GateA: ok after GateB fix"}',
+      ],
+      'gate-b': ['{"status":"changes_required","feedback":"GateB: tighten type contract"}', '{"status":"approved","feedback":"GateB: contracts verified"}'],
+    });
+
+    const result = await service.executeStepSequence(createRuntime(), [impl, gateA, gateB, completed, terminalFailStep], 'build feature', {
+      finalStepId: 'final',
+      failStepId: 'fail',
+      initialStepId: 'impl',
+    });
+
+    expect(result.bypasses).toHaveLength(0);
+    expect(result.taskOutcome?.label).toBe('concluído');
+    expect(calls.map((call) => call.stepId)).toEqual(['impl', 'gate-a', 'impl', 'gate-a', 'gate-b', 'impl', 'gate-a', 'gate-b']);
+    expect(calls[2].input).toContain('GateA: fix edge case');
+    expect(calls[5].input).toContain('GateB: tighten type contract');
+    expect(calls.filter((call) => call.stepId === 'gate-a' || call.stepId === 'gate-b').every((call) => call.completionMode === 'quality_gate')).toBe(true);
+  });
+
+  it('runs two chained quality_gate stations using legacy allowedNextStepIds only (without returnStepId) even in reversed array order', async () => {
+    const impl: ExecutableAgencyStep = {
+      id: 'impl',
+      name: 'Implementer',
+      stepKind: 'normal',
+      agent: { id: 'agent-impl', name: 'Implementer' },
+      allowedNextStepIds: ['gate-a'],
+    } as any;
+    const gateA: ExecutableAgencyStep = {
+      id: 'gate-a',
+      name: 'CorrectnessGate',
+      stepKind: 'quality_gate',
+      agent: { id: 'agent-gate-a', name: 'CorrectnessReviewer' },
+      maxRetries: 3,
+      allowedNextStepIds: ['impl', 'gate-b'],
+    } as any;
+    const gateB: ExecutableAgencyStep = {
+      id: 'gate-b',
+      name: 'ContractsGate',
+      stepKind: 'quality_gate',
+      agent: { id: 'agent-gate-b', name: 'ContractsReviewer' },
+      maxRetries: 3,
+      allowedNextStepIds: ['impl', 'final'],
+    } as any;
+    const completed: ExecutableAgencyStep = {
+      id: 'final',
+      name: 'Completed',
+      stepKind: 'final',
+      allowedNextStepIds: [],
+    } as any;
+
+    const { service, calls } = createService({
+      impl: [routeTo('gate-a', 'impl v1'), routeTo('gate-a', 'impl v2'), routeTo('gate-a', 'impl v3')],
+      'gate-a': [
+        '{"status":"changes_required","feedback":"GateA: missing test"}',
+        '{"status":"approved","feedback":"GateA: tests ok"}',
+        '{"status":"approved","feedback":"GateA: still ok"}',
+      ],
+      'gate-b': ['{"status":"changes_required","feedback":"GateB: remove any cast"}', '{"status":"approved","feedback":"GateB: clean types"}'],
+    });
+
+    const result = await service.executeStepSequence(createRuntime(), [terminalFailStep, completed, gateB, gateA, impl], 'build feature', {
+      finalStepId: 'final',
+      failStepId: 'fail',
+      initialStepId: 'impl',
+    });
+
+    expect(result.bypasses).toHaveLength(0);
+    expect(result.taskOutcome?.label).toBe('concluído');
+    expect(calls.map((call) => call.stepId)).toEqual(['impl', 'gate-a', 'impl', 'gate-a', 'gate-b', 'impl', 'gate-a', 'gate-b']);
+  });
+
+  it('allows a normal reviewer with [implement, final] to loop back or finish at Completed using EN aliases under protocol v3', async () => {
+    const reviewer: ExecutableAgencyStep = {
+      id: 'reviewer',
+      name: 'Reviewer',
+      stepKind: 'normal',
+      agent: { id: 'agent-reviewer', name: 'Reviewer' },
+      allowedNextStepIds: ['implement', 'final'],
+    } as any;
+    const impl: ExecutableAgencyStep = {
+      id: 'implement',
+      name: 'Implementer',
+      stepKind: 'normal',
+      agent: { id: 'agent-impl', name: 'Implementer' },
+      allowedNextStepIds: ['reviewer'],
+    } as any;
+    const completed: ExecutableAgencyStep = {
+      id: 'final',
+      name: 'Completed',
+      stepKind: 'final',
+      allowedNextStepIds: [],
+    } as any;
+
+    const { service, calls } = createService({
+      implement: [routeTo('reviewer', 'draft v1'), routeTo('reviewer', 'draft v2')],
+      reviewer: [routeTo('implement', 'fix validation'), routeTo('Finalizado', 'approved output', 'completed')],
+    });
+    const runtime = createRuntime();
+    runtime.task.collaborationProtocolVersion = 3;
+
+    const result = await service.executeStepSequence(runtime, [impl, reviewer, completed, terminalFailStep], 'start', {
+      finalStepId: 'final',
+      failStepId: 'fail',
+      initialStepId: 'implement',
+    });
+
+    expect(calls.map((call) => call.stepId)).toEqual(['implement', 'reviewer', 'implement', 'reviewer']);
+    expect(result.taskOutcome).toEqual({ label: 'concluído', output: 'approved output' });
+  });
+
+  it('propagates taskTitle, runs preCheck on normal QualityReviewer, and supports native send_task routing to Executor, Completed (+walkthrough), and Failed', async () => {
+    const preCheckToolCalls: Array<{ toolName: string; args: Record<string, unknown> }> = [];
+    const execStep: ExecutableAgencyStep = {
+      id: 'executor',
+      name: 'Executor',
+      stepKind: 'normal',
+      agent: { id: 'agent-exec', name: 'Executor' },
+      allowedNextStepIds: ['reviewer', 'fail'],
+    } as any;
+    const reviewerStep: ExecutableAgencyStep = {
+      id: 'reviewer',
+      name: 'QualityReviewer',
+      stepKind: 'normal',
+      agent: { id: 'agent-reviewer', name: 'QualityReviewer' },
+      maxRetries: 3,
+      stationConfig: { preCheck: { toolName: 'check_suite', args: { scope: 'fast' } } },
+      allowedNextStepIds: ['executor', 'final', 'fail'],
+    } as any;
+    const completedStep: ExecutableAgencyStep = {
+      id: 'final',
+      name: 'Completed',
+      stepKind: 'final',
+      allowedNextStepIds: [],
+    } as any;
+
+    const walkthroughText = 'Verified src/parser.ts and test/parser.test.ts (18/18 passing, 0 lint/typecheck errors, zero caveats).';
+    const { service, calls } = createService({
+      executor: [routeTo('reviewer', 'first draft'), routeTo('reviewer', 'fixed draft')],
+      reviewer: [
+        routeTo('executor', 'fix edge case in parser'),
+        {
+          output: 'Approved after rework.',
+          sendTasks: [
+            {
+              instruction: 'Delivery approved.',
+              targetStepId: 'Completed',
+              label: 'concluído',
+              walkthrough: walkthroughText,
+            } as any,
+          ],
+        },
+      ],
+    });
+    const runtime = createRuntime();
+    runtime.task.collaborationProtocolVersion = 3;
+    (runtime.task as any).title = 'Implement streaming parser';
+    runtime.runPreCheckTool = async (toolName, args) => {
+      preCheckToolCalls.push({ toolName, args });
+      return { ok: true, passed: 18 };
+    };
+
+    const result = await service.executeStepSequence(runtime, [execStep, reviewerStep, completedStep, terminalFailStep], 'Build parser', {
+      finalStepId: 'final',
+      failStepId: 'fail',
+      initialStepId: 'executor',
+    });
+
+    expect(calls.map((call) => call.stepId)).toEqual(['executor', 'reviewer', 'executor', 'reviewer']);
+    expect(calls.every((call) => call.taskTitle === 'Implement streaming parser')).toBe(true);
+    expect(preCheckToolCalls).toHaveLength(2);
+    expect(calls[1].input).toContain('<station_precheck_evidence>');
+    expect(result.taskOutcome).toMatchObject({
+      label: 'concluído',
+      output: 'Delivery approved.',
+      terminalOutcome: {
+        status: 'completed',
+        summary: walkthroughText,
+        walkthrough: walkthroughText,
+      },
+    });
+
+    // Routing directly to Failed terminates cleanly without forcing extra rework cycles
+    const failRun = createService({
+      reviewer: [routeTo('Failed', 'Unrecoverable missing dependency', 'falha')],
+    });
+    const failRuntime = createRuntime();
+    failRuntime.task.collaborationProtocolVersion = 3;
+    const failResult = await failRun.service.executeStepSequence(failRuntime, [execStep, reviewerStep, completedStep, terminalFailStep], 'Audit', {
+      finalStepId: 'final',
+      failStepId: 'fail',
+      initialStepId: 'reviewer',
+    });
+    expect(failRun.calls.map((call) => call.stepId)).toEqual(['reviewer']);
+    expect(failResult.taskOutcome).toEqual({ label: 'falha', output: 'Unrecoverable missing dependency' });
   });
 });

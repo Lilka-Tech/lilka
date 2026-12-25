@@ -5,6 +5,11 @@ Lilka is made available under the Elastic License 2.0. The Lilka name, logo,
 and related brand assets are not licensed except as required by applicable law.
 
 Third-Party Attributions:
+- Ambient Capture algorithms (global event tap hygiene, clipboard restore, CoreAudio process tap
+  ring buffer, speaker echo suppression, geometric stroke classification, keyframe selection,
+  passive meeting detection catalog, Apple Intelligence FoundationModels bridge, and transcript
+  cleanup safety guard) include code adapted from anomalyco/hex under the MIT License:
+  Copyright (c) 2026 Christopher Langton.
 - Embedded desktop control helper (`lilka-computer-use`) redistributes the standalone binary from
   open-computer-use (https://github.com/ifuryst/open-computer-use) under the MIT License:
   Copyright (c) 2026 Leo. It also incorporates macOS event and image components derived from

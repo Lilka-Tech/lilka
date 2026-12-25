@@ -13,6 +13,7 @@ import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-c
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import { ACP_FALLBACK_UNSUPPORTED_ERROR, type ExecutionBackendEntry, isValidAgentExecutionSequence } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
+import { normalizeAgentCapabilityModels } from '@/shared/models/capability-defaults.schema';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import type { AgentEntity } from '../entities/agent.entity';
 import { assertCustomAgentIdentity, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
@@ -95,6 +96,7 @@ export class CreateAgentUseCase {
       this.normalizeExecutionData({
         ...mutationData,
         ...(ioProfile !== undefined ? { ioProfile } : {}),
+        ...(mutationData.capabilityModels !== undefined ? { capabilityModels: normalizeAgentCapabilityModels(mutationData.capabilityModels) } : {}),
         description: typeof mutationData.description === 'string' ? mutationData.description.trim() : '',
       }),
     );
@@ -174,30 +176,36 @@ export class CreateAgentUseCase {
    */
   private normalizeExecutionData(data: AgentMutationData): AgentMutationData {
     if (data.executionSequence !== undefined) {
-      if (!isValidAgentExecutionSequence(data.executionSequence)) {
-        throw new BadRequestException(ACP_FALLBACK_UNSUPPORTED_ERROR);
-      }
-      const hasAcp = data.executionSequence.some((e) => e.type === 'acp');
-      const derivedType = hasAcp ? AgentType.ACP : AgentType.INTERNAL;
-      const acpEntry = data.executionSequence.find((e) => e.type === 'acp');
-      const modelEntries = data.executionSequence.filter((e) => e.type === 'model');
-
-      return {
-        ...data,
-        type: data.type === AgentType.SYSTEM ? AgentType.SYSTEM : derivedType,
-        modelId: (modelEntries[0]?.id as UUID | undefined) ?? null,
-        fallbackModelIds: modelEntries.slice(1).map((entry) => entry.id as UUID),
-        acpProviderId: (acpEntry?.id as UUID | undefined) ?? null,
-      };
+      return this.normalizeExplicitExecutionSequence(data, data.executionSequence);
     }
+    return this.normalizeLegacyExecutionData(data);
+  }
 
-    // Legacy path: build executionSequence from old fields
+  private normalizeExplicitExecutionSequence(data: AgentMutationData, executionSequence: ExecutionBackendEntry[]): AgentMutationData {
+    if (!isValidAgentExecutionSequence(executionSequence)) {
+      throw new BadRequestException(ACP_FALLBACK_UNSUPPORTED_ERROR);
+    }
+    const acpEntry = executionSequence.find((entry) => entry.type === 'acp');
+    const modelEntries = executionSequence.filter((entry) => entry.type === 'model');
+    const derivedType = acpEntry ? AgentType.ACP : AgentType.INTERNAL;
+    const primaryModel = modelEntries[0];
+
+    return {
+      ...data,
+      type: data.type === AgentType.SYSTEM ? AgentType.SYSTEM : derivedType,
+      modelId: primaryModel ? (primaryModel.id as UUID) : null,
+      fallbackModelIds: modelEntries.slice(1).map((entry) => entry.id as UUID),
+      acpProviderId: acpEntry ? (acpEntry.id as UUID) : null,
+    };
+  }
+
+  private normalizeLegacyExecutionData(data: AgentMutationData): AgentMutationData {
+    const fallbackIds = (data.fallbackModelIds ?? []).filter(Boolean) as UUID[];
     const isAcpIntent = data.type === AgentType.ACP || Boolean(data.acpProviderId) || Boolean(data.acpCommand);
-    const hasModelIntent = Boolean(data.modelId) || Boolean((data.fallbackModelIds ?? []).filter(Boolean).length);
+    const hasModelIntent = Boolean(data.modelId) || fallbackIds.length > 0;
     if (isAcpIntent && hasModelIntent) {
       throw new BadRequestException(ACP_FALLBACK_UNSUPPORTED_ERROR);
     }
-
     if (isAcpIntent) {
       return {
         ...data,
@@ -207,18 +215,14 @@ export class CreateAgentUseCase {
         executionSequence: data.acpProviderId ? [{ type: 'acp', id: data.acpProviderId as UUID }] : [],
       };
     }
-
-    const sequence: ExecutionBackendEntry[] = [];
-    if (data.modelId) {
-      sequence.push({ type: 'model', id: data.modelId as UUID });
-      for (const id of (data.fallbackModelIds ?? []).filter(Boolean) as UUID[]) {
-        if (id) sequence.push({ type: 'model', id });
-      }
-    }
-
     return {
       ...data,
-      executionSequence: sequence,
+      executionSequence: this.buildLegacyModelSequence(data.modelId, fallbackIds),
     };
+  }
+
+  private buildLegacyModelSequence(modelId: string | null | undefined, fallbackIds: readonly UUID[]): ExecutionBackendEntry[] {
+    if (!modelId) return [];
+    return [{ type: 'model', id: modelId as UUID }, ...fallbackIds.map((id) => ({ type: 'model' as const, id }))];
   }
 }

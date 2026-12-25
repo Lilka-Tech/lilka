@@ -13,12 +13,13 @@ describe('personal settings navigation', () => {
     for (const section of PERSONAL_SETTINGS_SECTIONS) expect(personalSettingsPath(section.id).startsWith('/projects?view=settings&section=')).toBe(true);
   });
 
-  it('contains personal settings including transcription and execution moved out of Console', () => {
+  it('contains personal settings including transcription, capture, and execution moved out of Console', () => {
     expect(PERSONAL_SETTINGS_SECTIONS.map((section) => section.id)).toEqual([
       'account',
       'lilkagent',
       'appearance',
       'transcription',
+      'capture',
       'execution',
       'notifications',
     ]);

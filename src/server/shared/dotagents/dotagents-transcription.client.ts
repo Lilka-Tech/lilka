@@ -1,5 +1,6 @@
 import { basename } from 'node:path';
 import type { LanguageModel, TranscriptionModel } from 'ai';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { providerFetch } from '@/server/shared/modules/ai/provider-fetch';
 import type { ProviderAuthField } from '@/server/shared/types/ai-provider.type';
@@ -165,12 +166,81 @@ async function transcribeViaOpenAiCompatible(
   };
 }
 
+function resolveHfAsrModelUrl(modelName: string, baseUrl?: string): string {
+  const encodedModel = modelName
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  const trimmed = baseUrl?.trim().replace(/\/+$/, '') ?? '';
+  if (trimmed && !/huggingface\.co/i.test(trimmed)) {
+    return `${trimmed}/models/${encodedModel}`;
+  }
+  return `https://router.huggingface.co/hf-inference/models/${encodedModel}`;
+}
+
+function parseHfAsrSegments(chunks?: Array<{ timestamp?: [number, number | null]; text?: unknown }>): Array<{ start: number; end: number; text: string }> {
+  const out: Array<{ start: number; end: number; text: string }> = [];
+  for (const chunk of chunks ?? []) {
+    if (typeof chunk.text !== 'string' || !Array.isArray(chunk.timestamp) || typeof chunk.timestamp[0] !== 'number') continue;
+    const start = chunk.timestamp[0];
+    const end = typeof chunk.timestamp[1] === 'number' ? chunk.timestamp[1] : start;
+    out.push({ start, end, text: chunk.text.trim() });
+  }
+  return out;
+}
+
+function resolveHfTranscriptionToken(input: CreateDotAgentsTranscriptionClientInput): string {
+  const token = input.apiKey?.trim() || input.authFields?.find((f) => f.value?.trim())?.value?.trim();
+  if (!token) throw new Error('DOTAGENTS_TRANSCRIPTION_API_KEY_REQUIRED: Configure the Hugging Face API token in Console › Providers.');
+  return token;
+}
+
+async function requestHfAsrPayload(
+  input: CreateDotAgentsTranscriptionClientInput,
+  fetchFn: typeof fetch,
+  loaded: LoadedAudioFile,
+  abortSignal?: AbortSignal,
+): Promise<{ text?: unknown; chunks?: Array<{ timestamp?: [number, number | null]; text?: unknown }> }> {
+  const response = await fetchFn(resolveHfAsrModelUrl(input.modelName, input.baseUrl), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${resolveHfTranscriptionToken(input)}`, 'Content-Type': loaded.mimeType || 'audio/mpeg' },
+    body: Buffer.from(loaded.bytes),
+    signal: abortSignal,
+  });
+  if (!response.ok) {
+    const detail = (await response.text().catch(() => '')).slice(0, 240);
+    throw new Error(`DOTAGENTS_TRANSCRIPTION_HF_HTTP_${response.status}${detail ? `: ${detail}` : ''}`);
+  }
+  return (await response.json()) as { text?: unknown; chunks?: Array<{ timestamp?: [number, number | null]; text?: unknown }> };
+}
+
+async function transcribeViaHuggingFaceInference(
+  input: CreateDotAgentsTranscriptionClientInput,
+  fetchFn: typeof fetch,
+  loaded: LoadedAudioFile,
+  request: DotAgentsTranscribeRequest,
+  abortSignal?: AbortSignal,
+): Promise<DotAgentsTranscribeResult> {
+  const parsed = await requestHfAsrPayload(input, fetchFn, loaded, abortSignal);
+  const segments = parseHfAsrSegments(parsed.chunks);
+  return {
+    sourcePath: loaded.path,
+    transcript: typeof parsed.text === 'string' ? parsed.text.trim() : '',
+    language: request.language ?? null,
+    durationSeconds: segments.at(-1)?.end ?? null,
+    segments,
+    model: input.modelName,
+    provider: input.provider,
+  };
+}
+
 /**
  * Runtime-agnostic speech-to-text transcription client supporting:
  * 1. Local Whisper (when provider is `whisper-local`)
  * 2. AI SDK v6 `experimental_transcribe` (OpenAI, Groq)
- * 3. OpenAI-compatible `/audio/transcriptions` HTTP fallback
+ * 3. Hugging Face Inference Router (`automatic-speech-recognition`)
  * 4. Multimodal `audio_input` LLM fallback (e.g. Gemini)
+ * 5. OpenAI-compatible `/audio/transcriptions` HTTP fallback
  */
 export function createDotAgentsTranscriptionClient(input: CreateDotAgentsTranscriptionClientInput): DotAgentsTranscriptionClient {
   const fetchFn = input.fetchImpl ?? providerFetch;
@@ -191,6 +261,10 @@ export function createDotAgentsTranscriptionClient(input: CreateDotAgentsTranscr
       const transcriptionModel = input.getTranscriptionModel ? await input.getTranscriptionModel() : null;
       if (transcriptionModel) {
         return await transcribeViaSdk(input, transcriptionModel, loaded, request, abortSignal);
+      }
+
+      if (input.provider.toLowerCase() === ProviderName.HUGGINGFACE) {
+        return await transcribeViaHuggingFaceInference(input, fetchFn, loaded, request, abortSignal);
       }
 
       if (input.getAudioInputLanguageModel) {

@@ -20,6 +20,9 @@ export class TaskEntity {
   @Column('text', { default: TaskStatusEnum.PENDING })
   status!: TaskStatus;
 
+  @Column('text', { nullable: true })
+  title?: string | null;
+
   /** Durable ownership of an in-process execution. Never expose this as product state. */
   @Column('text', { nullable: true })
   executionRunnerId?: string | null;
@@ -102,7 +105,7 @@ export class TaskEntity {
   agentVersions?: AgentIdentitySnapshot[] | null;
 
   @Column('simple-json', { nullable: true })
-  context?: { currentPath?: string; originConversationId?: string; originAgentId?: string } | null;
+  context?: { currentPath?: string; originConversationId?: string; originAgentId?: string; originModelId?: string } | null;
 
   @Column('boolean', { default: false })
   useWorktree!: boolean;
@@ -141,6 +144,7 @@ export class TaskEntity {
   terminalOutcome?: {
     status: 'completed' | 'failed' | 'cancelled';
     summary: string | null;
+    walkthrough?: string | null;
     validation?: string | null;
     revisionId?: string | null;
     failureCode?: string | null;

@@ -1,11 +1,33 @@
 import type { CustomModelRouterConfig } from '@/server/shared/types/custom-model-router';
 import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 
+/** Faster stall detection before the first SSE chunk arrives on cloud providers while allowing deep reasoning bursts. */
+export const DEFAULT_CLOUD_FIRST_CHUNK_TIMEOUT_MS = 120_000;
+
+const LOCAL_OR_BUFFERED_PROVIDER_RE = /(?:^|[-_\s])(?:lmstudio|ollama|local|llamacpp|llama\.cpp|vllm|acp)(?:$|[-_\s])/i;
+
 /** Buffered router rounds may legitimately be quiet until candidate evaluation completes. */
 export function routerStreamIdleTimeout(defaultTimeoutMs: number, config?: CustomModelRouterConfig | null): number {
   if (!config) return defaultTimeoutMs;
   const roundMs = config.timeoutMs + config.decisionTimeoutMs + (config.mode === 'select' ? 0 : config.timeoutMs);
   return Math.max(defaultTimeoutMs, roundMs + 5000);
+}
+
+/**
+ * Resolves the idle deadline while waiting for the first stream chunk.
+ * Cloud SSE providers cap first-chunk wait at 120s on dead/stalled sockets so
+ * retry/fallback can recover, whereas local models, buffered routers, and
+ * non-streaming fallbacks keep the full timeout window.
+ */
+export function resolveFirstChunkTimeoutMs(
+  defaultTimeoutMs: number,
+  options?: { providerName?: string | null; routerConfig?: CustomModelRouterConfig | null; preferNonStreaming?: boolean },
+): number {
+  if (!Number.isFinite(defaultTimeoutMs) || defaultTimeoutMs <= 0) return defaultTimeoutMs;
+  if (options?.preferNonStreaming || options?.routerConfig) return defaultTimeoutMs;
+  const providerName = options?.providerName?.trim();
+  if (providerName && LOCAL_OR_BUFFERED_PROVIDER_RE.test(providerName)) return defaultTimeoutMs;
+  return Math.min(defaultTimeoutMs, DEFAULT_CLOUD_FIRST_CHUNK_TIMEOUT_MS);
 }
 
 export type StreamIdlePhase = 'waiting_first_chunk' | 'waiting_next_chunk';
@@ -24,15 +46,25 @@ export class StreamIdleTimeoutError extends Error {
   }
 }
 
+const STEP_BOUNDARY_CHUNK_TYPES = new Set<MessageStreamChunk['type']>(['tool-result', 'tool-error', 'finish-step']);
+
 export async function* withStreamIdleTimeout(
   stream: AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>,
-  options: { backend: string; timeoutMs: number; onTimeout?: (error: StreamIdleTimeoutError) => void; isPaused?: () => boolean },
+  options: {
+    backend: string;
+    timeoutMs: number;
+    firstChunkTimeoutMs?: number;
+    onTimeout?: (error: StreamIdleTimeoutError) => void;
+    isPaused?: () => boolean;
+  },
 ): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
   let lastEventAt: Date | null = null;
+  let awaitingStepFirstChunk = true;
   let completed = false;
   try {
     while (true) {
       const phase: StreamIdlePhase = lastEventAt ? 'waiting_next_chunk' : 'waiting_first_chunk';
+      const activeTimeoutMs = awaitingStepFirstChunk ? (options.firstChunkTimeoutMs ?? options.timeoutMs) : options.timeoutMs;
       let timeout: ReturnType<typeof setTimeout> | undefined;
       const timeoutResult = new Promise<never>((_, reject) => {
         const schedule = () => {
@@ -41,10 +73,10 @@ export async function* withStreamIdleTimeout(
               schedule();
               return;
             }
-            const error = new StreamIdleTimeoutError(options.backend, options.timeoutMs, phase, lastEventAt);
+            const error = new StreamIdleTimeoutError(options.backend, activeTimeoutMs, phase, lastEventAt);
             reject(error);
             options.onTimeout?.(error);
-          }, options.timeoutMs);
+          }, activeTimeoutMs);
         };
         schedule();
       });
@@ -55,6 +87,8 @@ export async function* withStreamIdleTimeout(
           return next.value;
         }
         lastEventAt = new Date();
+        const isPreliminaryResult = next.value.type === 'tool-result' && next.value.preliminary === true;
+        awaitingStepFirstChunk = !isPreliminaryResult && STEP_BOUNDARY_CHUNK_TYPES.has(next.value.type);
         yield next.value;
       } finally {
         if (timeout) clearTimeout(timeout);

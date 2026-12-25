@@ -142,6 +142,6 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
       useClass: UserProfileQueryAdapter,
     },
   ],
-  exports: [TaskRepository, ExecuteTaskUseCase, CreateTaskUseCase],
+  exports: [TaskRepository, ExecuteTaskUseCase, CreateTaskUseCase, TaskLiveEventService, TaskAbortRegistryService, CancelTaskUseCase],
 })
 export class TasksModule {}

@@ -9,25 +9,56 @@ export type AgencyRuntimeCapability = ToolDefinition & {
   exposedIn: readonly AgencyCompletionMode[];
 };
 
-const ANY_AGENCY_TASK = ['handoff', 'task_terminal', 'subagency_terminal', 'parallel_branch'] as const satisfies readonly AgencyCompletionMode[];
+const ANY_AGENCY_TASK = [
+  'handoff',
+  'task_terminal',
+  'subagency_terminal',
+  'parallel_branch',
+  'quality_gate',
+] as const satisfies readonly AgencyCompletionMode[];
 const ROUTING_MODES = ['handoff', 'task_terminal', 'subagency_terminal'] as const satisfies readonly AgencyCompletionMode[];
 
 export const AGENCY_RUNTIME_CAPABILITY_REGISTRY: AgencyRuntimeCapability[] = [
   {
     name: 'send_task',
-    description: 'Routes work to the next line station. On the final work station, target the Finalizado station with a required outcome label.',
+    description:
+      'Routes work to the next line station. Accepts either a station ID or exact station name in targetStepId. On the final work station, target the Completed/Finalizado (or Failed/Falha) station with a required outcome label.',
     group: 'agency-runtime',
     catalogScope: 'agency-task',
     exposedIn: ROUTING_MODES,
     parametersSchema: {
       type: 'object',
       properties: {
-        instruction: { type: 'string', description: 'The specific task, instruction or feedback to be processed by the recipient.' },
-        targetStepId: { type: 'string', description: 'Destination station ID (nonterminal station, or Finalizado/Falha on the final work station).' },
+        instruction: {
+          type: 'string',
+          description: 'What the recipient station should do next (or the final summary when routing to a terminal station).',
+        },
+        targetStepId: {
+          type: 'string',
+          description: 'Destination station ID or exact station name (nonterminal station, or Completed/Finalizado / Failed/Falha when allowed).',
+        },
+        observations: {
+          type: 'string',
+          description: 'Optional summary of what was done, key findings/decisions, and caveats or open risks for downstream stations.',
+        },
+        artifacts: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional list of created or modified outputs (file paths, URLs, document IDs, or record identifiers).',
+        },
+        verification: {
+          type: 'string',
+          description: 'Optional checks, tests, or validations already executed and their results.',
+        },
+        walkthrough: {
+          type: 'string',
+          description:
+            'REQUIRED when finalizing a Line to Completed/Finalizado (with a completion label): concise executive walkthrough detailing delivered changes/artifacts (files created or modified), tests and validations executed with real outcomes, requirements and constraints verified, and any caveats.',
+        },
         label: {
           type: 'string',
-          enum: ['cancelado', 'concluído', 'falha'],
-          description: 'Required when targetStepId is the Finalizado or Falha terminal station.',
+          enum: ['cancelado', 'concluído', 'falha', 'cancelled', 'completed', 'done', 'failed'],
+          description: 'Required when targetStepId is the Completed/Finalizado or Failed/Falha terminal station.',
         },
       },
       required: ['instruction', 'targetStepId'],

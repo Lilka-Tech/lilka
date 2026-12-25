@@ -44,6 +44,18 @@ export class StreamIdlePauseTracker {
     if (set.size === 0) this.inFlightToolsByRun.delete(runId);
   }
 
+  observeStreamChunk(runId: UUID, chunk: { type: string; toolCallId?: unknown; preliminary?: unknown }): void {
+    if (typeof chunk.toolCallId !== 'string' || !chunk.toolCallId) return;
+    if (chunk.type === 'tool-call') {
+      this.markToolStarted(runId, chunk.toolCallId);
+      return;
+    }
+    if (chunk.type === 'tool-result' && chunk.preliminary === true) return;
+    if (chunk.type === 'tool-result' || chunk.type === 'tool-error') {
+      this.markToolFinished(runId, chunk.toolCallId);
+    }
+  }
+
   clear(runId: UUID): void {
     this.depthByRun.delete(runId);
     this.inFlightToolsByRun.delete(runId);

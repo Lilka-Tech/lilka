@@ -15,6 +15,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableJsonObjectSchema } from '@/server/shared/zod/zod.schema';
+import { NullableAgentCapabilityModelsSchema } from '@/shared/models/capability-defaults.schema';
 
 export const AgentSchemas = createEntitySchemas(AgentEntity, {
   omitFromCreate: ['id'],
@@ -60,6 +61,7 @@ export const CreateAgentSchema = AgentSchemas.create.extend({
   injectProjectMemory: z.boolean().optional(),
   injectUserMemory: z.boolean().optional(),
   explorationConfig: NullableAgentExplorationConfigSchema,
+  capabilityModels: NullableAgentCapabilityModelsSchema,
   cognitivePolicy: RemovedTopologyFieldSchema,
   runtimeProfile: RemovedTopologyFieldSchema,
   runtimeBehaviorOverrides: RemovedTopologyFieldSchema,
@@ -100,6 +102,7 @@ export const UpdateAgentSchema = z
         injectProjectMemory: z.boolean().optional(),
         injectUserMemory: z.boolean().optional(),
         explorationConfig: NullableAgentExplorationConfigSchema,
+        capabilityModels: NullableAgentCapabilityModelsSchema,
         cognitivePolicy: RemovedTopologyFieldSchema,
         runtimeProfile: RemovedTopologyFieldSchema,
         runtimeBehaviorOverrides: RemovedTopologyFieldSchema,
@@ -205,6 +208,7 @@ export const AgentResponseSchema = z.object({
   injectUserMemory: z.boolean(),
   ioProfile: NullableAgentIoProfileSchema,
   explorationConfig: NullableAgentExplorationConfigSchema,
+  capabilityModels: NullableAgentCapabilityModelsSchema,
   cognitivePolicy: RemovedTopologyFieldSchema,
   runtimeProfile: RemovedTopologyFieldSchema,
   runtimeBehaviorOverrides: RemovedTopologyFieldSchema,
@@ -317,6 +321,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     injectUserMemory: entity.injectUserMemory ?? true,
     ioProfile: entity.ioProfile ?? null,
     explorationConfig: entity.explorationConfig ?? null,
+    capabilityModels: entity.capabilityModels ?? null,
     knowledgeLabIds: entity.knowledgeLabBindings?.map((binding) => binding.labId) ?? entity.knowledgeLabIds ?? [],
     knowledgeLabs:
       entity.knowledgeLabBindings

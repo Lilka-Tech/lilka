@@ -1,8 +1,11 @@
 import type { ToolDefinition } from '../types/tool.types';
 
 export const NON_SELECTABLE_TOOL_NAMES = new Set([
+  'list_tools',
   'search_tools',
+  'execute_tools',
   'execute_tool',
+  'execute',
   'find_mcp',
   'execute_mcp',
   'search_skills',

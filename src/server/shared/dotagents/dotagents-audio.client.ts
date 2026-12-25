@@ -3,7 +3,13 @@ import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { providerFetch } from '@/server/shared/modules/ai/provider-fetch';
 import type { ProviderAuthField } from '@/server/shared/types/ai-provider.type';
-import type { DotAgentsAudioClient, DotAgentsGenerateSpeechRequest, DotAgentsGenerateSpeechResult } from '@/shared/dotagents-sdk';
+import type {
+  DotAgentsAudioClient,
+  DotAgentsGenerateAudioRequest,
+  DotAgentsGenerateAudioResult,
+  DotAgentsGenerateSpeechRequest,
+  DotAgentsGenerateSpeechResult,
+} from '@/shared/dotagents-sdk';
 import { combineAbortSignals, type DotAgentsMediaIoPolicy, saveGeneratedMediaFile } from './dotagents-media-storage.helper';
 
 export interface CreateDotAgentsAudioClientInput {
@@ -25,7 +31,164 @@ const FORMAT_MIME: Record<string, string> = {
   opus: 'audio/opus',
   aac: 'audio/aac',
   flac: 'audio/flac',
+  ogg: 'audio/ogg',
 };
+
+function inferAudioFormat(mimeType: string, fallback: string): string {
+  const lower = mimeType.toLowerCase();
+  if (lower.includes('flac')) return 'flac';
+  if (lower.includes('wav')) return 'wav';
+  if (lower.includes('ogg')) return 'ogg';
+  if (lower.includes('opus')) return 'opus';
+  if (lower.includes('aac') || lower.includes('mp4')) return 'aac';
+  if (lower.includes('mpeg') || lower.includes('mp3')) return 'mp3';
+  return fallback;
+}
+
+function resolveHfAudioModelUrl(modelName: string, baseUrl?: string): string {
+  const encodedModel = modelName
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  const trimmed = baseUrl?.trim().replace(/\/+$/, '') ?? '';
+  if (trimmed && !/huggingface\.co/i.test(trimmed)) {
+    return `${trimmed}/models/${encodedModel}`;
+  }
+  return `https://router.huggingface.co/hf-inference/models/${encodedModel}`;
+}
+
+function resolveAuthToken(input: CreateDotAgentsAudioClientInput): string {
+  return input.apiKey?.trim() || input.authFields?.find((f) => f.value?.trim())?.value?.trim() || '';
+}
+
+async function readAudioStreamResponse(
+  response: Response,
+  requestedFormat: string,
+  emptyMessage: string,
+): Promise<{ bytes: Uint8Array; mimeType: string; format: string }> {
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength === 0) throw new Error(emptyMessage);
+  const contentType = response.headers.get('content-type')?.split(';')[0]?.trim() || '';
+  const mimeType = contentType.startsWith('audio/') ? contentType : (FORMAT_MIME[requestedFormat] ?? 'audio/wav');
+  return { bytes, mimeType, format: inferAudioFormat(mimeType, requestedFormat) };
+}
+
+async function assertOkResponse(response: Response, errorPrefix: string): Promise<void> {
+  if (response.ok) return;
+  const detail = (await response.text().catch(() => '')).slice(0, 240);
+  throw new Error(`${errorPrefix}_${response.status}${detail ? `: ${detail}` : ''}`);
+}
+
+async function generateViaHuggingFaceAudio(
+  input: CreateDotAgentsAudioClientInput,
+  fetchFn: typeof fetch,
+  promptOrText: string,
+  requestedFormat: string,
+  outputPath: string | undefined,
+  parameters?: Record<string, unknown>,
+  abortSignal?: AbortSignal,
+): Promise<DotAgentsGenerateAudioResult> {
+  const apiKey = resolveAuthToken(input);
+  if (!apiKey) throw new Error('DOTAGENTS_AUDIO_API_KEY_REQUIRED: Configure the Hugging Face API token in Console › Providers.');
+
+  const body: Record<string, unknown> = { inputs: promptOrText, ...(parameters && Object.keys(parameters).length > 0 ? { parameters } : {}) };
+  const response = await fetchFn(resolveHfAudioModelUrl(input.modelName, input.baseUrl), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'audio/flac, audio/wav, audio/mpeg, application/octet-stream' },
+    body: JSON.stringify(body),
+    signal: abortSignal,
+  });
+  await assertOkResponse(response, 'DOTAGENTS_AUDIO_HF_HTTP');
+  const decoded = await readAudioStreamResponse(response, requestedFormat, 'DOTAGENTS_AUDIO_EMPTY_RESULT: Hugging Face returned an empty audio payload.');
+  return await saveAudioResult(input, { text: promptOrText, outputPath }, promptOrText, decoded.bytes, decoded.mimeType, decoded.format);
+}
+
+function extractReplicateAudioUrl(prediction: { output?: string | string[]; error?: string }): string {
+  if (prediction.error) throw new Error(`DOTAGENTS_AUDIO_REPLICATE_ERROR: ${prediction.error}`);
+  const audioUrl = Array.isArray(prediction.output) ? prediction.output[0] : prediction.output;
+  if (typeof audioUrl !== 'string' || !audioUrl.trim()) {
+    throw new Error('DOTAGENTS_AUDIO_EMPTY_RESULT: Replicate prediction returned no audio URL.');
+  }
+  return audioUrl;
+}
+
+async function generateAudioViaReplicate(
+  input: CreateDotAgentsAudioClientInput,
+  fetchFn: typeof fetch,
+  request: DotAgentsGenerateAudioRequest,
+  prompt: string,
+  requestedFormat: string,
+  abortSignal?: AbortSignal,
+): Promise<DotAgentsGenerateAudioResult> {
+  const apiKey = input.apiKey?.trim();
+  if (!apiKey) throw new Error('DOTAGENTS_AUDIO_API_KEY_REQUIRED: Configure the Replicate API token in Console › Providers.');
+
+  const base = (input.baseUrl?.trim() || 'https://api.replicate.com/v1').replace(/\/+$/, '');
+  const modelPath = input.modelName
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  const response = await fetchFn(`${base}/models/${modelPath}/predictions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Prefer: 'wait=60' },
+    body: JSON.stringify({
+      input: {
+        prompt,
+        ...(request.durationSeconds !== undefined ? { duration: request.durationSeconds } : {}),
+        ...(request.seed !== undefined ? { seed: request.seed } : {}),
+        // biome-ignore lint/style/useNamingConvention: Replicate prediction input schema
+        output_format: requestedFormat,
+      },
+    }),
+    signal: abortSignal,
+  });
+  await assertOkResponse(response, 'DOTAGENTS_AUDIO_REPLICATE_HTTP');
+  const audioUrl = extractReplicateAudioUrl((await response.json()) as { output?: string | string[]; error?: string });
+  const assetRes = await fetchFn(audioUrl, { signal: abortSignal });
+  await assertOkResponse(assetRes, 'DOTAGENTS_AUDIO_DOWNLOAD_HTTP');
+  const decoded = await readAudioStreamResponse(assetRes, requestedFormat, 'DOTAGENTS_AUDIO_EMPTY_RESULT: Downloaded Replicate audio was empty.');
+  return await saveAudioResult(input, { text: prompt, outputPath: request.outputPath }, prompt, decoded.bytes, decoded.mimeType, decoded.format);
+}
+
+async function generateAudioViaOpenAiCompatible(
+  input: CreateDotAgentsAudioClientInput,
+  fetchFn: typeof fetch,
+  request: DotAgentsGenerateAudioRequest,
+  prompt: string,
+  requestedFormat: string,
+  abortSignal?: AbortSignal,
+): Promise<DotAgentsGenerateAudioResult> {
+  const base = input.baseUrl?.trim().replace(/\/+$/, '');
+  if (!base) {
+    throw new Error(
+      `DOTAGENTS_AUDIO_GENERATION_UNSUPPORTED: Provider "${input.provider}" does not define a text-to-audio endpoint for "${input.modelName}". Configure a text-to-audio model (e.g. Hugging Face MusicGen/Stable Audio or Replicate) in Console › Models › Padrões or on this tool's Models tab.`,
+    );
+  }
+  const url = new URL(/\/audio\/generations$/i.test(base) ? base : `${base}/audio/generations`);
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  applyAudioAuth(url, headers, input);
+
+  const response = await fetchFn(url.toString(), {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      model: input.modelName,
+      prompt,
+      ...(request.durationSeconds !== undefined ? { duration: request.durationSeconds } : {}),
+      ...(request.seed !== undefined ? { seed: request.seed } : {}),
+      response_format: requestedFormat,
+    }),
+    signal: abortSignal,
+  });
+  if (response.status === 404 || response.status === 405) {
+    throw new Error(
+      `DOTAGENTS_AUDIO_GENERATION_UNSUPPORTED: Model "${input.modelName}" on "${input.provider}" does not expose /audio/generations (text-to-audio). Use generate_speech for TTS or bind a text-to-audio model (Hugging Face / Replicate) to generate_audio.`,
+    );
+  }
+  await assertOkResponse(response, 'DOTAGENTS_AUDIO_HTTP');
+  const decoded = await readAudioStreamResponse(response, requestedFormat, 'DOTAGENTS_AUDIO_EMPTY_RESULT: Provider returned an empty audio stream.');
+  return await saveAudioResult(input, { text: prompt, outputPath: request.outputPath }, prompt, decoded.bytes, decoded.mimeType, decoded.format);
+}
 
 function wrapPcm16AsWav(pcm: Uint8Array, sampleRate = 24_000, channels = 1, bitsPerSample = 16): Uint8Array {
   const byteRate = (sampleRate * channels * bitsPerSample) / 8;
@@ -184,9 +347,10 @@ async function generateViaOpenAiCompatible(
 }
 
 /**
- * Runtime-agnostic speech / audio generation (TTS) client.
- * Supports AI SDK `experimental_generateSpeech`, Google Gemini TTS, and
- * OpenAI-compatible `/audio/speech` endpoints (Kokoro, ElevenLabs compat, etc.).
+ * Runtime-agnostic speech (TTS) and general audio (music / SFX / ambient)
+ * generation client. Supports AI SDK `experimental_generateSpeech`, Google
+ * Gemini TTS, Hugging Face Inference Router (`text-to-speech` & `text-to-audio`),
+ * Replicate predictions, and OpenAI-compatible audio endpoints.
  */
 export function createDotAgentsAudioClient(input: CreateDotAgentsAudioClientInput): DotAgentsAudioClient {
   const fetchFn = input.fetchImpl ?? providerFetch;
@@ -207,10 +371,35 @@ export function createDotAgentsAudioClient(input: CreateDotAgentsAudioClientInpu
       if (speechModel) {
         return await generateViaSpeechModel(input, speechModel, request, text, requestedFormat, abortSignal);
       }
+      if (input.provider.toLowerCase() === ProviderName.HUGGINGFACE) {
+        return await generateViaHuggingFaceAudio(input, fetchFn, text, requestedFormat, request.outputPath, undefined, abortSignal);
+      }
       if (input.provider.toLowerCase() === ProviderName.GOOGLE) {
         return await generateViaGoogleTts(input, fetchFn, request, text, abortSignal);
       }
       return await generateViaOpenAiCompatible(input, fetchFn, request, text, requestedFormat, abortSignal);
+    },
+
+    async generateAudio(request: DotAgentsGenerateAudioRequest): Promise<DotAgentsGenerateAudioResult> {
+      const prompt = request.prompt.trim();
+      if (!prompt) {
+        throw new Error('DOTAGENTS_AUDIO_PROMPT_REQUIRED: A non-empty prompt is required to generate audio.');
+      }
+      const abortSignal = combineAbortSignals(request.signal, input.defaultSignal);
+      const requestedFormat = request.format ?? 'wav';
+      const normalizedProvider = input.provider.toLowerCase();
+
+      if (normalizedProvider === ProviderName.HUGGINGFACE) {
+        const params: Record<string, unknown> = {
+          ...(request.durationSeconds !== undefined ? { duration: request.durationSeconds } : {}),
+          ...(request.seed !== undefined ? { seed: request.seed } : {}),
+        };
+        return await generateViaHuggingFaceAudio(input, fetchFn, prompt, requestedFormat, request.outputPath, params, abortSignal);
+      }
+      if (normalizedProvider === ProviderName.REPLICATE) {
+        return await generateAudioViaReplicate(input, fetchFn, request, prompt, requestedFormat, abortSignal);
+      }
+      return await generateAudioViaOpenAiCompatible(input, fetchFn, request, prompt, requestedFormat, abortSignal);
     },
   };
 }

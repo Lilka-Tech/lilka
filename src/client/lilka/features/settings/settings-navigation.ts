@@ -1,8 +1,8 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 
-export type PersonalSettingsSection = 'account' | 'lilkagent' | 'appearance' | 'transcription' | 'execution' | 'notifications';
-export type ProjectsHubView = 'home' | 'projects' | 'usage' | 'notifications' | 'marketplace' | 'console' | 'settings';
+export type PersonalSettingsSection = 'account' | 'lilkagent' | 'appearance' | 'transcription' | 'capture' | 'execution' | 'notifications';
+export type ProjectsHubView = 'home' | 'projects' | 'captures' | 'usage' | 'notifications' | 'marketplace' | 'console' | 'settings';
 
 export const PERSONAL_SETTINGS_SECTIONS: readonly {
   id: PersonalSettingsSection;
@@ -22,6 +22,11 @@ export const PERSONAL_SETTINGS_SECTIONS: readonly {
     icon: 'Mic',
   },
   {
+    id: 'capture',
+    label: uiText('ambient.settings.nav'),
+    icon: 'PlayO',
+  },
+  {
     id: 'execution',
     label: uiText('console.execution.52a6ac'),
     icon: 'Activity',
@@ -39,7 +44,15 @@ export const isPersonalSettingsSection = (value: string | undefined): value is P
   PERSONAL_SETTINGS_SECTIONS.some((section) => section.id === value);
 
 export const parseProjectsHubView = (value: string | null | undefined): ProjectsHubView => {
-  if (value === 'home' || value === 'usage' || value === 'settings' || value === 'notifications' || value === 'marketplace' || value === 'console')
+  if (
+    value === 'home' ||
+    value === 'captures' ||
+    value === 'usage' ||
+    value === 'settings' ||
+    value === 'notifications' ||
+    value === 'marketplace' ||
+    value === 'console'
+  )
     return value;
   return 'projects';
 };

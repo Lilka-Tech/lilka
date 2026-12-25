@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -11,6 +11,7 @@ import { agentExecutionSequenceSchema } from '../../application/services/dotagen
 import { DotAgentsToolFilesService } from '../../application/services/dotagents-tool-files.service';
 import { CloudAdminSchema, ManagedSecretAdminSchema, WebhookAdminSchema } from '../remote/remote-administration.schema';
 import { AGENCY_TOOL_SPECS, type AgencyToolSpec } from './dotagents-agency-tools.data';
+import { AMBIENT_CAPTURE_TOOL_SPECS } from './dotagents-ambient-capture-tools.data';
 import { DECISIONS_TOOL_SPECS, type NativeDotAgentsToolSeedSpec } from './dotagents-decisions-tools.data';
 import { FILESYSTEM_SHARED, FILESYSTEM_TOOL_SPECS, type FileSystemToolSpec } from './dotagents-filesystem-tools.data';
 import { GIT_SHARED, GIT_TOOL_SPECS, type GitToolSpec } from './dotagents-git-tools.data';
@@ -65,7 +66,7 @@ const nativeDotAgentsToolSeed = (spec: NativeDotAgentsToolSeedSpec): ScriptToolS
   source: spec.source,
 });
 
-const filesystemTool = (spec: FileSystemToolSpec): ScriptToolSeed => ({
+const filesystemTool = (spec: FileSystemToolSpec & { readOnly?: boolean }): ScriptToolSeed => ({
   slug: spec.slug,
   packSlug: 'filesystem',
   entrypoint: `${spec.slug}.ts`,
@@ -76,7 +77,15 @@ const filesystemTool = (spec: FileSystemToolSpec): ScriptToolSeed => ({
     pack: 'filesystem',
     description: spec.description,
     tags: ['filesystem'],
-    executor: { type: 'script', runtime: 'typescript', entrypoint: `${spec.slug}.ts`, timeout_ms: 60_000, seed_version: 1 },
+    ...(spec.readOnly === true ? { read_only: true } : {}),
+    executor: {
+      type: 'script',
+      runtime: 'typescript',
+      in_process: true,
+      entrypoint: `${spec.slug}.ts`,
+      timeout_ms: 60_000,
+      seed_version: Math.max(spec.seedVersion ?? 1, 4),
+    },
     parameters: spec.parameters,
   },
   source: spec.source,
@@ -93,15 +102,30 @@ const shellToolSeed = (spec: ShellToolSpec): ScriptToolSeed => ({
     name: spec.slug,
     pack: spec.pack ?? 'shell',
     description: spec.description,
-    tags: ['shell'],
-    executor: { type: 'script', runtime: 'typescript', entrypoint: `${spec.slug}.ts`, timeout_ms: 120_000, seed_version: 1 },
+    tags: spec.tags ? [...spec.tags] : ['shell'],
+    ...(spec.readOnly === true ? { read_only: true } : {}),
+    executor: {
+      type: 'script',
+      runtime: 'typescript',
+      in_process: true,
+      entrypoint: `${spec.slug}.ts`,
+      timeout_ms: Math.min(Math.max(spec.timeoutMs ?? 300_000, 1_000), 1_800_000),
+      seed_version: spec.seedVersion ?? 5,
+    },
     parameters: spec.parameters,
   },
   source: spec.source,
   extraFiles: { '_shell.ts': SHELL_SHARED },
 });
 
-const bridgeTool = (slug: string, description: string, parameters: Record<string, unknown>, capabilities: string[], method: string): ScriptToolSeed => ({
+const bridgeTool = (
+  slug: string,
+  description: string,
+  parameters: Record<string, unknown>,
+  capabilities: string[],
+  method: string,
+  seedVersion = 1,
+): ScriptToolSeed => ({
   slug,
   packSlug: 'skills',
   entrypoint: `${slug}.ts`,
@@ -113,7 +137,7 @@ const bridgeTool = (slug: string, description: string, parameters: Record<string
     description,
     tags: ['skills'],
     read_only: true,
-    executor: { type: 'bridge', runtime: 'typescript', entrypoint: `${slug}.ts`, capabilities, seed_version: 1 },
+    executor: { type: 'bridge', runtime: 'typescript', entrypoint: `${slug}.ts`, capabilities, seed_version: seedVersion },
     parameters,
   },
   source: `type Context = { lilka: { skills: Record<string, (input: unknown) => Promise<unknown>> } };
@@ -410,7 +434,12 @@ ${options.toModelOutput ?? ''}`,
   extraFiles: { '_work_browser.ts': WORK_BROWSER_SHARED },
 });
 
-const backgroundBridgeTool = (slug: string, description: string, source: string): ScriptToolSeed => ({
+const backgroundBridgeTool = (
+  slug: string,
+  description: string,
+  source: string,
+  options?: { extraProperties?: Record<string, unknown>; seedVersion?: number },
+): ScriptToolSeed => ({
   slug,
   packSlug: 'ai',
   entrypoint: `${slug}.ts`,
@@ -421,10 +450,19 @@ const backgroundBridgeTool = (slug: string, description: string, source: string)
     pack: 'ai',
     description,
     tags: ['ai', 'background'],
-    executor: { type: 'bridge', runtime: 'typescript', entrypoint: `${slug}.ts`, capabilities: ['background_process'], seed_version: 1 },
+    executor: {
+      type: 'bridge',
+      runtime: 'typescript',
+      entrypoint: `${slug}.ts`,
+      capabilities: ['background_process'],
+      seed_version: options?.seedVersion ?? 1,
+    },
     parameters: {
       type: 'object',
-      properties: { processId: { type: 'string', description: 'The process ID returned when the background process was started.' } },
+      properties: {
+        processId: { type: 'string', description: 'The process ID returned when the background process was started.' },
+        ...(options?.extraProperties ?? {}),
+      },
       required: ['processId'],
     },
   },
@@ -599,16 +637,22 @@ const agencyToolSeed = (spec: AgencyToolSpec): ScriptToolSeed => ({
     pack: 'harness-control',
     description: spec.description,
     tags: ['harness-control', 'lines'],
-    executor: { type: 'bridge', runtime: 'typescript', entrypoint: `${spec.slug}.ts`, capabilities: ['agencies'], seed_version: 1 },
+    executor: {
+      type: 'bridge',
+      runtime: 'typescript',
+      entrypoint: `${spec.slug}.ts`,
+      capabilities: ['agencies'],
+      seed_version: spec.slug === 'create_line_workflow' ? 6 : 5,
+    },
     parameters: spec.parameters,
   },
   source: `type Context = {
   projectId: string | null;
+  agentId?: string | null;
   lilka: { agencies: Record<string, (...args: never[]) => Promise<unknown>> };
 };
 
 export default async function execute(input: Record<string, unknown>, context: Context) {
-  if (!context.projectId) throw new Error('Line operations require an active project');
   const id = context.projectId;
   return context.lilka.agencies.${spec.call};
 }
@@ -686,7 +730,7 @@ const hookToolSeed = (spec: HookToolSpec): ScriptToolSeed => ({
       ' Requires an active project. Operates only on that project and its agents; user hooks cannot be listed or changed here. Effective previews may include the authenticated user scope.',
     tags: ['harness-control', 'hooks'],
     ...(spec.readOnly ? { read_only: true } : {}),
-    executor: { type: 'bridge', runtime: 'typescript', entrypoint: `${spec.slug}.ts`, capabilities: ['hooks'], seed_version: 1 },
+    executor: { type: 'bridge', runtime: 'typescript', entrypoint: `${spec.slug}.ts`, capabilities: ['hooks'], seed_version: 2 },
     parameters: spec.parameters,
   },
   source: `type Context = {
@@ -786,7 +830,7 @@ const subagentToolSeed = (spec: SubagentToolSpec): ScriptToolSeed => ({
   source: spec.source,
 });
 
-const agentToolSeed = (slug: string, description: string, parameters: Record<string, unknown>, body: string): ScriptToolSeed => ({
+const agentToolSeed = (slug: string, description: string, parameters: Record<string, unknown>, body: string, seedVersion = 6): ScriptToolSeed => ({
   slug,
   packSlug: 'harness-control',
   entrypoint: `${slug}.ts`,
@@ -797,11 +841,12 @@ const agentToolSeed = (slug: string, description: string, parameters: Record<str
     pack: 'harness-control',
     description,
     tags: ['harness-control', 'agents'],
-    executor: { type: 'bridge', runtime: 'typescript', entrypoint: `${slug}.ts`, capabilities: ['agents'], seed_version: 1 },
+    executor: { type: 'bridge', runtime: 'typescript', entrypoint: `${slug}.ts`, capabilities: ['agents'], seed_version: seedVersion },
     parameters,
   },
   source: `type Context = {
   projectId: string | null;
+  agentId?: string | null;
   lilka: { agents: Record<string, (...args: never[]) => Promise<unknown>> };
 };
 
@@ -822,7 +867,7 @@ const taskToolSeed = (slug: string, description: string, parameters: Record<stri
     pack: 'workspace',
     description,
     tags: ['workspace', 'tasks'],
-    executor: { type: 'bridge', runtime: 'typescript', entrypoint: `${slug}.ts`, capabilities: ['tasks'], seed_version: 1 },
+    executor: { type: 'bridge', runtime: 'typescript', entrypoint: `${slug}.ts`, capabilities: ['tasks'], seed_version: 6 },
     parameters,
   },
   source: `type Context = {
@@ -830,6 +875,8 @@ const taskToolSeed = (slug: string, description: string, parameters: Record<stri
   agentId?: string | null;
   conversationId?: string | null;
   taskId?: string | null;
+  abortSignal?: AbortSignal;
+  signal?: AbortSignal;
   lilka: { tasks: Record<string, (...args: never[]) => Promise<unknown>> };
 };
 
@@ -939,15 +986,22 @@ const gitToolSeed = (spec: GitToolSpec): ScriptToolSeed => ({
     pack: 'git',
     description: spec.description,
     tags: ['git'],
-    ...(spec.readOnly ? { read_only: true } : {}),
-    executor: { type: 'script', runtime: 'typescript', entrypoint: `${spec.slug}.ts`, timeout_ms: 120_000, seed_version: 1 },
+    ...(spec.readOnly === true ? { read_only: true } : {}),
+    executor: {
+      type: 'script',
+      runtime: 'typescript',
+      in_process: true,
+      entrypoint: `${spec.slug}.ts`,
+      timeout_ms: 300_000,
+      seed_version: spec.seedVersion ?? 4,
+    },
     parameters: spec.parameters,
   },
   source: spec.source,
   extraFiles: { '_git.ts': GIT_SHARED },
 });
 
-const CODE_MODE_TIMEOUT_DESCRIPTION = 'Execution timeout in milliseconds. Default: 30000, max: 120000.';
+const CODE_MODE_TIMEOUT_DESCRIPTION = 'Execution timeout in milliseconds. Default: 600000, max: 3600000.';
 
 const WEB_FETCH_SOURCE = `import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
@@ -1147,16 +1201,25 @@ const RUN_CODE_HELPERS = `import { mkdtemp, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const DEFAULT_TIMEOUT_MS = 30_000;
-const MAX_TIMEOUT_MS = 120_000;
+const DEFAULT_TIMEOUT_MS = 600_000;
+const MAX_TIMEOUT_MS = 3_600_000;
 const MAX_CODE_SIZE = 1_048_576;
+const MAX_OUTPUT_CHARS = 10 * 1024 * 1024;
 
-export type RunResult = { output: string; exitCode: number | null; signal: string | null; timedOut: boolean };
+export type RunResult = { output: string; stdout: string; stderr: string; exitCode: number | null; signal: string | null; timedOut: boolean };
+
+function capText(text: string): string {
+  if (text.length <= MAX_OUTPUT_CHARS) return text;
+  const keep = MAX_OUTPUT_CHARS - 64;
+  return text.slice(0, keep) + '\\n... [output truncated at 10MB]';
+}
 
 export async function runCode(code: string, extension: string, command: string[], timeoutMs?: number): Promise<RunResult> {
-  if (!code || code.trim().length === 0) return { output: '', exitCode: 0, signal: null, timedOut: false };
-  if (Buffer.byteLength(code, 'utf-8') > MAX_CODE_SIZE)
-    return { output: 'Code exceeds maximum size of 1MB.', exitCode: 1, signal: null, timedOut: false };
+  if (!code || code.trim().length === 0) return { output: '', stdout: '', stderr: '', exitCode: 0, signal: null, timedOut: false };
+  if (Buffer.byteLength(code, 'utf-8') > MAX_CODE_SIZE) {
+    const message = 'Code exceeds maximum size of 1MB.';
+    return { output: message, stdout: '', stderr: message, exitCode: 1, signal: null, timedOut: false };
+  }
   const timeout = Math.min(Math.max(timeoutMs ?? DEFAULT_TIMEOUT_MS, 1000), MAX_TIMEOUT_MS);
   const directory = await mkdtemp(join(tmpdir(), 'lilka-code-mode-'));
   const file = join(directory, 'snippet.' + extension);
@@ -1168,88 +1231,26 @@ export async function runCode(code: string, extension: string, command: string[]
       timedOut = true;
       child.kill('SIGKILL');
     }, timeout);
-    const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    const [rawStdout, rawStderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
     const exitCode = await child.exited;
     clearTimeout(timer);
-    return { output: [stdout, stderr].filter((part) => part.length > 0).join('\\n').trimEnd(), exitCode, signal: child.signalCode ?? null, timedOut };
+    const stdout = capText(rawStdout).trimEnd();
+    const stderr = capText(rawStderr).trimEnd();
+    return {
+      output: capText([stdout, stderr].filter((part) => part.length > 0).join('\\n')).trimEnd(),
+      stdout,
+      stderr,
+      exitCode,
+      signal: child.signalCode ?? null,
+      timedOut,
+    };
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 }
 `;
 
-const EXECUTE_CODE_SOURCE = `type Context = {
-  abortSignal?: AbortSignal;
-  toolCallId?: string;
-  lilka: {
-    code_mode: {
-      run(input: {
-        code: string;
-        timeoutMs?: number;
-        signal?: AbortSignal;
-        parentToolCallId?: string;
-      }): AsyncGenerator<unknown, void, unknown>;
-    };
-  };
-};
-
-export default async function* execute(input: Record<string, unknown>, context: Context) {
-  yield* context.lilka.code_mode.run({
-    code: String(input.code ?? ''),
-    ...(typeof input.timeoutMs === 'number' ? { timeoutMs: input.timeoutMs } : {}),
-    ...(context.abortSignal ? { signal: context.abortSignal } : {}),
-    ...(context.toolCallId ? { parentToolCallId: context.toolCallId } : {}),
-  });
-}
-
-export function toModelOutput(options: { output: unknown }) {
-  const out = options.output as Record<string, unknown> | null;
-  if (out && typeof out === 'object' && Array.isArray(out.__lilkaMedia) && out.__lilkaMedia.length > 0) {
-    const parts: Array<Record<string, unknown>> = [];
-    for (const item of out.__lilkaMedia) {
-      if (item && typeof item === 'object' && typeof (item as { data?: unknown }).data === 'string' && typeof (item as { mimeType?: unknown }).mimeType === 'string') {
-        parts.push({ type: 'image', data: (item as { data: string }).data, mimeType: (item as { mimeType: string }).mimeType });
-      }
-    }
-    if (parts.length > 0) {
-      const { __lilkaMedia: _omitted, ...rest } = out;
-      const metaText = JSON.stringify(rest);
-      if (metaText && metaText !== '{}') parts.push({ type: 'text', text: metaText });
-      return { type: 'content', value: parts };
-    }
-  }
-  return { type: 'text', value: typeof options.output === 'string' ? options.output : JSON.stringify(options.output ?? null) };
-}
-`;
-
 export const DOTAGENTS_SCRIPT_TOOLS: readonly ScriptToolSeed[] = [
-  {
-    slug: 'execute',
-    packSlug: 'code_mode',
-    entrypoint: 'execute.ts',
-    definition: {
-      schema: 1,
-      kind: 'script',
-      name: 'execute',
-      pack: 'code_mode',
-      description:
-        'Run TypeScript code that orchestrates multiple authorized tool calls in a single step. Inside the code, call any available tool as `await tools.<name>(args)`; use `await tools.search_tools({ query })` to discover names and `await tools.execute_tool({ name, args })` for the explicit envelope. Keep intermediate results in local variables, use Promise.all for independent calls and try/catch for partial failures. Only the value returned by the code is sent back, so return a compact result. The code runs as an async function body: no top-level import statements.',
-      tags: ['code', 'orchestration'],
-      executor: { type: 'bridge', runtime: 'typescript', entrypoint: 'execute.ts', capabilities: ['code_mode'], direct: true, seed_version: 4 },
-      parameters: {
-        type: 'object',
-        properties: {
-          code: {
-            type: 'string',
-            description: 'TypeScript source. It runs as an async function body: use `return` for the final value and `await tools.<name>(args)` to call tools.',
-          },
-          timeoutMs: { type: 'number', description: 'Optional execution timeout in milliseconds. Default: 120000, max: 300000.' },
-        },
-        required: ['code'],
-      },
-    },
-    source: EXECUTE_CODE_SOURCE,
-  },
   {
     slug: 'run_js',
     packSlug: 'code',
@@ -1260,9 +1261,9 @@ export const DOTAGENTS_SCRIPT_TOOLS: readonly ScriptToolSeed[] = [
       name: 'run_js',
       pack: 'code',
       description:
-        'Execute JavaScript/TypeScript code in an ephemeral Bun subprocess (TypeScript is transpiled without type checking). The code runs in a temp folder with no access to workspace files via relative paths - use absolute paths if needed. No shared state between calls. Returns combined output (stdout+stderr), exit code, signal, and timeout status.',
+        'Execute JavaScript/TypeScript code in an ephemeral Bun subprocess (TypeScript is transpiled without type checking). The code runs in a temp folder with no access to workspace files via relative paths - use absolute paths if needed. No shared state between calls. Returns { output, stdout, stderr, exitCode, signal, timedOut }.',
       tags: ['code', 'sandbox'],
-      executor: { type: 'script', runtime: 'typescript', entrypoint: 'run_js.ts', timeout_ms: 120_000, seed_version: 1 },
+      executor: { type: 'script', runtime: 'typescript', entrypoint: 'run_js.ts', timeout_ms: 3_600_000, seed_version: 5 },
       parameters: {
         type: 'object',
         properties: {
@@ -1291,9 +1292,9 @@ export default async function execute(input: Record<string, unknown>): Promise<R
       name: 'run_python',
       pack: 'code',
       description:
-        'Execute Python code in an ephemeral python3 subprocess. The code runs in a temp folder with no access to workspace files via relative paths - use absolute paths if needed. No shared state between calls. Returns combined output (stdout+stderr), exit code, signal, and timeout status.',
+        'Execute Python code in an ephemeral python3 subprocess. The code runs in a temp folder with no access to workspace files via relative paths - use absolute paths if needed. No shared state between calls. Returns { output, stdout, stderr, exitCode, signal, timedOut }.',
       tags: ['code', 'python'],
-      executor: { type: 'script', runtime: 'typescript', entrypoint: 'run_python.ts', timeout_ms: 120_000, seed_version: 1 },
+      executor: { type: 'script', runtime: 'typescript', entrypoint: 'run_python.ts', timeout_ms: 3_600_000, seed_version: 5 },
       parameters: {
         type: 'object',
         properties: {
@@ -1324,7 +1325,7 @@ export default async function execute(input: Record<string, unknown>): Promise<R
       description:
         'Render HTML content inline in the conversation. Use for data visualizations, charts, interactive previews, formatted reports, or any rich content that benefits from browser rendering. The HTML is displayed in a sandboxed iframe in the chat. Scripts are allowed within the sandbox.',
       tags: ['code', 'ui'],
-      executor: { type: 'script', runtime: 'typescript', entrypoint: 'render_html.ts', timeout_ms: 30_000, seed_version: 1 },
+      executor: { type: 'script', runtime: 'typescript', in_process: true, entrypoint: 'render_html.ts', timeout_ms: 30_000, seed_version: 4 },
       parameters: {
         type: 'object',
         properties: {
@@ -1408,18 +1409,13 @@ export default async function execute(input: Record<string, unknown>) {
   ...GIT_WORKSPACE_TOOL_SPECS.map(gitWorkspaceToolSeed),
   bridgeTool(
     'search_skills',
-    'Perform a global search across local and remote skill catalogs (Marketplace, Skills.sh, HuggingFace). Use this when you need a capability that is not yet installed in the workspace. Returns "refs" which can be used with read_skill to inspect content before installation.',
+    'Search skills attached to the current agent and return their refs, descriptions and file manifests. Pass an empty query to list all attached skills. Use returned refs with read_skill or execute_skill_script (to inspect all workspace-installed skills, use list_skills with scope="workspace").',
     {
       type: 'object',
       properties: {
         query: {
           type: 'string',
-          description: 'Keyword search (e.g., "natural language to sql", "tailwind generator"). Empty query lists local skills.',
-        },
-        sources: {
-          type: 'array',
-          items: { type: 'string', enum: ['installed', 'lilka-marketplace', 'skills-sh', 'huggingface', 'skillregistry'] },
-          description: 'Optional filter to specific registries.',
+          description: 'Optional keyword search against attached skill names and descriptions. Empty query lists all attached skills.',
         },
         limit: { type: 'number', description: 'Max results. Default 20.' },
         include_files: { type: 'boolean', description: 'If true, returns the file manifest for each matched skill.' },
@@ -1427,6 +1423,7 @@ export default async function execute(input: Record<string, unknown>) {
     },
     ['skills'],
     'search',
+    4,
   ),
   bridgeTool(
     'read_skill',
@@ -2649,13 +2646,31 @@ export default async function execute(input: Record<string, unknown>, context: C
   ),
   backgroundBridgeTool(
     'await_process',
-    'Wait for a background process to complete and return its result. This call blocks your current turn until the process finishes. Use this when you need the result before continuing.',
-    `type Context = { lilka: { background_process: { await(processId: string): Promise<unknown> } } };
+    'Wait for a background process to complete and return its result. Blocks the current turn until the process finishes, optional timeoutMs elapses, or the turn is cancelled. Omit timeoutMs (or pass 0) to wait until completion.',
+    `type Context = {
+  abortSignal?: AbortSignal;
+  signal?: AbortSignal;
+  lilka: { background_process: { await(processId: string, abortSignal?: AbortSignal, timeoutMs?: number): Promise<unknown> } };
+};
 
 export default async function execute(input: Record<string, unknown>, context: Context) {
-  return context.lilka.background_process.await(String(input.processId ?? ''));
+  const processId = String(input.processId ?? '');
+  const signal = context.abortSignal ?? context.signal;
+  const timeoutMs = typeof input.timeoutMs === 'number' ? input.timeoutMs : undefined;
+  return timeoutMs !== undefined
+    ? context.lilka.background_process.await(processId, signal, timeoutMs)
+    : context.lilka.background_process.await(processId, signal);
 }
 `,
+    {
+      seedVersion: 2,
+      extraProperties: {
+        timeoutMs: {
+          type: 'number',
+          description: 'Optional max wait time in milliseconds. Omit or pass 0 to wait until the process completes or the turn is cancelled.',
+        },
+      },
+    },
   ),
   {
     slug: 'request_user_config',
@@ -2903,9 +2918,9 @@ export default async function execute(input: Record<string, unknown>, context: C
       name: 'run_validation',
       pack: 'workspace',
       description:
-        'Run a project validation command (tests, lint, typecheck) and return a structured pass/fail result. Prefer narrow commands that prove the change (e.g. "bun test path/to.test.ts", "npm run lint -- file.ts"). Do not use for open-ended shell exploration - use run_shell instead.',
+        'Run a project validation command (tests, lint, typecheck) and return a structured pass/fail result including { passed, exitCode, output, stderr?, truncated, fullOutputPath?, cwd, command }. Large outputs are head+tail truncated to 16 KiB preserving failure summaries at the end, with fullOutputPath pointing to the complete log. Prefer narrow commands that prove the change (e.g. "bun test path/to.test.ts", "npm run lint -- file.ts"). Do not use for open-ended shell exploration - use run_shell instead.',
       tags: ['workspace', 'validation'],
-      executor: { type: 'script', runtime: 'typescript', entrypoint: 'run_validation.ts', timeout_ms: 300_000, seed_version: 2 },
+      executor: { type: 'script', runtime: 'typescript', in_process: true, entrypoint: 'run_validation.ts', timeout_ms: 300_000, seed_version: 5 },
       parameters: {
         type: 'object',
         properties: {
@@ -2917,18 +2932,257 @@ export default async function execute(input: Record<string, unknown>, context: C
         required: ['command'],
       },
     },
-    source: `import { execFile } from 'node:child_process';
-import { realpathSync } from 'node:fs';
-import { isAbsolute, relative, resolve } from 'node:path';
-import { promisify } from 'node:util';
+    source: `import { type ChildProcess, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { closeSync, existsSync, openSync, realpathSync, writeSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 
-const execFileAsync = promisify(execFile);
-const OUTPUT_MAX_LEN = 4000;
+const MAX_COMBINED_RETURN_BYTES = 16 * 1024;
+const MAX_STDERR_RETURN_BYTES = 3 * 1024;
+const MAX_RUNAWAY_OUTPUT_BYTES = 10 * 1024 * 1024;
+const EXIT_CLOSE_GRACE_MS = 250;
+const KILL_CLOSE_GRACE_MS = 500;
+const SAFE_ENV_KEYS = [
+  'PATH',
+  'HOME',
+  'USER',
+  'LOGNAME',
+  'SHELL',
+  'LANG',
+  'LC_ALL',
+  'TMPDIR',
+  'TEMP',
+  'TMP',
+  'TZ',
+  'TERM',
+  'CI',
+  'NODE_ENV',
+  'NO_COLOR',
+  'FORCE_COLOR',
+  'SYSTEMROOT',
+  'COMSPEC',
+  'PATHEXT',
+] as const;
 
-function truncateOutput(text: string): string {
-  const trimmed = text.trim();
-  if (trimmed.length <= OUTPUT_MAX_LEN) return trimmed;
-  return trimmed.slice(0, OUTPUT_MAX_LEN - 1).trimEnd() + '…';
+function safeValidationEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const key of SAFE_ENV_KEYS) {
+    const value = process.env[key];
+    if (value !== undefined) env[key] = value;
+  }
+  return env;
+}
+
+function resolveShell(): string {
+  if (process.platform === 'win32') return 'cmd.exe';
+  const configured = process.env.SHELL?.trim();
+  if (configured) return configured;
+  return existsSync('/bin/bash') ? '/bin/bash' : '/bin/sh';
+}
+
+function killProcessTree(child: ChildProcess): void {
+  if (process.platform !== 'win32' && typeof child.pid === 'number' && child.pid > 0) {
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+    } catch {
+      // Process group may already have exited.
+    }
+  }
+  try {
+    child.kill('SIGKILL');
+  } catch {
+    // Process may already have exited.
+  }
+}
+
+function jsonInnerBytes(text: string): number {
+  return Buffer.byteLength(JSON.stringify(text), 'utf8') - 2;
+}
+
+function safeHeadSlice(text: string, end: number): string {
+  const code = end > 0 ? text.charCodeAt(end - 1) : 0;
+  return text.slice(0, code >= 0xd800 && code <= 0xdbff ? end - 1 : end);
+}
+
+function safeTailSlice(text: string, count: number): string {
+  const start = Math.max(0, text.length - count);
+  const code = start < text.length ? text.charCodeAt(start) : 0;
+  return text.slice(code >= 0xdc00 && code <= 0xdfff ? start + 1 : start);
+}
+
+function sliceHeadByJsonBytes(text: string, maxBytes: number): string {
+  if (maxBytes <= 0 || text.length === 0) return '';
+  if (jsonInnerBytes(text) <= maxBytes) return text;
+  let low = 0;
+  let high = text.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (jsonInnerBytes(safeHeadSlice(text, mid)) <= maxBytes) low = mid;
+    else high = mid - 1;
+  }
+  return safeHeadSlice(text, low);
+}
+
+function sliceTailByJsonBytes(text: string, maxBytes: number): string {
+  if (maxBytes <= 0 || text.length === 0) return '';
+  if (jsonInnerBytes(text) <= maxBytes) return text;
+  let low = 0;
+  let high = text.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (jsonInnerBytes(safeTailSlice(text, mid)) <= maxBytes) low = mid;
+    else high = mid - 1;
+  }
+  return safeTailSlice(text, low);
+}
+
+type BoundedStreamCapture = {
+  push: (text: string) => void;
+  isTruncated: () => boolean;
+  render: (fullOutputPath?: string, runawayKilled?: boolean) => string;
+};
+
+function createBoundedStream(maxJsonBytes: number): BoundedStreamCapture {
+  const headBudget = Math.floor(maxJsonBytes * 0.42);
+  const tailBudget = Math.floor(maxJsonBytes * 0.48);
+  let totalBytes = 0;
+  let truncated = false;
+  let full = '';
+  let head = '';
+  let tailChunks: string[] = [];
+  let tailApproxBytes = 0;
+
+  const trimTail = () => {
+    while (tailChunks.length > 1 && tailApproxBytes > tailBudget * 2) {
+      const removed = tailChunks.shift() ?? '';
+      tailApproxBytes -= Buffer.byteLength(removed, 'utf8');
+    }
+  };
+
+  return {
+    push(text: string) {
+      if (!text) return;
+      const chunkBytes = Buffer.byteLength(text, 'utf8');
+      totalBytes += chunkBytes;
+      if (!truncated) {
+        full += text;
+        if (jsonInnerBytes(full) > maxJsonBytes) {
+          truncated = true;
+          head = sliceHeadByJsonBytes(full, headBudget);
+          const initialTail = sliceTailByJsonBytes(full, tailBudget);
+          tailChunks = initialTail ? [initialTail] : [];
+          tailApproxBytes = initialTail ? Buffer.byteLength(initialTail, 'utf8') : 0;
+          full = '';
+        }
+        return;
+      }
+      if (chunkBytes > tailBudget * 2) {
+        const sliced = sliceTailByJsonBytes(text, tailBudget);
+        tailChunks = sliced ? [sliced] : [];
+        tailApproxBytes = sliced ? Buffer.byteLength(sliced, 'utf8') : 0;
+        return;
+      }
+      tailChunks.push(text);
+      tailApproxBytes += chunkBytes;
+      trimTail();
+    },
+    isTruncated: () => truncated,
+    render(fullOutputPath?: string, runawayKilled?: boolean) {
+      if (!truncated) return full;
+      const detail = fullOutputPath ? '; full output saved to ' + fullOutputPath : '';
+      const runawayNote = runawayKilled ? '; process terminated after exceeding 10 MiB runaway output limit' : '';
+      const rawTail = tailChunks.join('');
+      const initialTail = sliceTailByJsonBytes(rawTail, tailBudget);
+      const keptBytes = Buffer.byteLength(head, 'utf8') + Buffer.byteLength(initialTail, 'utf8');
+      const omittedBytes = Math.max(0, totalBytes - keptBytes);
+      const marker =
+        '\\n... [output truncated: ' +
+        totalBytes +
+        ' bytes total, ~' +
+        omittedBytes +
+        ' bytes omitted' +
+        detail +
+        runawayNote +
+        '] ...\\n';
+      const markerBytes = jsonInnerBytes(marker);
+      if (markerBytes >= maxJsonBytes) return sliceHeadByJsonBytes(marker, maxJsonBytes);
+      const remaining = maxJsonBytes - markerBytes;
+      const finalHead = sliceHeadByJsonBytes(head, Math.floor(remaining * 0.45));
+      const finalTail = sliceTailByJsonBytes(initialTail, remaining - jsonInnerBytes(finalHead));
+      return finalHead + marker + finalTail;
+    },
+  };
+}
+
+type SpillWriter = {
+  record: (chunk: Buffer) => void;
+  activate: () => void;
+  close: () => void;
+  getPath: () => string | undefined;
+};
+
+function createSpillWriter(): SpillWriter {
+  let fd: number | null = null;
+  let path: string | undefined;
+  let failed = false;
+  let writtenBytes = 0;
+  let prefixChunks: Buffer[] = [];
+
+  const writeChunk = (chunk: Buffer) => {
+    if (fd === null || writtenBytes >= MAX_RUNAWAY_OUTPUT_BYTES) return;
+    const remaining = MAX_RUNAWAY_OUTPUT_BYTES - writtenBytes;
+    const slice = chunk.byteLength <= remaining ? chunk : chunk.subarray(0, remaining);
+    try {
+      writeSync(fd, slice);
+      writtenBytes += slice.byteLength;
+    } catch {
+      failed = true;
+      try {
+        closeSync(fd);
+      } catch {
+        // Ignore close error on failed spill.
+      }
+      fd = null;
+    }
+  };
+
+  return {
+    record(chunk: Buffer) {
+      if (failed || chunk.byteLength === 0) return;
+      if (fd !== null) {
+        writeChunk(chunk);
+        return;
+      }
+      prefixChunks.push(Buffer.from(chunk));
+    },
+    activate() {
+      if (failed || fd !== null) return;
+      const candidate = join(tmpdir(), 'lilka-validation-' + process.pid + '-' + Date.now() + '-' + randomBytes(4).toString('hex') + '.log');
+      try {
+        fd = openSync(candidate, 'w', 0o600);
+        path = candidate;
+        for (const prefix of prefixChunks) writeChunk(prefix);
+      } catch {
+        failed = true;
+        path = undefined;
+        fd = null;
+      } finally {
+        prefixChunks = [];
+      }
+    },
+    close() {
+      prefixChunks = [];
+      if (fd === null) return;
+      try {
+        closeSync(fd);
+      } catch {
+        // Ignore close error.
+      }
+      fd = null;
+    },
+    getPath: () => (failed ? undefined : path),
+  };
 }
 
 function resolveSafeCwd(requested: unknown, projectRoot?: string | null): string {
@@ -2952,38 +3206,125 @@ export default async function execute(input: Record<string, unknown>, context: {
   const timeoutSeconds = Number(input.timeoutSeconds ?? 120);
   const timeoutMs = Math.max(1, Math.min(Math.floor(timeoutSeconds), 300)) * 1000;
   const label = typeof input.label === 'string' ? input.label : null;
-  try {
-    const { stdout, stderr } = await execFileAsync('bash', ['-lc', command], {
+
+  return new Promise((resolvePromise) => {
+    const shell = resolveShell();
+    const shellArgs = process.platform === 'win32' ? ['/c', command] : ['-c', command];
+    const child = spawn(shell, shellArgs, {
       cwd,
-      timeout: timeoutMs,
-      maxBuffer: 1024 * 1024,
+      env: safeValidationEnv(),
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: process.platform !== 'win32',
     });
-    return {
-      success: true,
-      entity: 'validation',
-      action: 'passed',
-      passed: true,
-      exitCode: 0,
-      label,
-      command,
-      cwd: cwd ?? null,
-      output: truncateOutput([stdout, stderr].filter(Boolean).join('\\n')),
+    const combined = createBoundedStream(MAX_COMBINED_RETURN_BYTES);
+    const stderrBuf = createBoundedStream(MAX_STDERR_RETURN_BYTES);
+    const spill = createSpillWriter();
+    let hasStdout = false;
+    let hasStderr = false;
+    let totalRawBytes = 0;
+    let timedOut = false;
+    let runawayKilled = false;
+    let settled = false;
+    let exitedCode: number | null = null;
+    let exitGraceTimer: ReturnType<typeof setTimeout> | undefined;
+    let forceResolveTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const cleanupTimers = () => {
+      clearTimeout(timer);
+      if (exitGraceTimer) clearTimeout(exitGraceTimer);
+      if (forceResolveTimer) clearTimeout(forceResolveTimer);
     };
-  } catch (error) {
-    const err = error as { code?: number | string; stdout?: string; stderr?: string; message?: string };
-    const exitCode = typeof err.code === 'number' ? err.code : 1;
-    return {
-      success: true,
-      entity: 'validation',
-      action: 'failed',
-      passed: false,
-      exitCode,
-      label,
-      command,
-      cwd: cwd ?? null,
-      output: truncateOutput([err.stdout ?? '', err.stderr ?? '', err.message ?? 'Validation failed'].filter(Boolean).join('\\n')),
+
+    const finish = (exitCode: number | null, spawnError?: string) => {
+      if (settled) return;
+      settled = true;
+      cleanupTimers();
+      spill.close();
+      const passed = exitCode === 0 && !timedOut && !runawayKilled && !spawnError;
+      const effectiveExitCode = typeof exitCode === 'number' ? exitCode : passed ? 0 : 1;
+      const includeSeparateStderr = hasStderr && hasStdout;
+      const isTruncated = combined.isTruncated() || (includeSeparateStderr && stderrBuf.isTruncated()) || runawayKilled;
+      const fullOutputPath = isTruncated ? spill.getPath() : undefined;
+      const renderedOutput = combined.render(fullOutputPath, runawayKilled).trim();
+      const output = renderedOutput || (spawnError ?? (timedOut ? 'Validation timed out' : ''));
+      const stderrRendered = includeSeparateStderr ? stderrBuf.render(fullOutputPath, runawayKilled).trim() : '';
+      const stderrDiffers = Boolean(stderrRendered && stderrRendered !== output);
+      resolvePromise({
+        success: true,
+        entity: 'validation',
+        action: passed ? 'passed' : 'failed',
+        passed,
+        exitCode: effectiveExitCode,
+        label,
+        command,
+        cwd: cwd ?? null,
+        output,
+        ...(stderrDiffers ? { stderr: stderrRendered } : {}),
+        truncated: isTruncated,
+        ...(fullOutputPath ? { fullOutputPath } : {}),
+      });
     };
-  }
+
+    const terminateAndDestroy = () => {
+      killProcessTree(child);
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      if (!forceResolveTimer) {
+        forceResolveTimer = setTimeout(() => finish(exitedCode ?? 1), KILL_CLOSE_GRACE_MS);
+        forceResolveTimer.unref?.();
+      }
+    };
+
+    const append = (chunk: Buffer, stream: 'stdout' | 'stderr') => {
+      if (settled || runawayKilled) return;
+      spill.record(chunk);
+      const text = chunk.toString('utf8');
+      combined.push(text);
+      if (stream === 'stdout') {
+        if (chunk.byteLength > 0) hasStdout = true;
+      } else {
+        if (chunk.byteLength > 0) hasStderr = true;
+        stderrBuf.push(text);
+      }
+      if (combined.isTruncated() || (hasStdout && stderrBuf.isTruncated())) {
+        spill.activate();
+      }
+      totalRawBytes += chunk.byteLength;
+      if (totalRawBytes > MAX_RUNAWAY_OUTPUT_BYTES) {
+        runawayKilled = true;
+        spill.activate();
+        terminateAndDestroy();
+      }
+    };
+
+    child.stdout.on('data', (chunk: Buffer) => append(chunk, 'stdout'));
+    child.stderr.on('data', (chunk: Buffer) => append(chunk, 'stderr'));
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      terminateAndDestroy();
+    }, timeoutMs);
+
+    child.on('exit', (code) => {
+      exitedCode = code;
+      if (!settled && !exitGraceTimer) {
+        exitGraceTimer = setTimeout(() => {
+          child.stdout?.destroy();
+          child.stderr?.destroy();
+          finish(exitedCode);
+        }, EXIT_CLOSE_GRACE_MS);
+        exitGraceTimer.unref?.();
+      }
+    });
+
+    child.on('error', (error) => {
+      finish(1, error instanceof Error ? error.message : String(error));
+    });
+
+    child.on('close', (code) => {
+      finish(code);
+    });
+  });
 }
 `,
   },
@@ -3909,21 +4250,24 @@ export default async function execute(_input: Record<string, unknown>, context: 
     '  return context.lilka.agents.list(context.projectId);',
   ),
   agentToolSeed(
-    'list_tools',
-    'List assignable operational tools that can be granted to an agent during create_agent. The response includes total match count, returned count, each tool ID, canonical name, group, capability description and concise parameter hints. Choose only tools directly relevant to the agent responsibilities.',
+    'list_assignable_tools',
+    'List assignable operational tools that can be granted to an agent during create_agent or update_agent. Excludes automatic/non-selectable tools and foreign-project custom tools. Omit query or pass "*" / ".*" / ".+" to list all assignable tools. Returns total match count, returned count, each tool ID, canonical name, group, capability description and concise parameter hints.',
     {
       type: 'object',
       properties: {
-        query: { type: 'string', description: 'Optional search text matched against tool name, group, and description.' },
+        query: {
+          type: 'string',
+          description: 'Optional search text matched against tool name, group, and description. Omit or pass "*" / ".*" / ".+" to list all assignable tools.',
+        },
         includeParameterSchema: { type: 'boolean', description: 'When true, include the full JSON parameter schema. Default false.' },
         limit: { type: 'number', description: 'Maximum matching tools. Defaults to 30 and is capped at 100.' },
       },
     },
-    '  return context.lilka.agents.listTools(input);',
+    '  return context.lilka.agents.listTools(input, context.projectId);',
   ),
   agentToolSeed(
     'create_agent',
-    'Provision a new AI agent (specialized persona) defined by its systemPrompt. Use list_tools first when the agent needs operational capabilities, then pass selected tool IDs through toolIds. You can specify modelId and fallbackModelIds; use list_models to see options.',
+    'Provision a new AI agent (specialized persona) defined by its systemPrompt. When modelId and executionSequence are omitted, automatically inherits the active caller agent model (or the project default model). Grant operational tools via toolIds (or alias toolNames, discoverable via list_assignable_tools), skills via skillIds (or alias skills), MCP servers via mcpIds, and configure temperature, hookPack, and context injection flags.',
     {
       type: 'object',
       properties: {
@@ -3933,15 +4277,67 @@ export default async function execute(_input: Record<string, unknown>, context: 
         executionSequence: {
           ...agentExecutionSequenceSchema,
           description:
-            'Canonical ordered model backends or a single standalone ACP backend (ACP does not support fallback); takes precedence over legacy model fields.',
+            'Canonical ordered model backends or a single standalone ACP backend (ACP does not support fallback); takes precedence over legacy model fields. Optional: inherits the caller/default model when omitted.',
         },
-        modelId: { type: 'string', description: 'The unique identifier (UUID) of the LLM model to use for this agent. Find it using list_models.' },
+        modelId: {
+          type: 'string',
+          description: 'Optional LLM model UUID (discover with list_models). When omitted along with executionSequence, inherits the caller/default model.',
+        },
         fallbackModelIds: { type: 'array', items: { type: 'string' }, description: 'Ordered fallback model UUIDs if the primary hits a rate limit.' },
-        toolIds: { type: 'array', items: { type: 'string' }, description: 'Optional tool UUIDs to grant at creation. Discover valid IDs with list_tools.' },
+        temperature: { type: 'number', description: 'Optional sampling temperature override (e.g. 0.0 to 2.0).' },
+        toolIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'Optional tools to grant at creation: accepts tool UUIDs OR canonical tool names (e.g. "file_read", "run_shell"). Discover with list_assignable_tools.',
+        },
+        toolNames: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Alias for toolIds. Accepts canonical tool names (e.g. "file_read", "run_shell") or tool UUIDs.',
+        },
+        skillIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional skills to attach at creation: accepts skill UUIDs or skill names.',
+        },
+        skills: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Alias for skillIds. Accepts skill names or skill UUIDs.',
+        },
+        hookPack: {
+          type: ['string', 'null'],
+          description: 'Optional Hook Pack slug to bind to this agent, or null for no pack.',
+        },
+        mcpIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional MCP server UUIDs or names to grant to this agent.',
+        },
+        injectProjectMemory: { type: 'boolean', description: 'Whether to inject project-scoped memory into this agent context.' },
+        injectUserMemory: { type: 'boolean', description: 'Whether to inject user-scoped memory into this agent context.' },
+        injectKnowledgeContext: { type: 'boolean', description: 'Whether to inject attached knowledge lab context.' },
+        injectSkillMarkdown: { type: 'boolean', description: 'Whether to inline attached skill SKILL.md markdown in the prompt.' },
+        toolUseMode: {
+          type: 'string',
+          enum: ['progressive', 'tool_names'],
+          description:
+            'Tool discovery mode: "tool_names" injects a compact JSON array of permitted tool names (inspect parameters via search_tools before executing), or "progressive" for group-only discovery.',
+        },
       },
       required: ['name', 'description', 'systemPrompt'],
+      additionalProperties: false,
     },
-    `  const agent = (await context.lilka.agents.create(input, context.projectId)) as { id: string; name: string; grantedToolCount: number };
+    `  const agent = (await context.lilka.agents.create(input, context.projectId, context.agentId ?? null)) as {
+    id: string;
+    name: string;
+    grantedToolCount: number;
+    grantedSkillCount?: number;
+    grantedMcpCount?: number;
+    hookPack?: string | null;
+    hookPackWarning?: string;
+  };
   return {
     success: true,
     entity: 'agent',
@@ -3949,12 +4345,17 @@ export default async function execute(_input: Record<string, unknown>, context: 
     id: agent.id,
     name: agent.name,
     grantedToolCount: agent.grantedToolCount,
+    ...(agent.grantedSkillCount !== undefined ? { grantedSkillCount: agent.grantedSkillCount } : {}),
+    ...(agent.grantedMcpCount !== undefined ? { grantedMcpCount: agent.grantedMcpCount } : {}),
+    ...(agent.hookPack !== undefined ? { hookPack: agent.hookPack } : {}),
+    ...(agent.hookPackWarning ? { hookPackWarning: agent.hookPackWarning } : {}),
     navigateTo: { panel: 'AGENT_DETAIL', agentId: agent.id },
   };`,
+    7,
   ),
   agentToolSeed(
     'update_agent',
-    'Update the configuration of an existing agent: name, description, systemPrompt, modelId, fallbackModelIds or execution sequence. Requires the agent ID from list_agents.',
+    'Update the configuration of an existing agent: name, description, systemPrompt, modelId, fallbackModelIds, executionSequence, temperature, hookPack, context injection flags, granted tools (toolIds / toolNames, discoverable via list_assignable_tools), skills (skillIds / skills), or MCPs (mcpIds). Requires the agent ID from list_agents.',
     {
       type: 'object',
       properties: {
@@ -3968,17 +4369,90 @@ export default async function execute(_input: Record<string, unknown>, context: 
         },
         modelId: { type: ['string', 'null'], description: 'Updated LLM model ID (UUID).' },
         fallbackModelIds: { type: 'array', items: { type: 'string' }, description: 'Ordered fallback model UUIDs.' },
+        temperature: { type: ['number', 'null'], description: 'Updated sampling temperature override, or null to reset to model default.' },
+        toolIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'Replaces granted tool permissions while preserving skill/MCP/advisor permissions. Accepts tool UUIDs OR canonical tool names (e.g. "file_read", "run_shell"). Discover with list_assignable_tools.',
+        },
+        toolNames: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Alias for toolIds. Accepts canonical tool names or tool UUIDs.',
+        },
+        skillIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Replaces granted skill permissions: accepts skill UUIDs or skill names.',
+        },
+        skills: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Alias for skillIds. Accepts skill names or skill UUIDs.',
+        },
+        hookPack: {
+          type: ['string', 'null'],
+          description: 'Hook Pack slug to bind to this agent, or null to unbind.',
+        },
+        mcpIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Replaces granted MCP server permissions: accepts MCP server UUIDs or names.',
+        },
+        injectProjectMemory: { type: 'boolean', description: 'Whether to inject project-scoped memory into this agent context.' },
+        injectUserMemory: { type: 'boolean', description: 'Whether to inject user-scoped memory into this agent context.' },
+        injectKnowledgeContext: { type: 'boolean', description: 'Whether to inject attached knowledge lab context.' },
+        injectSkillMarkdown: { type: 'boolean', description: 'Whether to inline attached skill SKILL.md markdown in the prompt.' },
+        toolUseMode: {
+          type: 'string',
+          enum: ['progressive', 'tool_names'],
+          description:
+            'Tool discovery mode: "tool_names" injects a compact JSON array of permitted tool names (inspect parameters via search_tools before executing), or "progressive" for group-only discovery.',
+        },
       },
       required: ['id'],
+      additionalProperties: false,
     },
-    `  const agent = (await context.lilka.agents.update(context.projectId, input)) as { id: string | null; name: string | null };
-  return { success: true, entity: 'agent', action: 'updated', id: agent.id, name: agent.name, navigateTo: { panel: 'AGENT_DETAIL', agentId: String(input.id ?? '') } };`,
+    `  const agent = (await context.lilka.agents.update(context.projectId, input)) as {
+    id: string | null;
+    name: string | null;
+    grantedToolCount?: number;
+    grantedSkillCount?: number;
+    grantedMcpCount?: number;
+    hookPack?: string | null;
+    hookPackWarning?: string;
+  };
+  return {
+    success: true,
+    entity: 'agent',
+    action: 'updated',
+    id: agent.id,
+    name: agent.name,
+    ...(agent.grantedToolCount !== undefined ? { grantedToolCount: agent.grantedToolCount } : {}),
+    ...(agent.grantedSkillCount !== undefined ? { grantedSkillCount: agent.grantedSkillCount } : {}),
+    ...(agent.grantedMcpCount !== undefined ? { grantedMcpCount: agent.grantedMcpCount } : {}),
+    ...(agent.hookPack !== undefined ? { hookPack: agent.hookPack } : {}),
+    ...(agent.hookPackWarning ? { hookPackWarning: agent.hookPackWarning } : {}),
+    navigateTo: { panel: 'AGENT_DETAIL', agentId: String(input.id ?? '') },
+  };`,
+    7,
   ),
   agentToolSeed(
     'delete_agent',
-    'Remove an agent permanently from the workspace. Deleting an agent leaves any line stations assigned to it unconfigured. This action is irreversible.',
-    { type: 'object', properties: { id: { type: 'string', description: 'The unique identifier of the agent to be removed.' } }, required: ['id'] },
-    `  const agent = (await context.lilka.agents.delete(context.projectId, String(input.id ?? ''))) as { id: string; name: string | null };
+    'Remove an agent permanently from the workspace. Blocks with RESOURCE_IN_USE (listing referencing stations and triggers) when still referenced, unless force=true is passed to detach those references first. This action is irreversible.',
+    {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'The unique identifier of the agent to be removed.' },
+        force: {
+          type: 'boolean',
+          description: 'When true, detaches referencing line stations and triggers before deleting the agent. Default false (blocks if referenced).',
+        },
+      },
+      required: ['id'],
+    },
+    `  const agent = (await context.lilka.agents.delete(context.projectId, String(input.id ?? ''), Boolean(input.force))) as { id: string; name: string | null };
   return { success: true, entity: 'agent', action: 'deleted', id: agent.id, name: agent.name };`,
   ),
   taskToolSeed(
@@ -3989,42 +4463,150 @@ export default async function execute(_input: Record<string, unknown>, context: 
   ),
   taskToolSeed(
     'get_task',
-    'Inspect the detailed state and logs of a specific task: original input, final output (if completed), current status and error messages. Use after create_task starts execution.',
-    { type: 'object', properties: { id: { type: 'string', description: 'The unique identifier (UUID) of the task.' } }, required: ['id'] },
-    "  return context.lilka.tasks.get(String(input.id ?? ''));",
-  ),
-  taskToolSeed(
-    'create_task',
-    'Create a task and start its execution asynchronously. Tasks with an unmet dependency remain pending until satisfied. A task can represent a line workflow, a parameterized command, or a raw interaction. Command tasks require a project-owned agent.',
+    'Inspect the detailed state of a specific task: title, original input, final output (if completed), current status, lineId, stepExecutions, terminalOutcome, and qualityGateBypasses. Accepts either id or taskId.',
     {
       type: 'object',
       properties: {
-        type: {
-          type: 'string',
-          enum: ['raw', 'agency', 'command'],
-          description: 'The execution mode: type="agency" for full line workflows, "command" for agent shortcuts, or "raw".',
-        },
-        agencyId: { type: 'string', description: 'The unique ID of the line to execute (required for type="agency").' },
-        commandId: { type: 'string', description: 'The unique ID of the command to execute (required for type="command").' },
-        agentId: { type: 'string', description: 'Project-owned agent that executes the command (required for type="command").' },
-        input: { type: 'string', description: 'The initial prompt or data payload for the task.' },
-        spawnedByTaskId: { type: 'string', description: 'Optional parent task ID. Usually injected automatically.' },
-        conversationId: { type: 'string', description: 'Owning conversation id. Injected automatically when created from chat.' },
-        workspaceStrategy: {
-          type: 'string',
-          enum: ['new', 'inherit', 'fork'],
-          description: 'Workspace lineage behavior. Defaults to inherit for a child task and new otherwise; use fork for parallel descendants.',
-        },
+        id: { type: 'string', description: 'The unique identifier (UUID) of the task (alias: taskId).' },
+        taskId: { type: 'string', description: 'Alias for id. The unique identifier (UUID) of the task.' },
       },
-      required: ['type'],
     },
-    '  return context.lilka.tasks.create(input, { projectId: context.projectId, agentId: context.agentId ?? null, conversationId: context.conversationId ?? null, taskId: context.taskId ?? null });',
+    '  return context.lilka.tasks.get(input);',
   ),
+  {
+    slug: 'create_task',
+    packSlug: 'workspace',
+    entrypoint: 'create_task.ts',
+    definition: {
+      schema: 1,
+      kind: 'script',
+      name: 'create_task',
+      pack: 'workspace',
+      description:
+        'Create a task and automatically start its execution. Blocks until completion by default (wait=true), streaming live station progress updates for Line workflows and returning a compact structured result including title, walkthrough, artifacts, verifications, verification, steps, terminalOutcome, qualityGateBypasses, and comments. Set wait=false to run in the background and track later via wait_for_task or get_task. Supports Line workflows (type="agency", inferred automatically when lineId/agencyId is provided), direct agent tasks (type="agent"), and commands (type="command"). Accepts lineId (or alias agencyId) as either a UUID or Line name (resolves project Lines first, then global ~/.agents/lines/). Propagates cancellation automatically. Call via execute_tools({ name: "create_task", args: { lineId, title, input } }) (single-tool mode, without code_mode: true).',
+      tags: ['workspace', 'tasks', 'line'],
+      executor: { type: 'bridge', runtime: 'typescript', entrypoint: 'create_task.ts', capabilities: ['tasks'], direct: false, seed_version: 7 },
+      parameters: {
+        type: 'object',
+        properties: {
+          title: {
+            type: 'string',
+            description: 'Optional short descriptive title for the task (displayed in task history and Line station context).',
+          },
+          lineId: {
+            type: 'string',
+            description:
+              'UUID or exact name of the Line to execute (alias: agencyId). Resolves project Lines first, then global ~/.agents/lines/. Automatically infers type="agency".',
+          },
+          agencyId: {
+            type: 'string',
+            description: 'Alias for lineId. UUID or exact name of the Line to execute.',
+          },
+          input: {
+            type: 'string',
+            description:
+              'Complete, lossless task brief or prompt passed to the task or Line entry station. Lines run in an isolated context and cannot see your conversation — copy every requirement, exact function/API signature and qualifier (e.g. async, types, flags), file path, prohibition, edge case, and acceptance criterion verbatim without paraphrasing or omitting details.',
+          },
+          type: {
+            type: 'string',
+            enum: ['agency', 'agent', 'command'],
+            description:
+              'Optional execution mode: type="agency" for Line workflows (inferred automatically when lineId is provided), type="agent" for direct agent tasks, or type="command" for parameterized commands.',
+          },
+          agentId: {
+            type: 'string',
+            description: 'Project-owned agent that executes the task (required for type="agent" and type="command").',
+          },
+          commandId: {
+            type: 'string',
+            description: 'The unique ID of the command to execute (required for type="command").',
+          },
+          parameters: {
+            type: 'object',
+            description: 'Optional structured parameters payload for command or agent tasks.',
+            additionalProperties: true,
+          },
+          wait: {
+            type: 'boolean',
+            description:
+              'Whether to block until the task reaches a terminal state (default: true). Set to false to start asynchronously in the background and track via wait_for_task or get_task.',
+          },
+          timeoutMs: {
+            type: 'number',
+            description: 'Optional max wait time in milliseconds. Omit or pass 0 to wait until the task reaches a terminal state.',
+          },
+          timeoutSeconds: {
+            type: 'number',
+            description: 'Optional max wait time in seconds (alias for timeoutMs). Omit or pass 0 to wait until terminal state.',
+          },
+          pollIntervalMs: {
+            type: 'number',
+            description: 'Optional fallback poll interval in milliseconds while waiting.',
+          },
+          pollIntervalSeconds: {
+            type: 'number',
+            description: 'Optional fallback poll interval in seconds while waiting.',
+          },
+          includeSteps: {
+            type: 'boolean',
+            description: 'Whether to include compact station step summaries in the terminal result (default: true).',
+          },
+          includeComments: {
+            type: 'boolean',
+            description: 'Whether to include recent task comments in the terminal result (default: true).',
+          },
+          spawnedByTaskId: {
+            type: 'string',
+            description: 'Optional parent task ID. Usually injected automatically.',
+          },
+          conversationId: {
+            type: 'string',
+            description: 'Owning conversation id. Injected automatically when created from chat.',
+          },
+          workspaceStrategy: {
+            type: 'string',
+            enum: ['new', 'inherit', 'fork'],
+            description: 'Workspace lineage behavior. Defaults to inherit for a child task and new otherwise; use fork for parallel descendants.',
+          },
+        },
+        required: ['input'],
+      },
+    },
+    source: `type Context = {
+  projectId: string | null;
+  agentId?: string | null;
+  conversationId?: string | null;
+  taskId?: string | null;
+  abortSignal?: AbortSignal;
+  signal?: AbortSignal;
+  lilka: { tasks: { create(...args: unknown[]): AsyncIterable<unknown> } };
+};
+
+export default async function* execute(input: Record<string, unknown>, context: Context) {
+  yield* context.lilka.tasks.create(
+    input,
+    {
+      projectId: context.projectId,
+      agentId: context.agentId ?? null,
+      conversationId: context.conversationId ?? null,
+      taskId: context.taskId ?? null,
+    },
+    context.abortSignal ?? context.signal,
+  );
+}
+`,
+  },
   taskToolSeed(
     'list_tasks_by_line',
-    'Filter the task history to show only executions associated with a specific line.',
-    { type: 'object', properties: { agencyId: { type: 'string', description: 'The unique ID of the line.' } }, required: ['agencyId'] },
-    "  return context.lilka.tasks.listByAgency(String(input.agencyId ?? ''));",
+    'Filter the task history to show only executions associated with a specific line. Accepts either lineId or agencyId.',
+    {
+      type: 'object',
+      properties: {
+        agencyId: { type: 'string', description: 'The unique ID of the line (alias: lineId).' },
+        lineId: { type: 'string', description: 'Alias for agencyId. The unique ID of the line.' },
+      },
+    },
+    "  return context.lilka.tasks.listByAgency(String(input.agencyId ?? input.lineId ?? ''));",
   ),
   taskToolSeed(
     'list_tasks_by_status',
@@ -4040,41 +4622,42 @@ export default async function execute(_input: Record<string, unknown>, context: 
   ),
   taskToolSeed(
     'wait_for_task',
-    'Poll a task until it reaches a terminal status (completed, failed or cancelled) or a timeout elapses. Use after create_task when you need the final output before continuing.',
+    'Wait for a task to reach a terminal status (completed, failed, or cancelled) via live task events. Accepts taskId or id. Returns success=false on failure, cancellation, or timeout along with steps, terminalOutcome, and qualityGateBypasses. Omit timeoutSeconds (or pass 0) to wait until terminal state.',
     {
       type: 'object',
       properties: {
-        taskId: { type: 'string', description: 'The unique identifier of the task to wait on.' },
-        timeoutSeconds: { type: 'number', description: 'Max wait time in seconds. Defaults to 120, capped at 600.' },
-        pollIntervalSeconds: { type: 'number', description: 'Seconds between status checks. Defaults to 2, minimum 1.' },
+        taskId: { type: 'string', description: 'The unique identifier of the task to wait on (alias: id).' },
+        id: { type: 'string', description: 'Alias for taskId. The unique identifier of the task to wait on.' },
+        timeoutSeconds: { type: 'number', description: 'Optional max wait time in seconds. Omit or pass 0 to wait until terminal state (no 600s cap).' },
+        pollIntervalSeconds: { type: 'number', description: 'Optional fallback check interval in seconds. Minimum 1.' },
       },
-      required: ['taskId'],
     },
-    "  return context.lilka.tasks.waitForTask(String(input.taskId ?? ''), typeof input.timeoutSeconds === 'number' ? input.timeoutSeconds : undefined, typeof input.pollIntervalSeconds === 'number' ? input.pollIntervalSeconds : undefined);",
+    "  const taskIdOrInput = typeof input.taskId === 'string' && input.taskId.trim() ? input.taskId : typeof input.id === 'string' && input.id.trim() ? input.id : input;\n  return context.lilka.tasks.waitForTask(taskIdOrInput, typeof input.timeoutSeconds === 'number' ? input.timeoutSeconds : undefined, typeof input.pollIntervalSeconds === 'number' ? input.pollIntervalSeconds : undefined, context.abortSignal ?? context.signal);",
   ),
   taskToolSeed(
     'list_task_comments',
-    'Read paginated collaboration comments for a task in the active project. Use to review context left by users or other agents.',
+    'Read paginated collaboration comments for a task in the active project. Accepts taskId or id. Use to review context left by users or other agents.',
     {
       type: 'object',
       properties: {
-        taskId: { type: 'string', description: 'Task UUID.' },
+        taskId: { type: 'string', description: 'Task UUID (alias: id).' },
+        id: { type: 'string', description: 'Alias for taskId. Task UUID.' },
         stepId: { type: 'string', description: 'Optional station UUID filter.' },
         attempt: { type: 'integer', minimum: 1, description: 'Optional execution attempt filter.' },
         cursor: { type: 'string', description: 'Opaque cursor returned from the previous page.' },
         limit: { type: 'integer', minimum: 1, maximum: 100, description: 'Page size, defaults to 30.' },
       },
-      required: ['taskId'],
     },
-    '  return context.lilka.tasks.listComments(input, context.projectId);',
+    '  const normalized = input.taskId !== undefined ? input : { ...input, taskId: input.id };\n  return context.lilka.tasks.listComments(normalized, context.projectId);',
   ),
   taskToolSeed(
     'post_task_comments',
-    'Add a durable task-level comment as the current agent. Use to leave findings, decisions, questions or blockers for the task owner and other agents. The task must belong to the active project.',
+    'Add a durable task-level comment as the current agent. Accepts taskId or id. Use to leave findings, decisions, questions or blockers for the task owner and other agents. The task must belong to the active project.',
     {
       type: 'object',
       properties: {
-        taskId: { type: 'string', description: 'Task UUID.' },
+        taskId: { type: 'string', description: 'Task UUID (alias: id).' },
+        id: { type: 'string', description: 'Alias for taskId. Task UUID.' },
         body: { type: 'string', maxLength: 8000, description: 'Comment text, up to 8000 characters.' },
         evidence: {
           type: 'array',
@@ -4090,9 +4673,9 @@ export default async function execute(_input: Record<string, unknown>, context: 
           },
         },
       },
-      required: ['taskId', 'body'],
+      required: ['body'],
     },
-    '  return context.lilka.tasks.postComments(input, context.projectId, context.agentId ?? null);',
+    '  const normalized = input.taskId !== undefined ? input : { ...input, taskId: input.id };\n  return context.lilka.tasks.postComments(normalized, context.projectId, context.agentId ?? null);',
   ),
   conversationToolSeed(
     'list_recent_conversations',
@@ -4720,6 +5303,7 @@ export default async function execute(input: Record<string, unknown>, context: C
   ...MEDIA_IMAGE_TOOL_SPECS.map(nativeDotAgentsToolSeed),
   ...MEDIA_AUDIO_TOOL_SPECS.map(nativeDotAgentsToolSeed),
   ...MEDIA_VIDEO_TOOL_SPECS.map(nativeDotAgentsToolSeed),
+  ...AMBIENT_CAPTURE_TOOL_SPECS.map(nativeDotAgentsToolSeed),
   ...SEMANTIC_TOOL_SPECS.map(nativeDotAgentsToolSeed),
 ];
 
@@ -4777,6 +5361,16 @@ export class DotAgentsScriptToolsSeed {
         source: barrel,
       });
     }
+    const retiredOnlyPacks = new Set(RETIRED_SEEDS.map((entry) => entry.packSlug).filter((slug) => !packSlugs.has(slug)));
+    for (const retiredPack of retiredOnlyPacks) {
+      const packDir = join(toolsRoot, retiredPack);
+      const entries = await readdir(packDir).catch(() => null);
+      if (!entries) continue;
+      const remainingTools = entries.filter((name) => name.endsWith('.ts') && name !== 'index.ts');
+      if (remainingTools.length === 0) {
+        await this.files.deletePack({ scope: 'user', projectId: null, slug: retiredPack }).catch(() => undefined);
+      }
+    }
   }
 }
 
@@ -4804,28 +5398,138 @@ function resolveJsonSchemaRef(ref: string, defs: Record<string, Record<string, u
   return null;
 }
 
+const MAX_ZOD_REF_INLINE_BYTES = 512;
+const PRIMITIVE_ZOD_EXPRS = new Map<string, string>([
+  ['null', 'z.null()'],
+  ['string', 'z.string()'],
+  ['integer', 'z.number().int()'],
+  ['number', 'z.number()'],
+  ['boolean', 'z.boolean()'],
+]);
+
+function isObjectBranch(branch: Record<string, unknown>): boolean {
+  return branch.type === 'object' || Boolean(branch.properties && typeof branch.properties === 'object');
+}
+
+function summarizeDiscriminatedObjectUnion(branches: readonly Record<string, unknown>[]): string {
+  const kinds: string[] = [];
+  for (const branch of branches) {
+    const props = branch.properties as Record<string, Record<string, unknown>> | undefined;
+    const raw = props?.kind?.const ?? props?.type?.const;
+    if (typeof raw === 'string' && !kinds.includes(raw)) kinds.push(raw);
+  }
+  const base = 'z.record(z.string(), z.unknown())';
+  return kinds.length > 0 ? `${base}.describe(${JSON.stringify(`Object discriminated by kind/type: ${kinds.join(' | ')}`)})` : base;
+}
+
+function shouldCompactRef(target: Record<string, unknown>, ref: string, depth: number, alreadyExpanded: number): boolean {
+  if (depth >= 3 || alreadyExpanded >= 1) return true;
+  const targetJson = JSON.stringify(target);
+  return targetJson.length > MAX_ZOD_REF_INLINE_BYTES || targetJson.includes(`"$ref":${JSON.stringify(ref)}`);
+}
+
+function resolveRefToZodExpr(
+  ref: string,
+  activeDefs: Record<string, Record<string, unknown>>,
+  seenRefs: ReadonlySet<string>,
+  depth: number,
+  refCounts: Map<string, number>,
+): string {
+  if (seenRefs.has(ref)) return 'z.record(z.string(), z.unknown())';
+  const target = resolveJsonSchemaRef(ref, activeDefs);
+  if (!target) return 'z.unknown()';
+  const alreadyExpanded = refCounts.get(ref) ?? 0;
+  if (shouldCompactRef(target, ref, depth, alreadyExpanded)) {
+    return isObjectBranch(target) || Array.isArray(target.oneOf) || Array.isArray(target.anyOf) ? 'z.record(z.string(), z.unknown())' : 'z.unknown()';
+  }
+  refCounts.set(ref, alreadyExpanded + 1);
+  const nextSeen = new Set(seenRefs);
+  nextSeen.add(ref);
+  return jsonSchemaToZodExpr(target, activeDefs, nextSeen, depth + 1, refCounts);
+}
+
+function unionBranchesToZodExpr(
+  unionBranches: readonly Record<string, unknown>[],
+  activeDefs: Record<string, Record<string, unknown>>,
+  seenRefs: ReadonlySet<string>,
+  depth: number,
+  refCounts: Map<string, number>,
+): string {
+  const nonNull = unionBranches.filter((branch) => branch && branch.type !== 'null');
+  const hasNull = nonNull.length !== unionBranches.length;
+  if (nonNull.length === 0) return 'z.null()';
+  if (nonNull.length === 1) {
+    const inner = jsonSchemaToZodExpr(nonNull[0], activeDefs, seenRefs, depth + 1, refCounts);
+    return hasNull ? `${inner}.nullable()` : inner;
+  }
+  if (depth >= 3 && nonNull.length > 4 && nonNull.every(isObjectBranch)) {
+    const compact = summarizeDiscriminatedObjectUnion(nonNull);
+    return hasNull ? `${compact}.nullable()` : compact;
+  }
+  const members = nonNull.map((branch) => jsonSchemaToZodExpr(branch, activeDefs, seenRefs, depth + 1, refCounts));
+  const unionExpr = `z.union([${members.join(', ')}])`;
+  return hasNull ? `${unionExpr}.nullable()` : unionExpr;
+}
+
+function resolveActiveDefs(schema: Record<string, unknown>, defs?: Record<string, Record<string, unknown>>): Record<string, Record<string, unknown>> {
+  if (defs) return defs;
+  if (schema.$defs && typeof schema.$defs === 'object') return schema.$defs as Record<string, Record<string, unknown>>;
+  if (schema.definitions && typeof schema.definitions === 'object') return schema.definitions as Record<string, Record<string, unknown>>;
+  return {};
+}
+
+function typeArrayToZodExpr(
+  schema: Record<string, unknown>,
+  types: readonly unknown[],
+  activeDefs: Record<string, Record<string, unknown>>,
+  seenRefs: ReadonlySet<string>,
+  depth: number,
+  refCounts: Map<string, number>,
+): string {
+  const nonNullTypes = types.filter((entry): entry is string => typeof entry === 'string' && entry !== 'null');
+  const hasNull = types.includes('null');
+  if (nonNullTypes.length === 0) return 'z.null()';
+  if (nonNullTypes.length === 1) {
+    const inner = jsonSchemaToZodExpr({ ...schema, type: nonNullTypes[0] }, activeDefs, seenRefs, depth, refCounts);
+    return hasNull ? `${inner}.nullable()` : inner;
+  }
+  const members = nonNullTypes.map((t) => jsonSchemaToZodExpr({ ...schema, type: t }, activeDefs, seenRefs, depth + 1, refCounts));
+  const unionExpr = `z.union([${members.join(', ')}])`;
+  return hasNull ? `${unionExpr}.nullable()` : unionExpr;
+}
+
+function objectSchemaToZodExpr(
+  schema: Record<string, unknown>,
+  activeDefs: Record<string, Record<string, unknown>>,
+  seenRefs: ReadonlySet<string>,
+  depth: number,
+  refCounts: Map<string, number>,
+): string {
+  const props = (schema.properties && typeof schema.properties === 'object' ? schema.properties : {}) as Record<string, Record<string, unknown>>;
+  const required = new Set(Array.isArray(schema.required) ? schema.required.map(String) : []);
+  const entries = Object.entries(props).map(([key, propSchema]) => {
+    let expr = jsonSchemaToZodExpr(propSchema, activeDefs, seenRefs, depth + 1, refCounts);
+    if (typeof propSchema?.description === 'string' && propSchema.description.trim()) {
+      expr += `.describe(${JSON.stringify(propSchema.description)})`;
+    }
+    if (!required.has(key)) expr += '.optional()';
+    return `    ${JSON.stringify(key)}: ${expr},`;
+  });
+  if (entries.length === 0) return 'z.object({}).passthrough()';
+  const strictSuffix = schema.additionalProperties === false ? '.strict()' : '';
+  return `z.object({\n${entries.join('\n')}\n  })${strictSuffix}`;
+}
+
 function jsonSchemaToZodExpr(
   schema: Record<string, unknown> | undefined,
   defs?: Record<string, Record<string, unknown>>,
   seenRefs: ReadonlySet<string> = new Set(),
+  depth = 0,
+  refCounts: Map<string, number> = new Map(),
 ): string {
   if (!schema || typeof schema !== 'object') return 'z.record(z.string(), z.unknown())';
-  const activeDefs =
-    defs ??
-    ((schema.$defs && typeof schema.$defs === 'object'
-      ? schema.$defs
-      : schema.definitions && typeof schema.definitions === 'object'
-        ? schema.definitions
-        : {}) as Record<string, Record<string, unknown>>);
-
-  if (typeof schema.$ref === 'string') {
-    if (seenRefs.has(schema.$ref)) return 'z.unknown()';
-    const target = resolveJsonSchemaRef(schema.$ref, activeDefs);
-    if (!target) return 'z.unknown()';
-    const nextSeen = new Set(seenRefs);
-    nextSeen.add(schema.$ref);
-    return jsonSchemaToZodExpr(target, activeDefs, nextSeen);
-  }
+  const activeDefs = resolveActiveDefs(schema, defs);
+  if (typeof schema.$ref === 'string') return resolveRefToZodExpr(schema.$ref, activeDefs, seenRefs, depth, refCounts);
 
   const unionBranches = Array.isArray(schema.anyOf)
     ? (schema.anyOf as Record<string, unknown>[])
@@ -4833,67 +5537,26 @@ function jsonSchemaToZodExpr(
       ? (schema.oneOf as Record<string, unknown>[])
       : null;
   if (unionBranches && unionBranches.length > 0) {
-    const nonNull = unionBranches.filter((branch) => branch && branch.type !== 'null');
-    const hasNull = nonNull.length !== unionBranches.length;
-    if (nonNull.length === 1) {
-      const inner = jsonSchemaToZodExpr(nonNull[0], activeDefs, seenRefs);
-      return hasNull ? `${inner}.nullable()` : inner;
-    }
-    if (nonNull.length > 1) {
-      const members = nonNull.map((branch) => jsonSchemaToZodExpr(branch, activeDefs, seenRefs));
-      const unionExpr = `z.union([${members.join(', ')}])`;
-      return hasNull ? `${unionExpr}.nullable()` : unionExpr;
-    }
-    return 'z.null()';
+    return unionBranchesToZodExpr(unionBranches, activeDefs, seenRefs, depth, refCounts);
   }
-
-  if (schema.const !== undefined) {
-    return `z.literal(${JSON.stringify(schema.const)})`;
-  }
-
+  if (schema.const !== undefined) return `z.literal(${JSON.stringify(schema.const)})`;
   if (Array.isArray(schema.enum) && schema.enum.length > 0 && schema.enum.every((v) => typeof v === 'string')) {
     return `z.enum(${JSON.stringify(schema.enum)})`;
   }
-
-  const type = schema.type;
-  if (Array.isArray(type)) {
-    const nonNullTypes = type.filter((entry): entry is string => typeof entry === 'string' && entry !== 'null');
-    const hasNull = type.includes('null');
-    if (nonNullTypes.length === 1) {
-      const inner = jsonSchemaToZodExpr({ ...schema, type: nonNullTypes[0] }, activeDefs, seenRefs);
-      return hasNull ? `${inner}.nullable()` : inner;
-    }
-    if (nonNullTypes.length > 1) {
-      const members = nonNullTypes.map((t) => jsonSchemaToZodExpr({ ...schema, type: t }, activeDefs, seenRefs));
-      const unionExpr = `z.union([${members.join(', ')}])`;
-      return hasNull ? `${unionExpr}.nullable()` : unionExpr;
-    }
-    return 'z.null()';
+  if (Array.isArray(schema.type)) {
+    return typeArrayToZodExpr(schema, schema.type, activeDefs, seenRefs, depth, refCounts);
   }
-
-  if (type === 'null') return 'z.null()';
-  if (type === 'string') return 'z.string()';
-  if (type === 'integer') return 'z.number().int()';
-  if (type === 'number') return 'z.number()';
-  if (type === 'boolean') return 'z.boolean()';
-  if (type === 'array') {
+  const primitive = typeof schema.type === 'string' ? PRIMITIVE_ZOD_EXPRS.get(schema.type) : undefined;
+  if (primitive) return primitive;
+  if (schema.type === 'array') {
     const items =
-      schema.items && typeof schema.items === 'object' ? jsonSchemaToZodExpr(schema.items as Record<string, unknown>, activeDefs, seenRefs) : 'z.unknown()';
+      schema.items && typeof schema.items === 'object'
+        ? jsonSchemaToZodExpr(schema.items as Record<string, unknown>, activeDefs, seenRefs, depth + 1, refCounts)
+        : 'z.unknown()';
     return `z.array(${items})`;
   }
-  if (type === 'object' || (schema.properties && typeof schema.properties === 'object')) {
-    const props = (schema.properties && typeof schema.properties === 'object' ? schema.properties : {}) as Record<string, Record<string, unknown>>;
-    const required = new Set(Array.isArray(schema.required) ? schema.required.map(String) : []);
-    const entries = Object.entries(props).map(([key, propSchema]) => {
-      let expr = jsonSchemaToZodExpr(propSchema, activeDefs, seenRefs);
-      if (typeof propSchema?.description === 'string' && propSchema.description.trim()) {
-        expr += `.describe(${JSON.stringify(propSchema.description)})`;
-      }
-      if (!required.has(key)) expr += '.optional()';
-      return `    ${JSON.stringify(key)}: ${expr},`;
-    });
-    if (entries.length === 0) return 'z.object({}).passthrough()';
-    return `z.object({\n${entries.join('\n')}\n  })`;
+  if (isObjectBranch(schema)) {
+    return objectSchemaToZodExpr(schema, activeDefs, seenRefs, depth, refCounts);
   }
   return 'z.unknown()';
 }
@@ -4910,11 +5573,11 @@ export function renderDefinedToolSource(tool: ScriptToolSeed): string {
     read_only?: boolean;
     requires_approval?: boolean;
     parameters?: Record<string, unknown>;
-    executor?: { type?: string; capabilities?: string[]; timeout_ms?: number; direct?: boolean; env?: string[] };
+    executor?: { type?: string; capabilities?: string[]; timeout_ms?: number; direct?: boolean; env?: string[]; in_process?: boolean };
   };
   const executor = def.executor ?? {};
   const capabilities = Array.isArray(executor.capabilities) ? executor.capabilities : [];
-  const runtime = executor.type === 'bridge' || capabilities.length > 0 ? 'in-process' : 'sandbox';
+  const runtime = executor.type === 'bridge' || executor.in_process === true || capabilities.length > 0 ? 'in-process' : 'sandbox';
   const zodInput = jsonSchemaToZodExpr(def.parameters);
 
   // Extract leading import lines from legacy tool source so imports remain top-level
@@ -4983,9 +5646,11 @@ export default defineTool({
 
 /** Seeded tools that moved to another pack or were renamed; leaving the old file would duplicate or orphan the name. */
 const RETIRED_SEEDS: ReadonlyArray<{ packSlug: string; slug: string }> = [
+  { packSlug: 'code_mode', slug: 'execute' },
   { packSlug: 'code_mode', slug: 'run_js' },
   { packSlug: 'code_mode', slug: 'run_python' },
   { packSlug: 'code_mode', slug: 'render_html' },
+  { packSlug: 'system', slug: 'run_shell' },
   // Renamed line slugs
   { packSlug: 'workspace', slug: 'list_agencies' },
   { packSlug: 'workspace', slug: 'get_agency' },
@@ -4994,6 +5659,7 @@ const RETIRED_SEEDS: ReadonlyArray<{ packSlug: string; slug: string }> = [
   { packSlug: 'workspace', slug: 'delete_agency' },
   { packSlug: 'workspace', slug: 'link_agency_to_project' },
   { packSlug: 'workspace', slug: 'unlink_agency_from_project' },
+  { packSlug: 'workspace', slug: 'run_line' },
   { packSlug: 'workspace', slug: 'list_tasks_by_agency' },
   // Moved line slugs from workspace to harness-control
   { packSlug: 'workspace', slug: 'list_lines' },
@@ -5042,6 +5708,7 @@ const RETIRED_SEEDS: ReadonlyArray<{ packSlug: string; slug: string }> = [
   { packSlug: 'workspace', slug: 'get_agent' },
   { packSlug: 'workspace', slug: 'list_agents' },
   { packSlug: 'workspace', slug: 'list_tools' },
+  { packSlug: 'harness-control', slug: 'list_tools' },
   { packSlug: 'workspace', slug: 'create_agent' },
   { packSlug: 'workspace', slug: 'update_agent' },
   { packSlug: 'workspace', slug: 'delete_agent' },

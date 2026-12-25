@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { FeatureErrorBoundary } from '@/client/lilka/components/molecules/FeatureErrorBoundary';
 import { ToastProvider } from '@/client/lilka/components/molecules/Toast/ToastProvider';
 import { Stack } from '@/client/lilka/components/ui/layout';
@@ -11,6 +11,8 @@ import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
 import { WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { WorkspacePreferencesProvider } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { LoginPage } from '@/client/lilka/features/account/LoginPage';
+import { DrawingOverlayApp } from '@/client/lilka/features/ambient-capture/DrawingOverlayApp';
+import { FloatingBarApp } from '@/client/lilka/features/ambient-capture/FloatingBarApp';
 import { BackgroundProvider } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
 import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
 import { CommandPaletteProvider, DefaultCommandPaletteCommands } from '@/client/lilka/features/command-palette/CommandPaletteProvider';
@@ -23,6 +25,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { AppStartupRedirect } from '@/client/lilka/layouts/AppShell/AppStartupRedirect';
 import { AutoUpdateNotice } from '@/client/lilka/layouts/AutoUpdateNotice/AutoUpdateNotice';
+import { getElectronAPI } from '@/client/lilka/lib/electron';
 import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 import { routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
 
@@ -151,6 +154,10 @@ function ModeRouteSync() {
 }
 
 export function AppShell() {
+  const location = useLocation();
+  if (location.pathname === '/floating-bar') return <FloatingBarApp />;
+  if (location.pathname === '/drawing-overlay') return <DrawingOverlayApp />;
+
   return (
     <ThemeProvider>
       <WorkspacePreferencesProvider>
@@ -168,6 +175,12 @@ export function AppShell() {
       </WorkspacePreferencesProvider>
     </ThemeProvider>
   );
+}
+
+function AmbientNavigationBridge() {
+  const navigate = useNavigate();
+  useEffect(() => getElectronAPI()?.ambient?.onNavigate((routePath) => navigate(routePath)), [navigate]);
+  return null;
 }
 
 function AppShellRoutes() {
@@ -193,6 +206,7 @@ function AppShellRoutes() {
     <CommandPaletteProvider>
       <ToastProvider>
         <DefaultCommandPaletteCommands />
+        <AmbientNavigationBridge />
         <AppStartupRedirect />
         <ModeRouteSync />
         <RecordingNavigationGuard />

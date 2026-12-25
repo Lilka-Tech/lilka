@@ -563,4 +563,70 @@ describe('ExecutionJournalService', () => {
       await dataSource.destroy();
     }
   });
+
+  it('persists incremental step usage without closing the model call and ignores late updates after close', async () => {
+    const dataSource = await new DataSource({
+      type: 'sqlite',
+      database: ':memory:',
+      entities: [ExecutionTraceEntity, TraceEventEntity, ExecutionModelCallEntity, ResponsePartBatchEntity],
+      synchronize: true,
+    }).initialize();
+    try {
+      const traces = dataSource.getRepository(ExecutionTraceEntity);
+      const events = dataSource.getRepository(TraceEventEntity);
+      const trace = await traces.save(
+        traces.create({
+          projectId: randomUUID(),
+          kind: 'conversation',
+          conversationId: randomUUID(),
+          status: 'running',
+          schemaVersion: 2,
+          lastEventSequence: 0,
+        }),
+      );
+      const redaction = new TraceRedactionService();
+      const traceService = new ExecutionTraceService(
+        createPinoLoggerMock() as never,
+        traces,
+        events,
+        absentRepository as never,
+        absentRepository as never,
+        absentRepository as never,
+        absentRepository as never,
+        redaction,
+        undefined,
+        dataSource,
+      );
+      const journal = new ExecutionJournalService(
+        dataSource.getRepository(ExecutionModelCallEntity),
+        dataSource.getRepository(ResponsePartBatchEntity),
+        traceService,
+        redaction,
+        dataSource,
+      );
+
+      const call = await journal.startModelCall({ executionId: trace.id, idempotencyKey: 'incremental-usage:1' });
+      await journal.markModelCallSent(call.id);
+      await journal.recordStepUsage(call.id, { inputTokens: 1_500, outputTokens: 100, totalTokens: 1_600, firstStepInputTokens: 1_500 });
+
+      const afterStep1 = await journal.getModelCall(call.id);
+      expect(afterStep1.status).toBe('sent');
+      expect(afterStep1.usage).toEqual({ inputTokens: 1_500, outputTokens: 100, totalTokens: 1_600, firstStepInputTokens: 1_500 });
+
+      await journal.recordStepUsage(call.id, { inputTokens: 4_200, outputTokens: 350, totalTokens: 4_550, firstStepInputTokens: 1_500 });
+      const afterStep2 = await journal.getModelCall(call.id);
+      expect(afterStep2.status).toBe('sent');
+      expect(afterStep2.usage).toEqual({ inputTokens: 4_200, outputTokens: 350, totalTokens: 4_550, firstStepInputTokens: 1_500 });
+
+      await journal.closeModelCall(call.id, 'cancelled', {
+        usage: { inputTokens: 4_200, outputTokens: 350, totalTokens: 4_550, firstStepInputTokens: 1_500 },
+      });
+      await journal.recordStepUsage(call.id, { inputTokens: 999_999, outputTokens: 1 });
+      const afterClose = await journal.getModelCall(call.id);
+      expect(afterClose.status).toBe('cancelled');
+      expect(afterClose.usage).toEqual({ inputTokens: 4_200, outputTokens: 350, totalTokens: 4_550, firstStepInputTokens: 1_500 });
+    } finally {
+      await dataSource.destroy();
+    }
+  });
 });

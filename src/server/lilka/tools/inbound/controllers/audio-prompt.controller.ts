@@ -4,7 +4,7 @@ import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { FastifyInstance } from 'fastify';
 import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
@@ -25,12 +25,13 @@ function extensionForMime(mimeType: string): string {
 @Injectable()
 export class AudioPromptController implements OnModuleInit {
   constructor(
-    private readonly httpAdapterHost: HttpAdapterHost,
+    @Optional() @Inject(HttpAdapterHost) private readonly httpAdapterHost: HttpAdapterHost | undefined,
     private readonly transcription: TranscriptionService,
   ) {}
 
   async onModuleInit(): Promise<void> {
-    const fastify = this.httpAdapterHost.httpAdapter.getInstance<FastifyInstance>();
+    const fastify = this.httpAdapterHost?.httpAdapter?.getInstance<FastifyInstance>();
+    if (!fastify) return;
     await mkdir(audioPromptDir, { recursive: true, mode: 0o700 });
     await this.cleanupExpired();
 

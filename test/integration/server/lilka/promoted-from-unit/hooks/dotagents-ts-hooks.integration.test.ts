@@ -452,10 +452,10 @@ export default defineHook({
     const loader = new DotAgentsHookLoaderService(fakeDataSource as never, sdkSync);
 
     const beforeInstall = await loader.listOfficialHookPacks('proj-1');
-    expect(beforeInstall.map((pack) => pack.slug)).toEqual(['claude-code', 'codex']);
+    expect(beforeInstall.map((pack) => pack.slug)).toEqual(['lilka-hooks', 'claude-code', 'codex']);
     expect(beforeInstall.every((pack) => !pack.installedInUser && !pack.installedInProject)).toBe(true);
-    expect(beforeInstall[0]?.hooks.some((h) => h.event === 'context_limit_reached')).toBe(true);
-    expect(beforeInstall[1]?.hooks.some((h) => h.event === 'context_limit_reached')).toBe(true);
+    expect(beforeInstall.find((pack) => pack.slug === 'claude-code')?.hooks.some((h) => h.event === 'context_limit_reached')).toBe(true);
+    expect(beforeInstall.find((pack) => pack.slug === 'codex')?.hooks.some((h) => h.event === 'context_limit_reached')).toBe(true);
 
     // Prepare agent AGENT.md and install Claude Code pack into project bound to this agent
     const agentDir = join(projectWorkspace, '.agents', 'agents', 'coder');

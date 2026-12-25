@@ -25,7 +25,14 @@ export type LilkaExecutionContextInput = {
   activeGitBranch?: string | null;
   nativeCapabilities?: string[];
   toolNames?: string[];
-  toolMode?: 'direct' | 'progressive' | 'none';
+  discoverableToolGroups?: string[];
+  /** Effective permitted tool names available through discovery or direct exposure in this turn. */
+  permittedToolNames?: string[];
+  /** True when executing inside a Line work station where `send_task` is directly exposed. */
+  isLineWorkStation?: boolean;
+  /** True when running under an external ACP provider (defaults to Array.isArray(nativeCapabilities)). */
+  isAcpProvider?: boolean;
+  toolMode?: 'direct' | 'progressive' | 'tool_names' | 'none';
   skillNames?: string[];
   skillMode?: 'direct' | 'progressive' | 'none';
   mcpNames?: string[];
@@ -39,37 +46,170 @@ function uniqueNames(names: string[] = []): string[] {
   return [...new Set(names.map((name) => name.trim()).filter(Boolean))].sort((left, right) => left.localeCompare(right));
 }
 
+function uniqueGroupSlugs(groups: string[] = []): string[] {
+  return [...new Set(groups.map((group) => group.trim()).filter((group) => Boolean(group) && !/\s/.test(group)))].sort((left, right) =>
+    left.localeCompare(right),
+  );
+}
+
+const OUTSIDE_CODE_MODE_ORCHESTRATION_TOOLS = ['create_task', 'wait_for_task', 'spawn_subagent_team', 'spawn_subagent'] as const;
+const PROGRESSIVE_META_TOOL_NAMES = new Set(['list_tools', 'search_tools', 'execute_tools', 'execute_tool']);
+const SCOPED_PERMITTED_TOOLS_MAX = 20;
+
+function partitionOutsideCodeModeTools(directTools: ReadonlySet<string>, permittedTools: ReadonlySet<string>, isLineWorkStation: boolean) {
+  const directOnly = isLineWorkStation && directTools.has('send_task') ? ['send_task'] : [];
+  const viaSingleCall: string[] = [];
+  for (const name of OUTSIDE_CODE_MODE_ORCHESTRATION_TOOLS) {
+    if (!permittedTools.has(name)) continue;
+    (directTools.has(name) ? directOnly : viaSingleCall).push(name);
+  }
+  return { directOnly, viaSingleCall };
+}
+
+function formatOutsideCodeModeHint(directTools: ReadonlySet<string>, permittedTools: ReadonlySet<string>, isLineWorkStation: boolean): string {
+  const { directOnly, viaSingleCall } = partitionOutsideCodeModeTools(directTools, permittedTools, isLineWorkStation);
+  const clauses = [
+    ...(directOnly.length > 0 ? [`call ${directOnly.join('/')} directly (never via execute_tools)`] : []),
+    ...(viaSingleCall.length > 0 ? [`call ${viaSingleCall.join('/')} via single-call execute_tools({ name, args }) outside code_mode`] : []),
+  ];
+  return clauses.length > 0 ? ` (${clauses.join('; ')})` : '';
+}
+
+function shouldAddLineWorkflowAnchor(isLineWorkStation: boolean, permittedTools: ReadonlySet<string>): boolean {
+  return !isLineWorkStation && permittedTools.has('list_lines') && permittedTools.has('create_task');
+}
+
+function formatToolNamesDiscoveryLines(
+  discoverablePermitted: readonly string[],
+  outsideHint: string,
+  isLineWorkStation: boolean,
+  permittedTools: ReadonlySet<string>,
+): string[] {
+  const lines: string[] = [];
+  if (discoverablePermitted.length > 0) {
+    lines.push(
+      `Available tool names (inspect description and parameters via search_tools({ names: [...] }) before calling with execute_tools): ${JSON.stringify(discoverablePermitted)}`,
+    );
+  }
+  const guidanceParts = [
+    'Tool-names discovery is active: before calling any tool whose parameters you have not inspected yet, call search_tools({ names: ["tool_a", "tool_b"], format: "typescript" }) (or list_tools({ group, format: "typescript" })) to read its description and parameters.',
+    `Then run a single tool with execute_tools({ name, args }), or chain multiple await tools.<name>(args) calls in sequence/parallel with execute_tools({ code_mode: true, code })${outsideHint}.`,
+  ];
+  if (shouldAddLineWorkflowAnchor(isLineWorkStation, permittedTools)) {
+    guidanceParts.push(
+      'For any non-trivial or multi-requirement task, call list_lines first and delegate immediately via create_task (e.g. delivery-and-verify) with the complete verbatim requirements instead of editing files directly.',
+    );
+  }
+  lines.push(guidanceParts.join(' '));
+  return lines;
+}
+
+function formatProgressiveDiscoveryLines(input: LilkaExecutionContextInput, directToolList: readonly string[], toolGroups: readonly string[]): string[] {
+  if (input.toolMode !== 'progressive' && input.toolMode !== 'tool_names') return [];
+  const directTools = new Set(directToolList);
+  const uniquePermitted = uniqueNames(input.permittedToolNames);
+  const permittedTools = new Set([...directToolList, ...uniquePermitted]);
+  const discoverablePermitted = uniquePermitted.filter((name) => !directTools.has(name) && !PROGRESSIVE_META_TOOL_NAMES.has(name));
+  const isLineWorkStation = input.isLineWorkStation === true;
+  const outsideHint = formatOutsideCodeModeHint(directTools, permittedTools, isLineWorkStation);
+
+  const lines: string[] = [];
+  if (toolGroups.length > 0) {
+    lines.push(
+      `Discoverable tool groups (pass slug to list_tools({ group }) or group:<slug> to search_tools): ${toolGroups.map((slug) => `group:${slug}`).join(', ')}`,
+    );
+  }
+
+  if (input.toolMode === 'tool_names') {
+    lines.push(...formatToolNamesDiscoveryLines(discoverablePermitted, outsideHint, isLineWorkStation, permittedTools));
+    return lines;
+  }
+
+  if (discoverablePermitted.length > 0 && discoverablePermitted.length <= SCOPED_PERMITTED_TOOLS_MAX) {
+    lines.push(`Permitted tools (execute via execute_tools; inspect signatures with search_tools({ names: [...] })): ${discoverablePermitted.join(', ')}`);
+  }
+
+  const guidanceParts = [
+    'Progressive discovery is active: browse permitted tool groups with list_tools({}) (or list_tools({ group, format: "typescript" }) for group tools) and find tools by keyword, regex, or batch names: [...] with search_tools({ query, format: "typescript" }).',
+    `Run a single tool with execute_tools({ name, args }), or chain multiple await tools.<name>(args) calls in sequence/parallel with execute_tools({ code_mode: true, code })${outsideHint}.`,
+  ];
+  lines.push(guidanceParts.join(' '));
+  return lines;
+}
+
+function formatResourceInventoryLine(label: string, names: string[], mode = 'none'): string {
+  const displayMode = mode === 'progressive' ? 'discovery' : mode === 'tool_names' ? 'tool-names discovery' : mode;
+  const fallback = mode === 'progressive' || mode === 'tool_names' ? 'available through discovery; no resources loaded yet' : 'none';
+  return `${label} (${displayMode}): ${names.length ? names.join(', ') : fallback}`;
+}
+
+function formatProjectScopeLine(project: LilkaExecutionContextInput['project']): string {
+  const projectName = project?.name?.trim();
+  if (!projectName) {
+    return 'No active project is attached. Do not assume access to project-owned resources.';
+  }
+  const projectDescription = project?.description?.trim().slice(0, 240);
+  const descriptionClause = projectDescription ? ` Project description: ${JSON.stringify(projectDescription)}.` : '';
+  return `Active project name (exact): ${JSON.stringify(projectName)}.${descriptionClause} Stay within this project's selected workspace and resources.`;
+}
+
+function formatWorkspaceLine(hasWorkspace: boolean, workspacePath?: string): string {
+  if (!hasWorkspace) return 'Workspace: not available';
+  const detail = workspacePath ? `selected project checkout ${workspacePath}` : 'available within the selected project boundary';
+  return `Workspace: ${detail}`;
+}
+
+function formatInventoryNote(isAcpProvider: boolean): string {
+  if (!isAcpProvider) {
+    return 'Discovery mode means resources can be discovered before use; it does not mean no access.';
+  }
+  return 'This inventory describes Lilka-supplied capabilities. An ACP provider may also supply its own tools independently; report those from the provider tool inventory, never assume they are absent. Discovery mode means resources can be discovered before use; it does not mean no access.';
+}
+
+function formatMemoryScopesLine(hasUserMemory?: boolean, hasProjectMemory?: boolean): string {
+  const userScope = hasUserMemory ? 'attached privately' : 'none';
+  const projectScope = hasProjectMemory ? 'attached for the active project' : 'none';
+  return `Memory scopes: USER=${userScope}; PROJECT=${projectScope}. Keep these scopes separate; project context takes precedence for project work.`;
+}
+
+function formatOptionalMcpDiscoveryLines(mcpMode: LilkaExecutionContextInput['mcpMode'], mcps: readonly string[]): string[] {
+  if (mcpMode !== 'progressive' || mcps.length === 0) return [];
+  return [
+    'MCP tools from these servers are part of the same discovery catalog: browse or search them with list_tools/search_tools and run them with execute_tools.',
+  ];
+}
+
+function formatNativeCapabilitiesLines(nativeCapabilities?: string[]): string[] {
+  if (!nativeCapabilities?.length) return [];
+  return [`ACP client capabilities: ${uniqueNames(nativeCapabilities).join(', ')}`];
+}
+
 /** Builds the same compact, evidence-based product context for internal and ACP execution. */
 export function lilkaExecutionInstructionBlock(input: LilkaExecutionContextInput): InstructionBlock {
-  const project = input.project?.name?.trim();
-  const projectDescription = input.project?.description?.trim().slice(0, 240);
   const tools = uniqueNames(input.toolNames);
+  const toolGroups = uniqueGroupSlugs(input.discoverableToolGroups);
   const skills = uniqueNames(input.skillNames);
   const mcps = uniqueNames(input.mcpNames);
-  const resource = (label: string, names: string[], mode = 'none') =>
-    `${label} (${mode === 'progressive' ? 'discovery' : mode}): ${names.length ? names.join(', ') : mode === 'progressive' ? 'available through discovery; no resources loaded yet' : 'none'}`;
-  const scope = project
-    ? `Active project name (exact): ${JSON.stringify(project)}.${projectDescription ? ` Project description: ${JSON.stringify(projectDescription)}.` : ''} Stay within this project's selected workspace and resources.`
-    : 'No active project is attached. Do not assume access to project-owned resources.';
+  const isAcpProvider = input.isAcpProvider ?? Array.isArray(input.nativeCapabilities);
+  const knowledgeStatus = input.hasKnowledge ? 'retrieved project-scoped context is attached separately' : 'none attached for this request';
 
   return {
     source: 'lilka:execution',
     content: [
       `Lilka execution context (${LILKA_EXECUTION_CONTEXT_VERSION})`,
       `You are ${input.agentName.trim() || 'an agent'} running inside Lilka, a local multi-agent workspace that supplies the context and capabilities listed below.`,
-      scope,
-      `Workspace: ${input.hasWorkspace ? (input.workspacePath ? `selected project checkout ${input.workspacePath}` : 'available within the selected project boundary') : 'not available'}`,
+      formatProjectScopeLine(input.project),
+      formatWorkspaceLine(input.hasWorkspace, input.workspacePath),
       ...(input.activeGitBranch ? [`Active Git branch: ${input.activeGitBranch}`] : []),
-      resource('Tools', tools, input.toolMode),
-      ...(input.nativeCapabilities?.length ? [`ACP client capabilities: ${uniqueNames(input.nativeCapabilities).join(', ')}`] : []),
-      resource('Skills', skills, input.skillMode),
-      resource('MCP servers', mcps, input.mcpMode),
-      ...(input.mcpMode === 'progressive' && mcps.length
-        ? ['MCP tools from these servers are part of the same discovery catalog: find them with search_tools and run them with execute_tool.']
-        : []),
-      `Knowledge: ${input.hasKnowledge ? 'retrieved project-scoped context is attached separately' : 'none attached for this request'}`,
-      `Memory scopes: USER=${input.hasUserMemory ? 'attached privately' : 'none'}; PROJECT=${input.hasProjectMemory ? 'attached for the active project' : 'none'}. Keep these scopes separate; project context takes precedence for project work.`,
-      'This inventory describes Lilka-supplied capabilities. An ACP provider may also supply its own tools independently; report those from the provider tool inventory, never assume they are absent. Discovery mode means resources can be discovered before use; it does not mean no access.',
+      formatResourceInventoryLine('Tools', tools, input.toolMode),
+      ...formatProgressiveDiscoveryLines(input, tools, toolGroups),
+      ...formatNativeCapabilitiesLines(input.nativeCapabilities),
+      formatResourceInventoryLine('Skills', skills, input.skillMode),
+      formatResourceInventoryLine('MCP servers', mcps, input.mcpMode),
+      ...formatOptionalMcpDiscoveryLines(input.mcpMode, mcps),
+      `Knowledge: ${knowledgeStatus}`,
+      formatMemoryScopesLine(input.hasUserMemory, input.hasProjectMemory),
+      formatInventoryNote(isAcpProvider),
       'Use this context silently to perform the user request. Do not describe the environment, project, memory or attachment inventory unless the user asks about it or it is necessary to explain a concrete limitation.',
       'When asked about tools or MCPs, list their actual names and access only. Do not append an inventory of skills, knowledge, memory, project or environment unless those categories were requested.',
     ].join('\n'),
@@ -78,7 +218,12 @@ export function lilkaExecutionInstructionBlock(input: LilkaExecutionContextInput
 
 export function taskMissionInstructionBlock(content: string): InstructionBlock | null {
   const trimmed = content.trim();
-  return trimmed ? { source: 'task', content: `Original task (do not modify):\n${trimmed}` } : null;
+  return trimmed
+    ? {
+        source: 'task',
+        content: `Original task (authoritative ground truth — verify directly against this specification; if any upstream plan or summary conflicts with it, this specification wins):\n${trimmed}`,
+      }
+    : null;
 }
 
 export function knowledgeInstructionBlock(content: string): InstructionBlock | null {

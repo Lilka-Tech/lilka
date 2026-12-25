@@ -1,5 +1,6 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 import type { FileTypeCategory, FileViewPreset } from '@/shared/helpers/file-type-classifier.helper';
+import type { AmbientCaptureConfig } from '@/shared/models/ambient-capture.schema';
 import type { DefaultCapabilityModelsMap } from '@/shared/models/capability-defaults.schema';
 
 @Entity()
@@ -23,8 +24,8 @@ export class UserSettingsEntity {
   @Column({ type: 'varchar', default: 'en' })
   interfaceLanguage!: string;
 
-  @Column({ type: 'float', default: 0.7 })
-  defaultTemperature!: number;
+  @Column({ type: 'float', nullable: true })
+  defaultTemperature?: number | null;
 
   @Column({ type: 'float', nullable: true })
   defaultTopP?: number;
@@ -35,7 +36,7 @@ export class UserSettingsEntity {
   @Column({ type: 'float', nullable: true })
   defaultFrequencyPenalty?: number;
 
-  @Column({ default: 120000 })
+  @Column({ default: 300000 })
   defaultTimeout!: number;
 
   @Column({ type: 'datetime', nullable: true })
@@ -93,6 +94,10 @@ export class UserSettingsEntity {
   /** Global default catalog models per capability (Console › Models › Padrões). */
   @Column({ type: 'simple-json', nullable: true })
   defaultCapabilityModels?: DefaultCapabilityModelsMap | null;
+
+  /** Global macOS ambient capture, hotkeys, cleanup, and passive meeting detection preferences. */
+  @Column({ type: 'simple-json', nullable: true })
+  ambientCaptureConfig?: AmbientCaptureConfig | null;
 
   /** Active file-tree view preset. Drives the type filter applied client-side (AD-009/AD-010). */
   @Column({ type: 'varchar', default: 'finder' })

@@ -43,6 +43,10 @@ export namespace TaskDto {
       attempt: z.number().optional(),
       startedAt: z.string().optional(),
       completedAt: z.string().optional(),
+      observations: z.string().nullable().optional(),
+      artifacts: z.array(z.string()).nullable().optional(),
+      verification: z.string().nullable().optional(),
+      walkthrough: z.string().nullable().optional(),
       validation: StepExecutionValidation.optional(),
     })
     .strict();
@@ -58,6 +62,7 @@ export namespace TaskDto {
       currentPath: z.string().optional(),
       originConversationId: z.string().optional(),
       originAgentId: z.string().optional(),
+      originModelId: z.string().optional(),
       worktree: z
         .object({
           repoPath: z.string(),
@@ -79,6 +84,7 @@ export namespace TaskDto {
     .strict();
   export const CreateInput = z.object({
     type: TaskTypeEnum,
+    title: z.string().nullable().optional(),
     input: z.string().optional(),
     attachments: z
       .array(
@@ -97,7 +103,7 @@ export namespace TaskDto {
     startStepId: z.uuid().optional(),
     dependsOnTaskId: z.uuid().optional(),
     spawnedByTaskId: z.uuid().optional(),
-    context: WorkspaceContext.omit({ originConversationId: true, originAgentId: true }).optional(),
+    context: WorkspaceContext.omit({ originConversationId: true, originAgentId: true, originModelId: true }).optional(),
     autoStart: z.boolean().optional(),
     useWorktree: z.boolean().optional(),
     worktreeBaseBranch: z.string().nullable().optional(),
@@ -110,6 +116,7 @@ export namespace TaskDto {
   });
   export const UpdateInput = z.object({
     id: z.uuid(),
+    title: z.string().nullable().optional(),
     input: z.string().optional(),
     output: z.string().nullable().optional(),
     targetStepId: z.uuid().optional(),
@@ -249,6 +256,7 @@ export namespace TaskDto {
       id: z.string(),
       type: TaskTypeEnum,
       status: TaskStatusEnum,
+      title: z.string().nullable().optional(),
       executionVenue: ExecutionVenueEnum.nullable().optional(),
       input: z.string().nullable(),
       attachments: z
@@ -290,6 +298,7 @@ export namespace TaskDto {
         .object({
           status: z.enum(['completed', 'failed', 'cancelled']),
           summary: z.string().nullable(),
+          walkthrough: z.string().nullable().optional(),
           validation: z.string().nullable().optional(),
           revisionId: z.string().nullable().optional(),
           failureCode: z.string().nullable().optional(),

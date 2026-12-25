@@ -7,6 +7,7 @@ import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity'
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
+import type { StepKind } from '@/server/shared/constants/step-kind.constants';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
@@ -39,6 +40,8 @@ export interface WorkspaceStepSummary {
   id: string;
   name: string;
   description?: string | null;
+  stationKind: StepKind;
+  stepKind: StepKind;
   parentId: string | null;
   agentId: string | null;
   agentName: string | null;
@@ -46,6 +49,9 @@ export interface WorkspaceStepSummary {
   subAgencyName: string | null;
   numberOfReexecutions: number | null;
   allowedNextStepIds: string[];
+  allowedNextStationIds: string[];
+  returnStationId: string | null;
+  returnStepId: string | null;
   maxRetries: number;
   isParallelContainer: boolean;
   parallelChildIds: string[];
@@ -168,17 +174,25 @@ export class WorkspaceToolsMappers {
 
   mapStepSummary(step: StepEntity): WorkspaceStepSummary {
     const parallelChildIds = (step.parallelChildren ?? []).map((child) => child.id);
+    const stepKind = step.stepKind ?? 'normal';
+    const allowedNextStepIds = step.allowedNextStepIds ?? [];
+    const returnStepId = step.returnStepId ?? null;
     return {
       id: step.id,
       name: step.name,
       description: step.description,
+      stationKind: stepKind,
+      stepKind,
       parentId: step.parent?.id ?? step.parentId ?? null,
       agentId: step.agent?.id ?? step.agentId ?? null,
       agentName: step.agent?.name ?? null,
       subAgencyId: step.subAgency?.id ?? step.subAgencyId ?? null,
       subAgencyName: step.subAgency?.name ?? null,
       numberOfReexecutions: step.numberOfReexecutions ?? null,
-      allowedNextStepIds: step.allowedNextStepIds ?? [],
+      allowedNextStepIds,
+      allowedNextStationIds: allowedNextStepIds,
+      returnStationId: returnStepId,
+      returnStepId,
       maxRetries: step.maxRetries,
       isParallelContainer: parallelChildIds.length > 0,
       parallelChildIds,

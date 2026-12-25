@@ -1,3 +1,4 @@
+// nestjs-doctor-ignore-file performance/no-unused-providers
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { getOAuthConfig } from '../config/oauth-providers.config';

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { Readable } from 'node:stream';
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { FastifyInstance } from 'fastify';
 import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
@@ -47,11 +47,11 @@ function readBoundedAttachmentBody(body: unknown, maxBytes: number): Promise<Buf
 
 @Injectable()
 export class ChatAttachmentController implements OnModuleInit {
-  constructor(private readonly httpAdapterHost: HttpAdapterHost) {}
+  constructor(@Optional() @Inject(HttpAdapterHost) private readonly httpAdapterHost?: HttpAdapterHost) {}
 
   onModuleInit(): void {
-    const fastify = this.httpAdapterHost.httpAdapter.getInstance<FastifyInstance>();
-    if (typeof fastify.hasContentTypeParser !== 'function') return;
+    const fastify = this.httpAdapterHost?.httpAdapter?.getInstance<FastifyInstance>();
+    if (!fastify || typeof fastify.hasContentTypeParser !== 'function') return;
     if (!fastify.hasContentTypeParser('application/octet-stream')) {
       fastify.addContentTypeParser('application/octet-stream', (_request, payload, done) => done(null, payload));
     }

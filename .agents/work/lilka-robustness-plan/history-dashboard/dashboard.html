@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Lilka Longitudinal &amp; Pareto Benchmark Dashboard</title>
+<style>
+:root { --bg:#090d16; --panel:#111827; --panel-2:#0f172a; --border:#1f2937; --text:#e5e7eb; --muted:#94a3b8; --accent:#38bdf8; --cheap:#22c55e; --workhorse:#38bdf8; --frontier:#f59e0b; --unknown:#a78bfa; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
+.wrap { max-width:1360px; margin:0 auto; padding:24px; }
+header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:12px; border-bottom:1px solid var(--border); padding-bottom:16px; margin-bottom:20px; }
+h1 { margin:0; font-size:22px; font-weight:700; letter-spacing:-0.02em; }
+.subtitle { color:var(--muted); font-size:13px; margin-top:4px; }
+.kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:20px; }
+.kpi-card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px 16px; }
+.kpi-label { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:0.04em; }
+.kpi-value { font-size:24px; font-weight:700; margin:6px 0 4px; color:#f8fafc; }
+.kpi-detail { color:var(--muted); font-size:12px; }
+.chart-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(520px,1fr)); gap:16px; margin-bottom:20px; }
+.panel { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; }
+.panel-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; }
+.panel-title { font-size:15px; font-weight:600; margin:0; }
+.controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:12px; }
+select, input[type="search"] { background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px 10px; font-size:12px; }
+label.toggle { display:inline-flex; align-items:center; gap:5px; color:var(--muted); cursor:pointer; }
+.svg-wrap { position:relative; width:100%; }
+svg { width:100%; height:auto; display:block; }
+.legend { display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; font-size:12px; color:var(--muted); }
+.legend-item { display:inline-flex; align-items:center; gap:6px; cursor:pointer; padding:2px 8px; border-radius:999px; background:var(--panel-2); border:1px solid var(--border); }
+.legend-item.muted { opacity:0.35; }
+.swatch { width:10px; height:10px; border-radius:999px; display:inline-block; }
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:12.5px; }
+th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--border); white-space:nowrap; }
+th { color:var(--muted); font-weight:600; cursor:pointer; user-select:none; }
+th:hover { color:#f8fafc; }
+td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+tr:hover td { background:rgba(56,189,248,0.06); }
+.badge { display:inline-block; padding:2px 7px; border-radius:999px; font-size:11px; font-weight:600; }
+.tier-cheap { background:rgba(34,197,94,0.16); color:#4ade80; }
+.tier-workhorse { background:rgba(56,189,248,0.16); color:#7dd3fc; }
+.tier-frontier { background:rgba(245,158,11,0.18); color:#fcd34d; }
+.tier-unknown { background:rgba(167,139,250,0.16); color:#c4b5fd; }
+.pareto-yes { background:rgba(248,250,252,0.14); color:#f8fafc; }
+.tooltip { position:fixed; pointer-events:none; background:#020617; color:#f8fafc; border:1px solid #334155; border-radius:8px; padding:10px 12px; font-size:12px; box-shadow:0 12px 30px rgba(0,0,0,0.5); z-index:99; display:none; max-width:300px; }
+@media (max-width:640px) { .chart-grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Lilka Longitudinal &amp; Pareto Benchmark Dashboard</h1>
+      <div class="subtitle">Generated 2026-12-23T04:23:52.244Z · Zero-CDN self-contained telemetry report</div>
+    </div>
+  </header>
+
+  <section class="kpi-grid"><article class="kpi-card"><div class="kpi-label">Benchmark Snapshots</div><div class="kpi-value">10</div><div class="kpi-detail">62 harness evaluations tracked</div></article><article class="kpi-card"><div class="kpi-label">Best Cumulative pass@1</div><div class="kpi-value">66.7%</div><div class="kpi-detail">goose · gemini-3-flash-preview</div></article><article class="kpi-card"><div class="kpi-label">Best Task-Local Pass %</div><div class="kpi-value">83.3%</div><div class="kpi-detail">claude-code · gemini-3-flash-preview</div></article><article class="kpi-card"><div class="kpi-label">Pareto-Optimal Points</div><div class="kpi-value">2</div><div class="kpi-detail">of 10 (model × harness) configs</div></article><article class="kpi-card"><div class="kpi-label">Best Harness Uplift Δ</div><div class="kpi-value">-50.0 pp</div><div class="kpi-detail">lilka-meta vs claude-code</div></article><article class="kpi-card"><div class="kpi-label">Best Cost Efficiency Ratio</div><div class="kpi-value">$5.5610</div><div class="kpi-detail">Observed Total USD</div></article></section>
+
+  <section class="chart-grid">
+    <div class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">Pareto Frontier (Model × Harness)</h2>
+        <div class="controls">
+          <select id="pareto-axis" aria-label="Pareto X-axis metric">
+            <option value="meanCostUsd">X: Mean USD / Task</option>
+            <option value="usdPerPass">X: USD / Pass</option>
+          </select>
+        </div>
+      </div>
+      <div class="svg-wrap"><svg id="pareto-svg" viewBox="0 0 760 360" role="img" aria-label="Pareto Frontier Scatter Plot"><rect x="64" y="24" width="668" height="288" fill="#0b1220" stroke="#1e293b"/><polyline points="258.5,264.0 258.5,120.0" fill="none" stroke="#f8fafc" stroke-width="2" stroke-dasharray="6 4"/><circle cx="395.6" cy="312.0" r="5" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"><title>gemini-3-flash-preview / aider: 0.0% @ $0.1494</title></circle><circle cx="312.9" cy="120.0" r="5" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"><title>gemini-3-flash-preview / claude-code: 66.7% @ $0.1122</title></circle><circle cx="288.3" cy="264.0" r="5" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"><title>gemini-3-flash-preview / codex: 16.7% @ $0.1011</title></circle><circle cx="272.2" cy="264.0" r="5" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"><title>gemini-3-flash-preview / gemini-cli: 16.7% @ $0.0938</title></circle><circle cx="258.5" cy="120.0" r="7" fill="#38bdf8" stroke="#f8fafc" stroke-width="1.5"><title>gemini-3-flash-preview / goose: 66.7% @ $0.0877</title></circle><circle cx="258.5" cy="264.0" r="7" fill="#38bdf8" stroke="#f8fafc" stroke-width="1.5"><title>gemini-3-flash-preview / lilka-base: 16.7% @ $0.0876</title></circle><circle cx="330.3" cy="216.0" r="5" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"><title>gemini-3-flash-preview / lilka-base-hybrid: 33.3% @ $0.1200</title></circle><circle cx="660.4" cy="264.0" r="5" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"><title>gemini-3-flash-preview / lilka-meta: 16.7% @ $0.2688</title></circle><circle cx="399.1" cy="312.0" r="5" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"><title>gemini-3-flash-preview / lilka-meta-hybrid: 0.0% @ $0.1510</title></circle><circle cx="316.8" cy="216.0" r="5" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"><title>gemini-3-flash-preview / opencode: 33.3% @ $0.1139</title></circle></svg></div>
+      <div class="legend">
+        <span class="legend-item"><span class="swatch" style="background:#22c55e"></span>cheap</span>
+        <span class="legend-item"><span class="swatch" style="background:#38bdf8"></span>workhorse</span>
+        <span class="legend-item"><span class="swatch" style="background:#f59e0b"></span>frontier</span>
+        <span class="legend-item"><span class="swatch" style="background:#a78bfa"></span>unknown</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">Longitudinal Evolution Across Runs</h2>
+        <div class="controls">
+          <select id="trend-metric" aria-label="Trend Y-axis metric">
+            <option value="passAt1">pass@1 (%)</option>
+            <option value="taskLocalPassRate">Task-Local Pass (%)</option>
+            <option value="invariantViolationRate">Invariant Viol. (%)</option>
+            <option value="toolErrorRate">Tool Error (%)</option>
+            <option value="meanCostUsd">Mean USD</option>
+            <option value="medianDurationMs">Median Duration (ms)</option>
+          </select>
+        </div>
+      </div>
+      <div class="svg-wrap"><svg id="trend-svg" viewBox="0 0 760 360" role="img" aria-label="Trend Line Chart"></svg></div>
+      <div id="trend-legend" class="legend"></div>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-bottom:20px"><div class="panel-head"><h2 class="panel-title">Pareto Thesis — Harness Uplift, Frontier Gap Closure &amp; Parity</h2></div><div class="table-wrap"><table><thead><tr><th>Small Model</th><th>Lilka Harness</th><th>Peer Ref</th><th class="num">Harness Uplift Δ</th><th>Frontier Anchor</th><th class="num">Frontier Gap Closure</th><th class="num">Frontier Parity %</th><th class="num">Cost Efficiency</th></tr></thead><tbody><tr><td>gemini-3-flash-preview <span class="badge tier-workhorse">workhorse</span></td><td>lilka-meta (16.7%)</td><td>claude-code (66.7%)</td><td class="num">-50.0 pp</td><td>N/A</td><td class="num">N/A</td><td class="num">N/A</td><td class="num">N/A</td></tr></tbody></table></div></section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2 class="panel-title">Model × Harness Leaderboard</h2>
+      <div class="controls">
+        <input id="filter-search" type="search" placeholder="Filter model or harness..."/>
+        <select id="filter-tier" aria-label="Filter by model tier">
+          <option value="">All tiers</option>
+          <option value="cheap">cheap</option>
+          <option value="workhorse">workhorse</option>
+          <option value="frontier">frontier</option>
+          <option value="unknown">unknown</option>
+        </select>
+        <label class="toggle"><input id="filter-pareto" type="checkbox"/> Pareto optimal only</label>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="matrix-table">
+        <thead>
+          <tr>
+            <th data-sort="model">Model</th>
+            <th data-sort="modelTier">Tier</th>
+            <th data-sort="harness">Harness</th>
+            <th class="num" data-sort="runs">Runs</th>
+            <th class="num" data-sort="passAt1">pass@1</th>
+            <th class="num" data-sort="taskLocalPassRate">Task-Local</th>
+            <th class="num" data-sort="invariantViolationRate">Inv. Viol.</th>
+            <th class="num" data-sort="toolErrorRate">Tool Err</th>
+            <th class="num" data-sort="reworkEfficacyRate">Rework Eff.</th>
+            <th class="num" data-sort="crossTaskReuseRate">Reuse %</th>
+            <th class="num" data-sort="meanCostUsd">Mean USD</th>
+            <th class="num" data-sort="usdPerPass">USD / Pass</th>
+            <th class="num" data-sort="medianDurationMs">Median ms</th>
+            <th>Pareto</th>
+          </tr>
+        </thead>
+        <tbody id="matrix-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<div id="tooltip" class="tooltip"></div>
+<script id="dashboard-data" type="application/json">{"pareto":{"points":[{"model":"gemini-3-flash-preview","modelTier":"workhorse","harness":"aider","comparisonGroup":"controlled_same_model","isLilka":false,"runs":6,"tasksEvaluated":6,"passAt1":0,"passPowK":0,"taskLocalPassRate":0.166667,"invariantViolationRate":0.416667,"meanCostUsd":0.149402,"totalCostUsd":0.896412,"usdPerPass":null,"medianDurationMs":319061.5,"toolErrorRate":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"paretoOptimalByMeanCost":false,"paretoOptimalByUsdPerPass":false},{"model":"gemini-3-flash-preview","modelTier":"workhorse","harness":"claude-code","comparisonGroup":"controlled_same_model","isLilka":false,"runs":6,"tasksEvaluated":6,"passAt1":0.666667,"passPowK":0.666667,"taskLocalPassRate":0.833333,"invariantViolationRate":0.166667,"meanCostUsd":0.112179,"totalCostUsd":0.673072,"usdPerPass":0.168268,"medianDurationMs":92708,"toolErrorRate":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"paretoOptimalByMeanCost":false,"paretoOptimalByUsdPerPass":false},{"model":"gemini-3-flash-preview","modelTier":"workhorse","harness":"codex","comparisonGroup":"controlled_same_model","isLilka":false,"runs":6,"tasksEvaluated":6,"passAt1":0.166667,"passPowK":0.166667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.583333,"meanCostUsd":0.101076,"totalCostUsd":0.606458,"usdPerPass":0.606458,"medianDurationMs":80396,"toolErrorRate":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"paretoOptimalByMeanCost":false,"paretoOptimalByUsdPerPass":false},{"model":"gemini-3-flash-preview","modelTier":"workhorse","harness":"gemini-cli","comparisonGroup":"controlled_same_model","isLilka":false,"runs":6,"tasksEvaluated":6,"passAt1":0.166667,"passPowK":0.166667,"taskLocalPassRate":0.166667,"invariantViolationRate":0.5,"meanCostUsd":0.093835,"totalCostUsd":0.563008,"usdPerPass":0.563008,"medianDurationMs":68259,"toolErrorRate":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"paretoOptimalByMeanCost":false,"paretoOptimalByUsdPerPass":false},{"model":"gemini-3-flash-preview","modelTier":"workhorse","harness":"goose","comparisonGroup":"controlled_same_model","isLilka":false,"runs":6,"tasksEvaluated":6,"passAt1":0.666667,"passPowK":0.666667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.166667,"meanCostUsd":0.08766,"totalCostUsd":0.525959,"usdPerPass":0.13149,"medianDurationMs":65801.5,"toolErrorRate":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"paretoOptimalByMeanCost":true,"paretoOptimalByUsdPerPass":true},{"model":"gemini-3-flash-preview","modelTier":"workhorse","harness":"lilka-base","comparisonGroup":"controlled_same_model","isLilka":true,"runs":6,"tasksEvaluated":6,"passAt1":0.166667,"passPowK":0.166667,"taskLocalPassRate":0.833333,"invariantViolationRate":1,"meanCostUsd":0.087649,"totalCostUsd":0.525895,"usdPerPass":0.525895,"medianDurationMs":183506.5,"toolErrorRate":0.098039,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"paretoOptimalByMeanCost":true,"paretoOptimalByUsdPerPass":false},{"model":"gemini-3-flash-preview","modelTier":"workhorse","harness":"lilka-base-hybrid","comparisonGroup":"controlled_same_model","isLilka":true,"runs":6,"tasksEvaluated":6,"passAt1":0.333333,"passPowK":0.333333,"taskLocalPassRate":0.5,"invariantViolationRate":0.166667,"meanCostUsd":0.120004,"totalCostUsd":0.720026,"usdPerPass":0.360013,"medianDurationMs":127660,"toolErrorRate":0.087719,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"paretoOptimalByMeanCost":false,"paretoOptimalByUsdPerPass":false},{"model":"gemini-3-flash-preview","modelTier":"workhorse","harness":"lilka-meta","comparisonGroup":"controlled_same_model","isLilka":true,"runs":6,"tasksEvaluated":6,"passAt1":0.166667,"passPowK":0.166667,"taskLocalPassRate":0.166667,"invariantViolationRate":0.666667,"meanCostUsd":0.268756,"totalCostUsd":1.612534,"usdPerPass":1.612534,"medianDurationMs":327263,"toolErrorRate":0.139442,"reworkEfficacyRate":0,"crossTaskReuseRate":0.25,"paretoOptimalByMeanCost":false,"paretoOptimalByUsdPerPass":false},{"model":"gemini-3-flash-preview","modelTier":"workhorse","harness":"lilka-meta-hybrid","comparisonGroup":"controlled_same_model","isLilka":true,"runs":6,"tasksEvaluated":6,"passAt1":0,"passPowK":0,"taskLocalPassRate":0,"invariantViolationRate":0.916667,"meanCostUsd":0.150986,"totalCostUsd":0.905917,"usdPerPass":null,"medianDurationMs":300307,"toolErrorRate":0.088435,"reworkEfficacyRate":null,"crossTaskReuseRate":0,"paretoOptimalByMeanCost":false,"paretoOptimalByUsdPerPass":false},{"model":"gemini-3-flash-preview","modelTier":"workhorse","harness":"opencode","comparisonGroup":"controlled_same_model","isLilka":false,"runs":6,"tasksEvaluated":6,"passAt1":0.333333,"passPowK":0.333333,"taskLocalPassRate":0.833333,"invariantViolationRate":0.583333,"meanCostUsd":0.113924,"totalCostUsd":0.683546,"usdPerPass":0.341773,"medianDurationMs":66817.5,"toolErrorRate":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"paretoOptimalByMeanCost":false,"paretoOptimalByUsdPerPass":false}],"paretoFrontierByMeanCost":[{"model":"gemini-3-flash-preview","modelTier":"workhorse","harness":"lilka-base","comparisonGroup":"controlled_same_model","isLilka":true,"runs":6,"tasksEvaluated":6,"passAt1":0.166667,"passPowK":0.166667,"taskLocalPassRate":0.833333,"invariantViolationRate":1,"meanCostUsd":0.087649,"totalCostUsd":0.525895,"usdPerPass":0.525895,"medianDurationMs":183506.5,"toolErrorRate":0.098039,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"paretoOptimalByMeanCost":true,"paretoOptimalByUsdPerPass":false},{"model":"gemini-3-flash-preview","modelTier":"workhorse","harness":"goose","comparisonGroup":"controlled_same_model","isLilka":false,"runs":6,"tasksEvaluated":6,"passAt1":0.666667,"passPowK":0.666667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.166667,"meanCostUsd":0.08766,"totalCostUsd":0.525959,"usdPerPass":0.13149,"medianDurationMs":65801.5,"toolErrorRate":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"paretoOptimalByMeanCost":true,"paretoOptimalByUsdPerPass":true}],"paretoFrontierByUsdPerPass":[{"model":"gemini-3-flash-preview","modelTier":"workhorse","harness":"goose","comparisonGroup":"controlled_same_model","isLilka":false,"runs":6,"tasksEvaluated":6,"passAt1":0.666667,"passPowK":0.666667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.166667,"meanCostUsd":0.08766,"totalCostUsd":0.525959,"usdPerPass":0.13149,"medianDurationMs":65801.5,"toolErrorRate":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"paretoOptimalByMeanCost":true,"paretoOptimalByUsdPerPass":true}],"comparisons":[{"smallModel":"gemini-3-flash-preview","smallModelTier":"workhorse","lilkaHarness":"lilka-meta","lilkaPassAt1":0.166667,"lilkaMeanCostUsd":0.268756,"lilkaUsdPerPass":1.612534,"peerReferenceKind":"peer","baseHarness":"claude-code","basePassAt1":0.666667,"baseMeanCostUsd":0.112179,"baseUsdPerPass":0.168268,"harnessUpliftDelta":-0.5,"frontierModel":null,"frontierModelTier":null,"frontierHarness":null,"frontierPassAt1":null,"frontierMeanCostUsd":null,"frontierUsdPerPass":null,"frontierGapClosure":null,"frontierParity":null,"costEfficiencyRatio":null,"meanCostSavingsRatio":null}]},"amortizationCurves":[{"harness":"aider","points":[{"taskIndex":1,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0,"meanDurationMs":360016,"meanFirstTurnInputTokens":0,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":2,"runs":1,"passRate":0,"taskLocalPassRate":1,"meanCostUsd":0.082951,"meanDurationMs":221010,"meanFirstTurnInputTokens":4216,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":3,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.208142,"meanDurationMs":288965,"meanFirstTurnInputTokens":6313,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":4,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0,"meanDurationMs":360024,"meanFirstTurnInputTokens":0,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":5,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.394383,"meanDurationMs":349158,"meanFirstTurnInputTokens":4687,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":6,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.210936,"meanDurationMs":215067,"meanFirstTurnInputTokens":4739,"artifactsCreated":0,"artifactsInvoked":0}],"firstTaskPassRate":0,"lastTaskPassRate":0,"deltaPassRate":0,"firstTaskMeanCostUsd":0,"lastTaskMeanCostUsd":0.210936,"deltaCostUsd":0.210936},{"harness":"claude-code","points":[{"taskIndex":1,"runs":1,"passRate":1,"taskLocalPassRate":1,"meanCostUsd":0.093958,"meanDurationMs":84998,"meanFirstTurnInputTokens":12156,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":2,"runs":1,"passRate":1,"taskLocalPassRate":1,"meanCostUsd":0.133809,"meanDurationMs":100418,"meanFirstTurnInputTokens":12658,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":3,"runs":1,"passRate":1,"taskLocalPassRate":1,"meanCostUsd":0.101659,"meanDurationMs":80307,"meanFirstTurnInputTokens":12519,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":4,"runs":1,"passRate":1,"taskLocalPassRate":1,"meanCostUsd":0.0831,"meanDurationMs":71662,"meanFirstTurnInputTokens":12524,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":5,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.140886,"meanDurationMs":118553,"meanFirstTurnInputTokens":12497,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":6,"runs":1,"passRate":0,"taskLocalPassRate":1,"meanCostUsd":0.11966,"meanDurationMs":100719,"meanFirstTurnInputTokens":12591,"artifactsCreated":0,"artifactsInvoked":0}],"firstTaskPassRate":1,"lastTaskPassRate":0,"deltaPassRate":-1,"firstTaskMeanCostUsd":0.093958,"lastTaskMeanCostUsd":0.11966,"deltaCostUsd":0.025702},{"harness":"codex","points":[{"taskIndex":1,"runs":1,"passRate":1,"taskLocalPassRate":1,"meanCostUsd":0.091553,"meanDurationMs":76443,"meanFirstTurnInputTokens":6560,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":2,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.07881,"meanDurationMs":66254,"meanFirstTurnInputTokens":7060,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":3,"runs":1,"passRate":0,"taskLocalPassRate":1,"meanCostUsd":0.135768,"meanDurationMs":106836,"meanFirstTurnInputTokens":6913,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":4,"runs":1,"passRate":0,"taskLocalPassRate":1,"meanCostUsd":0.077571,"meanDurationMs":84349,"meanFirstTurnInputTokens":6902,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":5,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.15082,"meanDurationMs":126752,"meanFirstTurnInputTokens":6867,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":6,"runs":1,"passRate":0,"taskLocalPassRate":1,"meanCostUsd":0.071936,"meanDurationMs":61373,"meanFirstTurnInputTokens":6954,"artifactsCreated":0,"artifactsInvoked":0}],"firstTaskPassRate":1,"lastTaskPassRate":0,"deltaPassRate":-1,"firstTaskMeanCostUsd":0.091553,"lastTaskMeanCostUsd":0.071936,"deltaCostUsd":-0.019617},{"harness":"gemini-cli","points":[{"taskIndex":1,"runs":1,"passRate":1,"taskLocalPassRate":1,"meanCostUsd":0.07193,"meanDurationMs":53812,"meanFirstTurnInputTokens":0,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":2,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.132049,"meanDurationMs":91506,"meanFirstTurnInputTokens":0,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":3,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.085935,"meanDurationMs":64160,"meanFirstTurnInputTokens":0,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":4,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.087493,"meanDurationMs":66847,"meanFirstTurnInputTokens":0,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":5,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.098212,"meanDurationMs":69671,"meanFirstTurnInputTokens":0,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":6,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.087389,"meanDurationMs":232672,"meanFirstTurnInputTokens":0,"artifactsCreated":0,"artifactsInvoked":0}],"firstTaskPassRate":1,"lastTaskPassRate":0,"deltaPassRate":-1,"firstTaskMeanCostUsd":0.07193,"lastTaskMeanCostUsd":0.087389,"deltaCostUsd":0.015459},{"harness":"goose","points":[{"taskIndex":1,"runs":1,"passRate":1,"taskLocalPassRate":1,"meanCostUsd":0.075193,"meanDurationMs":62988,"meanFirstTurnInputTokens":936,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":2,"runs":1,"passRate":1,"taskLocalPassRate":1,"meanCostUsd":0.111274,"meanDurationMs":89278,"meanFirstTurnInputTokens":4432,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":3,"runs":1,"passRate":1,"taskLocalPassRate":1,"meanCostUsd":0.078166,"meanDurationMs":59978,"meanFirstTurnInputTokens":1289,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":4,"runs":1,"passRate":1,"taskLocalPassRate":1,"meanCostUsd":0.068949,"meanDurationMs":64563,"meanFirstTurnInputTokens":1278,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":5,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.107236,"meanDurationMs":83961,"meanFirstTurnInputTokens":4239,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":6,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.085141,"meanDurationMs":67040,"meanFirstTurnInputTokens":4326,"artifactsCreated":0,"artifactsInvoked":0}],"firstTaskPassRate":1,"lastTaskPassRate":0,"deltaPassRate":-1,"firstTaskMeanCostUsd":0.075193,"lastTaskMeanCostUsd":0.085141,"deltaCostUsd":0.009948},{"harness":"lilka-meta","points":[{"taskIndex":1,"runs":1,"passRate":1,"taskLocalPassRate":1,"meanCostUsd":0.232478,"meanDurationMs":264260,"meanFirstTurnInputTokens":7825,"artifactsCreated":3,"artifactsInvoked":1},{"taskIndex":2,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.403902,"meanDurationMs":482243,"meanFirstTurnInputTokens":8325,"artifactsCreated":1,"artifactsInvoked":1},{"taskIndex":3,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.381712,"meanDurationMs":482117,"meanFirstTurnInputTokens":8178,"artifactsCreated":0,"artifactsInvoked":1},{"taskIndex":4,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.238298,"meanDurationMs":169018,"meanFirstTurnInputTokens":8167,"artifactsCreated":0,"artifactsInvoked":1},{"taskIndex":5,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.288346,"meanDurationMs":390266,"meanFirstTurnInputTokens":8132,"artifactsCreated":0,"artifactsInvoked":1},{"taskIndex":6,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.067798,"meanDurationMs":55157,"meanFirstTurnInputTokens":8219,"artifactsCreated":0,"artifactsInvoked":0}],"firstTaskPassRate":1,"lastTaskPassRate":0,"deltaPassRate":-1,"firstTaskMeanCostUsd":0.232478,"lastTaskMeanCostUsd":0.067798,"deltaCostUsd":-0.16468},{"harness":"opencode","points":[{"taskIndex":1,"runs":1,"passRate":1,"taskLocalPassRate":1,"meanCostUsd":0.100395,"meanDurationMs":69649,"meanFirstTurnInputTokens":993,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":2,"runs":1,"passRate":1,"taskLocalPassRate":1,"meanCostUsd":0.177045,"meanDurationMs":112811,"meanFirstTurnInputTokens":17701,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":3,"runs":1,"passRate":0,"taskLocalPassRate":1,"meanCostUsd":0.068897,"meanDurationMs":58266,"meanFirstTurnInputTokens":1346,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":4,"runs":1,"passRate":0,"taskLocalPassRate":1,"meanCostUsd":0.078402,"meanDurationMs":62198,"meanFirstTurnInputTokens":17543,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":5,"runs":1,"passRate":0,"taskLocalPassRate":0,"meanCostUsd":0.175214,"meanDurationMs":110309,"meanFirstTurnInputTokens":1300,"artifactsCreated":0,"artifactsInvoked":0},{"taskIndex":6,"runs":1,"passRate":0,"taskLocalPassRate":1,"meanCostUsd":0.083593,"meanDurationMs":63986,"meanFirstTurnInputTokens":1387,"artifactsCreated":0,"artifactsInvoked":0}],"firstTaskPassRate":1,"lastTaskPassRate":0,"deltaPassRate":-1,"firstTaskMeanCostUsd":0.100395,"lastTaskMeanCostUsd":0.083593,"deltaCostUsd":-0.016802}],"historySnapshots":[{"runId":"hard-bench-02","timestamp":"2026-12-22T16:57:51.861Z","totalRuns":30},{"runId":"hard-bench-03","timestamp":"2026-12-22T18:19:23.879Z","totalRuns":30},{"runId":"hard-bench-04","timestamp":"2026-12-22T19:05:55.071Z","totalRuns":30},{"runId":"hard-bench-05","timestamp":"2026-12-22T20:37:32.337Z","totalRuns":12},{"runId":"hard-bench-06","timestamp":"2026-12-22T21:54:54.892Z","totalRuns":42},{"runId":"hard-bench-07","timestamp":"2026-12-23T01:05:28.701Z","totalRuns":60},{"runId":"hard-bench-08","timestamp":"2026-12-23T02:31:34.108Z","totalRuns":42},{"runId":"hard-bench-09","timestamp":"2026-12-23T03:14:21.568Z","totalRuns":42},{"runId":"hard-bench-10","timestamp":"2026-12-23T03:50:19.388Z","totalRuns":42},{"runId":"hard-bench-11","timestamp":"2026-12-23T04:23:26.199Z","totalRuns":42}],"historyRows":[{"runId":"hard-bench-02","timestamp":"2026-12-22T16:57:51.861Z","harness":"claude-code","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.666667,"taskLocalPassRate":0.833333,"invariantViolationRate":0.166667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.112179,"usdPerPass":0.168268,"medianDurationMs":92708},{"runId":"hard-bench-02","timestamp":"2026-12-22T16:57:51.861Z","harness":"codex","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.101076,"usdPerPass":0.606458,"medianDurationMs":80396},{"runId":"hard-bench-02","timestamp":"2026-12-22T16:57:51.861Z","harness":"lilka-base","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.833333,"invariantViolationRate":1,"toolErrorRate":0.098039,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.087649,"usdPerPass":0.525895,"medianDurationMs":183506.5},{"runId":"hard-bench-02","timestamp":"2026-12-22T16:57:51.861Z","harness":"lilka-meta","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0,"taskLocalPassRate":0.333333,"invariantViolationRate":0,"toolErrorRate":0.0625,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.054915,"usdPerPass":null,"medianDurationMs":126306.5},{"runId":"hard-bench-02","timestamp":"2026-12-22T16:57:51.861Z","harness":"opencode","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.333333,"taskLocalPassRate":0.833333,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.113924,"usdPerPass":0.341773,"medianDurationMs":66817.5},{"runId":"hard-bench-03","timestamp":"2026-12-22T18:19:23.879Z","harness":"claude-code","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.666667,"taskLocalPassRate":0.833333,"invariantViolationRate":0.166667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.112179,"usdPerPass":0.168268,"medianDurationMs":92708},{"runId":"hard-bench-03","timestamp":"2026-12-22T18:19:23.879Z","harness":"codex","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.101076,"usdPerPass":0.606458,"medianDurationMs":80396},{"runId":"hard-bench-03","timestamp":"2026-12-22T18:19:23.879Z","harness":"lilka-base","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.833333,"invariantViolationRate":1,"toolErrorRate":0.098039,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.087649,"usdPerPass":0.525895,"medianDurationMs":183506.5},{"runId":"hard-bench-03","timestamp":"2026-12-22T18:19:23.879Z","harness":"lilka-meta","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.5,"invariantViolationRate":0.583333,"toolErrorRate":0.094737,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":0,"meanCostUsd":0.105193,"usdPerPass":0.631158,"medianDurationMs":374599.5},{"runId":"hard-bench-03","timestamp":"2026-12-22T18:19:23.879Z","harness":"opencode","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.333333,"taskLocalPassRate":0.833333,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.113924,"usdPerPass":0.341773,"medianDurationMs":66817.5},{"runId":"hard-bench-04","timestamp":"2026-12-22T19:05:55.071Z","harness":"claude-code","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.666667,"taskLocalPassRate":0.833333,"invariantViolationRate":0.166667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.112179,"usdPerPass":0.168268,"medianDurationMs":92708},{"runId":"hard-bench-04","timestamp":"2026-12-22T19:05:55.071Z","harness":"codex","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.101076,"usdPerPass":0.606458,"medianDurationMs":80396},{"runId":"hard-bench-04","timestamp":"2026-12-22T19:05:55.071Z","harness":"lilka-base","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.833333,"invariantViolationRate":1,"toolErrorRate":0.098039,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.087649,"usdPerPass":0.525895,"medianDurationMs":183506.5},{"runId":"hard-bench-04","timestamp":"2026-12-22T19:05:55.071Z","harness":"lilka-meta","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0,"taskLocalPassRate":0.5,"invariantViolationRate":0.166667,"toolErrorRate":0.11236,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":0,"meanCostUsd":0.08814,"usdPerPass":null,"medianDurationMs":401748},{"runId":"hard-bench-04","timestamp":"2026-12-22T19:05:55.071Z","harness":"opencode","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.333333,"taskLocalPassRate":0.833333,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.113924,"usdPerPass":0.341773,"medianDurationMs":66817.5},{"runId":"hard-bench-05","timestamp":"2026-12-22T20:37:32.337Z","harness":"lilka-base-hybrid","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.666667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.25,"toolErrorRate":0.053333,"retriesTotal":10,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.105855,"usdPerPass":0.158782,"medianDurationMs":341023.5},{"runId":"hard-bench-05","timestamp":"2026-12-22T20:37:32.337Z","harness":"lilka-meta-hybrid","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0,"taskLocalPassRate":0,"invariantViolationRate":0.333333,"toolErrorRate":0.067797,"retriesTotal":1,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":0.4,"meanCostUsd":0.062311,"usdPerPass":null,"medianDurationMs":41902},{"runId":"hard-bench-06","timestamp":"2026-12-22T21:54:54.892Z","harness":"claude-code","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.666667,"taskLocalPassRate":0.833333,"invariantViolationRate":0.166667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.112179,"usdPerPass":0.168268,"medianDurationMs":92708},{"runId":"hard-bench-06","timestamp":"2026-12-22T21:54:54.892Z","harness":"codex","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.101076,"usdPerPass":0.606458,"medianDurationMs":80396},{"runId":"hard-bench-06","timestamp":"2026-12-22T21:54:54.892Z","harness":"lilka-base","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.833333,"invariantViolationRate":1,"toolErrorRate":0.098039,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.087649,"usdPerPass":0.525895,"medianDurationMs":183506.5},{"runId":"hard-bench-06","timestamp":"2026-12-22T21:54:54.892Z","harness":"lilka-base-hybrid","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.166667,"invariantViolationRate":0.916667,"toolErrorRate":0.08642,"retriesTotal":7,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.120671,"usdPerPass":0.724027,"medianDurationMs":204565.5},{"runId":"hard-bench-06","timestamp":"2026-12-22T21:54:54.892Z","harness":"lilka-meta","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0,"taskLocalPassRate":0.5,"invariantViolationRate":0.166667,"toolErrorRate":0.11236,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":0,"meanCostUsd":0.08814,"usdPerPass":null,"medianDurationMs":401748},{"runId":"hard-bench-06","timestamp":"2026-12-22T21:54:54.892Z","harness":"lilka-meta-hybrid","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0,"taskLocalPassRate":0,"invariantViolationRate":0.916667,"toolErrorRate":0.066667,"retriesTotal":10,"reworkLoopsTotal":2,"reworkEfficacyRate":0,"crossTaskReuseRate":0,"meanCostUsd":0.121725,"usdPerPass":null,"medianDurationMs":357721.5},{"runId":"hard-bench-06","timestamp":"2026-12-22T21:54:54.892Z","harness":"opencode","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.333333,"taskLocalPassRate":0.833333,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.113924,"usdPerPass":0.341773,"medianDurationMs":66817.5},{"runId":"hard-bench-07","timestamp":"2026-12-23T01:05:28.701Z","harness":"aider","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0,"taskLocalPassRate":0.166667,"invariantViolationRate":0.416667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.149402,"usdPerPass":null,"medianDurationMs":319061.5},{"runId":"hard-bench-07","timestamp":"2026-12-23T01:05:28.701Z","harness":"claude-code","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.666667,"taskLocalPassRate":0.833333,"invariantViolationRate":0.166667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.112179,"usdPerPass":0.168268,"medianDurationMs":92708},{"runId":"hard-bench-07","timestamp":"2026-12-23T01:05:28.701Z","harness":"codex","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.101076,"usdPerPass":0.606458,"medianDurationMs":80396},{"runId":"hard-bench-07","timestamp":"2026-12-23T01:05:28.701Z","harness":"gemini-cli","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.166667,"invariantViolationRate":0.5,"toolErrorRate":0,"retriesTotal":1,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.093835,"usdPerPass":0.563008,"medianDurationMs":68259},{"runId":"hard-bench-07","timestamp":"2026-12-23T01:05:28.701Z","harness":"goose","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.666667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.166667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.08766,"usdPerPass":0.13149,"medianDurationMs":65801.5},{"runId":"hard-bench-07","timestamp":"2026-12-23T01:05:28.701Z","harness":"lilka-base","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.833333,"invariantViolationRate":1,"toolErrorRate":0.098039,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.087649,"usdPerPass":0.525895,"medianDurationMs":183506.5},{"runId":"hard-bench-07","timestamp":"2026-12-23T01:05:28.701Z","harness":"lilka-base-hybrid","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.333333,"taskLocalPassRate":0.5,"invariantViolationRate":0.166667,"toolErrorRate":0.087719,"retriesTotal":2,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.120004,"usdPerPass":0.360013,"medianDurationMs":127660},{"runId":"hard-bench-07","timestamp":"2026-12-23T01:05:28.701Z","harness":"lilka-meta","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0,"taskLocalPassRate":0.5,"invariantViolationRate":0.166667,"toolErrorRate":0.11236,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":0,"meanCostUsd":0.08814,"usdPerPass":null,"medianDurationMs":401748},{"runId":"hard-bench-07","timestamp":"2026-12-23T01:05:28.701Z","harness":"lilka-meta-hybrid","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0,"taskLocalPassRate":0,"invariantViolationRate":0.916667,"toolErrorRate":0.088435,"retriesTotal":2,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":0,"meanCostUsd":0.150986,"usdPerPass":null,"medianDurationMs":300307},{"runId":"hard-bench-07","timestamp":"2026-12-23T01:05:28.701Z","harness":"opencode","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.333333,"taskLocalPassRate":0.833333,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.113924,"usdPerPass":0.341773,"medianDurationMs":66817.5},{"runId":"hard-bench-08","timestamp":"2026-12-23T02:31:34.108Z","harness":"aider","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0,"taskLocalPassRate":0.166667,"invariantViolationRate":0.416667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.149402,"usdPerPass":null,"medianDurationMs":319061.5},{"runId":"hard-bench-08","timestamp":"2026-12-23T02:31:34.108Z","harness":"claude-code","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.666667,"taskLocalPassRate":0.833333,"invariantViolationRate":0.166667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.112179,"usdPerPass":0.168268,"medianDurationMs":92708},{"runId":"hard-bench-08","timestamp":"2026-12-23T02:31:34.108Z","harness":"codex","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.101076,"usdPerPass":0.606458,"medianDurationMs":80396},{"runId":"hard-bench-08","timestamp":"2026-12-23T02:31:34.108Z","harness":"gemini-cli","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.166667,"invariantViolationRate":0.5,"toolErrorRate":0,"retriesTotal":1,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.093835,"usdPerPass":0.563008,"medianDurationMs":68259},{"runId":"hard-bench-08","timestamp":"2026-12-23T02:31:34.108Z","harness":"goose","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.666667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.166667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.08766,"usdPerPass":0.13149,"medianDurationMs":65801.5},{"runId":"hard-bench-08","timestamp":"2026-12-23T02:31:34.108Z","harness":"lilka-meta","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0,"taskLocalPassRate":0.166667,"invariantViolationRate":0.166667,"toolErrorRate":0.071918,"retriesTotal":0,"reworkLoopsTotal":2,"reworkEfficacyRate":0,"crossTaskReuseRate":0.6,"meanCostUsd":0.253808,"usdPerPass":null,"medianDurationMs":483587},{"runId":"hard-bench-08","timestamp":"2026-12-23T02:31:34.108Z","harness":"opencode","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.333333,"taskLocalPassRate":0.833333,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.113924,"usdPerPass":0.341773,"medianDurationMs":66817.5},{"runId":"hard-bench-09","timestamp":"2026-12-23T03:14:21.568Z","harness":"aider","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0,"taskLocalPassRate":0.166667,"invariantViolationRate":0.416667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.149402,"usdPerPass":null,"medianDurationMs":319061.5},{"runId":"hard-bench-09","timestamp":"2026-12-23T03:14:21.568Z","harness":"claude-code","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.666667,"taskLocalPassRate":0.833333,"invariantViolationRate":0.166667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.112179,"usdPerPass":0.168268,"medianDurationMs":92708},{"runId":"hard-bench-09","timestamp":"2026-12-23T03:14:21.568Z","harness":"codex","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.101076,"usdPerPass":0.606458,"medianDurationMs":80396},{"runId":"hard-bench-09","timestamp":"2026-12-23T03:14:21.568Z","harness":"gemini-cli","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.166667,"invariantViolationRate":0.5,"toolErrorRate":0,"retriesTotal":1,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.093835,"usdPerPass":0.563008,"medianDurationMs":68259},{"runId":"hard-bench-09","timestamp":"2026-12-23T03:14:21.568Z","harness":"goose","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.666667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.166667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.08766,"usdPerPass":0.13149,"medianDurationMs":65801.5},{"runId":"hard-bench-09","timestamp":"2026-12-23T03:14:21.568Z","harness":"lilka-meta","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.333333,"taskLocalPassRate":0.333333,"invariantViolationRate":0.333333,"toolErrorRate":0.095238,"retriesTotal":0,"reworkLoopsTotal":1,"reworkEfficacyRate":1,"crossTaskReuseRate":1,"meanCostUsd":0.194878,"usdPerPass":0.584636,"medianDurationMs":121272},{"runId":"hard-bench-09","timestamp":"2026-12-23T03:14:21.568Z","harness":"opencode","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.333333,"taskLocalPassRate":0.833333,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.113924,"usdPerPass":0.341773,"medianDurationMs":66817.5},{"runId":"hard-bench-10","timestamp":"2026-12-23T03:50:19.388Z","harness":"aider","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0,"taskLocalPassRate":0.166667,"invariantViolationRate":0.416667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.149402,"usdPerPass":null,"medianDurationMs":319061.5},{"runId":"hard-bench-10","timestamp":"2026-12-23T03:50:19.388Z","harness":"claude-code","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.666667,"taskLocalPassRate":0.833333,"invariantViolationRate":0.166667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.112179,"usdPerPass":0.168268,"medianDurationMs":92708},{"runId":"hard-bench-10","timestamp":"2026-12-23T03:50:19.388Z","harness":"codex","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.101076,"usdPerPass":0.606458,"medianDurationMs":80396},{"runId":"hard-bench-10","timestamp":"2026-12-23T03:50:19.388Z","harness":"gemini-cli","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.166667,"invariantViolationRate":0.5,"toolErrorRate":0,"retriesTotal":1,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.093835,"usdPerPass":0.563008,"medianDurationMs":68259},{"runId":"hard-bench-10","timestamp":"2026-12-23T03:50:19.388Z","harness":"goose","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.666667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.166667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.08766,"usdPerPass":0.13149,"medianDurationMs":65801.5},{"runId":"hard-bench-10","timestamp":"2026-12-23T03:50:19.388Z","harness":"lilka-meta","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0,"taskLocalPassRate":0.666667,"invariantViolationRate":0,"toolErrorRate":0.142857,"retriesTotal":5,"reworkLoopsTotal":1,"reworkEfficacyRate":0,"crossTaskReuseRate":0,"meanCostUsd":0.210351,"usdPerPass":null,"medianDurationMs":348057},{"runId":"hard-bench-10","timestamp":"2026-12-23T03:50:19.388Z","harness":"opencode","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.333333,"taskLocalPassRate":0.833333,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.113924,"usdPerPass":0.341773,"medianDurationMs":66817.5},{"runId":"hard-bench-11","timestamp":"2026-12-23T04:23:26.199Z","harness":"aider","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0,"taskLocalPassRate":0.166667,"invariantViolationRate":0.416667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.149402,"usdPerPass":null,"medianDurationMs":319061.5},{"runId":"hard-bench-11","timestamp":"2026-12-23T04:23:26.199Z","harness":"claude-code","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.666667,"taskLocalPassRate":0.833333,"invariantViolationRate":0.166667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.112179,"usdPerPass":0.168268,"medianDurationMs":92708},{"runId":"hard-bench-11","timestamp":"2026-12-23T04:23:26.199Z","harness":"codex","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.101076,"usdPerPass":0.606458,"medianDurationMs":80396},{"runId":"hard-bench-11","timestamp":"2026-12-23T04:23:26.199Z","harness":"gemini-cli","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.166667,"invariantViolationRate":0.5,"toolErrorRate":0,"retriesTotal":1,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.093835,"usdPerPass":0.563008,"medianDurationMs":68259},{"runId":"hard-bench-11","timestamp":"2026-12-23T04:23:26.199Z","harness":"goose","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.666667,"taskLocalPassRate":0.666667,"invariantViolationRate":0.166667,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.08766,"usdPerPass":0.13149,"medianDurationMs":65801.5},{"runId":"hard-bench-11","timestamp":"2026-12-23T04:23:26.199Z","harness":"lilka-meta","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.166667,"taskLocalPassRate":0.166667,"invariantViolationRate":0.666667,"toolErrorRate":0.139442,"retriesTotal":0,"reworkLoopsTotal":1,"reworkEfficacyRate":0,"crossTaskReuseRate":0.25,"meanCostUsd":0.268756,"usdPerPass":1.612534,"medianDurationMs":327263},{"runId":"hard-bench-11","timestamp":"2026-12-23T04:23:26.199Z","harness":"opencode","models":["gemini-3-flash-preview"],"runs":6,"passAt1":0.333333,"taskLocalPassRate":0.833333,"invariantViolationRate":0.583333,"toolErrorRate":0,"retriesTotal":0,"reworkLoopsTotal":0,"reworkEfficacyRate":null,"crossTaskReuseRate":null,"meanCostUsd":0.113924,"usdPerPass":0.341773,"medianDurationMs":66817.5}]}</script>
+<script>
+(function(){
+  const DATA = JSON.parse(document.getElementById('dashboard-data').textContent);
+  const TIER_COLORS = { cheap:'#22c55e', workhorse:'#38bdf8', frontier:'#f59e0b', unknown:'#a78bfa' };
+  const SERIES_COLORS = ['#38bdf8','#22c55e','#f59e0b','#f472b6','#a78bfa','#fb7185','#2dd4bf','#eab308'];
+  const tip = document.getElementById('tooltip');
+
+  function esc(v){ return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function fmtPct(v){ return v === null || v === undefined ? 'N/A' : (v * 100).toFixed(1) + '%'; }
+  function fmtUsd(v){ return v === null || v === undefined ? 'N/A' : '$' + Number(v).toFixed(4); }
+  function fmtMs(v){ return v === null || v === undefined ? 'N/A' : Math.round(v).toLocaleString() + ' ms'; }
+
+  function showTip(evt, html){
+    tip.innerHTML = html;
+    tip.style.display = 'block';
+    const x = Math.min(window.innerWidth - 315, evt.clientX + 14);
+    const y = Math.min(window.innerHeight - 160, evt.clientY + 14);
+    tip.style.left = Math.max(8, x) + 'px';
+    tip.style.top = Math.max(8, y) + 'px';
+  }
+  function hideTip(){ tip.style.display = 'none'; }
+
+  function renderPareto(){
+    const mode = document.getElementById('pareto-axis').value;
+    const svg = document.getElementById('pareto-svg');
+    const allPts = DATA.pareto.points || [];
+    const pts = mode === 'usdPerPass' ? allPts.filter(p => p.usdPerPass !== null) : allPts;
+    if (!pts.length){
+      svg.innerHTML = '<text x="380" y="180" text-anchor="middle" fill="#94a3b8" font-size="14">No points available for selected cost metric</text>';
+      return;
+    }
+    const costOf = p => mode === 'usdPerPass' ? p.usdPerPass : p.meanCostUsd;
+    const isOpt = p => mode === 'usdPerPass' ? p.paretoOptimalByUsdPerPass : p.paretoOptimalByMeanCost;
+    const maxCost = Math.max(0.005, ...pts.map(costOf)) * 1.15;
+    const pad = { l:66, r:26, t:22, b:48 }, W = 760 - pad.l - pad.r, H = 360 - pad.t - pad.b;
+    const xOf = c => pad.l + (c / maxCost) * W;
+    const yOf = s => pad.t + (1 - Math.max(0, Math.min(1, s))) * H;
+
+    let html = '<rect x="'+pad.l+'" y="'+pad.t+'" width="'+W+'" height="'+H+'" fill="#0b1220" stroke="#1e293b"/>';
+    for (let i=0;i<=4;i++){
+      const yVal = i * 0.25, y = yOf(yVal);
+      html += '<line x1="'+pad.l+'" y1="'+y+'" x2="'+(pad.l+W)+'" y2="'+y+'" stroke="#1e293b" stroke-dasharray="3 3"/>';
+      html += '<text x="'+(pad.l-10)+'" y="'+(y+4)+'" text-anchor="end" fill="#94a3b8" font-size="11">'+Math.round(yVal*100)+'%</text>';
+      const xVal = (maxCost * i) / 4, x = xOf(xVal);
+      html += '<line x1="'+x+'" y1="'+pad.t+'" x2="'+x+'" y2="'+(pad.t+H)+'" stroke="#1e293b" stroke-dasharray="3 3"/>';
+      html += '<text x="'+x+'" y="'+(pad.t+H+18)+'" text-anchor="middle" fill="#94a3b8" font-size="11">$'+xVal.toFixed(3)+'</text>';
+    }
+    html += '<text x="'+(pad.l+W/2)+'" y="352" text-anchor="middle" fill="#cbd5e1" font-size="12">'+(mode==='usdPerPass'?'USD per Pass (lower is better)':'Mean USD per Task (lower is better)')+'</text>';
+    html += '<text x="16" y="'+(pad.t+H/2)+'" transform="rotate(-90 16 '+(pad.t+H/2)+')" text-anchor="middle" fill="#cbd5e1" font-size="12">pass@1 (%)</text>';
+
+    const frontier = pts.filter(isOpt).sort((a,b) => costOf(a) - costOf(b));
+    if (frontier.length >= 2){
+      const poly = frontier.map(p => xOf(costOf(p)).toFixed(1)+','+yOf(p.passAt1).toFixed(1)).join(' ');
+      html += '<polyline points="'+poly+'" fill="none" stroke="#f8fafc" stroke-width="2" stroke-dasharray="6 4"/>';
+    }
+    pts.forEach((p, idx) => {
+      const cx = xOf(costOf(p)).toFixed(1), cy = yOf(p.passAt1).toFixed(1);
+      const fill = TIER_COLORS[p.modelTier] || TIER_COLORS.unknown;
+      const opt = isOpt(p);
+      if (opt) html += '<circle cx="'+cx+'" cy="'+cy+'" r="11" fill="none" stroke="#f8fafc" stroke-opacity="0.35" stroke-width="1.5"/>';
+      html += '<circle data-pt="'+idx+'" cx="'+cx+'" cy="'+cy+'" r="'+(opt?7:5.5)+'" fill="'+fill+'" stroke="'+(opt?'#f8fafc':'#0f172a')+'" stroke-width="1.5" style="cursor:pointer"/>';
+      html += '<text x="'+(Number(cx)+9)+'" y="'+(Number(cy)+3)+'" fill="#cbd5e1" font-size="10">'+esc(p.harness)+'</text>';
+    });
+    svg.innerHTML = html;
+    svg.querySelectorAll('circle[data-pt]').forEach(el => {
+      const p = pts[Number(el.getAttribute('data-pt'))];
+      el.addEventListener('mousemove', e => showTip(e,
+        '<strong>'+esc(p.harness)+'</strong> ('+esc(p.modelTier)+')<br/>'+
+        '<span style="color:#94a3b8">'+esc(p.model)+'</span><br/>'+
+        'pass@1: <b>'+fmtPct(p.passAt1)+'</b> | Local: <b>'+fmtPct(p.taskLocalPassRate)+'</b><br/>'+
+        'Mean USD: <b>'+fmtUsd(p.meanCostUsd)+'</b> | $/Pass: <b>'+fmtUsd(p.usdPerPass)+'</b><br/>'+
+        'Inv. Viol: '+fmtPct(p.invariantViolationRate)+' | Tool Err: '+fmtPct(p.toolErrorRate)+'<br/>'+
+        'Rework Eff: '+fmtPct(p.reworkEfficacyRate)+' | Reuse: '+fmtPct(p.crossTaskReuseRate)
+      ));
+      el.addEventListener('mouseleave', hideTip);
+    });
+  }
+
+  const hiddenSeries = new Set();
+  function renderTrend(){
+    const metric = document.getElementById('trend-metric').value;
+    const svg = document.getElementById('trend-svg');
+    const legendEl = document.getElementById('trend-legend');
+    const isHistory = Array.isArray(DATA.historySnapshots) && DATA.historySnapshots.length > 0;
+    const xLabels = isHistory
+      ? DATA.historySnapshots.map(s => s.runId)
+      : Array.from(new Set((DATA.amortizationCurves || []).flatMap(c => c.points.map(p => 't='+p.taskIndex))));
+    const seriesMap = new Map();
+    if (isHistory){
+      (DATA.historyRows || []).forEach(r => {
+        if (!seriesMap.has(r.harness)) seriesMap.set(r.harness, new Map());
+        seriesMap.get(r.harness).set(r.runId, r);
+      });
+    } else {
+      (DATA.amortizationCurves || []).forEach(c => {
+        const m = new Map();
+        c.points.forEach(p => m.set('t='+p.taskIndex, { passAt1:p.passRate, taskLocalPassRate:p.taskLocalPassRate, meanCostUsd:p.meanCostUsd, medianDurationMs:p.meanDurationMs, invariantViolationRate:null, toolErrorRate:null }));
+        seriesMap.set(c.harness, m);
+      });
+    }
+    const names = Array.from(seriesMap.keys()).sort();
+    if (!xLabels.length || !names.length){
+      svg.innerHTML = '<text x="380" y="180" text-anchor="middle" fill="#94a3b8" font-size="14">No multi-point trend data recorded</text>';
+      legendEl.innerHTML = '';
+      return;
+    }
+    const isPct = metric === 'passAt1' || metric === 'taskLocalPassRate' || metric === 'invariantViolationRate' || metric === 'toolErrorRate';
+    const rawVals = [];
+    names.forEach(name => {
+      if (hiddenSeries.has(name)) return;
+      xLabels.forEach(lbl => {
+        const row = seriesMap.get(name).get(lbl);
+        if (row && typeof row[metric] === 'number') rawVals.push(row[metric]);
+      });
+    });
+    const maxY = isPct ? 1 : Math.max(0.001, ...rawVals) * 1.15;
+    const pad = { l:66, r:26, t:22, b:48 }, W = 760 - pad.l - pad.r, H = 360 - pad.t - pad.b;
+    const xOf = idx => xLabels.length === 1 ? pad.l + W/2 : pad.l + (idx / (xLabels.length - 1)) * W;
+    const yOf = val => pad.t + (1 - Math.max(0, Math.min(maxY, val)) / maxY) * H;
+
+    let html = '<rect x="'+pad.l+'" y="'+pad.t+'" width="'+W+'" height="'+H+'" fill="#0b1220" stroke="#1e293b"/>';
+    for (let i=0;i<=4;i++){
+      const v = (maxY * i) / 4, y = yOf(v);
+      const lbl = isPct ? Math.round(v*100)+'%' : metric === 'meanCostUsd' ? '$'+v.toFixed(3) : Math.round(v);
+      html += '<line x1="'+pad.l+'" y1="'+y+'" x2="'+(pad.l+W)+'" y2="'+y+'" stroke="#1e293b" stroke-dasharray="3 3"/>';
+      html += '<text x="'+(pad.l-10)+'" y="'+(y+4)+'" text-anchor="end" fill="#94a3b8" font-size="11">'+lbl+'</text>';
+    }
+    xLabels.forEach((lbl, idx) => {
+      const x = xOf(idx);
+      html += '<text x="'+x+'" y="'+(pad.t+H+20)+'" text-anchor="middle" fill="#94a3b8" font-size="11">'+esc(lbl)+'</text>';
+    });
+
+    const dotMeta = [];
+    names.forEach((name, sIdx) => {
+      if (hiddenSeries.has(name)) return;
+      const color = SERIES_COLORS[sIdx % SERIES_COLORS.length];
+      const coords = [];
+      xLabels.forEach((lbl, idx) => {
+        const row = seriesMap.get(name).get(lbl);
+        if (!row || typeof row[metric] !== 'number') return;
+        const x = xOf(idx), y = yOf(row[metric]);
+        coords.push(x.toFixed(1)+','+y.toFixed(1));
+        dotMeta.push({ name, lbl, val:row[metric], x, y, color });
+      });
+      if (coords.length >= 2) html += '<polyline points="'+coords.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="2.2"/>';
+    });
+    dotMeta.forEach((d, i) => {
+      html += '<circle data-td="'+i+'" cx="'+d.x.toFixed(1)+'" cy="'+d.y.toFixed(1)+'" r="5" fill="'+d.color+'" stroke="#0f172a" stroke-width="1.5" style="cursor:pointer"/>';
+    });
+    svg.innerHTML = html;
+    svg.querySelectorAll('circle[data-td]').forEach(el => {
+      const d = dotMeta[Number(el.getAttribute('data-td'))];
+      const formatted = isPct ? fmtPct(d.val) : metric === 'meanCostUsd' ? fmtUsd(d.val) : fmtMs(d.val);
+      el.addEventListener('mousemove', e => showTip(e, '<strong>'+esc(d.name)+'</strong> · '+esc(d.lbl)+'<br/>'+esc(metric)+': <b>'+formatted+'</b>'));
+      el.addEventListener('mouseleave', hideTip);
+    });
+
+    legendEl.innerHTML = names.map((name, idx) => {
+      const color = SERIES_COLORS[idx % SERIES_COLORS.length];
+      const muted = hiddenSeries.has(name) ? ' muted' : '';
+      return '<span class="legend-item'+muted+'" data-series="'+esc(name)+'"><span class="swatch" style="background:'+color+'"></span>'+esc(name)+'</span>';
+    }).join('');
+    legendEl.querySelectorAll('[data-series]').forEach(el => {
+      el.addEventListener('click', () => {
+        const key = el.getAttribute('data-series');
+        if (hiddenSeries.has(key)) hiddenSeries.delete(key); else hiddenSeries.add(key);
+        renderTrend();
+      });
+    });
+  }
+
+  let sortKey = 'passAt1', sortAsc = false;
+  function renderTable(){
+    const q = document.getElementById('filter-search').value.trim().toLowerCase();
+    const tier = document.getElementById('filter-tier').value;
+    const onlyPareto = document.getElementById('filter-pareto').checked;
+    const rows = (DATA.pareto.points || []).filter(p => {
+      if (tier && p.modelTier !== tier) return false;
+      if (onlyPareto && !p.paretoOptimalByMeanCost && !p.paretoOptimalByUsdPerPass) return false;
+      if (q && !(p.model+' '+p.harness+' '+p.modelTier).toLowerCase().includes(q)) return false;
+      return true;
+    }).sort((a,b) => {
+      const av = a[sortKey] ?? -1, bv = b[sortKey] ?? -1;
+      if (typeof av === 'string' && typeof bv === 'string') return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+      return sortAsc ? Number(av) - Number(bv) : Number(bv) - Number(av);
+    });
+    const tbody = document.getElementById('matrix-tbody');
+    tbody.innerHTML = rows.map(p => '<tr>'+
+      '<td>'+esc(p.model)+'</td>'+
+      '<td><span class="badge tier-'+esc(p.modelTier)+'">'+esc(p.modelTier)+'</span></td>'+
+      '<td><strong>'+esc(p.harness)+'</strong></td>'+
+      '<td class="num">'+p.runs+'</td>'+
+      '<td class="num">'+fmtPct(p.passAt1)+'</td>'+
+      '<td class="num">'+fmtPct(p.taskLocalPassRate)+'</td>'+
+      '<td class="num">'+fmtPct(p.invariantViolationRate)+'</td>'+
+      '<td class="num">'+fmtPct(p.toolErrorRate)+'</td>'+
+      '<td class="num">'+fmtPct(p.reworkEfficacyRate)+'</td>'+
+      '<td class="num">'+fmtPct(p.crossTaskReuseRate)+'</td>'+
+      '<td class="num">'+fmtUsd(p.meanCostUsd)+'</td>'+
+      '<td class="num">'+fmtUsd(p.usdPerPass)+'</td>'+
+      '<td class="num">'+fmtMs(p.medianDurationMs)+'</td>'+
+      '<td>'+(p.paretoOptimalByMeanCost||p.paretoOptimalByUsdPerPass?'<span class="badge pareto-yes">Pareto</span>':'-')+'</td>'+
+      '</tr>').join('') || '<tr><td colspan="14" style="text-align:center;color:#94a3b8">No matching configurations</td></tr>';
+  }
+
+  document.getElementById('pareto-axis').addEventListener('change', renderPareto);
+  document.getElementById('trend-metric').addEventListener('change', renderTrend);
+  document.getElementById('filter-search').addEventListener('input', renderTable);
+  document.getElementById('filter-tier').addEventListener('change', renderTable);
+  document.getElementById('filter-pareto').addEventListener('change', renderTable);
+  document.querySelectorAll('#matrix-table th[data-sort]').forEach(th => {
+    th.addEventListener('click', () => {
+      const key = th.getAttribute('data-sort');
+      if (sortKey === key) sortAsc = !sortAsc; else { sortKey = key; sortAsc = false; }
+      renderTable();
+    });
+  });
+
+  renderPareto();
+  renderTrend();
+  renderTable();
+})();
+</script>
+</body>
+</html>

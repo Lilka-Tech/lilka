@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { ConflictException } from '@nestjs/common';
 import { MemoryReconciliationRequiredError } from '@/server/lilka/memories/domain/services/memory-reconciliation-required.error';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
@@ -216,5 +217,54 @@ describe('WorkspaceToolDispatcher', () => {
   it('execute() throws for non-workspace tools', async () => {
     const dispatcher = createDispatcher();
     expect(() => dispatcher.execute('file_read', {})).toThrow();
+  });
+
+  it('preserves structured HttpException response details and message instead of collapsing to "Conflict Exception"', async () => {
+    const dispatcher = new WorkspaceToolDispatcher(
+      createPinoLoggerMock() as any,
+      {
+        values: () => [
+          {
+            name: 'delete_agent',
+            group: 'harness-control',
+            execute: async () => {
+              throw new ConflictException({
+                message: 'Agent "Reviewer" cannot be deleted because it is still referenced by: station "Review" (id: step-1)',
+                code: 'RESOURCE_IN_USE',
+                resourceType: 'agent',
+                resourceId: 'agent-1',
+                references: [{ type: 'step', id: 'step-1', name: 'Review', agencyId: 'line-1' }],
+              });
+            },
+          },
+          {
+            name: 'delete_line',
+            group: 'harness-control',
+            execute: async () => {
+              throw new ConflictException({
+                code: 'RESOURCE_IN_USE',
+                resourceType: 'agency',
+                resourceId: 'line-1',
+                references: [{ type: 'task', id: 'task-1' }],
+              });
+            },
+          },
+        ],
+      } as any,
+    );
+
+    const agentFailure = (await dispatcher.execute('delete_agent', { id: 'agent-1' })) as any;
+    expect(agentFailure.success).toBe(false);
+    expect(agentFailure.code).toBe('RESOURCE_IN_USE');
+    expect(agentFailure.error).toContain('Reviewer');
+    expect(agentFailure.error).toContain('step-1');
+    expect(agentFailure.details.references).toEqual([{ type: 'step', id: 'step-1', name: 'Review', agencyId: 'line-1' }]);
+
+    const lineFailure = (await dispatcher.execute('delete_line', { id: 'line-1' })) as any;
+    expect(lineFailure.success).toBe(false);
+    expect(lineFailure.code).toBe('RESOURCE_IN_USE');
+    expect(lineFailure.error).not.toBe('Conflict Exception');
+    expect(lineFailure.error).toContain('task (task-1)');
+    expect(lineFailure.details.references).toEqual([{ type: 'task', id: 'task-1' }]);
   });
 });

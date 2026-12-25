@@ -307,12 +307,19 @@ function readCostChannel(textCost: Record<string, unknown> | null, cost: Record<
   return parseNumericPrice(nested?.price ?? cost?.[key]);
 }
 
+function supportsOpenCodeZenTools(raw: Record<string, unknown>): boolean {
+  const capabilities = asRecord(raw.capabilities);
+  if (!capabilities) return true;
+  const toolsCap = capabilities.tools;
+  if (toolsCap === false) return false;
+  const toolsRecord = asRecord(toolsCap);
+  return !toolsRecord || toolsRecord.supported !== false;
+}
+
 function isOpenCodeZenFreeEntry(raw: Record<string, unknown>): boolean {
-  const toolsCap = asRecord(raw.capabilities)?.tools;
-  if (toolsCap === false || asRecord(toolsCap)?.supported === false) return false;
-  if (raw.recommended_api === 'systemone') return false;
+  if (!supportsOpenCodeZenTools(raw) || raw.recommended_api === 'systemone') return false;
   const cost = asRecord(raw.cost);
-  const textCost = asRecord(cost?.text);
+  const textCost = cost ? asRecord(cost.text) : null;
   const inputPrice = readCostChannel(textCost, cost, 'input');
   const outputPrice = readCostChannel(textCost, cost, 'output');
   if (inputPrice !== null && outputPrice !== null) return inputPrice === 0 && outputPrice === 0;

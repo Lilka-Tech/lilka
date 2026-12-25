@@ -110,6 +110,12 @@ const GROUPS = [
     icon: 'video',
   },
   {
+    name: 'Captura & Reuniões',
+    slug: 'ambient-capture',
+    description: 'Ferramentas somente-leitura para consultar reuniões gravadas do projeto e bundles de captura anotada',
+    icon: 'mic',
+  },
+  {
     name: 'Semantic',
     slug: 'semantic',
     description: 'Ferramentas de embeddings vetoriais e ranking por similaridade semântica',

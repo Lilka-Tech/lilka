@@ -15,6 +15,7 @@ import { Text } from '@/client/lilka/components/ui/text';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { AccountSignInSection, GoogleSignInButton, validateMockSignIn } from '@/client/lilka/features/account/SignInPanel';
+import { AmbientCaptureSettingsSection } from '@/client/lilka/features/ambient-capture/AmbientCaptureSettingsSection';
 import { FileExplorerLayoutManager } from '@/client/lilka/features/appearance/FileExplorerLayoutManager';
 import { OwnershipChip } from '@/client/lilka/features/console/components/OwnershipChip';
 import { IconThemeManager, ThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
@@ -141,6 +142,12 @@ function PersonalSection({ section }: { section: PersonalSettingsSection }): Rea
       return (
         <PersonalContent title={uiText('console.transcription.cd57aa')} description={uiText('settings.transcription.description')} icon="Mic">
           <TranscriptionSettingsBody />
+        </PersonalContent>
+      );
+    case 'capture':
+      return (
+        <PersonalContent title={uiText('ambient.settings.title')} description={uiText('ambient.settings.description')} icon="PlayO">
+          <AmbientCaptureSettingsSection />
         </PersonalContent>
       );
     case 'execution':

@@ -9,9 +9,12 @@ export type ConsoleToolCatalogItem = {
 const MCP_TOOL_GROUP = 'mcp';
 const INSTRUCTION_SOURCE = 'instruction';
 const RUNTIME_TOOL_NAMES = new Set([
+  'list_tools',
   'search_tools',
   'call_tool',
+  'execute_tools',
   'execute_tool',
+  'execute',
   'find_mcp',
   'execute_mcp',
   'find',

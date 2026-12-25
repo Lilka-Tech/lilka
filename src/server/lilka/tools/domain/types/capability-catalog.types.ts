@@ -1,3 +1,5 @@
+import type { CapabilityModelSlot } from '@/shared/models/capability-defaults.schema';
+import type { ModelPipelineTask } from '@/shared/models/model-pipeline-tasks';
 import type { ToolParametersSchema } from './tool.types';
 
 export type CapabilityCatalogKind = 'tool' | 'instruction' | 'discovery-proxy' | 'mcp-tool';
@@ -40,4 +42,10 @@ export type CapabilityCatalogItem = {
   protocolEffect?: 'native-tool' | 'fs' | 'terminal' | 'mcp' | 'ignored';
   dynamicState?: 'not-requested' | 'cached' | 'connected' | 'disconnected' | 'failed';
   revision?: { version: string | null; digest: string | null; status: string };
+  modelRequirement?: {
+    slot: CapabilityModelSlot;
+    pipelineTasks: ModelPipelineTask[];
+    status: 'ready' | 'fallback_active_model' | 'unconfigured';
+    resolvedModelLabel?: string;
+  };
 };

@@ -100,13 +100,17 @@ async function mergeDirectory(fromDir: string, toDir: string): Promise<void> {
   }
 }
 
-function mergeDirectorySync(fromDir: string, toDir: string): void {
-  let entries: Dirent[];
+function readDirEntriesSync(dir: string): Dirent[] | null {
   try {
-    entries = readdirSync(fromDir, { withFileTypes: true });
+    return readdirSync(dir, { withFileTypes: true });
   } catch {
-    return;
+    return null;
   }
+}
+
+function mergeDirectorySync(fromDir: string, toDir: string): void {
+  const entries = readDirEntriesSync(fromDir);
+  if (!entries) return;
 
   for (const entry of entries) {
     const fromPath = join(fromDir, entry.name);
@@ -163,28 +167,65 @@ function mergeDirectorySync(fromDir: string, toDir: string): void {
   }
 }
 
+async function hasDotAgentsMemoryLayout(memoryDir: string): Promise<boolean> {
+  const briefStat = await lstat(join(memoryDir, 'BRIEF.md')).catch(() => null);
+  if (briefStat?.isFile()) return true;
+  const workHistoryStat = await lstat(join(memoryDir, 'work', 'history.md')).catch(() => null);
+  if (workHistoryStat?.isFile()) return true;
+  const factEntries = await readdir(join(memoryDir, 'facts'), { withFileTypes: true }).catch(() => null);
+  if (factEntries?.some((entry) => entry.isFile() && entry.name.endsWith('.txt'))) return true;
+  return false;
+}
+
+function hasDotAgentsMemoryLayoutSync(memoryDir: string): boolean {
+  try {
+    if (lstatSync(join(memoryDir, 'BRIEF.md')).isFile()) return true;
+  } catch {}
+  try {
+    if (lstatSync(join(memoryDir, 'work', 'history.md')).isFile()) return true;
+  } catch {}
+  const entries = readDirEntriesSync(join(memoryDir, 'facts'));
+  if (entries?.some((entry) => entry.isFile() && entry.name.endsWith('.txt'))) return true;
+  return false;
+}
+
+function isPlainDirectory(stat: { isSymbolicLink(): boolean; isDirectory(): boolean } | null | undefined): boolean {
+  return Boolean(stat && !stat.isSymbolicLink() && stat.isDirectory());
+}
+
+function safeLstatSync(targetPath: string): ReturnType<typeof lstatSync> | null {
+  try {
+    return lstatSync(targetPath);
+  } catch {
+    return null;
+  }
+}
+
+async function migrateSinglePluralDir(root: string, legacyName: string, targetName: string): Promise<string | null> {
+  const legacyPath = join(root, legacyName);
+  const targetPath = join(root, targetName);
+  const legacyStat = await lstat(legacyPath).catch(() => null);
+  if (!isPlainDirectory(legacyStat)) return null;
+  if (legacyName === 'memory' && (await hasDotAgentsMemoryLayout(legacyPath))) return null;
+
+  const targetStat = await lstat(targetPath).catch(() => null);
+  if (!targetStat) {
+    await rename(legacyPath, targetPath);
+    return `${legacyName}->${targetName}`;
+  }
+  if (!isPlainDirectory(targetStat)) return null;
+
+  await mergeDirectory(legacyPath, targetPath);
+  await rmdir(legacyPath).catch(() => undefined);
+  return `${legacyName}->${targetName}`;
+}
+
 async function runPluralMigrationUnlocked(root: string): Promise<{ migrated: string[] }> {
   const migrated: string[] = [];
-
   for (const [legacyName, targetName] of DOTAGENTS_PLURAL_MIGRATIONS) {
-    const legacyPath = join(root, legacyName);
-    const targetPath = join(root, targetName);
-    const legacyStat = await lstat(legacyPath).catch(() => null);
-    if (!legacyStat || legacyStat.isSymbolicLink() || !legacyStat.isDirectory()) continue;
-
-    const targetStat = await lstat(targetPath).catch(() => null);
-    if (!targetStat) {
-      await rename(legacyPath, targetPath);
-      migrated.push(`${legacyName}->${targetName}`);
-      continue;
-    }
-    if (targetStat.isSymbolicLink() || !targetStat.isDirectory()) continue;
-
-    await mergeDirectory(legacyPath, targetPath);
-    await rmdir(legacyPath).catch(() => undefined);
-    migrated.push(`${legacyName}->${targetName}`);
+    const entry = await migrateSinglePluralDir(root, legacyName, targetName);
+    if (entry) migrated.push(entry);
   }
-
   return { migrated };
 }
 
@@ -207,44 +248,35 @@ export function migrateDotAgentsPluralDirs(agentsRoot: string): Promise<{ migrat
   return next;
 }
 
+function migrateSinglePluralDirSync(canonical: string, legacyName: string, targetName: string): string | null {
+  const legacyPath = join(canonical, legacyName);
+  const targetPath = join(canonical, targetName);
+  if (!isPlainDirectory(safeLstatSync(legacyPath))) return null;
+  if (legacyName === 'memory' && hasDotAgentsMemoryLayoutSync(legacyPath)) return null;
+
+  const targetStat = safeLstatSync(targetPath);
+  if (!targetStat) {
+    renameSync(legacyPath, targetPath);
+    return `${legacyName}->${targetName}`;
+  }
+  if (!isPlainDirectory(targetStat)) return null;
+
+  mergeDirectorySync(legacyPath, targetPath);
+  try {
+    rmdirSync(legacyPath);
+  } catch {
+    // Leave non-empty directories intact; never use rm -rf.
+  }
+  return `${legacyName}->${targetName}`;
+}
+
 /** Synchronous counterpart of {@link migrateDotAgentsPluralDirs} for sync call sites. */
 export function migrateDotAgentsPluralDirsSync(agentsRoot: string): { migrated: string[] } {
   const canonical = resolve(agentsRoot);
   const migrated: string[] = [];
-
   for (const [legacyName, targetName] of DOTAGENTS_PLURAL_MIGRATIONS) {
-    const legacyPath = join(canonical, legacyName);
-    const targetPath = join(canonical, targetName);
-    let legacyStat: ReturnType<typeof lstatSync>;
-    try {
-      legacyStat = lstatSync(legacyPath);
-    } catch {
-      continue;
-    }
-    if (legacyStat.isSymbolicLink() || !legacyStat.isDirectory()) continue;
-
-    let targetStat: ReturnType<typeof lstatSync> | null = null;
-    try {
-      targetStat = lstatSync(targetPath);
-    } catch {
-      targetStat = null;
-    }
-
-    if (!targetStat) {
-      renameSync(legacyPath, targetPath);
-      migrated.push(`${legacyName}->${targetName}`);
-      continue;
-    }
-    if (targetStat.isSymbolicLink() || !targetStat.isDirectory()) continue;
-
-    mergeDirectorySync(legacyPath, targetPath);
-    try {
-      rmdirSync(legacyPath);
-    } catch {
-      // Leave non-empty directories intact; never use rm -rf.
-    }
-    migrated.push(`${legacyName}->${targetName}`);
+    const entry = migrateSinglePluralDirSync(canonical, legacyName, targetName);
+    if (entry) migrated.push(entry);
   }
-
   return { migrated };
 }

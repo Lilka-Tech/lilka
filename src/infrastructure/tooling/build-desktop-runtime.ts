@@ -107,23 +107,63 @@ function writeManifest(): void {
   if (copilotBytes >= 300 * 1024 * 1024) throw new Error(`Copilot runtime exceeds 300 MiB: ${(copilotBytes / 1024 / 1024).toFixed(1)} MiB`);
 }
 
-async function main(): Promise<void> {
-  if (process.platform === 'win32') {
-    const jobBuild = spawnSync(process.execPath, ['run', 'src/infrastructure/tooling/build-windows-job.ts'], { cwd: projectRoot, stdio: 'inherit' });
-    if (jobBuild.error || jobBuild.status !== 0) throw new Error('Required Windows Job launcher build failed', { cause: jobBuild.error });
-  }
-  const nativeBuild = spawnSync(process.execPath, ['run', 'build:harness-fs'], { cwd: projectRoot, stdio: 'inherit' });
-  if (nativeBuild.error) throw nativeBuild.error;
-  if (nativeBuild.status !== 0) throw new Error('Harness native filesystem build failed');
-  const helperBuild = spawnSync(process.execPath, ['run', 'build:computer-use-helper'], { cwd: projectRoot, stdio: 'inherit' });
-  if (helperBuild.error) throw helperBuild.error;
-  if (helperBuild.status !== 0) throw new Error('Embedded computer-use helper staging failed');
-  rmSync(outputRoot, { recursive: true, force: true });
-  mkdirSync(path.join(outputRoot, 'bin'), { recursive: true });
-  mkdirSync(path.join(outputRoot, 'server'), { recursive: true });
-  mkdirSync(path.join(outputRoot, 'node_modules'), { recursive: true });
-  mkdirSync(path.join(outputRoot, 'modules'), { recursive: true });
+function runStep(scriptArgs: string[], errorMessage: string): void {
+  const result = spawnSync(process.execPath, scriptArgs, { cwd: projectRoot, stdio: 'inherit' });
+  if (result.error) throw new Error(errorMessage, { cause: result.error });
+  if (result.status !== 0) throw new Error(errorMessage);
+}
 
+function buildNativeAddons(): void {
+  if (process.platform === 'win32') {
+    runStep(['run', 'src/infrastructure/tooling/build-windows-job.ts'], 'Required Windows Job launcher build failed');
+  }
+  runStep(['run', 'build:harness-fs'], 'Harness native filesystem build failed');
+  runStep(['run', 'build:computer-use-helper'], 'Embedded computer-use helper staging failed');
+  if (process.platform === 'darwin') {
+    runStep(['run', 'build:ambient-native'], 'Ambient capture native build failed');
+  }
+}
+
+function copyNativeAddons(): void {
+  if (process.platform === 'win32') {
+    copy('output/native/windows-job/windows-job-launcher.exe', 'native/windows-job-launcher.exe');
+    copy('output/native/windows-job/windows-job-launcher.exe.json', 'native/windows-job-launcher.exe.json');
+  }
+  copy('output/native/harness-fs/harness-fs.node', 'native/harness-fs.node');
+  const computerUseHelper = process.platform === 'win32' ? 'lilka-computer-use.exe' : 'lilka-computer-use';
+  copy(`output/native/computer-use/${computerUseHelper}`, `native/${computerUseHelper}`);
+  if (process.platform !== 'win32') chmodSync(path.join(outputRoot, 'native', computerUseHelper), 0o755);
+  if (process.platform === 'darwin') {
+    copy('output/native/ambient-capture/ambient-capture.node', 'native/ambient-capture.node');
+  }
+  if (process.platform === 'linux') {
+    copy('output/native/harness-fs/memory-sandbox', 'native/memory-sandbox');
+    chmodSync(path.join(outputRoot, 'native/memory-sandbox'), 0o755);
+  }
+}
+
+async function maybeCompactJs(code: string): Promise<string> {
+  if (process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD === 'true') return code;
+  const compact = await transform(code, { loader: 'js', target: 'esnext', minifyIdentifiers: true, minifyWhitespace: true, keepNames: true });
+  return compact.code;
+}
+
+async function finalizeBundledJs(outputs: ReadonlyArray<{ path: string; text(): Promise<string> }>): Promise<void> {
+  const runtimeBindings = `import { fileURLToPath as __lilkaFileURLToPath } from 'node:url';
+import { dirname as __lilkaDirname } from 'node:path';
+const __lilkaRuntimeUrl = import.meta.url;
+const __lilkaRuntimeFilename = __lilkaFileURLToPath(__lilkaRuntimeUrl);
+const __lilkaRuntimeDirectory = __lilkaDirname(__lilkaRuntimeFilename);
+`;
+  const jsOutputs = outputs.filter((artifact) => artifact.path.endsWith('.js'));
+  for (const artifact of jsOutputs) {
+    const code = await maybeCompactJs(runtimeBindings + (await artifact.text()));
+    if (code.includes(projectRoot)) throw new Error(`Desktop bundle contains a build-machine path: ${artifact.path}`);
+    writeFileSync(artifact.path, code);
+  }
+}
+
+async function buildServerEntrypoints(): Promise<ReadonlyArray<{ path: string; text(): Promise<string> }>> {
   const build = await Bun.build({
     entrypoints: [
       path.join(projectRoot, 'src/server/lilka/main.ts'),
@@ -134,8 +174,6 @@ async function main(): Promise<void> {
     outdir: path.join(outputRoot, 'server'),
     target: 'bun',
     format: 'esm',
-    // Bun otherwise freezes dependency __dirname/__filename to the build machine.
-    // Resolve every bundled module against the deployed entrypoint instead.
     define: {
       __dirname: '__lilkaRuntimeDirectory',
       __filename: '__lilkaRuntimeFilename',
@@ -143,8 +181,6 @@ async function main(): Promise<void> {
       'import.meta.path': '__lilkaRuntimeFilename',
       'import.meta.url': '__lilkaRuntimeUrl',
     },
-    // TypeORM and Nest decorators observe class/function names at runtime. Keep
-    // identifiers stable in Bun; its name preservation changes decorated entity names.
     minify: { syntax: true, whitespace: true, identifiers: false },
     sourcemap: process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD === 'true' ? 'external' : 'none',
     external: [
@@ -159,60 +195,31 @@ async function main(): Promise<void> {
       'class-validator',
     ],
   });
-
   if (!build.success) {
     for (const log of build.logs) console.error(log);
     process.exit(1);
   }
+  return build.outputs;
+}
 
-  // Inject after Bun so import.meta.url remains a runtime expression. These
-  // bindings also keep createRequire and companion-process entrypoints portable.
-  const runtimeBindings = `import { fileURLToPath as __lilkaFileURLToPath } from 'node:url';
-import { dirname as __lilkaDirname } from 'node:path';
-const __lilkaRuntimeUrl = import.meta.url;
-const __lilkaRuntimeFilename = __lilkaFileURLToPath(__lilkaRuntimeUrl);
-const __lilkaRuntimeDirectory = __lilkaDirname(__lilkaRuntimeFilename);
-`;
-  for (const artifact of build.outputs) {
-    if (!artifact.path.endsWith('.js')) continue;
-    let code = runtimeBindings + (await artifact.text());
-    // Nest and TypeORM observe names at runtime. Preserve them during compaction.
-    if (process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD !== 'true') {
-      const compact = await transform(code, {
-        loader: 'js',
-        target: 'esnext',
-        minifyIdentifiers: true,
-        minifyWhitespace: true,
-        keepNames: true,
-      });
-      code = compact.code;
-    }
-    if (code.includes(projectRoot)) throw new Error(`Desktop bundle contains a build-machine path: ${artifact.path}`);
-    writeFileSync(artifact.path, code);
-  }
-
+function stageRuntimeAssets(): void {
   const bunName = process.platform === 'win32' ? 'bun.exe' : 'bun';
   copyFileSync(process.execPath, path.join(outputRoot, 'bin', bunName));
   if (process.platform !== 'win32') chmodSync(path.join(outputRoot, 'bin', bunName), 0o755);
   copyPrunedNativeDependencies();
-  if (process.platform === 'win32') {
-    copy('output/native/windows-job/windows-job-launcher.exe', 'native/windows-job-launcher.exe');
-    copy('output/native/windows-job/windows-job-launcher.exe.json', 'native/windows-job-launcher.exe.json');
-  }
-  copy('output/native/harness-fs/harness-fs.node', 'native/harness-fs.node');
-  const computerUseHelper = process.platform === 'win32' ? 'lilka-computer-use.exe' : 'lilka-computer-use';
-  copy(`output/native/computer-use/${computerUseHelper}`, `native/${computerUseHelper}`);
-  if (process.platform !== 'win32') chmodSync(path.join(outputRoot, 'native', computerUseHelper), 0o755);
-  if (process.platform === 'linux') {
-    copy('output/native/harness-fs/memory-sandbox', 'native/memory-sandbox');
-    chmodSync(path.join(outputRoot, 'native/memory-sandbox'), 0o755);
-  }
+  copyNativeAddons();
   copyCopilotRuntime();
-  // Bundle the official read-only marketplace catalog & free packages (~284 KB)
-  // so installed apps keep working offline or during GitHub API rate-limits.
   copy('src/assets/marketplace', 'marketplace');
-  // PDF.js resolves its fake worker relative to the bundled server entrypoint.
   copy('node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', 'server/pdf.worker.mjs');
+}
+
+async function main(): Promise<void> {
+  buildNativeAddons();
+  rmSync(outputRoot, { recursive: true, force: true });
+  for (const dir of ['bin', 'server', 'node_modules', 'modules']) mkdirSync(path.join(outputRoot, dir), { recursive: true });
+
+  await finalizeBundledJs(await buildServerEntrypoints());
+  stageRuntimeAssets();
 
   const packageJson = JSON.parse(readFileSync(path.join(projectRoot, 'package.json'), 'utf8')) as { version: string };
   writeFileSync(

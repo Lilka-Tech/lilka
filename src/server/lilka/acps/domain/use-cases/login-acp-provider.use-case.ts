@@ -1,3 +1,4 @@
+// nestjs-doctor-ignore-file performance/no-unused-providers
 import { spawn } from 'node:child_process';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';

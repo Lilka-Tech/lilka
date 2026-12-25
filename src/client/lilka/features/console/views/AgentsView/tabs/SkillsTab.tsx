@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useInRouterContext, useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -9,7 +10,9 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { pipelineTaskDescription, pipelineTaskTone } from '@/client/lilka/features/console/modelPresentation';
 import { SkillEditorPanel } from '@/client/lilka/features/console/views/SkillsView/SkillEditorPanel';
+import { projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
@@ -56,6 +59,7 @@ export type ToolItem = {
     icon: string | null;
   } | null;
   permissionKind?: 'tool' | 'skill' | 'mcp' | 'advisor';
+  modelRequirement?: CapabilityCatalogResponse[number]['modelRequirement'];
 };
 
 type AgentToolPermission = {
@@ -1026,6 +1030,49 @@ function SkillSection({
   );
 }
 
+function ConfigureModelDefaultsButton() {
+  const inRouter = useInRouterContext();
+  if (!inRouter) return null;
+  return <ConfigureModelDefaultsButtonInner />;
+}
+
+function ConfigureModelDefaultsButtonInner() {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate(`${projectsHubPath('console', 'models')}&tab=defaults`)} className={styles.marketplaceLink}>
+      {uiText('skills.tools.configureInDefaults')}
+    </button>
+  );
+}
+
+function ToolModelRequirementRow({ requirement }: { requirement: NonNullable<ToolItem['modelRequirement']> }) {
+  return (
+    <div className={styles.toolModelMeta}>
+      {requirement.pipelineTasks.slice(0, 2).map((task) => (
+        <Chip key={task} tone={pipelineTaskTone(task)} className={`lk-mono ${styles.toolTaskChip}`} title={pipelineTaskDescription(task)}>
+          {task}
+        </Chip>
+      ))}
+      {requirement.status === 'ready' ? (
+        <Chip tone="ok" className={styles.toolTaskChip} title={uiText('skills.tools.modelReadyTitle', { value0: requirement.resolvedModelLabel ?? '' })}>
+          {uiText('skills.tools.modelReady')}
+        </Chip>
+      ) : requirement.status === 'fallback_active_model' ? (
+        <Chip tone="info" className={styles.toolTaskChip} title={uiText('skills.tools.modelFallbackTitle', { value0: requirement.resolvedModelLabel ?? '' })}>
+          {uiText('skills.tools.modelFallback')}
+        </Chip>
+      ) : (
+        <>
+          <Chip tone="run" className={styles.toolTaskChip} title={uiText('skills.tools.modelUnconfiguredTitle')}>
+            {uiText('skills.tools.modelUnconfigured')}
+          </Chip>
+          <ConfigureModelDefaultsButton />
+        </>
+      )}
+    </div>
+  );
+}
+
 export function ToolSection({
   section,
   selected,
@@ -1049,6 +1096,10 @@ export function ToolSection({
   const selectedCount = toolIds.filter((toolId) => selected.has(toolId)).length;
   const allSelected = toolIds.length > 0 && selectedCount === toolIds.length;
   const groupLabel = allSelected ? uiText('console.remove.group.4083e6') : uiText('components.allow.group.d5456b');
+  const modelRequiredItems = section.items.filter((tool) => Boolean(tool.modelRequirement));
+  const readyModelItems = modelRequiredItems.filter(
+    (tool) => tool.modelRequirement?.status === 'ready' || tool.modelRequirement?.status === 'fallback_active_model',
+  );
 
   return (
     <Stack gap={8}>
@@ -1062,6 +1113,11 @@ export function ToolSection({
           <Chip className="lk-mono">
             {selectedCount}/{toolIds.length} {uiText('console.selectable.cea889')} {section.items.length} {uiText('console.visible.5e9fb8')}
           </Chip>
+          {modelRequiredItems.length > 0 ? (
+            <Chip tone={readyModelItems.length === modelRequiredItems.length ? 'ok' : readyModelItems.length > 0 ? 'info' : 'run'}>
+              {uiText('skills.tools.groupReadySummary', { value0: readyModelItems.length, value1: modelRequiredItems.length })}
+            </Chip>
+          ) : null}
         </button>
         <Toggle
           on={allSelected}
@@ -1117,6 +1173,7 @@ export function ToolSection({
                       {scopeTag}
                     </Text>
                   ) : null}
+                  {tool.modelRequirement ? <ToolModelRequirementRow requirement={tool.modelRequirement} /> : null}
                   {tool.reasonCode?.startsWith('ACP_') ? (
                     <Text as="span" size={11} tone="muted">
                       {tool.reason}
@@ -1281,15 +1338,28 @@ export function buildToolTooltip(tool: ToolItem): string {
   return [tool.description, meta, footer].filter(Boolean).join(' — ');
 }
 
+function toolSearchHaystack(tool: ToolItem): string {
+  const tasks = tool.modelRequirement?.pipelineTasks ?? [];
+  const fields = [
+    tool.name,
+    tool.ref,
+    tool.runtimeName,
+    tool.packRef,
+    tool.description,
+    tool.group?.name,
+    tool.origin,
+    tool.owner.name ?? tool.owner.type,
+    tool.scopes.join(' '),
+    tool.reason,
+    tasks.join(' '),
+    tasks.map((t) => t.replaceAll('-', ' ')).join(' '),
+  ];
+  return fields.filter(Boolean).join(' ').toLowerCase();
+}
+
 export function groupTools(tools: ToolItem[], queryRaw: string): Array<Section<ToolItem>> {
   const query = queryRaw.trim().toLowerCase();
-  const filtered = tools.filter(
-    (tool) =>
-      !query ||
-      `${tool.name} ${tool.ref ?? ''} ${tool.runtimeName ?? ''} ${tool.packRef ?? ''} ${tool.description} ${tool.group?.name ?? ''} ${tool.origin} ${tool.owner.name ?? tool.owner.type} ${tool.scopes.join(' ')} ${tool.reason}`
-        .toLowerCase()
-        .includes(query),
-  );
+  const filtered = query ? tools.filter((tool) => toolSearchHaystack(tool).includes(query)) : tools;
   const groups = new Map<string, Section<ToolItem>>();
   for (const tool of filtered) {
     const id = tool.group?.id ?? tool.groupId ?? 'ungrouped';

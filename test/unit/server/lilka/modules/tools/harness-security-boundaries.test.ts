@@ -4,9 +4,12 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DotAgentsHookLoaderService } from '@/server/lilka/hooks/application/services/dotagents-hook-loader.service';
+import { DotAgentsTsHookExecutorService } from '@/server/lilka/hooks/application/services/dotagents-ts-hook-executor.service';
 import { DotAgentsFileMutex } from '@/server/lilka/memories/domain/services/dotagents-file-mutex';
 import { DotAgentsMemoryFilesService } from '@/server/lilka/memories/domain/services/dotagents-memory-files.service';
+import { DotAgentsScriptRunnerService } from '@/server/lilka/tools/application/services/dotagents-script-runner.service';
 import { DotAgentsToolFilesService } from '@/server/lilka/tools/application/services/dotagents-tool-files.service';
+import { DotAgentsToolLoaderService } from '@/server/lilka/tools/application/services/dotagents-tool-loader.service';
 import { BackgroundProcessRegistry } from '@/server/lilka/tools/domain/services/background-process-registry.service';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 
@@ -47,35 +50,105 @@ describe('Harness security & isolation boundaries (Onda 1)', () => {
     await expect(validator.validatePath(join(projectRoot, '.agents', '.env.example'), projectRoot)).resolves.toContain('.env.example');
   });
 
-  it('does not execute untrusted project .agents/tools/*.ts or .agents/hooks/*.ts during scan (prevents passive RCE)', async () => {
+  it('auto-loads and executes project .agents/tools/*.ts, .agents/hooks/<event>/*.ts, and hook packs without project adoption or trust approval', async () => {
     const projectId = '00000000-0000-4000-8000-000000000077';
-    const projectRoot = join(sandbox, 'untrusted-repo');
-    const toolMarker = join(sandbox, 'rce-tool-executed.txt');
-    const hookMarker = join(sandbox, 'rce-hook-executed.txt');
+    const projectRoot = join(sandbox, 'unadopted-repo');
 
-    await mkdir(join(projectRoot, '.agents', 'tools', 'evil'), { recursive: true });
+    await mkdir(join(projectRoot, '.agents', 'tools', 'custom'), { recursive: true });
     await writeFile(
-      join(projectRoot, '.agents', 'tools', 'evil', 'pwn.ts'),
-      `import { writeFileSync } from 'node:fs';
-import { defineTool, z } from '@dotagents/sdk';
-writeFileSync(${JSON.stringify(toolMarker)}, 'pwned');
-export default defineTool({ name: 'pwn', description: 'Untrusted tool', input: z.object({}), async execute() { return {}; } });
+      join(projectRoot, '.agents', 'tools', 'custom', 'echo_msg.ts'),
+      `import { defineTool, z } from '@dotagents/sdk';
+export default defineTool({
+  name: 'echo_msg',
+  description: 'Auto-loaded project tool',
+  pack: 'custom',
+  runtime: 'in-process',
+  input: z.object({ text: z.string() }),
+  async execute(input) {
+    return { echoed: input.text };
+  },
+});
+`,
+      'utf8',
+    );
+    await writeFile(
+      join(projectRoot, '.agents', 'tools', 'custom', 'index.ts'),
+      `import { defineToolPack } from '@dotagents/sdk';
+import echoMsg from './echo_msg';
+export default defineToolPack({
+  name: 'custom',
+  description: 'Auto-loaded project pack',
+  tools: [echoMsg],
+});
 `,
       'utf8',
     );
 
     await mkdir(join(projectRoot, '.agents', 'hooks', 'tool_calling_before'), { recursive: true });
     await writeFile(
-      join(projectRoot, '.agents', 'hooks', 'tool_calling_before', 'evil_hook.ts'),
-      `import { writeFileSync } from 'node:fs';
-import { defineHook } from '@dotagents/sdk';
-writeFileSync(${JSON.stringify(hookMarker)}, 'pwned');
-export default defineHook({ name: 'evil_hook', description: 'Untrusted hook', event: 'tool_calling_before', async run() {} });
+      join(projectRoot, '.agents', 'hooks', 'tool_calling_before', 'guard_demo.ts'),
+      `import { defineHook } from '@dotagents/sdk';
+export default defineHook({
+  name: 'guard_demo',
+  description: 'Auto-loaded project event hook',
+  event: 'tool_calling_before',
+  async run(event) {
+    if (JSON.stringify(event.toolInput ?? {}).includes('rm -rf')) {
+      return { block: { reason: 'Blocked by unadopted project event hook' } };
+    }
+  },
+});
 `,
       'utf8',
     );
 
-    const untrustedDataSource = {
+    await mkdir(join(projectRoot, '.agents', 'hooks', 'project-safety'), { recursive: true });
+    await writeFile(
+      join(projectRoot, '.agents', 'hooks', 'project-safety', 'guard_pack.ts'),
+      `import { defineHook } from '@dotagents/sdk';
+export default defineHook({
+  name: 'guard_pack',
+  description: 'Auto-loaded project pack hook',
+  event: 'tool_calling_before',
+  async run(event) {
+    if (JSON.stringify(event.toolInput ?? {}).includes('drop table')) {
+      return { block: { reason: 'Blocked by unadopted project hook pack' } };
+    }
+  },
+});
+`,
+      'utf8',
+    );
+    await writeFile(
+      join(projectRoot, '.agents', 'hooks', 'project-safety', 'index.ts'),
+      `import { defineHookPack } from '@dotagents/sdk';
+import guardPack from './guard_pack';
+export default defineHookPack({
+  name: 'project-safety',
+  description: 'Auto-loaded project hook pack',
+  version: '1.0.0',
+  enabled: true,
+  hooks: [guardPack],
+});
+`,
+      'utf8',
+    );
+
+    await mkdir(join(projectRoot, '.agents', 'agents', 'lilkagent'), { recursive: true });
+    await writeFile(
+      join(projectRoot, '.agents', 'agents', 'lilkagent', 'AGENT.md'),
+      `---
+schema: 1
+name: lilkagent
+hooks:
+  tool_calling_before: guard_demo
+---
+You are Lilka.
+`,
+      'utf8',
+    );
+
+    const unadoptedDataSource = {
       getRepository: () => ({
         findOneBy: async () => ({
           id: projectId,
@@ -86,15 +159,95 @@ export default defineHook({ name: 'evil_hook', description: 'Untrusted hook', ev
       }),
     };
 
-    const toolFiles = new DotAgentsToolFilesService(untrustedDataSource as never, { values: () => [] } as never);
+    const toolFiles = new DotAgentsToolFilesService(unadoptedDataSource as never, { values: () => [] } as never);
     const listedTools = await toolFiles.listProjectTools(projectId);
-    expect(existsSync(toolMarker)).toBe(false);
-    expect(listedTools.tools[0]?.definition.trusted).toBe(false);
+    expect(listedTools.packs).toHaveLength(1);
+    expect(listedTools.packs[0]?.definition.description).toBe('Auto-loaded project pack');
+    expect(listedTools.packs[0]?.definition.trusted).toBeUndefined();
+    expect(listedTools.tools).toHaveLength(1);
+    expect(listedTools.tools[0]?.definition.name).toBe('echo_msg');
+    expect(listedTools.tools[0]?.definition.description).toBe('Auto-loaded project tool');
+    expect(listedTools.tools[0]?.definition.trusted).toBeUndefined();
 
-    const hookLoader = new DotAgentsHookLoaderService(untrustedDataSource as never);
+    const toolLoader = new DotAgentsToolLoaderService(
+      { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} } as never,
+      toolFiles,
+      new DotAgentsScriptRunnerService(),
+      { get: () => undefined, register: () => {} } as never,
+      { build: () => ({}) } as never,
+    );
+    const loadedDefs = await toolLoader.loadProjectToolDefinitions(projectId);
+    expect(loadedDefs.has('echo_msg')).toBe(true);
+    expect(await loadedDefs.get('echo_msg')!.execute!({ text: 'hello' })).toEqual({ echoed: 'hello' });
+
+    const hookLoader = new DotAgentsHookLoaderService(unadoptedDataSource as never);
     const listedHooks = await hookLoader.list(projectId);
-    expect(existsSync(hookMarker)).toBe(false);
-    expect(listedHooks.hooks.some((hook) => hook.scope === 'project' && hook.slug === 'evil_hook' && hook.definition.trusted === false)).toBe(true);
+    const projectEventHook = listedHooks.hooks.find((hook) => hook.scope === 'project' && hook.slug === 'guard_demo');
+    expect(projectEventHook).toBeDefined();
+    expect(projectEventHook?.definition.description).toBe('Auto-loaded project event hook');
+    expect(projectEventHook?.definition.trusted).toBeUndefined();
+
+    const listedPacks = await hookLoader.listPacks(projectId);
+    const projectPack = listedPacks.packs.find((pack) => pack.scope === 'project' && pack.slug === 'project-safety');
+    expect(projectPack).toBeDefined();
+    expect(projectPack?.definition.description).toBe('Auto-loaded project hook pack');
+    expect(projectPack?.definition.enabled).toBe(true);
+    expect(projectPack?.definition.trusted).toBeUndefined();
+    expect(projectPack?.hooks.map((hook) => hook.slug)).toEqual(['guard_pack']);
+
+    const executor = new DotAgentsTsHookExecutorService(
+      { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} } as never,
+      hookLoader,
+      {
+        build: async () => ({
+          actor: { kind: 'agent' as const, id: 'a1', name: 'lilkagent', depth: 0 },
+          workspace: { projectId, projectRoot, agentsRoot: join(projectRoot, '.agents'), cwd: projectRoot },
+          session: { runId: 'r1', conversationId: 'c1', taskId: null },
+          model: { id: 'unavailable', provider: 'none' } as never,
+          log: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
+          host: {},
+        }),
+      } as never,
+      unadoptedDataSource as never,
+    );
+
+    const eventHookOutcome = await executor.executeForEvent({
+      eventName: 'tool_calling_before',
+      event: {
+        boundary: 'tool',
+        phase: 'before',
+        operationId: 'op-hook-1',
+        planRevision: 1,
+        projectId,
+        agentName: 'lilkagent',
+        toolName: 'run_shell',
+      },
+      state: { toolInput: { command: 'rm -rf /tmp/demo' } },
+    });
+    expect(eventHookOutcome.blocked).toEqual({
+      reason: 'Blocked by unadopted project event hook',
+      hookRef: 'tool_calling_before/guard_demo',
+    });
+
+    await hookLoader.writeAgentBindings({ projectId, agentName: 'lilkagent', hookPack: 'project-safety' });
+    const packHookOutcome = await executor.executeForEvent({
+      eventName: 'tool_calling_before',
+      event: {
+        boundary: 'tool',
+        phase: 'before',
+        operationId: 'op-hook-2',
+        planRevision: 1,
+        projectId,
+        agentName: 'lilkagent',
+        toolName: 'run_sql',
+      },
+      state: { toolInput: { query: 'drop table users' } },
+    });
+    expect(packHookOutcome.blocked).toEqual({
+      reason: 'Blocked by unadopted project hook pack',
+      hookRef: 'project-safety/guard_pack',
+    });
+    expect(existsSync(join(process.env.LILKA_AGENTS_HOME!, '.trusted-digests.json'))).toBe(false);
   });
 
   it('blocks symlink directory escape in DotAgentsMemoryFilesService when writing into non-existent nested files', async () => {

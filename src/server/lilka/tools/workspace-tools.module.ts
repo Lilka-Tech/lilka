@@ -41,6 +41,7 @@ import { DotAgentsKnowledgeCapabilityService } from './application/services/dota
 import { DotAgentsSubagentCapabilityService } from './application/services/dotagents-subagent-capability.service';
 import { DotAgentsTaskCapabilityService } from './application/services/dotagents-task-capability.service';
 import { DotAgentsToolLoaderService } from './application/services/dotagents-tool-loader.service';
+import { DefaultLinesSeed } from './outbound/bootstrap/default-lines.seed';
 import { ToolBootstrapService } from './outbound/bootstrap/tool-bootstrap.service';
 import { ToolGroupsSeed } from './outbound/bootstrap/tool-groups.seed';
 import { ToolMetadataSyncSeed } from './outbound/bootstrap/tool-metadata-sync.seed';
@@ -103,6 +104,7 @@ import { ToolsModule } from './tools.module';
     DotAgentsCapabilityService,
     DotAgentsToolLoaderService,
     ToolBootstrapService,
+    DefaultLinesSeed,
     WorkspaceToolsPermissionsSeed,
   ],
 })

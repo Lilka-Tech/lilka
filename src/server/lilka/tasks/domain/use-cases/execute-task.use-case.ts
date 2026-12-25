@@ -22,6 +22,7 @@ import { isTaskCancelledError } from '../errors/task-cancelled.error';
 import { TaskRepository } from '../repositories/task.repository';
 import { CommandTaskValidationService } from '../services/command-task-validation.service';
 import { QualityGateEvaluator } from '../services/quality-gate-evaluator.service';
+import { captureWorkspaceDirtySnapshot } from '../services/station-handoff-evidence.helper';
 import { StepPreparationService } from '../services/step-preparation.service';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
 import { TaskDependencyService } from '../services/task-dependency.service';
@@ -39,6 +40,7 @@ type WorktreeExecutionInfo = {
   branch: string;
   repoPath: string;
   baseBranch: string;
+  managed: boolean;
   sessionId?: string;
   baseSha?: string;
   repositoryId?: string;
@@ -50,6 +52,7 @@ type WorktreeExecutionInfo = {
     branch: string;
     baseBranch: string;
     baseSha: string;
+    managed: boolean;
     sessionId?: string;
   }>;
 };
@@ -342,10 +345,13 @@ export class ExecuteTaskUseCase {
     }
     if (status === TaskStatus.COMPLETED || status === TaskStatus.FAILED || status === TaskStatus.CANCELLED) {
       if (this.taskTerminal) {
+        const cleanSummary = terminal?.summary?.trim() ? terminal.summary.trim() : output;
         await this.taskTerminal.finalize({
           taskId: task.id,
           status,
-          summary: output,
+          summary: cleanSummary,
+          output,
+          walkthrough: terminal?.walkthrough,
           executionAttemptId: terminal?.executionAttemptId,
           validation: terminal?.validation,
           revisionId: terminal?.revisionId,
@@ -469,6 +475,8 @@ export class ExecuteTaskUseCase {
       resumeStepId: executionTask.stepId,
     });
 
+    const initialWorkspaceBaseline = await captureWorkspaceDirtySnapshot(executionTask.context?.currentPath, abortSignal);
+
     const runtime: ExecutionRuntime = {
       task: executionTask,
       usage,
@@ -481,6 +489,7 @@ export class ExecuteTaskUseCase {
       agencyStack: [agency.id],
       invocationPath: [],
       messageService: this.messageService,
+      initialWorkspaceBaseline,
       commitTerminalOutcome:
         this.taskTerminal && executionAttemptId
           ? async (outcome) => {
@@ -488,6 +497,7 @@ export class ExecuteTaskUseCase {
                 taskId: executionTask.id,
                 status: outcome.status === 'completed' ? TaskStatus.COMPLETED : outcome.status === 'cancelled' ? TaskStatus.CANCELLED : TaskStatus.FAILED,
                 summary: outcome.summary,
+                walkthrough: outcome.walkthrough,
                 executionAttemptId,
                 validation: outcome.validation,
                 revisionId: outcome.revisionId,
@@ -641,11 +651,13 @@ export class ExecuteTaskUseCase {
         payload: { worktreePath: preparedPath, repositories: selection.members.length },
       }),
     );
+    const managed = selection.members.some((member) => member.managed === true);
     return {
       path: preparedPath,
       branch: primary.branch,
       repoPath: primary.repositoryPath,
       baseBranch: primary.branch,
+      managed,
       baseSha,
       repositoryId: primary.repositoryPath,
       members: selection.members.map((member) => ({
@@ -656,6 +668,7 @@ export class ExecuteTaskUseCase {
         branch: member.branch,
         baseBranch: member.branch,
         baseSha,
+        managed: member.managed === true,
       })),
     };
   }
@@ -712,8 +725,9 @@ export class ExecuteTaskUseCase {
         payload: { worktreePath: worktreeInfo.path, memberCount: worktreeInfo.members?.length ?? 1, persistedAt: worktreePersistedAt },
       }),
     );
+    const hasManagedWorktree = worktreeInfo.managed === true || Boolean(worktreeInfo.members?.some((member) => member.managed === true));
     return {
-      outputSuffix: `\n\n[Lilka] Workspace mantido em ${worktreeInfo.path}; nenhuma integração automática foi executada.`,
+      outputSuffix: hasManagedWorktree ? `\n\n[Lilka] Workspace mantido em ${worktreeInfo.path}; nenhuma integração automática foi executada.` : '',
       worktreeHeadSha: headSha,
       worktreePersistedAt,
       taskRevisionId: null,
@@ -726,7 +740,11 @@ export class ExecuteTaskUseCase {
       ...input,
       completedStepIds: input.completedStepIds ? [...input.completedStepIds] : undefined,
       stepExecutions: input.stepExecutions
-        ? input.stepExecutions.map((record) => ({ ...record, validation: record.validation ? { ...record.validation } : undefined }))
+        ? input.stepExecutions.map((record) => ({
+            ...record,
+            artifacts: record.artifacts ? [...record.artifacts] : record.artifacts,
+            validation: record.validation ? { ...record.validation } : undefined,
+          }))
         : undefined,
       agentVersions: input.agentVersions ? input.agentVersions.map((record) => ({ ...record })) : undefined,
     };

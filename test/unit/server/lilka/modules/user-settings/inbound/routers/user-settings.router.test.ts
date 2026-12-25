@@ -28,6 +28,36 @@ describe('UserSettingsRouter', () => {
     const result = await router.queryUserSettings();
     expect(result).toEqual(toUserSettingsResponse(settings));
   });
+
+  it('forwards explicit null defaultTemperature in saveRemotePreferences while skipping undefined', async () => {
+    const settings = { id: 's-1', defaultTemperature: 0.7, defaultTimeout: 300_000 } as any;
+    const updates: Array<Record<string, unknown>> = [];
+    const router = new UserSettingsRouter(
+      createPinoLoggerMock() as any,
+      { execute: async () => settings } as any,
+      { execute: async () => settings } as any,
+      {
+        execute: async (payload: Record<string, unknown>) => {
+          updates.push(payload);
+          return { ...settings, ...payload };
+        },
+      } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    const cleared = await router.saveRemotePreferences({ defaultTemperature: null });
+    expect(updates[0]).toEqual({ id: 's-1', defaultTemperature: null });
+    expect(cleared.defaultTemperature).toBeNull();
+
+    await router.saveRemotePreferences({ defaultTimeout: 60_000 });
+    expect(updates[1]).toEqual({ id: 's-1', defaultTimeout: 60_000 });
+    expect('defaultTemperature' in updates[1]).toBe(false);
+  });
 });
 
 it('serializes account writes, rejects stale revisions and cannot restore A after B synchronization', async () => {

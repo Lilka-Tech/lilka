@@ -41,12 +41,31 @@ export interface TsHookExecutionOutcome {
  */
 @Injectable()
 export class DotAgentsTsHookExecutorService {
+  private readonly pendingAsyncTasks = new Set<Promise<void>>();
+
   constructor(
     @InjectPinoLogger(DotAgentsTsHookExecutorService.name) private readonly logger: PinoLogger,
     private readonly hookLoader: DotAgentsHookLoaderService,
     private readonly contextFactory: DotAgentsRuntimeContextFactory,
     @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
   ) {}
+
+  async waitForPendingAsyncHooks(): Promise<void> {
+    while (this.pendingAsyncTasks.size > 0) {
+      await Promise.allSettled([...this.pendingAsyncTasks]);
+    }
+  }
+
+  async isHookPackActive(event: EmittableLifecycleEvent, packSlug: string): Promise<boolean> {
+    const agentName = await this.resolveAgentName(event);
+    if (!agentName) return false;
+    if (typeof this.hookLoader.readAgentBindings !== 'function') return false;
+    const bindings = await this.hookLoader.readAgentBindings({
+      projectId: event.projectId ?? null,
+      agentName,
+    });
+    return bindings?.hookPack === packSlug;
+  }
 
   async executeForEvent(input: {
     eventName: HookEventName;
@@ -55,6 +74,9 @@ export class DotAgentsTsHookExecutorService {
     putContent?: (text: string) => string;
     buildHostCapabilities?: (capabilities: readonly string[]) => Record<string, unknown>;
   }): Promise<TsHookExecutionOutcome> {
+    if (isInternalHookExecutionBypassed()) {
+      return { state: input.state, effects: [], diagnostics: [], traces: [] };
+    }
     const agentName = await this.resolveAgentName(input.event);
     if (!agentName) {
       return { state: input.state, effects: [], diagnostics: [], traces: [] };
@@ -76,9 +98,13 @@ export class DotAgentsTsHookExecutorService {
     }
 
     const projectRoot = await this.resolveProjectRoot(input.event.projectId ?? null);
+    const turnDetails =
+      input.eventName === 'agent_message_after' || input.eventName === 'session_end'
+        ? await this.resolveTurnDetails(input.event.conversationId ?? null, state)
+        : null;
 
     for (const entry of hooks) {
-      const payload = buildTypedPayload(input.eventName, input.event, state);
+      const payload = buildTypedPayload(input.eventName, input.event, state, turnDetails);
       if (!matchesFilter(entry.hook, payload)) continue;
 
       const beforeSnapshot = snapshotStateForInspection(input.eventName, input.event, state);
@@ -112,14 +138,51 @@ export class DotAgentsTsHookExecutorService {
         projectRoot,
         agentsRoot: entry.scopeRoot,
         cwd: projectRoot,
-        signal: input.event.signal,
+        signal: entry.hook.async ? undefined : input.event.signal,
         activeModel: input.event.activeModel ?? null,
         supportModel: input.event.supportModel ?? null,
+        agentModels: input.event.agentModels ?? null,
         hookModels: mergedHookModels,
         actor,
         host,
         allowUnavailableModel: true,
       });
+
+      if (entry.hook.async) {
+        const backgroundTask = this.runWithPolicy(entry.hook, entry.ref, payload, ctx)
+          .then((bgOutcome) => {
+            if (bgOutcome.error) {
+              this.logger.warn({ ref: entry.ref, error: bgOutcome.error }, 'Async DotAgents TS hook failed');
+            }
+          })
+          .catch((error) => {
+            this.logger.warn({ ref: entry.ref, error: error instanceof Error ? error.message : String(error) }, 'Async DotAgents TS hook rejected');
+          })
+          .finally(() => {
+            this.pendingAsyncTasks.delete(backgroundTask);
+          });
+        this.pendingAsyncTasks.add(backgroundTask);
+        traces.push({
+          hookRef: entry.ref,
+          hookName: entry.hook.name || entry.ref,
+          eventName: input.eventName,
+          status: 'completed',
+          outcome: 'passed',
+          timingMs: Math.max(0, Date.now() - startedAt),
+          attempt: 1,
+          effectTypes: [],
+          inspection: {
+            hookRef: entry.ref,
+            hookName: entry.hook.name || entry.ref,
+            eventName: input.eventName,
+            outcome: 'passed',
+            before: beforeSnapshot,
+            after: beforeSnapshot,
+            mutations: [],
+          },
+        });
+        continue;
+      }
 
       const outcome = await this.runWithPolicy(entry.hook, entry.ref, payload, ctx);
       const timingMs = Math.max(0, Date.now() - startedAt);
@@ -257,6 +320,97 @@ export class DotAgentsTsHookExecutorService {
     const project = await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: projectId as UUID });
     return project?.localFolderPath?.trim() || null;
   }
+
+  private async resolveTurnDetails(conversationId: string | null, state: Record<string, unknown>): Promise<TurnDetailsSnapshot | null> {
+    const fromState = readTurnDetailsFromState(state);
+    if (fromState) return fromState;
+    if (!conversationId || !this.dataSource || typeof this.dataSource.query !== 'function') return null;
+    try {
+      const rows = (await this.dataSource.query(
+        'SELECT role, content, input, output FROM message_entity WHERE conversationId = ? ORDER BY createdAt DESC LIMIT 10',
+        [conversationId],
+      )) as Array<{ role?: string; content?: unknown; input?: string | null; output?: string | null }>;
+      return extractTurnDetailsFromRows(rows);
+    } catch {
+      return null;
+    }
+  }
+}
+
+type TurnDetailsSnapshot = {
+  userPrompt?: string;
+  assistantText?: string;
+  previousUserPrompt?: string;
+  previousAssistantText?: string;
+  toolEvents?: readonly { toolName: string; summary: string }[];
+};
+
+function readTurnDetailsFromState(state: Record<string, unknown>): TurnDetailsSnapshot | null {
+  const details: TurnDetailsSnapshot = {};
+  if (typeof state.userPrompt === 'string') details.userPrompt = state.userPrompt;
+  if (typeof state.assistantText === 'string') details.assistantText = state.assistantText;
+  if (typeof state.previousUserPrompt === 'string') details.previousUserPrompt = state.previousUserPrompt;
+  if (typeof state.previousAssistantText === 'string') details.previousAssistantText = state.previousAssistantText;
+  if (Array.isArray(state.toolEvents)) details.toolEvents = state.toolEvents as Array<{ toolName: string; summary: string }>;
+  return Object.keys(details).length > 0 ? details : null;
+}
+
+function isInternalHookExecutionBypassed(): boolean {
+  return process.env.LILKA_INTERNAL === '1' || process.env.DOTAGENTS_INTERNAL === '1';
+}
+
+function buildTurnDetailsSnapshot(
+  userPrompt: string | undefined,
+  assistantText: string | undefined,
+  previousUserPrompt?: string,
+  previousAssistantText?: string,
+): TurnDetailsSnapshot | null {
+  const details: TurnDetailsSnapshot = {};
+  if (userPrompt !== undefined) details.userPrompt = userPrompt;
+  if (assistantText !== undefined) details.assistantText = assistantText;
+  if (previousUserPrompt !== undefined) details.previousUserPrompt = previousUserPrompt;
+  if (previousAssistantText !== undefined) details.previousAssistantText = previousAssistantText;
+  return Object.keys(details).length > 0 ? details : null;
+}
+
+function extractTurnDetailsFromRows(
+  rows: ReadonlyArray<{ role?: string; content?: unknown; input?: string | null; output?: string | null }>,
+): TurnDetailsSnapshot | null {
+  const userTexts: string[] = [];
+  const assistantTexts: string[] = [];
+  for (const row of rows) {
+    const text = extractMessageRowText(row);
+    if (!text) continue;
+    if (row.role === 'assistant' && assistantTexts.length < 2) assistantTexts.push(text);
+    if (row.role === 'user' && userTexts.length < 2) userTexts.push(text);
+  }
+  return buildTurnDetailsSnapshot(userTexts[0], assistantTexts[0], userTexts[1], assistantTexts[1]);
+}
+
+function extractPartText(item: unknown): string {
+  if (!item || typeof item !== 'object') return '';
+  const text = (item as Record<string, unknown>).text;
+  return typeof text === 'string' ? text : '';
+}
+
+function extractTextFromJsonParts(trimmed: string): string | null {
+  if (!trimmed.startsWith('[')) return null;
+  try {
+    const parsed = JSON.parse(trimmed) as unknown[];
+    const parts = parsed.map(extractPartText).filter(Boolean);
+    return parts.length > 0 ? parts.join('\n').trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function extractMessageRowText(row: { content?: unknown; input?: string | null; output?: string | null }): string {
+  if (typeof row.output === 'string' && row.output.trim()) return row.output.trim();
+  if (typeof row.input === 'string' && row.input.trim()) return row.input.trim();
+  if (typeof row.content !== 'string') return '';
+  const trimmed = row.content.trim();
+  if (!trimmed) return '';
+  return extractTextFromJsonParts(trimmed) ?? trimmed;
 }
 
 function matchesFilter(hook: AnyDefinedHook, payload: Record<string, unknown>): boolean {
@@ -277,7 +431,50 @@ function matchesFilter(hook: AnyDefinedHook, payload: Record<string, unknown>): 
   return true;
 }
 
-function buildTypedPayload(eventName: DotAgentsHookEventName, event: EmittableLifecycleEvent, state: Record<string, unknown>): Record<string, unknown> {
+function extractContextPayloadFields(contextState: Record<string, unknown>): Record<string, unknown> {
+  return {
+    prompt: typeof contextState.query === 'string' ? contextState.query : '',
+    ...(typeof contextState.cwd === 'string' ? { cwd: contextState.cwd } : {}),
+    ...(typeof contextState.tokenCount === 'number' ? { tokenCount: contextState.tokenCount } : {}),
+    ...(typeof contextState.limitTokens === 'number' ? { limitTokens: contextState.limitTokens } : {}),
+    ...(typeof contextState.contextWindow === 'number' ? { contextWindow: contextState.contextWindow } : {}),
+    ...(typeof contextState.estimatedTokens === 'number' ? { estimatedTokens: contextState.estimatedTokens } : {}),
+    ...(typeof contextState.utilizationRatio === 'number' ? { utilizationRatio: contextState.utilizationRatio } : {}),
+    ...(typeof contextState.stepNumber === 'number' ? { stepNumber: contextState.stepNumber } : {}),
+    ...(typeof contextState.isMidTurn === 'boolean' ? { isMidTurn: contextState.isMidTurn } : {}),
+    ...(typeof contextState.currentGoal === 'string' ? { currentGoal: contextState.currentGoal } : {}),
+    ...(typeof contextState.lastPrunedAtTokens === 'number' ? { lastPrunedAtTokens: contextState.lastPrunedAtTokens } : {}),
+    ...(Array.isArray(contextState.items) ? { items: contextState.items } : {}),
+  };
+}
+
+function extractToolPayloadFields(event: EmittableLifecycleEvent, state: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...(event.toolName ? { toolName: event.toolName } : {}),
+    ...(state.toolInput && typeof state.toolInput === 'object' ? { toolInput: state.toolInput } : {}),
+    ...(state.toolOutput !== undefined ? { toolOutput: unwrapToolOutputValue(state.toolOutput) } : {}),
+    ...(event.toolStatus ? { toolStatus: event.toolStatus } : {}),
+    ...(state.toolError && typeof state.toolError === 'object' ? { error: state.toolError } : {}),
+  };
+}
+
+function extractTurnDetailsPayloadFields(turnDetails?: TurnDetailsSnapshot | null): Record<string, unknown> {
+  if (!turnDetails) return {};
+  return {
+    ...(turnDetails.userPrompt !== undefined ? { userPrompt: turnDetails.userPrompt } : {}),
+    ...(turnDetails.assistantText !== undefined ? { assistantText: turnDetails.assistantText } : {}),
+    ...(turnDetails.previousUserPrompt !== undefined ? { previousUserPrompt: turnDetails.previousUserPrompt } : {}),
+    ...(turnDetails.previousAssistantText !== undefined ? { previousAssistantText: turnDetails.previousAssistantText } : {}),
+    ...(turnDetails.toolEvents !== undefined ? { toolEvents: turnDetails.toolEvents } : {}),
+  };
+}
+
+function buildTypedPayload(
+  eventName: DotAgentsHookEventName,
+  event: EmittableLifecycleEvent,
+  state: Record<string, unknown>,
+  turnDetails?: TurnDetailsSnapshot | null,
+): Record<string, unknown> {
   const contextState = (state.context && typeof state.context === 'object' ? state.context : {}) as Record<string, unknown>;
   return {
     event: eventName,
@@ -290,16 +487,9 @@ function buildTypedPayload(eventName: DotAgentsHookEventName, event: EmittableLi
     userMessageCount: event.userMessageCount,
     toolErrorCount: event.toolErrorCount,
     ...(event.parentRunId ? { parentRunId: event.parentRunId } : {}),
-    ...(typeof contextState.query === 'string' ? { prompt: contextState.query } : { prompt: '' }),
-    ...(typeof contextState.cwd === 'string' ? { cwd: contextState.cwd } : {}),
-    ...(typeof contextState.tokenCount === 'number' ? { tokenCount: contextState.tokenCount } : {}),
-    ...(typeof contextState.limitTokens === 'number' ? { limitTokens: contextState.limitTokens } : {}),
-    ...(typeof contextState.contextWindow === 'number' ? { contextWindow: contextState.contextWindow } : {}),
-    ...(event.toolName ? { toolName: event.toolName } : {}),
-    ...(state.toolInput && typeof state.toolInput === 'object' ? { toolInput: state.toolInput } : {}),
-    ...(state.toolOutput !== undefined ? { toolOutput: unwrapToolOutputValue(state.toolOutput) } : {}),
-    ...(event.toolStatus ? { toolStatus: event.toolStatus } : {}),
-    ...(state.toolError && typeof state.toolError === 'object' ? { error: state.toolError } : {}),
+    ...extractContextPayloadFields(contextState),
+    ...extractToolPayloadFields(event, state),
+    ...extractTurnDetailsPayloadFields(turnDetails),
   };
 }
 
@@ -400,7 +590,7 @@ function applyHookResult(input: {
       pushEffect({
         type: 'context.append',
         section: entry.section as 'instructions' | 'memory' | 'knowledge' | 'files',
-        contentRef: entry.content || 'empty',
+        contentRef: (entry.content || 'empty').slice(0, 512),
       });
       appended.push({ section: entry.section, content: entry.content });
       if (sections) {
@@ -420,7 +610,7 @@ function applyHookResult(input: {
   if (typeof value.replaceInstructions === 'string') {
     const sections = ensureContextSections(input.state);
     const prevInstructions = sections?.instructions ? [...sections.instructions] : undefined;
-    pushEffect({ type: 'context.replace', target: 'instructions', contentRef: value.replaceInstructions || 'empty' });
+    pushEffect({ type: 'context.replace', target: 'instructions', contentRef: (value.replaceInstructions || 'empty').slice(0, 512) });
     input.state.replacedInstructions = value.replaceInstructions;
     if (sections) {
       sections.instructions = [value.replaceInstructions];
@@ -504,6 +694,27 @@ function applyHookResult(input: {
       recovered: true,
       before: boundInspectionValue(unwrapToolOutputValue(prevOutput)),
       after: boundInspectionValue(value.fallbackOutput),
+    });
+  }
+
+  if (Array.isArray(value.operations) && value.operations.length > 0) {
+    const existing = Array.isArray(input.state.pruneOperations) ? (input.state.pruneOperations as unknown[]) : [];
+    const nextOperations = [...existing, ...value.operations];
+    input.state.pruneOperations = nextOperations;
+    if (value.metadata && typeof value.metadata === 'object' && !Array.isArray(value.metadata)) {
+      input.state.pruneMetadata = {
+        ...((input.state.pruneMetadata && typeof input.state.pruneMetadata === 'object'
+          ? (input.state.pruneMetadata as Record<string, unknown>)
+          : {}) as Record<string, unknown>),
+        ...(value.metadata as Record<string, unknown>),
+      };
+    }
+    const summaryRef = `prune:${value.operations.length}`;
+    pushEffect({ type: 'context.replace', target: 'messages', contentRef: summaryRef });
+    mutations.push({
+      kind: 'context.replace',
+      target: 'messages',
+      after: boundInspectionValue(value.metadata ?? { operations: value.operations.length }),
     });
   }
 

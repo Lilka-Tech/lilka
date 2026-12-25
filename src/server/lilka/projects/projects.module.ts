@@ -2,6 +2,7 @@ import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
+import { ProjectPermissionsSeederRegistry } from '@/server/lilka/tools/application/services/project-permissions-seeder-registry.service';
 import { AcpProviderEntity } from '../acps/domain/entities/acp-provider.entity';
 import { AgencyModule } from '../agencies/agencies.module';
 import { AgencyCoreModule } from '../agencies/agencies-core.module';
@@ -64,7 +65,7 @@ import { ApplyProjectSnapshotUseCase } from './domain/use-cases/apply-project-sn
 import { BuildProjectSnapshotUseCase } from './domain/use-cases/build-project-snapshot.use-case';
 import { CloneLocalProjectUseCase } from './domain/use-cases/clone-local-project.use-case';
 import { CloneProjectGitOriginsUseCase } from './domain/use-cases/clone-project-git-origins.use-case';
-import { CreateProjectUseCase } from './domain/use-cases/create-project.use-case';
+import { CreateProjectUseCase, PROJECT_PERMISSIONS_SEEDER } from './domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from './domain/use-cases/delete-project.use-case';
 import { ImportRemoteProjectsUseCase } from './domain/use-cases/import-remote-projects.use-case';
 import { LinkAgencyToProjectUseCase } from './domain/use-cases/link-agency-to-project.use-case';
@@ -177,6 +178,7 @@ import { WorktreeRouter } from './worktrees/inbound/routers/worktree.router';
     ProjectsCatalogFileService,
     ProjectsCatalogSeed,
     LegacyHomeProjectCleanupSeed,
+    { provide: PROJECT_PERMISSIONS_SEEDER, useExisting: ProjectPermissionsSeederRegistry },
     CreateProjectUseCase,
     QueryProjectsUseCase,
     QueryProjectByIdUseCase,

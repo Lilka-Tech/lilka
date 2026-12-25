@@ -10,6 +10,22 @@ import { QuerySkillByNameUseCase } from '../../domain/use-cases/query-skill-by-n
 import { UpdateSkillUseCase } from '../../domain/use-cases/update-skill.use-case';
 import { UpdateSkillFileUseCase } from '../../domain/use-cases/update-skill-file.use-case';
 import { LILKA_HARNESS_ENGINEER_SKILL } from './harness-engineer.skill';
+import {
+  LILKA_STATION_IMPLEMENTER_SKILL_NAME,
+  LILKA_STATION_PLANNER_SKILL_NAME,
+  LILKA_STATION_QUALITY_REVIEWER_SKILL_NAME,
+  LILKA_STATION_VALIDATOR_SKILL_NAME,
+  LILKA_SYSTEMATIC_DEBUGGER_SKILL_NAME,
+  STATION_SKILL_DEFINITIONS,
+} from './station-skills.seed';
+
+export {
+  LILKA_STATION_IMPLEMENTER_SKILL_NAME,
+  LILKA_STATION_PLANNER_SKILL_NAME,
+  LILKA_STATION_QUALITY_REVIEWER_SKILL_NAME,
+  LILKA_STATION_VALIDATOR_SKILL_NAME,
+  LILKA_SYSTEMATIC_DEBUGGER_SKILL_NAME,
+};
 
 type CoreSkillDefinition = {
   name: string;
@@ -19,7 +35,13 @@ type CoreSkillDefinition = {
 
 export const LILKA_HARNESS_ENGINEER_SKILL_NAME = 'Lilka Harness Engineer';
 
-export const RETIRED_CORE_SKILL_NAMES = ['Lilka Memory Expert', 'Lilka Agent & Agency Architect', 'Lilka Work Browser', 'Lilka Workspace Manager'] as const;
+export const RETIRED_CORE_SKILL_NAMES = [
+  'Lilka Memory Expert',
+  'Lilka Agent & Agency Architect',
+  'Lilka Work Browser',
+  'Lilka Workspace Manager',
+  'Lilka Station Spec Analyst',
+] as const;
 
 export const CORE_SKILL_DEFINITIONS: CoreSkillDefinition[] = [
   {
@@ -28,7 +50,13 @@ export const CORE_SKILL_DEFINITIONS: CoreSkillDefinition[] = [
       'Authoritative operational guide to Lilka resources: workspace configuration, agents, Lines, TypeScript Hook Packs, triggers, scheduled continuation, native memory, skills, MCPs, Marketplace packages, and context assembly.',
     content: LILKA_HARNESS_ENGINEER_SKILL,
   },
+  ...STATION_SKILL_DEFINITIONS,
 ];
+
+/** Core skills automatically attached to `lilkagent` (excludes station-only skills to keep Step-1 lean). */
+export const LILKAGENT_CORE_SKILL_DEFINITIONS: readonly CoreSkillDefinition[] = CORE_SKILL_DEFINITIONS.filter(
+  (definition) => definition.name === LILKA_HARNESS_ENGINEER_SKILL_NAME,
+);
 
 @Injectable()
 export class CoreSkillsSeed {

@@ -90,6 +90,9 @@ export abstract class AiContract {
           attempt?: number;
           input: string;
           output?: string | null;
+          observations?: string | null;
+          artifacts?: string[] | null;
+          verification?: string | null;
           startedAt?: string;
           completedAt?: string;
           validation?: { status: string; feedback?: string } | null;
@@ -124,6 +127,8 @@ export abstract class AiContract {
     };
     /** Stable execution trace propagated across runtime boundaries. */
     traceId?: string;
+    /** Uses non-streaming `generateText` (e.g. after an SSE stall/reset) while preserving the stream contract. */
+    preferNonStreaming?: boolean;
     childExecution?: ChildExecutionOptions;
     subagentExecutionContext?: SubagentExecutionContext;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>;

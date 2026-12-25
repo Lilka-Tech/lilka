@@ -3,6 +3,7 @@
   "entry": [
     "src/server/api/main.ts",
     "src/server/lilka/main.ts",
+    "src/server/lilka/cli-app.module.ts",
     "src/infrastructure/tooling/*.{ts,mjs}",
     "src/client/*/tailwind.config.ts",
     "src/client/lilka/features/**/*Page.tsx",
@@ -40,6 +41,7 @@
     "src/server/apps/*/ui/**"
   ],
   "ignoreMembers": ["MISSING", "STOPPED", "VIDEO", "INSTALLING", "STARTING", "FAILED", "UPGRADING", "DEGRADED"],
+  "ignoreBinaries": ["python3"],
   "ignoreDependencies": [
     "autoprefixer",
     "pino",

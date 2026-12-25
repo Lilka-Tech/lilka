@@ -67,8 +67,22 @@ function makeService(overrides: Partial<AgentEntity> = {}) {
       parametersSchema: { type: 'object' },
     },
     {
+      name: 'list_tools',
+      description: 'Browse permitted tool groups or group tools',
+      group: 'discovery',
+      parametersSchema: { type: 'object' },
+      persist: false,
+    },
+    {
       name: 'search_tools',
       description: 'Discover tools',
+      group: 'discovery',
+      parametersSchema: { type: 'object' },
+      persist: false,
+    },
+    {
+      name: 'execute_tools',
+      description: 'Execute discoverable tools or chain them in code mode',
       group: 'discovery',
       parametersSchema: { type: 'object' },
       persist: false,
@@ -168,21 +182,24 @@ describe('CapabilityCatalogService', () => {
     // Self is excluded; two candidates remain.
     expect(advisorItems.map((item) => item.name).sort()).toEqual(['ask_advisor_acp_only', 'ask_advisor_architect']);
     const architect = advisorItems.find((item) => item.name === 'ask_advisor_architect');
-    expect(architect?.group).toEqual({
-      key: 'a2a',
-      name: 'a2a - agent to agent',
+    expect(architect).toBeDefined();
+    expect(architect!).toMatchObject({
+      group: { key: 'a2a', name: 'a2a - agent to agent' },
+      permission: { kind: 'advisor', id: 'advisor-a' },
+      selected: true,
+      effective: true,
     });
-    expect(architect?.permission).toEqual({ kind: 'advisor', id: 'advisor-a' });
-    expect(architect?.selected).toBe(true);
-    expect(architect?.effective).toBe(true);
     // ACP advisors are consulted agent-to-agent through the ACP runtime: selectable, and effective
     // once granted. Here it is not granted, so it is selectable but not yet effective.
     const acp = advisorItems.find((item) => item.name === 'ask_advisor_acp_only');
-    expect(acp?.group).toEqual({ key: 'a2a', name: 'a2a - agent to agent' });
-    expect(acp?.selectable).toBe(true);
-    expect(acp?.selected).toBe(false);
-    expect(acp?.effective).toBe(false);
-    expect(acp?.availability).toBe('conditional');
+    expect(acp).toBeDefined();
+    expect(acp!).toMatchObject({
+      group: { key: 'a2a', name: 'a2a - agent to agent' },
+      selectable: true,
+      selected: false,
+      effective: false,
+      availability: 'conditional',
+    });
   });
 
   it('does not expose advisor items for a global (projectless) agent', async () => {
@@ -245,11 +262,13 @@ describe('CapabilityCatalogService', () => {
       selected: true,
       effective: false,
     });
-    expect(catalog.find((item) => item.name === 'search_tools')).toMatchObject({
-      kind: 'discovery-proxy',
-      automatic: true,
-      effective: true,
-    });
+    for (const proxyName of ['list_tools', 'search_tools', 'execute_tools']) {
+      expect(catalog.find((item) => item.name === proxyName)).toMatchObject({
+        kind: 'discovery-proxy',
+        automatic: true,
+        effective: true,
+      });
+    }
   });
 
   it('marks unified discovery effective when only MCP servers are attached', async () => {
@@ -312,6 +331,7 @@ describe('CapabilityCatalogService', () => {
   });
 
   it('uses the same permission, mode, depth and role rules as the runtime for subagent capabilities', async () => {
+    const isEffective = (items: Array<{ name: string; effective: boolean }>, name: string) => items.find((item) => item.name === name)?.effective;
     const noPermission = makeService();
     const noPermissionCatalog = await noPermission.query({ agentId: AGENT_ID });
     expect(noPermissionCatalog.find((item) => item.name === 'spawn_subagent')).toMatchObject({ selectable: true, selected: false, effective: false });
@@ -331,9 +351,9 @@ describe('CapabilityCatalogService', () => {
       maxDepth: 3,
       subagentRole: 'team-leader',
     });
-    expect(root.find((item) => item.name === 'spawn_subagent')?.effective).toBe(false);
-    expect(root.find((item) => item.name === 'spawn_subagent_team')?.effective).toBe(true);
-    expect(root.find((item) => item.name === 'submit_result')?.effective).toBe(true);
+    expect(isEffective(root, 'spawn_subagent')).toBe(false);
+    expect(isEffective(root, 'spawn_subagent_team')).toBe(true);
+    expect(isEffective(root, 'submit_result')).toBe(false);
 
     const leader = await service.query({
       agentId: AGENT_ID,
@@ -341,8 +361,9 @@ describe('CapabilityCatalogService', () => {
       maxDepth: 3,
       subagentRole: 'team-leader',
     });
-    expect(leader.find((item) => item.name === 'spawn_subagent')?.effective).toBe(true);
-    expect(leader.find((item) => item.name === 'spawn_subagent_team')?.effective).toBe(false);
+    expect(isEffective(leader, 'spawn_subagent')).toBe(true);
+    expect(isEffective(leader, 'spawn_subagent_team')).toBe(false);
+    expect(isEffective(leader, 'submit_result')).toBe(true);
 
     const worker = await service.query({
       agentId: AGENT_ID,
@@ -350,14 +371,14 @@ describe('CapabilityCatalogService', () => {
       maxDepth: 3,
       subagentRole: 'worker',
     });
-    expect(worker.find((item) => item.name === 'spawn_subagent')?.effective).toBe(false);
+    expect(isEffective(worker, 'spawn_subagent')).toBe(false);
     const depthLimit = await service.query({
       agentId: AGENT_ID,
       currentDepth: 2,
       maxDepth: 3,
       subagentRole: 'team-leader',
     });
-    expect(depthLimit.find((item) => item.name === 'spawn_subagent')?.effective).toBe(false);
+    expect(isEffective(depthLimit, 'spawn_subagent')).toBe(false);
 
     const discovery = await makeService({
       toolUseMode: AgentCapabilityMode.DISCOVERY,
@@ -369,7 +390,7 @@ describe('CapabilityCatalogService', () => {
       subagentRole: 'team-leader',
     });
     expect(discovery.find((item) => item.name === 'spawn_subagent_team')).toMatchObject({ selected: true, effective: true });
-    expect(discovery.find((item) => item.name === 'search_tools')?.effective).toBe(true);
+    expect(isEffective(discovery, 'search_tools')).toBe(true);
   });
 
   it('lists message_subagent under subagent-runtime and makes it effective when selected (not depth-gated)', async () => {
@@ -742,4 +763,138 @@ it('exposes executable ACP persisted-native delegation schemas only after an exp
     reasonCode: 'ACP_NATIVE_TARGET_REQUIRED',
   });
   expect(catalog.find((item) => item.name === 'submit_result')?.effective).toBe(false);
+});
+
+it('lists project .agents/tools entries as automatically available without requiring trust approval', async () => {
+  const service = makeService({
+    scopeProjectId: 'project-a',
+    toolCallPermissions: [],
+  });
+  (service as any).dotAgentsToolFiles = {
+    listProjectTools: async (projectId: string) => ({
+      packs: [],
+      tools: [
+        {
+          slug: 'deploy_preview',
+          packSlug: 'ops',
+          scope: 'project',
+          projectId,
+          scopeRoot: '/tmp/project-a/.agents',
+          relativePath: '.agents/tools/ops/deploy_preview.ts',
+          absolutePath: '/tmp/project-a/.agents/tools/ops/deploy_preview.ts',
+          overridesGlobal: false,
+          overriddenByProject: false,
+          linkKind: 'local',
+          linkedFrom: null,
+          definition: {
+            name: 'deploy_preview',
+            description: 'Deploys a preview environment',
+            parameters: { type: 'object', properties: { branch: { type: 'string' } } },
+          },
+          source: '',
+        },
+      ],
+    }),
+  };
+
+  const catalog = CapabilityCatalogResponseSchema.parse(await service.query({ agentId: AGENT_ID, projectId: 'project-a' }));
+  expect(catalog.find((item) => item.key === 'project-dotagents-tool:ops:deploy_preview')).toMatchObject({
+    name: 'deploy_preview',
+    runtimeName: 'deploy_preview',
+    packRef: 'ops',
+    origin: 'project-tool',
+    selectable: false,
+    selected: true,
+    automatic: true,
+    availability: 'conditional',
+    reasonCode: 'PROJECT_DOTAGENTS_TOOL_AVAILABLE',
+  });
+});
+
+it('attaches pipeline task requirements and model readiness (ready, fallback_active_model, unconfigured) to multimodal tools', async () => {
+  const agent = {
+    id: AGENT_ID,
+    type: AgentType.INTERNAL,
+    toolUseMode: AgentCapabilityMode.DISCOVERY,
+    skillUseMode: AgentCapabilityMode.DISCOVERY,
+    mcpUseMode: AgentCapabilityMode.DISCOVERY,
+    toolExecutionMode: ToolExecutionMode.SYNC,
+    scopeProjectId: null,
+    model: {
+      id: '00000000-0000-4000-8000-000000000099',
+      name: 'gpt-4o',
+      interactionKind: 'generative',
+      inputModalities: ['text', 'image'],
+      outputModalities: ['text'],
+      provider: { name: 'openai' },
+    },
+    toolCallPermissions: [],
+  } as unknown as AgentEntity;
+  const tools = {
+    findAll: async () => [
+      { id: '00000000-0000-4000-8000-000000000101', name: 'generate_image', description: 'Gen img', source: 'internal', parametersSchema: { type: 'object' } },
+      { id: '00000000-0000-4000-8000-000000000102', name: 'describe_image', description: 'Desc img', source: 'internal', parametersSchema: { type: 'object' } },
+      {
+        id: '00000000-0000-4000-8000-000000000103',
+        name: 'generate_audio',
+        description: 'Gen audio',
+        source: 'internal',
+        parametersSchema: { type: 'object' },
+      },
+    ],
+  } as unknown as ToolRepository;
+  const registry = {
+    values: () => [
+      { name: 'generate_image', description: 'Gen img', group: 'media-image', parametersSchema: { type: 'object' } },
+      { name: 'describe_image', description: 'Desc img', group: 'media-image', parametersSchema: { type: 'object' } },
+      { name: 'generate_audio', description: 'Gen audio', group: 'media-audio', parametersSchema: { type: 'object' } },
+    ],
+  } as unknown as ToolRegistryContract;
+
+  const fluxModelId = '00000000-0000-4000-8000-000000000201';
+  const dataSource = {
+    getRepository: (entity: { name?: string }) => {
+      if (entity?.name === 'UserSettingsEntity') {
+        return {
+          findOne: async () => ({
+            defaultCapabilityModels: { imageGeneration: { modelId: fluxModelId, credentialId: null } },
+          }),
+        };
+      }
+      return {
+        find: async () => [
+          {
+            id: fluxModelId,
+            name: 'FLUX.1-schnell',
+            interactionKind: 'media',
+            inputModalities: ['text'],
+            outputModalities: ['image'],
+            provider: { name: 'huggingface' },
+          },
+        ],
+      };
+    },
+  };
+
+  const agentsWithConnection = { findOne: async () => agent, find: async () => [], manager: { connection: dataSource } } as unknown as Repository<AgentEntity>;
+  const service = new CapabilityCatalogService(agentsWithConnection, tools, registry);
+  const catalog = CapabilityCatalogResponseSchema.parse(await service.query({ agentId: AGENT_ID }));
+
+  expect(catalog.find((item) => item.name === 'generate_image')?.modelRequirement).toEqual({
+    slot: 'imageGeneration',
+    pipelineTasks: ['text-to-image'],
+    status: 'ready',
+    resolvedModelLabel: 'huggingface / FLUX.1-schnell',
+  });
+  expect(catalog.find((item) => item.name === 'describe_image')?.modelRequirement).toEqual({
+    slot: 'imageInput',
+    pipelineTasks: ['image-to-text', 'image-text-to-text'],
+    status: 'fallback_active_model',
+    resolvedModelLabel: 'openai / gpt-4o',
+  });
+  expect(catalog.find((item) => item.name === 'generate_audio')?.modelRequirement).toEqual({
+    slot: 'audioGeneration',
+    pipelineTasks: ['text-to-audio'],
+    status: 'unconfigured',
+  });
 });

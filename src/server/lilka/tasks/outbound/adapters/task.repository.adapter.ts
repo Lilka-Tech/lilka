@@ -13,6 +13,11 @@ import { TaskEntity } from '../../domain/entities/task.entity';
 import { TaskRepository } from '../../domain/repositories/task.repository';
 import type { TaskCreatePayload as TaskCreateData, TaskType, TaskUpdatePayload as TaskUpdateData } from '../../domain/types/task.types';
 
+function normalizeOptionalTitle(title: string | null | undefined): string | null {
+  const trimmed = typeof title === 'string' ? title.trim() : '';
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 @Injectable()
 export class TaskRepositoryAdapter implements TaskRepository {
   constructor(
@@ -66,6 +71,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
         'id',
         'type',
         'status',
+        'title',
         'input',
         'output',
         'agencyId',
@@ -218,6 +224,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
     const task = this.repo.create({
       ...(data.id ? { id: data.id } : {}),
       type: data.type,
+      title: normalizeOptionalTitle(data.title),
       input: data.input ?? '',
       agencyId: data.agencyId as string,
       projectId: data.projectId ?? null,
@@ -255,6 +262,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
       this.repo.create({
         ...(input.id ? { id: input.id } : {}),
         type: input.type,
+        title: normalizeOptionalTitle(input.title),
         input: input.input ?? '',
         agencyId: input.agencyId as string,
         projectId: input.projectId ?? null,

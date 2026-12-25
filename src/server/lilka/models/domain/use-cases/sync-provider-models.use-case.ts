@@ -81,6 +81,7 @@ export class SyncProviderModelsUseCase {
           interactionKind: profile.interactionKind,
           inputModalities: profile.inputModalities,
           outputModalities: profile.outputModalities,
+          ...(profile.pipelineTag ? { pipelineTag: profile.pipelineTag } : {}),
           supportsTools: profile.supportsTools,
           supportsStreaming: profile.supportsStreaming,
         });

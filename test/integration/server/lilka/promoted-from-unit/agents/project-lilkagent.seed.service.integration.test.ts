@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { DataSource } from 'typeorm';
 import { ProjectLilkagentSeedService } from '@/server/lilka/agents/application/services/project-lilkagent.seed.service';
 import { DEFAULT_SYSTEM_PROMPT } from '@/server/lilka/agents/outbound/seed/agent-system.prompts';
-import { CORE_SKILL_DEFINITIONS, LILKA_HARNESS_ENGINEER_SKILL_NAME } from '@/server/lilka/skills/outbound/seed/core-skills.seed';
+import {
+  CORE_SKILL_DEFINITIONS,
+  LILKA_HARNESS_ENGINEER_SKILL_NAME,
+  LILKAGENT_CORE_SKILL_DEFINITIONS,
+} from '@/server/lilka/skills/outbound/seed/core-skills.seed';
 
 const databases: DataSource[] = [];
 afterEach(async () => {
@@ -66,17 +70,18 @@ describe('native project assistant provisioning', () => {
   it('creates the default assistant and binds the single global Lilka Harness Engineer skill without cloning', async () => {
     const f = await fixture();
     await f.service.ensureForProject('project-1');
-    expect(f.create.execute).toHaveBeenCalledWith(expect.objectContaining({ name: 'lilkagent', scopeProjectId: 'project-1', injectSkillMarkdown: false }), {
+    expect(f.create.execute).toHaveBeenCalledWith(expect.objectContaining({ name: 'lilkagent', scopeProjectId: 'project-1', injectSkillMarkdown: true }), {
       nativeIdentityMigration: true,
     });
-    expect(CORE_SKILL_DEFINITIONS).toHaveLength(1);
+    expect(CORE_SKILL_DEFINITIONS).toHaveLength(6);
+    expect(LILKAGENT_CORE_SKILL_DEFINITIONS).toHaveLength(1);
     expect(f.permissions.size).toBe(1);
     expect(f.permissions.has(LILKA_HARNESS_ENGINEER_SKILL_NAME)).toBe(true);
     expect(f.query.execute).toHaveBeenCalledWith(LILKA_HARNESS_ENGINEER_SKILL_NAME, null, true);
   });
 
   it('preserves edited native prompts and permissions', async () => {
-    const f = await fixture(DEFAULT_SYSTEM_PROMPT + '\nCustom restrictions');
+    const f = await fixture(`${DEFAULT_SYSTEM_PROMPT}\nCustom restrictions`);
     await f.service.ensureForProject('project-1');
     expect(f.create.execute).not.toHaveBeenCalled();
     expect(f.update.execute).not.toHaveBeenCalled();
@@ -87,7 +92,7 @@ describe('native project assistant provisioning', () => {
   it('repairs missing core skill binding even if the current prompt version was already persisted', async () => {
     const f = await fixture(DEFAULT_SYSTEM_PROMPT);
     await f.service.ensureForProject('project-1');
-    expect(f.permissions.size).toBe(CORE_SKILL_DEFINITIONS.length);
+    expect(f.permissions.size).toBe(LILKAGENT_CORE_SKILL_DEFINITIONS.length);
     expect(f.update.execute).not.toHaveBeenCalled();
   });
 
@@ -96,7 +101,7 @@ describe('native project assistant provisioning', () => {
     await expect(f.service.ensureForProject('project-1')).rejects.toThrow('write interrupted');
     expect(f.update.execute).not.toHaveBeenCalled();
     await f.service.ensureForProject('project-1');
-    expect(f.permissions.size).toBe(CORE_SKILL_DEFINITIONS.length);
+    expect(f.permissions.size).toBe(LILKAGENT_CORE_SKILL_DEFINITIONS.length);
   });
 
   it('keeps imported project bindings instead of provisioning global-source duplicates', async () => {
@@ -111,13 +116,13 @@ describe('native project assistant provisioning', () => {
           originCapabilityId: null,
         }) as any,
     );
-    for (const definition of CORE_SKILL_DEFINITIONS) {
+    for (const definition of LILKAGENT_CORE_SKILL_DEFINITIONS) {
       const id = `imported:${definition.name}`;
       f.permissions.set(id, { agentId: 'agent-1', skillId: id });
     }
     await f.service.ensureForProject('project-1');
     await f.service.ensureForProject('project-1');
-    expect(f.permissions.size).toBe(CORE_SKILL_DEFINITIONS.length);
+    expect(f.permissions.size).toBe(LILKAGENT_CORE_SKILL_DEFINITIONS.length);
     expect([...f.permissions.keys()].every((id) => id.startsWith('imported:'))).toBe(true);
     expect(f.grant.execute).not.toHaveBeenCalled();
   });
@@ -131,7 +136,7 @@ describe('native project assistant provisioning', () => {
   it('serializes concurrent provisioning and grants each native skill once', async () => {
     const f = await fixture(DEFAULT_SYSTEM_PROMPT);
     await Promise.all([f.service.ensureForProject('project-1'), f.service.ensureForProject('project-1')]);
-    expect(f.permissions.size).toBe(CORE_SKILL_DEFINITIONS.length);
-    expect(f.grant.execute).toHaveBeenCalledTimes(CORE_SKILL_DEFINITIONS.length);
+    expect(f.permissions.size).toBe(LILKAGENT_CORE_SKILL_DEFINITIONS.length);
+    expect(f.grant.execute).toHaveBeenCalledTimes(LILKAGENT_CORE_SKILL_DEFINITIONS.length);
   });
 });

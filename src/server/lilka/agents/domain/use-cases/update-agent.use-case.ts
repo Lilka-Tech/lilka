@@ -12,6 +12,7 @@ import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-c
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import { ACP_FALLBACK_UNSUPPORTED_ERROR, type ExecutionBackendEntry, isValidAgentExecutionSequence } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
+import { normalizeAgentCapabilityModels } from '@/shared/models/capability-defaults.schema';
 import type { AgentEntity } from '../entities/agent.entity';
 import { assertAgentIdentityUpdate, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
 import { AgentRepository } from '../repositories/agent.repository';
@@ -55,6 +56,9 @@ export class UpdateAgentUseCase {
     let data = input;
     const ioProfile = normalizeAgentIoProfile(data.ioProfile);
     if (ioProfile !== undefined) data = { ...data, ioProfile };
+    if (data.capabilityModels !== undefined) {
+      data = { ...data, capabilityModels: normalizeAgentCapabilityModels(data.capabilityModels as Record<string, string | null | undefined> | null) };
+    }
 
     const changesIdentity = ['name', 'type', 'scopeType', 'scopeProjectId', 'executionSequence', 'modelId', 'fallbackModelIds', 'acpProviderId'].some(
       (key) => data[key as keyof AgentMutationData] !== undefined,

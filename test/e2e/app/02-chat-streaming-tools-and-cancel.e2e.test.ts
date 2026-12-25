@@ -129,7 +129,7 @@ test.describe('Chat Streaming, Workspace Tools, Cancel, Error Recovery & ACP @sm
         toolCalls: [
           {
             id: 'call-e2e-file-write',
-            name: 'execute_tool',
+            name: 'execute_tools',
             arguments: {
               name: 'file_write',
               arguments: { path: targetRelPath, content: filePayload },
@@ -145,7 +145,7 @@ test.describe('Chat Streaming, Workspace Tools, Cancel, Error Recovery & ACP @sm
         toolCalls: [
           {
             id: 'call-e2e-file-read',
-            name: 'execute_tool',
+            name: 'execute_tools',
             arguments: {
               name: 'file_read',
               arguments: { path: targetRelPath },

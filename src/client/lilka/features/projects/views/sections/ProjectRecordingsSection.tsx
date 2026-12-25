@@ -280,8 +280,13 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
                     </div>
                     <div style={{ ...harnessScopeChipsStyle, marginTop: 6 }}>
                       <Chip tone="default">{project?.name ?? uiText('console.this.project.1bdb3a')}</Chip>
+                      {rec.kind === 'meeting' ? <Chip tone="run">{uiText('ambient.meeting.badge')}</Chip> : null}
+                      {rec.audioScope ? <Chip tone="default">{rec.audioScope}</Chip> : null}
                       <Chip tone={rec.hasTranscript ? 'ok' : 'default'}>{rec.hasTranscript ? 'transcript.md ✓' : 'Sem transcrição'}</Chip>
                     </div>
+                    {rec.summary ? (
+                      <div style={{ fontSize: 12, color: 'var(--lk-fg-2)', marginTop: 6, lineHeight: 1.4 }}>{rec.summary.slice(0, 220)}</div>
+                    ) : null}
                   </div>
                   <button
                     type="button"
@@ -368,6 +373,24 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
                     <Button variant="ghost" size="sm" onClick={() => void sendToChat(rec)} title={uiText('projects.send.to.chat.6313a8')}>
                       <Icon name="Chat" size="sm" /> Chat
                     </Button>
+                    {rec.kind === 'meeting' && rec.bundleDir ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          const prompt = [
+                            `Analise a reunião gravada "${rec.name}" do projeto ${project?.name ?? projectId}.`,
+                            `Arquivos locais:`,
+                            `- Transcrição: ${rec.bundleDir}/transcript.md`,
+                            `- Notas: ${rec.bundleDir}/notes.md`,
+                            `- Áudio: ${rec.filePath}`,
+                          ].join('\n');
+                          void navigator.clipboard?.writeText(prompt).catch(() => undefined);
+                        }}
+                      >
+                        <Icon name="Copy" size="sm" /> {uiText('ambient.meeting.copyPrompt')}
+                      </Button>
+                    ) : null}
                     <LinkButton variant="ghost" size="sm" href={playbackUrl} download={`${rec.name}.webm`} title={uiText('projects.download.video.802919')}>
                       <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
                     </LinkButton>

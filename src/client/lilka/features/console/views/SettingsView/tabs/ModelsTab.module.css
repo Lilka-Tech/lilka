@@ -110,6 +110,43 @@
   font-weight: 600;
 }
 
+.taskFilterBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.taskFilterPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 1px solid var(--lk-border);
+  border-radius: 999px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.taskFilterPill:hover {
+  color: var(--lk-fg-1);
+  background: var(--lk-bg-3);
+}
+
+.taskFilterPillActive {
+  background: var(--lk-bg-1);
+  border-color: var(--lk-accent);
+  color: var(--lk-fg-1);
+  font-weight: 600;
+}
+
 .categoryHint {
   padding: 10px 12px;
   border: 1px solid var(--lk-border);

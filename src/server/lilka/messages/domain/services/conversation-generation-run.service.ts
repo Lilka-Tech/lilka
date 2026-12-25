@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 import { acpRawReaderBudget } from '@/server/lilka/messages/domain/services/acp-bounded-reader';
 import { ClosedAgentExecutorService, type ClosedExecutionResult } from '@/server/lilka/messages/domain/services/resumable-agent-executor.service';
 import { ExecutionJournalService } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
+import { DEFAULT_JOURNAL_PART_MAX_BYTES } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { replayStreamBudget, reserveStreamBytes, streamResourceSnapshot } from '@/server/shared/helpers/http/stream-resource-budget';
 import { currentTransportObserver, transportOwner } from '@/server/shared/helpers/http/transport-owner';
@@ -234,6 +235,7 @@ export class ConversationGenerationRunService {
   ) {
     this.emitter.setMaxListeners(100);
     this.cleanupTimer = setInterval(() => this.pruneCompletedRuns(), 60_000);
+    this.cleanupTimer.unref?.();
   }
 
   onModuleDestroy(): void {
@@ -709,7 +711,7 @@ export class ConversationGenerationRunService {
     if (!this.journal) throw new ConflictException('Durable generation replay unavailable');
     const owner = transportOwner();
     let transferred = false;
-    const release = reserveStreamBytes(replayStreamBudget, 4 * 64 * 1024 * 2 + 2048);
+    const release = reserveStreamBytes(replayStreamBudget, 4 * DEFAULT_JOURNAL_PART_MAX_BYTES * 2 + 2048);
     try {
       const page = await this.journal.readTaskParts({ ...input, generationRunId: input.runId });
       owner?.assertOpen();

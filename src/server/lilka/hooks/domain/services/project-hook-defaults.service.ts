@@ -11,6 +11,7 @@ import {
   LILKAGENT_USER_IMPROVEMENT_HOOK_PROMPT,
 } from '@/server/shared/constants/improvement-manager.constants';
 import { LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
+import { isDefaultHooksDisabled } from '@/server/shared/helpers/cli-runtime-flags.helper';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { HookCondition, HookEventName } from '@/server/shared/hooks';
 import { HookActionEntity } from '../entities/hook-action.entity';
@@ -24,6 +25,15 @@ import {
 import { isLilkagentDefaultDismissed } from './lilkagent-hook-default-dismissal';
 
 type HookOwnerType = 'user' | 'project' | 'agent';
+
+const DEFAULT_BACKGROUND_LLM_HOOK_SOURCE_KINDS = new Set([
+  'lilkagent-memory-extraction-project-v2',
+  'lilkagent-memory-extraction-user-v2',
+  'lilkagent-tool-failure-default',
+  'lilkagent-conversation-title-v2',
+  'lilkagent-conversation-improvement-v2',
+  'lilkagent-user-improvement-default',
+]);
 
 @Injectable()
 export class ProjectHookDefaultsService {
@@ -98,7 +108,6 @@ export class ProjectHookDefaultsService {
   async ensureForLilkagent(agentId: string, _projectId: string): Promise<void> {
     await this.ensureSchema();
     await runSerializedTransaction(this.dataSource, async (manager) => {
-      const rtkToolId = await this.resolveRtkToolId(manager);
       await this.ensureDefinition(manager, {
         sourceKind: 'lilkagent-memory-extraction-project-v2',
         sourceId: agentId,
@@ -166,21 +175,13 @@ export class ProjectHookDefaultsService {
       });
       await this.ensureCompressionHook(manager, agentId, 'lilkagent-compression-default', 'context_compression_before');
       await this.ensureCompressionHook(manager, agentId, 'lilkagent-compression-limit-default', 'context_limit_reached');
-      if (rtkToolId) {
-        await this.ensureDefinition(manager, {
-          sourceKind: 'lilkagent-rtk-tool-default',
-          sourceId: agentId,
-          ownerType: 'agent',
-          ownerId: agentId,
-          enabled: true,
-          order: 0,
-          event: 'tool_calling_after',
-          actionKind: 'tool',
-          referenceId: rtkToolId,
-          config: { inputTemplate: '{"text":"{{tool.output}}"}' },
-          condition: { op: 'eq', path: 'tool.name', value: 'run_shell' },
-        });
-      }
+      // RTK filtering is strictly opt-in; deactivate any previously auto-seeded row on existing databases.
+      await this.disableExistingDefaultDefinition(manager, {
+        sourceKind: 'lilkagent-rtk-tool-default',
+        sourceId: agentId,
+        ownerType: 'agent',
+        ownerId: agentId,
+      });
       await this.ensureDefinition(manager, {
         sourceKind: 'lilkagent-tool-failure-default',
         sourceId: agentId,
@@ -282,13 +283,6 @@ export class ProjectHookDefaultsService {
     });
   }
 
-  private async resolveRtkToolId(manager: EntityManager): Promise<string | null> {
-    const tables = (await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='tools'")) as Array<{ name: string }>;
-    if (!tables.length) return null;
-    const rows = (await manager.query('SELECT id FROM tools WHERE name = ? LIMIT 1', ['rtk_filter_text'])) as Array<{ id: string }>;
-    return rows[0]?.id ?? null;
-  }
-
   private async ensureSchema(): Promise<void> {
     await this.dataSource.query(
       `CREATE TABLE IF NOT EXISTS "hook_definition_entity" ("id" varchar PRIMARY KEY NOT NULL, "ownerType" varchar NOT NULL, "ownerId" varchar NOT NULL, "event" varchar NOT NULL, "resolution" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (1), "order" integer NOT NULL DEFAULT (0), "condition" text, "revision" integer NOT NULL DEFAULT (1), "migrationSource" text, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')))`,
@@ -300,6 +294,84 @@ export class ProjectHookDefaultsService {
       `CREATE TABLE IF NOT EXISTS "hook_action_entity" ("id" varchar PRIMARY KEY NOT NULL, "hookDefinitionId" varchar NOT NULL, "kind" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (1), "order" integer NOT NULL DEFAULT (0), "condition" text, "config" text NOT NULL, "failurePolicy" text NOT NULL, "revision" integer NOT NULL DEFAULT (1), "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')), FOREIGN KEY ("hookDefinitionId") REFERENCES "hook_definition_entity" ("id") ON DELETE CASCADE)`,
     );
     await this.dataSource.query(`CREATE INDEX IF NOT EXISTS "IDX_hook_action_order" ON "hook_action_entity" ("hookDefinitionId", "order", "id")`);
+  }
+
+  private isDefaultBackgroundHooksDisabled(): boolean {
+    return isDefaultHooksDisabled();
+  }
+
+  private async disableExistingDefaultDefinition(
+    manager: EntityManager,
+    input: { sourceKind: string; sourceId: string; ownerType: HookOwnerType; ownerId: string },
+  ): Promise<void> {
+    const scoped = await manager.getRepository(HookDefinitionEntity).find({
+      where: { ownerType: input.ownerType, ownerId: input.ownerId },
+    });
+    const matches = scoped.filter((hook) => hook.migrationSource?.kind === input.sourceKind && hook.migrationSource.id === input.sourceId);
+    for (const existing of matches) {
+      if (existing.enabled) {
+        await manager.getRepository(HookDefinitionEntity).update(existing.id, { enabled: false });
+      }
+      await manager.getRepository(HookActionEntity).update({ hookDefinitionId: existing.id, enabled: true }, { enabled: false });
+    }
+  }
+
+  private async findExistingDefaultDefinition(
+    manager: EntityManager,
+    input: { sourceKind: string; sourceId: string; ownerType: HookOwnerType; ownerId: string },
+  ): Promise<HookDefinitionEntity | undefined> {
+    const scoped = await manager.getRepository(HookDefinitionEntity).find({
+      where: { ownerType: input.ownerType, ownerId: input.ownerId },
+    });
+    return scoped.find((hook) => hook.migrationSource?.kind === input.sourceKind && hook.migrationSource.id === input.sourceId);
+  }
+
+  private async migrateConversationTitleFailurePolicy(manager: EntityManager, existing: HookDefinitionEntity): Promise<void> {
+    if (existing.revision !== 1) return;
+    const actions = await manager.getRepository(HookActionEntity).find({ where: { hookDefinitionId: existing.id } });
+    for (const action of actions) {
+      if (action.revision !== 1 || action.failurePolicy.kind !== 'stop') continue;
+      await manager.getRepository(HookActionEntity).update(action.id, { failurePolicy: { kind: 'continue' }, revision: 2 });
+      await manager.getRepository(HookDefinitionEntity).update(existing.id, { revision: existing.revision + 1 });
+    }
+  }
+
+  private async migrateCompressionEngineSource(
+    manager: EntityManager,
+    existing: HookDefinitionEntity,
+    input: { actionKind: string; referenceId: string; config: Record<string, unknown>; enabled: boolean },
+  ): Promise<void> {
+    if (input.config.engineSource !== 'conversation') return;
+    const actions = await manager.getRepository(HookActionEntity).find({ where: { hookDefinitionId: existing.id } });
+    if (actions.length !== 1) return;
+    const [action] = actions;
+    if (action.kind !== 'agent' || action.config.kind !== 'agent' || 'engineSource' in action.config) return;
+    await manager.getRepository(HookActionEntity).save({
+      ...action,
+      config: this.buildActionConfig(action.id, input) as HookActionEntity['config'],
+      revision: Math.max(action.revision, 1) + 1,
+    });
+  }
+
+  private async migrateExistingDefaultDefinition(
+    manager: EntityManager,
+    existing: HookDefinitionEntity,
+    input: { sourceKind: string; actionKind: string; referenceId: string; config: Record<string, unknown>; enabled: boolean },
+  ): Promise<void> {
+    if (input.sourceKind === 'lilkagent-conversation-title-v2') {
+      await this.migrateConversationTitleFailurePolicy(manager, existing);
+    }
+    if (input.sourceKind.startsWith('lilkagent-compression')) {
+      await this.migrateCompressionEngineSource(manager, existing, input);
+    }
+  }
+
+  private resolveDefaultFailurePolicyKind(sourceKind: string, actionKind: string): 'continue' | 'stop' {
+    if (actionKind !== 'agent') return 'continue';
+    if (sourceKind === 'lilkagent-conversation-title-v2' || sourceKind === 'lilkagent-user-improvement-default') {
+      return 'continue';
+    }
+    return 'stop';
   }
 
   private async ensureDefinition(
@@ -318,32 +390,15 @@ export class ProjectHookDefaultsService {
       condition?: HookCondition;
     },
   ): Promise<void> {
+    if (this.isDefaultBackgroundHooksDisabled() && DEFAULT_BACKGROUND_LLM_HOOK_SOURCE_KINDS.has(input.sourceKind)) {
+      await this.disableExistingDefaultDefinition(manager, input);
+      return;
+    }
     if (await isLilkagentDefaultDismissed(manager, input.sourceKind, input.sourceId)) return;
 
-    const scoped = await manager.getRepository(HookDefinitionEntity).find({
-      where: { ownerType: input.ownerType, ownerId: input.ownerId },
-    });
-    const existing = scoped.find((hook) => hook.migrationSource?.kind === input.sourceKind && hook.migrationSource.id === input.sourceId);
+    const existing = await this.findExistingDefaultDefinition(manager, input);
     if (existing) {
-      if (input.sourceKind === 'lilkagent-conversation-title-v2' && existing.revision === 1) {
-        const actions = await manager.getRepository(HookActionEntity).find({ where: { hookDefinitionId: existing.id } });
-        for (const action of actions)
-          if (action.revision === 1 && action.failurePolicy.kind === 'stop') {
-            await manager.getRepository(HookActionEntity).update(action.id, { failurePolicy: { kind: 'continue' }, revision: 2 });
-            await manager.getRepository(HookDefinitionEntity).update(existing.id, { revision: existing.revision + 1 });
-          }
-      }
-      if (input.sourceKind.startsWith('lilkagent-compression') && input.config.engineSource === 'conversation') {
-        const actions = await manager.getRepository(HookActionEntity).find({ where: { hookDefinitionId: existing.id } });
-        const action = actions.length === 1 ? actions[0] : undefined;
-        if (action?.kind === 'agent' && action.config.kind === 'agent' && !('engineSource' in action.config)) {
-          await manager.getRepository(HookActionEntity).save({
-            ...action,
-            config: this.buildActionConfig(action.id, input) as HookActionEntity['config'],
-            revision: Math.max(action.revision, 1) + 1,
-          });
-        }
-      }
+      await this.migrateExistingDefaultDefinition(manager, existing, input);
       return;
     }
 
@@ -367,12 +422,7 @@ export class ProjectHookDefaultsService {
       condition: null,
       revision: 1,
       config: this.buildActionConfig(actionId, input),
-      failurePolicy: {
-        kind:
-          input.sourceKind === 'lilkagent-conversation-title-v2' || input.sourceKind === 'lilkagent-user-improvement-default' || input.actionKind !== 'agent'
-            ? 'continue'
-            : 'stop',
-      },
+      failurePolicy: { kind: this.resolveDefaultFailurePolicyKind(input.sourceKind, input.actionKind) },
     } as never);
   }
 

@@ -134,4 +134,16 @@ export const HOOK_PACK_TOOL_SPECS: readonly HookPackToolSpec[] = [
       required: ['agentName'],
     },
   },
+  {
+    slug: 'import_memory',
+    description:
+      'On-demand action that imports external agent memories (CLAUDE.md, AGENTS.md, .cursor/rules/*.mdc, GEMINI.md, etc.) into .agents/agents.md, .agents/memory/BRIEF.md, and .agents/memory/work/.',
+    parameters: {
+      type: 'object',
+      properties: {
+        scope: { type: 'string', enum: ['project', 'user'], description: 'Target scope to receive imported memories (defaults to "project").' },
+        sourcePath: { type: 'string', description: 'Optional directory path to scan for external memory files (defaults to the active project root).' },
+      },
+    },
+  },
 ];

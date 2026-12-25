@@ -19,10 +19,17 @@ import type { ProviderAuthField } from '@/server/shared/types/ai-provider.type';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { ModelsRepository } from '../../domain/repositories/models.repository';
 import { SyncProviderModelsUseCase } from '../../domain/use-cases/sync-provider-models.use-case';
+import {
+  buildHuggingFaceModelPatch,
+  extractHuggingFaceRouterModels,
+  fetchHuggingFaceHubTaskModels,
+  type HuggingFaceDiscoveredModelMeta,
+  resolveHuggingFaceRouterBaseUrl,
+} from './huggingface-catalog.helper';
 
 type ModelExtractor = (payload: Record<string, unknown>) => string[];
 
-const WHISPER_LOCAL_MODEL_NAMES = ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3'] as const;
+const WHISPER_LOCAL_MODEL_NAMES = ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3', 'cohere_transcribe_2'] as const;
 
 @Injectable()
 export class ModelsSeed {
@@ -124,8 +131,8 @@ export class ModelsSeed {
         `Synced ${providerConfig.name} models. created=${syncResult.created} removed=${syncResult.removed} deduplicated=${syncResult.deduplicated}`,
       );
 
-      // Enrich models with provider-specific metadata (context window, capabilities, free pricing)
-      await this.enrichModelsMetadata(providerId, providerConfig, discovered.metadata);
+      // Enrich models with provider-specific metadata (context window, capabilities, free pricing, HF pipeline_tag)
+      await this.enrichModelsMetadata(providerId, providerConfig, discovered.metadata, discovered.huggingFaceMetadata);
     });
   }
 
@@ -385,6 +392,9 @@ export class ModelsSeed {
       const names = await this.fetchReplicateModelNames(providerConfig, headers, onFailure);
       return names === null ? null : { names, metadata: new Map() };
     }
+    if (providerConfig.name === ProviderName.HUGGINGFACE) {
+      return this.fetchHuggingFaceModels(providerConfig, headers, onFailure);
+    }
     return this.fetchStandardProviderModels(providerConfig, rule, headers, queryAuth, apiKey, onFailure);
   }
 
@@ -431,6 +441,41 @@ export class ModelsSeed {
       if (spec) metadata.set(name, { contextWindow: spec.contextWindow, free: true });
     }
     return { names, metadata };
+  }
+
+  private async fetchHuggingFaceModels(
+    providerConfig: ProviderSeedConfig,
+    headers: Record<string, string>,
+    onFailure?: (message: string) => void,
+  ): Promise<DiscoveredProviderModels | null> {
+    const routerBase = resolveHuggingFaceRouterBaseUrl(providerConfig.baseUrl);
+    const routerResponse = await this.requestProviderEndpoint(providerConfig.name, `${routerBase}/models`, headers, undefined, onFailure);
+    if (!routerResponse) return null;
+
+    const routerExtracted = extractHuggingFaceRouterModels(routerResponse);
+    const huggingFaceMetadata = new Map<string, HuggingFaceDiscoveredModelMeta>(routerExtracted.metadata);
+    const hubTaskModels = await fetchHuggingFaceHubTaskModels(this.httpPort, headers);
+    const allNames = new Set<string>(routerExtracted.names);
+
+    for (const [modelId, meta] of hubTaskModels) {
+      allNames.add(modelId);
+      const existing = huggingFaceMetadata.get(modelId);
+      huggingFaceMetadata.set(modelId, {
+        ...existing,
+        ...(meta.pipelineTag ? { pipelineTag: meta.pipelineTag } : {}),
+      });
+    }
+
+    if (allNames.size === 0) {
+      onFailure?.('Resposta inválida: o endpoint não retornou uma lista de modelos.');
+      return null;
+    }
+
+    return {
+      names: [...allNames],
+      metadata: new Map(),
+      huggingFaceMetadata,
+    };
   }
 
   private async fetchReplicateModelNames(
@@ -597,12 +642,30 @@ export class ModelsSeed {
     providerId: string,
     providerConfig: ProviderSeedConfig,
     discoveredMetadata?: Map<string, DiscoveredFreeModelMetadata>,
+    huggingFaceMetadata?: Map<string, HuggingFaceDiscoveredModelMeta>,
   ): Promise<void> {
     if (providerConfig.name === ProviderName.LMSTUDIO) {
       await this.enrichLmStudioModels(providerId, providerConfig);
     }
     if (discoveredMetadata?.size) {
       await this.enrichFreeCatalogModels(providerId, discoveredMetadata);
+    }
+    if (huggingFaceMetadata?.size) {
+      await this.enrichHuggingFaceModels(providerId, huggingFaceMetadata);
+    }
+  }
+
+  private async enrichHuggingFaceModels(providerId: string, huggingFaceMetadata: Map<string, HuggingFaceDiscoveredModelMeta>): Promise<void> {
+    const existingModels = await this.modelsRepository.findByProvider(providerId);
+    let enriched = 0;
+    for (const model of existingModels) {
+      const patch = buildHuggingFaceModelPatch(model, huggingFaceMetadata.get(model.name));
+      if (!patch) continue;
+      await this.modelsRepository.update(model.id, patch);
+      enriched += 1;
+    }
+    if (enriched > 0) {
+      this.logger.info(`Enriched ${enriched} Hugging Face models with pipeline_tag and modalities`);
     }
   }
 
@@ -709,6 +772,7 @@ interface DiscoveredFreeModelMetadata {
 interface DiscoveredProviderModels {
   names: string[];
   metadata: Map<string, DiscoveredFreeModelMetadata>;
+  huggingFaceMetadata?: Map<string, HuggingFaceDiscoveredModelMeta>;
 }
 
 interface ReplicateModelsResponse {

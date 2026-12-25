@@ -45,16 +45,6 @@ import { AcpProviderRepositoryAdapter } from './outbound/adapters/acp-provider.r
     TestAcpProviderUseCase,
     AcpDelegationReceiptsService,
   ],
-  exports: [
-    AcpProviderRepository,
-    AcpRegistryService,
-    QueryAcpProvidersUseCase,
-    QueryAcpProviderByIdUseCase,
-    CreateAcpProviderUseCase,
-    UpdateAcpProviderUseCase,
-    DeleteAcpProviderUseCase,
-    InstallFromRegistryUseCase,
-    LoginAcpProviderUseCase,
-  ],
+  exports: [QueryAcpProvidersUseCase, QueryAcpProviderByIdUseCase, CreateAcpProviderUseCase, UpdateAcpProviderUseCase, DeleteAcpProviderUseCase],
 })
 export class AcpsModule {}

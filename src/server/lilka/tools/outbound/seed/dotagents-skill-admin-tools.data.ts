@@ -12,8 +12,21 @@ export const SKILL_ADMIN_TOOL_SPECS: readonly SkillAdminToolSpec[] = [
     slug: 'list_skills',
     readOnly: true,
     description:
-      'Retrieve a list of all currently installed skills in the workspace. Returns a summary including ID, name, description, and organizational group. Skills act as reusable brain modules that can be hot-swapped between agents.',
-    parameters: { type: 'object', properties: {} },
+      'List skills permitted for the current agent (default scope: "attached") or all installed workspace skills (scope: "workspace" or includeAll: true). Returns ID, name, description, and organizational group.',
+    parameters: {
+      type: 'object',
+      properties: {
+        scope: {
+          type: 'string',
+          enum: ['attached', 'workspace'],
+          description: 'Optional: "attached" (default) lists skills attached to the current agent; "workspace" lists all installed workspace skills.',
+        },
+        includeAll: {
+          type: 'boolean',
+          description: 'Optional: when true, lists all installed workspace skills instead of only attached skills.',
+        },
+      },
+    },
     body: '  return context.lilka.skills_admin.list();',
   },
   {
@@ -99,13 +112,14 @@ export const SKILL_ADMIN_TOOL_SPECS: readonly SkillAdminToolSpec[] = [
     };
     return { success: true, entity: 'skill_permission', action: 'attached', id: result.permissionId, name: result.skillName, agentName: result.agentName };
   } catch (error) {
-    const agentMissing = error instanceof Error && error.message.includes('ATTACH_SKILL_AGENT');
-    const code = agentMissing ? 'ATTACH_SKILL_AGENT_NOT_FOUND' : 'ATTACH_SKILL_SKILL_NOT_FOUND';
-    return {
-      success: false,
-      error: agentMissing ? 'Agent ' + String(input.agentId) + ' not found' : 'Skill ' + String(input.skillId) + ' not found',
-      code,
-    };
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.includes('ATTACH_SKILL_AGENT_NOT_FOUND')) {
+      return { success: false, error: 'Agent ' + String(input.agentId) + ' not found', code: 'ATTACH_SKILL_AGENT_NOT_FOUND' };
+    }
+    if (message.includes('ATTACH_SKILL_SKILL_NOT_FOUND')) {
+      return { success: false, error: 'Skill ' + String(input.skillId) + ' not found', code: 'ATTACH_SKILL_SKILL_NOT_FOUND' };
+    }
+    throw error;
   }`,
   },
   {

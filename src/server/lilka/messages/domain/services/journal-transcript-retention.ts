@@ -1,5 +1,5 @@
 import { StreamCapacityError, StreamRunRetention } from '@/server/shared/helpers/http/stream-resource-budget';
-import { jsonEncodingAllowance } from '@/server/shared/helpers/http/transport-owner';
+import { jsonEncodingAllowance, TransportCapacityError } from '@/server/shared/helpers/http/transport-owner';
 import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
 export function transcriptRetainedBytes(value: unknown): number {
   return Math.max(256, jsonEncodingAllowance(value, 8 * 1024 * 1024, 4) - 768);
@@ -15,15 +15,26 @@ const CONTROL_TOOLS = new Set([
   'ask_parent',
   'delegate_task',
   'spawn_team',
-  'execute_tool',
   'workflow_transition',
 ]);
 const CODE_MODE_PART_TYPES = new Set(['code-mode-tool-call', 'code-mode-tool-result', 'code-mode-log']);
+const SEMANTIC_PART_TYPES = new Set([
+  'text-delta',
+  'text',
+  'reasoning',
+  'reasoning-delta',
+  'tool-call',
+  'tool-result',
+  'tool-error',
+  'a2ui-message',
+  ...CODE_MODE_PART_TYPES,
+]);
+const NARRATIVE_PART_TYPES = new Set(['text-delta', 'text', 'reasoning', 'reasoning-delta']);
+const isFailedToolResultOutput = (output: unknown): boolean =>
+  Boolean(output && typeof output === 'object' && (output as { success?: unknown }).success === false);
 const control = (part: StoredStreamPart) =>
   part.type === 'error' ||
   part.type === 'tool-error' ||
-  CODE_MODE_PART_TYPES.has(part.type) ||
-  (part.type === 'tool-result' && !!part.output && typeof part.output === 'object' && (part.output as { success?: unknown }).success === false) ||
   (['tool-call', 'tool-result', 'tool-error'].includes(part.type) && CONTROL_TOOLS.has(String(part.toolName)));
 /** A bounded working set, never the canonical transcript. All emitted parts are
  * journaled by the caller; once externalized only protocol controls remain here. */
@@ -35,10 +46,14 @@ export class JournalTranscriptRetention {
   private readonly narratives = new WeakSet<object>();
   private readonly arrays = new Set<StoredStreamPart[]>();
   private semantic = false;
+  private successfulToolResult = false;
   externalized = false;
   constructor(private readonly threshold = 512 * 1024) {}
   get hasSemanticOutput() {
     return this.semantic;
+  }
+  get hasSuccessfulToolResult() {
+    return this.successfulToolResult;
   }
   private check(bytes: number) {
     if (this.payload.snapshot().retainedBytes + this.text.snapshot().retainedBytes + this.metadata.snapshot().retainedBytes + bytes > 8 * 1024 * 1024)
@@ -50,25 +65,34 @@ export class JournalTranscriptRetention {
     this.text.retainBytes(cost);
   }
   append(parts: StoredStreamPart[], part: StoredStreamPart): void {
-    if (!this.arrays.has(parts)) {
-      if (this.arrays.size >= 64) throw new StreamCapacityError('JOURNAL_TRANSCRIPT_ARRAY_CAPACITY');
-      this.check(256);
-      this.metadata.retainBytes(256);
-      this.arrays.add(parts);
+    this.trackArray(parts);
+    this.trackPartActivity(part);
+    const isControl = control(part);
+    if (this.externalized && !isControl) return;
+    const cost = this.measurePartBytes(part, isControl);
+    if (cost === null || (!this.externalized && this.payload.snapshot().retainedBytes + cost > this.threshold)) {
+      this.externalize();
+      if (!isControl) return;
     }
-    if (
-      ['text-delta', 'text', 'reasoning', 'reasoning-delta', 'tool-call', 'tool-result', 'tool-error', 'a2ui-message'].includes(part.type) ||
-      CODE_MODE_PART_TYPES.has(part.type)
-    )
-      this.semantic = true;
+    this.retainPartReference(parts, part, cost as number);
+  }
+  private trackArray(parts: StoredStreamPart[]): void {
+    if (this.arrays.has(parts)) return;
+    if (this.arrays.size >= 64) throw new StreamCapacityError('JOURNAL_TRANSCRIPT_ARRAY_CAPACITY');
+    this.check(256);
+    this.metadata.retainBytes(256);
+    this.arrays.add(parts);
+  }
+  private trackPartActivity(part: StoredStreamPart): void {
+    if (SEMANTIC_PART_TYPES.has(part.type)) this.semantic = true;
+    if (part.type === 'tool-result' && !isFailedToolResultOutput(part.output)) this.successfulToolResult = true;
     const narrative = part.text ?? part.textDelta;
-    if (['text-delta', 'text', 'reasoning', 'reasoning-delta'].includes(part.type) && typeof narrative === 'string' && !this.narratives.has(part)) {
+    if (NARRATIVE_PART_TYPES.has(part.type) && typeof narrative === 'string' && !this.narratives.has(part)) {
       this.retainNarrative(narrative);
       this.narratives.add(part);
     }
-    const cost = transcriptRetainedBytes(part);
-    if (!this.externalized && this.payload.snapshot().retainedBytes + cost > this.threshold) this.externalize();
-    if (this.externalized && !control(part)) return;
+  }
+  private retainPartReference(parts: StoredStreamPart[], part: StoredStreamPart, cost: number): void {
     if (!this.identities.has(part)) {
       this.check(cost);
       this.payload.retainBytes(cost);
@@ -78,6 +102,16 @@ export class JournalTranscriptRetention {
     this.check(328);
     this.payload.retainBytes(328);
     Array.prototype.push.call(parts, part);
+  }
+  private measurePartBytes(part: StoredStreamPart, isControl: boolean): number | null {
+    if (isControl) return transcriptRetainedBytes(part);
+    const remaining = Math.max(0, this.threshold - this.payload.snapshot().retainedBytes);
+    try {
+      return Math.max(256, jsonEncodingAllowance(part, Math.max(1024, remaining + 768), 4) - 768);
+    } catch (error) {
+      if (error instanceof TransportCapacityError && error.message === 'Transport encoding capacity exceeded') return null;
+      throw error;
+    }
   }
   private externalize(): void {
     const next = new StreamRunRetention();
@@ -137,5 +171,8 @@ export class JournalRetainedParts extends Array<StoredStreamPart> {
   }
   get hasSemanticOutput() {
     return this.owner.hasSemanticOutput;
+  }
+  get hasSuccessfulToolResult() {
+    return this.owner.hasSuccessfulToolResult;
   }
 }

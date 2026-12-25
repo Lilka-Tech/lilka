@@ -1759,4 +1759,366 @@ describe('GenerateConversationStreamUseCase goal command', () => {
     expect(streamConnection).toBe(borrowedConnection);
     expect(releasedIds).toEqual([warmSessionId]);
   });
+
+  it('runs cleanly with explicit modelOverride even when the agent has an empty executionSequence', async () => {
+    const conversationId = '019b96d2-8488-7c5f-9a91-7e39bb11d701';
+    const agentId = '019b96d2-8488-7c5f-9a91-7e39bb11d702';
+    const overrideModel = {
+      id: '019b96d2-8488-7c5f-9a91-7e39bb11d703',
+      name: 'claude-sonnet-4-6',
+      provider: { id: 'prov-1', name: 'anthropic' },
+    } as any;
+    const conversation = { id: conversationId, projectId: null, kind: ConversationKind.AGENT };
+
+    let streamModel: any = null;
+    let contextModel: any = null;
+    let attachmentModel: any = null;
+
+    const useCase = new GenerateConversationStreamUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      {
+        generateStream: async function* (input: any) {
+          streamModel = input.model;
+          yield { type: 'text-delta', text: 'overridden reply' } as any;
+          return { text: 'overridden reply', streamParts: [], finishReason: 'stop' };
+        },
+      } as any,
+      { generateStream: async function* () {} } as any,
+      { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
+      {
+        findHistoryByConversationId: async () => [],
+        findContextHistoryByConversationId: async () => [],
+        createUserConversationMessage: async () => ({ id: 'message-user-1' }),
+        updateMessage: async (_id: string, update: any) => ({ id: 'message-user-1', ...update }),
+        createAssistantConversationMessage: async () => ({ id: 'message-assistant-1' }),
+      } as any,
+      {
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'Headless Agent',
+          type: AgentType.INTERNAL,
+          contextStrategy: 'compact',
+          systemPrompt: 'system',
+          model: null,
+          executionSequence: [],
+          resolvedExecutionSequence: [],
+        }),
+      } as any,
+      {
+        queryById: async () => conversation,
+        touch: async () => conversation,
+      } as any,
+      { resolve: async (prompt: string) => ({ originalPrompt: prompt, prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      {
+        resolve: async (_attachments: unknown[], model: unknown) => {
+          attachmentModel = model;
+          return [];
+        },
+      } as any,
+      {
+        forward: async function* (stream: AsyncIterable<any>) {
+          let text = '';
+          for await (const chunk of stream) {
+            if (chunk.type === 'text-delta') text += chunk.text;
+            yield chunk;
+          }
+          return { text, streamParts: [], finishReason: 'stop' };
+        },
+      } as any,
+      {
+        execute: async (input: any) => {
+          contextModel = input.model;
+          return { history: [], conversationContext: null, excluded: [] };
+        },
+      } as any,
+      { buildContext: async () => ({ userMemory: { scopeType: 'user', scopeId: 'user-1', entries: [] } }) } as any,
+      createModuleRef(),
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createAcpWarmSession(),
+      createAcpUserPromptCoordinator(),
+      createStreamIdlePauseTracker(),
+      createFallbackContinuation(),
+      createLogger(),
+    );
+
+    const chunks: any[] = [];
+    for await (const chunk of useCase.execute({
+      conversationId: conversationId as any,
+      agentId: agentId as any,
+      userPrompt: 'hello headless',
+      modelOverride: overrideModel,
+    })) {
+      chunks.push(chunk);
+    }
+
+    expect(streamModel).toBe(overrideModel);
+    expect(contextModel).toMatchObject({ id: overrideModel.id, name: overrideModel.name });
+    expect(attachmentModel).toBe(overrideModel);
+    expect(chunks.some((c) => c.type === 'text-delta' && c.text === 'overridden reply')).toBe(true);
+  });
+
+  it('retries the same model on transient mid-stream ECONNRESET with continuation handoff when no fallback entry exists', async () => {
+    const conversationId = '019b96d2-8488-7c5f-9a91-7e39bb11d801';
+    const agentId = '019b96d2-8488-7c5f-9a91-7e39bb11d802';
+    const singleModel = {
+      id: '019b96d2-8488-7c5f-9a91-7e39bb11d803',
+      name: 'gemini-3-flash-preview',
+      contextWindow: 128_000,
+      provider: { id: 'prov-1', name: 'google' },
+    } as any;
+    const conversation = { id: conversationId, projectId: null, kind: ConversationKind.AGENT };
+
+    let attempts = 0;
+    const observedPreferNonStreaming: Array<boolean | undefined> = [];
+    let secondAttemptContext = '';
+    const traceEvents: Array<{ type: string; payload?: Record<string, unknown> }> = [];
+    const startedModelCallKeys: string[] = [];
+    const recordedStepUsages: Array<{ callId: string; usage: Record<string, unknown> }> = [];
+    let persistedGeneration: any = null;
+
+    const executionTraces = {
+      ensureConversationTrace: async () => ({ id: 'trace-retry-1' }),
+      appendExecutionEvent: async (_traceId: string, event: { type: string; payload?: Record<string, unknown> }) => {
+        traceEvents.push(event);
+      },
+      closeExecution: async () => undefined,
+      captureConversationContext: async () => undefined,
+    };
+    const executionJournal = {
+      startModelCall: async (input: { idempotencyKey: string; backendAttempt: number }) => {
+        startedModelCallKeys.push(input.idempotencyKey);
+        return { id: `call-${input.backendAttempt}` };
+      },
+      markModelCallSent: async () => undefined,
+      getModelCall: async (id: string) => ({ id }),
+      appendPartBatch: async () => null,
+      recordStepUsage: async (callId: string, usage: Record<string, unknown>) => {
+        recordedStepUsages.push({ callId, usage });
+      },
+      correlateMessage: async () => undefined,
+      closeModelCall: async () => undefined,
+    };
+
+    const useCase = new GenerateConversationStreamUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      {
+        generateStream: async function* (input: any) {
+          attempts += 1;
+          observedPreferNonStreaming.push(input.preferNonStreaming);
+          if (attempts === 1) {
+            yield { type: 'text-delta', text: 'partial-before-drop ' } as any;
+            yield { type: 'tool-call', toolCallId: 'tc-1', toolName: 'file_read', input: { path: 'src/a.ts' } } as any;
+            yield { type: 'finish-step', usage: { inputTokens: 1_100, outputTokens: 90, totalTokens: 1_190 } } as any;
+            throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+          }
+          secondAttemptContext = input.conversationContext ?? '';
+          yield { type: 'text-delta', text: 'recovered-after-retry' } as any;
+          yield { type: 'finish-step', usage: { inputTokens: 1_400, outputTokens: 60, totalTokens: 1_460 } } as any;
+          return {
+            text: 'recovered-after-retry',
+            streamParts: [{ type: 'text-delta', text: 'recovered-after-retry' }],
+            finishReason: 'stop',
+            usage: { inputTokens: 1_400, outputTokens: 60, totalTokens: 1_460 },
+          };
+        },
+      } as any,
+      { generateStream: async function* () {} } as any,
+      { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
+      {
+        findHistoryByConversationId: async () => [],
+        findContextHistoryByConversationId: async () => [],
+        createUserConversationMessage: async () => ({ id: 'user-msg-retry' }),
+        updateMessage: async (_id: string, update: any) => ({ id: 'user-msg-retry', ...update }),
+        createAssistantConversationMessage: async (_cid: string, generation: any) => {
+          persistedGeneration = generation;
+          return { id: 'assistant-msg-retry', lifecycleStatus: 'completed' };
+        },
+      } as any,
+      {
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'Single Model Agent',
+          type: AgentType.INTERNAL,
+          contextStrategy: 'compact',
+          systemPrompt: 'system',
+          model: singleModel,
+          resolvedExecutionSequence: [{ type: 'model', id: singleModel.id, entity: singleModel }],
+        }),
+      } as any,
+      {
+        queryById: async () => conversation,
+        touch: async () => conversation,
+      } as any,
+      { resolve: async (prompt: string) => ({ originalPrompt: prompt, prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      {
+        forward: async function* (stream: AsyncIterable<any>, onChunk?: (chunk: any) => Promise<any>, onText?: (text: string) => void) {
+          let text = '';
+          for await (const chunk of stream) {
+            const forwarded = (await onChunk?.(chunk)) ?? chunk;
+            if (forwarded.type === 'text-delta') {
+              text += forwarded.text;
+              onText?.(forwarded.text);
+            }
+            yield forwarded;
+          }
+          return { text, streamParts: [{ type: 'text-delta', text }], finishReason: 'stop' };
+        },
+      } as any,
+      { execute: async () => ({ history: [], conversationContext: null, excluded: [] }) } as any,
+      { buildContext: async () => ({}) } as any,
+      createModuleRef(),
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createAcpWarmSession(),
+      createAcpUserPromptCoordinator(),
+      createStreamIdlePauseTracker(),
+      createFallbackContinuation(),
+      createLogger(),
+      undefined,
+      executionTraces as any,
+      executionJournal as any,
+    );
+
+    const chunks: any[] = [];
+    for await (const chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: 'run' })) {
+      chunks.push(chunk);
+    }
+
+    expect(attempts).toBe(2);
+    expect(observedPreferNonStreaming).toEqual([false, true]);
+    expect(startedModelCallKeys).toHaveLength(2);
+    expect(startedModelCallKeys[0]).not.toBe(startedModelCallKeys[1]);
+    expect(secondAttemptContext).toContain('partial-before-drop');
+    expect(secondAttemptContext).toContain('Execution parts:');
+    expect(recordedStepUsages).toEqual([
+      { callId: 'call-1', usage: { inputTokens: 1_100, outputTokens: 90, totalTokens: 1_190, firstStepInputTokens: 1_100 } },
+      { callId: 'call-2', usage: { inputTokens: 1_400, outputTokens: 60, totalTokens: 1_460, firstStepInputTokens: 1_400 } },
+    ]);
+    expect(traceEvents.some((event) => event.type === 'model.continuation_handoff' && event.payload?.sameModelRetry === 1)).toBe(true);
+    expect(persistedGeneration?.text).toBe('partial-before-drop recovered-after-retry');
+  });
+
+  it('persists incremental finish-step usage and cleanly closes modelCall as cancelled when aborted without throwing from buffer.flush()', async () => {
+    const conversationId = '019b96d2-8488-7c5f-9a91-7e39bb11d811';
+    const agentId = '019b96d2-8488-7c5f-9a91-7e39bb11d812';
+    const singleModel = {
+      id: '019b96d2-8488-7c5f-9a91-7e39bb11d813',
+      name: 'gemini-3-flash-preview',
+      contextWindow: 128_000,
+      provider: { id: 'prov-1', name: 'google' },
+    } as any;
+    const conversation = { id: conversationId, projectId: null, kind: ConversationKind.AGENT };
+
+    const abortController = new AbortController();
+    const recordedStepUsages: Array<{ callId: string; usage: Record<string, unknown> }> = [];
+    const closedCalls: Array<{ id: string; status: string; payload?: Record<string, unknown> }> = [];
+
+    const executionTraces = {
+      ensureConversationTrace: async () => ({ id: 'trace-abort-1' }),
+      appendExecutionEvent: async () => undefined,
+      closeExecution: async () => undefined,
+      captureConversationContext: async () => undefined,
+    };
+    const executionJournal = {
+      startModelCall: async () => ({ id: 'call-abort-1' }),
+      markModelCallSent: async () => undefined,
+      getModelCall: async () => ({ id: 'call-abort-1' }),
+      appendPartBatch: async () => null,
+      recordStepUsage: async (callId: string, usage: Record<string, unknown>) => {
+        recordedStepUsages.push({ callId, usage });
+      },
+      visitCommittedConversationParts: async () => undefined,
+      correlateMessage: async () => undefined,
+      closeModelCall: async (id: string, status: string, payload?: Record<string, unknown>) => {
+        closedCalls.push({ id, status, payload });
+      },
+    };
+
+    const useCase = new GenerateConversationStreamUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      {
+        generateStream: async function* () {
+          yield { type: 'text-delta', text: 'step-1-work' } as any;
+          yield { type: 'finish-step', usage: { inputTokens: 2_000, outputTokens: 150, totalTokens: 2_150 } } as any;
+          abortController.abort(new DOMException('Timeout', 'AbortError'));
+          throw new DOMException('Timeout', 'AbortError');
+        },
+      } as any,
+      { generateStream: async function* () {} } as any,
+      { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
+      {
+        findHistoryByConversationId: async () => [],
+        findContextHistoryByConversationId: async () => [],
+        createUserConversationMessage: async () => ({ id: 'user-msg-abort' }),
+        updateMessage: async (_id: string, update: any) => ({ id: 'user-msg-abort', ...update }),
+        createAssistantConversationMessage: async () => ({ id: 'assistant-msg-abort', lifecycleStatus: 'cancelled' }),
+      } as any,
+      {
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'Abort Agent',
+          type: AgentType.INTERNAL,
+          contextStrategy: 'compact',
+          systemPrompt: 'system',
+          model: singleModel,
+          resolvedExecutionSequence: [{ type: 'model', id: singleModel.id, entity: singleModel }],
+        }),
+      } as any,
+      {
+        queryById: async () => conversation,
+        touch: async () => conversation,
+      } as any,
+      { resolve: async (prompt: string) => ({ originalPrompt: prompt, prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      {
+        forward: async function* (stream: AsyncIterable<any>, onChunk?: (chunk: any) => Promise<any>, onText?: (text: string) => void) {
+          let text = '';
+          for await (const chunk of stream) {
+            const forwarded = (await onChunk?.(chunk)) ?? chunk;
+            if (forwarded.type === 'text-delta') {
+              text += forwarded.text;
+              onText?.(forwarded.text);
+            }
+            yield forwarded;
+          }
+          return { text, streamParts: [], finishReason: 'stop' };
+        },
+      } as any,
+      { execute: async () => ({ history: [], conversationContext: null, excluded: [] }) } as any,
+      { buildContext: async () => ({}) } as any,
+      createModuleRef(),
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createAcpWarmSession(),
+      createAcpUserPromptCoordinator(),
+      createStreamIdlePauseTracker(),
+      createFallbackContinuation(),
+      createLogger(),
+      undefined,
+      executionTraces as any,
+      executionJournal as any,
+    );
+
+    await expect(
+      (async () => {
+        for await (const _chunk of useCase.execute({
+          conversationId: conversationId as any,
+          agentId: agentId as any,
+          userPrompt: 'long task',
+          abortSignal: abortController.signal,
+        })) {
+          /* drain */
+        }
+      })(),
+    ).rejects.toThrow('Timeout');
+
+    expect(recordedStepUsages).toEqual([
+      { callId: 'call-abort-1', usage: { inputTokens: 2_000, outputTokens: 150, totalTokens: 2_150, firstStepInputTokens: 2_000 } },
+    ]);
+    expect(closedCalls[0]?.status).toBe('cancelled');
+    expect(closedCalls[0]?.payload?.usage).toMatchObject({
+      inputTokens: 2_000,
+      outputTokens: 150,
+      firstStepInputTokens: 2_000,
+    });
+  });
 });

@@ -17,6 +17,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableJsonObjectSchema, NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
+import { type AgentCapabilityModelsConfig, NullableAgentCapabilityModelsSchema } from '@/shared/models/capability-defaults.schema';
 
 @Entity()
 export class AgentEntity {
@@ -184,6 +185,9 @@ export class AgentEntity {
   /** Optional System 1 decision-exploration controls for pure `choice`-model agents. */
   @ZodColumn({ type: 'simple-json', nullable: true }, NullableAgentExplorationConfigSchema)
   explorationConfig?: AgentExplorationConfig | null;
+
+  @ZodColumn({ type: 'simple-json', nullable: true }, NullableAgentCapabilityModelsSchema)
+  capabilityModels?: AgentCapabilityModelsConfig | null;
 
   /** Knowledge Labs bound to this agent — used as primary knowledge context during execution. */
   @ZodColumn({ type: 'simple-json', default: '[]' }, z.array(UuidSchema).default([]))

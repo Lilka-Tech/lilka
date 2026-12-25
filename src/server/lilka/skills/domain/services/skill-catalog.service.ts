@@ -77,13 +77,14 @@ export class SkillCatalogService {
     };
   }
 
-  async executeScript(input: ExecuteSkillCatalogScriptInput): Promise<{ stdout: string; stderr: string }> {
+  async executeScript(input: ExecuteSkillCatalogScriptInput): Promise<{ output: string; stdout: string; stderr: string }> {
     this.logger.debug(`input=${JSON.stringify({ ref: input.ref, scriptName: input.scriptName })}`);
     const skillId = await this.ensureInstalled(input.ref);
     if (!skillId) throw new NotFoundException(`Skill not found for ref "${input.ref}"`);
     const result = await this.executeSkillScriptUseCase.execute(skillId, input.scriptName, input.args);
+    const output = [result.stdout, result.stderr].filter(Boolean).join('\n');
     this.logger.debug(`completed`);
-    return result;
+    return { output, stdout: result.stdout, stderr: result.stderr };
   }
 
   private async ensureInstalled(ref: string): Promise<string | null> {

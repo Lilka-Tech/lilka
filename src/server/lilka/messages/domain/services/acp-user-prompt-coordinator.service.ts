@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { validateAcpUserPromptResponse } from '@/server/lilka/messages/domain/services/acp-user-prompt-conversion';
+import { isLilkaHeadless } from '@/server/shared/helpers/cli-runtime-flags.helper';
 import type { AcpUserPrompt, AcpUserPromptResponse } from '@/server/shared/types/acp-user-prompt.type';
 import type { UUID } from '@/server/shared/types/uuid';
 
@@ -28,6 +29,12 @@ export class AcpUserPromptCoordinator {
   }
 
   waitForResponse(input: { runId: UUID; rpcId: number | string; prompt: AcpUserPrompt; abortSignal?: AbortSignal }): Promise<AcpUserPromptResponse> {
+    if (isLilkaHeadless()) {
+      return Promise.resolve({
+        outcome: input.prompt.method === 'elicitation/create' ? 'declined' : 'cancelled',
+        reason: 'headless',
+      });
+    }
     if (this.pendingByRunId.has(input.runId)) {
       return Promise.reject(new Error(`Conversation generation ${input.runId} already has a pending ACP user prompt`));
     }

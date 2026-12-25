@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Harbor container installer for Lilka CLI runtime (Debian/Ubuntu glibc).
+LILKA_INSTALL_DIR="{{ lilka_install_dir | default('/opt/lilka-cli') }}"
+LILKA_DATA_DIR="{{ lilka_data_dir | default('/opt/lilka-data') }}"
+LILKA_AGENTS_HOME="{{ lilka_agents_home | default('/opt/lilka-agents') }}"
+LILKA_REPO="{{ lilka_repo | default('Lilka-Tech/lilka') }}"
+LILKA_VERSION="{{ lilka_version | default('latest') }}"
+LILKA_RELEASE_URL="{{ lilka_release_url | default('') }}"
+LILKA_TARBALL_PATH="{{ lilka_tarball_path | default('') }}"
+LILKA_SHA256="{{ lilka_sha256 | default('') }}"
+LILKA_CLI_INCLUDE_BUN="{{ lilka_include_bun | default('0') }}"
+BUN_VERSION="{{ bun_version | default('1.4.2') }}"
+
+export DEBIAN_FRONTEND=noninteractive
+export SHELL=/bin/bash
+export LILKA_DISABLE_BACKGROUND_MODEL_SYNC=true
+export LILKA_DISABLE_DEFAULT_HOOKS=true
+export LILKA_DATA_DIR
+export LILKA_AGENTS_HOME
+
+detect_arch() {
+  local machine
+  machine="$(uname -m)"
+  case "$machine" in
+    x86_64|amd64) echo "x64" ;;
+    aarch64|arm64) echo "arm64" ;;
+    *)
+      echo "Unsupported Linux architecture: $machine" >&2
+      exit 1
+      ;;
+  esac
+}
+
+ensure_apt_packages() {
+  local missing=""
+  for cmd in curl tar unzip; do
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+      missing="${missing} ${cmd}"
+    fi
+  done
+  if [ ! -e /etc/ssl/certs/ca-certificates.crt ]; then
+    missing="${missing} ca-certificates"
+  fi
+  if [ -n "${missing}" ] && command -v apt-get >/dev/null 2>&1; then
+    apt-get update -qq
+    # shellcheck disable=SC2086
+    apt-get install -y -qq --no-install-recommends ${missing}
+    rm -rf /var/lib/apt/lists/*
+  fi
+}
+
+ARCH="$(detect_arch)"
+ARCHIVE_NAME="lilka-cli-linux-${ARCH}.tar.gz"
+TMP_TARBALL="/tmp/${ARCHIVE_NAME}"
+
+ensure_apt_packages
+
+# 1. Obtain and extract lilka-cli-linux-<arch>.tar.gz into /opt/lilka-cli
+rm -rf "${LILKA_INSTALL_DIR}"
+mkdir -p "${LILKA_INSTALL_DIR}" "${LILKA_DATA_DIR}" "${LILKA_AGENTS_HOME}"
+
+if [ -n "${LILKA_TARBALL_PATH}" ] && [ -f "${LILKA_TARBALL_PATH}" ]; then
+  cp "${LILKA_TARBALL_PATH}" "${TMP_TARBALL}"
+else
+  if [ -n "${LILKA_RELEASE_URL}" ]; then
+    DOWNLOAD_URL="${LILKA_RELEASE_URL}"
+  elif [ "${LILKA_VERSION}" = "latest" ]; then
+    DOWNLOAD_URL="https://github.com/${LILKA_REPO}/releases/latest/download/${ARCHIVE_NAME}"
+  else
+    DOWNLOAD_URL="https://github.com/${LILKA_REPO}/releases/download/${LILKA_VERSION}/${ARCHIVE_NAME}"
+  fi
+  curl -fsSL "${DOWNLOAD_URL}" -o "${TMP_TARBALL}"
+fi
+
+if [ -n "${LILKA_SHA256}" ]; then
+  echo "${LILKA_SHA256}  ${TMP_TARBALL}" | sha256sum -c -
+fi
+
+tar -xzf "${TMP_TARBALL}" -C "${LILKA_INSTALL_DIR}"
+rm -f "${TMP_TARBALL}"
+
+# Flatten single top-level directory if the archive wraps files in a root folder.
+if [ ! -x "${LILKA_INSTALL_DIR}/bin/lilka" ] && [ -x "${LILKA_INSTALL_DIR}/lilka-cli-linux-${ARCH}/bin/lilka" ]; then
+  mv "${LILKA_INSTALL_DIR}/lilka-cli-linux-${ARCH}"/* "${LILKA_INSTALL_DIR}/"
+  rmdir "${LILKA_INSTALL_DIR}/lilka-cli-linux-${ARCH}"
+fi
+
+# 2. Configure Bun runtime (use pre-bundled Bun when LILKA_CLI_INCLUDE_BUN=1, otherwise install Bun if absent)
+if [ "${LILKA_CLI_INCLUDE_BUN}" = "1" ] && [ -x "${LILKA_INSTALL_DIR}/bin/bun" ]; then
+  ln -sf "${LILKA_INSTALL_DIR}/bin/bun" /usr/local/bin/bun
+elif ! command -v bun >/dev/null 2>&1; then
+  if [ -x "${LILKA_INSTALL_DIR}/bin/bun" ]; then
+    ln -sf "${LILKA_INSTALL_DIR}/bin/bun" /usr/local/bin/bun
+  else
+    export BUN_INSTALL="/opt/bun"
+    curl -fsSL https://bun.sh/install | bash -s "bun-v${BUN_VERSION}"
+    ln -sf "${BUN_INSTALL}/bin/bun" /usr/local/bin/bun
+  fi
+fi
+
+# 3. Install lilka wrapper onto PATH (preserves install root even when invoked from /usr/local/bin)
+if [ -f "${LILKA_INSTALL_DIR}/bin/lilka" ]; then
+  chmod +x "${LILKA_INSTALL_DIR}/bin/lilka"
+  printf '#!/usr/bin/env sh\nexec "%s/bin/lilka" "$@"\n' "${LILKA_INSTALL_DIR}" >/usr/local/bin/lilka
+  chmod +x /usr/local/bin/lilka
+elif [ -f "${LILKA_INSTALL_DIR}/lilka" ]; then
+  chmod +x "${LILKA_INSTALL_DIR}/lilka"
+  printf '#!/usr/bin/env sh\nexec "%s/lilka" "$@"\n' "${LILKA_INSTALL_DIR}" >/usr/local/bin/lilka
+  chmod +x /usr/local/bin/lilka
+else
+  echo "Expected Lilka CLI entrypoint under ${LILKA_INSTALL_DIR}/bin/lilka" >&2
+  exit 1
+fi
+
+# 4. Persist deterministic runtime environment for subsequent container exec calls
+cat >/etc/profile.d/lilka-env.sh <<EOF
+export SHELL=/bin/bash
+export LILKA_DISABLE_BACKGROUND_MODEL_SYNC=true
+export LILKA_DISABLE_DEFAULT_HOOKS=true
+export LILKA_DATA_DIR="${LILKA_DATA_DIR}"
+export LILKA_AGENTS_HOME="${LILKA_AGENTS_HOME}"
+export PATH="/usr/local/bin:${LILKA_INSTALL_DIR}/bin:\${PATH}"
+EOF
+chmod 644 /etc/profile.d/lilka-env.sh
+
+# 5. Pre-warm data and agents directories
+lilka bootstrap --data-dir "${LILKA_DATA_DIR}" --agents-home "${LILKA_AGENTS_HOME}"
+lilka --help >/dev/null

@@ -86,6 +86,7 @@ import { DotAgentsMemoryHookRuntime } from './domain/services/dotagents-memory-h
 import { FallbackContinuationService } from './domain/services/fallback-continuation.service';
 import { FreeResourceReadinessService } from './domain/services/free-resource-readiness.service';
 import { GenerationRunHookDiagnosticsService } from './domain/services/generation-run-hook-diagnostics.service';
+import { HistoryPruningProjectionService } from './domain/services/history-pruning-projection.service';
 import { HookContentStore } from './domain/services/hook-content-store';
 import { JournalTranscriptSourceService } from './domain/services/journal-transcript-source.service';
 import { LilkaFreeExecutionService } from './domain/services/lilka-free-execution.service';
@@ -222,6 +223,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     GenerateConversationStreamUseCase,
     GenerateTaskStepMessageUseCase,
     PrepareConversationContextUseCase,
+    HistoryPruningProjectionService,
     HookContentStore,
     ScopedConversationContextPlanExecutor,
     {

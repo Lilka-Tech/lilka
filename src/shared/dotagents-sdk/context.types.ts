@@ -232,10 +232,28 @@ export interface DotAgentsGenerateSpeechResult {
   readonly provider: string;
 }
 
+export interface DotAgentsGenerateAudioRequest {
+  readonly prompt: string;
+  readonly kind?: 'music' | 'sfx' | 'ambient' | 'auto';
+  readonly durationSeconds?: number;
+  readonly format?: 'mp3' | 'wav' | 'flac' | 'ogg';
+  readonly seed?: number;
+  readonly outputPath?: string;
+  readonly signal?: AbortSignal;
+}
+
+export interface DotAgentsGenerateAudioResult {
+  readonly audio: DotAgentsGeneratedMediaAsset;
+  readonly format: string;
+  readonly model: string;
+  readonly provider: string;
+}
+
 export interface DotAgentsAudioClient {
   readonly id: string;
   readonly provider: string;
   generateSpeech(request: DotAgentsGenerateSpeechRequest): Promise<DotAgentsGenerateSpeechResult>;
+  generateAudio(request: DotAgentsGenerateAudioRequest): Promise<DotAgentsGenerateAudioResult>;
 }
 
 export interface DotAgentsGenerateVideoRequest {
@@ -323,12 +341,19 @@ export interface DotAgentsActor {
   readonly role?: string;
 }
 
+export interface DotAgentsSubproject {
+  readonly name: string;
+  readonly path: string;
+  readonly root: string;
+}
+
 export interface DotAgentsWorkspace {
   readonly projectId: string | null;
   readonly projectRoot: string | null;
   readonly agentsRoot: string;
   readonly globalAgentsRoot: string;
   readonly cwd: string | null;
+  readonly subprojects?: readonly DotAgentsSubproject[];
 }
 
 export interface DotAgentsSession {
@@ -336,6 +361,7 @@ export interface DotAgentsSession {
   readonly conversationId: string | null;
   readonly taskId: string | null;
   readonly principal: string | null;
+  readonly userName?: string | null;
   readonly toolCallId?: string;
 }
 

@@ -28,12 +28,12 @@ describe('CreateAgentUseCase', () => {
     expect((await useCase.execute({ name: 'Native', type: AgentType.SYSTEM }, { nativeIdentityMigration: true })).type).toBe(AgentType.SYSTEM);
   });
 
-  it('rejects a duplicate name in the same project ignoring case and surrounding spaces', async () => {
+  it('rejects a duplicate name in the same project ignoring case and surrounding spaces and includes the conflicting id', async () => {
     const repository = createAgentRepositoryMock();
     repository.findByProjectId = async () => [{ id: 'agent-2', name: 'Reviewer', scopeProjectId: 'project-1' }];
     const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, repository, capabilityPermissionsMock);
 
-    await expect(useCase.execute({ name: ' reviewer ', scopeProjectId: 'project-1' } as any)).rejects.toThrow(/already exists/i);
+    await expect(useCase.execute({ name: ' reviewer ', scopeProjectId: 'project-1' } as any)).rejects.toThrow(/already exists.*agent-2/i);
   });
 
   it('keeps systemPrompt untouched for non-ACP agents', async () => {
