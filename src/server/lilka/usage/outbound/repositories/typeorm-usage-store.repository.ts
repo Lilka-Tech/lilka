@@ -306,26 +306,34 @@ export class TypeOrmUsageStoreRepository extends UsageStoreRepository {
     }));
   }
 
-  listExternalEvents(): Promise<UsageExternalEventEntity[]> {
-    return this.dataSource.getRepository(UsageExternalEventEntity).find();
+  async listExternalEvents(): Promise<UsageExternalEventEntity[]> {
+    const rows = (await this.dataSource.query(
+      'SELECT id, eventKey, source, subProvider, defaultBillingMode, occurredAtMs, localDay, localWeek, localMonth, sessionId, cwd, projectId, projectName, rawModel, resolvedModel, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, cacheWrite1hTokens, reasoningTokens, reasoningIncludedInOutput, totalTokens, providerCredits, providerCostUsd, providerChargedUsd, apiEquivUsd, tokenAccuracy, pricingMethod, createdAtMs FROM usage_external_event_entity',
+    )) as Array<Record<string, unknown>>;
+    return rows.map((row) => ({
+      ...(row as unknown as UsageExternalEventEntity),
+      reasoningIncludedInOutput: Boolean(row.reasoningIncludedInOutput),
+    }));
   }
 
   async saveExternalEventsBatch(events: UsageExternalEventEntity[], batchSize = DEFAULT_BATCH_SIZE): Promise<void> {
     if (events.length === 0) return;
+    const safeBatchSize = Math.min(batchSize, 50);
     await runSerializedTransaction(this.dataSource, async (manager) => {
       const txRepo = manager.getRepository(UsageExternalEventEntity);
-      for (let offset = 0; offset < events.length; offset += batchSize) {
-        await txRepo.save(events.slice(offset, offset + batchSize));
+      for (let offset = 0; offset < events.length; offset += safeBatchSize) {
+        await txRepo.save(events.slice(offset, offset + safeBatchSize));
       }
     });
   }
 
   async upsertExternalEventsBatch(rows: Array<Partial<UsageExternalEventEntity>>, batchSize = DEFAULT_BATCH_SIZE): Promise<void> {
     if (rows.length === 0) return;
+    const safeBatchSize = Math.min(batchSize, 50);
     await runSerializedTransaction(this.dataSource, async (manager) => {
       const txRepo = manager.getRepository(UsageExternalEventEntity);
-      for (let offset = 0; offset < rows.length; offset += batchSize) {
-        await txRepo.upsert(rows.slice(offset, offset + batchSize), ['eventKey']);
+      for (let offset = 0; offset < rows.length; offset += safeBatchSize) {
+        await txRepo.upsert(rows.slice(offset, offset + safeBatchSize), ['eventKey']);
       }
     });
   }

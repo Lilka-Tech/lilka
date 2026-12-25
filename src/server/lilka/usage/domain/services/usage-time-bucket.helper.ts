@@ -34,13 +34,21 @@ const MS_PER_5H = 5 * 60 * 60 * 1000;
 const YMD_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const dateTimeFormatterCache = new Map<string, Intl.DateTimeFormat>();
+const validatedTimezoneCache = new Map<string, string>();
+const bucketSlotCache = new Map<string, UsageTimeBuckets>();
+const BUCKET_SLOT_MS = 15 * 60 * 1000;
+const MAX_BUCKET_CACHE_ENTRIES = 8_192;
 
 export function resolveTimezone(tz?: string | null): string {
   const candidate = tz?.trim() || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const cached = validatedTimezoneCache.get(candidate);
+  if (cached) return cached;
   try {
     new Intl.DateTimeFormat('en-CA', { timeZone: candidate });
+    validatedTimezoneCache.set(candidate, candidate);
     return candidate;
   } catch {
+    validatedTimezoneCache.set(candidate, 'UTC');
     return 'UTC';
   }
 }
@@ -96,15 +104,25 @@ export function isoWeekFromYmd(year: number, month: number, day: number): string
 
 export function toBuckets(epochMs: number, tz?: string | null): UsageTimeBuckets {
   const safeMs = Number.isFinite(epochMs) && epochMs > 0 ? epochMs : Date.now();
-  const { year, month, day } = localDateParts(safeMs, tz);
+  const safeTz = resolveTimezone(tz);
+  const slotKey = `${safeTz}:${Math.floor(safeMs / BUCKET_SLOT_MS)}`;
+  const cached = bucketSlotCache.get(slotKey);
+  if (cached) return cached;
+
+  const { year, month, day } = localDateParts(safeMs, safeTz);
   const y = String(year).padStart(4, '0');
   const m = String(month).padStart(2, '0');
   const d = String(day).padStart(2, '0');
-  return {
+  const computed: UsageTimeBuckets = {
     localDay: `${y}-${m}-${d}`,
     localWeek: isoWeekFromYmd(year, month, day),
     localMonth: `${y}-${m}`,
   };
+  if (bucketSlotCache.size >= MAX_BUCKET_CACHE_ENTRIES) {
+    bucketSlotCache.clear();
+  }
+  bucketSlotCache.set(slotKey, computed);
+  return computed;
 }
 
 export function addDaysYmd(ymd: string, deltaDays: number): string {

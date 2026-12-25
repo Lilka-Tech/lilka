@@ -288,9 +288,12 @@ function useUsageQueriesAndSync(queryInput: ReturnType<typeof useUsageFilterStat
   const utils = trpc.useUtils();
   const dashboardQuery = trpc.usageRouter.getDashboard.useQuery(queryInput, {
     refetchInterval: 30_000,
+    placeholderData: (previousData) => previousData,
+    retry: 2,
   });
   const subscriptionsQuery = trpc.usageRouter.listSubscriptions.useQuery(undefined, {
     refetchInterval: 60_000,
+    retry: 2,
   });
 
   const [retryingSource, setRetryingSource] = useState<string | null>(null);
