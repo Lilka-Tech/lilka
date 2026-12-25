@@ -37,7 +37,7 @@ export class TaskExecutionSubscribeGuardService {
       return recovered ? { continueLive: true, replay: [] } : { continueLive: false, replay: [] };
     }
 
-    if (task.status !== TaskStatus.RUNNING && task.status !== TaskStatus.PENDING) {
+    if (task.status !== TaskStatus.RUNNING && task.status !== TaskStatus.PENDING && task.status !== TaskStatus.WAITING_HUMAN) {
       return { continueLive: false, replay: [this.toTerminalEvent(task)] };
     }
 

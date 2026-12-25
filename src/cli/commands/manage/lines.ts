@@ -5,9 +5,11 @@ import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases
 import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { QueryTaskByIdUseCase } from '@/server/lilka/tasks/domain/use-cases/query-task-by-id.use-case';
 import { QueryTaskExecutionTimelineUseCase } from '@/server/lilka/tasks/domain/use-cases/query-task-execution-timeline.use-case';
 import { QueryTasksUseCase } from '@/server/lilka/tasks/domain/use-cases/query-tasks.use-case';
 import { QueryTasksByAgencyUseCase } from '@/server/lilka/tasks/domain/use-cases/query-tasks-by-agency.use-case';
+import { ResolveHumanGateUseCase } from '@/server/lilka/tasks/domain/use-cases/resolve-human-gate.use-case';
 import { toDotAgentsSlug } from '@/server/shared/dotagents/dotagents-slug';
 import type { UUID } from '@/server/shared/types/uuid';
 import { tryWithDaemonOrLocal } from '../../services/cli-daemon-client.service';
@@ -358,11 +360,137 @@ type LineActionHandler = (
   options: ManageCommandOptions,
 ) => Promise<number>;
 
+async function loadHumanGateReview(app: INestApplicationContext, taskId: string, limit: number) {
+  const task = await app.get(QueryTaskByIdUseCase, { strict: false }).execute(taskId);
+  if (!task) throw new CliConfigError(`Task "${taskId}" not found.`, 'TASK_NOT_FOUND');
+  const commentPage = await app
+    .get(TaskCommentService, { strict: false })
+    .list({ taskId, limit })
+    .catch(() => ({ comments: [], nextCursor: null }));
+  return {
+    task: serializeTaskSummary(task),
+    waitingForHuman: task.status === 'waiting_human' && Boolean(task.pendingHumanGate),
+    pendingHumanGate: task.pendingHumanGate ?? null,
+    comments: commentPage.comments.map((comment) => ({
+      id: comment.id,
+      stepId: orNull(comment.stepId),
+      authorType: comment.authorType,
+      authorName: orNull(comment.authorName),
+      body: comment.body,
+      createdAt: formatDateIso(comment.createdAt),
+    })),
+  };
+}
+
+function formatHumanGateReviewText(review: Awaited<ReturnType<typeof loadHumanGateReview>>): string {
+  const lines = [`Task:   ${review.task.id} (${review.task.status})`, `Line:   ${orDash(review.task.agencyId)}`];
+  const gate = review.pendingHumanGate;
+  if (!gate) {
+    lines.push('Gate:   none (task is not currently waiting at a human gate)');
+    return `${lines.join('\n')}\n`;
+  }
+  lines.push(
+    `Gate:   ${gate.stepName} (${gate.stepId})`,
+    `Paused: ${gate.pausedAt}`,
+    ...(gate.stepDescription ? [`Goal:   ${gate.stepDescription}`] : []),
+    '',
+    `Received handoff${gate.receivedHandoff.fromStationName ? ` (from ${gate.receivedHandoff.fromStationName})` : ''}:`,
+    gate.receivedHandoff.instruction,
+    ...(gate.receivedHandoff.observations ? ['', `Observations:\n${gate.receivedHandoff.observations}`] : []),
+    ...(gate.receivedHandoff.artifacts?.length ? ['', `Artifacts: ${gate.receivedHandoff.artifacts.join(', ')}`] : []),
+    ...(gate.receivedHandoff.verification ? ['', `Verification:\n${gate.receivedHandoff.verification}`] : []),
+    '',
+    'Allowed destinations:',
+    formatTable(
+      ['ID', 'NAME', 'KIND', 'DIRECTION'],
+      gate.destinations.map((dest) => [dest.id, dest.name, dest.stepKind, dest.isTerminal ? 'terminal' : dest.isReturn ? 'return' : 'forward']),
+    ),
+  );
+  if (review.comments.length > 0) {
+    lines.push('', `Comments (${review.comments.length}):`);
+    for (const comment of review.comments) {
+      lines.push(`  [${comment.authorName ?? comment.authorType}] ${truncate(comment.body, 140)}`);
+    }
+  }
+  lines.push('', `Resolve with: lilka lines send-task ${review.task.id} --target <id|name> --instruction "<message>"`);
+  return `${lines.join('\n')}\n`;
+}
+
+async function handleLinesReview(
+  values: ScopedArgValues,
+  positionals: string[],
+  global: CliGlobalOptions,
+  io: CliIo,
+  options: ManageCommandOptions,
+): Promise<number> {
+  const taskId = requirePositional(positionals, 1, 'lilka lines review <taskId> [--limit <n>]');
+  const limit = parsePositiveInt(asString(values.limit), '--limit') ?? 20;
+  const review = await tryWithDaemonOrLocal(buildDaemonOptions(global, io, options), {
+    local: (runtime) => loadHumanGateReview(runtime.app, taskId, limit),
+  });
+  if (isJsonOutput(global)) writeJson(io, review);
+  else io.stdoutWrite(formatHumanGateReviewText(review));
+  return CLI_EXIT_CODES.completed;
+}
+
+function parseArtifactsFlag(raw: string | undefined): string[] | undefined {
+  if (!raw?.trim()) return undefined;
+  const items = raw
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return items.length > 0 ? items : undefined;
+}
+
+async function handleLinesSendTask(
+  values: ScopedArgValues,
+  positionals: string[],
+  global: CliGlobalOptions,
+  io: CliIo,
+  options: ManageCommandOptions,
+): Promise<number> {
+  const taskId = requirePositional(positionals, 1, 'lilka lines send-task <taskId> --target <stationId|name> --instruction <text>');
+  const targetStepId = asString(values.target)?.trim();
+  const instruction = asString(values.instruction)?.trim();
+  if (!targetStepId) {
+    throw new CliConfigError('Missing required --target <stationId|name> option.', 'MISSING_ARGUMENT');
+  }
+  if (!instruction) {
+    throw new CliConfigError('Missing required --instruction <text> option.', 'MISSING_ARGUMENT');
+  }
+
+  const resolved = await tryWithDaemonOrLocal(buildDaemonOptions(global, io, options), {
+    local: async (runtime) => {
+      const updated = await runtime.app.get(ResolveHumanGateUseCase, { strict: false }).execute({
+        taskId,
+        targetStepId,
+        instruction,
+        observations: asString(values.observations),
+        artifacts: parseArtifactsFlag(asString(values.artifacts)),
+        verification: asString(values.verification),
+        walkthrough: asString(values.walkthrough),
+        label: asString(values.label),
+        reviewerName: asString(values.reviewer),
+      });
+      return serializeTaskSummary(updated);
+    },
+  });
+
+  if (isJsonOutput(global)) {
+    writeJson(io, { resolved: true, task: resolved });
+  } else {
+    io.stdoutWrite(`Human gate resolved for task ${resolved.id} -> ${targetStepId} (status: ${resolved.status}).\n`);
+  }
+  return CLI_EXIT_CODES.completed;
+}
+
 const LINE_ACTION_HANDLERS: Readonly<Record<string, LineActionHandler>> = {
   list: (values, _p, global, io, options) => handleLinesList(values, global, io, options),
   show: (_v, positionals, global, io, options) => handleLinesShow(positionals, global, io, options),
   tasks: handleLinesTasks,
   logs: handleLinesLogs,
+  review: handleLinesReview,
+  'send-task': handleLinesSendTask,
 };
 
 export async function handleLines(subArgs: string[], global: CliGlobalOptions, io: CliIo, options: ManageCommandOptions): Promise<number> {
@@ -370,11 +498,19 @@ export async function handleLines(subArgs: string[], global: CliGlobalOptions, i
     project: { type: 'string' },
     status: { type: 'string' },
     limit: { type: 'string' },
+    target: { type: 'string' },
+    instruction: { type: 'string' },
+    observations: { type: 'string' },
+    artifacts: { type: 'string' },
+    verification: { type: 'string' },
+    walkthrough: { type: 'string' },
+    label: { type: 'string' },
+    reviewer: { type: 'string' },
   });
   const action = (positionals[0] ?? 'list').toLowerCase();
   const handler = LINE_ACTION_HANDLERS[action];
   if (!handler) {
-    throw new CliConfigError(`Unknown lines action "${action}". Expected one of: list, show, tasks, logs.`, 'UNKNOWN_SUBCOMMAND');
+    throw new CliConfigError(`Unknown lines action "${action}". Expected one of: list, show, tasks, logs, review, send-task.`, 'UNKNOWN_SUBCOMMAND');
   }
   return handler(values, positionals, global, io, options);
 }

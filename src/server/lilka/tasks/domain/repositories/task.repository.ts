@@ -27,6 +27,7 @@ export abstract class TaskRepository {
   abstract claimPendingExecutionLease(id: string, runnerId: string, now: Date): Promise<boolean>;
   abstract heartbeatExecutionLease(id: string, runnerId: string, now: Date): Promise<boolean>;
   abstract releaseExecutionLease(id: string, runnerId: string): Promise<void>;
+  claimHumanGateResolution?(id: string, patch: Pick<TaskUpdateData, 'stepId' | 'completedStepIds' | 'stepExecutions' | 'pendingResumeRoute'>): Promise<boolean>;
   abstract findStaleRunningExecutions(staleBefore: Date): Promise<TaskEntity[]>;
   abstract requeueStaleExecution(id: string, staleBefore: Date): Promise<boolean>;
   abstract resetForRetry(id: string): Promise<void>;

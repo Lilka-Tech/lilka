@@ -283,7 +283,7 @@ export function TaskExecutionHistory({
   const loadedComments = useMemo(() => {
     if (isCloudTask) {
       return cloudComments
-        .filter((comment) => comment.authorType === 'agent')
+        .filter((comment) => comment.authorType === 'agent' || comment.authorType === 'user')
         .map(
           (comment) =>
             ({
@@ -299,7 +299,7 @@ export function TaskExecutionHistory({
     }
     if (!commentsQuery.data) return [] as CommentItem[];
     return commentsQuery.data.comments
-      .filter((comment) => comment.authorType === 'agent')
+      .filter((comment) => comment.authorType === 'agent' || comment.authorType === 'user')
       .map((comment) => ({ ...comment, kind: 'comment' as const })) as CommentItem[];
   }, [cloudComments, commentsQuery.data, isCloudTask]);
 

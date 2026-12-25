@@ -9,5 +9,6 @@ export enum NotificationType {
   IMPROVEMENT_AWAITING_APPROVAL = 'improvement_awaiting_approval',
   AGENCY_COMPLETED = 'agency_completed',
   AGENCY_FAILED = 'agency_failed',
+  HUMAN_GATE_PENDING = 'human_gate_pending',
   TASK_REPORT_READY = 'task_report_ready',
 }

@@ -24,6 +24,11 @@
   box-shadow: 0 0 0 3px var(--lk-run-soft);
 }
 
+.statusDotWaitingHuman {
+  background: var(--lk-accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--lk-accent) 24%, transparent);
+}
+
 .statusDotError {
   background: var(--lk-err);
 }
@@ -107,6 +112,12 @@
   border-color: color-mix(in oklab, var(--lk-run) 45%, var(--lk-border));
   background: var(--lk-run-soft);
   color: var(--lk-run);
+}
+
+.progressStepWaitingHuman {
+  border-color: color-mix(in oklab, var(--lk-accent) 55%, var(--lk-border));
+  background: color-mix(in oklab, var(--lk-accent) 14%, transparent);
+  color: var(--lk-accent);
 }
 
 .progressStepDone {

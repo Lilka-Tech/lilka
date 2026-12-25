@@ -15,6 +15,7 @@ export const NOTIFICATION_TYPE_META = new Map<string, { icon: IconName; label: s
   ['task_failed', { icon: 'CircleX', label: uiText('components.task.failed.d1e46a') }],
   ['agency_completed', { icon: 'Agency', label: uiText('inbox.agency.completed.1a7d81') }],
   ['agency_failed', { icon: 'CircleX', label: uiText('notifications.type.agencyFailed') }],
+  ['human_gate_pending', { icon: 'User', label: uiText('notifications.type.humanGatePending') }],
   ['trigger_failed', { icon: 'TriangleAlert', label: uiText('components.trigger.failed.d8214a') }],
   ['improvement_proposal', { icon: 'Sparkles', label: uiText('components.improvement.proposal.27fd6a') }],
   ['improvement_awaiting_approval', { icon: 'Sparkles', label: uiText('inbox.improvement.awaiting.approval.54cb6e') }],
@@ -81,10 +82,12 @@ export function notificationMetadataChips(type: string, metadata: Record<string,
   const taskId = readMetadataString(metadata, 'taskId');
   const agencyId = readMetadataString(metadata, 'agencyId');
   const agencyName = readMetadataString(metadata, 'agencyName');
+  const stepName = readMetadataString(metadata, 'stepName');
   const proposalId = readMetadataString(metadata, 'proposalId');
   const spawnedTaskIds = readMetadataStringArray(metadata, 'spawnedTaskIds');
 
   if (agencyName) chips.push({ key: 'agencyName', label: uiText('components.agency.0a20ba'), value: agencyName });
+  if (stepName) chips.push({ key: 'stepName', label: 'Station', value: stepName });
   if (taskId) chips.push({ key: 'taskId', label: 'Task', value: shortId(taskId) });
   if (agencyId && !agencyName) chips.push({ key: 'agencyId', label: uiText('inbox.agency.id.667136'), value: shortId(agencyId) });
   if (spawnedTaskIds.length > 0) {

@@ -40,7 +40,7 @@ export type StepExecutionRecord = {
   agentName?: string | null;
   input: string;
   output?: string | null;
-  status: 'running' | 'completed' | 'failed' | 'skipped';
+  status: 'running' | 'waiting_human' | 'completed' | 'failed' | 'skipped';
   attempt?: number;
   startedAt?: string;
   completedAt?: string;
@@ -59,6 +59,59 @@ export type SendTaskHandoff = {
   artifacts?: string[] | null;
   verification?: string | null;
   walkthrough?: string | null;
+};
+
+export type PendingHumanGateDestination = {
+  id: string;
+  name: string;
+  description?: string | null;
+  stepKind: StepKind;
+  agentName?: string | null;
+  isReturn: boolean;
+  isTerminal: boolean;
+};
+
+export type PendingHumanGateHandoff = {
+  fromStepId?: string | null;
+  fromStationName?: string | null;
+  instruction: string;
+  observations?: string | null;
+  artifacts?: string[] | null;
+  verification?: string | null;
+  rawInput: string;
+};
+
+export type PendingHumanGateState = {
+  stepId: string;
+  stepName: string;
+  stepDescription?: string | null;
+  visitId: string;
+  attempt: number;
+  agencyId: string;
+  invocationPath: AgencyInvocationScope[];
+  completionMode: AgencyCompletionMode;
+  allowedNextStepIds: string[];
+  finalStepId: string | null;
+  failStepId: string | null;
+  destinations: PendingHumanGateDestination[];
+  receivedHandoff: PendingHumanGateHandoff;
+  suggestedWalkthrough?: string | null;
+  pausedAt: string;
+};
+
+export type PendingResumeRoute = {
+  agencyId: string;
+  invocationPath: AgencyInvocationScope[];
+  targetStepId: string;
+  input: string;
+  instruction: string;
+  label?: AgencyOutcomeLabel;
+  observations?: string | null;
+  artifacts?: string[] | null;
+  verification?: string | null;
+  walkthrough?: string | null;
+  resolvedAt: string;
+  resolvedBy: string;
 };
 
 export type LineTopologyStepSummary = {
@@ -191,6 +244,8 @@ export type TaskUpdatePayload = {
   workspaceExecutionSnapshot?: WorkspaceExecutionSnapshot | null;
   taskRevisionId?: string | null;
   terminalOutcome?: TaskTerminalOutcome | null;
+  pendingHumanGate?: PendingHumanGateState | null;
+  pendingResumeRoute?: PendingResumeRoute | null;
   archivedAt?: Date | null;
 };
 

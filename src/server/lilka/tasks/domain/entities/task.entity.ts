@@ -7,7 +7,7 @@ import type { TriggerExecutionEnvelope } from '@/server/lilka/triggers/domain/ty
 import { TaskStatus as TaskStatusEnum } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType as TaskTypeEnum } from '@/server/shared/enums/workflows/task-type.enum';
 import { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
-import type { AgentIdentitySnapshot, StepExecutionRecord, TaskStatus, TaskType } from '../types/task.types';
+import type { AgentIdentitySnapshot, PendingHumanGateState, PendingResumeRoute, StepExecutionRecord, TaskStatus, TaskType } from '../types/task.types';
 
 @Entity()
 export class TaskEntity {
@@ -153,6 +153,14 @@ export class TaskEntity {
     reason?: string | null;
     executionAttemptId?: string | null;
   } | null;
+
+  /** Durable snapshot when paused at a human_gate station awaiting human send_task routing. */
+  @Column('simple-json', { nullable: true })
+  pendingHumanGate?: PendingHumanGateState | null;
+
+  /** Durable continuation route written by ResolveHumanGateUseCase and consumed on resume. */
+  @Column('simple-json', { nullable: true })
+  pendingResumeRoute?: PendingResumeRoute | null;
 
   @Column({ type: 'datetime', nullable: true })
   worktreePersistedAt?: Date | null;

@@ -67,6 +67,8 @@ export class TaskTerminalService {
       status: input.status,
       ...(persistedOutput !== undefined ? { output: persistedOutput } : {}),
       terminalOutcome,
+      pendingHumanGate: null,
+      pendingResumeRoute: null,
       executionRunnerId: null,
       executionHeartbeatAt: null,
     };
@@ -77,7 +79,13 @@ export class TaskTerminalService {
       // lease guard, never from the executor's initial checkpoint snapshot.
       const terminalPatch = {
         ...patch,
-        stepExecutions: current.stepExecutions && stripStaleRunningStepExecutions(current.stepExecutions),
+        stepExecutions: current.stepExecutions
+          ? stripStaleRunningStepExecutions(current.stepExecutions).map((record) =>
+              record.status === 'waiting_human'
+                ? { ...record, status: 'skipped' as const, completedAt: record.completedAt ?? new Date().toISOString() }
+                : record,
+            )
+          : undefined,
       };
       return input.executionAttemptId
         ? await repository.update(
@@ -88,7 +96,7 @@ export class TaskTerminalService {
             },
             terminalPatch,
           )
-        : await repository.update({ id: input.taskId, status: In([TaskStatus.PENDING, TaskStatus.RUNNING]) }, terminalPatch);
+        : await repository.update({ id: input.taskId, status: In([TaskStatus.PENDING, TaskStatus.RUNNING, TaskStatus.WAITING_HUMAN]) }, terminalPatch);
     };
     const result = this.tasks.manager
       ? await runSerializedManagerTransaction(this.tasks.manager, async (manager) => {

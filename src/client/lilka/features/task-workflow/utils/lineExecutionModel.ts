@@ -25,6 +25,7 @@ export interface LineCommentLike {
   id: string;
   stepId?: string | null;
   attempt?: number | null;
+  authorType?: string | null;
   authorName?: string | null;
   body: string;
   evidence?: Array<{ kind: string; ref: string; label?: string }> | null;
@@ -701,7 +702,7 @@ export function buildLineExecutionModel({
     latestVisitKeyByStepId.set(record.stepId, visit.key);
     latestStatusByStepId.set(record.stepId, visit.status);
 
-    if (visit.status === 'running') {
+    if (visit.status === 'running' || visit.status === 'waiting_human') {
       activeVisitKey = visit.key;
       activeStationName = visit.stationName;
     } else if (visit.status === 'done') {
@@ -780,7 +781,13 @@ export function buildLineExecutionModel({
   const progress: LineStationProgressItem[] = visibleDefs.map((def, idx) => {
     const status: StatusKind =
       latestStatusByStepId.get(def.id) ??
-      (completedSet.has(def.id) || summaryTaskCompleted ? 'done' : task?.stepId === def.id && task.status === 'running' ? 'running' : 'queued');
+      (completedSet.has(def.id) || summaryTaskCompleted
+        ? 'done'
+        : task?.stepId === def.id && task.status === 'waiting_human'
+          ? 'waiting_human'
+          : task?.stepId === def.id && task.status === 'running'
+            ? 'running'
+            : 'queued');
     return {
       id: def.id,
       index: idx + 1,

@@ -53,6 +53,7 @@ import { QueryTaskExecutionTimelineUseCase } from './domain/use-cases/query-task
 import { QueryTasksUseCase } from './domain/use-cases/query-tasks.use-case';
 import { QueryTasksByAgencyUseCase } from './domain/use-cases/query-tasks-by-agency.use-case';
 import { QueryTasksByStatusUseCase } from './domain/use-cases/query-tasks-by-status.use-case';
+import { ResolveHumanGateUseCase } from './domain/use-cases/resolve-human-gate.use-case';
 import { RetryTaskUseCase } from './domain/use-cases/retry-task.use-case';
 import { StartCloudAgencyTaskUseCase } from './domain/use-cases/start-cloud-agency-task.use-case';
 import { UpdateTaskUseCase } from './domain/use-cases/update-task.use-case';
@@ -107,6 +108,7 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     DeleteTaskUseCase,
     RetryTaskUseCase,
     CancelTaskUseCase,
+    ResolveHumanGateUseCase,
     TaskBootstrapService,
     TaskExecutionRecoveryService,
     TaskExecutionSubscribeGuardService,
@@ -142,6 +144,6 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
       useClass: UserProfileQueryAdapter,
     },
   ],
-  exports: [TaskRepository, ExecuteTaskUseCase, CreateTaskUseCase, TaskLiveEventService, TaskAbortRegistryService, CancelTaskUseCase],
+  exports: [TaskRepository, ExecuteTaskUseCase, CreateTaskUseCase, TaskLiveEventService, TaskAbortRegistryService, CancelTaskUseCase, ResolveHumanGateUseCase],
 })
 export class TasksModule {}

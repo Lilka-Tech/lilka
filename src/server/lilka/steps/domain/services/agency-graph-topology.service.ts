@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
+import { isHumanGateStepKind, isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
 
 export type AgencyGraphStep = {
   id: string;
@@ -24,7 +24,12 @@ export type AgencyGraphValidation = {
 export class AgencyGraphTopologyService {
   isExecutable(step: AgencyGraphStep): boolean {
     return Boolean(
-      step.agentId || step.agent?.id || step.subAgencyId || step.subAgency?.id || step.parallelChildren?.some((child) => this.isExecutable(child)),
+      isHumanGateStepKind(step.stepKind) ||
+        step.agentId ||
+        step.agent?.id ||
+        step.subAgencyId ||
+        step.subAgency?.id ||
+        step.parallelChildren?.some((child) => this.isExecutable(child)),
     );
   }
 

@@ -5,6 +5,7 @@ import { NotificationType } from '@/server/shared/enums/notifications/notificati
 import { TaskLifecycleNotifierContract } from '../../domain/contracts/task-lifecycle-notifier.contract';
 import type { TaskEntity } from '../../domain/entities/task.entity';
 import { TaskRepository } from '../../domain/repositories/task.repository';
+import type { PendingHumanGateState } from '../../domain/types/task.types';
 
 const OUTPUT_SUMMARY_MAX_LEN = 280;
 
@@ -47,6 +48,31 @@ export class TaskLifecycleNotifierAdapter implements TaskLifecycleNotifierContra
   async notifyUpdated(task: TaskEntity): Promise<void> {
     this.logger.info(`Task ${task.id} updated`);
     this.logger.debug(`completed`);
+  }
+
+  async notifyAwaitingHuman(taskId: string, agencyId: string | null, gate: PendingHumanGateState): Promise<void> {
+    this.logger.info(`Task ${taskId} paused at human gate "${gate.stepName}"`);
+    if (!this.createNotificationUseCase) return;
+    try {
+      const task = this.taskRepository ? await this.taskRepository.findById(taskId) : null;
+      const agencyName = task?.agency?.name ?? 'Line';
+      const preview = gate.receivedHandoff.instruction ? truncateText(gate.receivedHandoff.instruction, OUTPUT_SUMMARY_MAX_LEN) : null;
+      await this.createNotificationUseCase.execute({
+        type: NotificationType.HUMAN_GATE_PENDING,
+        title: `${agencyName}: revisão em ${gate.stepName}`,
+        description: preview,
+        metadata: {
+          taskId,
+          agencyId: agencyId ?? task?.agencyId ?? null,
+          agencyName,
+          stepId: gate.stepId,
+          stepName: gate.stepName,
+          projectId: task?.projectId ?? task?.agency?.projectId ?? null,
+        },
+      });
+    } catch (err) {
+      this.logger.warn(`Failed to create human gate notification for task ${taskId}: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   private async createTaskCompletedNotification(taskId: string): Promise<void> {

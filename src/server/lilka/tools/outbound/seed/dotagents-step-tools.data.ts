@@ -70,10 +70,11 @@ export const STEP_TOOL_SPECS: readonly StepToolSpec[] = [
         name: { type: 'string', description: 'Action-oriented station label (e.g., "MarketAnalysis", "CodeReview").' },
         stationKind: {
           type: 'string',
-          enum: ['normal', 'quality_gate'],
-          description: 'Station kind: "normal" for work stations or "quality_gate" for review/approval gates.',
+          enum: ['normal', 'quality_gate', 'human_gate'],
+          description:
+            'Station kind: "normal" for agent work stations, "quality_gate" for automated JSON review gates, or "human_gate" to pause the Line for a human reviewer who routes via send_task.',
         },
-        agentId: { type: 'string', description: 'The worker agent ID. Required for standard stations.' },
+        agentId: { type: 'string', description: 'The worker agent ID. Required for standard agent stations; omit for human_gate stations.' },
         subLineId: { type: 'string', description: 'The ID of another line to run as a nested sub-process.' },
         parentId: { type: 'string', description: 'The ID of a station to execute this one in parallel with.' },
         numberOfReexecutions: { type: 'number', description: 'Number of times to repeat this station before moving on.' },
@@ -150,7 +151,11 @@ export const STEP_TOOL_SPECS: readonly StepToolSpec[] = [
       properties: {
         id: { type: 'string', description: 'The unique identifier (UUID) of the station to update.' },
         name: { type: 'string', description: 'Updated station label.' },
-        stationKind: { type: 'string', enum: ['normal', 'quality_gate'], description: 'Updated station kind: "normal" or "quality_gate".' },
+        stationKind: {
+          type: 'string',
+          enum: ['normal', 'quality_gate', 'human_gate'],
+          description: 'Updated station kind: "normal", "quality_gate", or "human_gate".',
+        },
         description: { type: 'string', description: 'Updated technical summary.' },
         agentId: { type: ['string', 'null'], description: 'ID of the new agent to assign.' },
         subLineId: { type: ['string', 'null'], description: 'ID of the sub-line to attach (null reverts to agent station).' },

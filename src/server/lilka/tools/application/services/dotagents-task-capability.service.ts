@@ -25,6 +25,7 @@ type ToolScope = {
 };
 
 const TERMINAL = new Set<string>(['completed', 'failed', 'cancelled']);
+const WAIT_SETTLE_STATES = new Set<string>(['completed', 'failed', 'cancelled', 'waiting_human']);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BYPASS_LINE_PATTERN = /^-\s+(.+?):\s+falhou\s+(\d+)\/(\d+)\s+tentativa\(s\)\s+e\s+foi\s+liberado\s+por\s+bypass\.\s+Feedback\s+final:\s*(.*)$/i;
 const OUTCOME_PREFIX_PATTERN = /^\[(?:cancelado|concluído|falha|cancelled|completed|done|failed)\]\s*/i;
@@ -167,8 +168,16 @@ function createAsyncQueue<T>() {
 }
 
 function isTerminalTaskEvent(event: TaskExecutionEvent): boolean {
-  if (event.status && TERMINAL.has(event.status)) return true;
-  return event.kind === 'task.completed' || event.kind === 'task.failed' || event.kind === 'task.cancelled' || event.type === 'done' || event.type === 'error';
+  if (event.status && WAIT_SETTLE_STATES.has(event.status)) return true;
+  return (
+    event.kind === 'task.completed' ||
+    event.kind === 'task.failed' ||
+    event.kind === 'task.cancelled' ||
+    event.kind === 'task.waiting_human' ||
+    event.type === 'done' ||
+    event.type === 'error' ||
+    event.type === 'human-gate-waiting'
+  );
 }
 
 function isProgressEvent(event: TaskExecutionEvent): boolean {
@@ -496,6 +505,7 @@ function richTaskDetail(task: TaskEntity, comments: Array<Record<string, unknown
     ...taskDetail(task),
     ...(includeSteps ? { stepExecutions: steps, steps } : {}),
     terminalOutcome: task.terminalOutcome ?? null,
+    pendingHumanGate: task.pendingHumanGate ?? null,
     qualityGateBypasses,
     error: extractTaskError(task, fallbackError),
     ...(includeComments ? { comments } : {}),
@@ -506,14 +516,54 @@ function buildTaskNotFoundResult(taskId: string) {
   return { success: false, error: `Task ${taskId} not found`, code: 'WAIT_FOR_TASK_NOT_FOUND' };
 }
 
-function resolveTerminalAction(status: string): 'finished' | 'cancelled' | 'failed' {
+function resolveTerminalAction(status: string): 'finished' | 'cancelled' | 'failed' | 'waiting_human' {
   if (status === 'completed') return 'finished';
+  if (status === 'waiting_human') return 'waiting_human';
   if (status === 'cancelled') return 'cancelled';
   return 'failed';
 }
 
+function buildHumanGateSummary(task: TaskEntity | null) {
+  const gate = task?.pendingHumanGate;
+  if (!gate) return null;
+  return {
+    stepId: gate.stepId,
+    stepName: gate.stepName,
+    stepDescription: gate.stepDescription ?? null,
+    attempt: gate.attempt,
+    pausedAt: gate.pausedAt,
+    destinations: gate.destinations.map((dest) => ({
+      id: dest.id,
+      name: dest.name,
+      stepKind: dest.stepKind,
+      isReturn: dest.isReturn,
+      isTerminal: dest.isTerminal,
+    })),
+    receivedHandoff: {
+      fromStationName: gate.receivedHandoff.fromStationName ?? null,
+      instruction: capText(gate.receivedHandoff.instruction, LINE_RUN_OUTPUT_MAX_CHARS),
+      observations: capText(gate.receivedHandoff.observations, LINE_RUN_STEP_SUMMARY_MAX_CHARS),
+      artifacts: gate.receivedHandoff.artifacts ?? null,
+      verification: capText(gate.receivedHandoff.verification, LINE_RUN_VALIDATION_FEEDBACK_MAX_CHARS),
+    },
+  };
+}
+
 function buildTaskTerminalResult(task: TaskEntity, comments: Array<Record<string, unknown>>, options?: TaskDetailOptions) {
   const detail = richTaskDetail(task, comments, undefined, options);
+  if (task.status === 'waiting_human') {
+    return {
+      success: true,
+      entity: 'task',
+      action: 'waiting_human',
+      waitingForHuman: true,
+      humanGate: buildHumanGateSummary(task),
+      navigateTo: { panel: 'TASKS_DASHBOARD' },
+      nextStep: 'Inform the user that this Line is paused at a human gate awaiting their review and send_task routing decision in Lilka UI or CLI.',
+      ...detail,
+      timedOut: false,
+    };
+  }
   const success = task.status === 'completed' && detail.qualityGateBypasses.length === 0;
   return { success, entity: 'task', action: resolveTerminalAction(task.status), ...detail, timedOut: false };
 }
@@ -600,12 +650,14 @@ function buildLineRunOptionalFields(
 
 function resolveLineRunMeta(task: TaskEntity | null, detail: ReturnType<typeof resolveLineRunDetail>, options: LineRunTerminalOptions) {
   const status = options.aborted ? 'cancelled' : (task?.status ?? 'failed');
-  const timedOut = options.timedOut === true && !options.aborted && !TERMINAL.has(status);
+  const timedOut = options.timedOut === true && !options.aborted && !WAIT_SETTLE_STATES.has(status);
+  const isWaitingHuman = !timedOut && status === 'waiting_human';
   return {
     status,
     timedOut,
+    isWaitingHuman,
     action: timedOut ? 'timed_out' : resolveTerminalAction(status),
-    success: !timedOut && status === 'completed' && detail.qualityGateBypasses.length === 0,
+    success: !timedOut && (isWaitingHuman || (status === 'completed' && detail.qualityGateBypasses.length === 0)),
   };
 }
 
@@ -631,6 +683,14 @@ function buildLineRunTerminalResult(
     lineId: resolvedLineId,
     agencyId: resolvedLineId,
     status: meta.status,
+    ...(meta.isWaitingHuman
+      ? {
+          waitingForHuman: true,
+          humanGate: buildHumanGateSummary(task),
+          navigateTo: { panel: 'TASKS_DASHBOARD' },
+          nextStep: 'Inform the user that this Line is paused at a human gate awaiting their review and send_task routing decision in Lilka UI or CLI.',
+        }
+      : {}),
     walkthrough,
     artifacts: collectCompletedStepArtifacts(task),
     verifications,
@@ -1088,7 +1148,7 @@ export class DotAgentsTaskCapabilityService {
           if (pump && !subController.signal.aborted) await raceWithTimeout(pump, PROGRESS_DRAIN_MS);
         } else if (pump && liveEvents) {
           const current = await this.findScopedTask(taskId, projectId);
-          if (!current || !TERMINAL.has(current.status)) {
+          if (!current || !WAIT_SETTLE_STATES.has(current.status)) {
             await pump;
           }
         } else {
@@ -1141,7 +1201,8 @@ export class DotAgentsTaskCapabilityService {
     const initialTask = taskId ? await this.findScopedTask(taskId, activeProjectId) : null;
     if (!initialTask) return buildTaskNotFoundResult(taskId);
     if (abortSignal?.aborted) return buildTaskCancelledResult(initialTask, await this.loadCommentsForWait(taskId, detailOptions), detailOptions);
-    if (TERMINAL.has(initialTask.status)) return buildTaskTerminalResult(initialTask, await this.loadCommentsForWait(taskId, detailOptions), detailOptions);
+    if (WAIT_SETTLE_STATES.has(initialTask.status))
+      return buildTaskTerminalResult(initialTask, await this.loadCommentsForWait(taskId, detailOptions), detailOptions);
 
     const liveEvents = this.liveEvents;
     if (liveEvents) {
@@ -1162,7 +1223,7 @@ export class DotAgentsTaskCapabilityService {
       if (next.done) return null;
       if (isTerminalTaskEvent(next.value)) {
         const finished = await this.findScopedTask(taskId, activeProjectId);
-        if (finished && TERMINAL.has(finished.status)) return finished;
+        if (finished && WAIT_SETTLE_STATES.has(finished.status)) return finished;
       }
       nextEventPromise = iterator.next();
     }
@@ -1178,7 +1239,7 @@ export class DotAgentsTaskCapabilityService {
     const latest = (await this.findScopedTask(initialTask.id, activeProjectId)) ?? initialTask;
     const comments = await this.loadCommentsForWait(initialTask.id, detailOptions);
     if (abortSignal?.aborted) return buildTaskCancelledResult(latest, comments, detailOptions);
-    if (TERMINAL.has(latest.status)) return buildTaskTerminalResult(latest, comments, detailOptions);
+    if (WAIT_SETTLE_STATES.has(latest.status)) return buildTaskTerminalResult(latest, comments, detailOptions);
     return timedOut ? buildTaskTimedOutResult(latest, comments, detailOptions) : buildTaskCancelledResult(latest, comments, detailOptions);
   }
 
@@ -1205,7 +1266,9 @@ export class DotAgentsTaskCapabilityService {
     try {
       const rechecked = await this.findScopedTask(taskId, activeProjectId);
       if (!rechecked) return buildTaskNotFoundResult(taskId);
-      const terminalTask = TERMINAL.has(rechecked.status) ? rechecked : await this.consumeUntilTerminalTask(iterator, initialNext, taskId, activeProjectId);
+      const terminalTask = WAIT_SETTLE_STATES.has(rechecked.status)
+        ? rechecked
+        : await this.consumeUntilTerminalTask(iterator, initialNext, taskId, activeProjectId);
       if (terminalTask) {
         return buildTaskTerminalResult(terminalTask, await this.loadCommentsForWait(taskId, detailOptions), detailOptions);
       }
@@ -1233,7 +1296,7 @@ export class DotAgentsTaskCapabilityService {
     if (!task) return { done: true as const, result: buildTaskNotFoundResult(taskId) };
     if (abortSignal?.aborted)
       return { done: true as const, result: buildTaskCancelledResult(task, await this.loadCommentsForWait(taskId, detailOptions), detailOptions) };
-    if (TERMINAL.has(task.status))
+    if (WAIT_SETTLE_STATES.has(task.status))
       return { done: true as const, result: buildTaskTerminalResult(task, await this.loadCommentsForWait(taskId, detailOptions), detailOptions) };
 
     const waitSliceMs = computePollWaitSlice(deadline, pollMs);

@@ -65,6 +65,7 @@ export function toTaskResponse(entity: TaskEntity): TaskResponse {
     workspaceExecutionSnapshot: entity.workspaceExecutionSnapshot ?? null,
     taskRevisionId: entity.taskRevisionId ?? null,
     terminalOutcome: entity.terminalOutcome ?? null,
+    pendingHumanGate: entity.pendingHumanGate ?? null,
     worktreePersistedAt: entity.worktreePersistedAt ?? null,
     prAgentId: entity.prAgentId ?? null,
     tokensIn: entity.tokensIn ?? null,

@@ -48,6 +48,20 @@ export class TaskExecutionEventMapper {
     };
   }
 
+  stepWaitingHuman(taskId: string, step: ExecutableAgencyStep, attempt: number): Omit<TaskExecutionEvent, 'id' | 'sequence' | 'createdAt'> {
+    return {
+      source: 'step',
+      kind: 'step.waiting_human',
+      type: 'step-waiting-human',
+      taskId,
+      stepId: step.id,
+      stepName: step.name,
+      agentName: 'Human Reviewer',
+      attempt,
+      allowedNextStepIds: step.allowedNextStepIds ?? undefined,
+    };
+  }
+
   qualityGateResult(
     taskId: string,
     step: ExecutableAgencyStep,

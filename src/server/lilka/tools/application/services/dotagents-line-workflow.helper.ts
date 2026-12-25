@@ -247,7 +247,7 @@ interface ParsedParallelTaskSpec {
 
 interface ParsedStationSpec {
   name: string;
-  stationKind: 'normal' | 'quality_gate';
+  stationKind: 'normal' | 'quality_gate' | 'human_gate';
   description?: string;
   agentName?: string;
   agentId?: string;
@@ -274,7 +274,7 @@ interface ParsedWorkflowInput {
 interface CreatedStationRecord {
   id: string;
   name: string;
-  stepKind: 'normal' | 'quality_gate';
+  stepKind: 'normal' | 'quality_gate' | 'human_gate';
   agentId: string | null;
   subAgencyId: string | null;
   maxRetries: number | null;
@@ -406,10 +406,10 @@ function parseUniqueStationName(rawName: unknown, index: number, seenNames: Set<
   return name;
 }
 
-function parseStationKind(raw: Record<string, unknown>, stationName: string): 'normal' | 'quality_gate' {
+function parseStationKind(raw: Record<string, unknown>, stationName: string): 'normal' | 'quality_gate' | 'human_gate' {
   const rawKind = raw.stationKind ?? raw.stepKind ?? 'normal';
-  if (rawKind !== 'normal' && rawKind !== 'quality_gate') {
-    throw new Error(`Invalid stationKind "${String(rawKind)}" on station "${stationName}": expected "normal" or "quality_gate".`);
+  if (rawKind !== 'normal' && rawKind !== 'quality_gate' && rawKind !== 'human_gate') {
+    throw new Error(`Invalid stationKind "${String(rawKind)}" on station "${stationName}": expected "normal", "quality_gate", or "human_gate".`);
   }
   return rawKind;
 }
@@ -1143,16 +1143,20 @@ function buildSingleStationRecord(
 }
 
 async function createSingleWorkflowStation(spec: ParsedStationSpec, ctx: StationCreationContext): Promise<CreatedStationRecord> {
-  const resolvedAgentId = await resolveAgentId({
-    deps: ctx.deps,
-    agentId: spec.agentId,
-    agentName: spec.agentName,
-    contextLabel: `station "${spec.name}"`,
-    ensured: ctx.ensured,
-    catalogAgents: ctx.catalogAgents,
-    ownerProjectId: ctx.ownerProjectId,
-  });
-  const resolvedSubLineId = await resolveWorkflowSubLineId(ctx.deps, spec.subLineId, ctx.ownerProjectId, spec.name);
+  const resolvedAgentId =
+    spec.stationKind === 'human_gate'
+      ? undefined
+      : await resolveAgentId({
+          deps: ctx.deps,
+          agentId: spec.agentId,
+          agentName: spec.agentName,
+          contextLabel: `station "${spec.name}"`,
+          ensured: ctx.ensured,
+          catalogAgents: ctx.catalogAgents,
+          ownerProjectId: ctx.ownerProjectId,
+        });
+  const resolvedSubLineId =
+    spec.stationKind === 'human_gate' ? undefined : await resolveWorkflowSubLineId(ctx.deps, spec.subLineId, ctx.ownerProjectId, spec.name);
   const maxRetries = resolveDefaultStationMaxRetries(spec);
   const step = await ctx.deps.createStep.execute(buildSingleStationPayload(ctx.agencyId, spec, resolvedAgentId, resolvedSubLineId, maxRetries));
   return buildSingleStationRecord(step, spec, resolvedAgentId, resolvedSubLineId, maxRetries);

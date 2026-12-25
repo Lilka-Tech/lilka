@@ -289,7 +289,7 @@ export function NotificationsTitlebarPopover() {
       return;
     }
 
-    if (['task_report_ready', 'agency_completed', 'agency_failed', 'task_completed', 'task_failed'].includes(notification.type)) {
+    if (['task_report_ready', 'agency_completed', 'agency_failed', 'task_completed', 'task_failed', 'human_gate_pending'].includes(notification.type)) {
       const destination = await resolveAgencyNotificationDestination(notification.metadata, {
         task: (id) => utils.taskRouter.queryTaskById.fetch({ id }),
         agency: async (id) => {

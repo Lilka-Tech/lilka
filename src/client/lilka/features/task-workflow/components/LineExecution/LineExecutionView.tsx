@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode, useCallback, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
+import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
 import { MessageResponse } from '@/client/lilka/components/vendor/ai-elements';
 import {
   mapTaskStatus,
@@ -10,6 +10,7 @@ import {
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { buildLineExecutionModel, type LineCommentLike, type LineStationDefinition } from '@/client/lilka/features/task-workflow/utils/lineExecutionModel';
 import { t as uiText } from '@/client/lilka/i18n';
+import { HumanGateReviewPanel } from './HumanGateReviewPanel';
 import styles from './LineExecution.module.css';
 import { LineProgressStrip } from './LineProgressStrip';
 import { StationExecutionBlock } from './StationExecutionBlock';
@@ -72,6 +73,16 @@ export function LineExecutionView({
   const outputText = typeof task?.output === 'string' ? task.output.trim() : '';
   const attachments = task?.attachments ?? [];
   const mappedStatus = task?.status ? mapTaskStatus(task.status) : null;
+  const activeHumanGate = task?.status === 'waiting_human' && task.pendingHumanGate ? task.pendingHumanGate : null;
+
+  const renderHumanGateSlot = useCallback(
+    (stepId: string, visitStatus: StatusKind) => {
+      if (!task?.id || !activeHumanGate) return null;
+      if (visitStatus !== 'waiting_human' || activeHumanGate.stepId !== stepId) return null;
+      return <HumanGateReviewPanel taskId={task.id} gate={activeHumanGate} comments={comments} />;
+    },
+    [activeHumanGate, comments, task?.id],
+  );
 
   return (
     <div className={styles.root}>
@@ -113,7 +124,9 @@ export function LineExecutionView({
       ) : null}
 
       {model.entries.length === 0 ? (
-        outputText ? null : (
+        activeHumanGate && task?.id ? (
+          <HumanGateReviewPanel taskId={task.id} gate={activeHumanGate} comments={comments} />
+        ) : outputText ? null : (
           <div className={styles.emptyState}>{liveExecution ?? emptyText}</div>
         )
       ) : (
@@ -123,7 +136,7 @@ export function LineExecutionView({
               return <StationHandoffCard key={entry.handoff.id} handoff={entry.handoff} />;
             }
             const { visit } = entry;
-            const isActive = visit.key === model.activeVisitKey || visit.status === 'running';
+            const isActive = visit.key === model.activeVisitKey || visit.status === 'running' || visit.status === 'waiting_human';
             const isLastCompleted = !model.activeVisitKey && visit.key === model.lastCompletedVisitKey;
             const hasRichContainer = visit.parallelTracks.length > 0 || Boolean(visit.subLine);
             const defaultOpen = defaultAllOpen || isActive || isLastCompleted || hasRichContainer || visit.status === 'error';
@@ -135,7 +148,8 @@ export function LineExecutionView({
                   defaultOpen={defaultOpen}
                   expandOverride={expandOverride}
                   isActive={isActive}
-                  liveSlot={isActive ? liveExecution : undefined}
+                  liveSlot={isActive && visit.status === 'running' ? liveExecution : undefined}
+                  renderHumanGateSlot={renderHumanGateSlot}
                 />
                 {nextIsStation ? <div aria-hidden="true" className={styles.stationSpacer} /> : null}
               </Fragment>

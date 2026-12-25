@@ -2,7 +2,15 @@ import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-
 import type { SharedAgencyStep } from '@/server/shared/types/agency.type';
 import type { MessageContract } from '../contracts/message.contract';
 import type { TaskEntity } from '../entities/task.entity';
-import type { AgencyInvocationScope, SendTaskHandoff, StepExecutionRecord, TaskTerminalOutcome, TaskUpdatePayload } from '../types/task.types';
+import type {
+  AgencyInvocationScope,
+  PendingHumanGateState,
+  PendingResumeRoute,
+  SendTaskHandoff,
+  StepExecutionRecord,
+  TaskTerminalOutcome,
+  TaskUpdatePayload,
+} from '../types/task.types';
 
 export type ExecutableAgencyStep = SharedAgencyStep & {
   order?: number | null;
@@ -38,6 +46,7 @@ export type StepRunResult = {
   serverContinuation?: { instruction: string; targetStepId: string; label?: AgencyOutcomeLabel | null };
   subagencyExit?: { output: string; targetStepId?: string | null; failed?: boolean } | null;
   taskOutcome?: { label: AgencyOutcomeLabel; output: string; terminalOutcome?: TaskTerminalOutcome } | null;
+  pausedAtHumanGate?: PendingHumanGateState | null;
 };
 
 export type ParallelBranchResult =
@@ -66,4 +75,5 @@ export type ExecutionRuntime = {
   commitTerminalOutcome?: (outcome: TaskTerminalOutcome) => Promise<unknown>;
   runPreCheckTool?: (toolName: string, args: Record<string, unknown>, options: { timeoutMs: number; abortSignal?: AbortSignal }) => Promise<unknown>;
   initialWorkspaceBaseline?: ReadonlyMap<string, string> | null;
+  pendingResumeRoute?: PendingResumeRoute | null;
 };

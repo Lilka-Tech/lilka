@@ -267,7 +267,15 @@ export function AgencyKanbanMonitorPane({
                         const parallelTracks = childrenByParentId.get(station.id) ?? [];
                         const agentName = station.agentId ? (agentNameById.get(station.agentId) ?? null) : null;
                         const activeHere = activeCountByStepId.get(station.id) ?? 0;
-                        const roleLabel = agentName ?? (station.stepKind === 'quality_gate' ? 'Quality Gate' : station.subAgencyId ? 'Sub-Line' : null);
+                        const roleLabel =
+                          agentName ??
+                          (station.stepKind === 'human_gate'
+                            ? uiText('lines.stations.humanGateBadge')
+                            : station.stepKind === 'quality_gate'
+                              ? 'Quality Gate'
+                              : station.subAgencyId
+                                ? 'Sub-Line'
+                                : null);
                         const allRoutes = (station.allowedNextStepIds ?? [])
                           .map((targetId) => stepById.get(targetId))
                           .filter((target): target is StepResponse => Boolean(target));

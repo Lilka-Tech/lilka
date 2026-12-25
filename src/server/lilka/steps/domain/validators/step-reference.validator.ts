@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { isHumanGateStepKind } from '@/server/shared/constants/step-kind.constants';
 import type { UUID } from '@/server/shared/types/uuid';
 import { type StepCreateData, StepRepository, type StepUpdateData } from '../repositories/step.repository';
 
@@ -36,6 +37,16 @@ export class StepReferenceValidator {
     }
     if (data.stepKind === 'final' || data.stepKind === 'fail') {
       throw new BadRequestException('Terminal stations are managed by the line terminal-station service');
+    }
+    this.assertHumanGateConstraints({
+      name: data.name,
+      stepKind: data.stepKind,
+      parentId: data.parentId,
+      subAgencyId: data.subAgencyId,
+      hasParallelChildren: false,
+    });
+    if (isHumanGateStepKind(data.stepKind)) {
+      return { ...data, agentId: undefined };
     }
     return data;
   }
@@ -73,20 +84,51 @@ export class StepReferenceValidator {
     if (data.parallelTasks) {
       for (const task of data.parallelTasks) await this.assertAgentExists(task.agentId, owningAgency);
     }
+    const hasParallelChildren =
+      data.parallelTasks !== undefined
+        ? data.parallelTasks.length > 0
+        : data.parallelAgentIds !== undefined
+          ? data.parallelAgentIds.length > 0
+          : Boolean(existing.parallelChildren?.length);
+    const effectiveStepKind = data.stepKind ?? existing.stepKind;
+    const effectiveParentId = data.parentId === undefined ? existing.parentId : data.parentId;
+    const effectiveSubAgencyId = data.subAgencyId === undefined ? existing.subAgencyId : data.subAgencyId;
+
     this.assertAggregatorRoutes({
       name: data.name ?? existing.name,
-      subAgencyId: data.subAgencyId === undefined ? existing.subAgencyId : data.subAgencyId,
-      parentId: data.parentId === undefined ? existing.parentId : data.parentId,
+      subAgencyId: effectiveSubAgencyId,
+      parentId: effectiveParentId,
       allowedNextStepIds: data.allowedNextStepIds ?? existing.allowedNextStepIds ?? [],
-      hasParallelChildren:
-        data.parallelTasks !== undefined
-          ? data.parallelTasks.length > 0
-          : data.parallelAgentIds !== undefined
-            ? data.parallelAgentIds.length > 0
-            : Boolean(existing.parallelChildren?.length),
+      hasParallelChildren,
+    });
+    this.assertHumanGateConstraints({
+      name: data.name ?? existing.name,
+      stepKind: effectiveStepKind,
+      parentId: effectiveParentId,
+      subAgencyId: effectiveSubAgencyId,
+      hasParallelChildren,
     });
 
+    if (isHumanGateStepKind(effectiveStepKind)) {
+      return { ...data, agentId: null };
+    }
     return data;
+  }
+
+  private assertHumanGateConstraints(input: {
+    name: string;
+    stepKind?: string | null;
+    parentId?: string | null;
+    subAgencyId?: string | null;
+    hasParallelChildren: boolean;
+  }): void {
+    if (!isHumanGateStepKind(input.stepKind)) return;
+    if (input.parentId) {
+      throw new BadRequestException(`Human gate station "${input.name}" cannot be nested inside a parallel branch.`);
+    }
+    if (input.subAgencyId || input.hasParallelChildren) {
+      throw new BadRequestException(`Human gate station "${input.name}" cannot be combined with a sub-line or parallel branches.`);
+    }
   }
 
   private assertAggregatorRoutes(input: {

@@ -37,6 +37,7 @@ export class CreateNotificationUseCase {
       [NotificationType.IMPROVEMENT_AWAITING_APPROVAL]: true, // Always notify — approval requests are critical for admins
       [NotificationType.AGENCY_COMPLETED]: prefs.agencyCompleted,
       [NotificationType.AGENCY_FAILED]: prefs.agencyFailed ?? true,
+      [NotificationType.HUMAN_GATE_PENDING]: prefs.needsAttention ?? true,
       [NotificationType.TASK_REPORT_READY]: prefs.taskReportReady,
     };
     return map[type] ?? true;

@@ -8,13 +8,22 @@ import {
 } from '@/server/lilka/messages/domain/services/send-task-route-validation';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { AGENCY_FAIL_STEP_NAME, AGENCY_FINAL_STEP_NAME, type AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
-import { isFailStepKind, isFinalStepKind, isQualityGateStepKind, isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
+import { isFailStepKind, isFinalStepKind, isHumanGateStepKind, isQualityGateStepKind, isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { ExecutableAgencyStep, ExecutionRuntime, ParallelBranchResult, QualityGateBypass, StepRunResult } from '../../domain/use-cases/types';
 import { AgencyContract } from '../contracts/agency.contract';
 import { MessageContract } from '../contracts/message.contract';
 import { isTaskCancelledError } from '../errors/task-cancelled.error';
-import type { LineTopologyStepSummary, SendTaskHandoff, StepExecutionRecord, TaskStepMessageInput, TaskTerminalOutcome } from '../types/task.types';
+import type {
+  LineTopologyStepSummary,
+  PendingHumanGateDestination,
+  PendingHumanGateHandoff,
+  PendingHumanGateState,
+  SendTaskHandoff,
+  StepExecutionRecord,
+  TaskStepMessageInput,
+  TaskTerminalOutcome,
+} from '../types/task.types';
 import { QualityGateEvaluator } from './quality-gate-evaluator.service';
 import { appendEvidenceBlocks, collectWorkspaceEvidence, executeStationPreCheck, formatPreviousStationHandoff } from './station-handoff-evidence.helper';
 import { StepPreparationService } from './step-preparation.service';
@@ -40,6 +49,14 @@ type StepOrientationMetadata = {
   entryStepId?: string | null;
   lineTopologySteps?: LineTopologyStepSummary[];
   handoffArtifacts?: readonly string[] | null;
+};
+
+type HumanGateExecutionContext = {
+  steps: ExecutableAgencyStep[];
+  stepDistances: Map<string, number>;
+  finalStepId: string | null;
+  failStepId: string | null;
+  incomingHandoff: Omit<PendingHumanGateHandoff, 'rawInput'> | null;
 };
 
 function withStepHandoffArtifacts(orientation: StepOrientationMetadata, handoffArtifacts: readonly string[] | null | undefined): StepOrientationMetadata {
@@ -178,9 +195,13 @@ export class TaskStepTraversalService {
     routeLabel?: AgencyOutcomeLabel,
     orientation?: StepOrientationMetadata,
     routeWalkthrough?: string | null,
+    humanGateContext?: HumanGateExecutionContext,
   ): Promise<StepRunResult> {
     if (isFinalStepKind(step.stepKind)) return this.executeTerminalStep(runtime, input, step, routeLabel ?? 'concluído', routeWalkthrough);
     if (isFailStepKind(step.stepKind)) return this.executeTerminalStep(runtime, input, step, routeLabel ?? 'falha', routeWalkthrough);
+    if (isHumanGateStepKind(step.stepKind)) {
+      return this.executeHumanGateStep(runtime, input, step, orientation, humanGateContext);
+    }
     if (step.parallelChildren?.length) {
       if (step.agent?.id || step.subAgency?.id) return this.executeStepThenParallelChildren(runtime, input, step, orientation);
       return this.executeParallelStep(runtime, input, step, orientation);
@@ -188,6 +209,109 @@ export class TaskStepTraversalService {
     if (step.subAgency?.id) return this.executeSubAgencyStep(runtime, input, step);
     if (step.agent?.id) return this.executeAgentStepWithRepeats(runtime, input, step, orientation);
     throw new Error(`Station "${step.name}" has no executable agent, sub-line, or parallel children.`);
+  }
+
+  private async executeHumanGateStep(
+    runtime: ExecutionRuntime,
+    input: string,
+    step: ExecutableAgencyStep,
+    orientation?: StepOrientationMetadata,
+    context?: HumanGateExecutionContext,
+  ): Promise<StepRunResult> {
+    const attempt = this.nextAttempt(runtime, step.id);
+    const visitId = crypto.randomUUID();
+    const isDownstream = runtime.completedStepIds.size > 0;
+    const stepInput = await this.prepareStationEvidenceInput(runtime, step, input, isDownstream, orientation?.handoffArtifacts);
+    await this.state.markStepWaitingHuman(runtime, step, stepInput, attempt, visitId);
+
+    const steps = context?.steps ?? [];
+    const stepDistances = context?.stepDistances ?? new Map<string, number>();
+    const finalStepId = context?.finalStepId ?? null;
+    const failStepId = context?.failStepId ?? null;
+    const destinations = this.buildHumanGateDestinations(step, steps, stepDistances, finalStepId, failStepId);
+    const canApproveTerminal = Boolean(finalStepId && !this.isInsideSubAgency(runtime) && destinations.some((dest) => dest.id === finalStepId));
+    const suggestedWalkthrough = canApproveTerminal
+      ? this.synthesizeTerminalWalkthrough(
+          runtime.stepExecutions,
+          step.id,
+          context?.incomingHandoff?.observations ?? context?.incomingHandoff?.instruction ?? '',
+        )
+      : null;
+
+    const incoming = context?.incomingHandoff;
+    const pausedAtHumanGate: PendingHumanGateState = {
+      stepId: step.id,
+      stepName: step.name,
+      stepDescription: step.description ?? null,
+      visitId,
+      attempt,
+      agencyId: step.agencyId ?? runtime.agencyStack.at(-1) ?? runtime.task.agencyId ?? '',
+      invocationPath: runtime.invocationPath.map((scope) => ({ ...scope })),
+      completionMode: step.completionMode ?? 'handoff',
+      allowedNextStepIds: [...(step.allowedNextStepIds ?? [])],
+      finalStepId,
+      failStepId,
+      destinations,
+      receivedHandoff: {
+        fromStepId: incoming?.fromStepId ?? null,
+        fromStationName: incoming?.fromStationName ?? null,
+        instruction: incoming?.instruction ?? input,
+        observations: incoming?.observations ?? null,
+        artifacts: incoming?.artifacts ? [...incoming.artifacts] : null,
+        verification: incoming?.verification ?? null,
+        rawInput: stepInput,
+      },
+      suggestedWalkthrough,
+      pausedAt: new Date().toISOString(),
+    };
+
+    return { output: '', attempt, stepVisitId: visitId, pausedAtHumanGate };
+  }
+
+  private buildHumanGateDestinations(
+    step: ExecutableAgencyStep,
+    steps: ExecutableAgencyStep[],
+    stepDistances: Map<string, number>,
+    finalStepId: string | null,
+    failStepId: string | null,
+  ): PendingHumanGateDestination[] {
+    const byId = new Map(steps.map((candidate) => [candidate.id, candidate]));
+    let candidateIds = [...(step.allowedNextStepIds ?? [])];
+    if (candidateIds.length === 0) {
+      if (step.completionMode === 'task_terminal' || step.completionMode === 'subagency_terminal') {
+        candidateIds = [finalStepId, failStepId].filter((id): id is string => Boolean(id));
+      } else {
+        candidateIds = steps.filter((candidate) => candidate.id !== step.id && !isTerminalStepKind(candidate.stepKind)).map((candidate) => candidate.id);
+        if (candidateIds.length === 0) {
+          candidateIds = [finalStepId, failStepId].filter((id): id is string => Boolean(id));
+        }
+      }
+    }
+    const currentDist = stepDistances.get(step.id);
+    const seen = new Set<string>();
+    const destinations: PendingHumanGateDestination[] = [];
+    for (const id of candidateIds) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const target = byId.get(id);
+      const isFinal = id === finalStepId || isFinalStepKind(target?.stepKind);
+      const isFail = id === failStepId || isFailStepKind(target?.stepKind);
+      const isTerminal = isFinal || isFail || isTerminalStepKind(target?.stepKind);
+      const targetDist = stepDistances.get(id);
+      const isReturn = !isTerminal && currentDist !== undefined && targetDist !== undefined && targetDist <= currentDist;
+      const stepKind = target?.stepKind ?? (isFinal ? 'final' : isFail ? 'fail' : 'normal');
+      const name = target?.name ?? (isFinal ? AGENCY_FINAL_STEP_NAME : isFail ? AGENCY_FAIL_STEP_NAME : id);
+      destinations.push({
+        id,
+        name,
+        description: target?.description ?? null,
+        stepKind,
+        agentName: isHumanGateStepKind(stepKind) ? 'Human Reviewer' : (target?.agent?.name ?? target?.subAgency?.name ?? null),
+        isReturn,
+        isTerminal,
+      });
+    }
+    return destinations;
   }
 
   private async executeParallelStep(
@@ -321,10 +445,20 @@ export class TaskStepTraversalService {
 
     const destinations = step.allowedNextStepIds ?? [];
     if (destinations.length !== 1) throw new Error(`Sub-line station "${step.name}" must have exactly one next station.`);
-    const attempt = this.nextAttempt(runtime, step.id);
-    const wrapperVisitId = crypto.randomUUID();
+    const currentDepth = runtime.invocationPath.length;
+    const resumingScope =
+      runtime.pendingResumeRoute &&
+      currentDepth < runtime.pendingResumeRoute.invocationPath.length &&
+      runtime.pendingResumeRoute.invocationPath[currentDepth]?.wrapperStepId === step.id
+        ? runtime.pendingResumeRoute.invocationPath[currentDepth]
+        : null;
+    const attempt = resumingScope ? resumingScope.wrapperAttempt : this.nextAttempt(runtime, step.id);
+    if (resumingScope) {
+      runtime.attemptsByStep.set(step.id, Math.max(runtime.attemptsByStep.get(step.id) ?? 0, attempt));
+    }
+    const wrapperVisitId = resumingScope ? resumingScope.wrapperVisitId : crypto.randomUUID();
     await this.state.markStepRunning(runtime, step, input, attempt, wrapperVisitId);
-    await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
+    if (!resumingScope) await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
 
     try {
       await this.agencyFinalStepService.ensureTerminalSteps(subAgencyId as UUID);
@@ -337,10 +471,6 @@ export class TaskStepTraversalService {
       const subFinalStepId = this.agencyFinalStepService.resolveFinalStepId(subSteps);
       const subFailStepId = this.agencyFinalStepService.resolveFailStepId(subSteps);
       const subEntryStepId = agency.entryStepId ?? subSteps[0]?.id ?? '';
-      const subCheckpoint = resolveExecutionCheckpoint(subSteps, runtime.stepExecutions, input, {
-        entryStepId: subEntryStepId,
-        resumeStepId: runtime.task.stepId,
-      });
       runtime.agencyStack.push(subAgencyId);
       runtime.invocationPath.push({
         agencyId: subAgencyId,
@@ -350,14 +480,29 @@ export class TaskStepTraversalService {
         wrapperVisitId,
         wrapperAttempt: attempt,
       });
-      const { output, bypasses, subagencyExit, taskOutcome } = await this.executeStepSequence(runtime, subSteps, subCheckpoint.input, {
+      const subCheckpoint = resolveExecutionCheckpoint(subSteps, runtime.stepExecutions, input, {
+        entryStepId: subEntryStepId,
+        resumeStepId: runtime.task.stepId,
+        currentAgencyId: subAgencyId,
+        invocationDepth: runtime.invocationPath.length,
+        pendingResumeRoute: runtime.pendingResumeRoute,
+      });
+      const { output, bypasses, subagencyExit, taskOutcome, pausedAtHumanGate } = await this.executeStepSequence(runtime, subSteps, subCheckpoint.input, {
         finalStepId: subFinalStepId,
         failStepId: subFailStepId,
         initialStepId: subEntryStepId || undefined,
         initialStepIndex: subCheckpoint.stepIndex,
+        initialPendingFinalLabel: subCheckpoint.pendingFinalLabel,
+        initialPendingTerminalWalkthrough: subCheckpoint.pendingTerminalWalkthrough,
+        initialPendingHandoffArtifacts: subCheckpoint.pendingHandoffArtifacts,
+        consumedResumeRoute: subCheckpoint.consumedResumeRoute,
       });
       runtime.invocationPath.pop();
       runtime.agencyStack.pop();
+      if (pausedAtHumanGate) {
+        await this.state.markWrapperWaitingHuman(runtime, step, attempt);
+        return { output: '', attempt, stepVisitId: wrapperVisitId, pausedAtHumanGate };
+      }
       const finalOutput = this.qualityGateEvaluator.appendBypassSummary(output, bypasses);
       if (taskOutcome) throw new Error('SUBAGENCY_ROOT_TERMINATION_FORBIDDEN: a sub-line must return to its parent.');
       if (!subagencyExit) throw new Error('SUBAGENCY_COMPLETION_REQUIRED: the terminal internal station must call send_task to Finalizado.');
@@ -577,13 +722,23 @@ export class TaskStepTraversalService {
     runtime: ExecutionRuntime,
     steps: ExecutableAgencyStep[],
     initialInput: string,
-    options?: { finalStepId?: string | null; failStepId?: string | null; initialStepIndex?: number; initialStepId?: string },
+    options?: {
+      finalStepId?: string | null;
+      failStepId?: string | null;
+      initialStepIndex?: number;
+      initialStepId?: string;
+      initialPendingFinalLabel?: AgencyOutcomeLabel;
+      initialPendingTerminalWalkthrough?: string | null;
+      initialPendingHandoffArtifacts?: readonly string[] | null;
+      consumedResumeRoute?: boolean;
+    },
   ): Promise<{
     output: string;
     bypasses: import('../../domain/use-cases/types').QualityGateBypass[];
     routedToChildTasks: boolean;
     subagencyExit?: { output: string; targetStepId?: string | null; failed?: boolean } | null;
     taskOutcome?: { label: AgencyOutcomeLabel; output: string; terminalOutcome?: TaskTerminalOutcome } | null;
+    pausedAtHumanGate?: PendingHumanGateState | null;
   }> {
     const finalStepId = options?.finalStepId ?? null;
     const failStepId = options?.failStepId ?? null;
@@ -600,9 +755,24 @@ export class TaskStepTraversalService {
     };
     let routedToChildTasks = false;
     const pendingRoutes: PendingStepRoute[] = [];
-    let pendingFinalLabel: AgencyOutcomeLabel | undefined;
-    let pendingTerminalWalkthrough: string | null | undefined;
-    let pendingHandoffArtifacts: readonly string[] | null | undefined;
+    let pendingFinalLabel: AgencyOutcomeLabel | undefined = options?.initialPendingFinalLabel;
+    let pendingTerminalWalkthrough: string | null | undefined = options?.initialPendingTerminalWalkthrough;
+    let pendingHandoffArtifacts: readonly string[] | null | undefined = options?.initialPendingHandoffArtifacts;
+    let lastIncomingHandoff: Omit<PendingHumanGateHandoff, 'rawInput'> | null =
+      options?.consumedResumeRoute && runtime.pendingResumeRoute
+        ? {
+            fromStepId: runtime.task.stepId ?? null,
+            fromStationName: 'Human Reviewer',
+            instruction: runtime.pendingResumeRoute.instruction,
+            observations: runtime.pendingResumeRoute.observations ?? null,
+            artifacts: runtime.pendingResumeRoute.artifacts ?? null,
+            verification: runtime.pendingResumeRoute.verification ?? null,
+          }
+        : null;
+    if (options?.consumedResumeRoute && runtime.pendingResumeRoute) {
+      runtime.pendingResumeRoute = null;
+      await runtime.persist({ pendingResumeRoute: null });
+    }
     const visitCounts = new Map<string, number>();
     const nudgedAttempts = new Set<string>();
     const maxConfiguredRetries = this.resolveMaxConfiguredRetries(steps);
@@ -640,8 +810,23 @@ export class TaskStepTraversalService {
       const resolvedMode = this.resolveStepCompletionMode(step, runtime, finalStepId, failStepId);
       step.terminalCapable = resolvedMode.terminalCapable;
       step.completionMode = resolvedMode.completionMode;
-      const result = await this.executePlannedStep(runtime, currentInput, step, routeLabel, stepOrientation, routeWalkthrough);
+      const result = await this.executePlannedStep(runtime, currentInput, step, routeLabel, stepOrientation, routeWalkthrough, {
+        steps,
+        stepDistances,
+        finalStepId,
+        failStepId,
+        incomingHandoff: lastIncomingHandoff,
+      });
       currentInput = result.output;
+
+      if (result.pausedAtHumanGate) {
+        return {
+          output: '',
+          bypasses: qualityGateBypasses,
+          routedToChildTasks,
+          pausedAtHumanGate: result.pausedAtHumanGate,
+        };
+      }
 
       if (result.taskOutcome) {
         if (this.isInsideSubAgency(runtime)) {
@@ -665,6 +850,11 @@ export class TaskStepTraversalService {
         if (targetIndex < 0) throw new Error(`Server continuation target "${result.serverContinuation.targetStepId}" is not executable in this line run.`);
         routedToChildTasks = true;
         currentInput = result.serverContinuation.instruction;
+        lastIncomingHandoff = {
+          fromStepId: step.id,
+          fromStationName: step.name,
+          instruction: result.serverContinuation.instruction,
+        };
         pendingFinalLabel = result.serverContinuation.label ?? (result.serverContinuation.targetStepId === failStepId ? 'falha' : 'concluído');
         stepIndex = targetIndex;
         continue;
@@ -820,6 +1010,14 @@ export class TaskStepTraversalService {
                     throw new Error(`Agent routed to station "${nextRoute.targetStepId}", but that station is not executable in this line run.`);
                   routedToChildTasks = true;
                   currentInput = nextRoute.input;
+                  lastIncomingHandoff = {
+                    fromStepId: step.id,
+                    fromStationName: step.name,
+                    instruction: nextRoute.instruction ?? nextRoute.input,
+                    observations: nextRoute.observations ?? null,
+                    artifacts: nextRoute.artifacts ?? null,
+                    verification: nextRoute.verification ?? null,
+                  };
                   pendingFinalLabel = nextRoute.label;
                   pendingTerminalWalkthrough = this.resolveNextTerminalWalkthrough(steps[targetIndex], nextRoute);
                   pendingHandoffArtifacts = nextRoute.artifacts;
@@ -878,6 +1076,14 @@ export class TaskStepTraversalService {
         }
         routedToChildTasks = true;
         currentInput = nextRoute.input;
+        lastIncomingHandoff = {
+          fromStepId: step.id,
+          fromStationName: step.name,
+          instruction: nextRoute.instruction ?? nextRoute.input,
+          observations: nextRoute.observations ?? null,
+          artifacts: nextRoute.artifacts ?? null,
+          verification: nextRoute.verification ?? null,
+        };
         pendingFinalLabel = nextRoute.label;
         pendingTerminalWalkthrough = this.resolveNextTerminalWalkthrough(steps[targetIndex], nextRoute);
         pendingHandoffArtifacts = nextRoute.artifacts;
@@ -952,6 +1158,14 @@ export class TaskStepTraversalService {
                   );
                   routedToChildTasks = true;
                   currentInput = nextRoute.input;
+                  lastIncomingHandoff = {
+                    fromStepId: step.id,
+                    fromStationName: step.name,
+                    instruction: nextRoute.instruction ?? nextRoute.input,
+                    observations: nextRoute.observations ?? null,
+                    artifacts: nextRoute.artifacts ?? null,
+                    verification: nextRoute.verification ?? null,
+                  };
                   pendingFinalLabel = nextRoute.label;
                   pendingTerminalWalkthrough = this.resolveNextTerminalWalkthrough(steps[targetIndex], nextRoute);
                   pendingHandoffArtifacts = nextRoute.artifacts;
@@ -994,6 +1208,11 @@ export class TaskStepTraversalService {
         const nextStepId = this.resolveQualityGateForwardStepId(steps, step, finalStepId, failStepId, stepDistances);
         const nextIndex = steps.findIndex((candidate) => candidate.id === nextStepId);
         if (nextIndex < 0) throw new Error(`Quality gate "${step.name}" targets a station outside this line.`);
+        lastIncomingHandoff = {
+          fromStepId: step.id,
+          fromStationName: step.name,
+          instruction: currentInput,
+        };
         if (nextStepId === finalStepId) pendingFinalLabel = 'concluído';
         if (nextStepId === failStepId) pendingFinalLabel = 'falha';
         stepIndex = nextIndex;

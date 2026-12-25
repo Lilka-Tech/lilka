@@ -9,6 +9,7 @@ import {
   MutationCreateTasksInput,
   MutationDeleteTaskInput,
   MutationPostTaskCommentInput,
+  MutationResolveHumanGateInput,
   MutationRetryTaskInput,
   MutationStartTaskInput,
   MutationUpdateTaskInput,
@@ -23,6 +24,7 @@ import {
   QueryTasksByAgencyInput,
   QueryTasksByStatusInput,
   QueryTasksInput,
+  type ResolveHumanGateMutationInput,
   SubscriptionAgencyTaskExecutionEventsInput,
   SubscriptionTaskExecutionEventsInput,
   TaskCommentPageResponseSchema,
@@ -53,6 +55,7 @@ import { QueryTaskExecutionTimelineUseCase } from '../../domain/use-cases/query-
 import { QueryTasksUseCase } from '../../domain/use-cases/query-tasks.use-case';
 import { QueryTasksByAgencyUseCase } from '../../domain/use-cases/query-tasks-by-agency.use-case';
 import { QueryTasksByStatusUseCase } from '../../domain/use-cases/query-tasks-by-status.use-case';
+import { ResolveHumanGateUseCase } from '../../domain/use-cases/resolve-human-gate.use-case';
 import { RetryTaskUseCase } from '../../domain/use-cases/retry-task.use-case';
 import { UpdateTaskUseCase } from '../../domain/use-cases/update-task.use-case';
 
@@ -72,6 +75,7 @@ export class TaskRouter {
     private readonly deleteTaskUseCase: DeleteTaskUseCase,
     private readonly retryTaskUseCase: RetryTaskUseCase,
     private readonly cancelTaskUseCase: CancelTaskUseCase,
+    private readonly resolveHumanGateUseCase: ResolveHumanGateUseCase,
     private readonly queryAgentUsageUseCase: QueryAgentUsageUseCase,
     private readonly queryAnalyticsDashboardUseCase: QueryAnalyticsDashboardUseCase,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
@@ -249,6 +253,16 @@ export class TaskRouter {
     this.logger.info(`Cancelling task with id ${data.id}`);
     const task = await this.cancelTaskUseCase.execute(data.id);
     return task ? toTaskResponse(task) : null;
+  }
+
+  @Mutation({
+    input: MutationResolveHumanGateInput,
+    output: TaskResponseSchema,
+  })
+  async resolveHumanGate(@Input() data: ResolveHumanGateMutationInput) {
+    this.logger.info(`Resolving human gate for task ${data.taskId} -> ${data.targetStepId}`);
+    const task = await this.resolveHumanGateUseCase.execute(data);
+    return toTaskResponse(task);
   }
 
   @Mutation({

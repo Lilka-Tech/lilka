@@ -381,7 +381,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
       status,
       ...(output !== undefined ? { output } : {}),
       ...(status === TaskStatus.COMPLETED || status === TaskStatus.FAILED || status === TaskStatus.CANCELLED
-        ? { executionRunnerId: null, executionHeartbeatAt: null }
+        ? { executionRunnerId: null, executionHeartbeatAt: null, pendingHumanGate: null, pendingResumeRoute: null }
         : {}),
     };
     if (this.repo.manager) {
@@ -452,6 +452,30 @@ export class TaskRepositoryAdapter implements TaskRepository {
       .execute();
   }
 
+  async claimHumanGateResolution(
+    id: string,
+    patch: Pick<TaskUpdateData, 'stepId' | 'completedStepIds' | 'stepExecutions' | 'pendingResumeRoute'>,
+  ): Promise<boolean> {
+    return this.withAuthorizedExecutionLease(id, async (repository) => {
+      const result = await repository
+        .createQueryBuilder()
+        .update(TaskEntity)
+        .set({
+          status: TaskStatus.PENDING,
+          stepId: patch.stepId ?? null,
+          completedStepIds: patch.completedStepIds ?? [],
+          stepExecutions: patch.stepExecutions ?? [],
+          pendingHumanGate: null,
+          pendingResumeRoute: patch.pendingResumeRoute ?? null,
+          executionRunnerId: null,
+          executionHeartbeatAt: null,
+        })
+        .where('id = :id AND status = :status', { id, status: TaskStatus.WAITING_HUMAN })
+        .execute();
+      return (result.affected ?? 0) === 1;
+    });
+  }
+
   async findStaleRunningExecutions(staleBefore: Date): Promise<TaskEntity[]> {
     return this.repo
       .createQueryBuilder('task')
@@ -488,6 +512,8 @@ export class TaskRepositoryAdapter implements TaskRepository {
       worktreePath: null,
       executionRunnerId: null,
       executionHeartbeatAt: null,
+      pendingHumanGate: null,
+      pendingResumeRoute: null,
     };
     if (this.repo.manager) {
       await runSerializedManagerTransaction(this.repo.manager, async (manager) => {

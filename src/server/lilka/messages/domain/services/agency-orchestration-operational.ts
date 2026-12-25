@@ -1,6 +1,13 @@
 import type { AgencyCompletionMode, LineTopologyStepSummary } from '@/server/lilka/tasks/domain/types/task.types';
 import { AGENCY_FAIL_STEP_NAME, AGENCY_FINAL_STEP_NAME, AGENCY_OUTCOME_LABELS } from '@/server/shared/constants/agency-final-step.constants';
-import { isFailStepKind, isFinalStepKind, isQualityGateStepKind, isTerminalStepKind, type StepKind } from '@/server/shared/constants/step-kind.constants';
+import {
+  isFailStepKind,
+  isFinalStepKind,
+  isHumanGateStepKind,
+  isQualityGateStepKind,
+  isTerminalStepKind,
+  type StepKind,
+} from '@/server/shared/constants/step-kind.constants';
 
 export type AgencyOrchestrationOperationalInput = {
   completionMode: AgencyCompletionMode;
@@ -127,7 +134,13 @@ function formatTopologyNode(
   byId: ReadonlyMap<string, LineTopologyStepSummary>,
 ): string {
   const returnName = step.returnStepId ? byId.get(step.returnStepId)?.name : undefined;
-  const gateNote = isQualityGateStepKind(step.stepKind) ? (returnName ? ` (gate, returns->${returnName})` : ' (gate)') : '';
+  const gateNote = isHumanGateStepKind(step.stepKind)
+    ? ' (human gate)'
+    : isQualityGateStepKind(step.stepKind)
+      ? returnName
+        ? ` (gate, returns->${returnName})`
+        : ' (gate)'
+      : '';
   const marker = isCurrentStation(step, currentStepId, currentStepName) ? ' [YOU ARE HERE]' : '';
   return `${index + 1}. ${step.name}${gateNote}${marker}`;
 }
@@ -143,7 +156,7 @@ function buildTopologyLine(input: LineContextBlockInput): string | null {
 }
 
 function formatParticipantRow(step: LineTopologyStepSummary, currentStepId: string | null | undefined, currentStepName: string): string {
-  const agentPart = step.agentName ? ` (agent: ${step.agentName})` : '';
+  const agentPart = isHumanGateStepKind(step.stepKind) ? ' (human reviewer)' : step.agentName ? ` (agent: ${step.agentName})` : '';
   const marker = isCurrentStation(step, currentStepId, currentStepName) ? ' [YOU ARE HERE]' : '';
   const desc = compactSingleLine(step.description, MAX_PARTICIPANT_DESC_CHARS);
   const descPart = desc ? ` — ${desc}` : '';
@@ -201,7 +214,11 @@ function formatTerminalDestinationNote(isFinal: boolean, isFail: boolean): strin
 
 function formatDestinationSuffix(member: LineTopologyStepSummary | undefined, isFinal: boolean, isFail: boolean): string {
   const desc = compactSingleLine(member?.description, MAX_DEST_DESC_CHARS);
-  const owner = member?.agentName ? ` [owner: ${member.agentName}]` : '';
+  const owner = isHumanGateStepKind(member?.stepKind)
+    ? ' [owner: Human Reviewer — pauses Line for human review]'
+    : member?.agentName
+      ? ` [owner: ${member.agentName}]`
+      : '';
   const descPart = desc ? ` — ${desc}` : '';
   const terminalNote = formatTerminalDestinationNote(isFinal, isFail);
   return `${owner}${descPart}${terminalNote}`;

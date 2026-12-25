@@ -36,7 +36,7 @@ export class CancelTaskUseCase {
         return null;
       }
 
-      if (task.status !== TaskStatus.PENDING && task.status !== TaskStatus.RUNNING) {
+      if (task.status !== TaskStatus.PENDING && task.status !== TaskStatus.RUNNING && task.status !== TaskStatus.WAITING_HUMAN) {
         this.logger.warn(`error=Task ${id} cannot be cancelled from status ${task.status}`);
         return task;
       }
@@ -72,11 +72,11 @@ export class CancelTaskUseCase {
 
       // Cascade cancel child tasks that depend on this task
       const [dependentChildren, spawnedChildren] = await Promise.all([
-        this.repo.findByDependsOnTaskId(id, [TaskStatus.PENDING, TaskStatus.RUNNING]),
+        this.repo.findByDependsOnTaskId(id, [TaskStatus.PENDING, TaskStatus.RUNNING, TaskStatus.WAITING_HUMAN]),
         this.repo.findBySpawnedByTaskId(id),
       ]);
       const children = [...new Map([...dependentChildren, ...spawnedChildren].map((child) => [child.id, child])).values()].filter(
-        (child) => child.status === TaskStatus.PENDING || child.status === TaskStatus.RUNNING,
+        (child) => child.status === TaskStatus.PENDING || child.status === TaskStatus.RUNNING || child.status === TaskStatus.WAITING_HUMAN,
       );
       for (const child of children) {
         await this.execute(child.id, context);
