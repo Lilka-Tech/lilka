@@ -1,6 +1,7 @@
 import type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
 import { extractExplorationDossierPresentation } from './exploration-dossier.helpers';
 import { extractFileEditDiffPresentation } from './file-edit-diff.helpers';
+import { parseInlineDelegationMarker } from './InlineDelegationCard';
 import { parseSecretRequestRenderMarker } from './secret-request.helpers';
 
 export type ToolActionCategory = 'read' | 'edit' | 'shell' | 'search' | 'web' | 'agent' | 'tool';
@@ -60,6 +61,11 @@ export function isPromotedSecretRequestPart(part: AgentMsgPart): boolean {
 export function isPromotedExplorationDossierPart(part: AgentMsgPart): boolean {
   if (part.type !== 'tool-call') return false;
   return extractExplorationDossierPresentation(part.toolCall) !== null;
+}
+
+export function isPromotedInlineDelegationPart(part: AgentMsgPart): boolean {
+  if (part.type !== 'tool-call') return false;
+  return parseInlineDelegationMarker(part.toolCall.out) !== null;
 }
 
 export function classifyToolAction(toolCall: AgentMsgToolCall): {

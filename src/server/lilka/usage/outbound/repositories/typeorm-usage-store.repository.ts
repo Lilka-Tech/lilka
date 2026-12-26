@@ -74,6 +74,7 @@ function buildLilkaCallsSql(tables: ReadonlySet<string>, modelCallColumns: Reado
     `${nullableExpr(hasProviders, 'provider.name')} AS providerName`,
     `${nullableExpr(hasProviders, 'provider.billingMode')} AS billingMode`,
     'model_call.modelId AS modelId',
+    `${nullableExpr(modelCallColumns.has('credentialId'), 'model_call.credentialId')} AS credentialId`,
     `${nullableExpr(hasModels, 'model.name')} AS modelName`,
     `${nullableExpr(hasModels, 'model.openRouterId')} AS openRouterId`,
     `${nullableExpr(hasModels, 'model.pricePerMTokensIn')} AS pricePerMTokensIn`,
@@ -170,9 +171,15 @@ export class TypeOrmUsageStoreRepository extends UsageStoreRepository {
 
   async findConnectedOAuthRows(): Promise<OAuthSuggestionRow[]> {
     try {
-      return (await this.dataSource.query(`SELECT providerName, status FROM oauth_connection_entity WHERE status = 'connected'`)) as OAuthSuggestionRow[];
+      return (await this.dataSource.query(
+        `SELECT id, providerName, status, label, userEmail FROM oauth_connection_entity WHERE status = 'connected'`,
+      )) as OAuthSuggestionRow[];
     } catch {
-      return [];
+      try {
+        return (await this.dataSource.query(`SELECT providerName, status FROM oauth_connection_entity WHERE status = 'connected'`)) as OAuthSuggestionRow[];
+      } catch {
+        return [];
+      }
     }
   }
 

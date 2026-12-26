@@ -4,6 +4,7 @@ import type { WorkspaceSelection } from '@/server/lilka/projects/worktrees/domai
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MemoryExtractionStatus } from '@/server/shared/enums/memories/memory-extraction-status.enum';
+import type { ExecutionTargetRef } from '@/server/shared/types/execution-target.type';
 import type { UUID } from '@/server/shared/types/uuid';
 
 @Entity()
@@ -120,6 +121,10 @@ export class ConversationEntity {
    * from the agent's defaults so each chat keeps its own choices. */
   @Column({ type: 'simple-json', nullable: true })
   acpOptions?: Record<string, unknown> | null;
+
+  /** Active per-conversation execution target override (account, model, or ACP harness/model). */
+  @Column({ type: 'simple-json', nullable: true })
+  activeExecutionOverride?: ExecutionTargetRef | null;
 
   /** Timeline markers for agent/model switches and other in-thread state changes. */
   @Column({ type: 'simple-json', nullable: true })

@@ -8,10 +8,22 @@ import { GitHubCopilotRuntimeService } from '../services/github-copilot-runtime.
 import { OAuthFlowService } from '../services/oauth-flow.service';
 import { OAuthModelDiscoveryService } from '../services/oauth-model-discovery.service';
 
+export type ConnectOAuthInitiateOptions = {
+  mode?: 'add' | 'replace';
+  replaceConnectionId?: string;
+  label?: string;
+};
+
+type PendingConnectMetadata = {
+  mode: 'add' | 'replace';
+  label?: string;
+  previous: Pick<OAuthConnectionEntity, 'id' | 'updatedAt'> | null;
+};
+
 @Injectable()
 export class ConnectOAuthUseCase {
   private readonly revisions = new Map<string, symbol>();
-  private readonly snapshots = new Map<string, Pick<OAuthConnectionEntity, 'id' | 'updatedAt'> | null>();
+  private readonly snapshots = new Map<string, PendingConnectMetadata>();
   private readonly completing = new Set<symbol>();
   constructor(
     @InjectPinoLogger(ConnectOAuthUseCase.name)
@@ -22,14 +34,24 @@ export class ConnectOAuthUseCase {
     private readonly githubCopilotRuntime: GitHubCopilotRuntimeService,
   ) {}
 
-  async initiate(providerName: string): Promise<{ authUrl: string | null; externalBrowserOpened: boolean }> {
+  async initiate(providerName: string, options?: ConnectOAuthInitiateOptions): Promise<{ authUrl: string | null; externalBrowserOpened: boolean }> {
     const config = getOAuthConfig(providerName);
     if (!config) throw new Error(`OAuth not supported for provider: ${providerName}`);
     const revision = Symbol(config.name);
     this.revisions.set(config.name, revision);
-    const previous = await this.repo.findByProvider(config.name);
+    const mode: 'add' | 'replace' = options?.mode === 'add' && config.strategy === 'authorization_code_pkce' ? 'add' : 'replace';
+    const previous =
+      mode === 'add'
+        ? null
+        : options?.replaceConnectionId
+          ? await this.repo.findById(options.replaceConnectionId)
+          : await this.repo.findByProvider(config.name);
     if (this.revisions.get(config.name) !== revision) throw new Error('OAuth flow was superseded.');
-    this.snapshots.set(config.name, previous ? { id: previous.id, updatedAt: previous.updatedAt } : null);
+    this.snapshots.set(config.name, {
+      mode,
+      label: options?.label?.trim() || undefined,
+      previous: previous ? { id: previous.id, updatedAt: previous.updatedAt } : null,
+    });
     if (config.strategy === 'github_copilot_cli') {
       const existing = previous;
       if (existing?.status === 'connected')
@@ -42,7 +64,7 @@ export class ConnectOAuthUseCase {
     return this.flowService.initiateFlow(providerName);
   }
 
-  async completeFlow(providerName: string): Promise<{ email?: string; models: Array<{ id: string; name: string }> }> {
+  async completeFlow(providerName: string): Promise<{ connectionId?: string; email?: string; models: Array<{ id: string; name: string }> }> {
     const config = getOAuthConfig(providerName);
     if (!config) throw new Error(`OAuth not supported for provider: ${providerName}`);
 
@@ -50,9 +72,9 @@ export class ConnectOAuthUseCase {
     if (!revision) throw new Error('No pending OAuth flow');
     if (this.completing.has(revision)) throw new Error('OAuth completion already in progress');
     this.completing.add(revision);
-    const previous = this.snapshots.get(config.name) ?? null;
+    const pending = this.snapshots.get(config.name) ?? { mode: 'replace' as const, previous: null };
     try {
-      if (config.strategy === 'github_copilot_cli') return await this.completeGitHubCopilotFlow(config.name, previous, revision);
+      if (config.strategy === 'github_copilot_cli') return await this.completeGitHubCopilotFlow(config.name, pending.previous, revision);
 
       const tokens = await this.flowService.waitForCallback(providerName);
       const userInfo = this.extractUserInfo(tokens.idToken);
@@ -68,14 +90,18 @@ export class ConnectOAuthUseCase {
         tokenExpiresAt: expiresAt,
         userEmail: userInfo.email,
         userName: userInfo.name,
+        ...(pending.label !== undefined ? { label: pending.label } : {}),
         credentialSource: 'encrypted_tokens',
         status: 'connected',
       });
       const models = await this.modelDiscovery.validateCandidate(candidate);
       if (this.revisions.get(config.name) !== revision) throw new Error('OAuth flow was superseded. Restart the connection flow.');
-      const connection = await this.repo.promote(candidate, previous ? { id: previous.id, updatedAt: previous.updatedAt } : null);
-      this.logger.info(`OAuth connected: ${config.name}, ${models.length} models`);
-      return { email: connection.userEmail, models };
+      const connection =
+        pending.mode === 'add'
+          ? await this.repo.promote(candidate, null, { mode: 'add' })
+          : await this.repo.promote(candidate, pending.previous ? { id: pending.previous.id, updatedAt: pending.previous.updatedAt } : null);
+      this.logger.info(`OAuth connected: ${config.name} (${pending.mode}), ${models.length} models`);
+      return { connectionId: connection.id, email: connection.userEmail, models };
     } finally {
       this.completing.delete(revision);
       if (this.revisions.get(config.name) === revision) {

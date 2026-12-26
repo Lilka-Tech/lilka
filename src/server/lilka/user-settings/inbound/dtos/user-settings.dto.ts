@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { ModelPreferenceEntity } from '@/server/lilka/user-settings/domain/entities/model-preference.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { ModelPurpose } from '@/server/shared/enums/ai/model-purpose.enum';
+import { RateLimitSwitchPolicy } from '@/server/shared/enums/ai/rate-limit-switch-policy.enum';
 import { AmbientCaptureConfigSchema, normalizeAmbientCaptureConfig } from '@/shared/models/ambient-capture.schema';
 import { type DefaultCapabilityModelsMap, DefaultCapabilityModelsSchema } from '@/shared/models/capability-defaults.schema';
 
@@ -35,6 +36,7 @@ export const UpdateUserSettingsSchema = z.object({
     .nullable()
     .optional(),
   onboardingCompleted: z.boolean().optional(),
+  rateLimitSwitchPolicy: z.enum(RateLimitSwitchPolicy).optional(),
 });
 
 export const SyncActiveAccountSchema = z.object({
@@ -89,6 +91,7 @@ export const UserSettingsResponseSchema = z.object({
   fileViewPreset: z.enum(['ide', 'finder', 'doc']),
   fileViewTypes: z.array(z.enum(['markdown', 'image', 'video', 'office', 'code', 'other'])).nullable(),
   onboardingCompleted: z.boolean(),
+  rateLimitSwitchPolicy: z.enum(RateLimitSwitchPolicy),
 });
 
 export const ModelPreferenceResponseSchema = z.object({
@@ -156,6 +159,7 @@ export function toUserSettingsResponse(entity: UserSettingsEntity): UserSettings
     fileViewPreset: (entity.fileViewPreset || 'finder') as UserSettingsResponse['fileViewPreset'],
     fileViewTypes: entity.fileViewTypes ?? null,
     onboardingCompleted: entity.onboardingCompleted ?? false,
+    rateLimitSwitchPolicy: entity.rateLimitSwitchPolicy ?? RateLimitSwitchPolicy.MANUAL,
   };
 }
 

@@ -235,6 +235,50 @@ describe('UpdateAgentUseCase', () => {
     ]);
   });
 
+  it('preserves ACP_DIRECT as a locked single-engine agent and rejects fallbacks or switching backends', async () => {
+    const acpId = '11111111-1111-4111-8111-111111111111' as any;
+    const otherAcpId = '22222222-2222-4222-8222-222222222222' as any;
+    const modelId = '33333333-3333-4333-8333-333333333333' as any;
+    const current = {
+      id: 'agent-direct-1',
+      name: 'Cursor',
+      type: AgentType.ACP_DIRECT,
+      managedAcpProviderId: acpId,
+      acpProvider: { id: acpId },
+      executionSequence: [{ type: 'acp', id: acpId }],
+    };
+    const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(current));
+
+    await expect(
+      useCase.execute(
+        'agent-direct-1' as any,
+        {
+          executionSequence: [
+            { type: 'acp', id: acpId },
+            { type: 'model', id: modelId },
+          ],
+        } as any,
+      ),
+    ).rejects.toThrow(/ACP/);
+
+    await expect(
+      useCase.execute(
+        'agent-direct-1' as any,
+        {
+          executionSequence: [{ type: 'acp', id: otherAcpId }],
+        } as any,
+      ),
+    ).rejects.toThrow(/ACP/);
+
+    const updated = await useCase.execute(
+      'agent-direct-1' as any,
+      {
+        executionSequence: [{ type: 'acp', id: acpId }],
+      } as any,
+    );
+    expect(updated.type).toBe(AgentType.ACP_DIRECT);
+  });
+
   it('persists acpOptions updates (the ACP-own dynamic option choices) untouched', async () => {
     const useCase = new UpdateAgentUseCase(
       createPinoLoggerMock() as any,

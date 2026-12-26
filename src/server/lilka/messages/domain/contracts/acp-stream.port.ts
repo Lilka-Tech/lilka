@@ -6,6 +6,7 @@ import type { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enu
 import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../entities/message.entity';
 import type { JournalTranscriptRetention } from '../services/journal-transcript-retention';
+import type { SubagentExecutionContext } from './subagent-executor.contract';
 
 // --- ACP types ---
 
@@ -86,6 +87,7 @@ export type OpenAcpConnectionParams = {
   skills?: SkillWithFiles[];
   abortSignal?: AbortSignal;
   orchestration?: unknown;
+  subagentExecutionContext?: SubagentExecutionContext;
 };
 
 export type AcpGenerateStreamParams = {
@@ -140,6 +142,7 @@ export type AcpGenerateStreamParams = {
   acpArgs?: string | null;
   acpEnv?: string | null;
   input?: string;
+  subagentExecutionContext?: SubagentExecutionContext;
 };
 
 /**

@@ -11,6 +11,14 @@ export const AcpProviderSchemas = createEntitySchemas(AcpProviderEntity, {
   omitFromUpdate: ['id', 'createdAt', 'updatedAt'],
 });
 
+export const AcpProfileModeSchema = z.enum(['default', 'isolated', 'auth_overlay']);
+
+export const AcpDiscoveredModelResponseSchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  optionId: z.string(),
+});
+
 export const CreateAcpProviderSchema = z.object({
   name: z.string().trim().min(1),
   command: z.string().trim().min(1),
@@ -18,10 +26,17 @@ export const CreateAcpProviderSchema = z.object({
   envData: z.record(z.string(), z.string()).optional(),
   registryId: z.string().regex(ACP_REGISTRY_ID_PATTERN, 'Identificador de registry ACP inválido.').optional(),
   installedVersion: z.string().optional(),
+  profileMode: AcpProfileModeSchema.optional(),
+  sharedHomeDir: z.string().trim().max(1024).nullable().optional(),
+  authLabel: z.string().trim().max(120).nullable().optional(),
 });
 
 export const InstallFromRegistrySchema = z.object({
   registryId: z.string().regex(ACP_REGISTRY_ID_PATTERN, 'Identificador de registry ACP inválido.'),
+  createNewInstance: z.boolean().optional(),
+  instanceName: z.string().trim().min(1).max(120).optional(),
+  profileMode: AcpProfileModeSchema.optional(),
+  sharedHomeDir: z.string().trim().max(1024).optional(),
 });
 
 export const TestAcpProviderSchema = z.object({
@@ -30,10 +45,41 @@ export const TestAcpProviderSchema = z.object({
 
 export const LoginAcpProviderSchema = z.object({
   id: UuidSchema,
+  email: z.string().trim().max(254).optional(),
+  authMethod: z.enum(['claudeai', 'console', 'sso']).optional(),
 });
 
 export const LoginAcpProviderResponseSchema = z.object({
   started: z.boolean(),
+});
+
+export const LogoutAcpProviderSchema = z.object({
+  id: UuidSchema,
+});
+
+export const LogoutAcpProviderResponseSchema = z.object({
+  loggedOut: z.boolean(),
+});
+
+export const CheckAcpAuthStatusSchema = z.object({
+  id: UuidSchema,
+});
+
+export const AcpAuthStatusResponseSchema = z.object({
+  loggedIn: z.boolean(),
+  authLabel: z.string().nullable(),
+  method: z.string().nullable(),
+  harnessKind: z.enum(['codex', 'claude', 'opencode', 'antigravity', 'copilot', 'cursor', 'gemini', 'kiro', 'generic']),
+  profileMode: AcpProfileModeSchema,
+  envVarSummary: z.string(),
+  managedHomeDir: z.string().nullable(),
+  supportsIsolatedAccounts: z.boolean(),
+  supportsAuthOverlay: z.boolean(),
+  supportsCliLogin: z.boolean(),
+  supportsCliLogout: z.boolean(),
+  supportsAuthStatusCheck: z.boolean(),
+  caveat: z.string().optional(),
+  details: z.string().optional(),
 });
 
 export const AcpRegistryCatalogEntrySchema = z.object({
@@ -75,6 +121,14 @@ export const AcpProviderResponseSchema = AcpProviderSchemas.full.omit({ envData:
   args: z.array(z.string()).nullable().optional(),
   envKeys: z.array(z.string()),
   registryId: z.string().nullable().optional(),
+  profileMode: AcpProfileModeSchema.nullable().optional(),
+  managedHomeDir: z.string().nullable().optional(),
+  sharedHomeDir: z.string().nullable().optional(),
+  continuationKey: z.string().nullable().optional(),
+  authLabel: z.string().nullable().optional(),
+  discoveredModels: z.array(AcpDiscoveredModelResponseSchema).nullable().optional(),
+  discoveredConfigOptions: z.array(z.record(z.string(), z.unknown())).nullable().optional(),
+  modelsDiscoveredAt: z.coerce.date().nullable().optional(),
   lastTestStatus: z.enum(['ok', 'error']).nullable().optional(),
   lastTestError: z.string().nullable().optional(),
   lastTestedAt: z.coerce.date().nullable().optional(),
@@ -150,6 +204,9 @@ export type AcpDiscoveryResultResponse = z.infer<typeof AcpDiscoveryResultRespon
 export type InstallFromRegistryInput = z.infer<typeof InstallFromRegistrySchema>;
 export type TestAcpProviderInput = z.infer<typeof TestAcpProviderSchema>;
 export type LoginAcpProviderInput = z.infer<typeof LoginAcpProviderSchema>;
+export type LogoutAcpProviderInput = z.infer<typeof LogoutAcpProviderSchema>;
+export type CheckAcpAuthStatusInput = z.infer<typeof CheckAcpAuthStatusSchema>;
+export type AcpAuthStatusResponse = z.infer<typeof AcpAuthStatusResponseSchema>;
 export type AcpRegistryCatalogResponse = z.infer<typeof AcpRegistryCatalogResponseSchema>;
 export type TestAcpProviderResponse = z.infer<typeof TestAcpProviderResponseSchema>;
 

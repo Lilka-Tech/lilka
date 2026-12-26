@@ -8,6 +8,7 @@ export type EnrichableLilkaCall = DedupLilkaCall & {
   providerName: string;
   providerKey: string;
   acpProviderId: string | null;
+  credentialId: string | null;
   billingMode: string | null;
   openRouterId: string | null;
   pricePerMTokensIn: number | null;
@@ -299,6 +300,7 @@ export function buildEnrichableLilkaCall(
     providerName: identity.providerName,
     providerKey: identity.providerKey,
     acpProviderId: identity.acpProviderId,
+    credentialId: row.credentialId ?? null,
     billingMode,
     recordedCostUsd: extractRecordedCostUsd(usage),
     isHome,

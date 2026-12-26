@@ -8,8 +8,8 @@ describe('OAuthConnectionRouter', () => {
 
     const result = await router.oauthSupportedProviders();
     expect(result).toEqual([
-      { name: 'openai', displayName: 'OpenAI (assinatura ChatGPT)' },
-      { name: 'github-copilot', displayName: 'GitHub Copilot (assinatura)' },
+      { name: 'openai', displayName: 'OpenAI (assinatura ChatGPT)', supportsMultipleAccounts: true },
+      { name: 'github-copilot', displayName: 'GitHub Copilot (assinatura)', supportsMultipleAccounts: false },
     ]);
   });
 

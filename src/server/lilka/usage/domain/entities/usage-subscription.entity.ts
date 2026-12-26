@@ -55,6 +55,9 @@ export class UsageSubscriptionEntity {
   @Column({ type: 'varchar', nullable: true })
   linkedAcpProviderId?: string | null;
 
+  @Column({ type: 'varchar', nullable: true })
+  linkedOAuthConnectionId?: string | null;
+
   @Column({ type: 'simple-json', nullable: true })
   externalSources?: string[] | null;
 

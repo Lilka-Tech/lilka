@@ -66,6 +66,7 @@ import { AgentCapabilityResolverService } from '../../domain/services/agent-capa
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context';
 import { decodeCompressionHookResult, decodeCompressionHookSelection } from '../../domain/services/compression-hook-selection';
 import { contextCompactionThreshold, resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
+import { CrossHarnessDelegationService } from '../../domain/services/cross-harness-delegation.service';
 import { InferencePhaseAdmission } from '../../domain/services/execution-admission';
 import { HookContentStore } from '../../domain/services/hook-content-store';
 import {
@@ -537,6 +538,7 @@ export type OpenAcpConnectionParams = {
   acpArgs?: string | null;
   acpEnv?: string | null;
   generationRunId?: UUID;
+  subagentExecutionContext?: import('../../domain/contracts/subagent-executor.contract').SubagentExecutionContext;
 };
 
 type AcpStreamParams = {
@@ -579,6 +581,7 @@ type AcpStreamParams = {
   modelCallId?: string;
   engine?: { kind: 'acp' | 'model'; id: string };
   onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
+  subagentExecutionContext?: import('../../domain/contracts/subagent-executor.contract').SubagentExecutionContext;
 };
 
 @Injectable()
@@ -689,6 +692,7 @@ export class AcpStreamAdapter {
         readinessProbe: params.readinessProbe,
         isolatedEvaluation: isolated,
         structuredPublication: params.structuredPublication,
+        subagentExecutionContext: params.subagentExecutionContext,
       }));
     connection.requestContext.toolAfterPlan = toolAfterPlan;
     if (params.nativePermissionPolicy === 'deny') connection.requestContext.nativePermissionPolicy = 'deny';
@@ -1592,6 +1596,7 @@ export class AcpStreamAdapter {
             params.userPrompt,
             params.skills,
             params.abortSignal,
+            params.subagentExecutionContext,
           );
     const acpProcess = this.processManager.spawn(agent, abortSignal, {
       command: params.acpCommand ?? undefined,
@@ -2589,6 +2594,7 @@ export class AcpStreamAdapter {
     objective?: string,
     suppliedSkills: SkillWithFiles[] = [],
     abortSignal?: AbortSignal,
+    subagentExecutionContext?: import('../../domain/contracts/subagent-executor.contract').SubagentExecutionContext,
   ): Promise<AcpWorkspaceBridge | null> {
     if (taskId && !this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
     const curationAllowed = await this.curationPolicy?.allowedTools(taskId);
@@ -2620,6 +2626,15 @@ export class AcpStreamAdapter {
       permittedToolNames.length +
       (initialCapabilities?.skills.length ?? suppliedSkills.length) +
       (initialCapabilities?.toolPermissions ?? toolPermissions).filter((permission) => permission.kind === ToolCallPermissionKind.MCP).length;
+    const crossHarnessService = this.moduleRef
+      ? (() => {
+          try {
+            return this.moduleRef.get(CrossHarnessDelegationService, { strict: false });
+          } catch {
+            return undefined;
+          }
+        })()
+      : undefined;
     const delegation =
       this.dataSource && this.moduleRef && activeProjectId && generationRunId
         ? new AcpNativeDelegation(
@@ -2633,6 +2648,7 @@ export class AcpStreamAdapter {
             this.moduleRef.get(SubagentMessageDispatcherContract, { strict: false }),
             this.moduleRef.get(PersistedSubagentService, { strict: false }),
             this.moduleRef.get(AcpTeamCoordinatorService, { strict: false }),
+            crossHarnessService,
           )
         : undefined;
     const resolveTools = this.toolSetBuilder
@@ -2667,7 +2683,7 @@ export class AcpStreamAdapter {
               files: skill.files?.map((file) => ({ path: file.path, content: file.content })),
             })),
           });
-          if (!allowed && delegation)
+          if (!allowed && delegation) {
             Object.assign(
               tools,
               await delegation.tools({
@@ -2678,8 +2694,24 @@ export class AcpStreamAdapter {
                 memoryPrincipal: context.memoryPrincipal,
                 workspaceRoot,
                 abortSignal: context.abortSignal ?? abortSignal,
+                ancestry: subagentExecutionContext,
               }),
             );
+          } else if (!allowed && crossHarnessService) {
+            Object.assign(
+              tools,
+              await crossHarnessService.buildDelegationTools({
+                callerAgent: agent,
+                projectId: activeProjectId as UUID | undefined,
+                conversationId: context.conversationId as UUID | undefined,
+                workspaceContext: workspaceRoot ? { currentPath: workspaceRoot } : undefined,
+                currentDepth: subagentExecutionContext?.currentDepth ?? 0,
+                maxDepth: subagentExecutionContext?.maxDepth ?? 3,
+                disableSelfDelegation: subagentExecutionContext?.disableSelfDelegation,
+                abortSignal: context.abortSignal ?? abortSignal,
+              }),
+            );
+          }
           return allowed ? Object.fromEntries(Object.entries(tools).filter(([name]) => allowed.has(name))) : tools;
         }
       : undefined;

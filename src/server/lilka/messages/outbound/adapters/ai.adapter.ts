@@ -74,6 +74,7 @@ import { buildDirectSkillInstructionBlocks, explicitSkillDelivery } from '../../
 import { readCodeModeEvent, withCodeModeParent } from '../../domain/services/code-mode-stream.helper';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
+import { CrossHarnessDelegationService } from '../../domain/services/cross-harness-delegation.service';
 import { admittedLanguageModel } from '../../domain/services/execution-admission';
 import { GenerationMetrics } from '../../domain/services/generation-metrics';
 import { HistoryPruningProjectionService } from '../../domain/services/history-pruning-projection.service';
@@ -317,7 +318,7 @@ export class AiAdapter implements AiContract {
     const advisorBindings = this.buildAdvisorBindings(resolvedCapabilities.toolPermissions);
     const authoredArguments = new Map<string, { toolName: string; input: Record<string, unknown> }>();
     const buildTools = async (capabilities: ResolvedAgentCapabilities): Promise<ToolSet> => {
-      return child
+      const built = child
         ? await child.buildTools()
         : ((await this.toolSetBuilderContract.buildToolSet(capabilities.toolPermissions, {
             memoryPrincipal: executionContext.userProfileId,
@@ -379,6 +380,29 @@ export class AiAdapter implements AiContract {
             toolAfterPlan,
             generationRunId: params.generationRunId,
           })) as ToolSet);
+
+      if (!child && models[0]?.interactionKind !== 'choice' && models[0]?.provider?.name !== 'github-copilot-account' && this.moduleRef) {
+        let crossHarness: CrossHarnessDelegationService | undefined;
+        try {
+          crossHarness = this.moduleRef.get(CrossHarnessDelegationService, { strict: false });
+        } catch {
+          crossHarness = undefined;
+        }
+        if (crossHarness) {
+          const delegationTools = await crossHarness.buildDelegationTools({
+            callerAgent: agent,
+            projectId: params.projectId as UUID | undefined,
+            conversationId: params.conversationId as UUID | undefined,
+            workspaceContext: params.context,
+            currentDepth: executionContext.currentDepth ?? 0,
+            maxDepth: maxChildDepth,
+            disableSelfDelegation: executionContext.disableSelfDelegation,
+            abortSignal: params.abortSignal,
+          });
+          Object.assign(built, delegationTools);
+        }
+      }
+      return built;
     };
     const includeA2ui =
       !params.taskContext &&
@@ -1540,6 +1564,7 @@ export class AiAdapter implements AiContract {
         apiKey: model.provider?.apiKey ?? '',
         baseUrl: model.provider?.baseUrl ?? '',
         authFields: (model.provider?.authFields ?? []) as AiModelConfig['provider']['authFields'],
+        ...(model.credentialId ? { credentialId: model.credentialId } : {}),
       },
     };
   }

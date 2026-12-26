@@ -183,6 +183,33 @@ export class UpdateAgentUseCase {
    */
   private normalizeExecutionData(input: AgentMutationData, current?: AgentEntity | null): AgentMutationData {
     let data = input;
+    const isManagedDirectAcp = current?.type === AgentType.ACP_DIRECT || Boolean(current?.managedAcpProviderId);
+    if (isManagedDirectAcp && current) {
+      const requestedSequence = data.executionSequence as ExecutionBackendEntry[] | undefined;
+      const requestedAcpId = requestedSequence?.[0]?.type === 'acp' ? requestedSequence[0].id : data.acpProviderId;
+      const triesToMixOrSwitch =
+        Boolean(data.modelId) ||
+        Boolean((data.fallbackModelIds as UUID[] | undefined)?.filter(Boolean).length) ||
+        (requestedSequence !== undefined &&
+          (requestedSequence.length !== 1 ||
+            requestedSequence[0]?.type !== 'acp' ||
+            (current.managedAcpProviderId && requestedSequence[0].id !== current.managedAcpProviderId))) ||
+        (requestedAcpId && current.managedAcpProviderId && requestedAcpId !== current.managedAcpProviderId);
+      if (triesToMixOrSwitch) {
+        throw new BadRequestException(ACP_FALLBACK_UNSUPPORTED_ERROR);
+      }
+      if (requestedSequence !== undefined || data.acpProviderId !== undefined) {
+        const providerId = (current.managedAcpProviderId ?? current.acpProvider?.id) as UUID | undefined;
+        return {
+          ...data,
+          type: AgentType.ACP_DIRECT,
+          modelId: null,
+          fallbackModelIds: [],
+          acpProviderId: providerId ?? null,
+          executionSequence: providerId ? [{ type: 'acp', id: providerId }] : current.executionSequence,
+        };
+      }
+    }
     const legacyCommandAcp = data.executionSequence === undefined && data.type === AgentType.ACP && Boolean(data.acpCommand);
     const changesModel = data.modelId !== undefined || data.fallbackModelIds !== undefined;
     const changesAcp = data.acpProviderId !== undefined || legacyCommandAcp;

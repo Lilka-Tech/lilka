@@ -50,6 +50,7 @@ interface SubscriptionFormState {
   linkedProviderId: string;
   syncProviderBillingMode: boolean;
   linkedAcpProviderId: string;
+  linkedOAuthConnectionId: string;
   externalSources: string[];
   liveQuotaEnabled: boolean;
   active: boolean;
@@ -73,6 +74,7 @@ interface UpsertSubscriptionPayload {
   alertThresholdPct: number;
   linkedProviderId: string | null;
   linkedAcpProviderId: string | null;
+  linkedOAuthConnectionId: string | null;
   externalSources: string[];
   liveQuotaEnabled: boolean;
   active: boolean;
@@ -108,6 +110,7 @@ function emptyFormState(): SubscriptionFormState {
     linkedProviderId: '',
     syncProviderBillingMode: true,
     linkedAcpProviderId: '',
+    linkedOAuthConnectionId: '',
     externalSources: [],
     liveQuotaEnabled: true,
     active: true,
@@ -133,6 +136,7 @@ function formStateFromSubscription(sub: UsageSubscriptionItem): SubscriptionForm
     linkedProviderId: sub.linkedProviderId ?? '',
     syncProviderBillingMode: true,
     linkedAcpProviderId: sub.linkedAcpProviderId ?? '',
+    linkedOAuthConnectionId: sub.linkedOAuthConnectionId ?? '',
     externalSources: [...sub.externalSources],
     liveQuotaEnabled: sub.liveQuotaEnabled,
     active: sub.active,
@@ -190,6 +194,7 @@ function applySuggestionLinks(base: SubscriptionFormState, suggestion: UsageSubs
     ...enterpriseOverride,
     linkedProviderId: suggestion.linkedProviderId ?? base.linkedProviderId,
     linkedAcpProviderId: suggestion.linkedAcpProviderId ?? base.linkedAcpProviderId,
+    linkedOAuthConnectionId: suggestion.linkedOAuthConnectionId ?? base.linkedOAuthConnectionId,
     externalSources: mergeExternalSources(base.externalSources, suggestion.externalSources),
   };
 }
@@ -307,6 +312,7 @@ function assembleUpsertPayload(
     alertThresholdPct: quotas.alertThresholdPct,
     linkedProviderId,
     linkedAcpProviderId: form.linkedAcpProviderId || null,
+    linkedOAuthConnectionId: form.linkedOAuthConnectionId || null,
     externalSources: form.externalSources,
     liveQuotaEnabled: form.liveQuotaEnabled,
     active: form.active,
@@ -613,6 +619,7 @@ function LinksSection({
   form,
   providers,
   acps,
+  oauthConnections,
   onChange,
   onToggleSource,
 }: {
@@ -620,6 +627,7 @@ function LinksSection({
   form: SubscriptionFormState;
   providers: readonly { id: string; name: string }[];
   acps: readonly { id: string; name: string }[];
+  oauthConnections: readonly { id: string; name: string }[];
   onChange: (patch: Partial<SubscriptionFormState>) => void;
   onToggleSource: (source: string) => void;
 }) {
@@ -654,6 +662,22 @@ function LinksSection({
             {acps.map((acp) => (
               <option key={acp.id} value={acp.id}>
                 {acp.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label={uiText('usage.subs.editor.linkedOAuthLabel')} htmlFor={`${idPrefix}-linked-oauth`}>
+          <select
+            id={`${idPrefix}-linked-oauth`}
+            className={SELECT_CLASS}
+            value={form.linkedOAuthConnectionId}
+            onChange={(event) => onChange({ linkedOAuthConnectionId: event.target.value })}
+          >
+            <option value="">{uiText('usage.subs.editor.noneOption')}</option>
+            {oauthConnections.map((conn) => (
+              <option key={conn.id} value={conn.id}>
+                {conn.name}
               </option>
             ))}
           </select>
@@ -782,16 +806,42 @@ function useSubscriptionEditorForm({
   return { form, errorMessage, setErrorMessage, updateForm, handlePresetChange, handleToggleSource };
 }
 
+const NOOP_OAUTH_CONNECTIONS_QUERY = () => ({
+  data: undefined as
+    | undefined
+    | Array<{
+        id: string;
+        displayName: string;
+        providerName: string;
+        status: string;
+        label?: string | null;
+        userEmail?: string | null;
+        accountId?: string | null;
+        isDefault?: boolean;
+      }>,
+});
+
 export function SubscriptionEditorDialog({ open, onClose, editing, initialPresetId, initialSuggestion, onSaved }: SubscriptionEditorDialogProps) {
   const idPrefix = useId();
   const utils = trpc.useUtils();
   const subsQuery = trpc.usageRouter.listSubscriptions.useQuery(undefined, { enabled: open });
   const providersQuery = trpc.providerRouter.queryProviders.useQuery(undefined, { enabled: open });
   const acpsQuery = trpc.acpRouter.queryAcpProviders.useQuery(undefined, { enabled: open });
+  const useOAuthConnectionsQuery = trpc.oAuthConnectionRouter?.oauthConnections?.useQuery ?? NOOP_OAUTH_CONNECTIONS_QUERY;
+  const oauthQuery = useOAuthConnectionsQuery(undefined, { enabled: open });
   const upsertMutation = trpc.usageRouter.upsertSubscription.useMutation();
 
   const presets = useMemo(() => subsQuery.data?.presets ?? [], [subsQuery.data?.presets]);
   const providers = useMemo(() => providersQuery.data ?? [], [providersQuery.data]);
+  const oauthConnections = useMemo(() => {
+    const raw = oauthQuery.data ?? [];
+    return raw.map((conn) => ({
+      id: conn.id,
+      name: conn.label?.trim()
+        ? `${conn.displayName} · ${conn.label.trim()}`
+        : `${conn.displayName} (${conn.userEmail ?? conn.userName ?? conn.id.slice(0, 8)})`,
+    }));
+  }, [oauthQuery.data]);
   const acps = useMemo(() => {
     const raw = acpsQuery.data ?? [];
     return raw
@@ -887,6 +937,7 @@ export function SubscriptionEditorDialog({ open, onClose, editing, initialPreset
           form={editor.form}
           providers={providers}
           acps={acps}
+          oauthConnections={oauthConnections}
           onChange={editor.updateForm}
           onToggleSource={editor.handleToggleSource}
         />

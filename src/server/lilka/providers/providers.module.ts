@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ModelEntity } from '../models/domain/entities/model.entity';
 import { ModelsModule } from '../models/models.module';
 import { ModelsSeed } from '../models/outbound/seed/models.seed';
+import { OAuthConnectionsModule } from '../oauth-connections/oauth-connections.module';
 import { UserSettingsModule } from '../user-settings/user-settings.module';
 import { ModelSyncContract } from './domain/contracts/model-sync.contract';
 import { ProviderConnectionTester } from './domain/contracts/provider-connection-tester.contract';
@@ -24,7 +25,7 @@ import { ProvidersSeed } from './outbound/seed/provider.seed';
 import { UserConfigSeed } from './outbound/seed/user-config.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ProviderEntity, ModelEntity]), ModelsModule, UserSettingsModule],
+  imports: [TypeOrmModule.forFeature([ProviderEntity, ModelEntity]), ModelsModule, OAuthConnectionsModule, UserSettingsModule],
   providers: [
     { provide: ProvidersRepository, useClass: ProvidersRepositoryAdapter },
     ProviderRouter,

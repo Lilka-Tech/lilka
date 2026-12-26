@@ -1,4 +1,5 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { RateLimitSwitchPolicy } from '@/server/shared/enums/ai/rate-limit-switch-policy.enum';
 import type { FileTypeCategory, FileViewPreset } from '@/shared/helpers/file-type-classifier.helper';
 import type { AmbientCaptureConfig } from '@/shared/models/ambient-capture.schema';
 import type { DefaultCapabilityModelsMap } from '@/shared/models/capability-defaults.schema';
@@ -110,4 +111,8 @@ export class UserSettingsEntity {
   /** Whether the first-run view-preference onboarding prompt has already run (ONB-01). Seeds view preset only; never a role (AD-006). */
   @Column({ type: 'boolean', default: false })
   onboardingCompleted!: boolean;
+
+  /** User-configurable behavior when a provider or subscription hits a rate/quota limit (429). */
+  @Column({ type: 'varchar', default: RateLimitSwitchPolicy.MANUAL })
+  rateLimitSwitchPolicy!: RateLimitSwitchPolicy;
 }

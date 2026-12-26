@@ -20,6 +20,7 @@ import type { SubagentExecutionContext } from '../../domain/contracts/subagent-e
 import type { SubagentMessageDispatcherContract } from '../../domain/contracts/subagent-message-dispatcher.contract';
 import type { UserSettingsContract } from '../../domain/contracts/user-settings.contract';
 import type { AcpTeamCoordinatorService, AcpTeamPlan, AcpTeamResult } from '../../domain/services/acp-team-coordinator.service';
+import type { CrossHarnessDelegationService } from '../../domain/services/cross-harness-delegation.service';
 
 export interface AcpDelegationScope {
   projectId?: string;
@@ -51,6 +52,7 @@ export class AcpNativeDelegation {
     private readonly messageDispatcher?: SubagentMessageDispatcherContract,
     private readonly persistedSubagents?: PersistedSubagentCreator,
     private readonly teamCoordinator?: AcpTeamCoordinatorService,
+    private readonly crossHarness?: CrossHarnessDelegationService,
   ) {}
 
   async tools(scope: AcpDelegationScope): Promise<DomainToolSet> {
@@ -79,6 +81,19 @@ export class AcpNativeDelegation {
       }),
       execute: (args) => this.inspect(args.invocationId, scope),
     }) as never;
+    if (this.crossHarness) {
+      const crossHarnessTools = await this.crossHarness.buildDelegationTools({
+        callerAgent: this.caller,
+        projectId: scope.projectId as UUID | undefined,
+        conversationId: scope.conversationId as UUID | undefined,
+        workspaceContext: scope.workspaceRoot ? { currentPath: scope.workspaceRoot } : undefined,
+        currentDepth: scope.ancestry?.currentDepth ?? 0,
+        maxDepth: scope.ancestry?.maxDepth ?? 3,
+        disableSelfDelegation: scope.ancestry?.disableSelfDelegation,
+        abortSignal: scope.abortSignal,
+      });
+      Object.assign(result, crossHarnessTools);
+    }
     if (!targets.length) return result;
     if (this.messageDispatcher && scope.conversationId)
       result.message_subagent = tool({

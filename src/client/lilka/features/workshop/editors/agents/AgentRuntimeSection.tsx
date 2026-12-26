@@ -126,6 +126,7 @@ export function AgentRuntimeSection({
   };
 
   const autoExposedPreview = useMemo(() => resolveAutoExposedCapabilityTools(agent.capabilityModels), [agent.capabilityModels]);
+  const isManagedDirectAcp = agent.type === 'acp_direct' || Boolean((agent as { managedAcpProviderId?: string | null }).managedAcpProviderId);
 
   return (
     <div className="lk-agent-runtime" data-embedded={embedded || undefined}>
@@ -134,8 +135,8 @@ export function AgentRuntimeSection({
         <select
           id="agent-runtime-backend"
           aria-label={uiText('agentRuntime.selector.executionType')}
-          value={backend}
-          disabled={save.isPending}
+          value={isManagedDirectAcp ? 'acp' : backend}
+          disabled={save.isPending || isManagedDirectAcp}
           onChange={(event) => setBackend(event.target.value as 'model' | 'acp')}
         >
           <option value="model">{uiText('agentRuntime.selector.optionModel')}</option>
@@ -143,14 +144,14 @@ export function AgentRuntimeSection({
             {uiText('agentRuntime.selector.optionAcp')}
           </option>
         </select>
-        {backend === 'acp' ? (
+        {isManagedDirectAcp || backend === 'acp' ? (
           <>
             <label htmlFor="agent-runtime-acp">{uiText('agentRuntime.selector.acpLabel')}</label>
             <select
               id="agent-runtime-acp"
               aria-label={uiText('agentRuntime.selector.acpLabel')}
               value={selection?.type === 'acp' ? selection.id : ''}
-              disabled={save.isPending}
+              disabled={save.isPending || isManagedDirectAcp}
               onChange={(event) => void select({ type: 'acp', id: event.target.value as UUID })}
             >
               <option value="" disabled>

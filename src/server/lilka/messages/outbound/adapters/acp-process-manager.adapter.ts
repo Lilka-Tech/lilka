@@ -40,6 +40,9 @@ export class AcpProcessManager implements OnApplicationShutdown {
   static resourceSnapshot() {
     return { active: AcpProcessManager.activeProcesses, limit: AcpProcessManager.maxProcesses };
   }
+  getResourceSnapshot() {
+    return AcpProcessManager.resourceSnapshot();
+  }
   private readonly shutdownCleanupErrors: Error[] = [];
   recordShutdownCleanupFailure(error: unknown): void {
     if (this.shutdownCleanupErrors.length < 8)

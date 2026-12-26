@@ -83,7 +83,7 @@ function syncLegacyCapabilityColumns(payload: UserSettingsUpdatePayload, current
 }
 
 function assertProviderCredentialValid(provider: ModelEntity['provider'], label: string, credentialId?: string | null): void {
-  if (provider.name === ProviderName.WHISPER_LOCAL) return;
+  if (provider.name === ProviderName.WHISPER_LOCAL || provider.name === 'openai-account') return;
   if (provider.configurationRequired) {
     throw new BadRequestException(`O provider do modelo de ${label} selecionado precisa ser configurado em Console › Providers.`);
   }

@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
@@ -20,6 +21,11 @@ export type AcpProvider = {
   args?: string[] | null;
   envKeys?: string[];
   registryId?: string | null;
+  profileMode?: 'default' | 'isolated' | 'auth_overlay' | null;
+  managedHomeDir?: string | null;
+  sharedHomeDir?: string | null;
+  authLabel?: string | null;
+  discoveredModels?: Array<{ slug: string; name: string; optionId: string }> | null;
   lastTestStatus?: 'ok' | 'error' | null;
   lastTestError?: string | null;
   lastTestedAt?: Date | string | null;
@@ -31,8 +37,51 @@ type AcpDraft = {
   command: string;
   args: string;
   env: string;
+  profileMode: 'default' | 'isolated' | 'auth_overlay';
+  authLabel: string;
   preserveEnvKeys: string[];
 };
+
+const LOGIN_CAPABLE_REGISTRIES = new Set([
+  'cursor',
+  'github-copilot-cli',
+  'codex',
+  'codex-acp',
+  'claude-code',
+  'claude-acp',
+  'claude',
+  'opencode',
+  'opencode-v2',
+  'antigravity-acp',
+  'antigravity',
+  'agy',
+  'kiro',
+  'kiro-cli',
+]);
+
+const NOOP_AUTH_STATUS_QUERY = () => ({
+  data: undefined as
+    | undefined
+    | {
+        loggedIn: boolean;
+        authLabel: string | null;
+        method: string | null;
+        envVarSummary: string;
+        managedHomeDir: string | null;
+        supportsCliLogin: boolean;
+        supportsCliLogout: boolean;
+        supportsAuthStatusCheck: boolean;
+        caveat?: string;
+        details?: string;
+      },
+  isFetching: false,
+  refetch: async () => undefined,
+});
+
+const NOOP_LOGOUT_MUTATION = () => ({
+  mutate: () => undefined,
+  isPending: false,
+});
 
 export type PanelMode = 'catalog' | 'detail' | 'create';
 
@@ -41,6 +90,8 @@ const emptyDraft = (): AcpDraft => ({
   command: '',
   args: '',
   env: '',
+  profileMode: 'default',
+  authLabel: '',
   preserveEnvKeys: [],
 });
 
@@ -79,6 +130,8 @@ function draftFromProvider(provider: AcpProvider): AcpDraft {
     command: provider.command ?? '',
     args: formatArgs(provider.args),
     env: '',
+    profileMode: provider.profileMode ?? 'default',
+    authLabel: provider.authLabel ?? '',
     preserveEnvKeys: [...(provider.envKeys ?? [])],
   };
 }
@@ -120,12 +173,14 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
     onSuccess: () => {
       void utils.acpRouter.queryAcpProviders.invalidate();
       void utils.acpRouter.queryAcpRegistry.invalidate();
+      void utils.agentRouter.queryAgents.invalidate();
     },
   });
 
   const updateMutation = trpc.acpRouter.updateAcpProvider.useMutation({
     onSuccess: () => {
       void utils.acpRouter.queryAcpProviders.invalidate();
+      void utils.agentRouter.queryAgents.invalidate();
     },
   });
 
@@ -133,6 +188,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
     onSuccess: async () => {
       await utils.acpRouter.queryAcpProviders.invalidate();
       await utils.acpRouter.queryAcpRegistry.invalidate();
+      await utils.agentRouter.queryAgents.invalidate();
       setPendingDelete(null);
       setDeleteError(null);
       setStatusNotice(uiText('console.acp.provider.deleted.2aa8d7'));
@@ -145,6 +201,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
     onSuccess: async (result) => {
       await utils.acpRouter.queryAcpProviders.invalidate();
       await utils.acpRouter.queryAcpRegistry.invalidate();
+      await utils.agentRouter.queryAgents.invalidate();
       const installed = result as unknown as AcpProvider;
       onCreated(installed.id);
       if (installed.lastTestStatus === 'ok') {
@@ -190,6 +247,20 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
     onError: (err) => setFormError(err.message || uiText('console.could.not.start.cursor.sign.in.a01057')),
   });
 
+  const useAuthStatusQuery = trpc.acpRouter.checkAcpAuthStatus?.useQuery ?? NOOP_AUTH_STATUS_QUERY;
+  const authStatusQuery = useAuthStatusQuery({ id: provider?.id ?? '' }, { enabled: Boolean(provider?.id) && panelMode === 'detail', staleTime: 15_000 });
+
+  const useLogoutMutation = trpc.acpRouter.logoutAcpProvider?.useMutation ?? NOOP_LOGOUT_MUTATION;
+  const logoutMutation = useLogoutMutation({
+    onSuccess: () => {
+      setStatusNotice(uiText('acp.account.signedOutNotice'));
+      setFormError(null);
+      void authStatusQuery.refetch();
+      void utils.acpRouter.queryAcpProviders.invalidate();
+    },
+    onError: (err: { message?: string }) => setFormError(err.message || uiText('console.could.not.start.cursor.sign.in.a01057')),
+  });
+
   const isSaving = createMutation.isPending || updateMutation.isPending;
   const isTesting = testMutation.isPending;
   const canSave = draft.name.trim().length > 0 && draft.command.trim().length > 0 && !isSaving;
@@ -210,6 +281,8 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
       command,
       args: parseArgs(draft.args),
       envData: parseEnv(draft.env),
+      profileMode: draft.profileMode,
+      authLabel: draft.authLabel.trim() || null,
     };
 
     try {
@@ -223,11 +296,15 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
     }
   };
 
-  const installFromRegistry = (registryId: string) => {
+  const installFromRegistry = (registryId: string, options?: { createNewInstance?: boolean; profileMode?: 'default' | 'isolated' | 'auth_overlay' }) => {
     setInstallingRegistryId(registryId);
     setInstallError(null);
     setStatusNotice(null);
-    installMutation.mutate({ registryId });
+    installMutation.mutate({
+      registryId,
+      ...(options?.createNewInstance ? { createNewInstance: true } : {}),
+      ...(options?.profileMode ? { profileMode: options.profileMode } : {}),
+    });
   };
 
   const testConnection = () => {
@@ -316,6 +393,84 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
             </label>
           </div>
 
+          <div className={styles.twoColumn}>
+            <label className={styles.field}>
+              <span style={labelTextStyle}>{uiText('acp.profileMode.label')}</span>
+              <select
+                value={draft.profileMode}
+                onChange={(event) => setDraft((current) => ({ ...current, profileMode: event.target.value as AcpDraft['profileMode'] }))}
+                style={inputStyle}
+              >
+                <option value="default">{uiText('acp.profileMode.default')}</option>
+                <option value="isolated">{uiText('acp.profileMode.isolated')}</option>
+                <option value="auth_overlay">{uiText('acp.profileMode.authOverlay')}</option>
+              </select>
+            </label>
+            <label className={styles.field}>
+              <span style={labelTextStyle}>{uiText('acp.account.label')}</span>
+              <input
+                value={draft.authLabel}
+                onChange={(event) => setDraft((current) => ({ ...current, authLabel: event.target.value }))}
+                placeholder={uiText('acp.account.placeholder')}
+                style={inputStyle}
+              />
+            </label>
+          </div>
+
+          {provider && authStatusQuery.data ? (
+            <div className={styles.field} style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--lk-border)' }}>
+              <Inline justify="between" align="center" gap={8} wrap>
+                <Inline gap={8} align="center" wrap>
+                  <span style={labelTextStyle}>{uiText('acp.account.statusTitle')}</span>
+                  <Chip tone={authStatusQuery.data.loggedIn ? 'ok' : 'default'}>
+                    {authStatusQuery.data.loggedIn ? uiText('acp.account.signedIn') : uiText('acp.account.signedOut')}
+                  </Chip>
+                  <code style={{ fontSize: 11 }}>{authStatusQuery.data.envVarSummary}</code>
+                  {authStatusQuery.data.authLabel ? <span style={{ fontSize: 12 }}>{authStatusQuery.data.authLabel}</span> : null}
+                  {authStatusQuery.data.method ? <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>({authStatusQuery.data.method})</span> : null}
+                </Inline>
+                <Inline gap={6} align="center">
+                  <Button variant="ghost" size="sm" disabled={authStatusQuery.isFetching} onClick={() => void authStatusQuery.refetch()}>
+                    {uiText('acp.account.checkStatus')}
+                  </Button>
+                  {authStatusQuery.data.supportsCliLogout && authStatusQuery.data.loggedIn ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={logoutMutation.isPending || isSaving}
+                      onClick={() => logoutMutation.mutate({ id: provider.id })}
+                    >
+                      {logoutMutation.isPending ? uiText('acp.account.signingOut') : uiText('acp.account.signOut')}
+                    </Button>
+                  ) : null}
+                </Inline>
+              </Inline>
+              {authStatusQuery.data.managedHomeDir ? (
+                <code style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 4, display: 'block', wordBreak: 'break-all' }}>
+                  {authStatusQuery.data.managedHomeDir}
+                </code>
+              ) : null}
+              {authStatusQuery.data.caveat ? (
+                <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 4, display: 'block' }}>{authStatusQuery.data.caveat}</span>
+              ) : null}
+            </div>
+          ) : null}
+
+          {(provider?.discoveredModels?.length ?? 0) > 0 ? (
+            <div className={styles.field}>
+              <span style={labelTextStyle}>
+                {uiText('acp.discoveredModels.label')} ({provider!.discoveredModels!.length})
+              </span>
+              <Inline gap={6} wrap>
+                {provider!.discoveredModels!.slice(0, 12).map((model) => (
+                  <code key={model.slug} style={{ fontSize: 11, padding: '2px 6px', borderRadius: 4, border: '1px solid var(--lk-border)' }}>
+                    {model.name}
+                  </code>
+                ))}
+              </Inline>
+            </div>
+          ) : null}
+
           {(provider?.envKeys?.length ?? 0) > 0 ? (
             <fieldset disabled={isSaving} className={styles.envFieldset}>
               <legend>{uiText('qa.acp.env.stored')}</legend>
@@ -392,7 +547,8 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
                   {isTesting ? uiText('components.testing.982c61') : uiText('console.test.connection.c24ce0')}
                 </Button>
               ) : null}
-              {provider?.registryId === 'cursor' ? (
+              {provider &&
+              (authStatusQuery.data?.supportsCliLogin || (provider.registryId && LOGIN_CAPABLE_REGISTRIES.has(provider.registryId.toLowerCase()))) ? (
                 <Button variant="ghost" size="sm" disabled={loginMutation.isPending || isSaving} onClick={login}>
                   {loginMutation.isPending ? uiText('components.opening.sign.in.c52622') : uiText('components.sign.in.5cc159')}
                 </Button>

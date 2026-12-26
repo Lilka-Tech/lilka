@@ -1,25 +1,19 @@
 // nestjs-doctor-ignore-file performance/no-unused-providers
 import { spawn } from 'node:child_process';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AcpProviderRepository } from '../repositories/acp-provider.repository';
-
-const ACP_CLI_LOGIN_ARGS: Readonly<Record<string, readonly string[]>> = {
-  cursor: ['login'],
-  'github-copilot-cli': ['login'],
-};
-
-function getAcpLoginArgs(registryId?: string | null): readonly string[] | undefined {
-  return registryId ? ACP_CLI_LOGIN_ARGS[registryId.toLowerCase()] : undefined;
-}
+import { AcpAccountAuthService, type AcpLoginOptions } from '../services/acp-account-auth.service';
+import { AcpProfileHomeService } from '../services/acp-profile-home.service';
 
 /**
- * Starts an ACP-native account login. The agent's own CLI owns the browser flow
- * and opens the operating system's default browser, so Lilka never embeds
- * account authentication in a webview. The login argv is curated per registry id;
- * agents without a scriptable login are rejected with a clear message so the
- * caller can skip them.
+ * Starts an ACP-native account login inside the provider's isolated profile
+ * directory (e.g. `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_DATA_HOME`,
+ * `COPILOT_HOME`, `HOME`). The harness CLI owns the browser flow and opens the
+ * operating system's default browser; ACP server flags (`acp`, `--acp`) are
+ * stripped and wrapper binaries (`claude-agent-acp`, `codex-acp`) map to their
+ * companion auth CLIs (`claude auth login`, `codex login`).
  */
 @Injectable()
 export class LoginAcpProviderUseCase {
@@ -27,22 +21,23 @@ export class LoginAcpProviderUseCase {
     @InjectPinoLogger(LoginAcpProviderUseCase.name)
     private readonly logger: PinoLogger,
     private readonly acpProviderRepository: AcpProviderRepository,
+    @Optional() private readonly profileHomeService?: AcpProfileHomeService,
+    @Optional() private readonly accountAuthService?: AcpAccountAuthService,
   ) {}
 
-  async execute(id: UUID): Promise<{ started: true }> {
+  async execute(id: UUID, options?: AcpLoginOptions): Promise<{ started: true }> {
     const provider = await this.acpProviderRepository.findById(id);
-    const loginArgs = getAcpLoginArgs(provider.registryId);
-    if (!loginArgs) {
+    const authService = this.accountAuthService ?? new AcpAccountAuthService(this.logger, this.acpProviderRepository, this.profileHomeService);
+    const spec = authService.resolveLoginCommand(provider, options);
+    if (!spec) {
       throw new Error(`O provedor ACP "${provider.name}" não oferece login pelo Console.`);
     }
 
     await new Promise<void>((resolve, reject) => {
-      // Prepend the install args so npx-based agents resolve the right package,
-      // e.g. `npx -y @github/copilot login` rather than `npx login`.
-      const child = spawn(provider.command, [...(provider.args ?? []), ...loginArgs], {
+      const child = spawn(spec.command, spec.args, {
         detached: true,
         stdio: 'ignore',
-        env: { ...process.env, ...(provider.envData ?? {}) },
+        env: { ...process.env, ...spec.env },
       });
       child.once('error', reject);
       child.once('spawn', () => {
@@ -51,7 +46,7 @@ export class LoginAcpProviderUseCase {
       });
     });
 
-    this.logger.info(`Started external login for ACP provider ${provider.id} (${provider.registryId})`);
+    this.logger.info(`Started external login for ACP provider ${provider.id} (${provider.registryId ?? spec.command})`);
     return { started: true };
   }
 }

@@ -181,6 +181,16 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     }
   }
 
+  /** Releases the oldest idle (`ready` or `error`) warm session to free an ACP process slot for child delegations. */
+  async evictOneIdleSession(): Promise<boolean> {
+    const idle = [...this.sessions.values()]
+      .filter((item) => !item.releaseRequested && (item.status === 'ready' || item.status === 'error'))
+      .sort((a, b) => a.lastHeartbeatAt - b.lastHeartbeatAt)[0];
+    if (!idle) return false;
+    await this.release(idle.warmSessionId);
+    return true;
+  }
+
   async releaseForConversation(conversationId: UUID): Promise<void> {
     for (const entry of [...this.sessions.values()].filter((session) => session.conversationId === conversationId)) {
       if (entry.warmPromise) await entry.warmPromise;

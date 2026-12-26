@@ -39,7 +39,7 @@ export class AiPort {
     }
     this.assertProviderConfigured(model);
     if (this.oauthProviderAdapter?.isOAuthProvider(model.provider.name)) {
-      const instance = await this.oauthProviderAdapter.getModelInstance(model.name, model.provider.name);
+      const instance = await this.oauthProviderAdapter.getModelInstance(model.name, model.provider.name, model.provider.credentialId);
       if (instance) return this.protectModel(instance);
       throw new Error(`OAuth connection not available for ${model.provider.name}. Please reconnect your account.`);
     }

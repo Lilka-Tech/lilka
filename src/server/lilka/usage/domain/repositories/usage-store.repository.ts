@@ -9,8 +9,11 @@ import type { UsageSyncRunEntity } from '../entities/usage-sync-run.entity';
 import type { MatchableLilkaProject } from '../services/usage-project-matcher.service';
 
 export type OAuthSuggestionRow = {
+  id?: string;
   providerName: string;
   status: string;
+  label?: string | null;
+  userEmail?: string | null;
 };
 
 export type ProviderSuggestionRow = {
@@ -58,6 +61,7 @@ export type RawLilkaCallRow = {
   providerName: string | null;
   billingMode: string | null;
   modelId: string | null;
+  credentialId?: string | null;
   modelName: string | null;
   openRouterId: string | null;
   pricePerMTokensIn: number | null;

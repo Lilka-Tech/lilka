@@ -25,6 +25,7 @@ import { pruneStreamChunk } from '@/server/lilka/tools/domain/services/tool-outp
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
+import { RateLimitSwitchPolicy } from '@/server/shared/enums/ai/rate-limit-switch-policy.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
@@ -70,6 +71,13 @@ import { applyHookModelOverride, applyModelOverride, resolveAgentExecutionEntrie
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
 import { explicitSkillDelivery } from '../services/capability-context';
 import { resolveEffectiveContextWindow } from '../services/context-window-policy';
+import {
+  classifyConversationTransitionKind,
+  decideConversationEngineTransition,
+  isRateLimitError,
+  resolveEffectiveRateLimitPolicy,
+} from '../services/conversation-engine-transition.policy';
+import { ExecutionTargetResolverService } from '../services/execution-target-resolver.service';
 import { FallbackContinuationService, type FallbackContinuationState } from '../services/fallback-continuation.service';
 import { FreeResourceReadinessService } from '../services/free-resource-readiness.service';
 import { fullPersistenceRecovery } from '../services/full-persistence-recovery';
@@ -162,6 +170,7 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly goalCommand?: GoalCommandService,
     @Optional() private readonly remoteGitBranches?: RemoteGitBranchService,
     @Optional() private readonly decisionExplorationStream?: DecisionExplorationStreamPort,
+    @Optional() private readonly executionTargetResolver?: ExecutionTargetResolverService,
   ) {}
 
   private withTurnHookConversationContext(base?: string, turnHook?: string | null): string | undefined {
@@ -714,7 +723,7 @@ export class GenerateConversationStreamUseCase {
         generationRunId,
       });
     }
-    const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
+    const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null, credentialId?: string | null) => {
       if (!conversationTrace || !this.executionJournal) return null;
       const call = await this.executionJournal.startModelCall({
         executionId: conversationTrace.id,
@@ -722,6 +731,7 @@ export class GenerateConversationStreamUseCase {
         backendAttempt,
         providerKind,
         modelId: modelId ?? null,
+        credentialId: credentialId ?? null,
         phase: backendAttempt === 1 ? 'initial' : 'retry',
       });
       journalState.call = await this.executionJournal.getModelCall(call.id);
@@ -745,6 +755,19 @@ export class GenerateConversationStreamUseCase {
           payload: { conversationId, injectedBytes: turnHookContext.length },
         });
       }
+    }
+    const mentionedTargetEntries = resolvedPrompt.mentionedTargets ?? [];
+    if (mentionedTargetEntries.length > 0) {
+      const targetLines = mentionedTargetEntries.map(
+        (item) => `- ${item.mentionToken} (${item.harnessLabel} · ${item.modelLabel}): target=${JSON.stringify(item.ref)}`,
+      );
+      const delegationContextBlock = [
+        '<lilka-delegation-targets>',
+        'O usuário mencionou os destinos de execução abaixo via `@`. Use a tool `delegate_task` passando exatamente o objeto `target` correspondente (ou `list_execution_targets` para descobrir outros) quando precisar delegar tarefas ou orquestrar outro agente/harness (incluindo chamar seu próprio harness como worker isolado).',
+        ...targetLines,
+        '</lilka-delegation-targets>',
+      ].join('\n');
+      conversationContext = mergeHookContexts([conversationContext ?? '', delegationContextBlock].filter(Boolean));
     }
     if (continuationTurnContext) {
       conversationContext = mergeHookContexts([conversationContext ?? '', continuationTurnContext].filter(Boolean));
@@ -794,13 +817,58 @@ export class GenerateConversationStreamUseCase {
       });
       const preparedKnowledge = { context: '', citations: [] };
       const linkedKnowledgeContext = preparedKnowledge.context;
-      const executionSequence = applyHookModelOverride(applyModelOverride(resolveAgentExecutionEntries(agent), input.modelOverride), input.hookModelOverride);
+      let executionSequence = applyHookModelOverride(applyModelOverride(resolveAgentExecutionEntries(agent), input.modelOverride), input.hookModelOverride);
+      const requestedOverride = input.executionOverride !== undefined ? input.executionOverride : (conversation.activeExecutionOverride ?? null);
+      if (requestedOverride && this.executionTargetResolver) {
+        const resolvedTarget = await this.executionTargetResolver.resolve(requestedOverride);
+        const priorOverride = conversation.activeExecutionOverride ?? null;
+        if (input.executionOverride !== undefined && JSON.stringify(priorOverride) !== JSON.stringify(requestedOverride)) {
+          const priorResolved = priorOverride ? await this.executionTargetResolver.resolve(priorOverride).catch(() => null) : null;
+          const decision = decideConversationEngineTransition({
+            current: priorResolved?.descriptor ?? null,
+            target: resolvedTarget.descriptor,
+          });
+          if (decision.type === 'reject') {
+            throw new BadRequestException(decision.reason);
+          }
+          if (priorResolved) {
+            const transitionKind = classifyConversationTransitionKind(priorResolved.descriptor, resolvedTarget.descriptor);
+            await this.conversationService
+              .update?.(conversationId, {
+                activeExecutionOverride: requestedOverride,
+                ...(resolvedTarget.acpOptionsPatch ? { acpOptions: { ...(conversation.acpOptions ?? {}), ...resolvedTarget.acpOptionsPatch } } : {}),
+                appendTransition: {
+                  kind: transitionKind,
+                  from: priorResolved.displayLabel,
+                  to: resolvedTarget.displayLabel,
+                  providerType: resolvedTarget.descriptor.kind,
+                  reason: decision.type === 'create_with_handoff' || decision.type === 'restart_and_resume' ? decision.reason : undefined,
+                },
+              })
+              .catch(() => undefined);
+          } else {
+            await this.conversationService
+              .update?.(conversationId, {
+                activeExecutionOverride: requestedOverride,
+                ...(resolvedTarget.acpOptionsPatch ? { acpOptions: { ...(conversation.acpOptions ?? {}), ...resolvedTarget.acpOptionsPatch } } : {}),
+              })
+              .catch(() => undefined);
+          }
+        }
+        executionSequence = [...resolvedTarget.entries];
+        if (resolvedTarget.acpOptionsPatch) {
+          agent = { ...agent, acpOptions: { ...(agent.acpOptions ?? {}), ...resolvedTarget.acpOptionsPatch } };
+        }
+      }
       if (input.commandOrigin === 'acp-native' && executionSequence[0]?.type !== 'acp') {
         throw new Error('Comandos nativos exigem o backend ACP selecionado.');
       }
       if (executionSequence.length === 0) {
         throw new Error(`Agent ${agent.id} has no execution backend configured`);
       }
+
+      const triedOAuthCredentials = new Set<string>();
+      const effectiveRateLimitPolicy = resolveEffectiveRateLimitPolicy(userSettings, agent);
 
       const { skills } = await this.capabilityResolver.resolve(input.agentId, conversation.projectId ?? input.projectId);
       let lastError: unknown;
@@ -827,7 +895,12 @@ export class GenerateConversationStreamUseCase {
           const continuationHandoff = this.fallbackContinuation.toHandoff(continuationState);
 
           try {
-            await startJournalAttempt(backendAttempt, entry.type, entry.type === 'model' ? entry.entity.id : entry.entity.name);
+            await startJournalAttempt(
+              backendAttempt,
+              entry.type,
+              entry.type === 'model' ? entry.entity.id : entry.entity.name,
+              entry.type === 'model' ? (entry.entity.credentialId ?? null) : null,
+            );
 
             if (entry.type === 'acp') {
               if (input.warmSessionId) {
@@ -1139,17 +1212,55 @@ export class GenerateConversationStreamUseCase {
               }
             }
 
+            const hitRateLimit = isRateLimitError(error);
+            if (entry.type === 'model' && entry.entity.credentialId) {
+              triedOAuthCredentials.add(entry.entity.credentialId);
+            }
+
+            // When configured for auto-fallback on rate limit and no static next entry exists,
+            // attempt another connected OAuth subscription account for the same provider.
+            let resolvedNextEntry = nextEntry;
+            if (
+              hitRateLimit &&
+              effectiveRateLimitPolicy === RateLimitSwitchPolicy.AUTO_FALLBACK &&
+              !resolvedNextEntry &&
+              entry.type === 'model' &&
+              entry.entity.provider?.name === 'openai-account' &&
+              this.executionTargetResolver
+            ) {
+              const alternate = await this.executionTargetResolver.findAlternateOAuthAccount('openai-account', entry.entity.credentialId ?? null);
+              if (alternate && !triedOAuthCredentials.has(alternate.id)) {
+                triedOAuthCredentials.add(alternate.id);
+                const nextModelEntry: ResolvedExecutionEntry = {
+                  type: 'model',
+                  id: entry.id,
+                  entity: { ...entry.entity, credentialId: alternate.id },
+                };
+                executionSequence.push(nextModelEntry);
+                resolvedNextEntry = nextModelEntry;
+              }
+            }
+
+            // Respect user's rate-limit policy for subscription accounts: manual / prompt_continue
+            // never silently rotate to another account.
+            const blockedByRateLimitPolicy =
+              hitRateLimit &&
+              effectiveRateLimitPolicy !== RateLimitSwitchPolicy.AUTO_FALLBACK &&
+              entry.type === 'model' &&
+              entry.entity.provider?.name === 'openai-account';
+
             // Check if we can retry with the next entry
             // A native command belongs to the selected ACP session/provider. Another
             // backend cannot silently reinterpret that protocol input as an ordinary prompt.
             const canRetry =
+              !blockedByRateLimitPolicy &&
               input.commandOrigin !== 'acp-native' &&
               !input.abortSignal?.aborted &&
               !this.isAbortError(error) &&
-              nextEntry !== undefined &&
-              nextEntry.type === 'model' &&
+              resolvedNextEntry !== undefined &&
+              resolvedNextEntry.type === 'model' &&
               this.isRetryableError(error, entry.type);
-            if (canRetry && nextEntry) {
+            if (canRetry && resolvedNextEntry) {
               continuationState = await this.mergeAttemptForContinuation(
                 continuationState,
                 partialText,
@@ -1163,8 +1274,8 @@ export class GenerateConversationStreamUseCase {
               const fallbackEvent = {
                 type: 'provider-fallback' as const,
                 from: entryName,
-                to: this.getExecutionEntryName(nextEntry),
-                providerType: nextEntry.type,
+                to: this.getExecutionEntryName(resolvedNextEntry),
+                providerType: resolvedNextEntry.type,
                 reason: this.errorMessage(error),
                 hadToolActivity,
                 continuationPartsCount: mergedParts.length,
@@ -1179,7 +1290,7 @@ export class GenerateConversationStreamUseCase {
                   payload: {
                     from: entryName,
                     to: fallbackEvent.to,
-                    providerType: nextEntry.type,
+                    providerType: resolvedNextEntry.type,
                     partialTextLength: continuationState.partialText.length,
                     streamPartsCount: mergedParts.length,
                     hadToolActivity,

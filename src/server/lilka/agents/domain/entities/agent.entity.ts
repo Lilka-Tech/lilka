@@ -8,6 +8,7 @@ import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capabili
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { RateLimitSwitchPolicy } from '@/server/shared/enums/ai/rate-limit-switch-policy.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { type AgentIoProfile, NullableAgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
 import { type AgentDefaultResponse, AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
@@ -142,6 +143,10 @@ export class AgentEntity {
   @ManyToOne(() => AcpProviderEntity, { nullable: true, onDelete: 'SET NULL' })
   acpProvider?: Relation<AcpProviderEntity> | null;
 
+  /** Present when this agent is a 1:1 managed direct projection of an AcpProviderEntity (`AgentType.ACP_DIRECT`). */
+  @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
+  managedAcpProviderId?: UUID | null;
+
   /** Hydrated at query time by the repository — not persisted. */
   resolvedExecutionSequence?: ResolvedExecutionEntry[];
 
@@ -168,6 +173,9 @@ export class AgentEntity {
 
   @ZodColumn({ type: 'varchar', default: AgentContextStrategy.SLIDING_WINDOW }, z.enum(AgentContextStrategy).default(AgentContextStrategy.SLIDING_WINDOW))
   contextStrategy!: AgentContextStrategy;
+
+  @ZodColumn({ type: 'varchar', nullable: true }, z.enum(RateLimitSwitchPolicy).nullable().optional())
+  rateLimitSwitchPolicy?: RateLimitSwitchPolicy | null;
 
   @OneToMany(
     () => ToolCallPermissionEntity,

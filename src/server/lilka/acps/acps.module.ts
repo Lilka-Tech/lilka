@@ -7,8 +7,11 @@ import { AcpDelegationInvocationEntity } from './domain/entities/acp-delegation-
 import { AcpProviderEntity } from './domain/entities/acp-provider.entity';
 import { AcpSubagentTeamPlanEntity } from './domain/entities/acp-subagent-team-plan.entity';
 import { AcpProviderRepository } from './domain/repositories/acp-provider.repository';
+import { AcpAccountAuthService } from './domain/services/acp-account-auth.service';
 import { AcpDelegationReceiptsService } from './domain/services/acp-delegation-receipts.service';
+import { AcpDirectAgentSyncService } from './domain/services/acp-direct-agent-sync.service';
 import { AcpInstallService } from './domain/services/acp-install.service';
+import { AcpProfileHomeService } from './domain/services/acp-profile-home.service';
 import { AcpRegistryService } from './domain/services/acp-registry.service';
 import { CreateAcpProviderUseCase } from './domain/use-cases/create-acp-provider.use-case';
 import { DeleteAcpProviderUseCase } from './domain/use-cases/delete-acp-provider.use-case';
@@ -34,6 +37,9 @@ import { AcpProviderRepositoryAdapter } from './outbound/adapters/acp-provider.r
     { provide: AcpProviderRepository, useClass: AcpProviderRepositoryAdapter },
     AcpRegistryService,
     AcpInstallService,
+    AcpProfileHomeService,
+    AcpAccountAuthService,
+    AcpDirectAgentSyncService,
     QueryAcpProvidersUseCase,
     QueryAcpProviderByIdUseCase,
     QueryAcpRegistryUseCase,
@@ -45,6 +51,15 @@ import { AcpProviderRepositoryAdapter } from './outbound/adapters/acp-provider.r
     TestAcpProviderUseCase,
     AcpDelegationReceiptsService,
   ],
-  exports: [QueryAcpProvidersUseCase, QueryAcpProviderByIdUseCase, CreateAcpProviderUseCase, UpdateAcpProviderUseCase, DeleteAcpProviderUseCase],
+  exports: [
+    AcpProfileHomeService,
+    AcpAccountAuthService,
+    AcpDirectAgentSyncService,
+    QueryAcpProvidersUseCase,
+    QueryAcpProviderByIdUseCase,
+    CreateAcpProviderUseCase,
+    UpdateAcpProviderUseCase,
+    DeleteAcpProviderUseCase,
+  ],
 })
 export class AcpsModule {}

@@ -1223,7 +1223,8 @@ function buildDecisionsDescriptorFromModel(model: ModelEntity, credentialId?: st
 }
 
 function toAiModelConfig(model: ModelEntity, credentialId?: string | null): AiModelConfig {
-  const apiKey = extractProviderApiKey(model.provider, credentialId);
+  const effectiveCredentialId = credentialId ?? model.credentialId ?? undefined;
+  const apiKey = extractProviderApiKey(model.provider, effectiveCredentialId);
   return {
     id: model.id,
     name: model.name,
@@ -1231,8 +1232,9 @@ function toAiModelConfig(model: ModelEntity, credentialId?: string | null): AiMo
       name: model.provider.name,
       apiKey,
       baseUrl: model.provider.baseUrl ?? '',
-      authFields: credentialId ? [] : (model.provider.authFields ?? []),
+      authFields: effectiveCredentialId ? [] : (model.provider.authFields ?? []),
       configurationRequired: model.provider.configurationRequired,
+      ...(effectiveCredentialId ? { credentialId: effectiveCredentialId } : {}),
     },
   };
 }

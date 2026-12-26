@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
@@ -11,6 +11,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { CommandContract } from '../contracts/command.contract';
 import { FileContentContract } from '../contracts/file-content.contract';
 import { SkillContract } from '../contracts/skill.contract';
+import { type AvailableExecutionTargetSummary, ExecutionTargetResolverService } from './execution-target-resolver.service';
 
 type DirectiveRange = {
   start: number;
@@ -33,6 +34,7 @@ type PromptDirectiveResolution = {
   appliedCommand?: CommandEntity;
   explicitSkills: SkillEntity[];
   fileMentions: string[];
+  mentionedTargets?: AvailableExecutionTargetSummary[];
   appliedCommandProvenance?: { commandId: UUID; projectId: UUID; name: string; templateHash: string };
 };
 
@@ -91,6 +93,7 @@ export class PromptDirectiveResolverService {
     private readonly commandContract: CommandContract,
     private readonly skillContract: SkillContract,
     private readonly fileContentContract: FileContentContract,
+    @Optional() private readonly executionTargetResolver?: ExecutionTargetResolverService,
   ) {}
 
   async resolve(
@@ -104,7 +107,8 @@ export class PromptDirectiveResolverService {
 
     const commandResolved = await this.resolveCommandDirective(prompt, projectId, commandId, commandOrigin, commandName);
     const skillsResolved = await this.resolveSkillDirectives(commandResolved.prompt, projectId);
-    const filesResolved = await this.resolveFileDirectives(skillsResolved.prompt, projectId);
+    const targetsResolved = await this.resolveExecutionTargetMentions(skillsResolved.prompt, projectId);
+    const filesResolved = await this.resolveFileDirectives(skillsResolved.prompt, projectId, targetsResolved.ranges);
 
     const result = {
       originalPrompt: prompt,
@@ -113,6 +117,7 @@ export class PromptDirectiveResolverService {
       appliedCommand: commandResolved.command,
       explicitSkills: skillsResolved.skills,
       fileMentions: filesResolved.fileMentions,
+      mentionedTargets: targetsResolved.targets,
       ...(commandResolved.command && projectId
         ? {
             appliedCommandProvenance: {
@@ -230,10 +235,56 @@ export class PromptDirectiveResolverService {
     };
   }
 
-  private async resolveFileDirectives(prompt: string, projectId?: UUID | null): Promise<{ prompt: string; parts: ParsedUserPrompt[]; fileMentions: string[] }> {
+  private async resolveExecutionTargetMentions(
+    prompt: string,
+    projectId?: UUID | null,
+  ): Promise<{ targets: AvailableExecutionTargetSummary[]; ranges: DirectiveRange[] }> {
+    if (!prompt.includes(FILE_DIRECTIVE_MARKER) || !this.executionTargetResolver) {
+      return { targets: [], ranges: [] };
+    }
+    const available = await this.executionTargetResolver.listAvailableTargets(projectId);
+    if (available.length === 0) return { targets: [], ranges: [] };
+
+    const sorted = [...available].sort((a, b) => b.mentionToken.length - a.mentionToken.length);
+    const ranges: DirectiveRange[] = [];
+    const matched: AvailableExecutionTargetSummary[] = [];
+    const seenKeys = new Set<string>();
+
+    const pattern = /(^|\s)(@[^\s<"'`]+)/g;
+    for (const match of prompt.matchAll(pattern)) {
+      const prefix = match[1] ?? '';
+      const rawToken = (match[2] ?? '').replace(TRAILING_FILE_MENTION_PUNCTUATION_PATTERN, '');
+      if (!rawToken) continue;
+      const lowered = rawToken.toLowerCase();
+      const normalizedColon = lowered.replace(/>/g, ':');
+      const target = sorted.find((candidate) => {
+        const candidateLower = candidate.mentionToken.toLowerCase();
+        return candidateLower === lowered || candidateLower === normalizedColon || candidateLower.replace(/>/g, ':') === normalizedColon;
+      });
+      if (!target) continue;
+      const start = (match.index ?? 0) + prefix.length;
+      const end = start + rawToken.length;
+      ranges.push({ start, end });
+      const dedupKey = `${target.mentionToken.toLowerCase()}:${JSON.stringify(target.ref)}`;
+      if (!seenKeys.has(dedupKey)) {
+        seenKeys.add(dedupKey);
+        matched.push(target);
+      }
+    }
+
+    return { targets: matched, ranges };
+  }
+
+  private async resolveFileDirectives(
+    prompt: string,
+    projectId?: UUID | null,
+    excludedRanges: readonly DirectiveRange[] = [],
+  ): Promise<{ prompt: string; parts: ParsedUserPrompt[]; fileMentions: string[] }> {
     if (!prompt.includes(FILE_DIRECTIVE_MARKER)) return { prompt, parts: [], fileMentions: [] };
 
-    const mentions = this.findFileMentionRanges(prompt);
+    const mentions = this.findFileMentionRanges(prompt).filter(
+      (mention) => !excludedRanges.some((excluded) => mention.start < excluded.end && mention.end > excluded.start),
+    );
     if (mentions.length === 0) return { prompt, parts: [], fileMentions: [] };
 
     this.logger.info(`Resolving file mention directives: ${mentions.length}`);

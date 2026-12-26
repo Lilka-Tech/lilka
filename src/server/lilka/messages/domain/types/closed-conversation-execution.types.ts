@@ -1,6 +1,7 @@
 import type { ClosedExecutionInput, ClosedExecutionResult } from '@/server/lilka/messages/domain/services/resumable-agent-executor.service';
 import type { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import type { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import type { ExecutionTargetRef } from '@/server/shared/types/execution-target.type';
 import type { ConversationMessageProvenance, LocalAttachmentRef, ParsedUserPrompt, WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { SubagentExecutionContext } from '../contracts/subagent-executor.contract';
@@ -47,6 +48,10 @@ export type StartConversationGenerationInput = {
   hookModelOverride?: import('@/server/lilka/models/domain/entities/model.entity').ModelEntity;
   /** Explicit per-run model override (works even when the agent has an empty execution sequence). */
   modelOverride?: import('@/server/lilka/models/domain/entities/model.entity').ModelEntity;
+  /** Explicit per-run execution target override (model+credential, ACP+model, or agent). */
+  executionOverride?: ExecutionTargetRef | null;
+  /** Structured `@agente` / `@harness>modelo` targets explicitly referenced by the user. */
+  mentionedTargets?: ExecutionTargetRef[];
   parentConversationId?: UUID;
 };
 

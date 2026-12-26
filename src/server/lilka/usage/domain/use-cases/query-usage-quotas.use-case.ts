@@ -174,10 +174,15 @@ function matchSubscriptionForLilkaCall(
   providerId: string | null,
   acpProviderId: string | null,
   providerKey: string,
+  credentialId?: string | null,
 ): UsageSubscriptionEntity | null {
   const active = subscriptions.filter((sub) => sub.active);
+  if (credentialId) {
+    const byOAuth = active.find((sub) => sub.linkedOAuthConnectionId === credentialId);
+    if (byOAuth) return byOAuth;
+  }
   if (providerId) {
-    const byProvider = active.find((sub) => sub.linkedProviderId === providerId);
+    const byProvider = active.find((sub) => sub.linkedProviderId === providerId && !sub.linkedOAuthConnectionId);
     if (byProvider) return byProvider;
   }
   if (acpProviderId) {
@@ -185,7 +190,13 @@ function matchSubscriptionForLilkaCall(
     if (byAcp) return byAcp;
   }
   const lowerKey = providerKey.toLowerCase();
-  return active.find((sub) => sub.providerKey.toLowerCase() === lowerKey || (sub.externalSources ?? []).some((src) => src.toLowerCase() === lowerKey)) ?? null;
+  return (
+    active.find(
+      (sub) =>
+        !sub.linkedOAuthConnectionId &&
+        (sub.providerKey.toLowerCase() === lowerKey || (sub.externalSources ?? []).some((src) => src.toLowerCase() === lowerKey)),
+    ) ?? null
+  );
 }
 
 function matchSubscriptionForExternalEvent(
@@ -338,7 +349,7 @@ function subscriptionMatchesSource(
 
 function subscriptionMatchesSourceOrOrigin(sub: UsageSubscriptionEntity, filters: UsageSecondaryFilterCriteria, usedInScope: boolean): boolean {
   const sources = (sub.externalSources ?? []).map((src) => src.toLowerCase());
-  const hasLilkaLink = Boolean(sub.linkedProviderId || sub.linkedAcpProviderId);
+  const hasLilkaLink = Boolean(sub.linkedProviderId || sub.linkedAcpProviderId || sub.linkedOAuthConnectionId);
   if (!subscriptionMatchesOrigin(hasLilkaLink, sources.length > 0, filters.origin, usedInScope)) return false;
   return subscriptionMatchesSource(sub, sources, hasLilkaLink, filters.source, usedInScope);
 }
@@ -677,7 +688,7 @@ export class QueryUsageQuotasUseCase {
     engine: UsagePricingEngineInstance,
   ): UnifiedUsageRecord {
     const effectiveProviderKey = call.providerKey === 'acp' && call.enrichedFromSource ? call.enrichedFromSource : call.providerKey;
-    const matchedSub = matchSubscriptionForLilkaCall(subscriptions, call.providerId, call.acpProviderId, effectiveProviderKey);
+    const matchedSub = matchSubscriptionForLilkaCall(subscriptions, call.providerId, call.acpProviderId, effectiveProviderKey, call.credentialId);
     const billingCategory = matchedSub ? resolveSubscriptionBillingCategory(matchedSub) : mapStringToBillingCategory(call.billingMode);
     const priced = priceLilkaCallRecord(call, billingCategory, engine);
 

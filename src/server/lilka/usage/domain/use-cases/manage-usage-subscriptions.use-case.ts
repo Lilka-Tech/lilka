@@ -26,6 +26,7 @@ export type UsageSubscriptionView = {
   alertThresholdPct: number;
   linkedProviderId: string | null;
   linkedAcpProviderId: string | null;
+  linkedOAuthConnectionId: string | null;
   externalSources: string[];
   liveQuotaEnabled: boolean;
   active: boolean;
@@ -42,6 +43,7 @@ export type UsageSubscriptionSuggestion = {
   detectedFrom: 'oauth' | 'provider' | 'acp' | 'external_events';
   linkedProviderId: string | null;
   linkedAcpProviderId: string | null;
+  linkedOAuthConnectionId: string | null;
   externalSources: string[];
   reason: string;
 };
@@ -69,6 +71,7 @@ export type UpsertUsageSubscriptionInput = {
   alertThresholdPct?: number;
   linkedProviderId?: string | null;
   linkedAcpProviderId?: string | null;
+  linkedOAuthConnectionId?: string | null;
   externalSources?: string[] | null;
   liveQuotaEnabled?: boolean;
   active?: boolean;
@@ -133,6 +136,7 @@ function toSubscriptionView(entity: UsageSubscriptionEntity): UsageSubscriptionV
     alertThresholdPct: entity.alertThresholdPct,
     linkedProviderId: entity.linkedProviderId ?? null,
     linkedAcpProviderId: entity.linkedAcpProviderId ?? null,
+    linkedOAuthConnectionId: entity.linkedOAuthConnectionId ?? null,
     externalSources: Array.isArray(entity.externalSources) ? entity.externalSources : [],
     liveQuotaEnabled: entity.liveQuotaEnabled,
     active: entity.active,
@@ -228,6 +232,7 @@ function resolveLinkAndToggleFields(input: UpsertUsageSubscriptionInput, existin
     billingPeriod: firstDefined([input.billingPeriod, prev.billingPeriod, tpl.billingPeriod], 'monthly'),
     linkedProviderId: nullableField(input.linkedProviderId, prev.linkedProviderId),
     linkedAcpProviderId: nullableField(input.linkedAcpProviderId, prev.linkedAcpProviderId),
+    linkedOAuthConnectionId: nullableField(input.linkedOAuthConnectionId, prev.linkedOAuthConnectionId),
     externalSources: nullableField(input.externalSources, defaultSources),
     liveQuotaEnabled: firstDefined([input.liveQuotaEnabled, prev.liveQuotaEnabled, tpl.supportsLiveQuota], false),
     active: firstDefined([input.active, prev.active], true),
@@ -300,18 +305,20 @@ export class ManageUsageSubscriptionsUseCase {
     const configuredProviders = new Set(existing.map((sub) => sub.providerKey.toLowerCase()));
     const configuredProviderIds = new Set(existing.map((sub) => sub.linkedProviderId).filter((id): id is string => Boolean(id)));
     const configuredAcpIds = new Set(existing.map((sub) => sub.linkedAcpProviderId).filter((id): id is string => Boolean(id)));
+    const configuredOAuthIds = new Set(existing.map((sub) => sub.linkedOAuthConnectionId).filter((id): id is string => Boolean(id)));
     const configuredSources = new Set(existing.flatMap((sub) => sub.externalSources.map((src) => src.toLowerCase())));
 
     const suggestions: UsageSubscriptionSuggestion[] = [];
     const seenKeys = new Set<string>();
     const addSuggestion = (item: UsageSubscriptionSuggestion) => {
-      const dedupKey = `${item.presetId ?? item.providerKey}:${item.linkedProviderId ?? ''}:${item.linkedAcpProviderId ?? ''}`;
-      if (seenKeys.has(dedupKey) || configuredProviders.has(item.providerKey.toLowerCase())) return;
+      const dedupKey = `${item.presetId ?? item.providerKey}:${item.linkedProviderId ?? ''}:${item.linkedAcpProviderId ?? ''}:${item.linkedOAuthConnectionId ?? ''}`;
+      if (seenKeys.has(dedupKey)) return;
+      if (!item.linkedOAuthConnectionId && configuredProviders.has(item.providerKey.toLowerCase())) return;
       seenKeys.add(dedupKey);
       suggestions.push(item);
     };
 
-    await this.collectOAuthSuggestions(addSuggestion);
+    await this.collectOAuthSuggestions(configuredOAuthIds, addSuggestion);
     await this.collectProviderSuggestions(configuredProviderIds, addSuggestion);
     await this.collectAcpSuggestions(configuredAcpIds, addSuggestion);
     await this.collectExternalEventSuggestions(configuredSources, addSuggestion);
@@ -319,11 +326,12 @@ export class ManageUsageSubscriptionsUseCase {
     return suggestions;
   }
 
-  private async collectOAuthSuggestions(addSuggestion: (item: UsageSubscriptionSuggestion) => void): Promise<void> {
+  private async collectOAuthSuggestions(configuredOAuthIds: ReadonlySet<string>, addSuggestion: (item: UsageSubscriptionSuggestion) => void): Promise<void> {
     const rows = await this.store.findConnectedOAuthRows();
     for (const row of rows) {
+      if (row.id && configuredOAuthIds.has(row.id)) continue;
       const preset = matchPresetFromRules(row.providerName, OAUTH_PRESET_MAP);
-      addSuggestion(buildOAuthSuggestion(row.providerName, preset));
+      addSuggestion(buildOAuthSuggestion(row, preset));
     }
   }
 
@@ -353,6 +361,7 @@ export class ManageUsageSubscriptionsUseCase {
         detectedFrom: 'acp',
         linkedProviderId: null,
         linkedAcpProviderId: row.id,
+        linkedOAuthConnectionId: null,
         externalSources: preset.defaultExternalSources,
         reason: `Installed ACP agent (${row.name})`,
       });
@@ -377,6 +386,7 @@ export class ManageUsageSubscriptionsUseCase {
         detectedFrom: 'external_events',
         linkedProviderId: null,
         linkedAcpProviderId: null,
+        linkedOAuthConnectionId: null,
         externalSources: [source],
         reason: `Detected ${row.eventCount} synced ${source} usage events`,
       });
@@ -384,18 +394,23 @@ export class ManageUsageSubscriptionsUseCase {
   }
 }
 
-function buildOAuthSuggestion(providerName: string, preset: SubscriptionPlanPreset | null): UsageSubscriptionSuggestion {
+function buildOAuthSuggestion(
+  row: { id?: string; providerName: string; label?: string | null; userEmail?: string | null },
+  preset: SubscriptionPlanPreset | null,
+): UsageSubscriptionSuggestion {
+  const accountTag = row.label?.trim() || row.userEmail?.trim() || null;
   const base = {
     detectedFrom: 'oauth' as const,
     linkedProviderId: null,
     linkedAcpProviderId: null,
-    reason: `Connected OAuth account (${providerName})`,
+    linkedOAuthConnectionId: row.id ?? null,
+    reason: accountTag ? `Connected OAuth account (${accountTag})` : `Connected OAuth account (${row.providerName})`,
   };
   if (preset) {
     return {
       ...base,
       presetId: preset.id,
-      name: preset.name,
+      name: accountTag ? `${preset.name} (${accountTag})` : preset.name,
       providerKey: preset.providerKey,
       planTier: preset.planTier,
       externalSources: preset.defaultExternalSources,
@@ -404,8 +419,8 @@ function buildOAuthSuggestion(providerName: string, preset: SubscriptionPlanPres
   return {
     ...base,
     presetId: null,
-    name: `${providerName} Subscription`,
-    providerKey: normalizeProviderKey(providerName),
+    name: accountTag ? `${row.providerName} (${accountTag})` : `${row.providerName} Subscription`,
+    providerKey: normalizeProviderKey(row.providerName),
     planTier: 'subscription',
     externalSources: [],
   };
@@ -422,6 +437,7 @@ function buildProviderSuggestion(row: ProviderSuggestionRow): UsageSubscriptionS
     detectedFrom: 'provider',
     linkedProviderId: row.id,
     linkedAcpProviderId: null,
+    linkedOAuthConnectionId: null,
     externalSources: preset?.defaultExternalSources ?? [],
     reason: `Configured ${row.billingMode ?? 'provider'} provider (${row.name})`,
   };

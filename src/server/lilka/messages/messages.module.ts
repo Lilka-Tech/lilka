@@ -82,7 +82,9 @@ import { ConversationGenerationRunService } from './domain/services/conversation
 import { ConversationGenerationSubscribeGuardService } from './domain/services/conversation-generation-subscribe-guard.service';
 import { ConversationHistoryWindowService } from './domain/services/conversation-history-window.service';
 import { ConversationOrphanPrefixRecoveryService } from './domain/services/conversation-orphan-prefix-recovery.service';
+import { CrossHarnessDelegationService } from './domain/services/cross-harness-delegation.service';
 import { DotAgentsMemoryHookRuntime } from './domain/services/dotagents-memory-hook-runtime.service';
+import { ExecutionTargetResolverService } from './domain/services/execution-target-resolver.service';
 import { FallbackContinuationService } from './domain/services/fallback-continuation.service';
 import { FreeResourceReadinessService } from './domain/services/free-resource-readiness.service';
 import { GenerationRunHookDiagnosticsService } from './domain/services/generation-run-hook-diagnostics.service';
@@ -351,6 +353,8 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     LocalAttachmentResolverService,
     UserPromptParserService,
     PromptDirectiveResolverService,
+    ExecutionTargetResolverService,
+    CrossHarnessDelegationService,
     ToolSetBuilderService,
     AgentCapabilityResolverService,
     AcpWarmSessionService,
@@ -401,6 +405,8 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     AcpStreamAdapter,
     AcpStreamPort,
     MessagesRepository,
+    ExecutionTargetResolverService,
+    CrossHarnessDelegationService,
     GoalFileService,
   ],
 })

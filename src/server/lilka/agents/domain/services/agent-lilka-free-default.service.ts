@@ -30,7 +30,7 @@ export class AgentLilkaFreeDefaultService {
   }
 
   private isEligibleForDefault(draft: AgentExecutionDraft): boolean {
-    if (draft.type === AgentType.SYSTEM || draft.type === AgentType.ACP) return false;
+    if (draft.type === AgentType.SYSTEM || draft.type === AgentType.ACP || draft.type === AgentType.ACP_DIRECT) return false;
     if (draft.acpCommand?.trim() || draft.acpProviderId) return false;
     const sequence = draft.executionSequence ?? [];
     return sequence.length === 0;

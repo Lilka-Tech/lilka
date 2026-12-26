@@ -43,7 +43,7 @@ export function isAcpAgent(agent: {
   if (agent.executionSequence && agent.executionSequence.length > 0) {
     return agent.executionSequence[0].type === 'acp';
   }
-  return agent.type === 'acp' || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
+  return agent.type === 'acp' || agent.type === 'acp_direct' || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
 }
 
 export function hasAcpExecutionFallback(agent: { executionSequence?: Array<{ type: string }> | null; fallbackModelIds?: string[] | null }): boolean {
@@ -79,7 +79,7 @@ export function getPrimaryAcpProvider(agent: {
 
 export function getAgentRoleLabel(agent: Pick<AgentResponse, 'type' | 'name'>): string {
   if (LILKA_ASSISTANT_NAMES.has(agent.name) || agent.type === 'system') return uiText('components.system.2bd603');
-  if (agent.type === 'acp') return 'ACP';
+  if (agent.type === 'acp' || agent.type === 'acp_direct') return 'ACP';
   return uiText('task-workflow.user.96dd38');
 }
 

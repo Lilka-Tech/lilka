@@ -361,6 +361,7 @@ export const UsageSubscriptionResponseSchema = z.object({
   alertThresholdPct: z.number().int().min(1).max(100),
   linkedProviderId: z.string().nullable(),
   linkedAcpProviderId: z.string().nullable(),
+  linkedOAuthConnectionId: z.string().nullable(),
   externalSources: z.array(z.string()),
   liveQuotaEnabled: z.boolean(),
   active: z.boolean(),
@@ -396,6 +397,7 @@ export const UsageSubscriptionSuggestionSchema = z.object({
   detectedFrom: z.enum(['oauth', 'provider', 'acp', 'external_events']),
   linkedProviderId: z.string().nullable(),
   linkedAcpProviderId: z.string().nullable(),
+  linkedOAuthConnectionId: z.string().nullable(),
   externalSources: z.array(z.string()),
   reason: z.string(),
 });
@@ -423,6 +425,7 @@ export const UpsertUsageSubscriptionInputSchema = z.object({
   alertThresholdPct: z.number().int().min(1).max(100).optional(),
   linkedProviderId: z.string().trim().min(1).max(128).nullable().optional(),
   linkedAcpProviderId: z.string().trim().min(1).max(128).nullable().optional(),
+  linkedOAuthConnectionId: z.string().trim().min(1).max(128).nullable().optional(),
   externalSources: z.array(z.string().trim().min(1).max(64)).max(20).nullable().optional(),
   liveQuotaEnabled: z.boolean().optional(),
   active: z.boolean().optional(),

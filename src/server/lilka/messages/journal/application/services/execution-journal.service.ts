@@ -160,6 +160,7 @@ export class ExecutionJournalService {
     backendAttempt?: number;
     providerKind?: string | null;
     modelId?: string | null;
+    credentialId?: string | null;
     activeCheckpointId?: string | null;
   }): Promise<ExecutionModelCallEntity> {
     return this.withSerializedTransaction(async (manager) => {
